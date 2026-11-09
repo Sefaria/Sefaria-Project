@@ -1,0 +1,110 @@
+- generic [ref=f108e2]:
+  - button "Skip to main content" [ref=f108e3] [cursor=pointer]
+  - generic [ref=f108e4]:
+    - banner:
+      - generic [ref=f108e5]:
+        - navigation "Primary navigation" [ref=f108e6] [cursor=pointer]:
+          - link "Sefaria library logo" [ref=f108e7]:
+            - /url: /
+          - generic [ref=f108e8]:
+            - link "Texts" [ref=f108e9]:
+              - /url: /texts
+            - link "Topics" [ref=f108e11]:
+              - /url: /topics
+            - link "Donate" [ref=f108e13]:
+              - /url: https://donate.sefaria.org/give/451346/#!/donation/checkout?c_src=Header
+        - generic [ref=f108e15] [cursor=pointer]:
+          - button "Library Assistant" [ref=f108e16]
+          - generic [ref=f108e20]:
+            - search "Site search" [ref=f108e21]:
+              - img "Search" [ref=f108e23]
+              - combobox "Search for Texts or Keywords Here" [ref=f108e24]
+            - listbox
+          - button "Sign Up" [ref=f108e26]
+          - generic [ref=f108e28]:
+            - button "Help" [ref=f108e29]
+            - generic [ref=f108e31]:
+              - button "Toggle Interface Language Menu" [ref=f108e33]
+              - text: 
+            - button "Library" [ref=f108e37]
+            - generic [ref=f108e39]:
+              - button "Account menu" [ref=f108e41]
+              - text: •
+    - main [ref=f108e43]:
+      - generic [ref=f108e45]:
+        - region [ref=f108e47]:
+          - generic [ref=f108e48]:
+            - generic [ref=f108e51]:
+              - link "Close" [ref=f108e53] [cursor=pointer]:
+                - /url: ""
+                - text: ×
+              - heading [level=1] [ref=f108e55] [cursor=pointer]:
+                - link "Show Connection Panel contents for Genesis 1:1" [ref=f108e56]:
+                  - /url: Genesis.1.1
+                  - heading "Genesis 1:1" [level=1] [ref=f108e58]
+              - generic [ref=f108e59]:
+                - button "Save \"Genesis 1:1\"" [ref=f108e60] [cursor=pointer]:
+                  - text: Save "Genesis 1:1"
+                  - img "Save \"Genesis 1:1\"" [ref=f108e61]
+                - button "Text display options" [ref=f108e64] [cursor=pointer]:
+                  - text: Text display options
+                  - img "Toggle Reader Menu Display Settings" [ref=f108e67]
+            - generic [ref=f108e69]:
+              - generic [ref=f108e70]:
+                - generic [ref=f108e71]: Want to change the translation?
+                - button "Go to translations" [ref=f108e73] [cursor=pointer]
+              - link "Close" [ref=f108e74] [cursor=pointer]:
+                - /url: ""
+                - text: ×
+          - generic [ref=f108e76]:
+            - heading "Genesisבראשית" [level=1] [ref=f108e78]
+            - heading "Loading status" [level=2] [ref=f108e81]:
+              - generic "Loading status" [ref=f108e82]: Loading...
+            - generic "Loading status" [ref=f108e83]: Loading...
+        - region [ref=f108e85]:
+          - generic [ref=f108e90] [cursor=pointer]:
+            - link " Resources" [active] [ref=f108e91]:
+              - /url: https://www.sefaria.org/Genesis.1.1?lang=bi&with=all&lang2=bi
+              - generic [ref=f108e92]:
+                - generic [ref=f108e93]: 
+                - text: Resources
+            - generic [ref=f108e94]:
+              - link [ref=f108e95]:
+                - /url: https://www.sefaria.org/Genesis.1.1?lang=bi&with=Commentary&lang2=en
+                - img "Hebrew Language Toggle Icon" [ref=f108e96]
+              - link "Close" [ref=f108e97]:
+                - /url: https://www.sefaria.org/Genesis.1.1?lang=bi&lang2=bi
+          - generic "Loading status" [ref=f108e103]: Loading...
+      - dialog "Chat window" [ref=f108e106]:
+        - generic [ref=f108e115]:
+          - banner [ref=f108e116]:
+            - heading "Library Assistant" [level=2] [ref=f108e118]
+            - generic [ref=f108e122]:
+              - button "Log in to see chat history" [disabled] [ref=f108e124]
+              - button "Maximize & move to sidebar" [ref=f108e126] [cursor=pointer]
+              - button "More options" [ref=f108e129] [cursor=pointer]
+              - button "Close" [ref=f108e131] [cursor=pointer]
+          - generic [ref=f108e133]:
+            - log "Chat messages" [ref=f108e134]:
+              - generic [ref=f108e137]:
+                - paragraph [ref=f108e138]:
+                  - strong [ref=f108e139]: "Welcome! I’m the Library Assistant, here to help you explore the Sefaria Library. To get started, you can:"
+                - list [ref=f108e140]:
+                  - listitem [ref=f108e141]: Ask me to find sources about a topic or theme
+                  - listitem [ref=f108e142]: Get help understanding a text
+                  - listitem [ref=f108e143]: Request a translation of a passage
+                - paragraph [ref=f108e144]:
+                  - emphasis [ref=f108e145]: Like any AI system, I can make mistakes. Check my work by clicking on the sources returned with each response.
+                - paragraph [ref=f108e146]:
+                  - emphasis [ref=f108e147]: Your feedback helps us improve. Use the 👍/👎 buttons to rate the quality of my responses.
+            - generic [ref=f108e148]:
+              - textbox "Prompt input" [ref=f108e149]:
+                - /placeholder: What are you learning today?
+              - button "Send" [disabled] [ref=f108e150]
+    - generic [ref=f108e155]:
+      - generic [ref=f108e156]:
+        - text: We use cookies to give you the best experience possible on our site. Click OK to continue using Sefaria.
+        - link "Learn More" [ref=f108e157] [cursor=pointer]:
+          - /url: /privacy-policy
+        - text: .
+      - button "OK" [ref=f108e158] [cursor=pointer]

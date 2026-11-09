@@ -1,0 +1,476 @@
+- generic [ref=f93e3]:
+  - link "Skip to main content" [ref=f93e4] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=f93e6]:
+    - generic [ref=f93e7]:
+      - navigation "Primary navigation" [ref=f93e8]:
+        - link [ref=f93e9] [cursor=pointer]:
+          - /url: /
+          - img "Sefaria library logo" [ref=f93e10]
+        - generic [ref=f93e11]:
+          - link "Texts" [ref=f93e12] [cursor=pointer]:
+            - /url: /texts
+          - link "Topics" [ref=f93e14] [cursor=pointer]:
+            - /url: /topics
+          - link "Donate" [ref=f93e16] [cursor=pointer]:
+            - /url: https://donate.sefaria.org/give/451346/#!/donation/checkout?c_src=Header
+      - generic [ref=f93e18]:
+        - search "Site search" [ref=f93e20]:
+          - button "Search" [ref=f93e21] [cursor=pointer]
+          - combobox "Search for Texts or Keywords Here" [ref=f93e22]
+        - link "Sign Up" [ref=f93e23] [cursor=pointer]:
+          - /url: /register?next=%2FGenesis.1.1%3Flang%3Dbi%26with%3DAbout%26lang2%3Dbi
+        - generic [ref=f93e25]:
+          - link "Help" [ref=f93e26] [cursor=pointer]:
+            - /url: https://help.sefaria.org/hc/en-us
+          - button "Toggle Interface Language Menu" [ref=f93e30] [cursor=pointer]
+          - button "Library" [ref=f93e34] [cursor=pointer]
+          - button "Account menu" [ref=f93e38] [cursor=pointer]
+  - main [ref=f93e39]:
+    - 'region "Reading panel: Genesis 1" [ref=f93e44]':
+      - generic [ref=f93e45]:
+        - generic [ref=f93e48]:
+          - generic [ref=f93e52]:
+            - button "Back to the library" [ref=f93e55] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f93e56]: ×
+            - generic [ref=f93e57]:
+              - heading [level=1] [ref=f93e58]:
+                - link "Genesis 1:1" [ref=f93e59] [cursor=pointer]:
+                  - /url: /Genesis
+              - generic [ref=f93e60]: Revised JPS, 2023
+            - generic [ref=f93e62]:
+              - button "Save \"Genesis 1:1\"" [ref=f93e63] [cursor=pointer]
+              - button "Text display options" [ref=f93e65] [cursor=pointer]
+          - region "Suggestion" [ref=f93e67]:
+            - paragraph [ref=f93e68]:
+              - generic [ref=f93e69]:
+                - text: Want to
+                - strong [ref=f93e70]: change
+                - text: the translation?
+            - button "Go to translations" [ref=f93e72] [cursor=pointer]
+            - button "Close suggestion" [ref=f93e75] [cursor=pointer]
+          - generic [ref=f93e79]:
+            - paragraph [ref=f93e81]: Genesis
+            - region "Genesis 1" [ref=f93e83]:
+              - heading "1" [level=2] [ref=f93e85]
+              - heading "Bereshit" [level=3] [ref=f93e86]
+              - group "Genesis 1:1" [ref=f93e87] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e88]: "1"
+                - paragraph [ref=f93e89]:
+                  - generic [ref=f93e90]: בְּרֵאשִׁ֖ית בָּרָ֣א אֱלֹהִ֑ים אֵ֥ת הַשָּׁמַ֖יִם וְאֵ֥ת הָאָֽרֶץ׃
+                  - generic [ref=f93e93]:
+                    - text: When God began to create
+                    - button "a" [ref=f93e94]
+                    - text: heaven and earth—
+              - group "Genesis 1:2" [ref=f93e95] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e96]: "2"
+                - paragraph [ref=f93e97]:
+                  - generic [ref=f93e98]: וְהָאָ֗רֶץ הָיְתָ֥ה תֹ֙הוּ֙ וָבֹ֔הוּ וְחֹ֖שֶׁךְ עַל־פְּנֵ֣י תְה֑וֹם וְר֣וּחַ אֱלֹהִ֔ים מְרַחֶ֖פֶת עַל־פְּנֵ֥י הַמָּֽיִם׃
+                  - generic [ref=f93e100]:
+                    - text: the earth being unformed and void, with darkness over the surface of the deep and a wind from
+                    - button "b" [ref=f93e101]
+                    - text: God sweeping over the water—
+              - group "Genesis 1:3" [ref=f93e102] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e103]: "3"
+                - paragraph [ref=f93e104]:
+                  - generic [ref=f93e105]: וַיֹּ֥אמֶר אֱלֹהִ֖ים יְהִ֣י א֑וֹר וַֽיְהִי־אֽוֹר׃
+                  - generic [ref=f93e106]: God said, “Let there be light”; and there was light.
+              - group "Genesis 1:4" [ref=f93e107] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e108]: "4"
+                - paragraph [ref=f93e109]:
+                  - generic [ref=f93e110]: וַיַּ֧רְא אֱלֹהִ֛ים אֶת־הָא֖וֹר כִּי־ט֑וֹב וַיַּבְדֵּ֣ל אֱלֹהִ֔ים בֵּ֥ין הָא֖וֹר וּבֵ֥ין הַחֹֽשֶׁךְ׃
+                  - generic [ref=f93e111]: God saw that the light was good, and God separated the light from the darkness.
+              - group "Genesis 1:5" [ref=f93e112] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e113]: "5"
+                - paragraph [ref=f93e114]:
+                  - generic [ref=f93e115]: "וַיִּקְרָ֨א אֱלֹהִ֤ים ׀ לָאוֹר֙ י֔וֹם וְלַחֹ֖שֶׁךְ קָ֣רָא לָ֑יְלָה וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם אֶחָֽד׃ {פ}"
+                  - generic [ref=f93e118]:
+                    - text: God called the light Day—and called the darkness Night. And there was evening and there was morning, a first day.
+                    - button "c" [ref=f93e119]
+              - group "Genesis 1:6" [ref=f93e120] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e121]: "6"
+                - paragraph [ref=f93e122]:
+                  - generic [ref=f93e123]: וַיֹּ֣אמֶר אֱלֹהִ֔ים יְהִ֥י רָקִ֖יעַ בְּת֣וֹךְ הַמָּ֑יִם וִיהִ֣י מַבְדִּ֔יל בֵּ֥ין מַ֖יִם לָמָֽיִם׃
+                  - generic [ref=f93e124]: God said, “Let there be an expanse in the midst of the water, that it may separate water from water.”
+              - group "Genesis 1:7" [ref=f93e125] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e126]: "7"
+                - paragraph [ref=f93e127]:
+                  - generic [ref=f93e128]: וַיַּ֣עַשׂ אֱלֹהִים֮ אֶת־הָרָקִ֒יעַ֒ וַיַּבְדֵּ֗ל בֵּ֤ין הַמַּ֙יִם֙ אֲשֶׁר֙ מִתַּ֣חַת לָרָקִ֔יעַ וּבֵ֣ין הַמַּ֔יִם אֲשֶׁ֖ר מֵעַ֣ל לָרָקִ֑יעַ וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f93e129]: God made the expanse, and it separated the water that was below the expanse from the water that was above the expanse. And it was so.
+              - group "Genesis 1:8" [ref=f93e130] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e131]: "8"
+                - paragraph [ref=f93e132]:
+                  - generic [ref=f93e133]: "וַיִּקְרָ֧א אֱלֹהִ֛ים לָֽרָקִ֖יעַ שָׁמָ֑יִם וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם שֵׁנִֽי׃ {פ}"
+                  - generic [ref=f93e135]: God called the expanse Sky. And there was evening and there was morning, a second day.
+              - group "Genesis 1:9" [ref=f93e136] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e137]: "9"
+                - paragraph [ref=f93e138]:
+                  - generic [ref=f93e139]: וַיֹּ֣אמֶר אֱלֹהִ֗ים יִקָּו֨וּ הַמַּ֜יִם מִתַּ֤חַת הַשָּׁמַ֙יִם֙ אֶל־מָק֣וֹם אֶחָ֔ד וְתֵרָאֶ֖ה הַיַּבָּשָׁ֑ה וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f93e140]: God said, “Let the water below the sky be gathered into one area, that the dry land may appear.” And it was so.
+              - group "Genesis 1:10" [ref=f93e141] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e142]: "10"
+                - paragraph [ref=f93e143]:
+                  - generic [ref=f93e144]: וַיִּקְרָ֨א אֱלֹהִ֤ים ׀ לַיַּבָּשָׁה֙ אֶ֔רֶץ וּלְמִקְוֵ֥ה הַמַּ֖יִם קָרָ֣א יַמִּ֑ים וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f93e146]: God called the dry land Earth—and called the gathering of waters Seas. And God saw that this was good.
+              - group "Genesis 1:11" [ref=f93e147] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e148]: "11"
+                - paragraph [ref=f93e149]:
+                  - generic [ref=f93e150]: וַיֹּ֣אמֶר אֱלֹהִ֗ים תַּֽדְשֵׁ֤א הָאָ֙רֶץ֙ דֶּ֗שֶׁא עֵ֚שֶׂב מַזְרִ֣יעַ זֶ֔רַע עֵ֣ץ פְּרִ֞י עֹ֤שֶׂה פְּרִי֙ לְמִינ֔וֹ אֲשֶׁ֥ר זַרְעוֹ־ב֖וֹ עַל־הָאָ֑רֶץ וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f93e151]: "And God said, “Let the earth sprout vegetation: seed-bearing plants, fruit trees of every kind on earth that bear fruit with the seed in it.” And it was so."
+              - group "Genesis 1:12" [ref=f93e152] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e153]: "12"
+                - paragraph [ref=f93e154]:
+                  - generic [ref=f93e155]: וַתּוֹצֵ֨א הָאָ֜רֶץ דֶּ֠שֶׁא עֵ֣שֶׂב מַזְרִ֤יעַ זֶ֙רַע֙ לְמִינֵ֔הוּ וְעֵ֧ץ עֹֽשֶׂה־פְּרִ֛י אֲשֶׁ֥ר זַרְעוֹ־ב֖וֹ לְמִינֵ֑הוּ וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f93e156]: "The earth brought forth vegetation: seed-bearing plants of every kind, and trees of every kind bearing fruit with the seed in it. And God saw that this was good."
+              - group "Genesis 1:13" [ref=f93e157] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e158]: "13"
+                - paragraph [ref=f93e159]:
+                  - generic [ref=f93e160]: "וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם שְׁלִישִֽׁי׃ {פ}"
+                  - generic [ref=f93e162]: And there was evening and there was morning, a third day.
+              - group "Genesis 1:14" [ref=f93e163] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e164]: "14"
+                - paragraph [ref=f93e165]:
+                  - generic [ref=f93e166]: וַיֹּ֣אמֶר אֱלֹהִ֗ים יְהִ֤י מְאֹרֹת֙ בִּרְקִ֣יעַ הַשָּׁמַ֔יִם לְהַבְדִּ֕יל בֵּ֥ין הַיּ֖וֹם וּבֵ֣ין הַלָּ֑יְלָה וְהָי֤וּ לְאֹתֹת֙ וּלְמ֣וֹעֲדִ֔ים וּלְיָמִ֖ים וְשָׁנִֽים׃
+                  - generic [ref=f93e167]: God said, “Let there be lights in the expanse of the sky to separate day from night; they shall serve as signs for the set times—the days and the years;
+              - group "Genesis 1:15" [ref=f93e168] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e169]: "15"
+                - paragraph [ref=f93e170]:
+                  - generic [ref=f93e171]: וְהָי֤וּ לִמְאוֹרֹת֙ בִּרְקִ֣יעַ הַשָּׁמַ֔יִם לְהָאִ֖יר עַל־הָאָ֑רֶץ וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f93e172]: and they shall serve as lights in the expanse of the sky to shine upon the earth.” And it was so.
+              - group "Genesis 1:16" [ref=f93e173] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e174]: "16"
+                - paragraph [ref=f93e175]:
+                  - generic [ref=f93e176]: וַיַּ֣עַשׂ אֱלֹהִ֔ים אֶת־שְׁנֵ֥י הַמְּאֹרֹ֖ת הַגְּדֹלִ֑ים אֶת־הַמָּא֤וֹר הַגָּדֹל֙ לְמֶמְשֶׁ֣לֶת הַיּ֔וֹם וְאֶת־הַמָּא֤וֹר הַקָּטֹן֙ לְמֶמְשֶׁ֣לֶת הַלַּ֔יְלָה וְאֵ֖ת הַכּוֹכָבִֽים׃
+                  - generic [ref=f93e177]: God made the two great lights, the greater light to dominate the day and the lesser light to dominate the night, and the stars.
+              - group "Genesis 1:17" [ref=f93e178] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e179]: "17"
+                - paragraph [ref=f93e180]:
+                  - generic [ref=f93e181]: וַיִּתֵּ֥ן אֹתָ֛ם אֱלֹהִ֖ים בִּרְקִ֣יעַ הַשָּׁמָ֑יִם לְהָאִ֖יר עַל־הָאָֽרֶץ׃
+                  - generic [ref=f93e182]: And God set them in the expanse of the sky to shine upon the earth,
+              - group "Genesis 1:18" [ref=f93e183] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e184]: "18"
+                - paragraph [ref=f93e185]:
+                  - generic [ref=f93e186]: וְלִמְשֹׁל֙ בַּיּ֣וֹם וּבַלַּ֔יְלָה וּֽלְהַבְדִּ֔יל בֵּ֥ין הָא֖וֹר וּבֵ֣ין הַחֹ֑שֶׁךְ וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f93e187]: to dominate the day and the night, and to separate light from darkness. And God saw that this was good.
+              - group "Genesis 1:19" [ref=f93e188] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e189]: "19"
+                - paragraph [ref=f93e190]:
+                  - generic [ref=f93e191]: "וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם רְבִיעִֽי׃ {פ}"
+                  - generic [ref=f93e193]: And there was evening and there was morning, a fourth day.
+              - group "Genesis 1:20" [ref=f93e194] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e195]: "20"
+                - paragraph [ref=f93e196]:
+                  - generic [ref=f93e197]: וַיֹּ֣אמֶר אֱלֹהִ֔ים יִשְׁרְצ֣וּ הַמַּ֔יִם שֶׁ֖רֶץ נֶ֣פֶשׁ חַיָּ֑ה וְעוֹף֙ יְעוֹפֵ֣ף עַל־הָאָ֔רֶץ עַל־פְּנֵ֖י רְקִ֥יעַ הַשָּׁמָֽיִם׃
+                  - generic [ref=f93e198]: God said, “Let the waters bring forth swarms of living creatures, and birds that fly above the earth across the expanse of the sky.”
+              - group "Genesis 1:21" [ref=f93e199] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e200]: "21"
+                - paragraph [ref=f93e201]:
+                  - generic [ref=f93e202]: וַיִּבְרָ֣א אֱלֹהִ֔ים אֶת־הַתַּנִּינִ֖ם הַגְּדֹלִ֑ים וְאֵ֣ת כׇּל־נֶ֣פֶשׁ הַֽחַיָּ֣ה ׀ הָֽרֹמֶ֡שֶׂת אֲשֶׁר֩ שָׁרְצ֨וּ הַמַּ֜יִם לְמִֽינֵהֶ֗ם וְאֵ֨ת כׇּל־ע֤וֹף כָּנָף֙ לְמִינֵ֔הוּ וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f93e204]: God created the great sea monsters, and all the living creatures of every kind that creep, which the waters brought forth in swarms, and all the winged birds of every kind. And God saw that this was good.
+              - group "Genesis 1:22" [ref=f93e205] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e206]: "22"
+                - paragraph [ref=f93e207]:
+                  - generic [ref=f93e208]: וַיְבָ֧רֶךְ אֹתָ֛ם אֱלֹהִ֖ים לֵאמֹ֑ר פְּר֣וּ וּרְב֗וּ וּמִלְא֤וּ אֶת־הַמַּ֙יִם֙ בַּיַּמִּ֔ים וְהָע֖וֹף יִ֥רֶב בָּאָֽרֶץ׃
+                  - generic [ref=f93e209]: God blessed them, saying, “Be fertile and increase, fill the waters in the seas, and let the birds increase on the earth.”
+              - group "Genesis 1:23" [ref=f93e210] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e211]: "23"
+                - paragraph [ref=f93e212]:
+                  - generic [ref=f93e213]: "וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם חֲמִישִֽׁי׃ {פ}"
+                  - generic [ref=f93e215]: And there was evening and there was morning, a fifth day.
+              - group "Genesis 1:24" [ref=f93e216] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e217]: "24"
+                - paragraph [ref=f93e218]:
+                  - generic [ref=f93e219]: וַיֹּ֣אמֶר אֱלֹהִ֗ים תּוֹצֵ֨א הָאָ֜רֶץ נֶ֤פֶשׁ חַיָּה֙ לְמִינָ֔הּ בְּהֵמָ֥ה וָרֶ֛מֶשׂ וְחַֽיְתוֹ־אֶ֖רֶץ לְמִינָ֑הּ וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f93e220]: "God said, “Let the earth bring forth every kind of living creature: cattle, creeping things, and wild beasts of every kind.” And it was so."
+              - group "Genesis 1:25" [ref=f93e221] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e222]: "25"
+                - paragraph [ref=f93e223]:
+                  - generic [ref=f93e224]: וַיַּ֣עַשׂ אֱלֹהִים֩ אֶת־חַיַּ֨ת הָאָ֜רֶץ לְמִינָ֗הּ וְאֶת־הַבְּהֵמָה֙ לְמִינָ֔הּ וְאֵ֛ת כׇּל־רֶ֥מֶשׂ הָֽאֲדָמָ֖ה לְמִינֵ֑הוּ וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f93e225]: God made wild beasts of every kind and cattle of every kind, and all kinds of creeping things of the earth. And God saw that this was good.
+              - group "Genesis 1:26" [ref=f93e226] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e227]: "26"
+                - paragraph [ref=f93e228]:
+                  - generic [ref=f93e229]: וַיֹּ֣אמֶר אֱלֹהִ֔ים נַֽעֲשֶׂ֥ה אָדָ֛ם בְּצַלְמֵ֖נוּ כִּדְמוּתֵ֑נוּ וְיִרְדּוּ֩ בִדְגַ֨ת הַיָּ֜ם וּבְע֣וֹף הַשָּׁמַ֗יִם וּבַבְּהֵמָה֙ וּבְכׇל־הָאָ֔רֶץ וּבְכׇל־הָרֶ֖מֶשׂ הָֽרֹמֵ֥שׂ עַל־הָאָֽרֶץ׃
+                  - generic [ref=f93e230]: And God said, “Let us make humankind in our image, after our likeness. They shall rule the fish of the sea, the birds of the sky, the cattle, the whole earth, and all the creeping things that creep on earth.”
+              - group "Genesis 1:27" [ref=f93e231] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e232]: "27"
+                - paragraph [ref=f93e233]:
+                  - generic [ref=f93e234]: וַיִּבְרָ֨א אֱלֹהִ֤ים ׀ אֶת־הָֽאָדָם֙ בְּצַלְמ֔וֹ בְּצֶ֥לֶם אֱלֹהִ֖ים בָּרָ֣א אֹת֑וֹ זָכָ֥ר וּנְקֵבָ֖ה בָּרָ֥א אֹתָֽם׃
+                  - generic [ref=f93e237]:
+                    - generic [ref=f93e238]: And God created humankind in the divine image,
+                    - generic [ref=f93e239]: creating it in the image of God—
+                    - generic [ref=f93e240]: creating them male and female.
+              - group "Genesis 1:28" [ref=f93e241] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e242]: "28"
+                - paragraph [ref=f93e243]:
+                  - generic [ref=f93e244]: וַיְבָ֣רֶךְ אֹתָם֮ אֱלֹהִים֒ וַיֹּ֨אמֶר לָהֶ֜ם אֱלֹהִ֗ים פְּר֥וּ וּרְב֛וּ וּמִלְא֥וּ אֶת־הָאָ֖רֶץ וְכִבְשֻׁ֑הָ וּרְד֞וּ בִּדְגַ֤ת הַיָּם֙ וּבְע֣וֹף הַשָּׁמַ֔יִם וּבְכׇל־חַיָּ֖ה הָֽרֹמֶ֥שֶׂת עַל־הָאָֽרֶץ׃
+                  - generic [ref=f93e245]: God blessed them and God said to them, “Be fertile and increase, fill the earth and master it; and rule the fish of the sea, the birds of the sky, and all the living things that creep on earth.”
+              - group "Genesis 1:29" [ref=f93e246] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e247]: "29"
+                - paragraph [ref=f93e248]:
+                  - generic [ref=f93e249]: וַיֹּ֣אמֶר אֱלֹהִ֗ים הִנֵּה֩ נָתַ֨תִּי לָכֶ֜ם אֶת־כׇּל־עֵ֣שֶׂב ׀ זֹרֵ֣עַ זֶ֗רַע אֲשֶׁר֙ עַל־פְּנֵ֣י כׇל־הָאָ֔רֶץ וְאֶת־כׇּל־הָעֵ֛ץ אֲשֶׁר־בּ֥וֹ פְרִי־עֵ֖ץ זֹרֵ֣עַ זָ֑רַע לָכֶ֥ם יִֽהְיֶ֖ה לְאׇכְלָֽה׃
+                  - generic [ref=f93e251]: God said, “See, I give you every seed-bearing plant that is upon all the earth, and every tree that has seed-bearing fruit; they shall be yours for food.
+              - group "Genesis 1:30" [ref=f93e252] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e253]: "30"
+                - paragraph [ref=f93e254]:
+                  - generic [ref=f93e255]: וּֽלְכׇל־חַיַּ֣ת הָ֠אָ֠רֶץ וּלְכׇל־ע֨וֹף הַשָּׁמַ֜יִם וּלְכֹ֣ל ׀ רוֹמֵ֣שׂ עַל־הָאָ֗רֶץ אֲשֶׁר־בּוֹ֙ נֶ֣פֶשׁ חַיָּ֔ה אֶת־כׇּל־יֶ֥רֶק עֵ֖שֶׂב לְאׇכְלָ֑ה וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f93e257]: And to all the animals on land, to all the birds of the sky, and to everything that creeps on earth, in which there is the breath of life, [I give] all the green plants for food.” And it was so.
+              - group "Genesis 1:31" [ref=f93e258] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f93e259]: "31"
+                - paragraph [ref=f93e260]:
+                  - generic [ref=f93e261]: "וַיַּ֤רְא אֱלֹהִים֙ אֶת־כׇּל־אֲשֶׁ֣ר עָשָׂ֔ה וְהִנֵּה־ט֖וֹב מְאֹ֑ד וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם הַשִּׁשִּֽׁי׃ {פ}"
+                  - generic [ref=f93e263]: And God saw all that had been made, and found it very good. And there was evening and there was morning, the sixth day.
+        - complementary "About This Text" [ref=f93e269]:
+          - generic [ref=f93e270]:
+            - link "Resources" [ref=f93e271] [cursor=pointer]:
+              - /url: /Genesis.1.1?lang=bi&with=all&lang2=bi
+            - button "Show in Hebrew" [ref=f93e275] [cursor=pointer]
+            - button "Close" [ref=f93e276] [cursor=pointer]
+          - generic [ref=f93e280]:
+            - region "About This Text" [ref=f93e281]:
+              - heading "About This Text" [level=3] [ref=f93e282]
+              - link "Genesis" [ref=f93e283] [cursor=pointer]:
+                - /url: /Genesis
+              - generic [ref=f93e284]: Tanakh
+              - paragraph [ref=f93e286]: Genesis (“Bereshit”) is the first book of the Torah, Judaism’s foundational text, and the only one consisting almost entirely of stories, with just three explicit laws. It tells of the origins of mankind and the Israelites, with stories on creation, Adam and Eve, Noah’s ark, the patriarchs and matriarchs - Abraham and Sarah, Isaac and Rebecca, Jacob, Leah and Rachel - and Joseph and his brothers. Its narratives depict figures as they encounter God, face wandering and exile, and grapple with conflict in family relationships
+              - generic [ref=f93e287]: "Composed: Sinai/Canaan (c.1400 – c.400 BCE)"
+            - region "Current Version" [ref=f93e288]:
+              - heading "Current Version" [level=3] [ref=f93e289]
+              - article [ref=f93e290]:
+                - heading [level=3] [ref=f93e291]:
+                  - link "Miqra according to the Masorah" [ref=f93e292] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=bi&vside=Miqra_according_to_the_Masorah|he&with=Version+Open&lang2=bi
+                - generic [ref=f93e293]:
+                  - text: "Miqra According to the Masorah (MAM) is a digital Hebrew edition of the Tanakh based on the Aleppo Codex and related manuscripts. It is designed for readers, and as such it contains added elements to aid vocalization of the text. For instance: When an accent is marked in an unstressed syllable, an extra accent is added in the proper place (pashta, zarqa, segol, telisha). Legarmeih and paseq are visibly distinguished. Qamaz qatan is indicated by its designated Unicode character (alternatives are documented where traditions differ about its application).The text of MAM is fully documented. The"
+                  - link "complete introduction" [ref=f93e294] [cursor=pointer]:
+                    - /url: https://he.wikisource.org/wiki/%D7%9E%D7%A9%D7%AA%D7%9E%D7%A9:Dovi/%D7%9E%D7%A7%D7%A8%D7%90_%D7%A2%D7%9C_%D7%A4%D7%99_%D7%94%D7%9E%D7%A1%D7%95%D7%A8%D7%94/%D7%9E%D7%99%D7%93%D7%A2_%D7%A2%D7%9C_%D7%9E%D7%94%D7%93%D7%95%D7%A8%D7%94_%D7%96%D7%95
+                  - text: to the edition (Hebrew) explains the types of editorial decisions that have been made and the reasons for them (
+                  - link "English abstract" [ref=f93e295] [cursor=pointer]:
+                    - /url: https://en.wikisource.org/wiki/User:Dovi/Miqra_according_to_the_Masorah#About_this_Edition_(English_Abstract)
+                  - text: ). In addition, every word in the Bible about which there is some textual concern or ambiguity includes a documentation note; these notes can be viewed conveniently
+                  - link "here" [ref=f93e296] [cursor=pointer]:
+                    - /url: https://bdenckla.github.io/MAM-with-doc/
+                  - text: . If an error is discovered, it may be reported to
+                  - link "User:Dovi" [ref=f93e297] [cursor=pointer]:
+                    - /url: https://he.wikisource.org/wiki/%D7%A9%D7%99%D7%97%D7%AA_%D7%9E%D7%A9%D7%AA%D7%9E%D7%A9:Dovi
+                  - text: at Hebrew Wikisource. Please check the documentation notes before reporting an error.
+                - generic [ref=f93e299]:
+                  - generic [ref=f93e300]:
+                    - generic [ref=f93e301]:
+                      - term [ref=f93e302]: "Source:"
+                      - definition [ref=f93e303]:
+                        - link "he.wikisource.org" [ref=f93e304] [cursor=pointer]:
+                          - /url: https://he.wikisource.org/wiki/%D7%9E%D7%A9%D7%AA%D7%9E%D7%A9:Dovi/%D7%9E%D7%A7%D7%A8%D7%90_%D7%A2%D7%9C_%D7%A4%D7%99_%D7%94%D7%9E%D7%A1%D7%95%D7%A8%D7%94
+                    - generic [ref=f93e305]:
+                      - term [ref=f93e306]: "License:"
+                      - definition [ref=f93e307]:
+                        - link "CC-BY-SA" [ref=f93e308] [cursor=pointer]:
+                          - /url: https://creativecommons.org/licenses/by-sa/3.0/
+                  - paragraph [ref=f93e309]:
+                    - link "Revision History" [ref=f93e310] [cursor=pointer]:
+                      - /url: /activity/Genesis.1.1/he/Miqra_according_to_the_Masorah
+            - region "Current Translation" [ref=f93e311]:
+              - heading "Current Translation" [level=3] [ref=f93e312]
+              - article [ref=f93e313]:
+                - heading [level=3] [ref=f93e314]:
+                  - 'link "THE JPS TANAKH: Gender-Sensitive Edition" [ref=f93e315] [cursor=pointer]':
+                    - /url: /Genesis.1.1?lang=bi&vside=THE_JPS_TANAKH:_Gender-Sensitive_Edition|en&with=Translation+Open&lang2=bi
+                - generic [ref=f93e316]:
+                  - link "Preface" [ref=f93e317] [cursor=pointer]:
+                    - /url: https://purl.org/jps/rjps-preface
+                  - link "Notes on Gender in Translation" [ref=f93e318] [cursor=pointer]:
+                    - /url: https://purl.org/jps/gender
+                  - link "Commentary on Translation Choices in the JPS TANAKH (RJPS)" [ref=f93e319] [cursor=pointer]:
+                    - /url: https://purl.org/scholar/rjps-comm
+                - generic [ref=f93e320]:
+                  - generic [ref=f93e321]:
+                    - generic [ref=f93e322]:
+                      - generic [ref=f93e323]:
+                        - term [ref=f93e324]: "Source:"
+                        - definition [ref=f93e325]:
+                          - link "jps.org" [ref=f93e326] [cursor=pointer]:
+                            - /url: https://jps.org/books/the-jps-tanakh-gender-sensitive-edition/
+                      - generic [ref=f93e327]:
+                        - term [ref=f93e328]: "License:"
+                        - definition [ref=f93e329]:
+                          - link "CC-BY-NC" [ref=f93e330] [cursor=pointer]:
+                            - /url: https://creativecommons.org/licenses/by-nc/4.0/
+                    - paragraph [ref=f93e331]:
+                      - link "Revision History" [ref=f93e332] [cursor=pointer]:
+                        - /url: /activity/Genesis.1.1/en/THE_JPS_TANAKH:_Gender-Sensitive_Edition
+                      - link "Buy in Print" [ref=f93e333] [cursor=pointer]:
+                        - /url: https://jps.org/books/the-jps-tanakh-gender-sensitive-edition/
+                  - link [ref=f93e334] [cursor=pointer]:
+                    - /url: https://jps.org/books/the-jps-tanakh-gender-sensitive-edition/
+                    - img "Buy now" [ref=f93e335]
+            - region "Source Versions" [ref=f93e336]:
+              - heading "Alternate Source Versions" [level=3] [ref=f93e337]
+              - article [ref=f93e338]:
+                - heading [level=3] [ref=f93e339]:
+                  - link "Tanach with Ta'amei Hamikra" [ref=f93e340] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=bi&vside=Tanach_with_Ta'amei_Hamikra|he&with=Version+Open&lang2=bi
+                - link "Select Tanach with Ta'amei Hamikra" [ref=f93e341] [cursor=pointer]:
+                  - /url: /Genesis.1.1?vhe=hebrew|Tanach_with_Ta'amei_Hamikra&lang=bi&with=About&lang2=bi
+                  - text: Select Version
+                - generic [ref=f93e343]:
+                  - generic [ref=f93e344]:
+                    - generic [ref=f93e345]:
+                      - term [ref=f93e346]: "Source:"
+                      - definition [ref=f93e347]:
+                        - link "tanach.us" [ref=f93e348] [cursor=pointer]:
+                          - /url: http://www.tanach.us/Tanach.xml
+                    - generic [ref=f93e349]:
+                      - term [ref=f93e350]: "License:"
+                      - definition [ref=f93e351]:
+                        - link "Public Domain" [ref=f93e352] [cursor=pointer]:
+                          - /url: https://en.wikipedia.org/wiki/Public_domain
+                  - paragraph [ref=f93e353]:
+                    - link "Revision History" [ref=f93e354] [cursor=pointer]:
+                      - /url: /activity/Genesis.1.1/he/Tanach_with_Ta'amei_Hamikra
+              - article [ref=f93e355]:
+                - heading [level=3] [ref=f93e356]:
+                  - link "Tanach with Text Only" [ref=f93e357] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=bi&vside=Tanach_with_Text_Only|he&with=Version+Open&lang2=bi
+                - link "Select Tanach with Text Only" [ref=f93e358] [cursor=pointer]:
+                  - /url: /Genesis.1.1?vhe=hebrew|Tanach_with_Text_Only&lang=bi&with=About&lang2=bi
+                  - text: Select Version
+                - generic [ref=f93e360]:
+                  - generic [ref=f93e361]:
+                    - generic [ref=f93e362]:
+                      - term [ref=f93e363]: "Source:"
+                      - definition [ref=f93e364]:
+                        - link "tanach.us" [ref=f93e365] [cursor=pointer]:
+                          - /url: http://www.tanach.us/Tanach.xml
+                    - generic [ref=f93e366]:
+                      - term [ref=f93e367]: "License:"
+                      - definition [ref=f93e368]:
+                        - link "Public Domain" [ref=f93e369] [cursor=pointer]:
+                          - /url: https://en.wikipedia.org/wiki/Public_domain
+                  - paragraph [ref=f93e370]:
+                    - link "Revision History" [ref=f93e371] [cursor=pointer]:
+                      - /url: /activity/Genesis.1.1/he/Tanach_with_Text_Only
+              - article [ref=f93e372]:
+                - heading [level=3] [ref=f93e373]:
+                  - link "Tanach with Nikkud" [ref=f93e374] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=bi&vside=Tanach_with_Nikkud|he&with=Version+Open&lang2=bi
+                - link "Select Tanach with Nikkud" [ref=f93e375] [cursor=pointer]:
+                  - /url: /Genesis.1.1?vhe=hebrew|Tanach_with_Nikkud&lang=bi&with=About&lang2=bi
+                  - text: Select Version
+                - generic [ref=f93e377]:
+                  - generic [ref=f93e378]:
+                    - generic [ref=f93e379]:
+                      - term [ref=f93e380]: "Source:"
+                      - definition [ref=f93e381]:
+                        - link "tanach.us" [ref=f93e382] [cursor=pointer]:
+                          - /url: http://www.tanach.us/Tanach.xml
+                    - generic [ref=f93e383]:
+                      - term [ref=f93e384]: "License:"
+                      - definition [ref=f93e385]:
+                        - link "Public Domain" [ref=f93e386] [cursor=pointer]:
+                          - /url: https://en.wikipedia.org/wiki/Public_domain
+                  - paragraph [ref=f93e387]:
+                    - link "Revision History" [ref=f93e388] [cursor=pointer]:
+                      - /url: /activity/Genesis.1.1/he/Tanach_with_Nikkud
+              - article [ref=f93e389]:
+                - heading [level=3] [ref=f93e390]:
+                  - link "Saadia Gaon's Judeo-Arabic Torah" [ref=f93e391] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=bi&vside=Saadia_Gaon's_Judeo-Arabic_Torah|he&with=Version+Open&lang2=bi
+                - link "Select Saadia Gaon's Judeo-Arabic Torah" [ref=f93e392] [cursor=pointer]:
+                  - /url: /Genesis.1.1?vhe=hebrew|Saadia_Gaon's_Judeo-Arabic_Torah&lang=bi&with=About&lang2=bi
+                  - text: Select Version
+                - generic [ref=f93e394]:
+                  - generic [ref=f93e396]:
+                    - term [ref=f93e397]: "Source:"
+                    - definition [ref=f93e398]:
+                      - link "sefaria.org" [ref=f93e399] [cursor=pointer]:
+                        - /url: https://www.sefaria.org/Tafsir_Rasag%2C_Genesis.1.1?lang=he&with=all&lang2=he
+                  - paragraph [ref=f93e400]:
+                    - link "Revision History" [ref=f93e401] [cursor=pointer]:
+                      - /url: /activity/Genesis.1.1/he/Saadia_Gaon's_Judeo-Arabic_Torah
+            - region "Related Topics" [ref=f93e402]:
+              - heading "Related Topics" [level=3] [ref=f93e403]
+              - list [ref=f93e404]:
+                - listitem [ref=f93e405]:
+                  - link "Abraham" [ref=f93e406] [cursor=pointer]:
+                    - /url: /topics/abraham
+                - listitem [ref=f93e407]:
+                  - link "Jacob" [ref=f93e408] [cursor=pointer]:
+                    - /url: /topics/jacob
+                - listitem [ref=f93e409]:
+                  - link "Joseph" [ref=f93e410] [cursor=pointer]:
+                    - /url: /topics/joseph
+                - listitem [ref=f93e411]:
+                  - link "Isaac" [ref=f93e412] [cursor=pointer]:
+                    - /url: /topics/isaac
+                - listitem [ref=f93e413]:
+                  - link "Esau" [ref=f93e414] [cursor=pointer]:
+                    - /url: /topics/esau
+              - button "More" [ref=f93e415] [cursor=pointer]
+            - region "Download Text" [ref=f93e416]:
+              - heading "Download Text" [level=3] [ref=f93e417]
+              - generic [ref=f93e418]:
+                - combobox "Select Version" [ref=f93e419]:
+                  - option "Select Version" [selected]
+                  - option "benjamin derhambakhsh 2022 [fa] (Persian)"
+                  - option "Bible du Rabbinat 1899 [fr] (French)"
+                  - option "Bible in Polish, trans. Izaak Cylkow, 1841 - 1908 [pl] (Polish)"
+                  - option "Biblia de Ferrara [lad] (Ladino)"
+                  - option "BJC - [pt] (Portuguese)"
+                  - option "Der Pentateuch, übersetzt und erläutert von Samson Raphael Hirsch. Frankfurt am Main, 1867-1878 [de] (German)"
+                  - option "Deutsche Torah Übersetzung - William Grayson - 2017 (zur freien Verwendung) [de] (German)"
+                  - option "Die fünf Bücher Moses, trans. Dr. J. Wohlgemuth, Rödelheim 1899 [de] (German)"
+                  - option "Die vier und zwanzig Bücher der Heiligen Schrift. Unter der Redaction von Dr. Zunz übersetzt von H. Arnheim, Dr. Julius Fürst, Dr. M. Sachs. Berlin 1838 [de] (German)"
+                  - option "El Pentateuco Con El Comentario de Rabí Shelomó Itzjakí (Rashí) [es] (Spanish)"
+                  - option "Il Pentateuco. Traduzione italiana di Samuel David Luzzatto, 1872 [it] (Italian)"
+                  - option "Jewish English Torah (English)"
+                  - option "Judeo-Italian Pentateuch transcribed by Robbie Kramm [itk] (itk)"
+                  - option "La bible d'André Chouraqui [fr] (French)"
+                  - option "La Bible, Traduction Nouvelle, Samuel Cahen, 1831 [fr] (French)"
+                  - option "La Malnova Testamento, L.L.Zamenhof [eo] (Esperanto)"
+                  - option "Metsudah Chumash, Metsudah Publications, 2009 (English)"
+                  - option "Metsudah Chumash, Metsudah Publications, 2009 [with Onkelos translation] (English)"
+                  - option "Miqra according to the Masorah (Hebrew)"
+                  - option "Miqra Mevoar, trans. and edited by David Kokhav, Jerusalem 2020 (Hebrew)"
+                  - option "Modernized Tanakh - Based on JPS 1917, Edited by Adam Cohn (English)"
+                  - option "Persian translation by Mashallah Rahman Pour Davud and Hakham Musa Zargari, Otzar haTorah, 1985 [fa] (Persian)"
+                  - option "Publicado em 5784, Saymon Pires da Silva [pt] (Portuguese)"
+                  - option "Rabbi Mike Feuer, Jerusalem Anthology (English)"
+                  - option "Russian Torah translation, by Dmitri Slivniak, Ph.D., edited by Dr. Itzhak Streshinsky. Da Project, 2011 [ru] (Russian)"
+                  - option "Saadia Gaon's Judeo-Arabic Torah (Hebrew)"
+                  - option "Sefaria Community Translation (English)"
+                  - option "Sefaria Community Translation [es] (Spanish)"
+                  - option "Sefaria Community Translation [fi] (Finnish)"
+                  - option "Sefaria Community Translation [pt] (Portuguese)"
+                  - option "Sociedade Biblica Britânica [pt] (Portuguese)"
+                  - option "Suomi Käännös [fi] (Finnish)"
+                  - option "Suomi Käännös By Ezra Lindholm [fi] (Finnish)"
+                  - option "Tanach Completo em Português [pt] (Portuguese)"
+                  - option "Tanach with Nikkud (Hebrew)"
+                  - option "Tanach with Ta'amei Hamikra (Hebrew)"
+                  - option "Tanach with Text Only (Hebrew)"
+                  - option "Tanaj Español, trans. Rav Yehuda Ribco, 2026 [es] (Spanish)"
+                  - option "Tanakh in Yiddish. Translated by Ch. Neuhausen, A. Hyman Charlap; NY 1914 [yi] (Hebrew)"
+                  - 'option "Tanakh: The Holy Scriptures, published by JPS (English)"'
+                  - option "The Contemporary Torah, Jewish Publication Society, 2006 (English)"
+                  - 'option "The Holy Scriptures: A New Translation (JPS 1917) (English)"'
+                  - 'option "THE JPS TANAKH: Gender-Sensitive Edition (English)"'
+                  - option "The Koren Jerusalem Bible (English)"
+                  - option "The Philosophical Tanakh (English)"
+                  - option "The Rashi chumash by Rabbi Shraga Silverstein (English)"
+                  - option "Tora în română – tradusă de rabin Șlomo Sorin Rosen, 2023 [ro] (English)"
+                  - option "Tora ve Aftara [tr] (English)"
+                  - option "Torah Yesharah, translated and edited by Chas. Kahane. New York, 1963 (English)"
+                  - option "Traduction française sous la direction du Grand-Rabbin Zadoc Kahn [fr] (French)"
+                  - option "Trazladado en la lingua Espanyola, Estamperia de A. H. Boyadjian, Konstantinopla 1873. Transkrito por Yehuda Sidi, 2021 [lad] (Ladino)"
+                  - option "Turkish Torah Translation by Moshe Farsi [tr] (English)"
+                  - option "Yehoyesh's Yiddish Tanakh Translation [yi] (Yiddish)"
+                  - option "Перевод с иврита Давида Сафронова под редакцией Андрея Графова [ru] (Russian)"
+                  - option "Merged Version (Hebrew)"
+                  - option "Merged Version (English)"
+                - combobox "Select Format" [ref=f93e420]:
+                  - option "Select Format" [selected]
+                  - option "Text (with Tags)"
+                  - option "Text (without Tags)"
+                  - option "CSV"
+                  - option "JSON"
+                - link "Download" [disabled] [ref=f93e421]

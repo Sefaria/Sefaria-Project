@@ -1,0 +1,72 @@
+- generic [ref=e3]:
+  - generic [ref=e4] [cursor=pointer]
+  - complementary [ref=e5]:
+    - generic [ref=e6]:
+      - generic [ref=e7]: Level
+      - generic [ref=e8]: —
+      - generic [ref=e9]:
+        - generic [ref=e10]: ☮ Shalom
+        - generic [ref=e13]: "75"
+      - generic [ref=e14]:
+        - generic [ref=e15]: ⭐ Score 0
+        - generic [ref=e16]: ⏱ 0:00
+    - generic [ref=e18]: 📋 Clipboard (who you've asked)
+    - generic [ref=e22]:
+      - button "⏸ Pause" [ref=e23] [cursor=pointer]
+      - button "📖 Rules" [ref=e24] [cursor=pointer]
+      - button "🔊" [ref=e25] [cursor=pointer]
+  - generic [ref=e27]:
+    - heading "GABBAI!" [level=1] [ref=e28]
+    - generic [ref=e29]: Run the shul. Keep the peace. Don't forget the Levi.
+    - generic [ref=e30]:
+      - generic [ref=e31]: Chazan Speed
+      - generic [ref=e32]:
+        - button "Leisurely" [ref=e33] [cursor=pointer]
+        - button "Regular 🔒" [disabled] [ref=e57]:
+          - generic [ref=e80]: Regular
+          - generic [ref=e81]: 🔒
+        - button "Lightning 🔒" [disabled] [ref=e82]:
+          - generic [ref=e105]: Lightning
+          - generic [ref=e106]: 🔒
+      - generic [ref=e107]: The chazan who sings every word. Time to think. Every win adds a chazan.
+    - generic [ref=e108]:
+      - generic [ref=e109] [cursor=pointer]:
+        - generic [ref=e110]: LEVEL 1
+        - generic [ref=e111]: Monday Morning
+        - generic [ref=e112]: "Sheni: a simple weekday Shacharit"
+        - generic [ref=e113]: Complexity ●○○○○
+        - generic [ref=e114]: ★★★
+      - generic [ref=e115]:
+        - generic [ref=e116]: 🔒
+        - generic [ref=e117]: LEVEL 2
+        - generic [ref=e118]: Rosh Chodesh Thursday
+        - generic [ref=e119]: Hallel, Musaf, 4 aliyot, and a yahrzeit
+        - generic [ref=e120]: Complexity ●●○○○
+        - generic [ref=e121]: ★★★
+      - generic [ref=e122]:
+        - generic [ref=e123]: 🔒
+        - generic [ref=e124]: LEVEL 3
+        - generic [ref=e125]: Shabbat Morning
+        - generic [ref=e126]: 7 aliyot, Maftir, Haftarah, drasha, Musaf
+        - generic [ref=e127]: Complexity ●●●○○
+        - generic [ref=e128]: ★★★
+      - generic [ref=e129]:
+        - generic [ref=e130]: 🔒
+        - generic [ref=e131]: LEVEL 4
+        - generic [ref=e132]: Bar Mitzvah Shabbat
+        - generic [ref=e133]: The whole mishpacha is here
+        - generic [ref=e134]: Complexity ●●●●○
+        - generic [ref=e135]: ★★★
+      - generic [ref=e136]:
+        - generic [ref=e137]: 🔒
+        - generic [ref=e138]: LEVEL 5
+        - generic [ref=e139]: Shabbat Rosh Chodesh Mega-Simcha
+        - generic [ref=e140]: Two Torahs. Aufruf. Bar Mitzvah. Yahrzeit. Chaos.
+        - generic [ref=e141]: Complexity ●●●●●
+        - generic [ref=e142]: ★★★
+    - generic [ref=e143]:
+      - button "How to Play" [ref=e144] [cursor=pointer]
+      - button "Halacha Cheat Sheet" [ref=e145] [cursor=pointer]
+      - generic [ref=e146] [cursor=pointer]:
+        - checkbox "Unlock all levels" [ref=e147]
+        - text: Unlock all levels

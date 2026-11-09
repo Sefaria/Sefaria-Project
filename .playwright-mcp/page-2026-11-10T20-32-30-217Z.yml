@@ -1,0 +1,693 @@
+- generic [ref=f69e3]:
+  - link "Skip to main content" [ref=f69e4] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=f69e6]:
+    - generic [ref=f69e7]:
+      - navigation "Primary navigation" [ref=f69e8]:
+        - link [ref=f69e9] [cursor=pointer]:
+          - /url: /
+          - img "Sefaria library logo" [ref=f69e10]
+        - generic [ref=f69e11]:
+          - link "Texts" [ref=f69e12] [cursor=pointer]:
+            - /url: /texts
+          - link "Topics" [ref=f69e14] [cursor=pointer]:
+            - /url: /topics
+          - link "Donate" [ref=f69e16] [cursor=pointer]:
+            - /url: https://donate.sefaria.org/give/451346/#!/donation/checkout?c_src=Header
+      - generic [ref=f69e18]:
+        - search "Site search" [ref=f69e20]:
+          - button "Search" [ref=f69e21] [cursor=pointer]
+          - combobox "Search for Texts or Keywords Here" [ref=f69e22]
+        - link "Sign Up" [ref=f69e23] [cursor=pointer]:
+          - /url: /register?next=%2FGenesis.1.1%3Flang%3Dbi%26with%3DNavigation%26lang2%3Dbi
+        - generic [ref=f69e25]:
+          - link "Help" [ref=f69e26] [cursor=pointer]:
+            - /url: https://help.sefaria.org/hc/en-us
+          - button "Toggle Interface Language Menu" [ref=f69e30] [cursor=pointer]
+          - button "Library" [ref=f69e34] [cursor=pointer]
+          - button "Account menu" [ref=f69e38] [cursor=pointer]
+  - main [ref=f69e39]:
+    - 'region "Reading panel: Genesis 1" [ref=f69e44]':
+      - generic [ref=f69e45]:
+        - generic [ref=f69e48]:
+          - generic [ref=f69e52]:
+            - button "Back to the library" [ref=f69e55] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f69e56]: ×
+            - generic [ref=f69e57]:
+              - heading [level=1] [ref=f69e58]:
+                - link "Genesis 1:1" [ref=f69e59] [cursor=pointer]:
+                  - /url: /Genesis
+              - generic [ref=f69e60]: Revised JPS, 2023
+            - generic [ref=f69e62]:
+              - button "Save \"Genesis 1:1\"" [ref=f69e63] [cursor=pointer]
+              - button "Text display options" [ref=f69e65] [cursor=pointer]
+          - region "Suggestion" [ref=f69e67]:
+            - paragraph [ref=f69e68]:
+              - generic [ref=f69e69]:
+                - text: Want to
+                - strong [ref=f69e70]: change
+                - text: the translation?
+            - button "Go to translations" [ref=f69e72] [cursor=pointer]
+            - button "Close suggestion" [ref=f69e75] [cursor=pointer]
+          - generic [ref=f69e79]:
+            - paragraph [ref=f69e81]: Genesis
+            - region "Genesis 1" [ref=f69e83]:
+              - heading "1" [level=2] [ref=f69e85]
+              - heading "Bereshit" [level=3] [ref=f69e86]
+              - group "Genesis 1:1" [ref=f69e87] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e88]: "1"
+                - paragraph [ref=f69e89]:
+                  - generic [ref=f69e90]: בְּרֵאשִׁ֖ית בָּרָ֣א אֱלֹהִ֑ים אֵ֥ת הַשָּׁמַ֖יִם וְאֵ֥ת הָאָֽרֶץ׃
+                  - generic [ref=f69e93]:
+                    - text: When God began to create
+                    - button "a" [ref=f69e94]
+                    - text: heaven and earth—
+              - group "Genesis 1:2" [ref=f69e95] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e96]: "2"
+                - paragraph [ref=f69e97]:
+                  - generic [ref=f69e98]: וְהָאָ֗רֶץ הָיְתָ֥ה תֹ֙הוּ֙ וָבֹ֔הוּ וְחֹ֖שֶׁךְ עַל־פְּנֵ֣י תְה֑וֹם וְר֣וּחַ אֱלֹהִ֔ים מְרַחֶ֖פֶת עַל־פְּנֵ֥י הַמָּֽיִם׃
+                  - generic [ref=f69e100]:
+                    - text: the earth being unformed and void, with darkness over the surface of the deep and a wind from
+                    - button "b" [ref=f69e101]
+                    - text: God sweeping over the water—
+              - group "Genesis 1:3" [ref=f69e102] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e103]: "3"
+                - paragraph [ref=f69e104]:
+                  - generic [ref=f69e105]: וַיֹּ֥אמֶר אֱלֹהִ֖ים יְהִ֣י א֑וֹר וַֽיְהִי־אֽוֹר׃
+                  - generic [ref=f69e106]: God said, “Let there be light”; and there was light.
+              - group "Genesis 1:4" [ref=f69e107] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e108]: "4"
+                - paragraph [ref=f69e109]:
+                  - generic [ref=f69e110]: וַיַּ֧רְא אֱלֹהִ֛ים אֶת־הָא֖וֹר כִּי־ט֑וֹב וַיַּבְדֵּ֣ל אֱלֹהִ֔ים בֵּ֥ין הָא֖וֹר וּבֵ֥ין הַחֹֽשֶׁךְ׃
+                  - generic [ref=f69e111]: God saw that the light was good, and God separated the light from the darkness.
+              - group "Genesis 1:5" [ref=f69e112] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e113]: "5"
+                - paragraph [ref=f69e114]:
+                  - generic [ref=f69e115]: "וַיִּקְרָ֨א אֱלֹהִ֤ים ׀ לָאוֹר֙ י֔וֹם וְלַחֹ֖שֶׁךְ קָ֣רָא לָ֑יְלָה וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם אֶחָֽד׃ {פ}"
+                  - generic [ref=f69e118]:
+                    - text: God called the light Day—and called the darkness Night. And there was evening and there was morning, a first day.
+                    - button "c" [ref=f69e119]
+              - group "Genesis 1:6" [ref=f69e120] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e121]: "6"
+                - paragraph [ref=f69e122]:
+                  - generic [ref=f69e123]: וַיֹּ֣אמֶר אֱלֹהִ֔ים יְהִ֥י רָקִ֖יעַ בְּת֣וֹךְ הַמָּ֑יִם וִיהִ֣י מַבְדִּ֔יל בֵּ֥ין מַ֖יִם לָמָֽיִם׃
+                  - generic [ref=f69e124]: God said, “Let there be an expanse in the midst of the water, that it may separate water from water.”
+              - group "Genesis 1:7" [ref=f69e125] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e126]: "7"
+                - paragraph [ref=f69e127]:
+                  - generic [ref=f69e128]: וַיַּ֣עַשׂ אֱלֹהִים֮ אֶת־הָרָקִ֒יעַ֒ וַיַּבְדֵּ֗ל בֵּ֤ין הַמַּ֙יִם֙ אֲשֶׁר֙ מִתַּ֣חַת לָרָקִ֔יעַ וּבֵ֣ין הַמַּ֔יִם אֲשֶׁ֖ר מֵעַ֣ל לָרָקִ֑יעַ וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f69e129]: God made the expanse, and it separated the water that was below the expanse from the water that was above the expanse. And it was so.
+              - group "Genesis 1:8" [ref=f69e130] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e131]: "8"
+                - paragraph [ref=f69e132]:
+                  - generic [ref=f69e133]: "וַיִּקְרָ֧א אֱלֹהִ֛ים לָֽרָקִ֖יעַ שָׁמָ֑יִם וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם שֵׁנִֽי׃ {פ}"
+                  - generic [ref=f69e135]: God called the expanse Sky. And there was evening and there was morning, a second day.
+              - group "Genesis 1:9" [ref=f69e136] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e137]: "9"
+                - paragraph [ref=f69e138]:
+                  - generic [ref=f69e139]: וַיֹּ֣אמֶר אֱלֹהִ֗ים יִקָּו֨וּ הַמַּ֜יִם מִתַּ֤חַת הַשָּׁמַ֙יִם֙ אֶל־מָק֣וֹם אֶחָ֔ד וְתֵרָאֶ֖ה הַיַּבָּשָׁ֑ה וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f69e140]: God said, “Let the water below the sky be gathered into one area, that the dry land may appear.” And it was so.
+              - group "Genesis 1:10" [ref=f69e141] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e142]: "10"
+                - paragraph [ref=f69e143]:
+                  - generic [ref=f69e144]: וַיִּקְרָ֨א אֱלֹהִ֤ים ׀ לַיַּבָּשָׁה֙ אֶ֔רֶץ וּלְמִקְוֵ֥ה הַמַּ֖יִם קָרָ֣א יַמִּ֑ים וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f69e146]: God called the dry land Earth—and called the gathering of waters Seas. And God saw that this was good.
+              - group "Genesis 1:11" [ref=f69e147] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e148]: "11"
+                - paragraph [ref=f69e149]:
+                  - generic [ref=f69e150]: וַיֹּ֣אמֶר אֱלֹהִ֗ים תַּֽדְשֵׁ֤א הָאָ֙רֶץ֙ דֶּ֗שֶׁא עֵ֚שֶׂב מַזְרִ֣יעַ זֶ֔רַע עֵ֣ץ פְּרִ֞י עֹ֤שֶׂה פְּרִי֙ לְמִינ֔וֹ אֲשֶׁ֥ר זַרְעוֹ־ב֖וֹ עַל־הָאָ֑רֶץ וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f69e151]: "And God said, “Let the earth sprout vegetation: seed-bearing plants, fruit trees of every kind on earth that bear fruit with the seed in it.” And it was so."
+              - group "Genesis 1:12" [ref=f69e152] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e153]: "12"
+                - paragraph [ref=f69e154]:
+                  - generic [ref=f69e155]: וַתּוֹצֵ֨א הָאָ֜רֶץ דֶּ֠שֶׁא עֵ֣שֶׂב מַזְרִ֤יעַ זֶ֙רַע֙ לְמִינֵ֔הוּ וְעֵ֧ץ עֹֽשֶׂה־פְּרִ֛י אֲשֶׁ֥ר זַרְעוֹ־ב֖וֹ לְמִינֵ֑הוּ וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f69e156]: "The earth brought forth vegetation: seed-bearing plants of every kind, and trees of every kind bearing fruit with the seed in it. And God saw that this was good."
+              - group "Genesis 1:13" [ref=f69e157] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e158]: "13"
+                - paragraph [ref=f69e159]:
+                  - generic [ref=f69e160]: "וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם שְׁלִישִֽׁי׃ {פ}"
+                  - generic [ref=f69e162]: And there was evening and there was morning, a third day.
+              - group "Genesis 1:14" [ref=f69e163] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e164]: "14"
+                - paragraph [ref=f69e165]:
+                  - generic [ref=f69e166]: וַיֹּ֣אמֶר אֱלֹהִ֗ים יְהִ֤י מְאֹרֹת֙ בִּרְקִ֣יעַ הַשָּׁמַ֔יִם לְהַבְדִּ֕יל בֵּ֥ין הַיּ֖וֹם וּבֵ֣ין הַלָּ֑יְלָה וְהָי֤וּ לְאֹתֹת֙ וּלְמ֣וֹעֲדִ֔ים וּלְיָמִ֖ים וְשָׁנִֽים׃
+                  - generic [ref=f69e167]: God said, “Let there be lights in the expanse of the sky to separate day from night; they shall serve as signs for the set times—the days and the years;
+              - group "Genesis 1:15" [ref=f69e168] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e169]: "15"
+                - paragraph [ref=f69e170]:
+                  - generic [ref=f69e171]: וְהָי֤וּ לִמְאוֹרֹת֙ בִּרְקִ֣יעַ הַשָּׁמַ֔יִם לְהָאִ֖יר עַל־הָאָ֑רֶץ וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f69e172]: and they shall serve as lights in the expanse of the sky to shine upon the earth.” And it was so.
+              - group "Genesis 1:16" [ref=f69e173] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e174]: "16"
+                - paragraph [ref=f69e175]:
+                  - generic [ref=f69e176]: וַיַּ֣עַשׂ אֱלֹהִ֔ים אֶת־שְׁנֵ֥י הַמְּאֹרֹ֖ת הַגְּדֹלִ֑ים אֶת־הַמָּא֤וֹר הַגָּדֹל֙ לְמֶמְשֶׁ֣לֶת הַיּ֔וֹם וְאֶת־הַמָּא֤וֹר הַקָּטֹן֙ לְמֶמְשֶׁ֣לֶת הַלַּ֔יְלָה וְאֵ֖ת הַכּוֹכָבִֽים׃
+                  - generic [ref=f69e177]: God made the two great lights, the greater light to dominate the day and the lesser light to dominate the night, and the stars.
+              - group "Genesis 1:17" [ref=f69e178] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e179]: "17"
+                - paragraph [ref=f69e180]:
+                  - generic [ref=f69e181]: וַיִּתֵּ֥ן אֹתָ֛ם אֱלֹהִ֖ים בִּרְקִ֣יעַ הַשָּׁמָ֑יִם לְהָאִ֖יר עַל־הָאָֽרֶץ׃
+                  - generic [ref=f69e182]: And God set them in the expanse of the sky to shine upon the earth,
+              - group "Genesis 1:18" [ref=f69e183] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e184]: "18"
+                - paragraph [ref=f69e185]:
+                  - generic [ref=f69e186]: וְלִמְשֹׁל֙ בַּיּ֣וֹם וּבַלַּ֔יְלָה וּֽלְהַבְדִּ֔יל בֵּ֥ין הָא֖וֹר וּבֵ֣ין הַחֹ֑שֶׁךְ וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f69e187]: to dominate the day and the night, and to separate light from darkness. And God saw that this was good.
+              - group "Genesis 1:19" [ref=f69e188] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e189]: "19"
+                - paragraph [ref=f69e190]:
+                  - generic [ref=f69e191]: "וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם רְבִיעִֽי׃ {פ}"
+                  - generic [ref=f69e193]: And there was evening and there was morning, a fourth day.
+              - group "Genesis 1:20" [ref=f69e194] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e195]: "20"
+                - paragraph [ref=f69e196]:
+                  - generic [ref=f69e197]: וַיֹּ֣אמֶר אֱלֹהִ֔ים יִשְׁרְצ֣וּ הַמַּ֔יִם שֶׁ֖רֶץ נֶ֣פֶשׁ חַיָּ֑ה וְעוֹף֙ יְעוֹפֵ֣ף עַל־הָאָ֔רֶץ עַל־פְּנֵ֖י רְקִ֥יעַ הַשָּׁמָֽיִם׃
+                  - generic [ref=f69e198]: God said, “Let the waters bring forth swarms of living creatures, and birds that fly above the earth across the expanse of the sky.”
+              - group "Genesis 1:21" [ref=f69e199] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e200]: "21"
+                - paragraph [ref=f69e201]:
+                  - generic [ref=f69e202]: וַיִּבְרָ֣א אֱלֹהִ֔ים אֶת־הַתַּנִּינִ֖ם הַגְּדֹלִ֑ים וְאֵ֣ת כׇּל־נֶ֣פֶשׁ הַֽחַיָּ֣ה ׀ הָֽרֹמֶ֡שֶׂת אֲשֶׁר֩ שָׁרְצ֨וּ הַמַּ֜יִם לְמִֽינֵהֶ֗ם וְאֵ֨ת כׇּל־ע֤וֹף כָּנָף֙ לְמִינֵ֔הוּ וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f69e204]: God created the great sea monsters, and all the living creatures of every kind that creep, which the waters brought forth in swarms, and all the winged birds of every kind. And God saw that this was good.
+              - group "Genesis 1:22" [ref=f69e205] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e206]: "22"
+                - paragraph [ref=f69e207]:
+                  - generic [ref=f69e208]: וַיְבָ֧רֶךְ אֹתָ֛ם אֱלֹהִ֖ים לֵאמֹ֑ר פְּר֣וּ וּרְב֗וּ וּמִלְא֤וּ אֶת־הַמַּ֙יִם֙ בַּיַּמִּ֔ים וְהָע֖וֹף יִ֥רֶב בָּאָֽרֶץ׃
+                  - generic [ref=f69e209]: God blessed them, saying, “Be fertile and increase, fill the waters in the seas, and let the birds increase on the earth.”
+              - group "Genesis 1:23" [ref=f69e210] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e211]: "23"
+                - paragraph [ref=f69e212]:
+                  - generic [ref=f69e213]: "וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם חֲמִישִֽׁי׃ {פ}"
+                  - generic [ref=f69e215]: And there was evening and there was morning, a fifth day.
+              - group "Genesis 1:24" [ref=f69e216] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e217]: "24"
+                - paragraph [ref=f69e218]:
+                  - generic [ref=f69e219]: וַיֹּ֣אמֶר אֱלֹהִ֗ים תּוֹצֵ֨א הָאָ֜רֶץ נֶ֤פֶשׁ חַיָּה֙ לְמִינָ֔הּ בְּהֵמָ֥ה וָרֶ֛מֶשׂ וְחַֽיְתוֹ־אֶ֖רֶץ לְמִינָ֑הּ וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f69e220]: "God said, “Let the earth bring forth every kind of living creature: cattle, creeping things, and wild beasts of every kind.” And it was so."
+              - group "Genesis 1:25" [ref=f69e221] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e222]: "25"
+                - paragraph [ref=f69e223]:
+                  - generic [ref=f69e224]: וַיַּ֣עַשׂ אֱלֹהִים֩ אֶת־חַיַּ֨ת הָאָ֜רֶץ לְמִינָ֗הּ וְאֶת־הַבְּהֵמָה֙ לְמִינָ֔הּ וְאֵ֛ת כׇּל־רֶ֥מֶשׂ הָֽאֲדָמָ֖ה לְמִינֵ֑הוּ וַיַּ֥רְא אֱלֹהִ֖ים כִּי־טֽוֹב׃
+                  - generic [ref=f69e225]: God made wild beasts of every kind and cattle of every kind, and all kinds of creeping things of the earth. And God saw that this was good.
+              - group "Genesis 1:26" [ref=f69e226] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e227]: "26"
+                - paragraph [ref=f69e228]:
+                  - generic [ref=f69e229]: וַיֹּ֣אמֶר אֱלֹהִ֔ים נַֽעֲשֶׂ֥ה אָדָ֛ם בְּצַלְמֵ֖נוּ כִּדְמוּתֵ֑נוּ וְיִרְדּוּ֩ בִדְגַ֨ת הַיָּ֜ם וּבְע֣וֹף הַשָּׁמַ֗יִם וּבַבְּהֵמָה֙ וּבְכׇל־הָאָ֔רֶץ וּבְכׇל־הָרֶ֖מֶשׂ הָֽרֹמֵ֥שׂ עַל־הָאָֽרֶץ׃
+                  - generic [ref=f69e230]: And God said, “Let us make humankind in our image, after our likeness. They shall rule the fish of the sea, the birds of the sky, the cattle, the whole earth, and all the creeping things that creep on earth.”
+              - group "Genesis 1:27" [ref=f69e231] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e232]: "27"
+                - paragraph [ref=f69e233]:
+                  - generic [ref=f69e234]: וַיִּבְרָ֨א אֱלֹהִ֤ים ׀ אֶת־הָֽאָדָם֙ בְּצַלְמ֔וֹ בְּצֶ֥לֶם אֱלֹהִ֖ים בָּרָ֣א אֹת֑וֹ זָכָ֥ר וּנְקֵבָ֖ה בָּרָ֥א אֹתָֽם׃
+                  - generic [ref=f69e237]:
+                    - generic [ref=f69e238]: And God created humankind in the divine image,
+                    - generic [ref=f69e239]: creating it in the image of God—
+                    - generic [ref=f69e240]: creating them male and female.
+              - group "Genesis 1:28" [ref=f69e241] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e242]: "28"
+                - paragraph [ref=f69e243]:
+                  - generic [ref=f69e244]: וַיְבָ֣רֶךְ אֹתָם֮ אֱלֹהִים֒ וַיֹּ֨אמֶר לָהֶ֜ם אֱלֹהִ֗ים פְּר֥וּ וּרְב֛וּ וּמִלְא֥וּ אֶת־הָאָ֖רֶץ וְכִבְשֻׁ֑הָ וּרְד֞וּ בִּדְגַ֤ת הַיָּם֙ וּבְע֣וֹף הַשָּׁמַ֔יִם וּבְכׇל־חַיָּ֖ה הָֽרֹמֶ֥שֶׂת עַל־הָאָֽרֶץ׃
+                  - generic [ref=f69e245]: God blessed them and God said to them, “Be fertile and increase, fill the earth and master it; and rule the fish of the sea, the birds of the sky, and all the living things that creep on earth.”
+              - group "Genesis 1:29" [ref=f69e246] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e247]: "29"
+                - paragraph [ref=f69e248]:
+                  - generic [ref=f69e249]: וַיֹּ֣אמֶר אֱלֹהִ֗ים הִנֵּה֩ נָתַ֨תִּי לָכֶ֜ם אֶת־כׇּל־עֵ֣שֶׂב ׀ זֹרֵ֣עַ זֶ֗רַע אֲשֶׁר֙ עַל־פְּנֵ֣י כׇל־הָאָ֔רֶץ וְאֶת־כׇּל־הָעֵ֛ץ אֲשֶׁר־בּ֥וֹ פְרִי־עֵ֖ץ זֹרֵ֣עַ זָ֑רַע לָכֶ֥ם יִֽהְיֶ֖ה לְאׇכְלָֽה׃
+                  - generic [ref=f69e251]: God said, “See, I give you every seed-bearing plant that is upon all the earth, and every tree that has seed-bearing fruit; they shall be yours for food.
+              - group "Genesis 1:30" [ref=f69e252] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e253]: "30"
+                - paragraph [ref=f69e254]:
+                  - generic [ref=f69e255]: וּֽלְכׇל־חַיַּ֣ת הָ֠אָ֠רֶץ וּלְכׇל־ע֨וֹף הַשָּׁמַ֜יִם וּלְכֹ֣ל ׀ רוֹמֵ֣שׂ עַל־הָאָ֗רֶץ אֲשֶׁר־בּוֹ֙ נֶ֣פֶשׁ חַיָּ֔ה אֶת־כׇּל־יֶ֥רֶק עֵ֖שֶׂב לְאׇכְלָ֑ה וַֽיְהִי־כֵֽן׃
+                  - generic [ref=f69e257]: And to all the animals on land, to all the birds of the sky, and to everything that creeps on earth, in which there is the breath of life, [I give] all the green plants for food.” And it was so.
+              - group "Genesis 1:31" [ref=f69e258] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f69e259]: "31"
+                - paragraph [ref=f69e260]:
+                  - generic [ref=f69e261]: "וַיַּ֤רְא אֱלֹהִים֙ אֶת־כׇּל־אֲשֶׁ֣ר עָשָׂ֔ה וְהִנֵּה־ט֖וֹב מְאֹ֑ד וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם הַשִּׁשִּֽׁי׃ {פ}"
+                  - generic [ref=f69e263]: And God saw all that had been made, and found it very good. And there was evening and there was morning, the sixth day.
+        - complementary "Table of Contents" [ref=f69e269]:
+          - generic [ref=f69e270]:
+            - link "Resources" [ref=f69e271] [cursor=pointer]:
+              - /url: /Genesis.1.1?lang=bi&with=all&lang2=bi
+            - button "Hebrew Language Toggle Icon" [ref=f69e275] [cursor=pointer]
+            - button "Close" [ref=f69e276] [cursor=pointer]
+          - generic [ref=f69e281]:
+            - generic [ref=f69e282]:
+              - heading "Chapters" [level=3] [ref=f69e283]
+              - list [ref=f69e284]:
+                - listitem [ref=f69e285]:
+                  - link "1" [ref=f69e286] [cursor=pointer]:
+                    - /url: /Genesis.1
+                - listitem [ref=f69e287]:
+                  - link "2" [ref=f69e288] [cursor=pointer]:
+                    - /url: /Genesis.2
+                - listitem [ref=f69e289]:
+                  - link "3" [ref=f69e290] [cursor=pointer]:
+                    - /url: /Genesis.3
+                - listitem [ref=f69e291]:
+                  - link "4" [ref=f69e292] [cursor=pointer]:
+                    - /url: /Genesis.4
+                - listitem [ref=f69e293]:
+                  - link "5" [ref=f69e294] [cursor=pointer]:
+                    - /url: /Genesis.5
+                - listitem [ref=f69e295]:
+                  - link "6" [ref=f69e296] [cursor=pointer]:
+                    - /url: /Genesis.6
+                - listitem [ref=f69e297]:
+                  - link "7" [ref=f69e298] [cursor=pointer]:
+                    - /url: /Genesis.7
+                - listitem [ref=f69e299]:
+                  - link "8" [ref=f69e300] [cursor=pointer]:
+                    - /url: /Genesis.8
+                - listitem [ref=f69e301]:
+                  - link "9" [ref=f69e302] [cursor=pointer]:
+                    - /url: /Genesis.9
+                - listitem [ref=f69e303]:
+                  - link "10" [ref=f69e304] [cursor=pointer]:
+                    - /url: /Genesis.10
+                - listitem [ref=f69e305]:
+                  - link "11" [ref=f69e306] [cursor=pointer]:
+                    - /url: /Genesis.11
+                - listitem [ref=f69e307]:
+                  - link "12" [ref=f69e308] [cursor=pointer]:
+                    - /url: /Genesis.12
+                - listitem [ref=f69e309]:
+                  - link "13" [ref=f69e310] [cursor=pointer]:
+                    - /url: /Genesis.13
+                - listitem [ref=f69e311]:
+                  - link "14" [ref=f69e312] [cursor=pointer]:
+                    - /url: /Genesis.14
+                - listitem [ref=f69e313]:
+                  - link "15" [ref=f69e314] [cursor=pointer]:
+                    - /url: /Genesis.15
+                - listitem [ref=f69e315]:
+                  - link "16" [ref=f69e316] [cursor=pointer]:
+                    - /url: /Genesis.16
+                - listitem [ref=f69e317]:
+                  - link "17" [ref=f69e318] [cursor=pointer]:
+                    - /url: /Genesis.17
+                - listitem [ref=f69e319]:
+                  - link "18" [ref=f69e320] [cursor=pointer]:
+                    - /url: /Genesis.18
+                - listitem [ref=f69e321]:
+                  - link "19" [ref=f69e322] [cursor=pointer]:
+                    - /url: /Genesis.19
+                - listitem [ref=f69e323]:
+                  - link "20" [ref=f69e324] [cursor=pointer]:
+                    - /url: /Genesis.20
+                - listitem [ref=f69e325]:
+                  - link "21" [ref=f69e326] [cursor=pointer]:
+                    - /url: /Genesis.21
+                - listitem [ref=f69e327]:
+                  - link "22" [ref=f69e328] [cursor=pointer]:
+                    - /url: /Genesis.22
+                - listitem [ref=f69e329]:
+                  - link "23" [ref=f69e330] [cursor=pointer]:
+                    - /url: /Genesis.23
+                - listitem [ref=f69e331]:
+                  - link "24" [ref=f69e332] [cursor=pointer]:
+                    - /url: /Genesis.24
+                - listitem [ref=f69e333]:
+                  - link "25" [ref=f69e334] [cursor=pointer]:
+                    - /url: /Genesis.25
+                - listitem [ref=f69e335]:
+                  - link "26" [ref=f69e336] [cursor=pointer]:
+                    - /url: /Genesis.26
+                - listitem [ref=f69e337]:
+                  - link "27" [ref=f69e338] [cursor=pointer]:
+                    - /url: /Genesis.27
+                - listitem [ref=f69e339]:
+                  - link "28" [ref=f69e340] [cursor=pointer]:
+                    - /url: /Genesis.28
+                - listitem [ref=f69e341]:
+                  - link "29" [ref=f69e342] [cursor=pointer]:
+                    - /url: /Genesis.29
+                - listitem [ref=f69e343]:
+                  - link "30" [ref=f69e344] [cursor=pointer]:
+                    - /url: /Genesis.30
+                - listitem [ref=f69e345]:
+                  - link "31" [ref=f69e346] [cursor=pointer]:
+                    - /url: /Genesis.31
+                - listitem [ref=f69e347]:
+                  - link "32" [ref=f69e348] [cursor=pointer]:
+                    - /url: /Genesis.32
+                - listitem [ref=f69e349]:
+                  - link "33" [ref=f69e350] [cursor=pointer]:
+                    - /url: /Genesis.33
+                - listitem [ref=f69e351]:
+                  - link "34" [ref=f69e352] [cursor=pointer]:
+                    - /url: /Genesis.34
+                - listitem [ref=f69e353]:
+                  - link "35" [ref=f69e354] [cursor=pointer]:
+                    - /url: /Genesis.35
+                - listitem [ref=f69e355]:
+                  - link "36" [ref=f69e356] [cursor=pointer]:
+                    - /url: /Genesis.36
+                - listitem [ref=f69e357]:
+                  - link "37" [ref=f69e358] [cursor=pointer]:
+                    - /url: /Genesis.37
+                - listitem [ref=f69e359]:
+                  - link "38" [ref=f69e360] [cursor=pointer]:
+                    - /url: /Genesis.38
+                - listitem [ref=f69e361]:
+                  - link "39" [ref=f69e362] [cursor=pointer]:
+                    - /url: /Genesis.39
+                - listitem [ref=f69e363]:
+                  - link "40" [ref=f69e364] [cursor=pointer]:
+                    - /url: /Genesis.40
+                - listitem [ref=f69e365]:
+                  - link "41" [ref=f69e366] [cursor=pointer]:
+                    - /url: /Genesis.41
+                - listitem [ref=f69e367]:
+                  - link "42" [ref=f69e368] [cursor=pointer]:
+                    - /url: /Genesis.42
+                - listitem [ref=f69e369]:
+                  - link "43" [ref=f69e370] [cursor=pointer]:
+                    - /url: /Genesis.43
+                - listitem [ref=f69e371]:
+                  - link "44" [ref=f69e372] [cursor=pointer]:
+                    - /url: /Genesis.44
+                - listitem [ref=f69e373]:
+                  - link "45" [ref=f69e374] [cursor=pointer]:
+                    - /url: /Genesis.45
+                - listitem [ref=f69e375]:
+                  - link "46" [ref=f69e376] [cursor=pointer]:
+                    - /url: /Genesis.46
+                - listitem [ref=f69e377]:
+                  - link "47" [ref=f69e378] [cursor=pointer]:
+                    - /url: /Genesis.47
+                - listitem [ref=f69e379]:
+                  - link "48" [ref=f69e380] [cursor=pointer]:
+                    - /url: /Genesis.48
+                - listitem [ref=f69e381]:
+                  - link "49" [ref=f69e382] [cursor=pointer]:
+                    - /url: /Genesis.49
+                - listitem [ref=f69e383]:
+                  - link "50" [ref=f69e384] [cursor=pointer]:
+                    - /url: /Genesis.50
+            - generic [ref=f69e385]:
+              - heading "Torah Portions" [level=3] [ref=f69e386]
+              - generic [ref=f69e387]:
+                - generic [ref=f69e388]:
+                  - link "Bereshit" [ref=f69e389]:
+                    - /url: /Genesis.1.1
+                  - list [ref=f69e392]:
+                    - listitem [ref=f69e393]:
+                      - link "1" [ref=f69e394] [cursor=pointer]:
+                        - /url: /Genesis.1.1-2.3
+                    - listitem [ref=f69e395]:
+                      - link "2" [ref=f69e396] [cursor=pointer]:
+                        - /url: /Genesis.2.4-19
+                    - listitem [ref=f69e397]:
+                      - link "3" [ref=f69e398] [cursor=pointer]:
+                        - /url: /Genesis.2.20-3.21
+                    - listitem [ref=f69e399]:
+                      - link "4" [ref=f69e400] [cursor=pointer]:
+                        - /url: /Genesis.3.22-4.18
+                    - listitem [ref=f69e401]:
+                      - link "5" [ref=f69e402] [cursor=pointer]:
+                        - /url: /Genesis.4.19-22
+                    - listitem [ref=f69e403]:
+                      - link "6" [ref=f69e404] [cursor=pointer]:
+                        - /url: /Genesis.4.23-5.24
+                    - listitem [ref=f69e405]:
+                      - link "7" [ref=f69e406] [cursor=pointer]:
+                        - /url: /Genesis.5.25-6.8
+                - generic [ref=f69e407]:
+                  - link "Noach" [ref=f69e408]:
+                    - /url: /Genesis.6.9
+                  - list [ref=f69e411]:
+                    - listitem [ref=f69e412]:
+                      - link "1" [ref=f69e413] [cursor=pointer]:
+                        - /url: /Genesis.6.9-22
+                    - listitem [ref=f69e414]:
+                      - link "2" [ref=f69e415] [cursor=pointer]:
+                        - /url: /Genesis.7.1-16
+                    - listitem [ref=f69e416]:
+                      - link "3" [ref=f69e417] [cursor=pointer]:
+                        - /url: /Genesis.7.17-8.14
+                    - listitem [ref=f69e418]:
+                      - link "4" [ref=f69e419] [cursor=pointer]:
+                        - /url: /Genesis.8.15-9.7
+                    - listitem [ref=f69e420]:
+                      - link "5" [ref=f69e421] [cursor=pointer]:
+                        - /url: /Genesis.9.8-17
+                    - listitem [ref=f69e422]:
+                      - link "6" [ref=f69e423] [cursor=pointer]:
+                        - /url: /Genesis.9.18-10.32
+                    - listitem [ref=f69e424]:
+                      - link "7" [ref=f69e425] [cursor=pointer]:
+                        - /url: /Genesis.11.1-32
+                - generic [ref=f69e426]:
+                  - link "Lech Lecha" [ref=f69e427]:
+                    - /url: /Genesis.12.1
+                  - list [ref=f69e430]:
+                    - listitem [ref=f69e431]:
+                      - link "1" [ref=f69e432] [cursor=pointer]:
+                        - /url: /Genesis.12.1-13
+                    - listitem [ref=f69e433]:
+                      - link "2" [ref=f69e434] [cursor=pointer]:
+                        - /url: /Genesis.12.14-13.4
+                    - listitem [ref=f69e435]:
+                      - link "3" [ref=f69e436] [cursor=pointer]:
+                        - /url: /Genesis.13.5-18
+                    - listitem [ref=f69e437]:
+                      - link "4" [ref=f69e438] [cursor=pointer]:
+                        - /url: /Genesis.14.1-20
+                    - listitem [ref=f69e439]:
+                      - link "5" [ref=f69e440] [cursor=pointer]:
+                        - /url: /Genesis.14.21-15.6
+                    - listitem [ref=f69e441]:
+                      - link "6" [ref=f69e442] [cursor=pointer]:
+                        - /url: /Genesis.15.7-17.6
+                    - listitem [ref=f69e443]:
+                      - link "7" [ref=f69e444] [cursor=pointer]:
+                        - /url: /Genesis.17.7-27
+                - generic [ref=f69e445]:
+                  - link "Vayera" [ref=f69e446]:
+                    - /url: /Genesis.18.1
+                  - list [ref=f69e449]:
+                    - listitem [ref=f69e450]:
+                      - link "1" [ref=f69e451] [cursor=pointer]:
+                        - /url: /Genesis.18.1-14
+                    - listitem [ref=f69e452]:
+                      - link "2" [ref=f69e453] [cursor=pointer]:
+                        - /url: /Genesis.18.15-33
+                    - listitem [ref=f69e454]:
+                      - link "3" [ref=f69e455] [cursor=pointer]:
+                        - /url: /Genesis.19.1-20
+                    - listitem [ref=f69e456]:
+                      - link "4" [ref=f69e457] [cursor=pointer]:
+                        - /url: /Genesis.19.21-21.4
+                    - listitem [ref=f69e458]:
+                      - link "5" [ref=f69e459] [cursor=pointer]:
+                        - /url: /Genesis.21.5-21
+                    - listitem [ref=f69e460]:
+                      - link "6" [ref=f69e461] [cursor=pointer]:
+                        - /url: /Genesis.21.22-34
+                    - listitem [ref=f69e462]:
+                      - link "7" [ref=f69e463] [cursor=pointer]:
+                        - /url: /Genesis.22.1-24
+                - generic [ref=f69e464]:
+                  - link "Chayei Sara" [ref=f69e465]:
+                    - /url: /Genesis.23.1
+                  - list [ref=f69e468]:
+                    - listitem [ref=f69e469]:
+                      - link "1" [ref=f69e470] [cursor=pointer]:
+                        - /url: /Genesis.23.1-16
+                    - listitem [ref=f69e471]:
+                      - link "2" [ref=f69e472] [cursor=pointer]:
+                        - /url: /Genesis.23.17-24.9
+                    - listitem [ref=f69e473]:
+                      - link "3" [ref=f69e474] [cursor=pointer]:
+                        - /url: /Genesis.24.10-26
+                    - listitem [ref=f69e475]:
+                      - link "4" [ref=f69e476] [cursor=pointer]:
+                        - /url: /Genesis.24.27-52
+                    - listitem [ref=f69e477]:
+                      - link "5" [ref=f69e478] [cursor=pointer]:
+                        - /url: /Genesis.24.53-67
+                    - listitem [ref=f69e479]:
+                      - link "6" [ref=f69e480] [cursor=pointer]:
+                        - /url: /Genesis.25.1-11
+                    - listitem [ref=f69e481]:
+                      - link "7" [ref=f69e482] [cursor=pointer]:
+                        - /url: /Genesis.25.12-18
+                - generic [ref=f69e483]:
+                  - link "Toldot" [ref=f69e484]:
+                    - /url: /Genesis.25.19
+                  - list [ref=f69e487]:
+                    - listitem [ref=f69e488]:
+                      - link "1" [ref=f69e489] [cursor=pointer]:
+                        - /url: /Genesis.25.19-26.5
+                    - listitem [ref=f69e490]:
+                      - link "2" [ref=f69e491] [cursor=pointer]:
+                        - /url: /Genesis.26.6-12
+                    - listitem [ref=f69e492]:
+                      - link "3" [ref=f69e493] [cursor=pointer]:
+                        - /url: /Genesis.26.13-22
+                    - listitem [ref=f69e494]:
+                      - link "4" [ref=f69e495] [cursor=pointer]:
+                        - /url: /Genesis.26.23-29
+                    - listitem [ref=f69e496]:
+                      - link "5" [ref=f69e497] [cursor=pointer]:
+                        - /url: /Genesis.26.30-27.27
+                    - listitem [ref=f69e498]:
+                      - link "6" [ref=f69e499] [cursor=pointer]:
+                        - /url: /Genesis.27.28-28.4
+                    - listitem [ref=f69e500]:
+                      - link "7" [ref=f69e501] [cursor=pointer]:
+                        - /url: /Genesis.28.5-9
+                - generic [ref=f69e502]:
+                  - link "Vayetzei" [ref=f69e503]:
+                    - /url: /Genesis.28.10
+                  - list [ref=f69e506]:
+                    - listitem [ref=f69e507]:
+                      - link "1" [ref=f69e508] [cursor=pointer]:
+                        - /url: /Genesis.28.10-22
+                    - listitem [ref=f69e509]:
+                      - link "2" [ref=f69e510] [cursor=pointer]:
+                        - /url: /Genesis.29.1-17
+                    - listitem [ref=f69e511]:
+                      - link "3" [ref=f69e512] [cursor=pointer]:
+                        - /url: /Genesis.29.18-30.13
+                    - listitem [ref=f69e513]:
+                      - link "4" [ref=f69e514] [cursor=pointer]:
+                        - /url: /Genesis.30.14-27
+                    - listitem [ref=f69e515]:
+                      - link "5" [ref=f69e516] [cursor=pointer]:
+                        - /url: /Genesis.30.28-31.16
+                    - listitem [ref=f69e517]:
+                      - link "6" [ref=f69e518] [cursor=pointer]:
+                        - /url: /Genesis.31.17-42
+                    - listitem [ref=f69e519]:
+                      - link "7" [ref=f69e520] [cursor=pointer]:
+                        - /url: /Genesis.31.43-32.3
+                - generic [ref=f69e521]:
+                  - link "Vayishlach" [ref=f69e522]:
+                    - /url: /Genesis.32.4
+                  - list [ref=f69e525]:
+                    - listitem [ref=f69e526]:
+                      - link "1" [ref=f69e527] [cursor=pointer]:
+                        - /url: /Genesis.32.4-13
+                    - listitem [ref=f69e528]:
+                      - link "2" [ref=f69e529] [cursor=pointer]:
+                        - /url: /Genesis.32.14-30
+                    - listitem [ref=f69e530]:
+                      - link "3" [ref=f69e531] [cursor=pointer]:
+                        - /url: /Genesis.32.31-33.5
+                    - listitem [ref=f69e532]:
+                      - link "4" [ref=f69e533] [cursor=pointer]:
+                        - /url: /Genesis.33.6-20
+                    - listitem [ref=f69e534]:
+                      - link "5" [ref=f69e535] [cursor=pointer]:
+                        - /url: /Genesis.34.1-35.11
+                    - listitem [ref=f69e536]:
+                      - link "6" [ref=f69e537] [cursor=pointer]:
+                        - /url: /Genesis.35.12-36.19
+                    - listitem [ref=f69e538]:
+                      - link "7" [ref=f69e539] [cursor=pointer]:
+                        - /url: /Genesis.36.20-43
+                - generic [ref=f69e540]:
+                  - link "Vayeshev" [ref=f69e541]:
+                    - /url: /Genesis.37.1
+                  - list [ref=f69e544]:
+                    - listitem [ref=f69e545]:
+                      - link "1" [ref=f69e546] [cursor=pointer]:
+                        - /url: /Genesis.37.1-11
+                    - listitem [ref=f69e547]:
+                      - link "2" [ref=f69e548] [cursor=pointer]:
+                        - /url: /Genesis.37.12-22
+                    - listitem [ref=f69e549]:
+                      - link "3" [ref=f69e550] [cursor=pointer]:
+                        - /url: /Genesis.37.23-36
+                    - listitem [ref=f69e551]:
+                      - link "4" [ref=f69e552] [cursor=pointer]:
+                        - /url: /Genesis.38.1-30
+                    - listitem [ref=f69e553]:
+                      - link "5" [ref=f69e554] [cursor=pointer]:
+                        - /url: /Genesis.39.1-6
+                    - listitem [ref=f69e555]:
+                      - link "6" [ref=f69e556] [cursor=pointer]:
+                        - /url: /Genesis.39.7-23
+                    - listitem [ref=f69e557]:
+                      - link "7" [ref=f69e558] [cursor=pointer]:
+                        - /url: /Genesis.40.1-23
+                - generic [ref=f69e559]:
+                  - link "Miketz" [ref=f69e560]:
+                    - /url: /Genesis.41.1
+                  - list [ref=f69e563]:
+                    - listitem [ref=f69e564]:
+                      - link "1" [ref=f69e565] [cursor=pointer]:
+                        - /url: /Genesis.41.1-14
+                    - listitem [ref=f69e566]:
+                      - link "2" [ref=f69e567] [cursor=pointer]:
+                        - /url: /Genesis.41.15-38
+                    - listitem [ref=f69e568]:
+                      - link "3" [ref=f69e569] [cursor=pointer]:
+                        - /url: /Genesis.41.39-52
+                    - listitem [ref=f69e570]:
+                      - link "4" [ref=f69e571] [cursor=pointer]:
+                        - /url: /Genesis.41.53-42.18
+                    - listitem [ref=f69e572]:
+                      - link "5" [ref=f69e573] [cursor=pointer]:
+                        - /url: /Genesis.42.19-43.15
+                    - listitem [ref=f69e574]:
+                      - link "6" [ref=f69e575] [cursor=pointer]:
+                        - /url: /Genesis.43.16-29
+                    - listitem [ref=f69e576]:
+                      - link "7" [ref=f69e577] [cursor=pointer]:
+                        - /url: /Genesis.43.30-44.17
+                - generic [ref=f69e578]:
+                  - link "Vayigash" [ref=f69e579]:
+                    - /url: /Genesis.44.18
+                  - list [ref=f69e582]:
+                    - listitem [ref=f69e583]:
+                      - link "1" [ref=f69e584] [cursor=pointer]:
+                        - /url: /Genesis.44.18-30
+                    - listitem [ref=f69e585]:
+                      - link "2" [ref=f69e586] [cursor=pointer]:
+                        - /url: /Genesis.44.31-45.7
+                    - listitem [ref=f69e587]:
+                      - link "3" [ref=f69e588] [cursor=pointer]:
+                        - /url: /Genesis.45.8-18
+                    - listitem [ref=f69e589]:
+                      - link "4" [ref=f69e590] [cursor=pointer]:
+                        - /url: /Genesis.45.19-27
+                    - listitem [ref=f69e591]:
+                      - link "5" [ref=f69e592] [cursor=pointer]:
+                        - /url: /Genesis.45.28-46.27
+                    - listitem [ref=f69e593]:
+                      - link "6" [ref=f69e594] [cursor=pointer]:
+                        - /url: /Genesis.46.28-47.10
+                    - listitem [ref=f69e595]:
+                      - link "7" [ref=f69e596] [cursor=pointer]:
+                        - /url: /Genesis.47.11-27
+                - generic [ref=f69e597]:
+                  - link "Vayechi" [ref=f69e598]:
+                    - /url: /Genesis.47.28
+                  - list [ref=f69e601]:
+                    - listitem [ref=f69e602]:
+                      - link "1" [ref=f69e603] [cursor=pointer]:
+                        - /url: /Genesis.47.28-48.9
+                    - listitem [ref=f69e604]:
+                      - link "2" [ref=f69e605] [cursor=pointer]:
+                        - /url: /Genesis.48.10-16
+                    - listitem [ref=f69e606]:
+                      - link "3" [ref=f69e607] [cursor=pointer]:
+                        - /url: /Genesis.48.17-22
+                    - listitem [ref=f69e608]:
+                      - link "4" [ref=f69e609] [cursor=pointer]:
+                        - /url: /Genesis.49.1-18
+                    - listitem [ref=f69e610]:
+                      - link "5" [ref=f69e611] [cursor=pointer]:
+                        - /url: /Genesis.49.19-26
+                    - listitem [ref=f69e612]:
+                      - link "6" [ref=f69e613] [cursor=pointer]:
+                        - /url: /Genesis.49.27-50.20
+                    - listitem [ref=f69e614]:
+                      - link "7" [ref=f69e615] [cursor=pointer]:
+                        - /url: /Genesis.50.21-26
+  - region "Cookie notice" [ref=f69e616]:
+    - paragraph [ref=f69e617]:
+      - generic [ref=f69e618]:
+        - text: We use cookies to give you the best experience possible on our site. Click OK to continue using Sefaria.
+        - link "Learn More" [ref=f69e619] [cursor=pointer]:
+          - /url: https://www.sefaria.org/privacy-policy
+        - text: .
+    - button "OK" [ref=f69e620] [cursor=pointer]

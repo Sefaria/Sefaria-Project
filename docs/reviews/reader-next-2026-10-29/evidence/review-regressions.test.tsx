@@ -1,0 +1,33 @@
+import {it,expect,vi} from 'vitest';
+import {render,act,waitFor,fireEvent,cleanup} from '@testing-library/react';
+import {TextColumn} from './TextColumn';
+import {NotesView} from '~/ui/NotesView/NotesView';
+import {DEFAULT_SETTINGS} from '~/lib/reader/settings';
+vi.stubGlobal('ResizeObserver',class{observe(){} disconnect(){}});
+const f=vi.hoisted(()=>({opts:null as any,ensure:vi.fn()}));
+vi.mock('@tanstack/react-query',()=>({useQueryClient:()=>({ensureQueryData:f.ensure}),useQueries:()=>[],queryOptions:(x:any)=>x}));
+vi.mock('./use-reading-scroll',()=>({INITIAL_POSITION_SCRIPT:'',useReadingScroll:(opts:any)=>{f.opts=opts;return {restore:()=>{},check:()=>{},getPosition:()=>undefined,setFocus:()=>{},scrollToSegment:()=>{},restorePosition:()=>{}};}}));
+vi.mock('~/ui/TextSection/TextSection',()=>({TextSection:({passage}:any)=><section data-testid={passage.ref}>{passage.primaryVersion?.versionTitle}</section>}));
+vi.mock('~/lib/reader/spread-numbers',()=>({spreadNumbers:()=>{}}));
+const passage=(ref:string,version:string)=>({ref,sectionRef:ref,indexTitle:'Genesis',heIndexTitle:'בראשית',prev:null,next:ref==='Genesis 1'?'Genesis 2':null,segments:[],primaryVersion:{versionTitle:version},categories:[],addressTypes:['Integer','Integer']}) as any;
+it('review: old neighbour arriving after a version switch stays in the old version',async()=>{
+ let resolveOld:(x:any)=>void=()=>{};
+ const pending=new Promise<any>(r=>resolveOld=r);
+ f.ensure.mockImplementation((o:any)=>o.queryKey[1]==='Genesis 2'?pending:Promise.resolve(passage('Genesis 1','NEW')));
+ const initial=[passage('Genesis 1','OLD')];
+ const v=render(<TextColumn initial={initial} settings={DEFAULT_SETTINGS} versions={{primary:'hebrew|OLD'}}/>);
+ act(()=>{f.opts.onNearEdge('down');});
+ v.rerender(<TextColumn initial={initial} settings={DEFAULT_SETTINGS} versions={{primary:'hebrew|NEW'}}/>);
+ await waitFor(()=>expect(v.getByTestId('Genesis 1')).toHaveTextContent('NEW'));
+ await act(async()=>resolveOld(passage('Genesis 2','OLD')));
+ expect(v.getByTestId('Genesis 2')).toHaveTextContent('OLD');cleanup();
+});
+it('review: editing a note survives a change of selected ref',async()=>{
+ const save=vi.fn(async()=>{});const note={_id:'old-note',text:'my note',anchorRef:'Genesis 1:1'};
+ const v=render(<NotesView notes={[note]} onSave={save} onDelete={async()=>{}} allNotesHref='/texts/notes'/>);
+ fireEvent.click(v.getByRole('button',{name:'Edit Note'}));
+ v.rerender(<NotesView notes={[]} onSave={save} onDelete={async()=>{}} allNotesHref='/texts/notes'/>);
+ expect(v.getByRole('textbox')).toHaveValue('my note');
+ fireEvent.click(v.getByRole('button',{name:'Save'}));
+ await waitFor(()=>expect(save).toHaveBeenCalledWith('my note','old-note'));cleanup();
+});

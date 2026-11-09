@@ -1,0 +1,110 @@
+- generic [ref=f80e2]:
+  - button "דלגו לתוכן האתר" [ref=f80e3] [cursor=pointer]
+  - generic [ref=f80e4]:
+    - banner:
+      - generic [ref=f80e5]:
+        - navigation "Primary navigation" [ref=f80e6] [cursor=pointer]:
+          - link "לוגו ספריית ספריא" [ref=f80e7]:
+            - /url: /
+          - generic [ref=f80e8]:
+            - link "טקסטים" [ref=f80e9]:
+              - /url: /texts
+            - link "נושאים" [ref=f80e11]:
+              - /url: /topics
+            - link "תרומה" [ref=f80e13]:
+              - /url: https://donate.sefaria.org/give/468442/#!/donation/checkout?c_src=Header
+        - generic [ref=f80e15] [cursor=pointer]:
+          - button "עוזר הספרייה" [ref=f80e16]
+          - generic [ref=f80e20]:
+            - search "חיפוש באתר" [ref=f80e21]:
+              - img "חיפוש" [ref=f80e23]
+              - combobox "חיפוש טקסט או מילות מפתח" [ref=f80e24]
+            - listbox
+          - button "להרשמה" [ref=f80e26]
+          - generic [ref=f80e28]:
+            - button "עזרה" [ref=f80e29]
+            - generic [ref=f80e31]:
+              - button "פתח תפריט שפת ממשק" [ref=f80e33]
+              - text: 
+            - button "ספריה" [ref=f80e37]
+            - generic [ref=f80e39]:
+              - button "תפריט חשבון" [ref=f80e41]
+              - text: •
+    - main [ref=f80e43]:
+      - generic [ref=f80e45]:
+        - region [ref=f80e47]:
+          - generic [ref=f80e48]:
+            - generic [ref=f80e51]:
+              - link "סגירה" [ref=f80e53] [cursor=pointer]:
+                - /url: ""
+                - text: ×
+              - heading [level=1] [ref=f80e55] [cursor=pointer]:
+                - link "Show Connection Panel contents for Genesis 1:1" [ref=f80e56]:
+                  - /url: Genesis.1.1
+                  - heading "Genesis 1:1" [level=1] [ref=f80e58]
+              - generic [ref=f80e59]:
+                - button "Save \"בראשית א׳:א\"" [ref=f80e60] [cursor=pointer]:
+                  - text: Save "בראשית א׳:א"
+                  - img "Save \"בראשית א׳:א\"" [ref=f80e61]
+                - button "אפשרויות תצוגת טקסט" [ref=f80e64] [cursor=pointer]:
+                  - text: אפשרויות תצוגת טקסט
+                  - img "הגדרות תצוגת תפריט קורא" [ref=f80e67]
+            - generic [ref=f80e69]:
+              - generic [ref=f80e70]:
+                - generic [ref=f80e71]: מעוניינים בתרגום אחר?
+                - button "Go to translations" [ref=f80e73] [cursor=pointer]: לרשימת התרגומים
+              - link "סגירה" [ref=f80e74] [cursor=pointer]:
+                - /url: ""
+                - text: ×
+          - generic [ref=f80e76]:
+            - heading "Genesisבראשית" [level=1] [ref=f80e78]
+            - heading "סטטוס טעינה" [level=2] [ref=f80e81]:
+              - generic "סטטוס טעינה" [ref=f80e82]: טוען מידע...
+            - generic "סטטוס טעינה" [ref=f80e83]: טוען מידע...
+        - region [ref=f80e85]:
+          - generic [ref=f80e90] [cursor=pointer]:
+            - link " קישורים וכלים" [active] [ref=f80e91]:
+              - /url: /Genesis.1.1?lang=bi&with=all&lang2=en
+              - generic [ref=f80e92]:
+                - generic [ref=f80e93]: 
+                - text: קישורים וכלים
+            - generic [ref=f80e94]:
+              - link [ref=f80e95]:
+                - /url: /Genesis.1.1?lang=bi&with=Commentary&lang2=he
+                - img "סמל החלפה לעברית" [ref=f80e96]
+              - link "סגירה" [ref=f80e97]:
+                - /url: /Genesis.1.1?lang=bi&lang2=en
+          - generic "סטטוס טעינה" [ref=f80e103]: טוען מידע...
+      - dialog "חלון שיחה" [ref=f80e106]:
+        - generic [ref=f80e115]:
+          - banner [ref=f80e116]:
+            - heading "עוזר הספרייה" [level=2] [ref=f80e118]
+            - generic [ref=f80e122]:
+              - button "התחברו כדי לראות את היסטוריית השיחות" [disabled] [ref=f80e124]
+              - button "הגדלה והצמדה לצד" [ref=f80e126] [cursor=pointer]
+              - button "אפשרויות נוספות" [ref=f80e129] [cursor=pointer]
+              - button "סגירה" [ref=f80e131] [cursor=pointer]
+          - generic [ref=f80e133]:
+            - log "הודעות צ'אט" [ref=f80e134]:
+              - generic [ref=f80e137]:
+                - paragraph [ref=f80e138]:
+                  - strong [ref=f80e139]: "ברוכים הבאים! אני עוזר הספרייה, כאן כדי לעזור לכם לחקור את ספריית ספריא. כדי להתחיל, תוכלו:"
+                - list [ref=f80e140]:
+                  - listitem [ref=f80e141]:
+                    - paragraph [ref=f80e142]: לבקש ממני למצוא מקורות בנושא שמעניין אתכם
+                  - listitem [ref=f80e143]:
+                    - paragraph [ref=f80e144]: לקבל עזרה בהבנת טקסט
+                  - listitem [ref=f80e145]:
+                    - paragraph [ref=f80e146]: לבקש תרגום של קטע
+                - paragraph [ref=f80e147]: כמו כל מערכת בינה מלאכותית, אני יכול לעשות טעויות. אמתו את התשובות שלי באמצעות לחיצה על המקורות המובאים בכל תגובה.
+                - paragraph [ref=f80e148]: המשוב שלכם עוזר לנו להשתפר. השתמשו בכפתורים 👍/👎 כדי לדרג את איכות התשובות שלי.
+            - generic [ref=f80e149]:
+              - textbox "שדה טקסט" [ref=f80e150]:
+                - /placeholder: מה נלמד היום?
+              - button "שליחה" [disabled] [ref=f80e151]
+    - generic [ref=f80e156]:
+      - generic [ref=f80e157]:
+        - text: אנחנו משתמשים ב"עוגיות" כדי לתת למשתמשים את חוויית השימוש הטובה ביותר.
+        - link "קראו עוד בנושא" [ref=f80e158] [cursor=pointer]:
+          - /url: https://www.sefaria.org.il/privacy-policy
+      - button "לחצו כאן לאישור" [ref=f80e159] [cursor=pointer]

@@ -1,0 +1,95 @@
+- generic [ref=e2]:
+  - button "דלגו לתוכן האתר" [ref=e3] [cursor=pointer]
+  - generic [ref=e4]:
+    - banner:
+      - generic [ref=e5]:
+        - navigation "Primary navigation" [ref=e6] [cursor=pointer]:
+          - link "לוגו ספריית ספריא" [ref=e7]:
+            - /url: /
+          - generic [ref=e8]:
+            - link "טקסטים" [ref=e9]:
+              - /url: /texts
+            - link "נושאים" [ref=e11]:
+              - /url: /topics
+            - link "תרומה" [ref=e13]:
+              - /url: https://donate.sefaria.org/give/468442/#!/donation/checkout?c_src=Header
+        - generic [ref=e15] [cursor=pointer]:
+          - button "עוזר הספרייה" [ref=e16]
+          - generic [ref=e20]:
+            - search "חיפוש באתר" [ref=e21]:
+              - img "חיפוש" [ref=e23]
+              - combobox "חיפוש טקסט או מילות מפתח" [ref=e24]
+            - listbox
+          - button "להרשמה" [ref=e26]
+          - generic [ref=e28]:
+            - button "עזרה" [ref=e29]
+            - generic [ref=e31]:
+              - button "פתח תפריט שפת ממשק" [ref=e33]
+              - text: 
+            - button "ספריה" [ref=e37]
+            - generic [ref=e39]:
+              - button "תפריט חשבון" [ref=e41]
+              - text: •
+    - main [ref=e43]:
+      - region [ref=e47]:
+        - generic [ref=e48]:
+          - generic [ref=e51]:
+            - link "סגירה" [ref=e53] [cursor=pointer]:
+              - /url: ""
+              - text: ×
+            - heading [level=1] [ref=e55] [cursor=pointer]:
+              - link "Show Connection Panel contents for Genesis 1:1" [ref=e56]:
+                - /url: Genesis.1.1
+                - heading "Genesis 1:1" [level=1] [ref=e58]
+            - generic [ref=e59]:
+              - button "Save \"בראשית א׳:א\"" [ref=e60] [cursor=pointer]:
+                - text: Save "בראשית א׳:א"
+                - img "Save \"בראשית א׳:א\"" [ref=e61]
+              - button "אפשרויות תצוגת טקסט" [ref=e64] [cursor=pointer]:
+                - text: אפשרויות תצוגת טקסט
+                - img "הגדרות תצוגת תפריט קורא" [ref=e67]
+          - generic [ref=e69]:
+            - generic [ref=e70]:
+              - generic [ref=e71]: מעוניינים בתרגום אחר?
+              - button "Go to translations" [ref=e73] [cursor=pointer]: לרשימת התרגומים
+            - link "סגירה" [ref=e74] [cursor=pointer]:
+              - /url: ""
+              - text: ×
+        - generic [ref=e76]:
+          - heading "Genesisבראשית" [level=1] [ref=e78]
+          - heading "סטטוס טעינה" [level=2] [ref=e81]:
+            - generic "סטטוס טעינה" [ref=e82]: טוען מידע...
+          - generic "סטטוס טעינה" [ref=e83]: טוען מידע...
+      - dialog "חלון שיחה" [ref=e86]:
+        - generic [ref=e95]:
+          - banner [ref=e96]:
+            - heading "עוזר הספרייה" [level=2] [ref=e98]
+            - generic [ref=e102]:
+              - button "התחברו כדי לראות את היסטוריית השיחות" [disabled] [ref=e104]
+              - button "הגדלה והצמדה לצד" [ref=e106] [cursor=pointer]
+              - button "אפשרויות נוספות" [ref=e109] [cursor=pointer]
+              - button "סגירה" [ref=e111] [cursor=pointer]
+          - generic [ref=e113]:
+            - log "הודעות צ'אט" [ref=e114]:
+              - generic [ref=e117]:
+                - paragraph [ref=e118]:
+                  - strong [ref=e119]: "ברוכים הבאים! אני עוזר הספרייה, כאן כדי לעזור לכם לחקור את ספריית ספריא. כדי להתחיל, תוכלו:"
+                - list [ref=e120]:
+                  - listitem [ref=e121]:
+                    - paragraph [ref=e122]: לבקש ממני למצוא מקורות בנושא שמעניין אתכם
+                  - listitem [ref=e123]:
+                    - paragraph [ref=e124]: לקבל עזרה בהבנת טקסט
+                  - listitem [ref=e125]:
+                    - paragraph [ref=e126]: לבקש תרגום של קטע
+                - paragraph [ref=e127]: כמו כל מערכת בינה מלאכותית, אני יכול לעשות טעויות. אמתו את התשובות שלי באמצעות לחיצה על המקורות המובאים בכל תגובה.
+                - paragraph [ref=e128]: המשוב שלכם עוזר לנו להשתפר. השתמשו בכפתורים 👍/👎 כדי לדרג את איכות התשובות שלי.
+            - generic [ref=e129]:
+              - textbox "שדה טקסט" [ref=e130]:
+                - /placeholder: מה נלמד היום?
+              - button "שליחה" [disabled] [ref=e131]
+    - generic [ref=e136]:
+      - generic [ref=e137]:
+        - text: אנחנו משתמשים ב"עוגיות" כדי לתת למשתמשים את חוויית השימוש הטובה ביותר.
+        - link "קראו עוד בנושא" [ref=e138] [cursor=pointer]:
+          - /url: https://www.sefaria.org.il/privacy-policy
+      - button "לחצו כאן לאישור" [ref=e139] [cursor=pointer]

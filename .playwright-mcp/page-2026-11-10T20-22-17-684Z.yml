@@ -1,0 +1,84 @@
+- generic [ref=f103e2]:
+  - button "Skip to main content" [ref=f103e3] [cursor=pointer]
+  - generic [ref=f103e4]:
+    - banner:
+      - generic [ref=f103e5]:
+        - navigation "Primary navigation" [ref=f103e6] [cursor=pointer]:
+          - link "Sefaria library logo" [ref=f103e7]:
+            - /url: /
+          - generic [ref=f103e8]:
+            - link "Texts" [ref=f103e9]:
+              - /url: /texts
+            - link "Topics" [ref=f103e11]:
+              - /url: /topics
+            - link "Donate" [ref=f103e13]:
+              - /url: https://donate.sefaria.org/give/451346/#!/donation/checkout?c_src=Header
+        - generic [ref=f103e15] [cursor=pointer]:
+          - button "Library Assistant" [ref=f103e16]
+          - generic [ref=f103e20]:
+            - search "Site search" [ref=f103e21]:
+              - img "Search" [ref=f103e23]
+              - combobox "Search for Texts or Keywords Here" [ref=f103e24]
+            - listbox
+          - button "Sign Up" [ref=f103e26]
+          - generic [ref=f103e28]:
+            - button "Help" [ref=f103e29]
+            - generic [ref=f103e31]:
+              - button "Toggle Interface Language Menu" [ref=f103e33]
+              - text: 
+            - button "Library" [ref=f103e37]
+            - generic [ref=f103e39]:
+              - button "Account menu" [ref=f103e41]
+              - text: •
+    - main [ref=f103e43]:
+      - generic [ref=f103e45]:
+        - region [ref=f103e47]:
+          - generic [ref=f103e48]:
+            - generic [ref=f103e51]:
+              - link "Close" [ref=f103e53] [cursor=pointer]:
+                - /url: ""
+                - text: ×
+              - heading [level=1] [ref=f103e55] [cursor=pointer]:
+                - link "Show Connection Panel contents for Genesis 1:1" [ref=f103e56]:
+                  - /url: Genesis.1.1
+                  - heading "Genesis 1:1" [level=1] [ref=f103e58]
+              - generic [ref=f103e59]:
+                - button "Save \"Genesis 1:1\"" [ref=f103e60] [cursor=pointer]:
+                  - text: Save "Genesis 1:1"
+                  - img "Save \"Genesis 1:1\"" [ref=f103e61]
+                - button "Text display options" [ref=f103e64] [cursor=pointer]:
+                  - text: Text display options
+                  - img "Toggle Reader Menu Display Settings" [ref=f103e67]
+            - generic [ref=f103e69]:
+              - generic [ref=f103e70]:
+                - generic [ref=f103e71]: Want to change the translation?
+                - button "Go to translations" [ref=f103e73] [cursor=pointer]
+              - link "Close" [ref=f103e74] [cursor=pointer]:
+                - /url: ""
+                - text: ×
+          - generic [ref=f103e76]:
+            - heading "Genesisבראשית" [level=1] [ref=f103e78]
+            - heading "Loading status" [level=2] [ref=f103e81]:
+              - generic "Loading status" [ref=f103e82]: Loading...
+            - generic "Loading status" [ref=f103e83]: Loading...
+        - region [ref=f103e85]:
+          - generic [ref=f103e90] [cursor=pointer]:
+            - link " Resources" [active] [ref=f103e91]:
+              - /url: https://www.sefaria.org/Genesis.1.1?lang=bi&with=all&lang2=bi
+              - generic [ref=f103e92]:
+                - generic [ref=f103e93]: 
+                - text: Resources
+            - generic [ref=f103e94]:
+              - link [ref=f103e95]:
+                - /url: https://www.sefaria.org/Genesis.1.1?lang=bi&with=Abarbanel%20on%20Torah&lang2=en
+                - img "Hebrew Language Toggle Icon" [ref=f103e96]
+              - link "Close" [ref=f103e97]:
+                - /url: https://www.sefaria.org/Genesis.1.1?lang=bi&lang2=bi
+          - generic "Loading status" [ref=f103e103]: Loading...
+    - generic [ref=f103e105]:
+      - generic [ref=f103e106]:
+        - text: We use cookies to give you the best experience possible on our site. Click OK to continue using Sefaria.
+        - link "Learn More" [ref=f103e107] [cursor=pointer]:
+          - /url: /privacy-policy
+        - text: .
+      - button "OK" [ref=f103e108] [cursor=pointer]

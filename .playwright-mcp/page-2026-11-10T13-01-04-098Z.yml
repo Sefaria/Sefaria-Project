@@ -1,0 +1,70 @@
+- generic [ref=f19e2]:
+  - button "Skip to main content" [ref=f19e3] [cursor=pointer]
+  - generic [ref=f19e4]:
+    - banner:
+      - generic [ref=f19e5]:
+        - navigation "Primary navigation" [ref=f19e6] [cursor=pointer]:
+          - link "Sefaria library logo" [ref=f19e7]:
+            - /url: /
+          - generic [ref=f19e8]:
+            - link "Texts" [ref=f19e9]:
+              - /url: /texts
+            - link "Topics" [ref=f19e11]:
+              - /url: /topics
+            - link "Donate" [ref=f19e13]:
+              - /url: https://donate.sefaria.org/give/451346/#!/donation/checkout?c_src=Header
+        - generic [ref=f19e15] [cursor=pointer]:
+          - button "Library Assistant" [ref=f19e16]
+          - generic [ref=f19e20]:
+            - search "Site search" [ref=f19e21]:
+              - img "Search" [ref=f19e23]
+              - combobox "Search for Texts or Keywords Here" [ref=f19e24]
+            - listbox
+          - button "Sign Up" [ref=f19e26]
+          - generic [ref=f19e28]:
+            - button "Help" [ref=f19e29]
+            - generic [ref=f19e31]:
+              - button "Toggle Interface Language Menu" [ref=f19e33]
+              - text: 
+            - button "Library" [ref=f19e37]
+            - generic [ref=f19e39]:
+              - button "Account menu" [ref=f19e41]
+              - text: •
+    - main [ref=f19e43]:
+      - region [ref=f19e47]:
+        - generic [ref=f19e50]:
+          - heading "Rabbi Gamliel [Ambiguous]" [level=1] [ref=f19e56]
+          - heading "Explore Topics" [level=2] [ref=f19e60]
+      - dialog "Chat window" [ref=f19e63]:
+        - generic [ref=f19e72]:
+          - banner [ref=f19e73]:
+            - heading "Library Assistant" [level=2] [ref=f19e75]
+            - generic [ref=f19e79]:
+              - button "Log in to see chat history" [disabled] [ref=f19e81]
+              - button "Maximize & move to sidebar" [ref=f19e83] [cursor=pointer]
+              - button "More options" [ref=f19e86] [cursor=pointer]
+              - button "Close" [ref=f19e88] [cursor=pointer]
+          - generic [ref=f19e90]:
+            - log "Chat messages" [ref=f19e91]:
+              - generic [ref=f19e94]:
+                - paragraph [ref=f19e95]:
+                  - strong [ref=f19e96]: "Welcome! I’m the Library Assistant, here to help you explore the Sefaria Library. To get started, you can:"
+                - list [ref=f19e97]:
+                  - listitem [ref=f19e98]: Ask me to find sources about a topic or theme
+                  - listitem [ref=f19e99]: Get help understanding a text
+                  - listitem [ref=f19e100]: Request a translation of a passage
+                - paragraph [ref=f19e101]:
+                  - emphasis [ref=f19e102]: Like any AI system, I can make mistakes. Check my work by clicking on the sources returned with each response.
+                - paragraph [ref=f19e103]:
+                  - emphasis [ref=f19e104]: Your feedback helps us improve. Use the 👍/👎 buttons to rate the quality of my responses.
+            - generic [ref=f19e105]:
+              - textbox "Prompt input" [ref=f19e106]:
+                - /placeholder: What are you learning today?
+              - button "Send" [disabled] [ref=f19e107]
+    - generic [ref=f19e112]:
+      - generic [ref=f19e113]:
+        - text: We use cookies to give you the best experience possible on our site. Click OK to continue using Sefaria.
+        - link "Learn More" [ref=f19e114] [cursor=pointer]:
+          - /url: /privacy-policy
+        - text: .
+      - button "OK" [ref=f19e115] [cursor=pointer]

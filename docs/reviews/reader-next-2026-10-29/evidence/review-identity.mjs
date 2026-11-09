@@ -1,0 +1,10 @@
+import {chromium} from 'playwright';
+const b=await chromium.launch({headless:true});const p=await b.newPage({viewport:{width:1440,height:900}});
+await p.goto('http://127.0.0.1:3399/Genesis.1?lang=en&p2=Genesis.2&lang2=en');await p.waitForSelector('html[data-hydrated=true]');
+await p.locator('[data-panel-id=p1]').getByRole('button',{name:'Close this text'}).click();await p.waitForTimeout(300);
+await p.locator('[role=group][data-ref="Genesis 2:1"]').click();await p.waitForTimeout(300);
+await p.locator('[data-panel-id=p1]').evaluate(e=>e.__panelMark=55);await p.locator('[data-reader-scroller]').first().evaluate(e=>e.__columnMark=66);
+console.log('before sidebar',await p.evaluate(()=>({state:history.state,panel:document.querySelector('[data-panel-id=p1]').__panelMark,column:document.querySelector('[data-reader-scroller]').__columnMark})));
+await p.getByRole('complementary').getByRole('link',{name:'Translations',exact:true}).click();await p.waitForTimeout(300);
+console.log('after sidebar',await p.evaluate(()=>({state:history.state,panel:document.querySelector('[data-panel-id=p1]').__panelMark,column:document.querySelector('[data-reader-scroller]').__columnMark})));
+await b.close();

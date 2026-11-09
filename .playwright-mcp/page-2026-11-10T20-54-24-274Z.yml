@@ -1,0 +1,784 @@
+- generic [ref=f91e3]:
+  - link "Skip to main content" [ref=f91e4] [cursor=pointer]:
+    - /url: "#main"
+  - main [ref=f91e5]:
+    - 'region "Reading panel: Genesis 1" [ref=f91e10]':
+      - generic [ref=f91e11]:
+        - generic [ref=f91e14]:
+          - generic [ref=f91e18]:
+            - button "Menu" [ref=f91e21] [cursor=pointer]
+            - generic [ref=f91e24]:
+              - heading [level=1] [ref=f91e25]:
+                - link "Genesis 1:1" [ref=f91e26] [cursor=pointer]:
+                  - /url: /Genesis
+              - generic [ref=f91e27]: Revised JPS, 2023
+            - generic [ref=f91e29]:
+              - button "Save \"Genesis 1:1\"" [ref=f91e30] [cursor=pointer]
+              - button "Text display options" [ref=f91e32] [cursor=pointer]
+          - region "Suggestion" [ref=f91e34]:
+            - paragraph [ref=f91e35]:
+              - generic [ref=f91e36]:
+                - text: Want to
+                - strong [ref=f91e37]: change
+                - text: the translation?
+            - button "Go to translations" [ref=f91e39] [cursor=pointer]
+            - button "Close suggestion" [ref=f91e42] [cursor=pointer]
+          - generic [ref=f91e46]:
+            - paragraph [ref=f91e48]: Genesis
+            - region "Genesis 1" [ref=f91e50]:
+              - heading "1" [level=2] [ref=f91e52]
+              - heading "Bereshit" [level=3] [ref=f91e53]
+              - group "Genesis 1:1" [ref=f91e54] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e55]: "1"
+                - paragraph [ref=f91e56]:
+                  - generic [ref=f91e58]:
+                    - text: When God began to create
+                    - button "a" [ref=f91e59]
+                    - text: heaven and earth—
+              - group "Genesis 1:2" [ref=f91e60] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e61]: "2"
+                - paragraph [ref=f91e62]:
+                  - generic [ref=f91e64]:
+                    - text: the earth being unformed and void, with darkness over the surface of the deep and a wind from
+                    - button "b" [ref=f91e65]
+                    - text: God sweeping over the water—
+              - group "Genesis 1:3" [ref=f91e66] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e67]: "3"
+                - paragraph [ref=f91e68]:
+                  - generic [ref=f91e69]: God said, “Let there be light”; and there was light.
+              - group "Genesis 1:4" [ref=f91e70] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e71]: "4"
+                - paragraph [ref=f91e72]:
+                  - generic [ref=f91e73]: God saw that the light was good, and God separated the light from the darkness.
+              - group "Genesis 1:5" [ref=f91e74] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e75]: "5"
+                - paragraph [ref=f91e76]:
+                  - generic [ref=f91e78]:
+                    - text: God called the light Day—and called the darkness Night. And there was evening and there was morning, a first day.
+                    - button "c" [ref=f91e79]
+              - group "Genesis 1:6" [ref=f91e80] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e81]: "6"
+                - paragraph [ref=f91e82]:
+                  - generic [ref=f91e83]: God said, “Let there be an expanse in the midst of the water, that it may separate water from water.”
+              - group "Genesis 1:7" [ref=f91e84] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e85]: "7"
+                - paragraph [ref=f91e86]:
+                  - generic [ref=f91e87]: God made the expanse, and it separated the water that was below the expanse from the water that was above the expanse. And it was so.
+              - group "Genesis 1:8" [ref=f91e88] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e89]: "8"
+                - paragraph [ref=f91e90]:
+                  - generic [ref=f91e91]: God called the expanse Sky. And there was evening and there was morning, a second day.
+              - group "Genesis 1:9" [ref=f91e92] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e93]: "9"
+                - paragraph [ref=f91e94]:
+                  - generic [ref=f91e95]: God said, “Let the water below the sky be gathered into one area, that the dry land may appear.” And it was so.
+              - group "Genesis 1:10" [ref=f91e96] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e97]: "10"
+                - paragraph [ref=f91e98]:
+                  - generic [ref=f91e99]: God called the dry land Earth—and called the gathering of waters Seas. And God saw that this was good.
+              - group "Genesis 1:11" [ref=f91e100] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e101]: "11"
+                - paragraph [ref=f91e102]:
+                  - generic [ref=f91e103]: "And God said, “Let the earth sprout vegetation: seed-bearing plants, fruit trees of every kind on earth that bear fruit with the seed in it.” And it was so."
+              - group "Genesis 1:12" [ref=f91e104] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e105]: "12"
+                - paragraph [ref=f91e106]:
+                  - generic [ref=f91e107]: "The earth brought forth vegetation: seed-bearing plants of every kind, and trees of every kind bearing fruit with the seed in it. And God saw that this was good."
+              - group "Genesis 1:13" [ref=f91e108] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e109]: "13"
+                - paragraph [ref=f91e110]:
+                  - generic [ref=f91e111]: And there was evening and there was morning, a third day.
+              - group "Genesis 1:14" [ref=f91e112] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e113]: "14"
+                - paragraph [ref=f91e114]:
+                  - generic [ref=f91e115]: God said, “Let there be lights in the expanse of the sky to separate day from night; they shall serve as signs for the set times—the days and the years;
+              - group "Genesis 1:15" [ref=f91e116] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e117]: "15"
+                - paragraph [ref=f91e118]:
+                  - generic [ref=f91e119]: and they shall serve as lights in the expanse of the sky to shine upon the earth.” And it was so.
+              - group "Genesis 1:16" [ref=f91e120] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e121]: "16"
+                - paragraph [ref=f91e122]:
+                  - generic [ref=f91e123]: God made the two great lights, the greater light to dominate the day and the lesser light to dominate the night, and the stars.
+              - group "Genesis 1:17" [ref=f91e124] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e125]: "17"
+                - paragraph [ref=f91e126]:
+                  - generic [ref=f91e127]: And God set them in the expanse of the sky to shine upon the earth,
+              - group "Genesis 1:18" [ref=f91e128] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e129]: "18"
+                - paragraph [ref=f91e130]:
+                  - generic [ref=f91e131]: to dominate the day and the night, and to separate light from darkness. And God saw that this was good.
+              - group "Genesis 1:19" [ref=f91e132] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e133]: "19"
+                - paragraph [ref=f91e134]:
+                  - generic [ref=f91e135]: And there was evening and there was morning, a fourth day.
+              - group "Genesis 1:20" [ref=f91e136] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e137]: "20"
+                - paragraph [ref=f91e138]:
+                  - generic [ref=f91e139]: God said, “Let the waters bring forth swarms of living creatures, and birds that fly above the earth across the expanse of the sky.”
+              - group "Genesis 1:21" [ref=f91e140] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e141]: "21"
+                - paragraph [ref=f91e142]:
+                  - generic [ref=f91e143]: God created the great sea monsters, and all the living creatures of every kind that creep, which the waters brought forth in swarms, and all the winged birds of every kind. And God saw that this was good.
+              - group "Genesis 1:22" [ref=f91e144] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e145]: "22"
+                - paragraph [ref=f91e146]:
+                  - generic [ref=f91e147]: God blessed them, saying, “Be fertile and increase, fill the waters in the seas, and let the birds increase on the earth.”
+              - group "Genesis 1:23" [ref=f91e148] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e149]: "23"
+                - paragraph [ref=f91e150]:
+                  - generic [ref=f91e151]: And there was evening and there was morning, a fifth day.
+              - group "Genesis 1:24" [ref=f91e152] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e153]: "24"
+                - paragraph [ref=f91e154]:
+                  - generic [ref=f91e155]: "God said, “Let the earth bring forth every kind of living creature: cattle, creeping things, and wild beasts of every kind.” And it was so."
+              - group "Genesis 1:25" [ref=f91e156] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e157]: "25"
+                - paragraph [ref=f91e158]:
+                  - generic [ref=f91e159]: God made wild beasts of every kind and cattle of every kind, and all kinds of creeping things of the earth. And God saw that this was good.
+              - group "Genesis 1:26" [ref=f91e160] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e161]: "26"
+                - paragraph [ref=f91e162]:
+                  - generic [ref=f91e163]: And God said, “Let us make humankind in our image, after our likeness. They shall rule the fish of the sea, the birds of the sky, the cattle, the whole earth, and all the creeping things that creep on earth.”
+              - group "Genesis 1:27" [ref=f91e164] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e165]: "27"
+                - paragraph [ref=f91e166]:
+                  - generic [ref=f91e168]:
+                    - generic [ref=f91e169]: And God created humankind in the divine image,
+                    - generic [ref=f91e170]: creating it in the image of God—
+                    - generic [ref=f91e171]: creating them male and female.
+              - group "Genesis 1:28" [ref=f91e172] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e173]: "28"
+                - paragraph [ref=f91e174]:
+                  - generic [ref=f91e175]: God blessed them and God said to them, “Be fertile and increase, fill the earth and master it; and rule the fish of the sea, the birds of the sky, and all the living things that creep on earth.”
+              - group "Genesis 1:29" [ref=f91e176] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e177]: "29"
+                - paragraph [ref=f91e178]:
+                  - generic [ref=f91e179]: God said, “See, I give you every seed-bearing plant that is upon all the earth, and every tree that has seed-bearing fruit; they shall be yours for food.
+              - group "Genesis 1:30" [ref=f91e180] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e181]: "30"
+                - paragraph [ref=f91e182]:
+                  - generic [ref=f91e183]: And to all the animals on land, to all the birds of the sky, and to everything that creeps on earth, in which there is the breath of life, [I give] all the green plants for food.” And it was so.
+              - group "Genesis 1:31" [ref=f91e184] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f91e185]: "31"
+                - paragraph [ref=f91e186]:
+                  - generic [ref=f91e187]: And God saw all that had been made, and found it very good. And there was evening and there was morning, the sixth day.
+        - complementary "Translations" [ref=f91e191]:
+          - generic [ref=f91e192]:
+            - link "Resources" [ref=f91e193] [cursor=pointer]:
+              - /url: /Genesis.1.1?lang=en&with=all&lang2=en
+            - button "Show in Hebrew" [ref=f91e197] [cursor=pointer]
+            - button "Close" [ref=f91e198] [cursor=pointer]
+          - generic [ref=f91e202]:
+            - heading "Translations" [level=3] [ref=f91e203]
+            - paragraph [ref=f91e204]:
+              - text: Sefaria acquires translations to enrich your learning experience. Preview or choose a different translation below.
+              - link "Learn more ›" [ref=f91e205] [cursor=pointer]:
+                - /url: https://help.sefaria.org/hc/en-us/articles/18613593620636-How-to-Choose-a-Preferred-Translation
+            - region "English" [ref=f91e206]:
+              - heading "English (14)" [level=3] [ref=f91e207]:
+                - text: English
+                - generic [ref=f91e208]: (14)
+              - article [ref=f91e209]:
+                - generic [ref=f91e211]:
+                  - generic [ref=f91e213]:
+                    - text: When God began to create
+                    - button "a" [ref=f91e214] [cursor=pointer]
+                    - text: heaven and earth—
+                  - link "Preview Revised JPS, 2023" [ref=f91e215] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=THE_JPS_TANAKH:_Gender-Sensitive_Edition|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e216]:
+                  - group [ref=f91e217]:
+                    - generic "Revised JPS, 2023" [ref=f91e218] [cursor=pointer]
+                  - generic [ref=f91e220]: •Currently Selected
+              - article [ref=f91e221]:
+                - generic [ref=f91e223]:
+                  - generic [ref=f91e225]:
+                    - text: When God began to create
+                    - button "*" [ref=f91e226] [cursor=pointer]
+                    - text: heaven and earth—
+                  - link "Preview The Contemporary Torah, JPS, 2006" [ref=f91e227] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=The_Contemporary_Torah,_Jewish_Publication_Society,_2006|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e228]:
+                  - group [ref=f91e229]:
+                    - generic "The Contemporary Torah, JPS, 2006" [ref=f91e230] [cursor=pointer]
+                  - link "Select The Contemporary Torah, JPS, 2006" [ref=f91e232] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|The_Contemporary_Torah,_Jewish_Publication_Society,_2006&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e233]:
+                - generic [ref=f91e235]:
+                  - generic [ref=f91e237]:
+                    - text: At the beginning
+                    - button "*" [ref=f91e238] [cursor=pointer]
+                    - text: of God’s creating
+                    - button "*" [ref=f91e239] [cursor=pointer]
+                    - text: of the heavens and the earth
+                    - button "*" [ref=f91e240] [cursor=pointer]
+                  - link "Preview The Schocken Bible, Everett Fox, 1995 ©" [ref=f91e241] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=The_Five_Books_of_Moses,_by_Everett_Fox._New_York,_Schocken_Books,_1995|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e242]:
+                  - group [ref=f91e243]:
+                    - generic "The Schocken Bible, Everett Fox, 1995 ©" [ref=f91e244] [cursor=pointer]
+                  - link "Select The Schocken Bible, Everett Fox, 1995 ©" [ref=f91e246] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|The_Five_Books_of_Moses,_by_Everett_Fox._New_York,_Schocken_Books,_1995&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e247]:
+                - generic [ref=f91e249]:
+                  - generic [ref=f91e250]: IN THE BEGINNING God created the heaven and the earth.
+                  - link "Preview The Koren Jerusalem Bible" [ref=f91e251] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=The_Koren_Jerusalem_Bible|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e252]:
+                  - group [ref=f91e253]:
+                    - generic "The Koren Jerusalem Bible" [ref=f91e254] [cursor=pointer]
+                  - link "Select The Koren Jerusalem Bible" [ref=f91e256] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|The_Koren_Jerusalem_Bible&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e257]:
+                - generic [ref=f91e259]:
+                  - generic [ref=f91e260]: In the beginning Elohim created the heavens and the earth.
+                  - link "Preview Metsudah Publications, 2009" [ref=f91e261] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Metsudah_Chumash,_Metsudah_Publications,_2009|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e262]:
+                  - group [ref=f91e263]:
+                    - generic "Metsudah Publications, 2009" [ref=f91e264] [cursor=pointer]
+                  - link "Select Metsudah Publications, 2009" [ref=f91e266] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|Metsudah_Chumash,_Metsudah_Publications,_2009&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e267]:
+                - generic [ref=f91e268]:
+                  - generic [ref=f91e269]:
+                    - generic [ref=f91e271]:
+                      - generic [ref=f91e272]: "Creation: Heaven and Earth"
+                      - text: On the first day of creation, in the beginning of God’s creating ex nihilo of heaven and everything in it and earth and everything in it –
+                    - link "Preview The Kehot Chumash" [ref=f91e273] [cursor=pointer]:
+                      - /url: /Genesis.1.1?lang=en&vside=The_Kehot_Chumash%3B_Chabad_House_Publications,_Los_Angeles|en&with=Translation+Open&lang2=en
+                  - button "Show the whole passage" [ref=f91e274] [cursor=pointer]: …
+                - generic [ref=f91e275]:
+                  - group [ref=f91e276]:
+                    - generic "The Kehot Chumash" [ref=f91e277] [cursor=pointer]
+                  - link "Select The Kehot Chumash" [ref=f91e279] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|The_Kehot_Chumash%3B_Chabad_House_Publications,_Los_Angeles&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e280]:
+                - generic [ref=f91e282]:
+                  - generic [ref=f91e284]:
+                    - strong [ref=f91e286]: W
+                    - text: hen God began to create
+                    - button "a" [ref=f91e287] [cursor=pointer]
+                    - text: heaven and earth—
+                  - link "Preview JPS, 1985" [ref=f91e288] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Tanakh:_The_Holy_Scriptures,_published_by_JPS|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e289]:
+                  - group [ref=f91e290]:
+                    - generic "JPS, 1985" [ref=f91e291] [cursor=pointer]
+                  - link "Select JPS, 1985" [ref=f91e293] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|Tanakh:_The_Holy_Scriptures,_published_by_JPS&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e294]:
+                - generic [ref=f91e295]:
+                  - generic [ref=f91e296]:
+                    - generic [ref=f91e297]: In the beginning of the creation by G-d [Elokim, the attribute of justice,] of the heavens and the earth, [G-d first intending to create the world with the attribute of justice but then granting precedence to the attribute of mercy (Yod-Key-Vav-Key), seeing that the world could not otherwise endure],
+                    - link "Preview The Rashi chumash by Rabbi Shraga Silverstein" [ref=f91e298] [cursor=pointer]:
+                      - /url: /Genesis.1.1?lang=en&vside=The_Rashi_chumash_by_Rabbi_Shraga_Silverstein|en&with=Translation+Open&lang2=en
+                  - button "Show the whole passage" [ref=f91e299] [cursor=pointer]: …
+                - generic [ref=f91e300]:
+                  - group [ref=f91e301]:
+                    - generic "The Rashi chumash by Rabbi Shraga Silverstein" [ref=f91e302] [cursor=pointer]
+                  - link "Select The Rashi chumash by Rabbi Shraga Silverstein" [ref=f91e304] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|The_Rashi_chumash_by_Rabbi_Shraga_Silverstein&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e305]:
+                - generic [ref=f91e307]:
+                  - generic [ref=f91e308]: In the beginning God created the heaven and the earth.
+                  - link "Preview JPS 1917" [ref=f91e309] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=The_Holy_Scriptures:_A_New_Translation_(JPS_1917)|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e310]:
+                  - group [ref=f91e311]:
+                    - generic "JPS 1917" [ref=f91e312] [cursor=pointer]
+                  - link "Select JPS 1917" [ref=f91e314] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|The_Holy_Scriptures:_A_New_Translation_(JPS_1917)&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e315]:
+                - generic [ref=f91e317]:
+                  - generic [ref=f91e318]: In the beginning God created the heavens and the earth.
+                  - link "Preview Jewish English Torah" [ref=f91e319] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Jewish_English_Torah|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e320]:
+                  - group [ref=f91e321]:
+                    - generic "Jewish English Torah" [ref=f91e322] [cursor=pointer]
+                  - link "Select Jewish English Torah" [ref=f91e324] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|Jewish_English_Torah&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e325]:
+                - generic [ref=f91e327]:
+                  - generic [ref=f91e328]: In the beginning God created the heaven and the earth.
+                  - link "Preview Adam Cohn, 2013, based on JPS 1917" [ref=f91e329] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Modernized_Tanakh_-_Based_on_JPS_1917,_Edited_by_Adam_Cohn|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e330]:
+                  - group [ref=f91e331]:
+                    - generic "Adam Cohn, 2013, based on JPS 1917" [ref=f91e332] [cursor=pointer]
+                  - link "Select Adam Cohn, 2013, based on JPS 1917" [ref=f91e334] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|Modernized_Tanakh_-_Based_on_JPS_1917,_Edited_by_Adam_Cohn&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e335]:
+                - generic [ref=f91e337]:
+                  - generic [ref=f91e338]: In the beginning Elohim created the heavens and the earth.
+                  - link "Preview Bold Onkelos commentary, Metsudah Pub., 2009" [ref=f91e339] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Metsudah_Chumash,_Metsudah_Publications,_2009_[with_Onkelos_translation]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e340]:
+                  - group [ref=f91e341]:
+                    - generic "Bold Onkelos commentary, Metsudah Pub., 2009" [ref=f91e342] [cursor=pointer]
+                  - link "Select Bold Onkelos commentary, Metsudah Pub., 2009" [ref=f91e344] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|Metsudah_Chumash,_Metsudah_Publications,_2009_[with_Onkelos_translation]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e345]:
+                - generic [ref=f91e346]:
+                  - generic [ref=f91e347]:
+                    - generic [ref=f91e348]: In the beginning the Almighty — in his wisdom — created out of nothingness the heaven and the earth together with their inherent potentials.(ירושלמי על התורה, רמב"ן.)
+                    - link "Preview Charles Kahane, New York, 1963" [ref=f91e350] [cursor=pointer]:
+                      - /url: /Genesis.1.1?lang=en&vside=Torah_Yesharah,_translated_and_edited_by_Chas._Kahane._New_York,_1963|en&with=Translation+Open&lang2=en
+                  - button "Show the whole passage" [ref=f91e351] [cursor=pointer]: …
+                - generic [ref=f91e352]:
+                  - group [ref=f91e353]:
+                    - generic "Charles Kahane, New York, 1963" [ref=f91e354] [cursor=pointer]
+                  - link "Select Charles Kahane, New York, 1963" [ref=f91e356] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|Torah_Yesharah,_translated_and_edited_by_Chas._Kahane._New_York,_1963&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e357]:
+                - generic [ref=f91e359]:
+                  - generic [ref=f91e360]: At the dawn of time, the Cosmic Harmony sparked the energies of existence, giving birth to the cosmos and our world.
+                  - link "Preview The Philosophical Tanakh" [ref=f91e361] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=The_Philosophical_Tanakh_|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e362]:
+                  - group [ref=f91e363]:
+                    - generic "The Philosophical Tanakh" [ref=f91e364] [cursor=pointer]
+                  - link "Select The Philosophical Tanakh" [ref=f91e366] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|The_Philosophical_Tanakh_&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "German" [ref=f91e367]:
+              - heading "German (4)" [level=3] [ref=f91e368]:
+                - text: German
+                - generic [ref=f91e369]: (4)
+              - article [ref=f91e370]:
+                - generic [ref=f91e372]:
+                  - generic [ref=f91e373]: Im Anfang schuf Gott den Himmel und die Erde.
+                  - link "Preview Die fünf Bücher Moses, trans. Dr. J. Wohlgemuth, Rödelheim 1899 [de]" [ref=f91e374] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Die_f%C3%BCnf_B%C3%BCcher_Moses,_trans._Dr._J._Wohlgemuth,_R%C3%B6delheim_1899_[de]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e375]:
+                  - group [ref=f91e376]:
+                    - generic "Die fünf Bücher Moses, trans. Dr. J. Wohlgemuth, Rödelheim 1899 [de]" [ref=f91e377] [cursor=pointer]
+                  - link "Select Die fünf Bücher Moses, trans. Dr. J. Wohlgemuth, Rödelheim 1899 [de]" [ref=f91e379] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=german|Die_f%C3%BCnf_B%C3%BCcher_Moses,_trans._Dr._J._Wohlgemuth,_R%C3%B6delheim_1899_[de]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e380]:
+                - generic [ref=f91e382]:
+                  - generic [ref=f91e383]: Im Anfang erschuf der Mächtige die Himmel und die Erde.
+                  - link "Preview Deutsche Torah Übersetzung - William Grayson - 2017 (zur freien Verwendung) [de]" [ref=f91e384] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Deutsche_Torah_%C3%9Cbersetzung_-_William_Grayson_-_2017_(zur_freien_Verwendung)_[de]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e385]:
+                  - group [ref=f91e386]:
+                    - generic "Deutsche Torah Übersetzung - William Grayson - 2017 (zur freien Verwendung) [de]" [ref=f91e387] [cursor=pointer]
+                  - link "Select Deutsche Torah Übersetzung - William Grayson - 2017 (zur freien Verwendung) [de]" [ref=f91e389] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=german|Deutsche_Torah_%C3%9Cbersetzung_-_William_Grayson_-_2017_(zur_freien_Verwendung)_[de]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e390]:
+                - generic [ref=f91e392]:
+                  - generic [ref=f91e393]: Von Anfang hat Gott den Himmel und die Erde erschaffen.
+                  - link "Preview Der Pentateuch, übersetzt und erläutert von Samson Raphael Hirsch. Frankfurt am Main, 1867-1878 [de]" [ref=f91e394] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Der_Pentateuch,_%C3%BCbersetzt_und_erl%C3%A4utert_von_Samson_Raphael_Hirsch._Frankfurt_am_Main,_1867-1878_[de]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e395]:
+                  - group [ref=f91e396]:
+                    - generic "Der Pentateuch, übersetzt und erläutert von Samson Raphael Hirsch. Frankfurt am Main, 1867-1878 [de]" [ref=f91e397] [cursor=pointer]
+                  - link "Select Der Pentateuch, übersetzt und erläutert von Samson Raphael Hirsch. Frankfurt am Main, 1867-1878 [de]" [ref=f91e399] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=german|Der_Pentateuch,_%C3%BCbersetzt_und_erl%C3%A4utert_von_Samson_Raphael_Hirsch._Frankfurt_am_Main,_1867-1878_[de]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e400]:
+                - generic [ref=f91e402]:
+                  - generic [ref=f91e403]: Im Anfang schuf Gott den Himmel und die Erde.
+                  - link "Preview Die vier und zwanzig Bücher der Heiligen Schrift. Unter der Redaction von Dr. Zunz übersetzt von H. Arnheim, Dr. Julius Fürst, Dr. M. Sachs. Berlin 1838 [de]" [ref=f91e404] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Die_vier_und_zwanzig_B%C3%BCcher_der_Heiligen_Schrift._Unter_der_Redaction_von_Dr._Zunz_%C3%BCbersetzt_von_H._Arnheim,_Dr._Julius_F%C3%BCrst,_Dr._M._Sachs._Berlin_1838_[de]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e405]:
+                  - group [ref=f91e406]:
+                    - generic "Die vier und zwanzig Bücher der Heiligen Schrift. Unter der Redaction von Dr. Zunz übersetzt von H. Arnheim, Dr. Julius Fürst, Dr. M. Sachs. Berlin 1838 [de]" [ref=f91e407] [cursor=pointer]
+                  - link "Select Die vier und zwanzig Bücher der Heiligen Schrift. Unter der Redaction von Dr. Zunz übersetzt von H. Arnheim, Dr. Julius Fürst, Dr. M. Sachs. Berlin 1838 [de]" [ref=f91e409] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=german|Die_vier_und_zwanzig_B%C3%BCcher_der_Heiligen_Schrift._Unter_der_Redaction_von_Dr._Zunz_%C3%BCbersetzt_von_H._Arnheim,_Dr._Julius_F%C3%BCrst,_Dr._M._Sachs._Berlin_1838_[de]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Esperanto" [ref=f91e410]:
+              - heading "Esperanto (1)" [level=3] [ref=f91e411]:
+                - text: Esperanto
+                - generic [ref=f91e412]: (1)
+              - article [ref=f91e413]:
+                - generic [ref=f91e415]:
+                  - generic [ref=f91e416]: En la komenco Dio kreis la ĉielon kaj la teron.
+                  - link "Preview La Malnova Testamento, L.L.Zamenhof [eo]" [ref=f91e417] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=La_Malnova_Testamento,_L.L.Zamenhof_[eo]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e418]:
+                  - group [ref=f91e419]:
+                    - generic "La Malnova Testamento, L.L.Zamenhof [eo]" [ref=f91e420] [cursor=pointer]
+                  - link "Select La Malnova Testamento, L.L.Zamenhof [eo]" [ref=f91e422] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=esperanto|La_Malnova_Testamento,_L.L.Zamenhof_[eo]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Spanish" [ref=f91e423]:
+              - heading "Spanish (3)" [level=3] [ref=f91e424]:
+                - text: Spanish
+                - generic [ref=f91e425]: (3)
+              - article [ref=f91e426]:
+                - generic [ref=f91e428]:
+                  - generic [ref=f91e429]: En el principio del crear de Dios los cielos y la tierra...
+                  - link "Preview El Pentateuco Con El Comentario de Rabí Shelomó Itzjakí (Rashí) [es]" [ref=f91e430] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=El_Pentateuco_Con_El_Comentario_de_Rab%C3%AD_Shelom%C3%B3_Itzjak%C3%AD_(Rash%C3%AD)_[es]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e431]:
+                  - group [ref=f91e432]:
+                    - generic "El Pentateuco Con El Comentario de Rabí Shelomó Itzjakí (Rashí) [es]" [ref=f91e433] [cursor=pointer]
+                  - link "Select El Pentateuco Con El Comentario de Rabí Shelomó Itzjakí (Rashí) [es]" [ref=f91e435] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=spanish|El_Pentateuco_Con_El_Comentario_de_Rab%C3%AD_Shelom%C3%B3_Itzjak%C3%AD_(Rash%C3%AD)_[es]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e436]:
+                - generic [ref=f91e438]:
+                  - generic [ref=f91e439]: En el principio creó Dios el cielo y la tierra...
+                  - link "Preview Sefaria Community Translation [es]" [ref=f91e440] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Sefaria_Community_Translation_[es]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e441]:
+                  - group [ref=f91e442]:
+                    - generic "Sefaria Community Translation [es]" [ref=f91e443] [cursor=pointer]
+                  - link "Select Sefaria Community Translation [es]" [ref=f91e445] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=spanish|Sefaria_Community_Translation_[es]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e446]:
+                - generic [ref=f91e448]:
+                  - generic [ref=f91e449]: En el principio creó Elohim los cielos y la tierra.
+                  - link "Preview Tanaj Español, trans. Rav Yehuda Ribco, 2026 [es]" [ref=f91e450] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Tanaj_Espa%C3%B1ol,_trans._Rav_Yehuda_Ribco,_2026_[es]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e451]:
+                  - group [ref=f91e452]:
+                    - generic "Tanaj Español, trans. Rav Yehuda Ribco, 2026 [es]" [ref=f91e453] [cursor=pointer]
+                  - link "Select Tanaj Español, trans. Rav Yehuda Ribco, 2026 [es]" [ref=f91e455] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=spanish|Tanaj_Espa%C3%B1ol,_trans._Rav_Yehuda_Ribco,_2026_[es]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Persian" [ref=f91e456]:
+              - heading "Persian (2)" [level=3] [ref=f91e457]:
+                - text: Persian
+                - generic [ref=f91e458]: (2)
+              - article [ref=f91e459]:
+                - generic [ref=f91e461]:
+                  - generic [ref=f91e462]: خداوند در ابتدا آسمان و زمین را آفرید.
+                  - link "Preview Persian translation by Mashallah Rahman Pour Davud and Hakham Musa Zargari, Otzar haTorah, 1985 [fa]" [ref=f91e463] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Persian_translation_by_Mashallah_Rahman_Pour_Davud_and_Hakham_Musa_Zargari,_Otzar_haTorah,_1985_[fa]|he&with=Translation+Open&lang2=en
+                - generic [ref=f91e464]:
+                  - group [ref=f91e465]:
+                    - generic "Persian translation by Mashallah Rahman Pour Davud and Hakham Musa Zargari, Otzar haTorah, 1985 [fa]" [ref=f91e466] [cursor=pointer]
+                  - link "Select Persian translation by Mashallah Rahman Pour Davud and Hakham Musa Zargari, Otzar haTorah, 1985 [fa]" [ref=f91e468] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=persian|Persian_translation_by_Mashallah_Rahman_Pour_Davud_and_Hakham_Musa_Zargari,_Otzar_haTorah,_1985_[fa]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e469]:
+                - generic [ref=f91e471]:
+                  - generic [ref=f91e472]: آنگاه که خد.ا شروع به خلق (دیگران ترجمه کرده انددر ابتدا خدا خلق کرد.) آسمان ها و زمین کرد
+                  - link "Preview benjamin derhambakhsh 2022 [fa]" [ref=f91e473] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=benjamin_derhambakhsh_2022_[fa]|he&with=Translation+Open&lang2=en
+                - generic [ref=f91e474]:
+                  - group [ref=f91e475]:
+                    - generic "benjamin derhambakhsh 2022 [fa]" [ref=f91e476] [cursor=pointer]
+                  - link "Select benjamin derhambakhsh 2022 [fa]" [ref=f91e478] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=persian|benjamin_derhambakhsh_2022_[fa]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Finnish" [ref=f91e479]:
+              - heading "Finnish (2)" [level=3] [ref=f91e480]:
+                - text: Finnish
+                - generic [ref=f91e481]: (2)
+              - article [ref=f91e482]:
+                - generic [ref=f91e484]:
+                  - generic [ref=f91e485]: Jumala loi taivaat ja maan luomistöidensä alussa.
+                  - link "Preview Suomi Käännös [fi]" [ref=f91e486] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Suomi_K%C3%A4%C3%A4nn%C3%B6s_[fi]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e487]:
+                  - group [ref=f91e488]:
+                    - generic "Suomi Käännös [fi]" [ref=f91e489] [cursor=pointer]
+                  - link "Select Suomi Käännös [fi]" [ref=f91e491] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=finnish|Suomi_K%C3%A4%C3%A4nn%C3%B6s_[fi]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e492]:
+                - generic [ref=f91e494]:
+                  - generic [ref=f91e495]: Alussa Jumala loi taivaat ja maan.
+                  - link "Preview Suomi Käännös By Ezra Lindholm [fi]" [ref=f91e496] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Suomi_K%C3%A4%C3%A4nn%C3%B6s_By_Ezra_Lindholm_[fi]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e497]:
+                  - group [ref=f91e498]:
+                    - generic "Suomi Käännös By Ezra Lindholm [fi]" [ref=f91e499] [cursor=pointer]
+                  - link "Select Suomi Käännös By Ezra Lindholm [fi]" [ref=f91e501] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=finnish|Suomi_K%C3%A4%C3%A4nn%C3%B6s_By_Ezra_Lindholm_[fi]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "French" [ref=f91e502]:
+              - heading "French (4)" [level=3] [ref=f91e503]:
+                - text: French
+                - generic [ref=f91e504]: (4)
+              - article [ref=f91e505]:
+                - generic [ref=f91e507]:
+                  - generic [ref=f91e508]: Au commencement, Dieu créa le ciel et la terre.
+                  - link "Preview Bible du Rabbinat 1899 [fr]" [ref=f91e509] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Bible_du_Rabbinat_1899_[fr]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e510]:
+                  - group [ref=f91e511]:
+                    - generic "Bible du Rabbinat 1899 [fr]" [ref=f91e512] [cursor=pointer]
+                  - link "Select Bible du Rabbinat 1899 [fr]" [ref=f91e514] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=french|Bible_du_Rabbinat_1899_[fr]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e515]:
+                - generic [ref=f91e517]:
+                  - generic [ref=f91e518]: 1. Entête Elohîms créait les ciels et la terre,
+                  - link "Preview La bible d'André Chouraqui [fr]" [ref=f91e519] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=La_bible_d'Andr%C3%A9_Chouraqui_[fr]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e520]:
+                  - group [ref=f91e521]:
+                    - generic "La bible d'André Chouraqui [fr]" [ref=f91e522] [cursor=pointer]
+                  - link "Select La bible d'André Chouraqui [fr]" [ref=f91e524] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=french|La_bible_d'Andr%C3%A9_Chouraqui_[fr]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e525]:
+                - generic [ref=f91e527]:
+                  - generic [ref=f91e528]: Au commencement, Dieu créa le ciel et la terre
+                  - link "Preview Traduction française sous la direction du Grand-Rabbin Zadoc Kahn [fr]" [ref=f91e529] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Traduction_fran%C3%A7aise_sous_la_direction_du_Grand-Rabbin_Zadoc_Kahn_[fr]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e530]:
+                  - group [ref=f91e531]:
+                    - generic "Traduction française sous la direction du Grand-Rabbin Zadoc Kahn [fr]" [ref=f91e532] [cursor=pointer]
+                  - link "Select Traduction française sous la direction du Grand-Rabbin Zadoc Kahn [fr]" [ref=f91e534] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=french|Traduction_fran%C3%A7aise_sous_la_direction_du_Grand-Rabbin_Zadoc_Kahn_[fr]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e535]:
+                - generic [ref=f91e537]:
+                  - generic [ref=f91e538]: Au commencement Dieu créa le ciel et la terre;
+                  - link "Preview Samuel Cahen, 1831" [ref=f91e539] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=La_Bible,_Traduction_Nouvelle,_Samuel_Cahen,_1831_[fr]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e540]:
+                  - group [ref=f91e541]:
+                    - generic "Samuel Cahen, 1831" [ref=f91e542] [cursor=pointer]
+                  - link "Select Samuel Cahen, 1831" [ref=f91e544] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=french|La_Bible,_Traduction_Nouvelle,_Samuel_Cahen,_1831_[fr]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Hebrew" [ref=f91e545]:
+              - heading "Hebrew (1)" [level=3] [ref=f91e546]:
+                - text: Hebrew
+                - generic [ref=f91e547]: (1)
+              - article [ref=f91e548]:
+                - generic [ref=f91e550]:
+                  - generic [ref=f91e551]: פָּרָשַׁת בְּרִיאַת הָעוֹלָםבַּתְּחִלָּה, כְּשֶׁאֱלֹהִים בָּרָא אֶת הַשָּׁמַיִם וְאֶת הָאָרֶץ.
+                  - link "Preview Miqra Mevoar, trans. and edited by David Kokhav, Jerusalem 2020" [ref=f91e553] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Miqra_Mevoar,_trans._and_edited_by_David_Kokhav,_Jerusalem_2020|he&with=Translation+Open&lang2=en
+                - generic [ref=f91e554]:
+                  - group [ref=f91e555]:
+                    - generic "Miqra Mevoar, trans. and edited by David Kokhav, Jerusalem 2020" [ref=f91e556] [cursor=pointer]
+                  - link "Select Miqra Mevoar, trans. and edited by David Kokhav, Jerusalem 2020" [ref=f91e558] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=hebrew|Miqra_Mevoar,_trans._and_edited_by_David_Kokhav,_Jerusalem_2020&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Italian" [ref=f91e559]:
+              - heading "Italian (1)" [level=3] [ref=f91e560]:
+                - text: Italian
+                - generic [ref=f91e561]: (1)
+              - article [ref=f91e562]:
+                - generic [ref=f91e564]:
+                  - generic [ref=f91e565]: In principio creò Iddio il cielo e la terra.
+                  - link "Preview Il Pentateuco. Traduzione italiana di Samuel David Luzzatto, 1872 [it]" [ref=f91e566] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Il_Pentateuco._Traduzione_italiana_di_Samuel_David_Luzzatto,_1872_[it]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e567]:
+                  - group [ref=f91e568]:
+                    - generic "Il Pentateuco. Traduzione italiana di Samuel David Luzzatto, 1872 [it]" [ref=f91e569] [cursor=pointer]
+                  - link "Select Il Pentateuco. Traduzione italiana di Samuel David Luzzatto, 1872 [it]" [ref=f91e571] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=italian|Il_Pentateuco._Traduzione_italiana_di_Samuel_David_Luzzatto,_1872_[it]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "itk" [ref=f91e572]:
+              - heading "itk (1)" [level=3] [ref=f91e573]:
+                - text: itk
+                - generic [ref=f91e574]: (1)
+              - article [ref=f91e575]:
+                - generic [ref=f91e577]:
+                  - generic [ref=f91e578]: ניל פרינציפיאו קריאו אידיאו לי צילו אי לה טירה
+                  - link "Preview Judeo-Italian Pentateuch transcribed by Robbie Kramm [itk]" [ref=f91e579] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Judeo-Italian_Pentateuch_transcribed_by_Robbie_Kramm_[itk]|he&with=Translation+Open&lang2=en
+                - generic [ref=f91e580]:
+                  - group [ref=f91e581]:
+                    - generic "Judeo-Italian Pentateuch transcribed by Robbie Kramm [itk]" [ref=f91e582] [cursor=pointer]
+                  - link "Select Judeo-Italian Pentateuch transcribed by Robbie Kramm [itk]" [ref=f91e584] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=italic|Judeo-Italian_Pentateuch_transcribed_by_Robbie_Kramm_[itk]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Ladino" [ref=f91e585]:
+              - heading "Ladino (2)" [level=3] [ref=f91e586]:
+                - text: Ladino
+                - generic [ref=f91e587]: (2)
+              - article [ref=f91e588]:
+                - generic [ref=f91e590]:
+                  - generic [ref=f91e591]: En el prinsipio krio el Dio los sielos i la tierra.
+                  - link "Preview Trazladado en la lingua Espanyola, Estamperia de A. H. Boyadjian, Konstantinopla 1873. Transkrito por Yehuda Sidi, 2021 [lad]" [ref=f91e592] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Trazladado_en_la_lingua_Espanyola,_Estamperia_de_A._H._Boyadjian,_Konstantinopla_1873._Transkrito_por_Yehuda_Sidi,_2021_[lad]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e593]:
+                  - group [ref=f91e594]:
+                    - generic "Trazladado en la lingua Espanyola, Estamperia de A. H. Boyadjian, Konstantinopla 1873. Transkrito por Yehuda Sidi, 2021 [lad]" [ref=f91e595] [cursor=pointer]
+                  - link "Select Trazladado en la lingua Espanyola, Estamperia de A. H. Boyadjian, Konstantinopla 1873. Transkrito por Yehuda Sidi, 2021 [lad]" [ref=f91e597] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=ladino|Trazladado_en_la_lingua_Espanyola,_Estamperia_de_A._H._Boyadjian,_Konstantinopla_1873._Transkrito_por_Yehuda_Sidi,_2021_[lad]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e598]:
+                - generic [ref=f91e600]:
+                  - generic [ref=f91e601]: "En Prinçipio crio el Dio: à lost çielos, y à la tierra...."
+                  - link "Preview Biblia de Ferrara [lad]" [ref=f91e602] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Biblia_de_Ferrara_[lad]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e603]:
+                  - group [ref=f91e604]:
+                    - generic "Biblia de Ferrara [lad]" [ref=f91e605] [cursor=pointer]
+                  - link "Select Biblia de Ferrara [lad]" [ref=f91e607] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=ladino|Biblia_de_Ferrara_[lad]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Polish" [ref=f91e608]:
+              - heading "Polish (1)" [level=3] [ref=f91e609]:
+                - text: Polish
+                - generic [ref=f91e610]: (1)
+              - article [ref=f91e611]:
+                - generic [ref=f91e613]:
+                  - generic [ref=f91e614]: Na początku stworzył Bóg niebo i ziemię.
+                  - link "Preview Izaak Cylkow, 1841 - 1908" [ref=f91e615] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Bible_in_Polish,_trans._Izaak_Cylkow,_1841_-_1908_[pl]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e616]:
+                  - group [ref=f91e617]:
+                    - generic "Izaak Cylkow, 1841 - 1908" [ref=f91e618] [cursor=pointer]
+                  - link "Select Izaak Cylkow, 1841 - 1908" [ref=f91e620] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=polish|Bible_in_Polish,_trans._Izaak_Cylkow,_1841_-_1908_[pl]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Portuguese" [ref=f91e621]:
+              - heading "Portuguese (4)" [level=3] [ref=f91e622]:
+                - text: Portuguese
+                - generic [ref=f91e623]: (4)
+              - article [ref=f91e624]:
+                - generic [ref=f91e626]:
+                  - generic [ref=f91e627]: 1 No princípio, Deus criou os céus e a terra.
+                  - link "Preview BJC - [pt]" [ref=f91e628] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=BJC_-_[pt]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e629]:
+                  - group [ref=f91e630]:
+                    - generic "BJC - [pt]" [ref=f91e631] [cursor=pointer]
+                  - link "Select BJC - [pt]" [ref=f91e633] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=portuguese|BJC_-_[pt]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e634]:
+                - generic [ref=f91e636]:
+                  - generic [ref=f91e637]: No princípio da [sabedoria e da formação do povo de Israel, foi dada a visão profética a respeito da] criação [de] Elokim destes céus e desta terra.
+                  - link "Preview Sefaria Community Translation [pt]" [ref=f91e638] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Sefaria_Community_Translation_[pt]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e639]:
+                  - group [ref=f91e640]:
+                    - generic "Sefaria Community Translation [pt]" [ref=f91e641] [cursor=pointer]
+                  - link "Select Sefaria Community Translation [pt]" [ref=f91e643] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=portuguese|Sefaria_Community_Translation_[pt]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e644]:
+                - generic [ref=f91e646]:
+                  - generic [ref=f91e647]: No princípio, ao criar Deus os céus e a terra,
+                  - link "Preview Tanach Completo em Português [pt]" [ref=f91e648] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Tanach_Completo_em_Portugu%C3%AAs_[pt]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e649]:
+                  - group [ref=f91e650]:
+                    - generic "Tanach Completo em Português [pt]" [ref=f91e651] [cursor=pointer]
+                  - link "Select Tanach Completo em Português [pt]" [ref=f91e653] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=portuguese|Tanach_Completo_em_Portugu%C3%AAs_[pt]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e654]:
+                - generic [ref=f91e656]:
+                  - generic [ref=f91e657]: No início, Elohim criou os shamayim(céus) e a aretz(terra).
+                  - link "Preview Publicado em 5784, Saymon Pires da Silva [pt]" [ref=f91e658] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Publicado_em_5784,_Saymon_Pires_da_Silva_[pt]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e659]:
+                  - group [ref=f91e660]:
+                    - generic "Publicado em 5784, Saymon Pires da Silva [pt]" [ref=f91e661] [cursor=pointer]
+                  - link "Select Publicado em 5784, Saymon Pires da Silva [pt]" [ref=f91e663] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=portuguese|Publicado_em_5784,_Saymon_Pires_da_Silva_[pt]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Romanian" [ref=f91e664]:
+              - heading "Romanian (1)" [level=3] [ref=f91e665]:
+                - text: Romanian
+                - generic [ref=f91e666]: (1)
+              - article [ref=f91e667]:
+                - generic [ref=f91e669]:
+                  - generic [ref=f91e670]: La început, [când] a creat Dumnezeu cerurile și pământul,
+                  - link "Preview Tora în română – tradusă de rabin Șlomo Sorin Rosen, 2023 [ro]" [ref=f91e671] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Tora_%C3%AEn_rom%C3%A2n%C4%83_%E2%80%93_tradus%C4%83_de_rabin_%C8%98lomo_Sorin_Rosen,_2023_[ro]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e672]:
+                  - group [ref=f91e673]:
+                    - generic "Tora în română – tradusă de rabin Șlomo Sorin Rosen, 2023 [ro]" [ref=f91e674] [cursor=pointer]
+                  - link "Select Tora în română – tradusă de rabin Șlomo Sorin Rosen, 2023 [ro]" [ref=f91e676] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|Tora_%C3%AEn_rom%C3%A2n%C4%83_%E2%80%93_tradus%C4%83_de_rabin_%C8%98lomo_Sorin_Rosen,_2023_[ro]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Russian" [ref=f91e677]:
+              - heading "Russian (2)" [level=3] [ref=f91e678]:
+                - text: Russian
+                - generic [ref=f91e679]: (2)
+              - article [ref=f91e680]:
+                - generic [ref=f91e682]:
+                  - generic [ref=f91e683]: Вначале, когда творил Бог небеса и землю,
+                  - link "Preview «Да» project" [ref=f91e684] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Russian_Torah_translation,_by_Dmitri_Slivniak,_Ph.D.,_edited_by_Dr._Itzhak_Streshinsky._Da_Project,_2011_[ru]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e685]:
+                  - group [ref=f91e686]:
+                    - generic "«Да» project" [ref=f91e687] [cursor=pointer]
+                  - link "Select «Да» project" [ref=f91e689] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=russian|Russian_Torah_translation,_by_Dmitri_Slivniak,_Ph.D.,_edited_by_Dr._Itzhak_Streshinsky._Da_Project,_2011_[ru]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e690]:
+                - generic [ref=f91e692]:
+                  - generic [ref=f91e693]: В начале сотворил Бог небеса и землю.
+                  - link "Preview Перевод с иврита Давида Сафронова под редакцией Андрея Графова [ru]" [ref=f91e694] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=%D0%9F%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4_%D1%81_%D0%B8%D0%B2%D1%80%D0%B8%D1%82%D0%B0_%D0%94%D0%B0%D0%B2%D0%B8%D0%B4%D0%B0_%D0%A1%D0%B0%D1%84%D1%80%D0%BE%D0%BD%D0%BE%D0%B2%D0%B0_%D0%BF%D0%BE%D0%B4_%D1%80%D0%B5%D0%B4%D0%B0%D0%BA%D1%86%D0%B8%D0%B5%D0%B9_%D0%90%D0%BD%D0%B4%D1%80%D0%B5%D1%8F_%D0%93%D1%80%D0%B0%D1%84%D0%BE%D0%B2%D0%B0_[ru]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e695]:
+                  - group [ref=f91e696]:
+                    - generic "Перевод с иврита Давида Сафронова под редакцией Андрея Графова [ru]" [ref=f91e697] [cursor=pointer]
+                  - link "Select Перевод с иврита Давида Сафронова под редакцией Андрея Графова [ru]" [ref=f91e699] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=russian|%D0%9F%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4_%D1%81_%D0%B8%D0%B2%D1%80%D0%B8%D1%82%D0%B0_%D0%94%D0%B0%D0%B2%D0%B8%D0%B4%D0%B0_%D0%A1%D0%B0%D1%84%D1%80%D0%BE%D0%BD%D0%BE%D0%B2%D0%B0_%D0%BF%D0%BE%D0%B4_%D1%80%D0%B5%D0%B4%D0%B0%D0%BA%D1%86%D0%B8%D0%B5%D0%B9_%D0%90%D0%BD%D0%B4%D1%80%D0%B5%D1%8F_%D0%93%D1%80%D0%B0%D1%84%D0%BE%D0%B2%D0%B0_[ru]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Turkish" [ref=f91e700]:
+              - heading "Turkish (2)" [level=3] [ref=f91e701]:
+                - text: Turkish
+                - generic [ref=f91e702]: (2)
+              - article [ref=f91e703]:
+                - generic [ref=f91e705]:
+                  - generic [ref=f91e706]: Başlangıçta Tanrı gökleri ve yeryüzünü yarattı.
+                  - link "Preview Tora ve Aftara [tr]" [ref=f91e707] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Tora_ve_Aftara_[tr]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e708]:
+                  - group [ref=f91e709]:
+                    - generic "Tora ve Aftara [tr]" [ref=f91e710] [cursor=pointer]
+                  - link "Select Tora ve Aftara [tr]" [ref=f91e712] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|Tora_ve_Aftara_[tr]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e713]:
+                - generic [ref=f91e715]:
+                  - generic [ref=f91e716]: Başlangıçta Tanrı gökleri ve yeryüzünü yarattı.
+                  - link "Preview Turkish Torah Translation by Moshe Farsi [tr]" [ref=f91e717] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Turkish_Torah_Translation_by_Moshe_Farsi_[tr]|en&with=Translation+Open&lang2=en
+                - generic [ref=f91e718]:
+                  - group [ref=f91e719]:
+                    - generic "Turkish Torah Translation by Moshe Farsi [tr]" [ref=f91e720] [cursor=pointer]
+                  - link "Select Turkish Torah Translation by Moshe Farsi [tr]" [ref=f91e722] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=english|Turkish_Torah_Translation_by_Moshe_Farsi_[tr]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+            - region "Yiddish" [ref=f91e723]:
+              - heading "Yiddish (2)" [level=3] [ref=f91e724]:
+                - text: Yiddish
+                - generic [ref=f91e725]: (2)
+              - article [ref=f91e726]:
+                - generic [ref=f91e728]:
+                  - generic [ref=f91e729]: אין אָנהײב האָט גאָט באַשאַפֿן דעם הימל און די ערד.
+                  - link "Preview Yehoyesh's Yiddish Tanakh Translation [yi]" [ref=f91e730] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Yehoyesh's_Yiddish_Tanakh_Translation_[yi]|he&with=Translation+Open&lang2=en
+                - generic [ref=f91e731]:
+                  - group [ref=f91e732]:
+                    - generic "Yehoyesh's Yiddish Tanakh Translation [yi]" [ref=f91e733] [cursor=pointer]
+                  - link "Select Yehoyesh's Yiddish Tanakh Translation [yi]" [ref=f91e735] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=yiddish|Yehoyesh's_Yiddish_Tanakh_Translation_[yi]&lang=bi&with=Translations&lang2=en
+                    - text: •Select
+              - article [ref=f91e736]:
+                - generic [ref=f91e738]:
+                  - generic [ref=f91e739]: אין אנפאנג האט גאט בעשאפען דעם הימעל און די ערד.
+                  - link "Preview Tanakh in Yiddish. Translated by Ch. Neuhausen, A. Hyman Charlap; NY 1914 [yi]" [ref=f91e740] [cursor=pointer]:
+                    - /url: /Genesis.1.1?lang=en&vside=Tanakh_in_Yiddish._Translated_by_Ch._Neuhausen,_A._Hyman_Charlap%3B_NY_1914_[yi]|he&with=Translation+Open&lang2=en
+                - generic [ref=f91e741]:
+                  - group [ref=f91e742]:
+                    - generic "Tanakh in Yiddish. Translated by Ch. Neuhausen, A. Hyman Charlap; NY 1914 [yi]" [ref=f91e743] [cursor=pointer]
+                  - link "Select Tanakh in Yiddish. Translated by Ch. Neuhausen, A. Hyman Charlap; NY 1914 [yi]" [ref=f91e745] [cursor=pointer]:
+                    - /url: /Genesis.1.1?ven=hebrew|Tanakh_in_Yiddish._Translated_by_Ch._Neuhausen,_A._Hyman_Charlap%3B_NY_1914_[yi]&lang=bi&with=Translations&lang2=en
+                    - text: •Select

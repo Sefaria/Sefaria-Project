@@ -1,0 +1,221 @@
+- generic [ref=f89e3]:
+  - link "Skip to main content" [ref=f89e4] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=f89e6]:
+    - generic [ref=f89e7]:
+      - navigation "Primary navigation" [ref=f89e8]:
+        - link [ref=f89e9] [cursor=pointer]:
+          - /url: /
+          - img "Sefaria library logo" [ref=f89e10]
+        - generic [ref=f89e11]:
+          - link "Texts" [ref=f89e12] [cursor=pointer]:
+            - /url: /texts
+          - link "Topics" [ref=f89e14] [cursor=pointer]:
+            - /url: /topics
+          - link "Donate" [ref=f89e16] [cursor=pointer]:
+            - /url: https://donate.sefaria.org/give/451346/#!/donation/checkout?c_src=Header
+      - generic [ref=f89e18]:
+        - search "Site search" [ref=f89e20]:
+          - button "Search" [ref=f89e21] [cursor=pointer]
+          - combobox "Search for Texts or Keywords Here" [ref=f89e22]
+        - link "Sign Up" [ref=f89e23] [cursor=pointer]:
+          - /url: /register?next=%2FGenesis.1%3Flang%3Den%26aliyot%3D0
+        - generic [ref=f89e25]:
+          - link "Help" [ref=f89e26] [cursor=pointer]:
+            - /url: https://help.sefaria.org/hc/en-us
+          - button "Toggle Interface Language Menu" [ref=f89e30] [cursor=pointer]
+          - button "Library" [ref=f89e34] [cursor=pointer]
+          - button "Account menu" [ref=f89e38] [cursor=pointer]
+  - main [ref=f89e39]:
+    - 'region "Reading panel: Genesis 1" [ref=f89e44]':
+      - generic [ref=f89e48]:
+        - generic [ref=f89e52]:
+          - button "Back to the library" [ref=f89e55] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f89e56]: ×
+          - generic [ref=f89e57]:
+            - heading [level=1] [ref=f89e58]:
+              - link "Genesis 1" [ref=f89e59] [cursor=pointer]:
+                - /url: /Genesis
+            - generic [ref=f89e60]: Revised JPS, 2023
+          - generic [ref=f89e62]:
+            - button "Save \"Genesis 1\"" [ref=f89e63] [cursor=pointer]
+            - button "Text display options" [ref=f89e65] [cursor=pointer]
+        - region "Suggestion" [ref=f89e67]:
+          - paragraph [ref=f89e68]:
+            - generic [ref=f89e69]:
+              - text: Want to
+              - strong [ref=f89e70]: change
+              - text: the translation?
+          - button "Go to translations" [ref=f89e72] [cursor=pointer]
+          - button "Close suggestion" [ref=f89e75] [cursor=pointer]
+        - generic [ref=f89e79]:
+          - paragraph [ref=f89e81]: Genesis
+          - region "Genesis 1" [ref=f89e83]:
+            - heading "1" [level=2] [ref=f89e85]
+            - heading "Bereshit" [level=3] [ref=f89e86]
+            - group "Genesis 1:1" [ref=f89e87] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e88]: "1"
+              - generic [ref=f89e89]: 1826 connections available
+              - paragraph [ref=f89e92]:
+                - generic [ref=f89e94]:
+                  - text: When God began to create
+                  - button "a" [ref=f89e95]
+                  - text: heaven and earth—
+            - group "Genesis 1:2" [ref=f89e96] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e97]: "2"
+              - generic [ref=f89e98]: 844 connections available
+              - paragraph [ref=f89e101]:
+                - generic [ref=f89e103]:
+                  - text: the earth being unformed and void, with darkness over the surface of the deep and a wind from
+                  - button "b" [ref=f89e104]
+                  - text: God sweeping over the water—
+            - group "Genesis 1:3" [ref=f89e105] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e106]: "3"
+              - generic [ref=f89e107]: 573 connections available
+              - paragraph [ref=f89e110]:
+                - generic [ref=f89e111]: God said, “Let there be light”; and there was light.
+            - group "Genesis 1:4" [ref=f89e112] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e113]: "4"
+              - generic [ref=f89e114]: 526 connections available
+              - paragraph [ref=f89e117]:
+                - generic [ref=f89e118]: God saw that the light was good, and God separated the light from the darkness.
+            - group "Genesis 1:5" [ref=f89e119] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e120]: "5"
+              - generic [ref=f89e121]: 634 connections available
+              - paragraph [ref=f89e124]:
+                - generic [ref=f89e126]:
+                  - text: God called the light Day—and called the darkness Night. And there was evening and there was morning, a first day.
+                  - button "c" [ref=f89e127]
+            - group "Genesis 1:6" [ref=f89e128] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e129]: "6"
+              - generic [ref=f89e130]: 439 connections available
+              - paragraph [ref=f89e133]:
+                - generic [ref=f89e134]: God said, “Let there be an expanse in the midst of the water, that it may separate water from water.”
+            - group "Genesis 1:7" [ref=f89e135] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e136]: "7"
+              - generic [ref=f89e137]: 296 connections available
+              - paragraph [ref=f89e140]:
+                - generic [ref=f89e141]: God made the expanse, and it separated the water that was below the expanse from the water that was above the expanse. And it was so.
+            - group "Genesis 1:8" [ref=f89e142] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e143]: "8"
+              - generic [ref=f89e144]: 174 connections available
+              - paragraph [ref=f89e147]:
+                - generic [ref=f89e148]: God called the expanse Sky. And there was evening and there was morning, a second day.
+            - group "Genesis 1:9" [ref=f89e149] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e150]: "9"
+              - generic [ref=f89e151]: 414 connections available
+              - paragraph [ref=f89e154]:
+                - generic [ref=f89e155]: God said, “Let the water below the sky be gathered into one area, that the dry land may appear.” And it was so.
+            - group "Genesis 1:10" [ref=f89e156] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e157]: "10"
+              - generic [ref=f89e158]: 223 connections available
+              - paragraph [ref=f89e161]:
+                - generic [ref=f89e162]: God called the dry land Earth—and called the gathering of waters Seas. And God saw that this was good.
+            - group "Genesis 1:11" [ref=f89e163] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e164]: "11"
+              - generic [ref=f89e165]: 453 connections available
+              - paragraph [ref=f89e168]:
+                - generic [ref=f89e169]: "And God said, “Let the earth sprout vegetation: seed-bearing plants, fruit trees of every kind on earth that bear fruit with the seed in it.” And it was so."
+            - group "Genesis 1:12" [ref=f89e170] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e171]: "12"
+              - generic [ref=f89e172]: 232 connections available
+              - paragraph [ref=f89e175]:
+                - generic [ref=f89e176]: "The earth brought forth vegetation: seed-bearing plants of every kind, and trees of every kind bearing fruit with the seed in it. And God saw that this was good."
+            - group "Genesis 1:13" [ref=f89e177] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e178]: "13"
+              - generic [ref=f89e179]: 92 connections available
+              - paragraph [ref=f89e182]:
+                - generic [ref=f89e183]: And there was evening and there was morning, a third day.
+            - group "Genesis 1:14" [ref=f89e184] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e185]: "14"
+              - generic [ref=f89e186]: 484 connections available
+              - paragraph [ref=f89e189]:
+                - generic [ref=f89e190]: God said, “Let there be lights in the expanse of the sky to separate day from night; they shall serve as signs for the set times—the days and the years;
+            - group "Genesis 1:15" [ref=f89e191] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e192]: "15"
+              - generic [ref=f89e193]: 132 connections available
+              - paragraph [ref=f89e196]:
+                - generic [ref=f89e197]: and they shall serve as lights in the expanse of the sky to shine upon the earth.” And it was so.
+            - group "Genesis 1:16" [ref=f89e198] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e199]: "16"
+              - generic [ref=f89e200]: 428 connections available
+              - paragraph [ref=f89e203]:
+                - generic [ref=f89e204]: God made the two great lights, the greater light to dominate the day and the lesser light to dominate the night, and the stars.
+            - group "Genesis 1:17" [ref=f89e205] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e206]: "17"
+              - generic [ref=f89e207]: 186 connections available
+              - paragraph [ref=f89e210]:
+                - generic [ref=f89e211]: And God set them in the expanse of the sky to shine upon the earth,
+            - group "Genesis 1:18" [ref=f89e212] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e213]: "18"
+              - generic [ref=f89e214]: 143 connections available
+              - paragraph [ref=f89e217]:
+                - generic [ref=f89e218]: to dominate the day and the night, and to separate light from darkness. And God saw that this was good.
+            - group "Genesis 1:19" [ref=f89e219] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e220]: "19"
+              - generic [ref=f89e221]: 77 connections available
+              - paragraph [ref=f89e224]:
+                - generic [ref=f89e225]: And there was evening and there was morning, a fourth day.
+            - group "Genesis 1:20" [ref=f89e226] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e227]: "20"
+              - generic [ref=f89e228]: 402 connections available
+              - paragraph [ref=f89e231]:
+                - generic [ref=f89e232]: God said, “Let the waters bring forth swarms of living creatures, and birds that fly above the earth across the expanse of the sky.”
+            - group "Genesis 1:21" [ref=f89e233] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e234]: "21"
+              - generic [ref=f89e235]: 261 connections available
+              - paragraph [ref=f89e238]:
+                - generic [ref=f89e239]: God created the great sea monsters, and all the living creatures of every kind that creep, which the waters brought forth in swarms, and all the winged birds of every kind. And God saw that this was good.
+            - group "Genesis 1:22" [ref=f89e240] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e241]: "22"
+              - generic [ref=f89e242]: 233 connections available
+              - paragraph [ref=f89e245]:
+                - generic [ref=f89e246]: God blessed them, saying, “Be fertile and increase, fill the waters in the seas, and let the birds increase on the earth.”
+            - group "Genesis 1:23" [ref=f89e247] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e248]: "23"
+              - generic [ref=f89e249]: 75 connections available
+              - paragraph [ref=f89e252]:
+                - generic [ref=f89e253]: And there was evening and there was morning, a fifth day.
+            - group "Genesis 1:24" [ref=f89e254] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e255]: "24"
+              - generic [ref=f89e256]: 328 connections available
+              - paragraph [ref=f89e259]:
+                - generic [ref=f89e260]: "God said, “Let the earth bring forth every kind of living creature: cattle, creeping things, and wild beasts of every kind.” And it was so."
+            - group "Genesis 1:25" [ref=f89e261] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e262]: "25"
+              - generic [ref=f89e263]: 173 connections available
+              - paragraph [ref=f89e266]:
+                - generic [ref=f89e267]: God made wild beasts of every kind and cattle of every kind, and all kinds of creeping things of the earth. And God saw that this was good.
+            - group "Genesis 1:26" [ref=f89e268] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e269]: "26"
+              - generic [ref=f89e270]: 911 connections available
+              - paragraph [ref=f89e273]:
+                - generic [ref=f89e274]: And God said, “Let us make humankind in our image, after our likeness. They shall rule the fish of the sea, the birds of the sky, the cattle, the whole earth, and all the creeping things that creep on earth.”
+            - group "Genesis 1:27" [ref=f89e275] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e276]: "27"
+              - generic [ref=f89e277]: 615 connections available
+              - paragraph [ref=f89e280]:
+                - generic [ref=f89e282]:
+                  - generic [ref=f89e283]: And God created humankind in the divine image,
+                  - generic [ref=f89e284]: creating it in the image of God—
+                  - generic [ref=f89e285]: creating them male and female.
+            - group "Genesis 1:28" [ref=f89e286] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e287]: "28"
+              - generic [ref=f89e288]: 528 connections available
+              - paragraph [ref=f89e291]:
+                - generic [ref=f89e292]: God blessed them and God said to them, “Be fertile and increase, fill the earth and master it; and rule the fish of the sea, the birds of the sky, and all the living things that creep on earth.”
+            - group "Genesis 1:29" [ref=f89e293] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e294]: "29"
+              - generic [ref=f89e295]: 214 connections available
+              - paragraph [ref=f89e298]:
+                - generic [ref=f89e299]: God said, “See, I give you every seed-bearing plant that is upon all the earth, and every tree that has seed-bearing fruit; they shall be yours for food.
+            - group "Genesis 1:30" [ref=f89e300] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e301]: "30"
+              - generic [ref=f89e302]: 146 connections available
+              - paragraph [ref=f89e305]:
+                - generic [ref=f89e306]: And to all the animals on land, to all the birds of the sky, and to everything that creeps on earth, in which there is the breath of life, [I give] all the green plants for food.” And it was so.
+            - group "Genesis 1:31" [ref=f89e307] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f89e308]: "31"
+              - generic [ref=f89e309]: 565 connections available
+              - paragraph [ref=f89e312]:
+                - generic [ref=f89e313]: And God saw all that had been made, and found it very good. And there was evening and there was morning, the sixth day.

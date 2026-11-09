@@ -1,0 +1,95 @@
+- generic [ref=f6e2]:
+  - button "דלגו לתוכן האתר" [ref=f6e3] [cursor=pointer]
+  - generic [ref=f6e4]:
+    - banner:
+      - generic [ref=f6e5]:
+        - navigation "Primary navigation" [ref=f6e6] [cursor=pointer]:
+          - link "לוגו ספריית ספריא" [ref=f6e7]:
+            - /url: /
+          - generic [ref=f6e8]:
+            - link "טקסטים" [ref=f6e9]:
+              - /url: /texts
+            - link "נושאים" [ref=f6e11]:
+              - /url: /topics
+            - link "תרומה" [ref=f6e13]:
+              - /url: https://donate.sefaria.org/give/468442/#!/donation/checkout?c_src=Header
+        - generic [ref=f6e15] [cursor=pointer]:
+          - button "עוזר הספרייה" [ref=f6e16]
+          - generic [ref=f6e20]:
+            - search "חיפוש באתר" [ref=f6e21]:
+              - img "חיפוש" [ref=f6e23]
+              - combobox "חיפוש טקסט או מילות מפתח" [ref=f6e24]
+            - listbox
+          - button "להרשמה" [ref=f6e26]
+          - generic [ref=f6e28]:
+            - button "עזרה" [ref=f6e29]
+            - generic [ref=f6e31]:
+              - button "פתח תפריט שפת ממשק" [ref=f6e33]
+              - text: 
+            - button "ספריה" [ref=f6e37]
+            - generic [ref=f6e39]:
+              - button "תפריט חשבון" [ref=f6e41]
+              - text: •
+    - main [ref=f6e43]:
+      - region [ref=f6e47]:
+        - generic [ref=f6e48]:
+          - generic [ref=f6e51]:
+            - link "סגירה" [ref=f6e53] [cursor=pointer]:
+              - /url: ""
+              - text: ×
+            - heading [level=1] [ref=f6e55] [cursor=pointer]:
+              - link "Show Connection Panel contents for Genesis 1:1" [ref=f6e56]:
+                - /url: Genesis.1.1
+                - heading "Genesis 1:1" [level=1] [ref=f6e58]
+            - generic [ref=f6e59]:
+              - button "Save \"בראשית א׳:א\"" [ref=f6e60] [cursor=pointer]:
+                - text: Save "בראשית א׳:א"
+                - img "Save \"בראשית א׳:א\"" [ref=f6e61]
+              - button "אפשרויות תצוגת טקסט" [ref=f6e64] [cursor=pointer]:
+                - text: אפשרויות תצוגת טקסט
+                - img "הגדרות תצוגת תפריט קורא" [ref=f6e67]
+          - generic [ref=f6e69]:
+            - generic [ref=f6e70]:
+              - generic [ref=f6e71]: מעוניינים בתרגום אחר?
+              - button "Go to translations" [ref=f6e73] [cursor=pointer]: לרשימת התרגומים
+            - link "סגירה" [ref=f6e74] [cursor=pointer]:
+              - /url: ""
+              - text: ×
+        - generic [ref=f6e76]:
+          - heading "Genesisבראשית" [level=1] [ref=f6e78]
+          - heading "סטטוס טעינה" [level=2] [ref=f6e81]:
+            - generic "סטטוס טעינה" [ref=f6e82]: טוען מידע...
+          - generic "סטטוס טעינה" [ref=f6e83]: טוען מידע...
+      - dialog "חלון שיחה" [ref=f6e86]:
+        - generic [ref=f6e95]:
+          - banner [ref=f6e96]:
+            - heading "עוזר הספרייה" [level=2] [ref=f6e98]
+            - generic [ref=f6e102]:
+              - button "התחברו כדי לראות את היסטוריית השיחות" [disabled] [ref=f6e104]
+              - button "הגדלה והצמדה לצד" [ref=f6e106] [cursor=pointer]
+              - button "אפשרויות נוספות" [ref=f6e109] [cursor=pointer]
+              - button "סגירה" [ref=f6e111] [cursor=pointer]
+          - generic [ref=f6e113]:
+            - log "הודעות צ'אט" [ref=f6e114]:
+              - generic [ref=f6e117]:
+                - paragraph [ref=f6e118]:
+                  - strong [ref=f6e119]: "ברוכים הבאים! אני עוזר הספרייה, כאן כדי לעזור לכם לחקור את ספריית ספריא. כדי להתחיל, תוכלו:"
+                - list [ref=f6e120]:
+                  - listitem [ref=f6e121]:
+                    - paragraph [ref=f6e122]: לבקש ממני למצוא מקורות בנושא שמעניין אתכם
+                  - listitem [ref=f6e123]:
+                    - paragraph [ref=f6e124]: לקבל עזרה בהבנת טקסט
+                  - listitem [ref=f6e125]:
+                    - paragraph [ref=f6e126]: לבקש תרגום של קטע
+                - paragraph [ref=f6e127]: כמו כל מערכת בינה מלאכותית, אני יכול לעשות טעויות. אמתו את התשובות שלי באמצעות לחיצה על המקורות המובאים בכל תגובה.
+                - paragraph [ref=f6e128]: המשוב שלכם עוזר לנו להשתפר. השתמשו בכפתורים 👍/👎 כדי לדרג את איכות התשובות שלי.
+            - generic [ref=f6e129]:
+              - textbox "שדה טקסט" [ref=f6e130]:
+                - /placeholder: מה נלמד היום?
+              - button "שליחה" [disabled] [ref=f6e131]
+    - generic [ref=f6e136]:
+      - generic [ref=f6e137]:
+        - text: אנחנו משתמשים ב"עוגיות" כדי לתת למשתמשים את חוויית השימוש הטובה ביותר.
+        - link "קראו עוד בנושא" [ref=f6e138] [cursor=pointer]:
+          - /url: https://www.sefaria.org.il/privacy-policy
+      - button "לחצו כאן לאישור" [ref=f6e139] [cursor=pointer]

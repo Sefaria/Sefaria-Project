@@ -1,0 +1,30 @@
+{
+  "reviewedCommit": "d6387d3ae09d60c177fb613b2298e45564b6b4a2",
+  "browser": "Chromium, production build, controlled recorded/synthetic fixtures",
+  "columnOnSidebarOpen": "DOM marker lost",
+  "stableKeysBeforeSidebarMode": [
+    "p2"
+  ],
+  "stableKeysAfterSidebarMode": null,
+  "panelAndColumnMarkersAfterSidebarMode": "both lost",
+  "programmaticScrollRetainedSections": 13,
+  "readingIntentScrollFinalRef": "Genesis 18:29",
+  "readingIntentScrollRetainedSections": 19,
+  "unitTests": {
+    "passed": 1347,
+    "todo": 3
+  },
+  "lightStories": {
+    "passed": 287
+  },
+  "hebrewStories": {
+    "passed": 287
+  },
+  "darkStories": {
+    "failed": 67,
+    "passed": 220
+  },
+  "reviewProofTests": {
+    "passed": 5
+  }
+}
