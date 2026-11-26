@@ -44,6 +44,8 @@ export interface ResourcesViewProps {
   moderator?: boolean;
   /** The Library Assistant's findings on the selection (CON-073): undefined leaves the row out (the findings lab is off); 0 hides it. */
   findingsCount?: number;
+  /** Interactive pages on the selection (CON-075): undefined leaves the row out (the lab is off, or no Social server); 0 hides it. */
+  assetsCount?: number;
 }
 
 interface ToolRow {
@@ -76,7 +78,7 @@ const visible = (r: ToolRow) => r.count === undefined || r.count === null || r.c
  * @feature CON-024 Essay links in summary
  * @feature CON-073 Findings anchored to this text
  */
-export function ResourcesView({ hrefFor, summary, catalog, basePath, search = "", onNavigate, counts, notesCount = 0, sheetsHref, showCompare, signedIn = false, moderator = false, lang, findingsCount }: ResourcesViewProps) {
+export function ResourcesView({ hrefFor, summary, catalog, basePath, search = "", onNavigate, counts, notesCount = 0, sheetsHref, showCompare, signedIn = false, moderator = false, lang, findingsCount, assetsCount }: ResourcesViewProps) {
   const href_ = (v: ConnectionsView) => (hrefFor ? hrefFor(v) : withHref(basePath ?? "", v, search));
   const [expanded, setExpanded] = useState(false);
   // section names in the interface's language, the old client's words
@@ -101,6 +103,7 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
         { key: "topics", label: { en: "Topics", he: "נושאים" }, icon: "hash", view: mode("Topics"), count: counts.topics, alwaysShow: moderator },
         { key: "manuscripts", label: { en: "Manuscripts", he: "כתבי יד" }, icon: "scroll", view: mode("manuscripts"), count: counts.manuscripts },
         { key: "readings", label: { en: "Torah Readings", he: "קריאה בתורה" }, icon: "audio", view: mode("Torah Readings"), count: counts.audio },
+        ...(assetsCount ? [{ key: "assets", label: { en: "Interactive Pages", he: "דפים אינטראקטיביים" }, icon: "layers" as const, view: mode("Assets"), count: assetsCount }] : []),
       ]
     : [];
   const tools: ToolRow[] = [
