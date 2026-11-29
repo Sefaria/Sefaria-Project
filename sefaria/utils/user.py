@@ -72,7 +72,7 @@ def delete_user_account(uid, confirm=True):
 
     # Tell other services (Sefaria Social) through USER_DELETED_WEBHOOK_URLS. Queued only after the
     # deletion succeeded; never raises, so it can't fail or slow the delete beyond the enqueue.
-    from sso.user_deleted_webhook import queue_user_deleted_webhooks
+    from social.user_deleted import queue_user_deleted_webhooks
 
     queue_user_deleted_webhooks(uid)
 

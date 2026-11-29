@@ -1,6 +1,6 @@
 """
-Celery task that delivers one user.deleted webhook to one URL. See sso/user_deleted_webhook.py for
-the payload and signature contract.
+Celery tasks that serve Sefaria Social: delivering one user.deleted webhook to one URL (contract in
+social/user_deleted.py), and sending one room invitation email (social/room_invites.py).
 
 Conventions follow webhooks/tasks.py: bind=True, acks_late, ignore_result, retries with
 exponential backoff for transient failures only.
@@ -14,7 +14,8 @@ import structlog
 from django.conf import settings
 
 from sefaria.celery_setup.app import app
-from sso.user_deleted_webhook import EVENT_ID_HEADER, SIGNATURE_HEADER, sign_body
+from social.signing import SIGNATURE_HEADER, sign_body
+from social.user_deleted import EVENT_ID_HEADER
 
 logger = structlog.get_logger(__name__)
 
@@ -41,7 +42,7 @@ def _event_id(body: str) -> str:
 
 @app.task(
     bind=True,
-    name="sso.send_user_deleted_webhook",
+    name="social.send_user_deleted_webhook",
     max_retries=MAX_RETRIES,
     acks_late=True,
     ignore_result=True,
@@ -89,3 +90,45 @@ def send_user_deleted_webhook(self: Any, url: str, body: str) -> None:
         logger.error("user_deleted_webhook_rejected", event_id=event_id, status_code=response.status_code)
         return
     logger.info("user_deleted_webhook_delivered", event_id=event_id, status_code=response.status_code)
+
+
+# ── Room invitation email (social/room_invites.py) ─────────────────────────────────────────────
+INVITE_MAX_RETRIES = 3
+
+
+@app.task(
+    bind=True,
+    name="social.send_room_invitation_email",
+    max_retries=INVITE_MAX_RETRIES,
+    acks_late=True,
+    ignore_result=True,
+)
+def send_room_invitation_email(self: Any, email: str, inviter_name: str, room_title: str, link: str, lang: str) -> None:
+    """
+    Sends one "<inviter> invited you to learn in <room>" email through the site's email backend, in
+    `lang`. Values are escaped by the template; the address is never logged. A provider error is
+    retried with backoff (1, 2, 4 minutes); after that it is logged and dropped.
+    """
+    from django.core.mail import EmailMultiAlternatives
+    from django.template.loader import render_to_string
+    from django.utils import translation
+
+    context = {"inviter": inviter_name or None, "room_title": room_title, "link": link}
+    with translation.override(lang):
+        subject = render_to_string("email/social_room_invitation_subject.txt", context).strip().replace("\n", " ")
+        text = render_to_string("email/social_room_invitation_email.txt", context)
+        html = render_to_string("email/social_room_invitation_email.html", context)
+    msg = EmailMultiAlternatives(subject, text, getattr(settings, "DEFAULT_FROM_EMAIL", None), [email])
+    msg.attach_alternative(html, "text/html")
+    msg.tags = ["social-room-invite"]  # Mandrill reporting (anymail); ignored by other backends
+    try:
+        msg.send()
+    except Exception as error:
+        if self.request.called_directly or self.request.retries >= self.max_retries:
+            logger.error("social_room_invite_email_failed", error_type=type(error).__name__)
+            return
+        logger.warning(
+            "social_room_invite_email_retrying", error_type=type(error).__name__, attempt=self.request.retries + 1
+        )
+        raise self.retry(exc=error, countdown=60 * 2**self.request.retries)
+    logger.info("social_room_invite_email_sent", lang=lang)
