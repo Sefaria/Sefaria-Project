@@ -18577,6 +18577,15 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .toggle-switch-inner, .devPocPage .toggle-switch-switch { transition-duration: 0.15s; transition-timing-function: ease-out; }
 .devPocPage .focus-visible:has(input:focus):not(:has(input:focus-visible)) { outline: none; }
 @media (prefers-reduced-motion: reduce) { .devPocPage .toggle-switch-inner, .devPocPage .toggle-switch-switch { transition: none; } }
+/* The track's color fades instead of sliding. The shared switch slides a half-on, half-off strip the whole track width
+   (46px) while the knob moves 22px, so the color edge ran ahead of the knob as a line across the track (Penina,
+   2026-11-29). Here the off color stays put and the on color fades in over it; each page keeps its own colors. */
+.devPocPage .toggle-switch-inner,
+.devPocPage .toggle-switch-checkbox:checked + .toggle-switch-label .toggle-switch-inner { position: relative; width: 100%; margin-left: 0; }
+.devPocPage .toggle-switch-inner:after { float: none; display: block; width: 100%; padding: 0; }
+.devPocPage .toggle-switch-inner:before { position: absolute; inset: 0; width: 100%; padding: 0; opacity: 0; transition: opacity 0.15s ease-out; }
+.devPocPage .toggle-switch-checkbox:checked + .toggle-switch-label .toggle-switch-inner:before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .devPocPage .toggle-switch-inner:before { transition: none; } }
 .devPocPage .devE-restrictHint strong { font-weight: 600; color: var(--near-black); /* text-primary */ }
 /* "Limit this key to your website" window, opened from the key table: stacked with design system gaps; the hint and the
    field's help text at the dialog's 14px. */
