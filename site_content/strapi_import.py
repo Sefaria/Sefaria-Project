@@ -843,6 +843,13 @@ class StrapiImporter:
             _parse_dt(row.get("jobPostingEndDate")),
             nullable=True,
         )
+        if start is None or end is None:
+            # The current /jobs page shows only postings with both dates; keep it hidden until an editor sets them.
+            missing = [
+                name for name, value in (("jobPostingStartDate", start), ("jobPostingEndDate", end)) if value is None
+            ]
+            self.report.default(type_key, doc_id, None, "enabled", True, False, f"no {' or '.join(missing)}")
+            window_ok = False
         values = {
             "enabled": window_ok,
             "title": row["jobDescription"],

@@ -383,6 +383,19 @@ def test_sidebar_ads_products_jobs_team(snapshot):
     assert t2.locales.get(locale="en").title == ""
 
 
+def test_job_postings_missing_a_date_are_imported_disabled(tmp_path):
+    files = snapshot_files()
+    files["job-postings-published.json"]["data"]["jobPostings"].append(job("j-no-end", jobPostingEndDate=None))
+    report = run(SnapshotSource(write_snapshot(tmp_path / "s", files)))
+    assert JobPosting.objects.get(strapi_document_id="j1").enabled is True
+    for doc_id in ("j2", "j-no-end"):
+        assert JobPosting.objects.get(strapi_document_id=doc_id).enabled is False
+    notes = {d: note for t, d, _, f, _, _, note in report.defaults if t == "jobPostings" and f == "enabled"}
+    assert notes == {"j2": "no jobPostingStartDate or jobPostingEndDate", "j-no-end": "no jobPostingEndDate"}
+    second = run(SnapshotSource(write_snapshot(tmp_path / "s", files)))
+    assert second.counts["jobPostings"].unchanged == 3
+
+
 def test_rerun_is_idempotent(snapshot):
     run(SnapshotSource(snapshot))
     versions = dict(Message.objects.values_list("strapi_document_id", "version"))
