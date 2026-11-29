@@ -14,8 +14,8 @@ sys._called_from_test = True
 from reader.conftest import create_test_user, purge_test_profiles
 from sefaria.model.user_profile import UserProfile
 from sefaria.utils.user import delete_user_account
-from sso import tasks
-from sso.user_deleted_webhook import build_user_deleted_body, queue_user_deleted_webhooks, sign_body
+from social import tasks
+from social.user_deleted import build_user_deleted_body, queue_user_deleted_webhooks, sign_body
 
 SECRET = "test-webhook-secret"
 URLS = ["https://social.example.test/api/v1/internal/user-deleted", "https://other.example.test/hook"]
@@ -61,7 +61,7 @@ class DeleteUserAccountQueuesWebhookTest(TestCase):
         )
 
         # The worker signs the queued body; the receiver's check must pass.
-        with patch("sso.tasks.requests.post", return_value=MagicMock(status_code=204)) as post:
+        with patch("social.tasks.requests.post", return_value=MagicMock(status_code=204)) as post:
             tasks.send_user_deleted_webhook(*queued[0])
         sent_headers = post.call_args.kwargs["headers"]
         self.assertEqual(post.call_args.kwargs["data"], body.encode())
@@ -127,7 +127,7 @@ class SendTaskRetryTest(SimpleTestCase):
     def test_server_error_retries(self):
         with (
             patch.object(self.task, "retry", side_effect=RuntimeError("retry")) as retry,
-            patch("sso.tasks.requests.post", return_value=MagicMock(status_code=503)),
+            patch("social.tasks.requests.post", return_value=MagicMock(status_code=503)),
             self.assertRaises(RuntimeError),
         ):
             self._run_as_worker()
@@ -137,7 +137,7 @@ class SendTaskRetryTest(SimpleTestCase):
     def test_network_error_retries(self):
         with (
             patch.object(self.task, "retry", side_effect=RuntimeError("retry")) as retry,
-            patch("sso.tasks.requests.post", side_effect=requests.ConnectionError()),
+            patch("social.tasks.requests.post", side_effect=requests.ConnectionError()),
             self.assertRaises(RuntimeError),
         ):
             self._run_as_worker()
@@ -146,7 +146,7 @@ class SendTaskRetryTest(SimpleTestCase):
     def test_client_error_does_not_retry(self):
         with (
             patch.object(self.task, "retry") as retry,
-            patch("sso.tasks.requests.post", return_value=MagicMock(status_code=401)),
+            patch("social.tasks.requests.post", return_value=MagicMock(status_code=401)),
         ):
             self._run_as_worker()
         retry.assert_not_called()
@@ -154,17 +154,17 @@ class SendTaskRetryTest(SimpleTestCase):
     def test_gives_up_quietly_after_max_retries(self):
         with (
             patch.object(self.task, "retry") as retry,
-            patch("sso.tasks.requests.post", return_value=MagicMock(status_code=500)) as post,
+            patch("social.tasks.requests.post", return_value=MagicMock(status_code=500)) as post,
         ):
             self._run_as_worker(retries=tasks.MAX_RETRIES)
         post.assert_called_once()
         retry.assert_not_called()
 
     def test_request_has_timeouts(self):
-        with patch("sso.tasks.requests.post", return_value=MagicMock(status_code=200)) as post:
+        with patch("social.tasks.requests.post", return_value=MagicMock(status_code=200)) as post:
             self._run_as_worker()
         self.assertEqual(post.call_args.kwargs["timeout"], tasks.REQUEST_TIMEOUT)
 
     def test_called_directly_never_raises(self):
-        with patch("sso.tasks.requests.post", side_effect=requests.Timeout()):
+        with patch("social.tasks.requests.post", side_effect=requests.Timeout()):
             self.task(URLS[0], self.body)

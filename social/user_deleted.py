@@ -1,5 +1,5 @@
 """
-Tells other services (Sefaria Social) that a Sefaria account was deleted.
+Tells Sefaria Social (and any other configured receiver) that a Sefaria account was deleted.
 
 delete_user_account (sefaria/utils/user.py) calls queue_user_deleted_webhooks once the account is
 gone. It queues one Celery task per URL in settings.USER_DELETED_WEBHOOK_URLS (empty: nothing is
@@ -21,8 +21,6 @@ Nothing here may make the deletion fail: errors are logged and swallowed.
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
 import uuid
 from datetime import UTC, datetime
@@ -30,18 +28,12 @@ from datetime import UTC, datetime
 import structlog
 from django.conf import settings
 
+from social.signing import SIGNATURE_HEADER, sign_body  # noqa: F401 (re-exported for the task and tests)
+
 logger = structlog.get_logger(__name__)
 
 USER_DELETED_EVENT = "user.deleted"
-SIGNATURE_HEADER = "X-Sefaria-Signature"
 EVENT_ID_HEADER = "X-Sefaria-Event-Id"
-SIGNATURE_PREFIX = "sha256="
-
-
-def sign_body(secret: str, body: bytes) -> str:
-    """The X-Sefaria-Signature header value for `body`."""
-    digest = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
-    return SIGNATURE_PREFIX + digest
 
 
 def build_user_deleted_body(user_id: int, occurred_at: datetime | None = None, event_id: str | None = None) -> str:
@@ -70,7 +62,7 @@ def queue_user_deleted_webhooks(user_id: int) -> int:
             return 0
         from sefaria.celery_setup.config import CeleryQueue
         from sefaria.settings import CELERY_ENABLED
-        from sso.tasks import send_user_deleted_webhook
+        from social.tasks import send_user_deleted_webhook
 
         body = build_user_deleted_body(user_id)
         queued = 0

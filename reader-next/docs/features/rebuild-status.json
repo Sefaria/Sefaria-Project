@@ -4205,6 +4205,11 @@
   "note": "Built",
   "by": "src/lib/reader/ctx.ts"
  },
+ "SHL-080": {
+  "status": "done",
+  "note": "Built behind the labs_skin lab (off by default)",
+  "by": "src/ui/tokens/labs-skin.css, src/routes/__root.tsx"
+ },
  "CON-073": {
   "status": "done",
   "note": "New in this reader (no old-client equivalent), behind the findings lab (off by default); the findings API is the Library Assistant's",

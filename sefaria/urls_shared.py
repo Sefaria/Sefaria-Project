@@ -25,6 +25,8 @@ shared_patterns = [
     path("_allauth/", include("allauth.headless.urls")),
     path("accounts/", include("allauth.urls")),
     path("", include("sso.urls")),
+    # Everything Sefaria serves for Sefaria Social (social/urls.py, social/README.md).
+    path("", include("social.urls")),
     re_path(r"^login/?$", sefaria_views.CustomLoginView.as_view(), name="login"),
     re_path(r"^register/?$", sefaria_views.register, name="register"),
     re_path(r"^enable-library-assistant/?$", reader_views.enable_library_assistant, name="enable_library_assistant"),

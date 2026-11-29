@@ -17,5 +17,6 @@ app.autodiscover_tasks(
         "api",
         "webhooks",
         "sso",
+        "social",
     ]
 )
