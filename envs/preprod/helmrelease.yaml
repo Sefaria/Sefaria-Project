@@ -176,7 +176,7 @@ spec:
       #     infrastructure repo. Provisioned 2026-11-23 (infrastructure #727).
       enabled: true
       # observe: never denies; records what would be rejected in x-sefaria-auth-result. enforce only after the preprod pass.
-      mode: observe
+      mode: enforce
       replicaCount: 1
       image:
         # Release image, built by scripts/release-prepare.sh; deploy-static.yaml writes the tag on each release.
