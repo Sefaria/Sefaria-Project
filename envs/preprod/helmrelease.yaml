@@ -175,7 +175,7 @@ spec:
       #  2. The Secret auth-service-registry (key AUTH_PG_DSN) exists in this environment's namespace (preprod), provisioned via the
       #     infrastructure repo. Provisioned 2026-11-23 (infrastructure #727).
       enabled: true
-      # observe: never denies; records what would be rejected in x-sefaria-auth-result. enforce only after the preprod pass.
+      # enforce: denies requests the auth service rejects. Shipped with the Django Bearer check removal (#4160). Rollback: mode: observe (never denies; records what would be rejected in x-sefaria-auth-result).
       mode: enforce
       replicaCount: 1
       image:
