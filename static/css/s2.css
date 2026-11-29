@@ -19333,7 +19333,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laHint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-secondary); } /* NO TOKEN: type */
 .laTabPage .laMeta { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
 .laTabPage .laLink { color: var(--text-link); text-decoration: underline; }
-.laTabPage .laLink:hover { color: var(--text-link-hovered); }
+@media (hover: hover) { .laTabPage .laLink:hover { color: var(--text-link-hovered); } }
 .laTabPage .laMessage { margin: 0; padding: var(--spacing-small) var(--spacing-medium); border-radius: var(--la-radius-control); background: var(--surface-page); font-size: 14px; line-height: 1.5; color: var(--text-primary); overflow-wrap: anywhere; }
 .laTabPage .laMessage.laError { background: var(--feedback-error-background); color: var(--feedback-error-text); }
 .laTabPage .laJobState, .laTabPage .laRuns, .laTabPage .laHealthResult { display: flex; flex-direction: column; gap: var(--spacing-2xsmall); }
@@ -19390,20 +19390,20 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laCount { font-size: 12px; line-height: 1; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .laTabPage .laCountOver { color: var(--feedback-error-text); font-weight: 600; }
 
-/* Buttons */
+/* Buttons. Hover styles only where there's a mouse, so they don't stick after a tap (as in developer settings) */
 .laTabPage .laActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-small); }
 .laTabPage .laButton { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--spacing-small); min-height: 40px; padding: 0 var(--spacing-large); border-radius: var(--la-radius-control); font: 600 14px/1 var(--english-sans-serif-font-family); cursor: pointer; white-space: nowrap; }
 .laTabPage .laButtonPrimary { border: var(--border-width-medium) solid var(--action-primary); background: var(--action-primary); color: var(--text-inverse); }
-.laTabPage .laButtonPrimary:hover { background: var(--action-primary-hover); border-color: var(--action-primary-hover); }
+@media (hover: hover) { .laTabPage .laButtonPrimary:hover { background: var(--action-primary-hover); border-color: var(--action-primary-hover); } }
 .laTabPage .laButtonPrimary:active { background: var(--action-primary-pressed); border-color: var(--action-primary-pressed); }
 .laTabPage .laButtonPrimary:disabled, .laTabPage .laButtonPrimary[aria-disabled="true"] { background: var(--action-primary-disabled); border-color: var(--action-primary-disabled); color: var(--text-disabled); cursor: not-allowed; }
 .laTabPage .laButtonSecondary { border: var(--border-width-thin) solid var(--border-default); background: var(--surface-page); color: var(--action-secondary); }
-.laTabPage .laButtonSecondary:hover { background: var(--surface-hover); color: var(--action-secondary-hover); }
+@media (hover: hover) { .laTabPage .laButtonSecondary:hover { background: var(--surface-hover); color: var(--action-secondary-hover); } }
 .laTabPage .laButtonSecondary:disabled { color: var(--text-disabled); cursor: not-allowed; }
 .laTabPage .laButtonDanger { border: var(--border-width-medium) solid var(--feedback-error-text); background: var(--feedback-error-text); color: var(--text-inverse); } /* NO TOKEN: destructive action */
-.laTabPage .laButtonDanger:hover { background: var(--feedback-error-hover); border-color: var(--feedback-error-hover); }
+@media (hover: hover) { .laTabPage .laButtonDanger:hover { background: var(--feedback-error-hover); border-color: var(--feedback-error-hover); } }
 .laTabPage .laButtonDangerSecondary { border: var(--border-width-thin) solid var(--feedback-error-border); background: var(--surface-page); color: var(--feedback-error-text); } /* NO TOKEN: destructive action */
-.laTabPage .laButtonDangerSecondary:hover { background: var(--feedback-error-background); border-color: var(--feedback-error-hover); color: var(--feedback-error-hover); }
+@media (hover: hover) { .laTabPage .laButtonDangerSecondary:hover { background: var(--feedback-error-background); border-color: var(--feedback-error-hover); color: var(--feedback-error-hover); } }
 .laTabPage .laButtonDangerSecondary:disabled { border-color: var(--border-default); color: var(--text-disabled); background: var(--surface-page); cursor: not-allowed; }
 
 /* Clear profile dialog: developer settings' confirm window */
@@ -19413,8 +19413,12 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laDialog p { margin: 0 0 var(--spacing-2xlarge); font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
 .laTabPage .laDialogActions { display: flex; flex-direction: row-reverse; gap: var(--spacing-small); }
 
-/* Phones: 44px targets, stacked dialog buttons */
-@media (max-width: 600px) {
+/* Phones and tablets: 44px targets, stacked dialog buttons. The header's mobile breakpoint, $bp-mobile-max,
+   as in developer settings (Penina, 2026-11-29) */
+@media (max-width: 842px) {
+  /* The save status gets its own line under the title, always there (24px), so "Saving…" and "Changes saved" don't
+     push the page down when they first appear (Penina, 2026-11-29). Developer settings' header is a column here too. */
+  .laTabPage .laPageHeader { flex-direction: column; align-items: flex-start; gap: var(--spacing-xsmall); }
   .laTabPage .laCard { padding: var(--spacing-large); }
   .laTabPage .laProfileList { padding: var(--spacing-large); }
   .laTabPage .laButton { min-height: 44px; }
