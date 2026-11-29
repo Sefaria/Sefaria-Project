@@ -1,7 +1,7 @@
 /**
  * SurfaceHost 1.2 `ui.chrome`: the reader's insets for a surface's floating UI (Sefaria Social's call window).
  *
- * @feature SHL-080 SurfaceHost 1.2: the reader's chrome insets (rebuild)
+ * @feature SHL-081 SurfaceHost 1.2: the reader's chrome insets (rebuild)
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHROME_ATTR, createChromeInsets, measureChrome } from "./chrome";

@@ -8,7 +8,7 @@ Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader ha
 
 ### Built
 
-- **SHL-080** SurfaceHost 1.2 adds the optional `ui.chrome`: the pixels at each edge of the viewport that the reader's own chrome occupies (site header and sticky panel headers at the top, an open connections panel at the inline end), live, so Sefaria Social's floating call window keeps clear of them (Sefaria Social spec 036).
+- **SHL-081** SurfaceHost 1.2 adds the optional `ui.chrome`: the pixels at each edge of the viewport that the reader's own chrome occupies (site header and sticky panel headers at the top, an open connections panel at the inline end), live, so Sefaria Social's floating call window keeps clear of them (Sefaria Social spec 036).
 
 ## 2026-11-24 — a text beside the social page
 

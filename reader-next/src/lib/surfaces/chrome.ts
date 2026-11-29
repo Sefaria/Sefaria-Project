@@ -5,7 +5,7 @@
  * "inline-end"` (the site header and sticky panel headers at the top, the connections side panel at the inline end); this
  * measures the marked elements that are showing.
  *
- * @feature SHL-080 SurfaceHost 1.2: the reader's chrome insets (rebuild)
+ * @feature SHL-081 SurfaceHost 1.2: the reader's chrome insets (rebuild)
  */
 export const CHROME_ATTR = "data-surface-chrome";
 

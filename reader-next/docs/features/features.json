@@ -3222,6 +3222,24 @@
   "id": "SHL-080",
   "area": "reader-shell",
   "group": "Surfaces",
+  "name": "Sefaria Labs skin (rebuild)",
+  "summary": "Behind the labs_skin lab (off by default), the reader takes the Sefaria Labs look: white pages, a Night site header with a teal-to-violet rule and a LABS tag, the Labs mono for navigation, the panel bar's ref, verse numbers and section titles, gold verse numbers, dots and highlights, and violet for the Library Assistant only. With the lab off nothing changes.",
+  "details": [
+   "Lab `labs_skin` in src/lib/labs.ts: PUBLIC_LABS, or the remote-config bool feature.reader.labs.labs_skin.",
+   "The root sets data-skin=\"labs\" on <html> when the lab is on (never on a standalone page); src/ui/tokens/labs-skin.css re-maps tokens under that attribute and each component module adds its rules under :global([data-skin=\"labs\"]).",
+   "The mono face is JetBrains Mono 500 (SIL OFL), self-hosted in public/fonts/JetBrains-Mono/."
+  ],
+  "tier": "optional",
+  "src": "reader-next: src/ui/tokens/labs-skin.css, src/routes/__root.tsx",
+  "audience": "all",
+  "platform": "all",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
+  "id": "SHL-081",
+  "area": "reader-shell",
+  "group": "Surfaces",
   "name": "SurfaceHost 1.2: the reader's chrome insets (rebuild)",
   "summary": "SurfaceHost 1.2 adds the optional ui.chrome: how many pixels at each edge of the viewport the reader's own chrome occupies (the site header and sticky panel headers at the top, an open connections panel at the inline end), live, so a surface's floating UI (Sefaria Social's call window) keeps clear of it without reading the reader's markup.",
   "details": [

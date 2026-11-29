@@ -201,7 +201,7 @@ describe("socialEnvFrom", () => {
 });
 
 describe("SurfaceHost 1.2 ui.chrome", () => {
-  // @feature SHL-080 SurfaceHost 1.2: the reader's chrome insets (rebuild)
+  // @feature SHL-081 SurfaceHost 1.2: the reader's chrome insets (rebuild)
   it("passes the reader's chrome insets through, and is absent when the reader gives none", () => {
     let insets = { top: 60, inlineStart: 0, inlineEnd: 420, bottom: 0 };
     const subs = new Set<() => void>();
