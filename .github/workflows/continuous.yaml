@@ -326,7 +326,7 @@ jobs:
           python -m pytest -q --reuse-db
           -m "not deep and not failing and not needs_mongo and not needs_linker and not needs_corpus"
           ./sefaria ./sso ./reader ./powered_by
-          ./semantic_search
+          ./semantic_search ./site_content
           scripts/test_impact scripts/pytest_minimal_dataset
       - name: Check the Mongo fixtures against the collected tests
         run: python scripts/pytest_minimal_dataset/check_fixtures.py
