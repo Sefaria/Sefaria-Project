@@ -232,6 +232,7 @@ shared_patterns = [
     re_path(r"^api/topics/trending/?$", reader_views.trending_topics_api),
     path("api/admin/topic-prompts", admin_mcp_views.TopicPromptsView.as_view()),
     path("api/admin/topic-prompts/<str:link_id>", admin_mcp_views.TopicPromptView.as_view()),
+    path("api/admin/site-content/", include("site_content.admin_urls")),
     # Sign-in handoff for the AI chatbot's MCP server (chat.sefaria.org/mcp/user and /mcp/admin).
     path("api/mcp/authorize", mcp_auth_views.mcp_authorize),
     path("api/ref-topic-links/bulk", reader_views.topic_ref_bulk_api),
