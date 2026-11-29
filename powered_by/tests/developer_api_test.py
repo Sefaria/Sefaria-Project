@@ -513,6 +513,25 @@ class ProfileTest(DeveloperApiTestCase):
 
         self.assertEqual(status, 400)
 
+    def test_a_profile_save_without_a_technical_level_keeps_the_stored_answer(self):
+        self.set_up_developer()
+        self.call("post", "profile", {"profile": {**PROFILE, "technicalLevel": "not"}})
+        legacy = {k: v for k, v in PROFILE.items() if k != "technicalLevel"}
+
+        status, state = self.call("post", "profile", {"profile": {**legacy, "notADeveloper": False}})
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(self.call("get", "state")[1]["profile"]["technicalLevel"], "not")
+
+    def test_a_first_profile_save_without_a_technical_level_reads_not_a_developer(self):
+        self.verify_email()
+        legacy = {k: v for k, v in PROFILE.items() if k != "technicalLevel"}
+
+        status, state = self.call("post", "profile", {"profile": {**legacy, "notADeveloper": True}})
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(state["profile"]["technicalLevel"], "somewhat")
+
     def test_a_profile_stored_as_yes_or_no_reads_as_a_technical_level(self):
         self.set_up_developer()
         for not_a_developer, level in ((False, "very"), (True, "somewhat")):

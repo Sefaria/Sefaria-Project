@@ -447,7 +447,14 @@ def drop_developer_settings(profile_settings):
 
 def save_profile(user, data):
     profile = UserProfile(id=user.id)
-    profile.settings[PROFILE_SETTING] = clean_profile(data)
+    cleaned = clean_profile(data)
+    if cleaned["technicalLevel"] is None:
+        # An older page (a cached bundle) sends notADeveloper and no technicalLevel: keep the stored answer,
+        # or read it from notADeveloper, instead of erasing it.
+        stored = serialize_profile(profile.settings.get(PROFILE_SETTING)) or {}
+        legacy = serialize_profile({"notADeveloper": data["notADeveloper"]}) if "notADeveloper" in data else {}
+        cleaned["technicalLevel"] = stored.get("technicalLevel") or legacy.get("technicalLevel")
+    profile.settings[PROFILE_SETTING] = cleaned
     profile.save()
     return profile.settings[PROFILE_SETTING]
 
