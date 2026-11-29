@@ -685,8 +685,9 @@ def serialize_publish_answers(profile):
 def _apply_publish_answers(project, answers):
     project.show_name = answers["showName"]
     project.job_title = answers["currentRole"]
-    project.technical_level = answers["technicalLevel"]
-    project.is_developer = answers["technicalLevel"] == TechnicalLevel.VERY
+    if answers["technicalLevel"] is not None:
+        project.technical_level = answers["technicalLevel"]
+        project.is_developer = answers["technicalLevel"] == TechnicalLevel.VERY
     project.project_category = ",".join(answers["categories"])
     project.project_source_code = answers["sourceCode"] or None
     project.sefaria_tools_used = answers["tools"]
