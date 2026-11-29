@@ -19025,6 +19025,12 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 @media (max-width: 842px) {
   .settingsNav { margin-bottom: 24px; }
   .settingsNav a { border-bottom-width: 2px; /* border-width-thick */ }
+  /* Fixed-width tabs: one row, one equal column per tab (two or three), the icon above the short label so
+     "Developer" fits down to 320px (Penina, 2026-11-29). Replaces the two-column grid of 2026-11-12, which
+     wrapped a third tab onto a second row. Doesn't scale: past three or four tabs, switch to scrollable tabs. */
+  .settingsNav { display: flex; flex-direction: row; flex-wrap: wrap; }
+  .settingsNavTitle { flex: 0 0 100%; }
+  .settingsNav a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; /* spacing-xsmall */ padding-inline: 4px; text-align: center; }
 }
 .devPocPage .devE-spinner { border-width: 2px; /* border-width-thick */ }
 .devPocPage .devE-recBadge { margin-inline-start: 8px; }

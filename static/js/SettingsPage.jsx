@@ -35,6 +35,7 @@ import { DropdownMenu, DropdownMenuItemWithCallback } from './common/DropdownMen
 import ErrorBanner from './auth/ErrorBanner.jsx';
 import { requiredFieldValidate } from './auth/utils';
 import LibraryAssistantSettings from './LibraryAssistantSettings';
+import LibraryAssistantStar from './LibraryAssistantStar';
 import { useDialogKeys } from './common/useDialogKeys';
 
 /* Interface strings by Weblate key (static/js/sefaria/i18n/interface/*.json, "developer." keys). tK renders both
@@ -403,18 +404,12 @@ const SETTINGS_TAB_ICONS = {
     <path key="b" d="m6 8-4 4 4 4" />,
     <path key="c" d="m14.5 4-5 16" />,
   ],
-  /* Lucide bot */
-  'library-assistant': [
-    <path key="a" d="M12 8V4H8" />,
-    <rect key="b" width="16" height="12" x="4" y="8" rx="2" />,
-    <path key="c" d="M2 14h2" />,
-    <path key="d" d="M20 14h2" />,
-    <path key="e" d="M15 13v2" />,
-    <path key="f" d="M9 13v2" />,
-  ],
 };
 const SettingsTabIcon = ({ tab }) =>
-  SETTINGS_TAB_ICONS[tab] ? (
+  /* The Library Assistant's ✦, the same shape as the header pill and the widget (Penina, 2026-11-29). */
+  tab === 'library-assistant' ? (
+    <LibraryAssistantStar className="settingsNavIcon" />
+  ) : SETTINGS_TAB_ICONS[tab] ? (
     <svg
       className="settingsNavIcon"
       viewBox="0 0 24 24"
