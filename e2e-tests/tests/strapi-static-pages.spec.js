@@ -9,12 +9,12 @@
  * headerOnly, revealing the banner also adds `hasBannerMessage` to <body> so the static layout
  * makes room (Misc.jsx, the banner's timer callback). That branch had no test until now.
  *
- * SEPARATE STRAPI CHANNELS, pinned by the last describe: /team (and /jobs) fetch their OWN
- * content straight from `STRAPI_INSTANCE + "/graphql"` (StaticPages.jsx fetchTeamMembersJSON) —
- * a completely different URL from the promotions' `/api/strapi/graphql-cache`. The two must
- * never cross: this suite's promotions route matches `**\/api/strapi/**`, which does NOT catch
- * the direct `/graphql` call, and the direct call must not be answered with a promotions
- * payload. The test serves each channel its own synthetic response and asserts both consumers
+ * SEPARATE CHANNELS, pinned by the last describe: /team (and /jobs) fetch their OWN content —
+ * straight from `STRAPI_INSTANCE + "/graphql"` under SITE_CONTENT_SOURCE "strapi", or from
+ * `/api/site-content/team` under "sefaria" (StaticPages.jsx fetchTeamMembersJSON) — a different URL
+ * from the promotions endpoint (`/api/strapi/graphql-cache` or `/api/site-content/promotions`).
+ * The two must never cross: this suite's promotions route (PROMOTIONS_URL_PATTERN) catches neither
+ * team URL, and the team call must not be answered with a promotions payload. The test serves each channel its own synthetic response and asserts both consumers
  * rendered from the right one — a tripwire against widening the route glob or migrating the
  * page fetches onto the cache endpoint without revisiting these tests.
  *
@@ -26,7 +26,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { routeWithStrapiPayload, expectStrapiServed } from '../support/strapi-payload-fixture.js';
+import { routeWithStrapiPayload, expectStrapiServed, isPromotionsUrl } from '../support/strapi-payload-fixture.js';
 import { SYNTHETIC_NOW, banner, modal, strapiPayload } from '../support/strapi-payload-factory.js';
 import {
   prepareStrapiPage,
@@ -109,12 +109,11 @@ test.describe('Strapi promotions — the /team page\'s own Strapi channel stays 
   });
 
   test('promotions and team members each render from their own channel', async ({ page, context }) => {
-    // Serve each channel its own synthetic response. The direct call ends in /graphql, which the
-    // promotions glob (**/api/strapi/**) does not match — and the promotions endpoint ends in
-    // /graphql-cache, which this glob does not match either. localizations[0] must be present:
-    // the page's mapping reads it unconditionally (StaticPages.jsx loadTeamMembers).
+    // Serve each channel its own synthetic response. The team call (Strapi's /graphql, or
+    // /api/site-content/team, which answers in the same shape) is not a promotions URL, and the
+    // promotions endpoint is matched by neither team route.
     const directGraphqlRequests = [];
-    await context.route('**/graphql', async (route) => {
+    const serveTeam = async (route) => {
       directGraphqlRequests.push(route.request().url());
       await route.fulfill({
         status: 200,
@@ -134,7 +133,9 @@ test.describe('Strapi promotions — the /team page\'s own Strapi channel stays 
           },
         }),
       });
-    });
+    };
+    await context.route('**/graphql', serveTeam);
+    await context.route('**/api/site-content/team', serveTeam);
 
     strapi = await open(page, context, '/team');
 
@@ -149,7 +150,7 @@ test.describe('Strapi promotions — the /team page\'s own Strapi channel stays 
 
     // The cross-wiring guards: each channel answered only its own consumer.
     expect(directGraphqlRequests.length).toBeGreaterThanOrEqual(1);
-    directGraphqlRequests.forEach((url) => expect(url).not.toContain('/api/strapi/'));
-    strapi.served.forEach((url) => expect(url).toContain('/api/strapi/'));
+    directGraphqlRequests.forEach((url) => expect(isPromotionsUrl(url)).toBe(false));
+    strapi.served.forEach((url) => expect(isPromotionsUrl(url)).toBe(true));
   });
 });

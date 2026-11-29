@@ -1,5 +1,5 @@
 import { DEFAULT_LANGUAGE, LANGUAGES, t } from './globals'
-import { BrowserContext } from '@playwright/test';
+import { BrowserContext, Route } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { expect, Locator } from '@playwright/test';
 import { MODULE_URLS, MODULE_SELECTORS, AUTH_LABELS } from './constants';
@@ -87,13 +87,13 @@ export const fixCookieDomainsForCrossSubdomain = (cookies: Cookie[]): Cookie[] =
  *    (RP-121/122/123/131/132/161) are unaffected. `TopicsLaunchBanner` uses
  *    `sessionStorage`, not `localStorage`, so the patch doesn't reach it.
  *
- * 2. `context.route('**\/api/strapi/graphql-cache*')` short-circuits the
- *    GraphQL fetch with an empty payload matching the live response shape
- *    (`{ data: { modals: { data: [] }, banners: { data: [] },
- *    sidebarAds: { data: [] } } }`). Belt-and-braces fallback for the case
- *    where Sefaria changes the localStorage key shape; with the script in
- *    place, this guard is strictly redundant, but it costs nothing and
- *    documents intent.
+ * 2. `context.route(...)` short-circuits the promotions fetch of either
+ *    content source (`/api/strapi/graphql-cache` or
+ *    `/api/site-content/promotions`) with an empty payload in the current
+ *    per-locale shape. This is what keeps live sidebar ads (which the
+ *    localStorage patch does not reach) out of every other suite. Note that
+ *    an empty 200 makes the client clear stale `modal_*`/`banner_*` keys; the
+ *    getItem patch above is unaffected.
  *
  * @param context - The Playwright browser context. Call BEFORE
  *   `context.newPage()` — both guards apply to all pages created after this
@@ -114,22 +114,27 @@ export const installOverlaySuppression = async (context: BrowserContext) => {
     };
   });
 
-  // Layer 1b: short-circuit the Strapi GraphQL cache endpoint with an empty
-  // payload. Matches the live response shape captured 2026-05-20 against
-  // www.sefaria.org/api/strapi/graphql-cache.
-  await context.route('**/api/strapi/graphql-cache*', async (route) => {
+  // Layer 1b: short-circuit the promotions endpoint of either content source
+  // (SITE_CONTENT_SOURCE strapi: POST /api/strapi/graphql-cache; sefaria:
+  // GET /api/site-content/promotions) with an empty payload.
+  const emptyPromotions = async (route: Route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         data: {
-          modals: { data: [] },
-          banners: { data: [] },
-          sidebarAds: { data: [] },
+          en_banners: [],
+          he_banners: [],
+          en_modals: [],
+          he_modals: [],
+          en_sidebarAds: [],
+          he_sidebarAds: [],
         },
       }),
     });
-  });
+  };
+  await context.route('**/api/strapi/graphql-cache*', emptyPromotions);
+  await context.route('**/api/site-content/promotions*', emptyPromotions);
 
   // Layer 1c: pre-seed the cookies-accepted cookie so the CookiesNotification
   // component (Misc.jsx:2799) short-circuits at constructor time and never
