@@ -509,16 +509,27 @@ jobs:
     # (build/ci/restore-test-mongo.sh). Each run has its own data, so PRs never queue on dev-mongo.
     if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Each slow step has its own timeout below, so a hang fails that step and the logs are still
+    # uploaded; this is the backstop.
+    timeout-minutes: 60
+    # The job runs the PR's code (npm and pip install scripts, webpack, the tests): read-only token,
+    # and the checkout doesn't keep it.
+    permissions:
+      contents: read
     env:
-      WORK: /mnt/e2e-app
+      APP_DIR: /mnt/e2e-app   # start-e2e-app.sh's work directory: SQLite, static files, server logs
       # The test accounts are created in this run's throwaway database, so no secrets are needed.
       PLAYWRIGHT_USER_EMAIL: e2e-user@example.com
       PLAYWRIGHT_SUPERUSER_EMAIL: e2e-admin@example.com
       SANDBOX_URL: https://www.sefaria.test   # Voices is derived: voices.sefaria.test
+      # The runner serves no Hebrew domain. A host that resolves nowhere keeps Hebrew-domain URLs
+      # (and logins, if Hebrew accounts are ever added) failing fast here, never reaching production.
+      SANDBOX_URL_IL: https://www.sefaria-il.test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Test account passwords
         run: |
           for v in PLAYWRIGHT_USER_PASSWORD PLAYWRIGHT_SUPERUSER_PASSWORD; do
@@ -540,6 +551,7 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - name: Install dependencies
+        timeout-minutes: 12
         run: |
           pip install -r requirements.txt
           npm ci
@@ -548,21 +560,27 @@ jobs:
           # runner's GCC 14, which made incompatible pointer types an error. Keep it a warning.
           CFLAGS: -Wno-error=incompatible-pointer-types
       - name: Install Playwright Chromium
+        timeout-minutes: 5
         run: npx playwright install --with-deps chromium
       - name: Build production bundles
+        timeout-minutes: 8
         run: npm run build-prod --silent
       - name: Wait for the MongoDB restore
+        timeout-minutes: 12
         run: |
-          timeout 1200 bash -c 'until [ -f "$RUNNER_TEMP/mongo/exit" ]; do sleep 5; done'
+          timeout 600 bash -c 'until [ -f "$RUNNER_TEMP/mongo/exit" ]; do sleep 5; done'
           cat "$RUNNER_TEMP/mongo/restore.log"
           exit "$(cat "$RUNNER_TEMP/mongo/exit")"
       - name: Start Sefaria on this runner
         id: start
+        timeout-minutes: 10
         run: bash build/ci/start-e2e-app.sh
         env:
+          WORK: ${{ env.APP_DIR }}
           SKIP_WEBPACK: '1'   # built above, while Mongo was restoring
       - name: BDD story tests (blocking)
         id: bdd
+        timeout-minutes: 8
         run: npm run test:bdd
       - name: Chrome @pr core journeys
         id: pr_suite
@@ -572,6 +590,7 @@ jobs:
         # e2e-tests/Sanity/README.md §6a). Starts non-blocking: failures are a warning only until
         # the repo variable E2E_PR_BLOCKING is set to 'true'.
         continue-on-error: ${{ vars.E2E_PR_BLOCKING != 'true' }}
+        timeout-minutes: 15
         run: npm run test:pr -- --reporter=github,html
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-pr
@@ -580,17 +599,37 @@ jobs:
         if: ${{ !cancelled() && steps.pr_suite.outcome == 'failure' && vars.E2E_PR_BLOCKING != 'true' }}
         run: echo "::warning::Chrome @pr core journeys failed (not blocking because E2E_PR_BLOCKING is not 'true'). See the playwright-reports artifact."
       - name: Upload Playwright reports and server logs
-        if: ${{ !cancelled() }}
+        # always(): also after a timeout or cancellation, which is when the logs matter most.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-reports-${{ github.run_id }}
           path: |
             playwright-report-bdd/
             playwright-report-pr/
-            ${{ env.WORK }}/*.log
-            ${{ env.WORK }}/gunicorn.out
+            ${{ env.APP_DIR }}/*.log
+            ${{ env.APP_DIR }}/gunicorn.out
+            ${{ runner.temp }}/mongo/restore.log
           retention-days: 14
           if-no-files-found: ignore
+  spec-lock-tests:
+    name: "Feature Spec Lock: script tests"
+    # build/ci/check-feature-spec-lock.sh guards the behavior specs; these run its 16 cases
+    # (merge commits, signed commits, the net-diff backstop) on every PR.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pytest
+      # --noconftest: the repo-root conftest.py loads Django, which these script tests never touch.
+      - run: python -m pytest -q -p no:cacheprovider --noconftest build/ci/tests/test_check_feature_spec_lock.py
   ending-notification:
     name: "Continuous Testing: Notifications"
     runs-on: ubuntu-latest
@@ -625,6 +664,7 @@ jobs:
       - pytest-linker-job
       - pytest-corpus-job
       - e2e-job
+      - spec-lock-tests
       - jest-tests
       - auth-service-tests
     runs-on: ubuntu-latest
@@ -649,6 +689,10 @@ jobs:
             fi
             if [ "${{ needs.e2e-job.result }}" != "success" ]; then
               echo "Playwright e2e job failed"
+              exit 1
+            fi
+            if [ "${{ needs.spec-lock-tests.result }}" != "success" ]; then
+              echo "Feature spec lock tests failed"
               exit 1
             fi
             if [ "${{ needs.check-python-files.outputs.python_files_changed }}" == "true" ]; then

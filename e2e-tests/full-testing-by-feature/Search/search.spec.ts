@@ -17,7 +17,7 @@ import { MODULE_URLS, SEARCH_DROPDOWN } from '../../constants';
 
 // @pr is per test, not on this describe: SRCH-006 needs Voices user profiles, which the e2e
 // runner's database (the public dump) doesn't have. See e2e-tests/Sanity/README.md §6a.
-test.describe('Search', { tag: ['@sanity'] }, () => {
+test.describe('Search', { tag: '@sanity' }, () => {
 
   // =================================================================
   // TEST 1: LIBRARY - Search suggestion click and navigation
