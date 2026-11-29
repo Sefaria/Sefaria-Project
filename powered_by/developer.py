@@ -475,7 +475,7 @@ def clean_profile(data):
         "technicalLevel": _technical_level(data),
     }
     if not profile["termsAccepted"]:
-        raise InputError("Accept the API terms to continue.")
+        raise InputError("Accept the Terms of Use to continue.")
     if profile["additionalEmail"]:
         try:
             validate_email(profile["additionalEmail"])
