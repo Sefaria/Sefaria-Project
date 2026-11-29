@@ -258,6 +258,21 @@ entries:
     version: 0.96.0-featsocial-identity-token-4900921.1
   - apiVersion: v2
     appVersion: v7.17.3
+    created: "2026-11-29T13:02:02.973399284Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 9c189361a0c2b371f46af4bbfe798f95188e06f9be97528924920d369cb7bcde
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.96.0-featsocial-app-78e449b.2.tgz
+    version: 0.96.0-featsocial-app-78e449b.2
+  - apiVersion: v2
+    appVersion: v7.17.3
     created: "2026-11-29T12:50:14.980790879Z"
     description: Chart to deploy complete Sefaria environment
     digest: aa6f15ec041b4325179a0b14acbcb85ce0fa2994612f219019342362fcfe2fc2
@@ -26340,4 +26355,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-11-29T12:56:40.543935572Z"
+generated: "2026-11-29T13:02:02.968042388Z"
