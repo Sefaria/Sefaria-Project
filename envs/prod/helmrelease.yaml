@@ -188,7 +188,7 @@ spec:
       #     infrastructure repo. Provisioned 2026-11-23 (infrastructure #727).
       # Set on master together with preprod; it takes effect only when the preprod -> prod promotion lands on prod.
       enabled: true
-      # enforce: denies requests the auth service rejects. Shipped with the Django Bearer check removal (#4160). Rollback: mode: observe (never denies; records what would be rejected in x-sefaria-auth-result).
+      # enforce: denies requests the auth service rejects. Shipped with the Django Bearer check removal (#4160). Rollback: mode: observe never denies, and with the Bearer check gone it leaves /api/knn-search open; revert #4160 too to close it.
       mode: enforce
       # Two replicas so a drained or evicted pod never leaves /api/knn-search unprotected under enforce (the
       # SecurityPolicy fails open); above one replica the chart also renders a PodDisruptionBudget (minAvailable 1).
