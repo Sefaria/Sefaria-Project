@@ -1,0 +1,7 @@
+{% load i18n %}{% autoescape off %}{% if inviter %}{% blocktrans trimmed %}{{ inviter }} invited you to learn together in the room "{{ room_title }}" on Sefaria.{% endblocktrans %}{% else %}{% blocktrans trimmed %}You're invited to learn together in the room "{{ room_title }}" on Sefaria.{% endblocktrans %}{% endif %}
+
+{% trans "Join the room" %}: {{ link }}
+
+{% blocktrans trimmed %}You got this email because someone invited this address. No account was made for you.{% endblocktrans %}
+{% blocktrans trimmed %}Sefaria is a free living library of Jewish texts. Questions? Write to hello@sefaria.org.{% endblocktrans %}
+{% endautoescape %}

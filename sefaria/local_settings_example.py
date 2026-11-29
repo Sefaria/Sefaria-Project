@@ -298,7 +298,7 @@ APPLE_SSO_TEAM_ID = ""
 APPLE_SSO_KEY_ID = ""
 APPLE_SSO_PRIVATE_KEY = ""
 
-# Sefaria Social identity token (POST /api/social/token, GET /.well-known/sefaria-social-jwks.json).
+# Sefaria Social identity token (social/token.py: POST /api/social/token, GET /.well-known/sefaria-social-jwks.json).
 # RSA private keys only Django holds, as a list of {"kid": ..., "pem": ...}. The FIRST key signs
 # (RS256); every key is published in the JWKS. Empty: the token endpoint answers 503 and the JWKS
 # is empty. Django never generates a key itself. Make one with:
@@ -314,17 +314,18 @@ SOCIAL_TOKEN_PRIVATE_KEYS = []
 SOCIAL_TOKEN_ISSUER = ""
 SOCIAL_TOKEN_LIFETIME_SECONDS = 600
 
-# Account deletion webhook (sso/user_deleted_webhook.py): after delete_user_account succeeds, a
+# Account deletion webhook (social/user_deleted.py): after delete_user_account succeeds, a
 # Celery task POSTs a signed {"event": "user.deleted", ...} to each URL. Empty list: nothing is sent.
 # The secret is shared with each receiver (HMAC-SHA256, header X-Sefaria-Signature: sha256=<hex>);
 # make one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 USER_DELETED_WEBHOOK_URLS = []
 USER_DELETED_WEBHOOK_SECRET = None
 
-# Account lookup by email for Sefaria Social's room invitations (sso/user_lookup.py, POST
-# /api/social/user-lookup): Social signs each request with this secret, the same scheme as the
-# webhook above. None: the endpoint answers 503 and Social emails every invited address.
-SOCIAL_LOOKUP_SECRET = None
+# Signs Sefaria Social's calls to /api/social/internal/* (social/signing.py), the same scheme as
+# the webhook above; shared with Social's SEFARIA_INTERNAL_SECRET. Used by room invitations by
+# email (social/room_invites.py). None: those endpoints answer 503 and Social says inviting by
+# email is unavailable.
+SOCIAL_INTERNAL_SECRET = None
 
 # Simple JWT
 SIMPLE_JWT = {
