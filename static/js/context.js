@@ -295,20 +295,24 @@ function StrapiDataProvider({ children }) {
         // (sc-45891). Among several eligible documents the most specific one wins; see
         // strapiSelection.js for the ranking tiers.
         const viewerContext = buildViewerContext();
-        const chooseContent = (groupedResult, contentType, localizedFields) => {
+        // /api/site-content/promotions reports rows the server dropped as malformed in
+        // meta.droppedRowCount ({banners, modals, sidebarAds}); they count like rows discarded here.
+        const serverDroppedRowCount = (payloadKey) =>
+          isSefariaContentSource() ? Number(result.meta?.droppedRowCount?.[payloadKey]) || 0 : 0;
+        const chooseContent = (groupedResult, contentType, localizedFields, payloadKey) => {
           const docs = groupedResult.documents.map((doc) => buildInterfaceTextDoc(doc, localizedFields));
           const { storagePrefix, name } = CONTENT_FIELDS[contentType];
           // A discarded row may be the only surviving representation of a still-live
           // campaign. In that case the partial payload cannot prove the campaign vanished,
           // so preserve this content type's dismissal keys until a healthy response arrives.
-          if (groupedResult.discardedRowCount === 0) {
+          if (groupedResult.discardedRowCount === 0 && serverDroppedRowCount(payloadKey) === 0) {
             removeStaleDismissals({ prefix: storagePrefix, keep: docs.map((doc) => doc[name]) });
           }
           return selectContent(docs, viewerContext, contentType);
         };
 
-        setModal(chooseContent(groupedModals, ContentType.MODAL, LOCALIZED_FIELDS.modal));
-        setBanner(chooseContent(groupedBanners, ContentType.BANNER, LOCALIZED_FIELDS.banner));
+        setModal(chooseContent(groupedModals, ContentType.MODAL, LOCALIZED_FIELDS.modal, 'modals'));
+        setBanner(chooseContent(groupedBanners, ContentType.BANNER, LOCALIZED_FIELDS.banner, 'banners'));
       })
       .catch((error) => {
         console.error('Failed to get strapi data: ', error);

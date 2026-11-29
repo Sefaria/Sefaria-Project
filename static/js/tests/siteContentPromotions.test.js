@@ -207,6 +207,52 @@ describe('SITE_CONTENT_SOURCE = "sefaria"', () => {
   });
 });
 
+describe('meta.droppedRowCount from /api/site-content/promotions', () => {
+  const withDropped = (body, droppedRowCount) => ({ ...body, meta: { droppedRowCount } });
+
+  it('keeps the dismissals of a content type the server dropped rows from, and cleans the others', async () => {
+    global.SITE_CONTENT_SOURCE = 'sefaria';
+    global.STRAPI_INSTANCE = null;
+    localStorage.setItem('banner_old', 'true');
+    localStorage.setItem('modal_old', 'true');
+    fetch.mockResolvedValue(
+      jsonResponse(
+        withDropped(payload({ banners: [bannerRow('b1')], modals: [modalRow('m1')] }), {
+          banners: 1,
+          modals: 0,
+          sidebarAds: 0,
+        })
+      )
+    );
+    await renderProvider();
+
+    expect(seen.banner.internalBannerName).toBe('b1');
+    expect(localStorage.getItem('banner_old')).toBe('true');
+    expect(localStorage.getItem('modal_old')).toBeNull();
+  });
+
+  it.each([[{ banners: 0, modals: 0, sidebarAds: 0 }], [undefined], [{ banners: 'junk' }]])(
+    'with counts %p cleans stale dismissals as usual',
+    async (counts) => {
+      global.SITE_CONTENT_SOURCE = 'sefaria';
+      localStorage.setItem('banner_old', 'true');
+      fetch.mockResolvedValue(jsonResponse(withDropped(payload({ banners: [bannerRow('b1')] }), counts)));
+      await renderProvider();
+
+      expect(localStorage.getItem('banner_old')).toBeNull();
+    }
+  );
+
+  it('is ignored under the Strapi source', async () => {
+    global.STRAPI_INSTANCE = 'http://strapi.example:1337';
+    localStorage.setItem('banner_old', 'true');
+    fetch.mockResolvedValue(jsonResponse(withDropped(payload({ banners: [bannerRow('b1')] }), { banners: 3 })));
+    await renderProvider();
+
+    expect(localStorage.getItem('banner_old')).toBeNull();
+  });
+});
+
 describe('SITE_CONTENT_SOURCE = "strapi" (default)', () => {
   it.each([['strapi'], [undefined], ['something-else']])(
     'with source %s posts the GraphQL query to the Strapi cache proxy',
