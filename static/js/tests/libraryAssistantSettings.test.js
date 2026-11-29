@@ -496,9 +496,12 @@ describe('LibraryAssistantSettings', () => {
     expect(q('#laAssistant').checked).toBe(true);
   });
 
-  it('with the assistant off: the note on top, the area grayed and inert, its switches off', async () => {
+  it('with the assistant off: the note under its switch, the area grayed and inert, its switches off', async () => {
     await render({ libraryAssistantEnabled: false });
-    expect(q('.laOffNote').textContent).toBe('Turn on the Library Assistant to activate personalized answers.');
+    expect(q('#libraryAssistantSetting .laHint').textContent).toBe(
+      'Turn on the Library Assistant to activate personalized answers.'
+    );
+    expect(q('.laOffNote')).toBeNull();
     expect(q('#personalization').className).toContain('laGroupOff');
     expect(q('#personalization').getAttribute('inert')).toBe('true');
     expect(q('#laProfile').checked).toBe(false);

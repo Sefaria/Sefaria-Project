@@ -1051,7 +1051,14 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
         </header>
 
         <section className="laCard" id="libraryAssistantSetting" aria-labelledby="laAssistant-label">
-          <SwitchRow name="laAssistant" label={STRINGS.assistant} on={assistantOn} onChange={setAssistant} />
+          {/* Off: the note sits under the switch, inside its card (Penina, 2026-11-29; it was a box under the card). */}
+          <SwitchRow
+            name="laAssistant"
+            label={STRINGS.assistant}
+            hint={off ? STRINGS.turnOn : null}
+            on={assistantOn}
+            onChange={setAssistant}
+          />
           {settingError ? (
             <p className="laMessage laError" role="alert">
               {settingError}
@@ -1059,12 +1066,7 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
           ) : null}
         </section>
 
-        {/* Assistant off: the note on top, everything under it grayed and out of reach. */}
-        {off ? (
-          <p className="laOffNote">
-            <T>{STRINGS.turnOn}</T>
-          </p>
-        ) : null}
+        {/* Assistant off: everything under the card grayed and out of reach. */}
         <div id="personalization" className={'laGroup' + (off ? ' laGroupOff' : '')} inert={off ? 'true' : undefined}>
           <div className="laSectionHead">
             <h2 className="laH2">

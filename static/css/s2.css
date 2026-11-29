@@ -19354,7 +19354,6 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laGroup { display: flex; flex-direction: column; gap: var(--spacing-large); }
 .laTabPage .laGroupOff { opacity: .5; } /* the whole area, heading included */
 .laTabPage .laGroupOff .laBodyOff { opacity: 1; } /* no double dimming */
-.laTabPage .laOffNote { margin: 0; padding: var(--spacing-medium) var(--spacing-large); border-radius: var(--la-radius-control); border: var(--border-width-thin) solid var(--feedback-info-border); background: var(--feedback-info-background); color: var(--feedback-info-text); font-size: 14px; line-height: 1.5; }
 
 /* Switch rows and the shared ToggleSwitch: off is API keys' light gray */
 .laTabPage .laSwitchRow { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-large); }
