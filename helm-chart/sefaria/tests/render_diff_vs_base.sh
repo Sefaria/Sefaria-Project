@@ -57,7 +57,7 @@ RULES = [
     ("SOCIAL_TOKEN_* / USER_DELETED_WEBHOOK_* / SOCIAL_INTERNAL_SECRET entries", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*# (Sefaria Social|SOCIAL_TOKEN_PRIVATE_KEYS:|USER_DELETED_WEBHOOK_URLS:) .*|\s*try:|\s*except ValueError:"
      r"|\s*print\(\"SOCIAL_TOKEN_PRIVATE_KEYS is not valid JSON; social tokens are disabled\.\"\)"
-     r"|\s*(SOCIAL_TOKEN_(PRIVATE_KEYS|ISSUER|LIFETIME_SECONDS)|USER_DELETED_WEBHOOK_(URLS|SECRET)|SOCIAL_INTERNAL_SECRET) = .*)"),
+     r"|\s*(SOCIAL_TOKEN_(PRIVATE_KEYS|ISSUER|LIFETIME_SECONDS)|USER_DELETED_WEBHOOK_(URLS|SECRET)|SOCIAL_(INTERNAL|LOOKUP)_SECRET) = .*)"),
     # Not in the plan's list: one comment line in the ClientTrafficPolicy, a no-op for Kubernetes.
     ("ClientTrafficPolicy comment", ENVS, "ClientTrafficPolicy", r".*", rf"({BLANK}|\s*# Port 80 still serves the site here.*)"),
 ]
