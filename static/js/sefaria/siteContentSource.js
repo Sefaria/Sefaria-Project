@@ -24,4 +24,22 @@ const SITE_CONTENT_API = Object.freeze({
   products: '/api/site-content/products',
 });
 
-export { SiteContentSource, getSiteContentSource, isSefariaContentSource, isStrapiConfigured, SITE_CONTENT_API };
+// A local Strapi serves debug ads' media under a relative /uploads/... path, so those are resolved against
+// STRAPI_INSTANCE. Absolute URLs, and everything when Strapi isn't the configured source, are used as given.
+function sidebarAdIconSrc(ad) {
+  const url = ad?.buttonIcon?.url || '';
+  const isRelative = url.startsWith('/') && !url.startsWith('//');
+  if (ad?.debug && isRelative && !isSefariaContentSource() && isStrapiConfigured()) {
+    return STRAPI_INSTANCE + url;
+  }
+  return url;
+}
+
+export {
+  SiteContentSource,
+  getSiteContentSource,
+  isSefariaContentSource,
+  isStrapiConfigured,
+  SITE_CONTENT_API,
+  sidebarAdIconSrc,
+};
