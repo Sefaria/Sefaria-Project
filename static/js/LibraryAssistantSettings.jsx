@@ -24,7 +24,7 @@ const STRINGS = {
   saving: 'Saving changes…',
   saved: 'Changes saved',
   notSaved: 'Changes not saved',
-  personalized: 'Personalized answers',
+  personalized: 'Personalized Answers',
   personalizedAbout:
     'The assistant can tailor its answers to you, based on what it learns about you and the instructions you give it. You can control both below.',
   learnMore: 'Learn more',
