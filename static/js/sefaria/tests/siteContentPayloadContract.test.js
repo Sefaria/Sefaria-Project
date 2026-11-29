@@ -47,6 +47,7 @@ describe('site_content promotions payload through the browser pipeline', () => {
     ['banners', 'modals', 'sidebarAds'].forEach((contentType) => {
       expect(grouped(contentType).discardedRowCount).toBe(0);
     });
+    expect(payload.meta).toEqual({ droppedRowCount: { banners: 0, modals: 0, sidebarAds: 0 } });
   });
 
   it('joins banner locales by documentId and selects for an anonymous English viewer', () => {

@@ -206,5 +206,12 @@
         "publishedAt": "2026-09-14T16:00:00.000Z"
       }
     ]
+  },
+  "meta": {
+    "droppedRowCount": {
+      "banners": 0,
+      "modals": 0,
+      "sidebarAds": 0
+    }
   }
 }

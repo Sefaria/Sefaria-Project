@@ -58,6 +58,17 @@ def test_promotions_body_headers_and_no_per_visitor_vary(client, frozen_now, dja
     assert not response.cookies
     body = response.json()
     assert [row["internalBannerName"] for row in body["data"]["en_banners"]] == ["test-banner"]
+    assert body["meta"] == {"droppedRowCount": {"banners": 0, "modals": 0, "sidebarAds": 0}}
+
+
+def test_promotions_cached_body_keeps_dropped_counts(client, frozen_now, django_capture_on_commit_callbacks):
+    bad = make(Message, modal_item(internal_name="bad"), django_capture_on_commit_callbacks)
+    Message.objects.filter(pk=bad.pk).update(show_delay=99)
+    with mock.patch("site_content.public_api.sentry_sdk.capture_message"):
+        assert get(client, "promotions").json()["meta"]["droppedRowCount"]["modals"] == 1
+    cached = get(client, "promotions")
+    assert cached["X-Site-Content-Cache"] == "hit"
+    assert cached.json()["meta"]["droppedRowCount"]["modals"] == 1
 
 
 def test_promotions_cache_hit_then_invalidated_by_save(client, frozen_now, django_capture_on_commit_callbacks):

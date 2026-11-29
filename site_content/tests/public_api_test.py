@@ -66,6 +66,7 @@ def test_empty_payload_has_every_key_in_order():
         "he_sidebarAds",
     ]
     assert all(value == [] for value in payload["data"].values())
+    assert payload["meta"] == {"droppedRowCount": {"banners": 0, "modals": 0, "sidebarAds": 0}}
 
 
 def test_banner_rows_one_per_locale_with_strapi_field_names():
@@ -254,6 +255,7 @@ def test_invalid_document_is_dropped_with_a_warning_and_sentry_message():
         payload = build_promotions(NOW)
     assert names(payload, "en_banners") == ["good"]
     assert names(payload, "he_banners") == ["good"]
+    assert payload["meta"]["droppedRowCount"] == {"banners": 1, "modals": 0, "sidebarAds": 0}
     dropped = [log for log in logs if log["event"] == "site_content_row_dropped"]
     assert len(dropped) == 1
     assert dropped[0]["object_id"] == str(bad.pk)
@@ -270,6 +272,7 @@ def test_invalid_locale_row_drops_only_that_locale():
         payload = build_promotions(NOW)
     assert names(payload, "en_banners") == ["half"]
     assert names(payload, "he_banners") == []
+    assert payload["meta"]["droppedRowCount"]["banners"] == 1
     assert [log["locale"] for log in logs if log["event"] == "site_content_row_dropped"] == ["he"]
 
 
@@ -284,6 +287,7 @@ def test_bad_countries_and_page_type_are_isolated():
         payload = build_promotions(NOW)
     assert names(payload, "en_modals", "internalModalName") == ["fine"]
     assert names(payload, "en_sidebarAds", "internalCampaignId") == ["ok"]
+    assert payload["meta"]["droppedRowCount"] == {"banners": 0, "modals": 1, "sidebarAds": 1}
     assert ad_ok.pk
 
 
@@ -304,6 +308,7 @@ def test_unexpected_exception_in_one_row_is_isolated():
         payload = build_promotions(NOW)
     assert names(payload, "en_banners") == ["b"]
     assert sentry.call_count == 2
+    assert payload["meta"]["droppedRowCount"]["banners"] == 2
 
 
 def test_promotions_query_count_is_constant():
@@ -551,3 +556,15 @@ def test_health_counts_live_items_per_surface():
     assert build_health(NOW, 42)["live"]["mobile"] == {"en": True, "he": False}
     assert health["published"] == {"teamMembers": 1, "jobPostings": 1, "products": 1}
     assert health["lastChangeAt"] is not None
+
+
+def test_dropped_counts_are_per_build_and_ignore_other_endpoints():
+    bad = make(Message, banner_item(internal_name="bad"))
+    Message.objects.filter(pk=bad.pk).update(show_to="everyone")
+    member = make(TeamMember, team_member_item())
+    TeamMemberLocale.objects.filter(team_member=member, locale="he").update(name="")
+    with mock.patch("site_content.public_api.sentry_sdk.capture_message"):
+        first = build_promotions(NOW)
+        build_team()
+        second = build_promotions(NOW)
+    assert first["meta"] == second["meta"] == {"droppedRowCount": {"banners": 1, "modals": 0, "sidebarAds": 0}}

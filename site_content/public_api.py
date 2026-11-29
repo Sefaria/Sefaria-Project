@@ -5,6 +5,7 @@ that consumes them is unchanged (see static/js/context.js, strapiSelection.js, s
 pageTypes.js and the team, jobs and products pages).
 """
 
+from contextvars import ContextVar
 from datetime import timedelta
 
 import sentry_sdk
@@ -21,6 +22,10 @@ logger = structlog.get_logger(__name__)
 
 PROMOTIONS_WINDOW = timedelta(days=14)
 MOBILE_SCHEMA_VERSION = 1
+PROMOTION_TYPES = ("banners", "modals", "sidebarAds")
+
+# While build_promotions runs: dropped rows per content type, for the payload's `meta`.
+_dropped_rows = ContextVar("site_content_dropped_rows", default=None)
 
 
 class RowDropped(Exception):
@@ -47,6 +52,14 @@ def _check(instance):
         raise RowDropped(error.message_dict if hasattr(error, "error_dict") else {"__all__": error.messages})
 
 
+def _promotion_type(instance):
+    if isinstance(instance, Message):
+        return "modals" if instance.kind == MessageKind.MODAL else "banners"
+    if isinstance(instance, SidebarAd):
+        return "sidebarAds"
+    return None
+
+
 def report_dropped(surface, instance, errors, locale=None):
     details = {
         "surface": surface,
@@ -57,6 +70,11 @@ def report_dropped(surface, instance, errors, locale=None):
         "errors": errors,
     }
     logger.warning("site_content_row_dropped", **details)
+    counts = _dropped_rows.get()
+    if counts is not None:
+        content_type = _promotion_type(instance)
+        if content_type in counts:
+            counts[content_type] += 1
     with sentry_sdk.new_scope() as scope:
         scope.set_context("site_content_row", details)
         sentry_sdk.capture_message(
@@ -215,20 +233,30 @@ def _rows_by_locale(surface, documents, build_row):
 
 
 def build_promotions(now):
-    """The promotions payload for the window around `now` (callers pass an hour-rounded time)."""
-    messages = list(_valid_documents("promotions", _overlapping(Message.objects.all(), now)))
-    surfaces = {
-        "banners": _rows_by_locale("promotions", [m for m in messages if m.kind == MessageKind.BANNER], banner_row),
-        "modals": _rows_by_locale("promotions", [m for m in messages if m.kind == MessageKind.MODAL], modal_row),
-        "sidebarAds": _rows_by_locale(
-            "promotions", _valid_documents("promotions", _overlapping(SidebarAd.objects.all(), now)), sidebar_ad_row
-        ),
-    }
+    """The promotions payload for the window around `now` (callers pass an hour-rounded time).
+
+    `meta.droppedRowCount` counts the rows left out for failing validation, per content type, so
+    the browser can tell a partial payload from one where a campaign really ended.
+    """
+    counts = dict.fromkeys(PROMOTION_TYPES, 0)
+    token = _dropped_rows.set(counts)
+    try:
+        messages = list(_valid_documents("promotions", _overlapping(Message.objects.all(), now)))
+        banners = [m for m in messages if m.kind == MessageKind.BANNER]
+        modals = [m for m in messages if m.kind == MessageKind.MODAL]
+        ads = _valid_documents("promotions", _overlapping(SidebarAd.objects.all(), now))
+        surfaces = {
+            "banners": _rows_by_locale("promotions", banners, banner_row),
+            "modals": _rows_by_locale("promotions", modals, modal_row),
+            "sidebarAds": _rows_by_locale("promotions", ads, sidebar_ad_row),
+        }
+    finally:
+        _dropped_rows.reset(token)
     data = {}
     for surface, by_locale in surfaces.items():
         for locale in LOCALES:
             data[f"{locale}_{surface}"] = by_locale[locale]
-    return {"data": data}
+    return {"data": data, "meta": {"droppedRowCount": counts}}
 
 
 def promotion_counts(payload):

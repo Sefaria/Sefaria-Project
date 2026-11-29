@@ -120,7 +120,12 @@ def promotions(request):
 
     def build():
         payload = public_api.build_promotions(now)
-        logger.info("site_content_served", endpoint="promotions", counts=public_api.promotion_counts(payload))
+        logger.info(
+            "site_content_served",
+            endpoint="promotions",
+            counts=public_api.promotion_counts(payload),
+            dropped=payload["meta"]["droppedRowCount"],
+        )
         return payload
 
     try:
