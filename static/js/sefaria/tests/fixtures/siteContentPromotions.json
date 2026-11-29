@@ -1,0 +1,217 @@
+{
+  "data": {
+    "en_banners": [
+      {
+        "documentId": "contract-banner-2",
+        "internalBannerName": "contract-banner-logged-in",
+        "bannerText": "Members only",
+        "buttonText": null,
+        "buttonURL": null,
+        "bannerStartDate": "2026-09-10T16:00:00.000Z",
+        "bannerEndDate": "2026-09-20T16:00:00.000Z",
+        "bannerBackgroundColor": null,
+        "showDelay": 2,
+        "showTo": "logged_in_only",
+        "showToNewVisitors": true,
+        "showToReturningVisitors": true,
+        "showToSustainers": true,
+        "showToNonSustainers": true,
+        "showToDonor": false,
+        "showToNonDonor": false,
+        "shouldDeployOnMobile": true,
+        "countriesToTarget": null,
+        "locale": "en",
+        "createdAt": "2026-08-16T16:00:00.000Z",
+        "updatedAt": "2026-09-14T16:00:00.000Z",
+        "publishedAt": "2026-09-14T16:00:00.000Z"
+      },
+      {
+        "documentId": "contract-banner-1",
+        "internalBannerName": "contract-banner-bilingual",
+        "bannerText": "English **banner**\nline two",
+        "buttonText": "Give",
+        "buttonURL": "https://example.org/give",
+        "bannerStartDate": "2026-09-14T16:00:00.000Z",
+        "bannerEndDate": "2026-09-16T16:00:00.000Z",
+        "bannerBackgroundColor": "#18345d",
+        "showDelay": 2,
+        "showTo": "both_logged_in_and_logged_out",
+        "showToNewVisitors": true,
+        "showToReturningVisitors": true,
+        "showToSustainers": true,
+        "showToNonSustainers": true,
+        "showToDonor": false,
+        "showToNonDonor": false,
+        "shouldDeployOnMobile": true,
+        "countriesToTarget": null,
+        "locale": "en",
+        "createdAt": "2026-08-16T16:00:00.000Z",
+        "updatedAt": "2026-09-14T16:00:00.000Z",
+        "publishedAt": "2026-09-14T16:00:00.000Z"
+      }
+    ],
+    "he_banners": [
+      {
+        "documentId": "contract-banner-1",
+        "internalBannerName": "contract-banner-bilingual",
+        "bannerText": "באנר",
+        "buttonText": "תרמו",
+        "buttonURL": "https://example.org/he-give",
+        "bannerStartDate": "2026-09-14T16:00:00.000Z",
+        "bannerEndDate": "2026-09-16T16:00:00.000Z",
+        "bannerBackgroundColor": "#18345d",
+        "showDelay": 2,
+        "showTo": "both_logged_in_and_logged_out",
+        "showToNewVisitors": true,
+        "showToReturningVisitors": true,
+        "showToSustainers": true,
+        "showToNonSustainers": true,
+        "showToDonor": false,
+        "showToNonDonor": false,
+        "shouldDeployOnMobile": true,
+        "countriesToTarget": {
+          "countryMode": "include",
+          "countries": [
+            {
+              "name": "United Kingdom",
+              "code": "GB"
+            }
+          ]
+        },
+        "locale": "he",
+        "createdAt": "2026-08-16T16:00:00.000Z",
+        "updatedAt": "2026-09-14T16:00:00.000Z",
+        "publishedAt": "2026-09-14T16:00:00.000Z"
+      }
+    ],
+    "en_modals": [
+      {
+        "documentId": "contract-modal-1",
+        "internalModalName": "contract-modal",
+        "modalHeader": null,
+        "modalText": "Modal body",
+        "buttonText": "Read",
+        "buttonURL": "/texts",
+        "modalStartDate": "2026-09-14T16:00:00.000Z",
+        "modalEndDate": "2026-09-16T16:00:00.000Z",
+        "showDelay": 3,
+        "showTo": "both_logged_in_and_logged_out",
+        "showToNewVisitors": true,
+        "showToReturningVisitors": true,
+        "showToSustainers": true,
+        "showToNonSustainers": true,
+        "showToDonor": true,
+        "showToNonDonor": true,
+        "shouldDeployOnMobile": true,
+        "countriesToTarget": null,
+        "locale": "en",
+        "createdAt": "2026-08-16T16:00:00.000Z",
+        "updatedAt": "2026-09-14T16:00:00.000Z",
+        "publishedAt": "2026-09-14T16:00:00.000Z"
+      }
+    ],
+    "he_modals": [
+      {
+        "documentId": "contract-modal-1",
+        "internalModalName": "contract-modal",
+        "modalHeader": "כותרת",
+        "modalText": "גוף",
+        "buttonText": "קראו",
+        "buttonURL": "/texts",
+        "modalStartDate": "2026-09-14T16:00:00.000Z",
+        "modalEndDate": "2026-09-16T16:00:00.000Z",
+        "showDelay": 3,
+        "showTo": "both_logged_in_and_logged_out",
+        "showToNewVisitors": true,
+        "showToReturningVisitors": true,
+        "showToSustainers": true,
+        "showToNonSustainers": true,
+        "showToDonor": true,
+        "showToNonDonor": true,
+        "shouldDeployOnMobile": true,
+        "countriesToTarget": null,
+        "locale": "he",
+        "createdAt": "2026-08-16T16:00:00.000Z",
+        "updatedAt": "2026-09-14T16:00:00.000Z",
+        "publishedAt": "2026-09-14T16:00:00.000Z"
+      }
+    ],
+    "en_sidebarAds": [
+      {
+        "documentId": "contract-ad-1",
+        "internalCampaignId": "contract-ad",
+        "title": "Learn",
+        "bodyText": "Ad **body**",
+        "buttonText": "Go",
+        "buttonURL": "https://example.org/ad",
+        "buttonAboveOrBelow": "below",
+        "buttonIcon": {
+          "url": "https://storage.googleapis.com/bucket/site-content/icon.svg",
+          "alternativeText": null
+        },
+        "startTime": "2026-09-14T16:00:00.000Z",
+        "endTime": "2026-09-16T16:00:00.000Z",
+        "keywords": "genesis,!talmud",
+        "pageType": "book_toc",
+        "showTo": "all",
+        "debug": false,
+        "sidebarAdBackgroundColor": "#004E5F",
+        "isNewsletterSubscriptionInputForm": true,
+        "newsletterMailingLists": [
+          {
+            "newsletterName": "Weekly"
+          },
+          {
+            "newsletterName": "Academic"
+          }
+        ],
+        "locale": "en",
+        "createdAt": "2026-08-16T16:00:00.000Z",
+        "updatedAt": "2026-09-14T16:00:00.000Z",
+        "publishedAt": "2026-09-14T16:00:00.000Z"
+      }
+    ],
+    "he_sidebarAds": [
+      {
+        "documentId": "contract-ad-1",
+        "internalCampaignId": "contract-ad",
+        "title": "ללמוד",
+        "bodyText": "גוף",
+        "buttonText": "קדימה",
+        "buttonURL": "https://example.org/ad",
+        "buttonAboveOrBelow": "below",
+        "buttonIcon": {
+          "url": "https://storage.googleapis.com/bucket/site-content/icon.svg",
+          "alternativeText": null
+        },
+        "startTime": "2026-09-14T16:00:00.000Z",
+        "endTime": "2026-09-16T16:00:00.000Z",
+        "keywords": "genesis,!talmud",
+        "pageType": "book_toc",
+        "showTo": "all",
+        "debug": false,
+        "sidebarAdBackgroundColor": null,
+        "isNewsletterSubscriptionInputForm": true,
+        "newsletterMailingLists": [
+          {
+            "newsletterName": "Weekly"
+          },
+          {
+            "newsletterName": "Academic"
+          }
+        ],
+        "locale": "he",
+        "createdAt": "2026-08-16T16:00:00.000Z",
+        "updatedAt": "2026-09-14T16:00:00.000Z",
+        "publishedAt": "2026-09-14T16:00:00.000Z"
+      }
+    ]
+  },
+  "meta": {
+    "droppedRowCount": {
+      "banners": 0,
+      "modals": 0,
+      "sidebarAds": 0
+    }
+  }
+}

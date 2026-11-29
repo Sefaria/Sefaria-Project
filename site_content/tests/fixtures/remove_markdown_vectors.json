@@ -1,0 +1,206 @@
+[
+  {
+    "name": "plain",
+    "input": "Just a sentence.",
+    "removeMarkdown": "Just a sentence.",
+    "lines": ["Just a sentence."]
+  },
+  {
+    "name": "bold",
+    "input": "**Bold lead.**\n\nSecond paragraph.",
+    "removeMarkdown": "Bold lead.\n\nSecond paragraph.",
+    "lines": ["Bold lead.", "Second paragraph."]
+  },
+  {
+    "name": "italic star and underscore",
+    "input": "*one* and _two_ and __three__",
+    "removeMarkdown": "one and two and three",
+    "lines": ["one and two and three"]
+  },
+  {
+    "name": "nested emphasis",
+    "input": "***both*** and **bold _inner_ text**",
+    "removeMarkdown": "both* and **bold inner text",
+    "lines": ["both* and **bold inner text"]
+  },
+  {
+    "name": "underscore inside words",
+    "input": "snake_case_name stays, file_name.txt too",
+    "removeMarkdown": "snake_case_name stays, file_name.txt too",
+    "lines": ["snake_case_name stays, file_name.txt too"]
+  },
+  {
+    "name": "underscore next to hebrew",
+    "input": "שלום_עולם_טוב and _מילה_",
+    "removeMarkdown": "שלוםעולםטוב and מילה",
+    "lines": ["שלוםעולםטוב and מילה"]
+  },
+  {
+    "name": "inline link",
+    "input": "Read [the guide](https://example.org/guide) now.",
+    "removeMarkdown": "Read the guide now.",
+    "lines": ["Read the guide now."]
+  },
+  {
+    "name": "reference link use",
+    "input": "See [docs][1] here.",
+    "removeMarkdown": "See docs here.",
+    "lines": ["See docs here."]
+  },
+  {
+    "name": "reference link definition alone",
+    "input": "  [1]: https://example.org/ref \"Title\"",
+    "removeMarkdown": "",
+    "lines": []
+  },
+  {
+    "name": "image",
+    "input": "Look ![alt text](https://example.org/a.png) here",
+    "removeMarkdown": "Look alt text here",
+    "lines": ["Look alt text here"]
+  },
+  {
+    "name": "atx headings",
+    "input": "# Title\n## Sub ##\n###### Six\n#NoSpace",
+    "removeMarkdown": "Title\nSub\nSix\n#NoSpace",
+    "lines": ["Title", "Sub", "Six", "#NoSpace"]
+  },
+  {
+    "name": "setext heading",
+    "input": "Heading\n===\nNext",
+    "removeMarkdown": "Heading\n\nNext",
+    "lines": ["Heading", "Next"]
+  },
+  {
+    "name": "setext dash only line",
+    "input": "---",
+    "removeMarkdown": "",
+    "lines": []
+  },
+  {
+    "name": "horizontal rules",
+    "input": "Above\n***\n- - -\n___\nBelow",
+    "removeMarkdown": "Above\nBelow",
+    "lines": ["Above", "Below"]
+  },
+  {
+    "name": "unordered list",
+    "input": "- one\n* two\n+ three\n  - nested",
+    "removeMarkdown": "one\ntwo\nthree\n  nested",
+    "lines": ["one", "two", "three", "nested"]
+  },
+  {
+    "name": "ordered list",
+    "input": "1. first\n2. second\n10. tenth",
+    "removeMarkdown": "first\nsecond\ntenth",
+    "lines": ["first", "second", "tenth"]
+  },
+  {
+    "name": "blockquote",
+    "input": "> quoted line\n>> double\n   > indented",
+    "removeMarkdown": "quoted line\n> double\nindented",
+    "lines": ["quoted line", "> double", "indented"]
+  },
+  {
+    "name": "inline code",
+    "input": "Use `npm install` then `run`.",
+    "removeMarkdown": "Use npm install then run.",
+    "lines": ["Use npm install then run."]
+  },
+  {
+    "name": "fenced code",
+    "input": "```js\nconst x = 1;\n```\nafter",
+    "removeMarkdown": "const x = 1;\nafter",
+    "lines": ["const x = 1;", "after"]
+  },
+  {
+    "name": "tilde fence",
+    "input": "~~~\ncode\n~~~\nafter",
+    "removeMarkdown": "code\nafter",
+    "lines": ["code", "after"]
+  },
+  {
+    "name": "strikethrough",
+    "input": "~~gone~~ and ~single~",
+    "removeMarkdown": "gone and single",
+    "lines": ["gone and single"]
+  },
+  {
+    "name": "html tags",
+    "input": "<b>bold</b> <a href=\"x\">link</a> <br/>line",
+    "removeMarkdown": "bold link line",
+    "lines": ["bold link line"]
+  },
+  {
+    "name": "footnote",
+    "input": "Claim[^1] here\n[^1]: The note",
+    "removeMarkdown": "Claim here\n",
+    "lines": ["Claim here"]
+  },
+  {
+    "name": "nbsp entity",
+    "input": "Hello&nbsp;world&nbsp;\n&nbsp;\nNext",
+    "removeMarkdown": "Hello&nbsp;world&nbsp;\n&nbsp;\nNext",
+    "lines": ["Helloworld", "Next"]
+  },
+  {
+    "name": "other entity kept",
+    "input": "Fish &amp; chips",
+    "removeMarkdown": "Fish &amp; chips",
+    "lines": ["Fish &amp; chips"]
+  },
+  {
+    "name": "blank lines and spaces",
+    "input": "  first  \n\n\n   \n second\t\n",
+    "removeMarkdown": "  first  \n\n\n   \n second\t\n",
+    "lines": ["first", "second"]
+  },
+  {
+    "name": "carriage returns",
+    "input": "line one\r\nline two\r\n\r\nthree",
+    "removeMarkdown": "line one\r\nline two\r\n\r\nthree",
+    "lines": ["line one", "line two", "three"]
+  },
+  {
+    "name": "unicode spaces",
+    "input": " lead and trail　\n﻿bom line",
+    "removeMarkdown": " lead and trail　\n﻿bom line",
+    "lines": ["lead and trail", "bom line"]
+  },
+  {
+    "name": "hebrew bold",
+    "input": "**תרמו היום**\n\nתודה רבה",
+    "removeMarkdown": "תרמו היום\n\nתודה רבה",
+    "lines": ["תרמו היום", "תודה רבה"]
+  },
+  {
+    "name": "asterisk not emphasis",
+    "input": "5 * 3 = 15 and 2*4",
+    "removeMarkdown": "5 * 3 = 15 and 2*4",
+    "lines": ["5 * 3 = 15 and 2*4"]
+  },
+  {
+    "name": "empty",
+    "input": "",
+    "removeMarkdown": "",
+    "lines": []
+  },
+  {
+    "name": "only markup",
+    "input": "**  **\n---\n",
+    "removeMarkdown": "",
+    "lines": []
+  },
+  {
+    "name": "link with bold text",
+    "input": "[**Donate**](https://example.org/give)",
+    "removeMarkdown": "Donate",
+    "lines": ["Donate"]
+  },
+  {
+    "name": "trailing hashes",
+    "input": "### Closing hashes ###   ",
+    "removeMarkdown": "Closing hashes ###   ",
+    "lines": ["Closing hashes ###"]
+  }
+]

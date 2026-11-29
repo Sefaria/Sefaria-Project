@@ -148,6 +148,7 @@ TEMPLATES = [
 
 MIDDLEWARE = [
     "django_hosts.middleware.HostsRequestMiddleware",  # must be first
+    "site_content.middleware.SharedResponseMiddleware",  # above session, CSRF and locale middleware
     "sefaria.system.middleware.ApiCorsPreflightMiddleware",
     "sefaria.system.middleware.SessionCookieDomainMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
