@@ -39,6 +39,53 @@ a single `/`; colours are `#rgb` or `#rrggbb`; windows end after they start; `sh
   `call_to_actions.0.locales.en.url`.
 - `save_item(validated, updated_by)` writes it in one transaction; `apply_item` does both.
 
+## Admin API (hub only)
+
+The hub writes through `/api/admin/site-content/` (`admin_api.py`, routes in `admin_urls.py`).
+
+Every request needs `Authorization: Bearer <SITE_CONTENT_HUB_TOKEN>` and `X-Hub-User: <editor>@sefaria.org`;
+`X-Request-Id` is optional and lands in the audit row. Sessions and cookies are ignored, and CSRF
+does not apply. The token is compared in constant time. Responses: token setting unset → 503
+`{"error": "not_configured"}`; missing or wrong token → 401; missing or non-`@sefaria.org` user → 403. Every refusal is logged as `site_content_admin_refused` (never with the token).
+
+| Request                                                          | Result                                             |
+| ---------------------------------------------------------------- | -------------------------------------------------- |
+| `GET {collection}/` (`?kind=banner\|modal` for messages)         | `{"items": [...]}`, disabled items included        |
+| `POST {collection}/`                                             | 201 item                                           |
+| `GET {collection}/{id}`                                          | item                                               |
+| `PUT {collection}/{id}` with the full item and `"version": n`    | item at version n+1                                |
+| `PATCH {collection}/{id}` with `{"enabled": bool, "version": n}` | item at version n+1                                |
+| `DELETE {collection}/{id}?version=n`                             | 204                                                |
+| `POST images/` (multipart field `file`)                          | 201 `{"url": ...}`                                 |
+| `GET meta/`                                                      | choices and field descriptions for the hub's forms |
+
+Collections are `messages`, `sidebar-ads`, `team-members`, `job-postings` and `products`. Item JSON
+is described above; read-only keys (`id`, `version`, timestamps, `updated_by`,
+`strapi_document_id`) are ignored on input and unknown keys are refused.
+
+- A stale `version` returns 409 `{"error": "conflict", "current": <stored item>}`. Writes take a
+  row lock (`select_for_update`) before comparing, so two concurrent saves cannot both win.
+- Validation failures return 400 `{"errors": {"<path>": ["message"]}}` with paths such as
+  `locales.he.text` or `call_to_actions.0.locales.en.url`, and `non_field_errors` for the whole
+  item. JSON bodies over 1 MB return 413.
+- Each successful write stores `updated_by`, adds a `ContentChange` row (actor, action,
+  before/after item, request id), bumps the content cache version and logs
+  `site_content_change`, all bound to the same transaction.
+- Images: PNG, JPEG, WebP or GIF up to 5 MB and 40 megapixels, checked with Pillow and re-encoded
+  without metadata (animation kept), stored as `site-content/<uuid>.<ext>` in
+  `SITE_CONTENT_IMAGE_BUCKET` through `GoogleStorageManager`. Bucket unset → 503; storage
+  failure → 502.
+
+### Settings
+
+| Setting                     | Where it comes from                                      | Unset                                                 |
+| --------------------------- | -------------------------------------------------------- | ----------------------------------------------------- |
+| `SITE_CONTENT_HUB_TOKEN`    | env var from the per-environment local-settings secret   | admin API returns 503                                 |
+| `SITE_CONTENT_IMAGE_BUCKET` | helm `localSettings.SITE_CONTENT_IMAGE_BUCKET` → env var | image upload returns 503; import needs `--skip-media` |
+
+Locally, export both before `runserver` (`local_settings_example.py` reads them from the
+environment). Use a long random token, the same value the hub has as its Sefaria token.
+
 ## Importing from Strapi
 
 ```

@@ -372,6 +372,13 @@ DEVELOPER_SETTINGS_ENABLED = False
 # gets what they would with it off.
 DEVELOPER_SETTINGS_STAFF_ONLY = False
 
+# Bearer token the Sefaria hub sends to /api/admin/site-content/. Unset: those endpoints return 503.
+SITE_CONTENT_HUB_TOKEN = None
+
+# GCS bucket for site content images (hub uploads and the Strapi import), under `site-content/`.
+# Unset: image uploads return 503.
+SITE_CONTENT_IMAGE_BUCKET = None
+
 # Elasticsearch index names, defaulted here (before local_settings is imported) so that a
 # deployment whose local_settings.py predates one of these constants still boots. Without a
 # default, an omitted name is simply undefined, and `global_settings`
