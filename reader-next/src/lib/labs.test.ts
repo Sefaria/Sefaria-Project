@@ -8,6 +8,7 @@ describe("labs", () => {
     expect(parseLabs(" recording , follow_me,nope,")).toEqual(["follow_me", "recording"]);
     expect(parseLabs("social")).toEqual(["social"]);
     expect(parseLabs("social,labs_skin")).toEqual(["social", "labs_skin"]);
+    expect(parseLabs("findings,social")).toEqual(["social", "findings"]);
   });
 
   // @feature SHL-076
@@ -15,6 +16,8 @@ describe("labs", () => {
     expect(labEnabled("follow_me", undefined, undefined)).toBe(false);
     expect(labEnabled("social", undefined, undefined)).toBe(false);
     expect(labKey("social")).toBe("feature.reader.labs.social");
+    expect(labEnabled("findings", undefined, undefined)).toBe(false);
+    expect(labKey("findings")).toBe("feature.reader.labs.findings");
     expect(labEnabled("follow_me", {}, [])).toBe(false);
   });
 
@@ -37,5 +40,12 @@ describe("labs", () => {
     expect(labKey("labs_skin")).toBe("feature.reader.labs.labs_skin");
     expect(labEnabled("labs_skin", {}, ["labs_skin"])).toBe(true);
     expect(labEnabled("labs_skin", { "feature.reader.labs.labs_skin": false }, ["labs_skin"])).toBe(false);
+  });
+
+  // @feature CON-073
+  it("findings: on from PUBLIC_LABS or remote config, and remote config's false wins", () => {
+    expect(labEnabled("findings", {}, parseLabs("findings"))).toBe(true);
+    expect(labEnabled("findings", { "feature.reader.labs.findings": true }, [])).toBe(true);
+    expect(labEnabled("findings", { "feature.reader.labs.findings": false }, ["findings"])).toBe(false);
   });
 });
