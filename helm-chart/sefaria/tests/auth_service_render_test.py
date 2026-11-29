@@ -262,9 +262,9 @@ def check_release_rules(env, release, rendered_on):
             len(budgets) == 1 and budgets[0]["spec"].get("minAvailable") == 1,
             f"{env} on: a PodDisruptionBudget keeps one auth-service pod up",
         )
-    if env == "preprod":
-        # preprod shares prod's database; prod runs the same release, so developer settings are on, for staff only.
-        local_settings = find(rendered_on, "ConfigMap", r"^local-settings-preprod$")
+    if env in ("preprod", "prod"):
+        # Developer settings are on in preprod and prod, for staff only.
+        local_settings = find(rendered_on, "ConfigMap", rf"^local-settings-{env}$")
         data = local_settings[0]["data"] if len(local_settings) == 1 else {}
         check(
             str(data.get("DEVELOPER_SETTINGS_ENABLED")) == "True"

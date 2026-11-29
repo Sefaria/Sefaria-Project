@@ -303,6 +303,6 @@ spec:
       CSRF_COOKIE_SECURE: true
       CSRF_COOKIE_HTTPONLY: false
       CSRF_COOKIE_SAMESITE: "Lax"
-      # The chart default is also "False". Pinned here on purpose, so that turning developer settings on in prod
-      # is a change to this file, never a side effect of a chart default.
-      DEVELOPER_SETTINGS_ENABLED: "False"
+      # Pinned here on purpose, so that developer settings in prod change only through this file, never through a chart default.
+      DEVELOPER_SETTINGS_ENABLED: "True"
+      DEVELOPER_SETTINGS_STAFF_ONLY: "True"
