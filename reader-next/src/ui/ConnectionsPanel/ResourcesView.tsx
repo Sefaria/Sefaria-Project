@@ -94,18 +94,21 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
     { key: "translations", label: { en: "Translations", he: "תרגומים" }, icon: "translate", view: mode("Translations"), count: counts ? counts.translations : null },
     ...(counts?.guides ? [{ key: "guide", label: { en: "Guided Learning", he: "מדריך" }, icon: "school" as const, view: mode("Guide") }] : []),
   ];
-  const resources: ToolRow[] = counts
-    ? [
-        { key: "sheets", label: { en: "Sheets", he: "דפי מקורות" }, icon: "file", external: sheetsHref, count: counts.sheets },
-        { key: "webpages", label: { en: "Web Pages", he: "דפי אינטרנט" }, icon: "globe", view: mode("WebPages"), count: counts.webpages },
-        // new in this reader, behind the findings lab: shown only once the chat service has answered with some (never as a guess)
-        ...(findingsCount !== undefined ? [{ key: "findings", label: { en: "Findings", he: "ממצאים" }, icon: "bookmark" as const, view: mode("Findings"), count: findingsCount }] : []),
-        { key: "topics", label: { en: "Topics", he: "נושאים" }, icon: "hash", view: mode("Topics"), count: counts.topics, alwaysShow: moderator },
-        { key: "manuscripts", label: { en: "Manuscripts", he: "כתבי יד" }, icon: "scroll", view: mode("manuscripts"), count: counts.manuscripts },
-        { key: "readings", label: { en: "Torah Readings", he: "קריאה בתורה" }, icon: "audio", view: mode("Torah Readings"), count: counts.audio },
-        ...(assetsCount ? [{ key: "assets", label: { en: "Interactive Pages", he: "דפים אינטראקטיביים" }, icon: "layers" as const, view: mode("Assets"), count: assetsCount }] : []),
-      ]
-    : [];
+  const resources: ToolRow[] = [
+    ...(counts
+      ? [
+          { key: "sheets", label: { en: "Sheets", he: "דפי מקורות" }, icon: "file" as const, external: sheetsHref, count: counts.sheets },
+          { key: "webpages", label: { en: "Web Pages", he: "דפי אינטרנט" }, icon: "globe" as const, view: mode("WebPages"), count: counts.webpages },
+          // new in this reader, behind the findings lab: shown only once the chat service has answered with some (never as a guess)
+          ...(findingsCount !== undefined ? [{ key: "findings", label: { en: "Findings", he: "ממצאים" }, icon: "bookmark" as const, view: mode("Findings"), count: findingsCount }] : []),
+          { key: "topics", label: { en: "Topics", he: "נושאים" }, icon: "hash" as const, view: mode("Topics"), count: counts.topics, alwaysShow: moderator },
+          { key: "manuscripts", label: { en: "Manuscripts", he: "כתבי יד" }, icon: "scroll" as const, view: mode("manuscripts"), count: counts.manuscripts },
+          { key: "readings", label: { en: "Torah Readings", he: "קריאה בתורה" }, icon: "audio" as const, view: mode("Torah Readings"), count: counts.audio },
+        ]
+      : []),
+    // From Sefaria Social, not /api/related: shown as soon as Social answers, even while (or if) Sefaria's counts never arrive.
+    ...(assetsCount ? [{ key: "assets", label: { en: "Interactive Pages", he: "דפים אינטראקטיביים" }, icon: "layers" as const, view: mode("Assets"), count: assetsCount }] : []),
+  ];
   const tools: ToolRow[] = [
     { key: "add", label: { en: "Add to Sheet", he: "הוספה לדף מקורות" }, icon: "file-plus", view: mode("Add To Sheet") },
     { key: "dictionaries", label: { en: "Dictionaries", he: "מילונים" }, icon: "book", view: mode("Lexicon") },
