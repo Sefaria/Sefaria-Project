@@ -712,6 +712,17 @@ class PublishAnswersTest(DeveloperApiTestCase):
                 self.assertEqual(row.is_developer, is_developer)
                 self.assertEqual(state["projects"][0]["poweredBy"]["technicalLevel"], level)
 
+    def test_a_save_without_a_technical_level_keeps_the_stored_answer(self):
+        self.submit(PUBLISH_ANSWERS)
+        legacy = {k: v for k, v in PUBLISH_ANSWERS.items() if k != "technicalLevel"}
+
+        status, state = self.submit({**legacy, "isDeveloper": False})
+
+        self.assertEqual(status, 200, state)
+        row = self.row()
+        self.assertEqual(row.technical_level, "very")
+        self.assertTrue(row.is_developer)
+
     def test_a_publish_technical_level_off_the_list_is_refused(self):
         status, _ = self.submit({**PUBLISH_ANSWERS, "technicalLevel": "expert"})
 
