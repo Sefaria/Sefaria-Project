@@ -467,6 +467,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.95.3-choresefaria-audit-consolidated-4a5d50c.1.tgz
     version: 0.95.3-choresefaria-audit-consolidated-4a5d50c.1
   - apiVersion: v2
+    appVersion: v7.18.1-preprod.1
+    created: "2026-11-29T08:13:42.516590934Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: d1be776d3274aeab1ef75f7026cff15c88659b1f7d2f13272edbbc3600174e3b
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.95.3-api-keys-enforce4160-enforce-3ac46a6.1.tgz
+    version: 0.95.3-api-keys-enforce4160-enforce-3ac46a6.1
+  - apiVersion: v2
     appVersion: v7.17.7
     created: "2026-11-24T08:47:39.043231656Z"
     description: Chart to deploy complete Sefaria environment
@@ -26250,4 +26265,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-11-26T21:15:20.717744359Z"
+generated: "2026-11-29T08:13:42.512274312Z"
