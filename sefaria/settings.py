@@ -383,6 +383,11 @@ SEARCH_INDEX_NAME_TOPIC = "topic"
 SEARCH_INDEX_NAME_BOOK = "book"
 SEARCH_INDEX_NAME_CATEGORY = "category"
 
+# Where banners, modals, sidebar ads and the team/jobs/products pages get their content:
+# "strapi" (the Strapi CMS) or "sefaria" (the site_content app's /api/site-content/ endpoints).
+# Changing it is the switchover and its rollback. Defaulted here for the same reason as above.
+SITE_CONTENT_SOURCE = "strapi"
+
 # Grab environment specific settings from a file which
 # is left out of the repo.
 if os.getenv("CI_RUN"):
