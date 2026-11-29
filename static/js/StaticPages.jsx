@@ -20,6 +20,15 @@ import { getCsrfToken } from './sefaria/csrf';
 import ReactMarkdown from 'react-markdown';
 import Sefaria from './sefaria/sefaria';
 import { OnInView, handleAnalyticsOnMarkdown } from './Misc';
+import { isSefariaContentSource, isStrapiConfigured, SITE_CONTENT_API } from './sefaria/siteContentSource';
+import {
+  normalizeTeamMembers,
+  teamMemberName,
+  teamMemberEnglishTitle,
+  normalizeJobPostings,
+  groupJobPostingsByDepartment,
+  normalizeProducts,
+} from './sefaria/siteContentPages';
 
 /*  Templates:
 
@@ -2856,6 +2865,38 @@ const ConditionalLink = ({ link, children }) =>
   );
 
 /*
+ * Team, Jobs and Products pages: content from Strapi or from /api/site-content (SITE_CONTENT_SOURCE)
+ */
+
+const CMS_UNREACHABLE = "Error: Sefaria's CMS cannot be reached";
+
+const siteContentIsAvailable = () => isSefariaContentSource() || isStrapiConfigured();
+
+const fetchJSONOrThrow = async (url, options) => {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    throw new Error(`HTTP Error: ${response.statusText}`);
+  }
+  return response.json();
+};
+
+const fetchStrapiGraphQL = (query) =>
+  fetchJSONOrThrow(STRAPI_INSTANCE + '/graphql', {
+    method: 'POST',
+    mode: 'cors',
+    cache: 'no-cache',
+    credentials: 'omit',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    redirect: 'follow',
+    referrerPolicy: 'no-referrer',
+    body: JSON.stringify({ query }),
+  });
+
+const fetchSiteContent = (path) => fetchJSONOrThrow(path, { headers: { Accept: 'application/json' } });
+
+/*
  * Team Page
  */
 
@@ -2875,8 +2916,8 @@ const partition = (arr, prop) =>
 const byLastName = () => {
   const locale = Sefaria._getShortInterfaceLang();
   return (a, b) => {
-    const lastNameA = a.teamMemberDetails.teamName[locale].split(' ').pop();
-    const lastNameB = b.teamMemberDetails.teamName[locale].split(' ').pop();
+    const lastNameA = teamMemberName(a, locale).split(' ').pop();
+    const lastNameB = teamMemberName(b, locale).split(' ').pop();
     return lastNameA.localeCompare(lastNameB, locale);
   };
 };
@@ -2902,7 +2943,7 @@ const TeamMemberDetails = ({ teamMemberDetails }) => (
 
 const TeamMemberImage = ({ teamMember }) => (
   <div className="teamMemberImage">
-    <img src={teamMember.teamMemberImage} alt={`Headshot of ${teamMember.teamMemberDetails.teamName.en}`} />
+    <img src={teamMember.teamMemberImage} alt={`Headshot of ${teamMemberName(teamMember)}`} />
   </div>
 );
 
@@ -2927,17 +2968,16 @@ const BoardMember = ({ boardMember }) => (
   </div>
 );
 
-const BoardMembers = ({ boardMembers }) => {
+const BoardMembers = ({ boardMembers: allBoardMembers }) => {
+  const boardMembers = [...allBoardMembers];
   let chairmanBoardMember;
-  const chairmanIndex = boardMembers.findIndex(
-    (boardMember) => boardMember.teamMemberDetails.teamTitle.en.toLowerCase() === 'chairman'
-  );
+  const chairmanIndex = boardMembers.findIndex((boardMember) => teamMemberEnglishTitle(boardMember) === 'chairman');
   if (chairmanIndex !== -1) {
     chairmanBoardMember = boardMembers.splice(chairmanIndex, 1);
   }
   const [cofounderBoardMembers, regularBoardMembers] = partition(
     boardMembers,
-    (boardMember) => boardMember.teamMemberDetails.teamTitle.en.toLowerCase() === 'co-founder'
+    (boardMember) => teamMemberEnglishTitle(boardMember) === 'co-founder'
   );
 
   return (
@@ -2959,6 +2999,9 @@ const TeamMembersPage = memo(() => {
   const [error, setError] = useState(null);
 
   const fetchTeamMembersJSON = async () => {
+    if (isSefariaContentSource()) {
+      return fetchSiteContent(SITE_CONTENT_API.team);
+    }
     const query = `
             query {
                 teamMembers(pagination: { limit: -1 }) {
@@ -2977,63 +3020,23 @@ const TeamMembersPage = memo(() => {
                 }
             }
             `;
-    const response = await fetch(STRAPI_INSTANCE + '/graphql', {
-      method: 'POST',
-      mode: 'cors',
-      cache: 'no-cache',
-      credentials: 'omit',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      redirect: 'follow',
-      referrerPolicy: 'no-referrer',
-      body: JSON.stringify({ query }),
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP Error: ${response.statusText}`);
-    }
-    const data = await response.json();
-    return data;
+    return fetchStrapiGraphQL(query);
   };
 
   const loadTeamMembers = async () => {
-    if (typeof STRAPI_INSTANCE !== 'undefined' && STRAPI_INSTANCE) {
+    if (siteContentIsAvailable()) {
       try {
-        const teamMembersData = await fetchTeamMembersJSON();
-
-        const teamMembersFromStrapi = teamMembersData.data.teamMembers.map((teamMember) => {
-          const heLocalization = teamMember.localizations[0];
-
-          return {
-            id: teamMember.documentId,
-            isTeamBoardMember: teamMember.isTeamBoardMember,
-            teamMemberImage: teamMember.teamMemberImage?.url,
-            teamMemberDetails: {
-              teamName: {
-                en: teamMember.teamName,
-                he: heLocalization.teamName,
-              },
-              teamTitle: {
-                en: teamMember.teamTitle,
-                he: heLocalization.teamTitle,
-              },
-            },
-          };
-        });
-
-        const [ordinaryMembers, boardMembers] = partition(
-          teamMembersFromStrapi,
-          (teamMember) => !teamMember.isTeamBoardMember
-        );
+        const teamMembers = normalizeTeamMembers(await fetchTeamMembersJSON());
+        const [ordinaryMembers, boardMembers] = partition(teamMembers, (teamMember) => !teamMember.isTeamBoardMember);
 
         setOrdinaryTeamMembers(ordinaryMembers);
         setTeamBoardMembers(boardMembers);
       } catch (error) {
         console.error('Fetch error:', error);
-        setError("Error: Sefaria's CMS cannot be reached");
+        setError(CMS_UNREACHABLE);
       }
     } else {
-      setError("Error: Sefaria's CMS cannot be reached");
+      setError(CMS_UNREACHABLE);
     }
   };
 
@@ -3174,6 +3177,9 @@ const JobsPage = memo(() => {
   const [loading, setLoading] = useState(true);
 
   const fetchJobsJSON = async () => {
+    if (isSefariaContentSource()) {
+      return fetchSiteContent(SITE_CONTENT_API.jobs);
+    }
     const currentDateTime = new Date().toISOString();
     const query = `
             query {
@@ -3191,58 +3197,21 @@ const JobsPage = memo(() => {
                 }
             }
         `;
-
-    const response = await fetch(STRAPI_INSTANCE + '/graphql', {
-      method: 'POST',
-      mode: 'cors',
-      cache: 'no-cache',
-      credentials: 'omit',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      redirect: 'follow',
-      referrerPolicy: 'no-referrer',
-      body: JSON.stringify({ query }),
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP Error: ${response.statusText}`);
-    }
-    const data = await response.json();
-    return data;
+    return fetchStrapiGraphQL(query);
   };
 
   const loadJobPostings = async () => {
     setLoading(true);
-    if (typeof STRAPI_INSTANCE !== 'undefined' && STRAPI_INSTANCE) {
+    if (siteContentIsAvailable()) {
       try {
-        const jobsData = await fetchJobsJSON();
-
-        const jobsFromStrapi = jobsData.data?.jobPostings?.map((jobPosting) => {
-          return {
-            id: jobPosting.documentId,
-            jobLink: jobPosting.jobLink,
-            jobDescription: jobPosting.jobDescription,
-            jobDepartmentCategory: jobPosting.jobDepartmentCategory.split('_').join(' '),
-          };
-        });
-
-        // Group the job postings by department
-        const groupedJobs = jobsFromStrapi.reduce((jobPostingsGroupedByDepartment, jobPosting) => {
-          const category = jobPosting.jobDepartmentCategory;
-          if (!jobPostingsGroupedByDepartment[category]) {
-            jobPostingsGroupedByDepartment[category] = [];
-          }
-          jobPostingsGroupedByDepartment[category].push(jobPosting);
-          return jobPostingsGroupedByDepartment;
-        }, {});
-
-        setGroupedJobPostings(groupedJobs);
+        const jobPostings = normalizeJobPostings(await fetchJobsJSON());
+        setGroupedJobPostings(groupJobPostingsByDepartment(jobPostings));
       } catch (error) {
         console.error('Fetch error:', error);
-        setError("Error: Sefaria's CMS cannot be reached");
+        setError(CMS_UNREACHABLE);
       }
     } else {
-      setError("Error: Sefaria's CMS cannot be reached");
+      setError(CMS_UNREACHABLE);
     }
     setLoading(false);
   };
@@ -3414,7 +3383,8 @@ const ProductsPage = memo(() => {
     setLoading(false);
   }, []);
 
-  // GraphQL query to Strapi.
+  // From /api/site-content/products: enabled products only, sorted by rank, the same for everyone.
+  // From Strapi's GraphQL:
   // Regular users see only published products.
   // Moderators see published products plus any products that exist only as drafts (not yet published),
   // so they can preview upcoming content alongside what is currently live.
@@ -3429,6 +3399,9 @@ const ProductsPage = memo(() => {
   // the old behavior. The solution is to fetch both, then keep only the drafts whose documentId
   // does not appear in the published set — i.e., content that is truly unpublished.
   const fetchProductsJSON = async () => {
+    if (isSefariaContentSource()) {
+      return fetchSiteContent(SITE_CONTENT_API.products);
+    }
     const productFields = `
               documentId
               title
@@ -3482,74 +3455,35 @@ const ProductsPage = memo(() => {
                 }
             }`;
 
-    const response = await fetch(STRAPI_INSTANCE + '/graphql', {
-      method: 'POST',
-      mode: 'cors',
-      cache: 'no-cache',
-      credentials: 'omit',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      redirect: 'follow',
-      referrerPolicy: 'no-referrer',
-      body: JSON.stringify({ query }),
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP Error: ${response.statusText}`);
-    }
-    const data = await response.json();
-    return data;
-  };
-
-  const normalizeProduct = (p) => {
-    const heLocalization = p.localizations?.[0];
-    const ctaLabelsLocalized = p.call_to_actions.map((cta) => ({
-      text: {
-        en: cta.text,
-        he: cta.localizations?.[0]?.text,
-      },
-      url: cta.url,
-      icon: { url: cta.icon?.url },
-      id: cta.documentId,
-    }));
-    return {
-      id: p.documentId,
-      titles: { en: p.title, he: heLocalization?.title },
-      rank: p.rank,
-      type: { en: p.type, he: heLocalization?.type },
-      url: p.url,
-      desc: { en: p.description, he: heLocalization?.description },
-      rectanglion: { url: p.rectanglion?.url },
-      ctaLabels: ctaLabelsLocalized,
-    };
+    return fetchStrapiGraphQL(query);
   };
 
   // Loading Products data, and setting the state ordering the products by their `rank`
   const loadProducts = async () => {
-    if (typeof STRAPI_INSTANCE !== 'undefined' && STRAPI_INSTANCE) {
+    if (siteContentIsAvailable()) {
       try {
         const productsData = await fetchProductsJSON();
 
-        const published = (productsData.data?.published ?? []).map(normalizeProduct);
+        const published = normalizeProducts(productsData.data?.published);
 
         // For moderators, append draft-only products (those not yet published)
         // so upcoming products are visible alongside live ones.
         let allProducts = published;
-        if (Sefaria.is_moderator) {
+        if (Sefaria.is_moderator && !isSefariaContentSource()) {
           const publishedIds = new Set(published.map((p) => p.id));
-          const draftOnly = (productsData.data?.drafts ?? [])
-            .filter((p) => !publishedIds.has(p.documentId))
-            .map(normalizeProduct);
+          const draftOnly = normalizeProducts(
+            (productsData.data?.drafts ?? []).filter((p) => p && !publishedIds.has(p.documentId))
+          );
           allProducts = [...published, ...draftOnly];
         }
 
         setProducts(allProducts);
       } catch (error) {
         console.error('Fetch error:', error);
-        setError("Error: Sefaria's CMS cannot be reached");
+        setError(CMS_UNREACHABLE);
       }
     } else {
-      setError("Error: Sefaria's CMS cannot be reached");
+      setError(CMS_UNREACHABLE);
     }
   };
 
