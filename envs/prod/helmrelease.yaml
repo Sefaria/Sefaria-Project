@@ -189,7 +189,7 @@ spec:
       # Set on master together with preprod; it takes effect only when the preprod -> prod promotion lands on prod.
       enabled: true
       # observe: never denies; records what would be rejected in x-sefaria-auth-result. enforce only after the preprod pass.
-      mode: observe
+      mode: enforce
       # Two replicas so a drained or evicted pod never leaves /api/knn-search unprotected under enforce (the
       # SecurityPolicy fails open); above one replica the chart also renders a PodDisruptionBudget (minAvailable 1).
       replicaCount: 2
