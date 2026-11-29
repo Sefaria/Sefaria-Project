@@ -32,14 +32,14 @@ a single `/`; colours are `#rgb` or `#rrggbb`; windows end after they start; `sh
 
 No auth, GET only, the same body for every visitor (`views.py`, builders in `public_api.py`):
 
-| Path under `/api/site-content/` | Body                                                                                                                                                         | `Cache-Control`                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `promotions`                    | `{"data": {"en_banners", "he_banners", "en_modals", "he_modals", "en_sidebarAds", "he_sidebarAds"}}`, one row per item and locale, with Strapi's field names | `public, max-age=60, stale-while-revalidate=60, stale-if-error=600` |
-| `mobile-message/<en\|he>`       | `{title, text: [...], name, buttonLink, buttonText, schemaVersion: 1}` or `null`                                                                             | `public, max-age=300`                                               |
-| `team`                          | `{"data": {"teamMembers": [...]}}`                                                                                                                           | `public, max-age=300`                                               |
-| `jobs`                          | `{"data": {"jobPostings": [...]}}`                                                                                                                           | `public, max-age=300`                                               |
-| `products`                      | `{"data": {"published": [...]}}`                                                                                                                             | `public, max-age=300`                                               |
-| `health`                        | live items per surface, content version, last change time                                                                                                    | `public, max-age=30`                                                |
+| Path under `/api/site-content/` | Body                                                                                                                                                                                             | `Cache-Control`                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `promotions`                    | `{"data": {"en_banners", "he_banners", "en_modals", "he_modals", "en_sidebarAds", "he_sidebarAds"}, "meta": {"droppedRowCount": {...}}}`, one row per item and locale, with Strapi's field names | `public, max-age=60, stale-while-revalidate=60, stale-if-error=600` |
+| `mobile-message/<en\|he>`       | `{title, text: [...], name, buttonLink, buttonText, schemaVersion: 1}` or `null`                                                                                                                 | `public, max-age=300`                                               |
+| `team`                          | `{"data": {"teamMembers": [...]}}`                                                                                                                                                               | `public, max-age=300`                                               |
+| `jobs`                          | `{"data": {"jobPostings": [...]}}`                                                                                                                                                               | `public, max-age=300`                                               |
+| `products`                      | `{"data": {"published": [...]}}`                                                                                                                                                                 | `public, max-age=300`                                               |
+| `health`                        | live items per surface, content version, last change time                                                                                                                                        | `public, max-age=30`                                                |
 
 - **Promotions** returns enabled banners, modals and sidebar ads whose window overlaps the 14 days
   either side of now (now rounded down to the hour), ordered by start, then creation, then id. The
@@ -62,6 +62,9 @@ these responses stay shared-cacheable.
 
 **Failures.** A row that fails validation (`clean_fields()` and `clean()`, no queries) is left
 out, logged as `site_content_row_dropped` and sent to Sentry; the rest of the response is served.
+Promotions count these per content type in `meta.droppedRowCount` (`banners`, `modals`,
+`sidebarAds`, outside `data`), so the browser can skip its dismissal cleanup for a type whose
+payload is incomplete.
 If the endpoint itself fails (database down, unexpected error) the JSON endpoints answer 503 with
 `Cache-Control: no-store` and log `site_content_error`: an empty 200 would make browsers forget
 every dismissal. The mobile endpoint answers `null` with `no-store` instead, which the app ignores.
