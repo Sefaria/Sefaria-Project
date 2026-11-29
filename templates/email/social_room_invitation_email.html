@@ -1,0 +1,20 @@
+{% load i18n %}{% get_current_language_bidi as rtl %}
+<table cellpadding="0px" cellspacing="0" border="0" align="center" dir="{% if rtl %}rtl{% else %}ltr{% endif %}" style="width:100%;font-size:16px">
+	<tr>
+		<td style="padding-bottom:18px">
+		{% if inviter %}{% blocktrans trimmed %}{{ inviter }} invited you to learn together in the room "{{ room_title }}" on Sefaria.{% endblocktrans %}{% else %}{% blocktrans trimmed %}You're invited to learn together in the room "{{ room_title }}" on Sefaria.{% endblocktrans %}{% endif %}
+		</td>
+	</tr>
+	<tr>
+		<td style="padding-bottom:24px">
+			<a href="{{ link }}" style="display:inline-block;padding:10px 20px;background:#18345d;color:#ffffff;text-decoration:none;border-radius:6px">{% trans "Join the room" %}</a>
+		</td>
+	</tr>
+	<tr style="font-size:13px">
+		<td style="padding:20px 0;border-top:1px solid #bbb;color:#666">
+		{% blocktrans trimmed %}You got this email because someone invited this address. No account was made for you.{% endblocktrans %}
+		<br>
+		{% blocktrans trimmed with hello_email="mailto:hello@sefaria.org" %}Sefaria is a free living library of Jewish texts. Questions? <a href="{{ hello_email }}">Write to us</a>.{% endblocktrans %}
+		</td>
+	</tr>
+</table>

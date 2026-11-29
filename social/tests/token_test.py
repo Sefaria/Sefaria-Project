@@ -11,7 +11,8 @@ from jwt.algorithms import RSAAlgorithm
 
 sys._called_from_test = True
 
-from sso import social_token, views
+from social import token as social_token
+from social import views
 
 TOKEN_URL = "/api/social/token"
 JWKS_URL = "/.well-known/sefaria-social-jwks.json"
@@ -43,7 +44,7 @@ def _public_key_from_jwks(jwks, kid):
 
 
 @override_settings(SOCIAL_TOKEN_PRIVATE_KEYS=TWO_KEYS, SOCIAL_TOKEN_ISSUER=ISSUER, CACHES=LOCMEM_CACHE)
-@patch("sso.views.public_user_data", return_value=FAKE_PROFILE)
+@patch("social.views.public_user_data", return_value=FAKE_PROFILE)
 class SocialTokenViewTest(TestCase):
     def setUp(self):
         from django.core.cache import cache

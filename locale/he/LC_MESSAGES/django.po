@@ -1163,6 +1163,38 @@ msgstr ""
 "צפו כיצד רשי יוצר חיבורים בין מקומות שונים בתורה כשהוא מפרש פסוק אחד ומצטט "
 "שם פסוק אחר"
 
+#: templates/email/social_room_invitation_email.html
+msgid "%(inviter)s invited you to learn in %(room_title)s on Sefaria"
+msgstr "%(inviter)s הזמין/ה אותך ללמוד ב־%(room_title)s בספריא"
+
+#: templates/email/social_room_invitation_email.html
+msgid "You're invited to learn in %(room_title)s on Sefaria"
+msgstr "הוזמנת ללמוד ב־%(room_title)s בספריא"
+
+#: templates/email/social_room_invitation_email.html
+msgid "%(inviter)s invited you to learn together in the room \"%(room_title)s\" on Sefaria."
+msgstr "%(inviter)s הזמין/ה אותך ללמוד יחד בחדר \"%(room_title)s\" בספריא."
+
+#: templates/email/social_room_invitation_email.html
+msgid "You're invited to learn together in the room \"%(room_title)s\" on Sefaria."
+msgstr "הוזמנת ללמוד יחד בחדר \"%(room_title)s\" בספריא."
+
+#: templates/email/social_room_invitation_email.html
+msgid "Join the room"
+msgstr "הצטרפות לחדר"
+
+#: templates/email/social_room_invitation_email.html
+msgid "You got this email because someone invited this address. No account was made for you."
+msgstr "קיבלת את ההודעה כי מישהו הזמין את הכתובת הזאת. לא נוצר בשבילך חשבון."
+
+#: templates/email/social_room_invitation_email.html
+msgid "Sefaria is a free living library of Jewish texts. Questions? Write to hello@sefaria.org."
+msgstr "ספריא היא ספרייה חיה וחופשית של טקסטים יהודיים. שאלות? כתבו אל hello@sefaria.org."
+
+#: templates/email/social_room_invitation_email.html
+msgid "Sefaria is a free living library of Jewish texts. Questions? <a href=\"%(hello_email)s\">Write to us</a>."
+msgstr "ספריא היא ספרייה חיה וחופשית של טקסטים יהודיים. שאלות? <a href=\"%(hello_email)s\">כתבו אלינו</a>."
+
 #~ msgid "English"
 #~ msgstr "אנגלית"
 
