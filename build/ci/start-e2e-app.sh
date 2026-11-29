@@ -27,6 +27,7 @@
 #   - no Elasticsearch: search results are empty (autocomplete works; it is built in memory)
 #   - no Strapi: banners and modals from the CMS don't appear
 #   - SQLite for Django's own tables (users, sessions, topic pools) instead of Postgres
+# The Django settings are build/ci/local_settings_e2e.py.
 #   - the public dump has no sheets and no user profiles
 # e2e-tests/Sanity/README.md §6a lists what that means for which tests may run here (@pr).
 #
@@ -53,51 +54,10 @@ if ! mkdir -p "$WORK" 2>/dev/null; then
 fi
 
 phase "Write sefaria/local_settings.py"
-cp sefaria/local_settings_example.py sefaria/local_settings.py
-cat >> sefaria/local_settings.py <<PY
-
-# ---- e2e runner overrides (build/ci/start-e2e-app.sh) ----
-DEBUG = False
-SECRET_KEY = "$(head -c 32 /dev/urandom | base64)"
-DATABASES["default"]["NAME"] = "$WORK/db.sqlite"
-DOMAIN_MODULES = {
-    "en": {"library": "https://www.sefaria.test", "voices": "https://voices.sefaria.test"},
-    "he": {"library": "https://www.sefaria.test", "voices": "https://voices.sefaria.test"},
-}
-ALLOWED_HOSTS = [".sefaria.test", "localhost", "127.0.0.1"]
-CSRF_TRUSTED_ORIGINS = ["https://*.sefaria.test"]
-SESSION_COOKIE_DOMAIN = ".sefaria.test"
-FRONT_END_URL = "https://www.sefaria.test"
-STATIC_ROOT = "$WORK/static-collected"
-# Server-side rendering by the node server, as in production. Fail instead of silently falling
-# back to browser rendering, so a broken SSR shows up as failing pages, not as flaky tests.
-USE_NODE = True
-NODE_HOST = "http://127.0.0.1:3000"
-FAIL_IF_NODE_SSR_UNAVAILABLE = True
-# Pinned so a runner's geo-IP never flips the site to the Hebrew domain mid-test.
-PINNED_IPCOUNTRY = "US"
-# Redis caches, as in production. The example settings use a dummy cache, which makes every page
-# rebuild the whole table of contents from Mongo (about 16 s a request).
-CACHES = {
-    "shared": {
-        "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": "redis://127.0.0.1:6379/1",
-        "OPTIONS": {
-            "CLIENT_CLASS": "django_redis.client.DefaultClient",
-            "SERIALIZER": "sefaria.system.serializers.JSONSerializer",
-        },
-        "TIMEOUT": None,
-    },
-    "default": {
-        "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": "redis://127.0.0.1:6379/0",
-        "OPTIONS": {"CLIENT_CLASS": "django_redis.client.DefaultClient"},
-        "TIMEOUT": 60 * 60 * 24 * 30,
-    },
-}
-# Google's reCAPTCHA test keys (from the example settings) fail a system check when DEBUG is off.
-SILENCED_SYSTEM_CHECKS = ["django_recaptcha.recaptcha_test_key_error"]
-PY
+# The settings live in build/ci/local_settings_e2e.py; it reads these two from the environment.
+export E2E_WORK="$WORK"
+export E2E_SECRET_KEY="${E2E_SECRET_KEY:-$(head -c 32 /dev/urandom | base64)}"
+cp build/ci/local_settings_e2e.py sefaria/local_settings.py
 done_phase "settings"
 
 phase "Build production webpack bundles"
@@ -239,10 +199,12 @@ done
 done_phase "node"
 
 phase "Wait for pages"
-# Startup builds the library cache before gunicorn listens, so wait for real pages, not the port.
+# Wait for real pages, not just the port, for at most 5 minutes in all.
+deadline=$(( $(date +%s) + 300 ))
+code=""
 for url in https://www.sefaria.test/texts https://voices.sefaria.test/; do
-  for i in $(seq 1 150); do
-    code=$(curl -s -o /dev/null -w '%{http_code}' --cacert "$WORK/tls.crt" --max-time 120 "$url" || true)
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' --cacert "$WORK/tls.crt" --max-time 30 "$url" || true)
     [ "$code" = 200 ] && break
     if ! kill -0 "$(cat "$WORK/gunicorn.pid")" 2>/dev/null; then
       echo "::error::gunicorn exited"; tail -80 "$WORK/gunicorn.log"; exit 1
