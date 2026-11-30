@@ -1178,7 +1178,7 @@ class ReaderPanel extends Component {
     } else if (this.state.menuOpen === 'editCollection') {
       menu = <EditCollectionPage initialData={this.state.collectionData} />;
     } else if (this.state.menuOpen === 'developerEmailConfirmed') {
-      menu = <EmailConfirmedPage />;
+      menu = <EmailConfirmedPage link={this.state.developerEmailLink} />;
     } else if (this.state.menuOpen === 'developerEmailLink') {
       menu = <EmailLinkPage link={this.state.developerEmailLink} />;
     } else if (this.state.menuOpen === 'user_stats') {

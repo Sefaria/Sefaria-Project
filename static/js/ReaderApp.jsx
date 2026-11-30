@@ -11,6 +11,7 @@ import $ from './sefaria/sefariaJquery';
 import EditCollectionPage from './EditCollectionPage';
 import SearchState from './sefaria/searchState';
 import SearchAnalytics from './sefaria/searchAnalytics';
+import DeveloperAnalytics from './developerSettingsAnalytics';
 import {
   ReaderPanelContext,
   AdContext,
@@ -387,6 +388,12 @@ class ReaderApp extends Component {
       // must not set the hint (it would mislabel some later flow).
       if (state.panels[0]?.menuOpen === 'search' && this.state.panels[0]?.menuOpen !== 'search') {
         SearchAnalytics.setNextFlowSource('back_click');
+      }
+      // Likewise for Developer Settings: going back into its tab (from another page, or from another settings tab)
+      // starts a new flow there. Popping between its own steps keeps the tab, so it sets nothing.
+      const onDeveloperTab = (p) => p?.menuOpen === 'settings' && p?.settingsTab === 'developer';
+      if (onDeveloperTab(state.panels[0]) && !onDeveloperTab(this.state.panels[0])) {
+        DeveloperAnalytics.setNextSource('back_click');
       }
 
       // need to clone state and panels; if we don't clone them, when we run setState, it will make it so that
