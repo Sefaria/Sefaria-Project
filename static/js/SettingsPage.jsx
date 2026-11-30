@@ -19,6 +19,7 @@ import {
   readState,
   requestNewLink,
   revealKey,
+  sessionGone,
   saveProfile,
   sendConfirmation,
   setKeyRestriction,
@@ -599,7 +600,6 @@ const emptyProfile = () => ({
   additionalEmail: '',
   termsAccepted: false,
   developerNews: false,
-  notADeveloper: false,
 });
 
 /* The server's messages never reach people word for word (Penina, 2026-11-14; design-notes/error-copy.md). Only the
@@ -616,6 +616,8 @@ const E_SERVER_COPY = [
   /* Same copy as the website field's own check. */
   [/^The website is not a valid web address/, eBi('developer.common.invalid_website.error')],
   [/^Your account has no email address/, eBi('developer.errors.no_account_email.error')],
+  [/^A key can't be restricted to .+ because other people's sites share it/, eBi('developer.errors.shared_host.error')],
+  [/^A key can't be restricted to .+ because it isn't a public domain/, eBi('developer.errors.not_a_domain.error')],
 ];
 const eMessage = (err, fallback = SAVE_FAILED) => {
   const raw = err && err.message;
@@ -679,8 +681,10 @@ const keyFailure = (err) => {
 
 const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 
-const cleanProfile = (fields) => ({
+/* The profile as saved: the form's "What best describes you?" (role) is stored as technicalLevel. */
+const cleanProfile = ({ role, ...fields }) => ({
   ...fields,
+  technicalLevel: role,
   developerName: accountName() || fields.developerName.trim(),
   description: fields.description.trim(),
   additionalEmail: fields.additionalEmail.trim(),
@@ -693,9 +697,9 @@ const cleanProfile = (fields) => ({
 /* "Tell us about yourself": 250 characters (the server allows up to 300). */
 const E_ABOUT_MAX = 250;
 const E_ROLES = [
-  { value: 'developer', key: 'developer.about_you.role.option_01' },
-  { value: 'ai', key: 'developer.about_you.role.option_02' },
-  { value: 'none', key: 'developer.about_you.role.option_03' },
+  { value: 'very', key: 'developer.about_you.role.option_01' },
+  { value: 'somewhat', key: 'developer.about_you.role.option_02' },
+  { value: 'not', key: 'developer.about_you.role.option_03' },
 ];
 
 const ECopyIcon = ({ size = 18 }) => (
@@ -1167,7 +1171,7 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
   const [fields, setFields] = useState({
     ...emptyProfile(),
     ...(initial || {}),
-    role: initial ? (initial.notADeveloper ? 'ai' : 'developer') : '',
+    role: (initial && initial.technicalLevel) || '',
   });
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState(null);
@@ -1199,7 +1203,6 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
         cleanProfile({
           ...fields,
           termsAccepted: true,
-          notADeveloper: fields.role === 'ai' || fields.role === 'none',
         })
       )
     ).catch((err) => {
@@ -2523,7 +2526,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
   const [person, setPerson] = useState({
     ...emptyProfile(),
     ...(profile || {}),
-    role: profile ? (profile.notADeveloper ? 'ai' : 'developer') : '',
+    role: (profile && profile.technicalLevel) || '',
   });
   /* Starts from what the project was last submitted with; Show my name starts unchecked (2026-11-08). */
   const [answers, setAnswers] = useState(() => ePbAnswers(project));
@@ -2624,14 +2627,14 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     setBanner(null);
     Promise.resolve(
       onSubmit(
-        cleanProfile({ ...person, termsAccepted: true, notADeveloper: person.role === 'ai' || person.role === 'none' }),
+        cleanProfile({ ...person, termsAccepted: true }),
         form.projectBody({
           aiAssisted: builtWithAi ? builtWithAi === 'yes' : !!p.aiAssisted,
           visibility: 'public',
           poweredBy: {
             showName,
             currentRole: currentRole.trim(),
-            isDeveloper: person.role === 'developer',
+            technicalLevel: person.role,
             categories: cats,
             sourceCode: parseWebsite(sourceUrl).url,
             tools,
@@ -3112,7 +3115,7 @@ const EHome = ({
   const valueOf = (id, keep) =>
     keyValues[id]
       ? Promise.resolve(keyValues[id])
-      : revealKey(id).then((v) => {
+      : run(revealKey(id), { quiet: true, keepState: true }).then((v) => {
           if (keep) {
             setKeyValues((m) => ({ ...m, [id]: v }));
           }
@@ -5140,7 +5143,11 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
           setDeveloperState(server);
         }
       },
-      () => {}
+      (err) => {
+        if (sessionGone(err)) {
+          endSession();
+        }
+      }
     );
   }, [tab]);
   /* Restored with nothing remembered, the page can't know the current settings, so it reloads them. */
@@ -5194,19 +5201,23 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
     };
   }, []);
 
-  /* Every API call answers with the whole developer state, which replaces the page's copy. A
-     failure leaves a notice, unless the caller shows the error itself ({quiet: true}); either
-     way the promise rejects, so callers can tell. With {refresh: true} a failure also reloads
-     the state, for answers to something the server may no longer offer. */
-  const run = (request, { quiet, refresh } = {}) =>
+  /* Every API call answers with the whole developer state, which replaces the page's copy, except a key's value
+     ({keepState: true}). A failure leaves a notice, unless the caller shows the error itself ({quiet: true}); either
+     way the promise rejects, so callers can tell. A failure because the session is gone sends the visitor to log in.
+     With {refresh: true} a failure also reloads the state, for answers to something the server may no longer offer. */
+  const run = (request, { quiet, refresh, keepState } = {}) =>
     request.then(
       (data) => {
-        if (pageMounted.current) {
+        if (pageMounted.current && !keepState) {
           setDeveloperState(data);
         }
         return data;
       },
       (err) => {
+        if (sessionGone(err)) {
+          endSession();
+          throw err;
+        }
         if (!quiet && pageMounted.current) {
           setNotice(eMessage(err));
         }
