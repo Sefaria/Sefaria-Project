@@ -345,6 +345,9 @@ def test_multiple_ambiguities():
         ],  # used to also match Exodus 2:1 b/c would allow mixing integer parts
         # Roman numerals
         [crrd(["@Job", "#III", "#5"], lang="en"), ("Job 3:5",)],
+        # titles match case-insensitively (inputs Ref() instantiation can't parse, so the title trie must match them)
+        [crrd(["@jerusalem", "@talmud", "@yoma", "#5a"], lang="en"), ("Jerusalem Talmud Yoma 1:1:20-25",)],
+        [crrd(["@BABYLONIAN", "@TALMUD", "@SUKKAH", "#49b"], lang="en"), ("Sukkah 49b",)],
         [crrd(["@Job", "#ix", "#5"], lang="en"), ("Job 9:5",)],
         [crrd(["@Job", "#IV .", "#5"], lang="en"), ("Job 4:5",)],
         [crrd(["@Job", "#xli.", "#5"], lang="en"), ("Job 41:5",)],
