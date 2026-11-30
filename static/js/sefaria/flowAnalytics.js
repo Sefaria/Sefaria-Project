@@ -14,11 +14,13 @@
  * into the values of step, action and element_value, or into item_type + item_id. Never send free text:
  * key values, emails, names, descriptions or URLs.
  *
- * Any event can also carry `attributes`: a small JSON object of facts about the user or the thing acted on, e.g.
- * {"signup":"sso","setup":"new"}. Each flow declares the keys it may send and the values each may take
+ * Any event can also carry `attributes`: a small JSON object of facts about the visit or the thing acted on that the
+ * shared fields can't hold, e.g. {"setup_status":"not_started"}. Never form answers: those stay in the database and
+ * are joined by user or project id. Each flow declares the keys it may send and the values each may take
  * (defineAttributes); anything else is dropped, so typed text can't slip in. GA4 cuts text over 100 characters,
  * so an object longer than that is dropped whole rather than sent as broken JSON. GA4's reports can't look inside
- * it; BigQuery reads it with JSON_VALUE(attributes, '$.signup').
+ * it; BigQuery reads it with JSON_VALUE(attributes, '$.setup_status'). Facts about the person go in GA4 user
+ * properties instead (setUserProperties).
  *
  * flow_ended is sent for every exit the page can see: the feature's own (another tab, a link elsewhere in the app),
  * and the page going away (closed, reloaded, a new address), sent from `pagehide` below for every running flow.
@@ -42,10 +44,9 @@ const SECRET_PATTERN = /sfr_[A-Za-z0-9]{6,}/;
 
 /* GA4's limit on an event parameter's text. */
 const MAX_ATTRIBUTES_LENGTH = 100;
-// flow name -> { key: [allowed values] | 'id' | { anyOf: [allowed values] } }
+// flow name -> { key: [allowed values] | 'id' }
 const attributeSpecs = {};
-/* An 'id' attribute is a database id: a whole number, or a UUID's characters. An { anyOf } attribute is several
-   answers to one question, sent as one comma-separated text (e.g. "learning,ai"), each from the list. */
+/* An 'id' attribute is a database id: a whole number, or a UUID's characters. */
 const isId = (v) => (Number.isInteger(v) && v >= 0) || (typeof v === 'string' && /^[0-9a-f-]{1,36}$/i.test(v));
 
 /* The JSON text for an event's attributes, keeping only what the flow declared; undefined when nothing is left. */
@@ -60,13 +61,7 @@ const encodeAttributes = (flow, attributes) => {
     if (value === undefined || value === null || !allowed) {
       continue;
     }
-    const ok =
-      allowed === 'id'
-        ? isId(value)
-        : allowed.anyOf
-          ? typeof value === 'string' && value !== '' && value.split(',').every((v) => allowed.anyOf.includes(v))
-          : allowed.includes(value);
-    if (ok) {
+    if (allowed === 'id' ? isId(value) : allowed.includes(value)) {
       kept[key] = value;
     }
   }
@@ -105,9 +100,30 @@ const sendUnsafe = (name, fields) => {
   gtag('event', name, { transport_type: 'beacon', ...params });
 };
 
+/* GA4 user properties: facts about the person rather than the visit, kept on every later event of theirs. Same rules
+   as events: fixed values only, nothing that looks like a key, and never throws. */
+const setUserPropertiesUnsafe = (properties) => {
+  const kept = {};
+  for (const [key, value] of Object.entries(properties)) {
+    if (value !== undefined && value !== null && !(typeof value === 'string' && SECRET_PATTERN.test(value))) {
+      kept[key] = value;
+    }
+  }
+  if (Object.keys(kept).length && typeof gtag === 'function') {
+    gtag('set', 'user_properties', kept);
+  }
+};
+
 const FlowAnalytics = {
-  /* The attributes this flow may send: { key: [allowed values] | 'id' | { anyOf: [...] } }. Call once, where the flow's
-     code loads. */
+  setUserProperties(properties) {
+    try {
+      setUserPropertiesUnsafe(properties);
+    } catch (e) {
+      /* dropped */
+    }
+  },
+
+  /* The attributes this flow may send: { key: [allowed values] | 'id' }. Call once, where the flow's code loads. */
   defineAttributes(flow, spec) {
     attributeSpecs[flow] = spec;
   },

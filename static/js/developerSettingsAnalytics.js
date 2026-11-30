@@ -96,37 +96,20 @@ const safely = (read) => {
   }
 };
 
-/* The attributes this flow sends (flowAnalytics.js), as JSON on the event. Keys read on their own, as a BigQuery
-   column, without knowing the flow; values use the wording the person saw, never the form's internal codes; ids end
-   in _id.
-     setup_status     on flow_started: how far the account had got when the visit began (setupStatus)
-     sign_in_method   on flow_started: email | google | apple | google_and_apple, the logins the account has connected
-     account_id       on the confirmation-link pages, which need no login: the account the link belongs to, so the
-                      visit joins to that user even when the link is opened signed out (the id GA gets as user_id)
-     technical_level  on About you's step_completed: the answer to "What best describes you?" (the server keeps only
-                      developer or not)
-     project_purpose  on a project's save: the answer to "What are you building?"
-     newsletter_opt_in   on About you's and the publish form's step_completed: the developer news tick box
-     limited_to_website  on key_created: whether "Limit this key to your website" was on
-   The publish form's answers, split over its three events because GA4 cuts each attribute text at 100 characters:
-     on project_submitted:          project_purpose, monthly_users, built_with_ai
-     on the form's step_completed:  categories (several, comma-separated), newsletter_opt_in
-     on publish_submitted's step_started: show_name, has_source_code, added_logo, added_donate_link
-   Typed answers (website, source code link, role, other tech, inspiration, anything else, a typed user count) and the
-   tools list stay in the database, under the project's id (item_id).
-   technical_level and project_purpose take values SettingsPage.jsx gives from its own options (allowChoices). */
+/* The attributes this flow sends (flowAnalytics.js), as JSON on the event. Never form answers: those stay in the
+   database and are joined by user or project id (Daniel, 2026-11-19: privacy, and no duplicate data). Keys read on
+   their own, as a BigQuery column, without knowing the flow; ids end in _id.
+     setup_status        on flow_started: how far the account had got when the visit began (setupStatus)
+     account_id          on the confirmation-link pages, which need no login: the account the link belongs to, so
+                         the visit joins to that user even when the link is opened signed out (the id GA gets as
+                         user_id)
+     limited_to_website  on key_created: whether the key is limited to the project's website (a key setting, not a
+                         form answer)
+   sign_in_method is a fact about the person, so it is a GA4 user property (setSignInMethod), not an event field. */
 const FIXED_ATTRIBUTES = {
   setup_status: ['not_started', 'in_progress', 'complete'],
-  sign_in_method: ['email', 'google', 'apple', 'google_and_apple'],
   account_id: 'id',
-  newsletter_opt_in: [true, false],
   limited_to_website: [true, false],
-  monthly_users: ['proof_of_concept', 'about_10', 'about_100', 'about_1000', 'other'],
-  built_with_ai: [true, false],
-  show_name: [true, false],
-  has_source_code: [true, false],
-  added_logo: [true, false],
-  added_donate_link: [true, false],
 };
 FlowAnalytics.defineAttributes(FLOW, FIXED_ATTRIBUTES);
 
@@ -151,14 +134,8 @@ export const signInMethod = (socialProviders = []) => {
 };
 
 const DeveloperAnalytics = {
-  /* The values technical_level and project_purpose may take, so only those can be sent. */
-  allowChoices: ({ technicalLevel, projectPurpose, categories }) =>
-    FlowAnalytics.defineAttributes(FLOW, {
-      ...FIXED_ATTRIBUTES,
-      technical_level: technicalLevel,
-      project_purpose: projectPurpose,
-      categories: { anyOf: categories },
-    }),
+  /* The GA4 user property sign_in_method: email | google | apple | google_and_apple (signInMethod). */
+  setSignInMethod: (method) => FlowAnalytics.setUserProperties({ sign_in_method: method }),
   setNextSource: (source) => FlowAnalytics.setNextSource(FLOW, source),
   startFlow: (source, attributes) => FlowAnalytics.startFlow(FLOW, source || arrivalSource(), attributes),
   /* exit: 'account_tab' (the Account tab) | 'developer_tab' (the Developer tab again, which starts over) |

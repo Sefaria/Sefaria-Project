@@ -1363,13 +1363,6 @@ const E_PURPOSES = [
   { value: 'commercial', key: 'developer.project_form.purpose.option_05' },
   { value: 'other', key: 'developer.project_form.purpose.option_06' },
 ];
-/* Analytics may send these answers (never typed text): technical_level on About you, project_purpose on a project's
-   save. technical_level names the option the person saw ("Somewhat technical"), not its form value ('ai'). */
-const E_TECHNICAL_LEVEL = { developer: 'very_technical', ai: 'somewhat_technical', none: 'not_technical' };
-const aboutYouAttributes = (profile) => ({
-  technical_level: E_TECHNICAL_LEVEL[profile.role],
-  newsletter_opt_in: !!profile.developerNews,
-});
 /* Project fields shared by the setup step and the single screens. No public/private choice:
    featuring on Powered by Sefaria is a separate, optional step. */
 const EProjectFields = ({ fields, set, errors, check, showcase }) => (
@@ -2386,36 +2379,6 @@ const E_PB_USERS = [
   { v: '1000', key: 'developer.publish_form.monthly_users.option_04' },
   { v: 'other', key: 'developer.publish_form.monthly_users.option_05' },
 ];
-/* The answers analytics may send (developerSettingsAnalytics.js), given once every option list above exists. */
-DeveloperAnalytics.allowChoices({
-  technicalLevel: Object.values(E_TECHNICAL_LEVEL),
-  projectPurpose: E_PURPOSES.map((o) => o.value),
-  categories: E_PB_CATEGORIES.map((c) => c.id),
-});
-/* The publish form's answers for analytics, in the three groups that each fit GA4's 100 characters. Only fixed
-   choices and yes/no: a typed number of users is "other", and links only say whether there is one. */
-const E_MONTHLY_USERS = { poc: 'proof_of_concept', 10: 'about_10', 100: 'about_100', 1000: 'about_1000' };
-const ePublishAttributes = (fields) => {
-  const pb = fields.poweredBy || {};
-  return {
-    project: {
-      project_purpose: fields.purpose,
-      monthly_users: pb.monthlyUsers ? E_MONTHLY_USERS[pb.monthlyUsers] || 'other' : undefined,
-      built_with_ai: !!fields.aiAssisted,
-    },
-    form: {
-      categories: E_PB_CATEGORIES.map((c) => c.id)
-        .filter((id) => (pb.categories || []).includes(id))
-        .join(','),
-    },
-    submitted: {
-      show_name: !!pb.showName,
-      has_source_code: !!pb.sourceCode,
-      added_logo: !!pb.addedLogo,
-      added_donate_link: !!pb.addedDonateLink,
-    },
-  };
-};
 /* Monthly users is stored as the option's value, or for Other as the number typed (or "other" if none was). */
 const ePbUsersFromStored = (stored) => {
   if (!stored) {
@@ -4154,8 +4117,6 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     };
   };
   const track = DeveloperAnalytics.track;
-  // { step, attributes } for the next step_started, when a save knows something about the screen it opens.
-  const stepAttributes = useRef(null);
   const open = (next) => {
     setView(next);
     eScrollTop();
@@ -4181,7 +4142,6 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
           track(createProject(projectBody), 'project_created', {
             itemType: 'project',
             itemId: (d) => d.projectId,
-            attributes: { project_purpose: projectBody.purpose },
           }),
           { quiet: true }
         ).then((data) => {
@@ -4497,7 +4457,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
           eScrollTop();
         })}
         onSave={(profile) => {
-          const done = advance(aboutYouAttributes(profile));
+          const done = advance();
           return (developerOn ? Promise.resolve() : run(track(enableDeveloper(), 'developer_enabled'), { quiet: true }))
             .then(() => profileSaved(profile))
             .then(done)
@@ -4514,7 +4474,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         onCancel={cancel(() => home())}
         onSave={(profile) =>
           run(track(saveProfile(profile), 'profile_saved', { itemType: 'profile' }), { quiet: true })
-            .then(advance(aboutYouAttributes(profile)))
+            .then(advance())
             .then(() => home())
         }
       />
@@ -4562,7 +4522,6 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
             track(updateProject(project.id, fields), 'project_updated', {
               itemType: 'project',
               itemId: project.id,
-              attributes: { project_purpose: fields.purpose },
             }),
             {
               quiet: true,
@@ -4599,7 +4558,6 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
             track(createProject(projectBody), 'project_created', {
               itemType: 'project',
               itemId: (d) => d.projectId,
-              attributes: { project_purpose: projectBody.purpose },
             }),
             { quiet: true }
           )
@@ -4666,7 +4624,6 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
             track(createProject(projectBody), 'project_created', {
               itemType: 'project',
               itemId: (d) => d.projectId,
-              attributes: { project_purpose: projectBody.purpose },
             }),
             { quiet: true }
           )
@@ -4732,8 +4689,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         /* One action per server call: a project new to this form is created and submitted in the same call, so it
            reports project_submitted, like an existing one. */
         onSubmit={(profile, fields, isNew) => {
-          const answers = ePublishAttributes(fields);
-          const done = advance({ ...answers.form, newsletter_opt_in: !!profile.developerNews });
+          const done = advance();
           return run(track(saveProfile(profile), 'profile_saved', { itemType: 'profile' }), { quiet: true })
             .then(() =>
               isNew
@@ -4741,7 +4697,6 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
                     track(createProject(fields), 'project_submitted', {
                       itemType: 'project',
                       itemId: (d) => d.projectId,
-                      attributes: answers.project,
                     }),
                     { quiet: true }
                   ).then((data) => {
@@ -4752,14 +4707,12 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
                     track(updateProject(project.id, fields), 'project_submitted', {
                       itemType: 'project',
                       itemId: project.id,
-                      attributes: answers.project,
                     }),
                     { quiet: true }
                   ).then(() => project.id)
             )
             .then(done)
             .then((id) => {
-              stepAttributes.current = { step: 'publish_submitted', attributes: answers.submitted };
               setView({ screen: 'submitted', projectId: id });
             });
         }}
@@ -4781,7 +4734,6 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
             track(updateProject(project.id, fields), 'project_updated', {
               itemType: 'project',
               itemId: project.id,
-              attributes: { project_purpose: fields.purpose },
             }),
             {
               quiet: true,
@@ -4828,10 +4780,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     }
     const timer = setTimeout(() => {
       stepSent.current = { flowId, step: stepName };
-      // Attributes a save left for the screen it opens (the publish form's last answers on publish_submitted).
-      const pending = stepAttributes.current;
-      stepAttributes.current = null;
-      DeveloperAnalytics.stepStarted(stepName, pending && pending.step === stepName ? pending.attributes : undefined);
+      DeveloperAnalytics.stepStarted(stepName);
     }, 0);
     return () => clearTimeout(timer);
   });
@@ -5519,12 +5468,8 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
       setFlowId(null);
       return;
     }
-    setFlowId(
-      DeveloperAnalytics.startFlow(undefined, {
-        setup_status: setupStatus(developerState),
-        sign_in_method: signInMethod(socialProviders),
-      })
-    );
+    DeveloperAnalytics.setSignInMethod(signInMethod(socialProviders));
+    setFlowId(DeveloperAnalytics.startFlow(undefined, { setup_status: setupStatus(developerState) }));
   }, [developerShown, developerHome]);
   useEffect(() => () => DeveloperAnalytics.endFlow('navigated'), []);
 

@@ -46,7 +46,16 @@ const press = async (element) => {
 };
 
 /* Every gtag event sent so far, as { name, ...params }, without the transport setting. */
-const events = () => global.gtag.mock.calls.map(([, name, { transport_type, ...params }]) => ({ name, ...params }));
+const events = () =>
+  global.gtag.mock.calls
+    .filter(([command]) => command === 'event')
+    .map(([, name, { transport_type, ...params }]) => ({ name, ...params }));
+/* The GA4 user properties set so far, merged. */
+const userProperties = () =>
+  Object.assign(
+    {},
+    ...global.gtag.mock.calls.filter(([c, what]) => c === 'set' && what === 'user_properties').map((c) => c[2])
+  );
 const named = (name) => events().filter((e) => e.name === name);
 const steps = () => named('step_started').map((e) => e.step);
 const actions = () => named('action_completed').map((e) => e.action + ':' + e.status);
@@ -104,7 +113,7 @@ describe('setup, signed in with Google or Apple', () => {
       flow: 'developer_settings',
       flow_id: flowId,
       source: 'deep_link',
-      attributes: '{"setup_status":"not_started","sign_in_method":"email"}',
+      attributes: '{"setup_status":"not_started"}',
     });
     expect(all.every((e) => e.flow === 'developer_settings' && e.flow_id === flowId)).toBe(true);
     expect(all.map((e) => e.name + ':' + (e.step || ''))).toEqual([
@@ -150,14 +159,16 @@ describe('setup, signed in with Google or Apple', () => {
     ]);
   });
 
-  it('sends the technical level, as the option the person saw, and the project purpose', async () => {
+  it('sends no form answers: they stay in the database, joined by user or project id', async () => {
     await toProjectStep();
     await fillProject();
     await press(button('Continue'));
-    const aboutYou = named('step_completed').find((e) => e.step === 'about_you');
-    expect(JSON.parse(aboutYou.attributes)).toEqual({ technical_level: 'very_technical', newsletter_opt_in: false });
-    const created = named('action_completed').find((e) => e.action === 'project_created');
-    expect(JSON.parse(created.attributes)).toEqual({ project_purpose: 'personal' });
+    expect(named('step_completed').find((e) => e.step === 'about_you').attributes).toBeUndefined();
+    expect(named('action_completed').find((e) => e.action === 'project_created').attributes).toBeUndefined();
+    const sent = JSON.stringify(global.gtag.mock.calls);
+    for (const answer of ['technical', 'personal', 'newsletter', 'purpose']) {
+      expect(sent).not.toContain(answer);
+    }
   });
 
   it('never sends what people typed, or the key', async () => {
@@ -391,41 +402,23 @@ describe('the home page', () => {
     expect(named('action_completed')).toEqual([]);
   });
 
-  it("sends the publish form's fixed answers over its three events, and nothing typed", async () => {
+  it("sends none of the publish form's answers", async () => {
     await open({ ...READY, projects: [project(1, { websiteUrl: 'https://daftracker.org', keys: [key(1)] })] });
     await press(within(projectSection('Project 1')).getByRole('button', { name: 'Publish project' }));
     await click(field("Show my name with the project if it's featured"));
     await click(field('Learning & Study Tools'));
-    await click(field('Visualization & Data Analysis'));
     type(field('Link to source code'), 'github.com/example/daf');
     type(field(/What inspired you/), 'My chavruta');
     await click(screen.getByRole('radio', { name: 'Yes' }));
     await click(screen.getByRole('radio', { name: 'About 100' }));
-    await click(field("I've added the Powered by Sefaria logo"));
     await press(button('Submit for review'));
     await tick();
-
-    const submitted = named('action_completed').find((e) => e.action === 'project_submitted');
-    expect(JSON.parse(submitted.attributes)).toEqual({
-      project_purpose: 'personal',
-      monthly_users: 'about_100',
-      built_with_ai: true,
-    });
-    const form = named('step_completed').find((e) => e.step === 'publish_form');
-    expect(JSON.parse(form.attributes)).toEqual({ categories: 'learning,visualization', newsletter_opt_in: false });
-    const done = named('step_started').find((e) => e.step === 'publish_submitted');
-    expect(JSON.parse(done.attributes)).toEqual({
-      show_name: true,
-      has_source_code: true,
-      added_logo: true,
-      added_donate_link: false,
-    });
+    expect(named('action_completed').find((e) => e.action === 'project_submitted').attributes).toBeUndefined();
+    expect(named('step_completed').find((e) => e.step === 'publish_form').attributes).toBeUndefined();
+    expect(named('step_started').find((e) => e.step === 'publish_submitted').attributes).toBeUndefined();
     const sent = JSON.stringify(global.gtag.mock.calls);
-    for (const text of ['github.com', 'My chavruta', 'daftracker']) {
+    for (const text of ['github.com', 'My chavruta', 'daftracker', 'learning', 'about_100', 'show_name']) {
       expect(sent).not.toContain(text);
-    }
-    for (const e of [submitted, form, done]) {
-      expect(e.attributes.length).toBeLessThanOrEqual(100);
     }
   });
 
@@ -664,22 +657,18 @@ describe('setup state on flow_started', () => {
     expect(signInMethod(providers)).toBe(expected);
   });
 
-  it('sends setup_status and sign_in_method when a visit begins', async () => {
+  it('sends setup_status on flow_started, and sign_in_method as a GA4 user property', async () => {
     await open(EMAIL_NEW);
-    expect(JSON.parse(named('flow_started')[0].attributes)).toEqual({
-      setup_status: 'not_started',
-      sign_in_method: 'email',
-    });
+    expect(JSON.parse(named('flow_started')[0].attributes)).toEqual({ setup_status: 'not_started' });
+    expect(userProperties()).toEqual({ sign_in_method: 'email' });
     cleanup();
     global.gtag.mockClear();
     loadSettings();
     await open({ ...READY, projects: [project(1, { keys: [key(1)] })] }, 'developer', {
       accountSettings: { ...ACCOUNT_SETTINGS, socialProviders: ['google'] },
     });
-    expect(JSON.parse(named('flow_started')[0].attributes)).toEqual({
-      setup_status: 'complete',
-      sign_in_method: 'google',
-    });
+    expect(JSON.parse(named('flow_started')[0].attributes)).toEqual({ setup_status: 'complete' });
+    expect(userProperties()).toEqual({ sign_in_method: 'google' });
   });
 });
 
