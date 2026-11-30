@@ -39,6 +39,14 @@ describe("ResourcesView", () => {
     expect(screen.getByRole("link", { name: /Commentary/ })).toHaveAttribute("href", "/Genesis.1.1?with=Commentary+ConnectionsList&lang=en");
   });
 
+  // @feature CON-075 Interactive pages on a passage. They come from Sefaria Social, so they must not wait on /api/related's counts:
+  // the end-to-end run (2026-11-29) had Social answer while www.sefaria.org's /api/related timed out, and the row never showed.
+  it("shows Interactive Pages while the resource counts are still loading", () => {
+    render(<ResourcesView summary={topLevelSummary([cat("Commentary", 1)])} catalog={STORY_CATALOG} basePath="/Genesis.1.1" assetsCount={2} />);
+    expect(screen.getByRole("link", { name: /Interactive Pages/ })).toHaveTextContent("(2)");
+    expect(screen.queryByRole("link", { name: /Web Pages/ })).toBeNull();
+  });
+
   it("folds Quoting Commentary into Commentary", () => {
     view(topLevelSummary([cat("Commentary", 10), cat("Quoting Commentary", 3)]));
     expect(screen.getByRole("link", { name: /Commentary/ })).toHaveTextContent("(13)");

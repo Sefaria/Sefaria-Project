@@ -77,7 +77,8 @@ test.describe("back and forward", () => {
     const item = page.getByRole("complementary").locator("li[data-ref]").first();
     await expect(item).toHaveAttribute("data-ref", /Rashi on Genesis 1:2:/, { timeout: 30_000 });
     await item.getByRole("link", { name: "Open" }).click();
-    await expect(page).toHaveURL(/\/Genesis\.1\.2\?lang=en&aliyot=0&p2=Rashi_on_Genesis\.1\.2\.\d+&lang2=en$/);
+    // the e2e server runs with the linked_panels lab on, so a commentary opened from the sidebar comes in linked (SHL-092)
+    await expect(page).toHaveURL(/\/Genesis\.1\.2\?lang=en&aliyot=0&p2=Rashi_on_Genesis\.1\.2\.\d+&lang2=en&link=2-1$/);
     await expect(page.locator('section[data-panel-id="p2"] [role="group"][data-ref^="Rashi on Genesis 1:2:"]').first()).toBeVisible();
     await expect(page.getByRole("complementary")).toHaveCount(0);
 
