@@ -200,6 +200,29 @@ class TestCollectSegmentRecordsBySection:
         assert indices == sorted(indices)
         assert indices[0] == 0
 
+    def test_skips_segments_past_index_lengths(self):
+        # Mishnah Bava Metzia declares 10 chapters; a segment in "chapter 73" makes Ref() raise.
+        segments = [
+            ("good", "Mishnah Bava Metzia 1:1"),
+            ("stray", "Mishnah Bava Metzia 73:1"),
+        ]
+
+        def walk_thru_contents(action):
+            for text, tref in segments:
+                action(text, tref, None, None)
+
+        version = SimpleNamespace(
+            title="Mishnah Bava Metzia",
+            language="en",
+            versionTitle="Test",
+            walk_thru_contents=walk_thru_contents,
+        )
+
+        records_by_section = pgv.collect_segment_records_by_section(version)
+
+        assert list(records_by_section.keys()) == ["Mishnah Bava Metzia 1"]
+        assert [r.text for r in records_by_section["Mishnah Bava Metzia 1"]] == ["good"]
+
 
 class TestBuildChunkDataOrdinals:
     """
