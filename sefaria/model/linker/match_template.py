@@ -16,6 +16,18 @@ logger = structlog.get_logger(__name__)
 skip_bad_record = bad_record_guard(logger)
 
 
+def normalize_title_key(title: str) -> str:
+    """
+    Normalize a string before using it as a MatchTemplateTrie / TermMatcher key, so titles match case-insensitively.
+    Every key goes through this on both insert and lookup, including TermContext ids, which reach the trie through
+    the same text-splitting lookup path as raw text.
+    No-op for scripts without case (e.g. Hebrew).
+    Only use the result as a lookup key: casefold() can change string length (e.g. "ß" -> "ss"),
+    so never use it to compute character offsets into the original text.
+    """
+    return title.casefold()
+
+
 class MatchTemplate(abst.Cloneable):
     """
     Template for matching a SchemaNode to a RawRef
@@ -120,6 +132,7 @@ class MatchTemplateTrie:
 
     @staticmethod
     def __get_sub_trie_for_new_key(key: str, curr_trie: dict) -> dict:
+        key = normalize_title_key(key)
         if key in curr_trie:
             sub_trie = curr_trie[key]
         else:
@@ -198,6 +211,7 @@ class MatchTemplateTrie:
         prev_sub_tries = prev_sub_tries or self._trie
         if key_is_id:
             # dont attempt to split key
+            key = normalize_title_key(key)
             next_sub_tries = [prev_sub_tries[key]] if key in prev_sub_tries else []
             return next_sub_tries, []
         next_sub_tries = []
@@ -210,7 +224,7 @@ class MatchTemplateTrie:
         for starti in starti_list:
             for match in reversed(list(re.finditer(r"(\s+|$)", key[starti:]))):
                 endi = match.start() + starti
-                sub_key = key[starti:endi]
+                sub_key = normalize_title_key(key[starti:endi])
                 if sub_key not in prev_sub_tries:
                     continue
                 if endi == len(key):
