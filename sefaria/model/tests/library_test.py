@@ -631,6 +631,7 @@ def test_get_he_text_titles():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.needs_corpus
 def test_build_index_maps_never_exposes_partial_maps(monkeypatch):
     import threading
 
@@ -691,6 +692,7 @@ def test_truncated_toc_is_not_published(monkeypatch):
         library._check_toc_plausible("toc", toc_with(150))  # badly truncated
 
 
+@pytest.mark.needs_corpus
 def test_refused_toc_leaves_shared_copies_in_place(monkeypatch):
     import sefaria.system.cache as scache
     from sefaria.system.exceptions import BuildDegradationError
