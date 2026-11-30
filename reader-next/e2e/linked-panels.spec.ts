@@ -49,6 +49,20 @@ test.describe("linked panels", () => {
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 
+  // @feature SHL-090 On a slow machine the text can move on while the commentary is still arriving at its last place: the address
+  // moves before the loader's answer does, and the commentary must still land on the new comment, not stay on the one before
+  test("a commentary sent on while still arriving lands on the new comment (slow CPU)", async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    await open(page, "/Genesis.1.1?lang=bi&p2=Rashi_on_Genesis.1.1.1&lang2=bi&link=2-1");
+    await readIn(page, "p1", 300);
+    await expect.poll(async () => {
+      const p1 = await current(page, "p1");
+      const p2 = await current(page, "p2");
+      return p1 && p2 ? p2.startsWith(`Rashi on ${p1}:`) : false;
+    }, { timeout: 20_000 }).toBe(true);
+  });
+
   // @feature SHL-091 Link symbol (pause and link again)
   test("the symbol pauses the link, and linking again brings the commentary to the text", async ({ page }) => {
     await open(page, "/Genesis.1.1?lang=bi&p2=Rashi_on_Genesis.1.1.1&lang2=bi&link=2-1");

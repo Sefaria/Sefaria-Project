@@ -149,9 +149,13 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
   // panel's: taken for one, it put the address's verse back on the reading line, and the text moved (78px) as the reader left, and
   // again on the frame before Back restored it.
   const thisEntry = isReaderPath(location.pathname) ? (entryKey(location.state) ?? "initial") : null;
-  const seenEntry = useRef(thisEntry ?? "initial");
-  const newEntry = thisEntry !== null && seenEntry.current !== thisEntry;
-  if (thisEntry !== null) seenEntry.current = thisEntry;
+  // The address moves before the loader's answer for it arrives: for a render the new entry comes with the entry before's data (a
+  // linked panel sent on while it was still arriving at its last place). An entry is seen with the verses its data names, so the
+  // render where the answer arrives is still the arrival, and the column goes to the entry's verse, not the one before (SHL-090).
+  const seenAs = thisEntry === null ? null : `${thisEntry}\n${urlSegments.join("|")}`;
+  const seenEntry = useRef(seenAs ?? "initial");
+  const newEntry = seenAs !== null && seenEntry.current !== seenAs;
+  if (seenAs !== null) seenEntry.current = seenAs;
   if ((newEntry && (kind === undefined || kind === "go")) || !heldByColumn) {
     entry.current = { key: data.sectionRefs.join("|"), target: urlSegments[0], arrival: urlSegments, id: entry.current.id + 1 };
     columnSections.current = data.sectionRefs;
