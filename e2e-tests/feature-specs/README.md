@@ -99,8 +99,12 @@ for each to `steps/<area>/<name>.steps.ts`, appending if the file exists. The co
   engineer pulls before starting.
 - **On an amendment:** new sentences get stubs the same way. Removed sentences leave their steps
   behind; delete them by hand.
-- **No PR CI run for the stub commit:** a push made by the workflow doesn't trigger other
-  workflows, so if a PR is already open its CI runs again on your next push.
+- **CI on the stub commit:** if the repo has the `STUBS_APP_ID` variable and `STUBS_APP_PRIVATE_KEY`
+  secret (a GitHub App with Contents: write), the stub commit is pushed as that app and triggers CI.
+  Without them it is pushed with `GITHUB_TOKEN`, which triggers no workflows, so if a PR is already
+  open its CI runs again on your next push.
+- **Branches:** stubs are only generated on `feature/sc-*/**`, `chore/sc-*/**` and `bug/sc-*/**`
+  branches (Shortcut's suggested names).
 - **If the workflow fails,** the spec most likely has a Gherkin syntax error; the run log says
   where. Ask the spec editor to fix it.
 - **Locally:** `npm run bdd:stubs` does the same, and `npm run bdd:stubs -- --check` lists what it
