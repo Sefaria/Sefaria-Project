@@ -264,7 +264,7 @@ def check_release_rules(env, release, rendered_on):
         )
     if env in ("preprod", "prod"):
         # Developer settings are on in preprod and prod, for staff only.
-        local_settings = find(rendered_on, "ConfigMap", rf"^local-settings-{env}$")
+        local_settings = find(rendered_on, "ConfigMap", rf"^local-settings-{values['deployEnv']}$")
         data = local_settings[0]["data"] if len(local_settings) == 1 else {}
         check(
             str(data.get("DEVELOPER_SETTINGS_ENABLED")) == "True"
