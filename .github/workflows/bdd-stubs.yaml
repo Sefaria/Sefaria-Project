@@ -7,11 +7,18 @@ name: BDD step stubs
 # Logic: build/ci/bdd-stubs/. Process: e2e-tests/feature-specs/README.md.
 #
 # The bot commit only touches e2e-tests/feature-specs/steps/, which the Feature Spec Lock does not
-# lock. A push made with GITHUB_TOKEN does not trigger other workflows, so if a PR is already open
-# its CI runs again on the engineer's next push, not on the stub commit.
+# lock. If the repo has the STUBS_APP_ID variable and STUBS_APP_PRIVATE_KEY secret (a GitHub App
+# with Contents: write), the commit is pushed as that app, which DOES trigger CI on the stub
+# commit. Without them it falls back to GITHUB_TOKEN, whose pushes trigger no workflows: CI then
+# runs on the engineer's next push, not on the stub commit.
 on:
   push:
-    branches-ignore: [master]
+    # Allowlist: only Shortcut-style work branches (the names the write-feature-spec skill pushes).
+    # Never master, preprod, prod or any other long-lived branch.
+    branches:
+      - 'feature/sc-*/**'
+      - 'chore/sc-*/**'
+      - 'bug/sc-*/**'
     paths:
       - 'e2e-tests/feature-specs/features/**'
 
@@ -25,13 +32,23 @@ concurrency:
 jobs:
   stubs:
     name: "BDD step stubs"
-    if: github.actor != 'github-actions[bot]'
+    # Loop guard: a stub-only push finds no new stubs and commits nothing, so the app's own push
+    # ends here either way; this skips the run early.
+    if: github.actor != 'github-actions[bot]' && !endsWith(github.actor, '[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: App token (optional, makes the stub commit trigger CI)
+        id: app
+        if: vars.STUBS_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.STUBS_APP_ID }}
+          private-key: ${{ secrets.STUBS_APP_PRIVATE_KEY }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+          token: ${{ steps.app.outputs.token || github.token }}
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
