@@ -145,6 +145,9 @@ touches `features/`, the check passes by itself.
   commit was _committed_ by a spec editor, since GitHub verifies the signature against the
   committer, not the author. Edits made in GitHub's web editor are signed automatically and pass.
 
+`.github/CODEOWNERS` also names the spec editors as owners of `features/`, so GitHub asks them to
+review any PR that changes a spec.
+
 Local git hooks are deliberately not used. They can be bypassed with `--no-verify`.
 
 ### The agent guard (local, Claude Code)
