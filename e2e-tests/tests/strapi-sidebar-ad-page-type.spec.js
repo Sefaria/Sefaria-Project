@@ -35,12 +35,10 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { routeWithStrapiPayload, expectStrapiServed } from '../support/strapi-payload-fixture.js';
+import { routeWithStrapiPayload, expectStrapiServed, PROMOTIONS_URL_PATTERN } from '../support/strapi-payload-fixture.js';
 import { strapiPayload, sidebarAd, SYNTHETIC_NOW } from '../support/strapi-payload-factory.js';
 import { prepareStrapiPage, waitForStrapiResponse, strapiResponseCount } from './strapi.fixtures.js';
 
-/** Every Strapi surface arrives through this endpoint (same glob as strapi-payload-fixture.js). */
-const STRAPI_URL_GLOB = '**/api/strapi/**';
 
 /**
  * The voices-module host. Collections and the voices home page live on a separate module host
@@ -154,7 +152,7 @@ test.describe('Strapi Sidebar Ad — page-type gate boundaries', () => {
     expectStrapiServed(served);
   });
 
-  test("the client's real GraphQL query asks Strapi for the targeting fields", async ({ page, context }) => {
+  test("the client's real request asks for the targeting fields", async ({ page, context }) => {
     // The synthetic route matches the URL alone and serves a payload that carries `pageType` no
     // matter what the client asked for — that immunity is what freed the suite from recording
     // invalidation, but it also means REMOVING a field from the production query in context.js
@@ -167,7 +165,29 @@ test.describe('Strapi Sidebar Ad — page-type gate boundaries', () => {
     await page.goto('/texts');
     await waitForStrapiResponse(page);
 
-    expect(served.queries.length).toBeGreaterThan(0);
+    expect(served.requests.length).toBeGreaterThan(0);
+    const [{ url, method }] = served.requests;
+    if (method === 'GET') {
+      // SITE_CONTENT_SOURCE "sefaria": a bodiless GET whose fields the server decides. The client
+      // must ask the right endpoint with no parameters, and the real endpoint (not intercepted:
+      // page.request bypasses context routes) must answer in the envelope the client parses.
+      expect(new URL(url).pathname).toBe('/api/site-content/promotions');
+      expect(new URL(url).search).toBe('');
+      expect(served.queries[0]).toBe('');
+      const real = await page.request.get('/api/site-content/promotions');
+      expect(real.status(), 'the real /api/site-content/promotions did not answer 200').toBe(200);
+      const body = await real.json();
+      for (const key of ['en_banners', 'he_banners', 'en_modals', 'he_modals', 'en_sidebarAds', 'he_sidebarAds']) {
+        expect(Array.isArray(body?.data?.[key]), `the real response lacks data.${key}`).toBe(true);
+      }
+      for (const ad of [...body.data.en_sidebarAds, ...body.data.he_sidebarAds]) {
+        for (const field of ['pageType', 'keywords', 'startTime']) {
+          expect(ad, `a real sidebar ad row lacks "${field}"`).toHaveProperty(field);
+        }
+      }
+      return;
+    }
+    // SITE_CONTENT_SOURCE "strapi": the POST body is the GraphQL query.
     const query = served.queries[0];
     // The load-bearing new field, plus two long-standing neighbors as canaries: if these
     // disappear from the body, the query builder broke, not this test.
@@ -527,7 +547,7 @@ test.describe('Strapi Sidebar Ad — a Strapi without the pageType field (schema
     // fallback responses could be cached and served to healthy clients. So the page must show NO
     // promotions and must say WHY in the console.
     const served = [];
-    await context.route(STRAPI_URL_GLOB, async (route) => {
+    await context.route(PROMOTIONS_URL_PATTERN, async (route) => {
       served.push(route.request().url());
       await route.fulfill({
         status: 200,
