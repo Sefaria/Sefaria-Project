@@ -5334,6 +5334,7 @@ def _account_settings_props(request, profile):
         "translationLanguages": translation_languages,
         "readingHistory": profile.settings.get("reading_history", True),
         "textualCustom": profile.settings.get("textual_custom"),
+        "siddurNusach": siddur_helper.profile_nusach(profile),
         # The toggle must render the *effective* value: a user who is on through the
         # legacy rule has no setting key yet, and must still see "On".
         "libraryAssistantEnabled": library_assistant.is_enabled(profile),

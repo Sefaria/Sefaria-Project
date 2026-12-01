@@ -177,3 +177,17 @@ class BasePropsTest(SiddurUserTestCase):
         self.client.force_login(self.user)
 
         self.assertIsNone(self.props()["siddurNusach"])
+
+
+class AccountSettingsPropsTest(SiddurUserTestCase):
+    def account_props(self):
+        self.client.force_login(self.user)
+        return page_props(self.client.get("/settings/account").content.decode("utf-8"))["initialAccountSettings"]
+
+    def test_saved_nusach_is_in_the_account_props(self):
+        self.store_nusach("edot")
+
+        self.assertEqual(self.account_props()["siddurNusach"], "edot")
+
+    def test_no_saved_nusach_is_none(self):
+        self.assertIsNone(self.account_props()["siddurNusach"])

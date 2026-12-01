@@ -771,3 +771,119 @@ describe('Account tab and the back/forward cache', () => {
     expect(option('emailNotifications', 'weekly').classList).toContain('on');
   });
 });
+
+describe('Account tab: siddur nusach (behind siddur_personalization)', () => {
+  const pickNusach = (value) => {
+    act(() => {
+      container.querySelector('#siddurNusach').click();
+    });
+    const label = value ? `siddur.nusach.${value}` : 'siddur.not_set';
+    const item = [...container.querySelectorAll('#siddurNusachSetting .sefaria-select-item')].find(
+      (li) => li.textContent === label
+    );
+    act(() => {
+      item.click();
+    });
+  };
+  const pageEvent = (name, persisted) => {
+    const event = new Event(name);
+    event.persisted = persisted;
+    act(() => {
+      window.dispatchEvent(event);
+    });
+  };
+  const mountWithDeveloper = () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    act(() => {
+      ReactDOM.render(
+        <SettingsPage
+          tab="account"
+          projectId={null}
+          accountSettings={{ ...SETTINGS }}
+          initialDeveloper={{ developerEnabled: true, ssoConnected: true, projects: [] }}
+          setTab={() => {}}
+          setProjectId={() => {}}
+        />,
+        container
+      );
+    });
+  };
+
+  beforeEach(() => {
+    Sefaria.remoteConfig = { siddur_personalization: true };
+    Sefaria.siddurNusach = null;
+  });
+  afterEach(() => {
+    delete Sefaria.remoteConfig;
+    delete Sefaria.siddurNusach;
+  });
+
+  it('is not shown, and not sent, with the flag off', () => {
+    Sefaria.remoteConfig = {};
+    mount({ siddurNusach: 'sefard' });
+    expect(container.querySelector('#siddurNusachSetting')).toBeNull();
+    const { payload } = save();
+    expect(payload.settings).not.toHaveProperty('siddur');
+  });
+
+  it('is not shown on a site that is not Torah-specific', () => {
+    mount({ torahSpecific: false });
+    expect(container.querySelector('#siddurNusachSetting')).toBeNull();
+  });
+
+  it('renders the four nusachim and a "not set" choice, showing the saved one', () => {
+    mount({ siddurNusach: 'edot' });
+    expect(container.querySelector('#siddurNusach').textContent).toBe('siddur.nusach.edot');
+    act(() => {
+      container.querySelector('#siddurNusach').click();
+    });
+    const items = [...container.querySelectorAll('#siddurNusachSetting .sefaria-select-item')].map(
+      (li) => li.textContent
+    );
+    expect(items).toEqual([
+      'siddur.not_set',
+      'siddur.nusach.ashkenaz',
+      'siddur.nusach.sefard',
+      'siddur.nusach.edot',
+      'siddur.nusach.chabad',
+    ]);
+  });
+
+  it('shows "not set" when there is no saved nusach', () => {
+    mount();
+    expect(container.querySelector('#siddurNusach').textContent).toBe('siddur.not_set');
+  });
+
+  it('saves the chosen nusach with the rest of the tab and remembers it', () => {
+    mount();
+    pickNusach('chabad');
+    const { payload } = save();
+    expect(payload.settings.siddur).toEqual({ nusach: 'chabad' });
+    expect(payload.settings.email_notifications).toBe('daily');
+    expect(Sefaria.siddurNusach).toBe('chabad');
+  });
+
+  it('sends the empty removal value when "not set" is chosen', () => {
+    mount({ siddurNusach: 'sefard' });
+    pickNusach('');
+    const { payload } = save();
+    expect(payload.settings.siddur).toEqual({ nusach: '' });
+    expect(Sefaria.siddurNusach).toBeNull();
+  });
+
+  it('a page brought back by history shows the nusach that was saved', async () => {
+    mountWithDeveloper();
+    pickNusach('sefard');
+    save();
+    global.fetch = jest.fn(() =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ developerEnabled: true, projects: [] }) })
+    );
+    pageEvent('pagehide', true);
+    pageEvent('pageshow', true);
+    await act(async () => {
+      await flush();
+    });
+    expect(container.querySelector('#siddurNusach').textContent).toBe('siddur.nusach.sefard');
+  });
+});
