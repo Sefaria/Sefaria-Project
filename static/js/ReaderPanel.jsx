@@ -22,6 +22,7 @@ import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
 import SiddurPage from './SiddurPage';
 import SiddurNusachPicker from './SiddurNusachPicker';
+import { SiddurNusachSwitcher, SiddurNusachOffer } from './SiddurNusachSwitcher';
 import {
   isPickerSeen,
   isSiddurPersonalizationOn,
@@ -69,6 +70,7 @@ class ReaderPanel extends Component {
       data: null,
       forceGuideOverlay: false,
       siddurPickerClosed: false, // the reader closed or answered the nusach picker in this panel
+      siddurOfferDismissedFor: null, // the book on which the reader dismissed the nusach offer
     };
     this.sheetRef = React.createRef();
     this.readerContentRef = React.createRef();
@@ -461,6 +463,35 @@ class ReaderPanel extends Component {
     if (choice !== nusachOfBook(this.currentBook())) {
       this.openInNusach(choice);
     }
+  }
+  handleSiddurSwitch(nusach) {
+    // The switcher: switching changes the reader's saved nusach, then the switch rule applies.
+    const bookNusach = nusachOfBook(this.currentBook());
+    setNusach(nusach);
+    if (nusach !== bookNusach) {
+      this.openInNusach(nusach);
+    } else {
+      this.forceUpdate(); // the saved nusach changed: the offer may go
+    }
+  }
+  siddurHeaderControls() {
+    // What the reader header shows for a siddur with a nusach: the switcher, and the offer when the
+    // reader's nusach differs from the book's. Null when the book has no nusach or the flag is off.
+    const bookNusach = isSiddurPersonalizationOn() && this.state.mode !== 'Sheet' && nusachOfBook(this.currentBook());
+    if (!bookNusach) {
+      return null;
+    }
+    // "That page" is the open book: infinite scroll rewrites `refs` as the reader moves through it.
+    const page = this.currentBook();
+    const saved = Sefaria.siddurNusach;
+    return {
+      bookNusach,
+      onSwitch: this.handleSiddurSwitch,
+      onAuthNavigate: this.props.onAuthNavigate,
+      offerNusach: saved && saved !== bookNusach && this.state.siddurOfferDismissedFor !== page ? saved : null,
+      onTakeOffer: () => this.openInNusach(saved),
+      onDismissOffer: () => this.setState({ siddurOfferDismissedFor: page }),
+    };
   }
   handleSiddurPickerClose() {
     markPickerSeen();
@@ -1362,6 +1393,7 @@ class ReaderPanel extends Component {
               data={this.state.data}
               backButtonSettings={this.state.backButtonSettings}
               showGuide={this.getGuideType() && this.showGuide.bind(this)} // Sending null (false) if the guide shouldn't show so we don't show the guide button
+              siddur={this.siddurHeaderControls()}
             />
           )}
 
@@ -1645,6 +1677,13 @@ class ReaderControls extends Component {
     let rightControls =
       hideHeader || connectionsHeader ? null : (
         <div className="rightButtons">
+          {this.props.siddur ? (
+            <SiddurNusachSwitcher
+              bookNusach={this.props.siddur.bookNusach}
+              onSwitch={this.props.siddur.onSwitch}
+              onAuthNavigate={this.props.siddur.onAuthNavigate}
+            />
+          ) : null}
           {this.props.showGuide && <GuideButton onShowGuide={this.props.showGuide} tooltip={true} />}
           <SaveButton
             historyObject={this.props.historyObject}
@@ -1687,6 +1726,13 @@ class ReaderControls extends Component {
         {connectionsHeader ? null : <CategoryColorLine category={this.props.currentCategory()} />}
         {readerControls}
         {banner}
+        {!hideHeader && !connectionsHeader && this.props.siddur?.offerNusach ? (
+          <SiddurNusachOffer
+            nusach={this.props.siddur.offerNusach}
+            onTake={this.props.siddur.onTakeOffer}
+            onDismiss={this.props.siddur.onDismissOffer}
+          />
+        ) : null}
       </div>
     );
   }
@@ -1718,6 +1764,7 @@ ReaderControls.propTypes = {
   setTranslationLanguagePreference: PropTypes.func.isRequired,
   backButtonSettings: PropTypes.object,
   showTips: PropTypes.func,
+  siddur: PropTypes.object, // ReaderPanel.siddurHeaderControls(): the nusach switcher and offer, or null
 };
 
 export default ReaderPanel;

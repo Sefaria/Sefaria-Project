@@ -50,4 +50,18 @@ test.describe('Siddur personalization (mobile web)', () => {
     await expect(page.locator('.readerControlsOuter').first()).toBeVisible({ timeout: t(30000) });
     await expect(pm.onSiddur().picker).toHaveCount(0);
   });
+
+  test('SIDDUR-003: switcher — Sefard Mincha Amidah to Edot HaMizrach lands on its Mincha link', async ({
+    context,
+  }) => {
+    const page = await goToPageWithLang(context, SEFARD_PASSAGE, LANGUAGES.EN);
+    const pm = new PageManager(page, LANGUAGES.EN);
+    test.skip(!(await pm.onSiddur().isFeatureOn()), 'siddur_personalization is off in this sandbox');
+
+    await expect(pm.onSiddur().picker).toBeVisible({ timeout: t(20000) });
+    await pm.onSiddur().closePicker();
+    await pm.onSiddur().switchNusach('edot');
+
+    await expect(page).toHaveURL(/\/Siddur_Edot_HaMizrach,_Weekday_Mincha,_Offerings/, { timeout: t(20000) });
+  });
 });

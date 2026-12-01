@@ -15,6 +15,7 @@ import {
   setNusach,
   siddurUrl,
   starterLinks,
+  switchTarget,
 } from '../siddur';
 
 describe('the nusach constant', () => {
@@ -217,5 +218,59 @@ describe('setNusach', () => {
     setNusach('sfard');
     expect(editProfile).not.toHaveBeenCalled();
     expect(Sefaria.siddurNusach).toBeNull();
+  });
+});
+
+describe('switchTarget (the switch rule)', () => {
+  const pairs = NUSACH_KEYS.flatMap((a) => NUSACH_KEYS.filter((b) => b !== a).map((b) => [a, b]));
+
+  test.each(pairs)('%s -> %s: each starter ref opens the same link in the other book', (a, b) => {
+    starterLinks(a).forEach((link, i) => {
+      expect(switchTarget(link.ref, a, b)).toBe(starterLinks(b)[i].ref);
+      // with a paragraph number, in URL form
+      expect(switchTarget(link.ref.replace(/ /g, '_') + ' 2', a, b)).toBe(starterLinks(b)[i].ref);
+    });
+  });
+
+  test.each(pairs)('%s -> %s: a section under a starter link’s parent opens that link', (a, b) => {
+    starterLinks(a).forEach((link, i) => {
+      if (link.parent) {
+        expect(switchTarget(`${link.parent}, Some Other Section 3`, a, b)).toBe(starterLinks(b)[i].ref);
+      }
+    });
+  });
+
+  test.each(pairs)('%s -> %s: an unrelated ref opens the other book’s table of contents', (a, b) => {
+    expect(switchTarget(`${bookForNusach(a)}, Shabbat, Kiddush`, a, b)).toBe(bookForNusach(b));
+    expect(switchTarget(bookForNusach(a), a, b)).toBe(bookForNusach(b));
+  });
+
+  test('the plan’s example: Sefard Mincha Amidah to Edot HaMizrach', () => {
+    expect(switchTarget('Siddur Sefard, Weekday Mincha, Amidah', 'sefard', 'edot')).toBe(
+      'Siddur Edot HaMizrach, Weekday Mincha, Offerings'
+    );
+  });
+
+  test('trailing spaces in Siddur Sefard node titles do not break the match', () => {
+    expect(switchTarget('Siddur Sefard, Weekday Mincha , Amidah 4', 'sefard', 'chabad')).toBe(
+      'Weekday Siddur Chabad, Mincha, Korbanot'
+    );
+  });
+
+  test('a link with no parent matches only its own section', () => {
+    expect(switchTarget('The Koren Shalem Siddur; Ashkenaz, Weekdays, On Waking', 'ashkenaz', 'sefard')).toBe(
+      'Siddur Sefard, Weekday Shacharit, Morning Blessings'
+    );
+    expect(switchTarget('The Koren Shalem Siddur; Ashkenaz, Weekdays, Shaharit', 'ashkenaz', 'sefard')).toBe(
+      'Siddur Sefard'
+    );
+  });
+
+  test('a prefix that is not followed by ", " is not "under"', () => {
+    expect(switchTarget('Siddur Sefard, Weekday Mincha Extra', 'sefard', 'edot')).toBe('Siddur Edot HaMizrach');
+  });
+
+  test('from a book with no known nusach, always the table of contents', () => {
+    expect(switchTarget('Siddur Ashkenaz, Weekday, Shacharit', null, 'sefard')).toBe('Siddur Sefard');
   });
 });

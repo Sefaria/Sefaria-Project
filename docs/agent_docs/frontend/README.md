@@ -56,6 +56,7 @@ Grouped by function:
 - `CalendarsPage.jsx` -- learning schedules / calendar readings
 - `SiddurPage.jsx` -- `/siddur` (`menuOpen: "siddur"`): nusach choice, five starter links, "All siddurim" from the TOC. Siddur personalization; its constant, helpers and flag check are in `sefaria/siddur.js`, the only module that names a siddur title
 - `SiddurNusachPicker.jsx` -- the nusach picker ReaderPanel shows over a siddur text whose TOC entry has a `nusach`, when no nusach is known (`Sefaria.siddurNusach`) and `siddur_picker_seen` is unset. It waits on ReaderApp's `pageCovered` prop: `InterruptingMessage` and `CookiesNotification` report themselves through `onCoverChange`, and the value is `null` until ReaderApp mounts, so the picker never renders on the server
+- `SiddurNusachSwitcher.jsx` -- the nusach switcher in `ReaderControls` (right buttons) and the one-line "Read this in X" offer under the header, for a siddur with a `nusach`. ReaderPanel builds both from `siddurHeaderControls()`; the switch rule (`switchTarget` in `sefaria/siddur.js`) opens the same starter link in the other book, or its table of contents, through `openURL`
 
 **Connections & Commentary:**
 

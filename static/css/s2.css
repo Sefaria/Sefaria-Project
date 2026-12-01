@@ -19408,3 +19408,97 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   width: 100%;
   margin: 20px 0 0;
 }
+
+/* ========== SIDDUR PERSONALIZATION: nusach switcher and offer in the reader header ========== */
+.siddurNusachSwitcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: 8px;
+}
+.siddurNusachSwitcherButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 140px;
+  padding: 4px 8px;
+  border: 1px solid var(--lighter-grey);
+  border-radius: 6px;
+  background-color: white;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--dark-grey);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.siddurNusachSwitcherList {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-end: 0;
+  z-index: 1000;
+  min-width: 200px;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  border: 1px solid var(--lighter-grey);
+  border-radius: 6px;
+  background-color: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+.siddurNusachSwitcherItem {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 15px;
+  color: black;
+  text-align: start;
+  cursor: pointer;
+}
+.siddurNusachSwitcherItem.current {
+  font-weight: 600;
+  color: var(--sefaria-blue);
+}
+.siddurNusachSwitcherLogin {
+  margin-top: 4px;
+  padding: 8px 14px 4px;
+  border-top: 1px solid var(--lighter-grey);
+  font-size: 13px;
+}
+.siddurNusachSwitcherLogin a {
+  color: var(--medium-grey);
+}
+.siddurNusachOffer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background-color: var(--lightest-grey);
+  font-size: 14px;
+}
+.siddurNusachOfferTake {
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--dark-grey);
+  text-align: start;
+  cursor: pointer;
+}
+.siddurNusachOfferLink {
+  color: var(--sefaria-blue);
+  text-decoration: underline;
+}
+.siddurNusachOfferDismiss {
+  border: none;
+  background: none;
+  font-size: 20px;
+  color: var(--dark-grey);
+  cursor: pointer;
+}

@@ -55,6 +55,22 @@ export class SiddurPage extends HelperBase {
     await expect(this.picker).toBeHidden({ timeout: t(10000) });
   }
 
+  async closePicker() {
+    await this.picker.getByRole('button', { name: /close/i }).click();
+    await expect(this.picker).toBeHidden({ timeout: t(10000) });
+  }
+
+  // ---- the switcher in the reader header ----
+
+  get switcherButton() {
+    return this.page.locator('.readerControls .siddurNusachSwitcherButton').first();
+  }
+
+  async switchNusach(nusach: string) {
+    await this.switcherButton.click();
+    await this.page.locator(`.siddurNusachSwitcherItem[data-anl-text="${nusach}"]`).click();
+  }
+
   async openStarterLink(key: string) {
     await this.starterLink(key).click();
     await expect(this.page.locator('.readerControlsOuter').first()).toBeVisible({ timeout: t(30000) });
