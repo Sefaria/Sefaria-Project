@@ -119,6 +119,8 @@ These functions build the data structures that define what the React reader disp
 | `delete_user_account_api` | ~4139 | Account deletion           |
 | `profile_upload_photo`    | ~4025 | Profile photo upload       |
 
+`save_siddur_nusach` (`/api/siddur/save-nusach?nusach=<key>&next=<path>`) is the `next` target the siddur nusach picker gives login and registration: once the reader is authenticated it saves `settings.siddur.nusach` (valid keys only, not on a cross-site request) and redirects to `next`, sanitized and carrying registration's `welcome`. It mirrors `enable_library_assistant`.
+
 #### Calendar & Liturgical APIs
 
 | Function                | Line  | Purpose                     |

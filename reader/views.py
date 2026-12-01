@@ -4910,6 +4910,42 @@ def enable_library_assistant(request):
     return redirect(next_url)
 
 
+def save_siddur_nusach(request):
+    """
+    Saves the nusach a reader chose before logging in, then returns them to where they were.
+    Modelled on enable_library_assistant: the nusach picker sends an anonymous reader to
+    login/register with `next` pointing here, so once authentication completes we write
+    settings.siddur.nusach and redirect to the page they were reading. Under /api/ because
+    Reader Next always passes /api/ to Django.
+    """
+    next_url = request.GET.get("next") or "/"
+    if not url_has_allowed_host_and_scheme(
+        url=next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = "/"
+
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+
+    # A GET that writes: never let a cross-site request change the setting.
+    nusach = siddur_helper.valid_nusach(request.GET.get("nusach"))
+    if nusach and request.headers.get("Sec-Fetch-Site") != "cross-site":
+        siddur_helper.set_nusach(UserProfile(user_obj=request.user), nusach)
+
+    # The register flow appends ?welcome=to-sefaria to its redirect target; forward
+    # it onto the final destination so the new-user welcome still shows after the hop.
+    welcome = request.GET.get("welcome")
+    if welcome:
+        parsed = urllib.parse.urlparse(next_url)
+        next_url = urllib.parse.urlunparse(
+            parsed._replace(query=urllib.parse.urlencode(urllib.parse.parse_qsl(parsed.query) + [("welcome", welcome)]))
+        )
+
+    return redirect(next_url)
+
+
 @login_required
 @csrf_protect
 def account_user_update(request):
