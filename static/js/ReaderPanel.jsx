@@ -25,6 +25,7 @@ import SiddurNusachPicker from './SiddurNusachPicker';
 import { SiddurNusachSwitcher, SiddurNusachOffer } from './SiddurNusachSwitcher';
 import {
   isPickerSeen,
+  isSiddurCategoryPage,
   isSiddurPersonalizationOn,
   markPickerSeen,
   nusachOfBook,
@@ -498,6 +499,11 @@ class ReaderPanel extends Component {
     this.setState({ siddurPickerClosed: true });
   }
   setNavigationCategories(categories) {
+    if (isSiddurPersonalizationOn() && isSiddurCategoryPage(categories)) {
+      // Liturgy › Siddur is replaced by the siddur page.
+      this.openMenu('siddur');
+      return;
+    }
     this.conditionalSetState({ navigationCategories: categories });
   }
   setNavigationTopic(topic, topicTitle) {

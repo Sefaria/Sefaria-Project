@@ -1186,6 +1186,11 @@ def texts_category_list(request, cats=None):
         cats = cats.replace("Tanach", "Tanakh")
         return redirect("/texts/%s" % cats)
 
+    if cats.strip("/") == "Liturgy/Siddur" and siddur_helper.is_enabled():
+        # The siddur page replaces this category page. Permanent: browsers and search engines
+        # cache it, so the flag must be on for everyone before relying on it.
+        return redirect("/siddur", permanent=True)
+
     if cats == "recent":
         title = get_page_title("Recently Viewed", module=request.active_module)
         desc = _("Texts that you've recently viewed on Sefaria.")

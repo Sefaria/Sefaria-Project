@@ -50,7 +50,7 @@ import AuthPage from './auth/AuthPage';
 import SignupOptions from './auth/SignupOptions';
 import { isAuthPath, withNext, nextFromPath, resolveInitialAuthState } from './auth/utils.js';
 import { resumePendingAuthAttempt } from './auth/authAnalytics.js';
-import { isSiddurPersonalizationOn } from './sefaria/siddur';
+import { isSiddurCategoryPage, isSiddurPersonalizationOn } from './sefaria/siddur';
 
 // The signup source of the Library Assistant's sign-up options (its login prompt, once a
 // logged-out visitor's free answers are used up).
@@ -2275,6 +2275,11 @@ class ReaderApp extends Component {
     }
   }
   showLibrary(categories) {
+    if (isSiddurPersonalizationOn() && isSiddurCategoryPage(categories)) {
+      // Liturgy › Siddur is replaced by the siddur page (also reached from openURL's /texts/… branch).
+      this.showSiddur();
+      return;
+    }
     let state = { menuOpen: 'navigation', navigationCategories: categories, mode: 'Menu' };
     state = this.makePanelState(state);
     if (!Sefaria._siteSettings.TORAH_SPECIFIC) {

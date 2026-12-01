@@ -68,3 +68,28 @@ class SiddurPageTest(TestCase):
             response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 404)
+
+
+class SiddurCategoryForwardTest(TestCase):
+    databases = "__all__"
+
+    def test_flag_on_forwards_permanently_to_siddur(self):
+        for url in ("/texts/Liturgy/Siddur", "/texts/Liturgy/Siddur/"):
+            with self.subTest(url=url), siddur_flag(True):
+                response = self.client.get(url)
+
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(response.url, "/siddur")
+
+    def test_flag_off_keeps_the_old_category_page(self):
+        with siddur_flag(False):
+            response = self.client.get("/texts/Liturgy/Siddur")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(page_props(response.content.decode("utf-8"))["initialMenu"], "navigation")
+
+    def test_other_liturgy_paths_are_untouched(self):
+        with siddur_flag(True):
+            for url in ("/texts/Liturgy", "/texts/Liturgy/Siddur/Linear"):
+                with self.subTest(url=url):
+                    self.assertNotEqual(self.client.get(url).status_code, 301)

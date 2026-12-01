@@ -79,6 +79,12 @@ export const STARTER_LINKS = [
 
 export const isNusach = (key) => NUSACH_KEYS.includes(key);
 
+export function isSiddurCategoryPage(categories) {
+  // Exactly Liturgy › Siddur (the category page /siddur replaces); deeper paths are untouched.
+  const cats = (categories || []).filter(Boolean);
+  return cats.length === 2 && cats[0] === 'Liturgy' && cats[1] === 'Siddur';
+}
+
 export const isSiddurPersonalizationOn = () => !!(Sefaria.remoteConfig && Sefaria.remoteConfig[FEATURE_FLAG]);
 
 export const bookForNusach = (nusach) => (isNusach(nusach) ? NUSACHIM[nusach].book : null);
