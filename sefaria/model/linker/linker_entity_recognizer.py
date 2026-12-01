@@ -1,3 +1,4 @@
+import re
 import time
 from collections.abc import Generator
 from typing import Any, Optional, Union
@@ -146,6 +147,8 @@ class LinkerEntityRecognizer:
         self, named_entities: list[RawNamedEntity], raw_ref_part_spans: list[list[NESpan]]
     ) -> list[RawRef]:
         raw_refs = []
+        if self._lang == "he":
+            raw_ref_part_spans = [_split_merged_numbered_part_spans(part_spans) for part_spans in raw_ref_part_spans]
         dh_continuations = self._bulk_make_dh_continuations(named_entities, raw_ref_part_spans)
         for named_entity, part_span_list, temp_dh_continuations in zip(
             named_entities, raw_ref_part_spans, dh_continuations
@@ -185,17 +188,66 @@ class LinkerEntityRecognizer:
         span: NESpan,
         part_span: NESpan,
     ) -> NESpan | None:
+        # NOTE: part spans are relative to the citation's own text (see `_deserialize_raw_ref`), while `span` is
+        # relative to the full input doc. Offsets must be converted before slicing the full doc.
         if ipart == len(part_span_list) - 1:
             curr_doc = span.doc
+            span_start, _ = span.range
             _, part_span_end = part_span.range
+            part_span_end_in_doc = span_start + part_span_end
             if ispan == len(named_entities) - 1:
-                dh_cont = curr_doc.subspan(slice(part_span_end, None))
+                dh_cont = curr_doc.subspan(slice(part_span_end_in_doc, None))
             else:
                 next_span_start, _ = named_entities[ispan + 1].span.range
-                dh_cont = curr_doc.subspan(slice(part_span_end, next_span_start))
+                dh_cont = curr_doc.subspan(slice(part_span_end_in_doc, next_span_start))
         else:
             _, part_span_end = part_span.range
             next_part_span_start, _ = part_span_list[ipart + 1].range
-            dh_cont = part_span.subspan(slice(part_span_end, next_part_span_start))
+            dh_cont = part_span.doc.subspan(slice(part_span_end, next_part_span_start))
 
         return dh_cont
+
+
+_HEB_NUMERAL_TOKEN_RE = re.compile(r"^(?:\d+|ט[וז]|ת*[קרשת]?[יכלמנסעפצ]?[א-ט]?)$")
+# words that spell a valid numeral but are section names / ibid markers ("רמז תתקנז" = remez 957, "שם" = ibid)
+_NUMERAL_LOOKALIKE_WORDS = {"רמז", "שם"}
+
+
+def _is_bare_hebrew_numeral_token(token: str) -> bool:
+    """
+    True if `token` is a bare (no geresh/gershayim) Hebrew numeral like "קסז" or "לו", or an arabic number.
+    Tokens with punctuation are excluded on purpose: "מ' רלו", "פ"ג ה"ב" etc. are section-name abbreviations
+    or are already handled by the address-type regexes.
+    """
+    return bool(token) and token not in _NUMERAL_LOOKALIKE_WORDS and _HEB_NUMERAL_TOKEN_RE.match(token) is not None
+
+
+def _split_merged_numbered_part_spans(part_spans: list[NESpan]) -> list[NESpan]:
+    """
+    The NER model sometimes merges two consecutive bare numbers into one NUMBERED part, e.g. "וקסז ו" (siman 167
+    seif 6) or "ולו א" (daf 36 amud a). Address types only parse one section per part, so such parts never resolve.
+    Split them into one NUMBERED part per whitespace-separated token, matching how the model usually labels them.
+    A leading vav ("and") on the first token is allowed.
+    """
+    if any(RefPartType.span_label_to_enum(part_span.label) == RefPartType.IBID for part_span in part_spans):
+        # "רש"י שם צו א" resolves via ibid only while "צו א" stays one daf+amud part; keep NER's segmentation
+        return part_spans
+    out = []
+    for part_span in part_spans:
+        if RefPartType.span_label_to_enum(part_span.label) != RefPartType.NUMBERED:
+            out.append(part_span)
+            continue
+        text = part_span.text
+        token_matches = list(re.finditer(r"\S+", text))
+        if len(token_matches) < 2:
+            out.append(part_span)
+            continue
+        tokens = [m.group() for m in token_matches]
+        first = tokens[0][1:] if tokens[0].startswith("ו") and len(tokens[0]) > 1 else tokens[0]
+        if not all(_is_bare_hebrew_numeral_token(tok) for tok in [first] + tokens[1:]):
+            out.append(part_span)
+            continue
+        start, _ = part_span.range
+        for m in token_matches:
+            out.append(NESpan(part_span.doc, start + m.start(), start + m.end(), part_span.label))
+    return out

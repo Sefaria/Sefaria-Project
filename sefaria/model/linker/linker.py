@@ -12,8 +12,18 @@ from sefaria.model.linker.abstract_resolved_entity import AbstractResolvedEntity
 from sefaria.model.linker.category_resolver import CategoryResolver, ResolvedCategory
 from sefaria.model.linker.linker_entity_recognizer import LinkerEntityRecognizer
 from sefaria.model.linker.named_entity_resolver import NamedEntityResolver, ResolvedNamedEntity
+from sefaria.model.linker.raw_ref_cleaner import clean_raw_refs, reject_impossible_resolutions
 from sefaria.model.linker.ref_part import RawNamedEntity, RawRef
-from sefaria.model.linker.ref_resolver import PossiblyAmbigResolvedRef, RefResolver, ResolutionThoroughness, ResolvedRef
+from sefaria.model.linker.internal_footnote_ref_resolver import InternalFootnoteRefResolver
+from sefaria.model.linker.ref_part_and_node_match import RefPartAndNodeMatch
+from sefaria.model.linker.relative_ref_resolver import resolve_entry_headings_and_filter
+from sefaria.model.linker.ref_resolver import (
+    ContextType,
+    PossiblyAmbigResolvedRef,
+    RefResolver,
+    ResolutionThoroughness,
+    ResolvedRef,
+)
 from sefaria.model.text import Ref
 
 logger = structlog.get_logger(__name__)
@@ -68,6 +78,7 @@ class Linker:
         self._ref_resolver = ref_resolver
         self._ne_resolver = ne_resolver
         self._cat_resolver = cat_resolver
+        self._internal_fn_resolver = InternalFootnoteRefResolver(ref_resolver._lang) if ref_resolver else None
 
     def bulk_link(
         self,
@@ -167,6 +178,14 @@ class Linker:
         :return:
         """
 
+        resolve_internal = self._internal_fn_resolver is not None and self._internal_fn_resolver.applies_to(
+            book_context_ref
+        )
+        # always keep failures while linking: internal footnote refs ("ציון 5") and relative citations
+        # ("לעיל: <chapter>") are resolved from failures below; failures are stripped at the end if not requested
+        with_failures = link_kwargs.pop("with_failures", False)
+        link_kwargs["with_failures"] = True
+
         # link text without footnotes
         fn_normalizer = NormalizerFactory.get("footnote")
         normalized_input = fn_normalizer.normalize(input_str)
@@ -190,7 +209,69 @@ class Linker:
                 fn_doc.align_to_new_doc(NEDoc(input_str), offset)
                 linked_doc = linked_doc.merge(fn_doc)
 
+        if resolve_internal:
+            self._resolve_internal_footnote_refs(
+                linked_doc, input_str, [r for r, _ in footnote_ranges], book_context_ref
+            )
+        linked_doc.resolved_refs = resolve_entry_headings_and_filter(
+            linked_doc.resolved_refs, input_str, book_context_ref
+        )
+        if not with_failures:
+            linked_doc.resolved_refs, linked_doc.resolved_named_entities, linked_doc.resolved_categories = (
+                _remove_failures(
+                    linked_doc.resolved_refs, linked_doc.resolved_named_entities, linked_doc.resolved_categories
+                )
+            )
         return linked_doc
+
+    def _resolve_internal_footnote_refs(
+        self, linked_doc: LinkedDoc, input_str: str, footnote_ranges: list[tuple[int, int]], book_context_ref: Ref
+    ) -> None:
+        """
+        Replace failed citations that are internal footnote cross-references ("ציון 5") with ResolvedRefs to the
+        segment containing that footnote. See InternalFootnoteRefResolver.
+        """
+        new_resolved_refs = []
+        for resolved in linked_doc.resolved_refs:
+            entry_xref = self._get_entry_xref_with_footnote_pointer(resolved, book_context_ref)
+            if (resolved.resolution_failed and not resolved.is_ambiguous) or entry_xref:
+                start, end = resolved.raw_entity.char_indices
+                fn_range = next((r for r in footnote_ranges if r[0] <= start < r[1]), None)
+                try:
+                    oref = self._internal_fn_resolver.resolve(input_str, (start, end), fn_range, book_context_ref)
+                except Exception:
+                    logger.exception("internal footnote ref resolution failed", text=resolved.raw_entity.text)
+                    oref = None
+                if oref is not None:
+                    raw_ref = resolved.raw_entity
+                    resolved = ResolvedRef(
+                        raw_ref,
+                        [RefPartAndNodeMatch(tuple(raw_ref.raw_ref_parts), None, True)],
+                        oref,
+                        context_ref=book_context_ref,
+                        context_type=ContextType.INTERNAL_FOOTNOTE,
+                    )
+            new_resolved_refs.append(resolved)
+        linked_doc.resolved_refs = new_resolved_refs
+
+    @staticmethod
+    def _get_entry_xref_with_footnote_pointer(resolved, book_context_ref: Ref) -> bool:
+        """
+        True if `resolved` is a see-entry cross reference already resolved to whole entries of the current book
+        ("ע\"ע הקטרה (א) ציון 118" -> "Encyclopedia Talmudit, הקטרה (א)") whose text also points at a footnote.
+        The internal footnote resolver then refines it to the segment holding that footnote (and, when the entry
+        name only prefix-matched a shorter headword, picks the right entry).
+        """
+        if resolved.resolution_failed or book_context_ref is None:
+            return False
+        if "ציו" not in resolved.raw_entity.text:
+            return False
+        candidates = resolved.resolved_raw_refs if resolved.is_ambiguous else [resolved]
+        for cand in candidates:
+            oref = getattr(cand, "ref", None)
+            if oref is None or oref.index.title != book_context_ref.index.title or oref.is_segment_level():
+                return False
+        return True
 
     def link_by_paragraph(
         self, input_str: str, book_context_ref: Ref | None = None, *link_args, **link_kwargs
@@ -243,6 +324,9 @@ class Linker:
         @param reset_ibids:
         @return:
         """
+        if raw_refs:
+            # drop NER false positives (e.g. "ראשונים") and strip glued discourse words (e.g. "בד' הרמב"ם")
+            raw_refs = clean_raw_refs(raw_refs, raw_refs[0].lang)
         possibly_resolved_cats = self._cat_resolver.bulk_resolve(raw_refs)
         unresolved_raw_refs = [r.raw_entity for r in filter(lambda r: r.resolution_failed, possibly_resolved_cats)]
         resolved_cats = list(filter(lambda r: not r.resolution_failed, possibly_resolved_cats))
@@ -250,6 +334,7 @@ class Linker:
         resolved_refs = self._ref_resolver.bulk_resolve(
             unresolved_raw_refs, book_context_ref, thoroughness, reset_ibids=reset_ibids
         )
+        resolved_refs = reject_impossible_resolutions(resolved_refs)
         return resolved_refs, resolved_cats
 
 
