@@ -2192,7 +2192,9 @@ const EKeyName = ({ name }) => {
   };
   return (
     <span className="devE-tipWrap devE-keyName" onMouseEnter={measure}>
-      <span className="devE-keyNameText" ref={textRef}>
+      {/* dir on the name only: an English name in the Hebrew interface still sits at the start (right) of its cell,
+          and the Created line under it stays Hebrew (Penina, 2026-12-01). */}
+      <span className="devE-keyNameText" ref={textRef} dir="auto">
         {name}
       </span>
       {cut ? (
@@ -2486,9 +2488,22 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     form.set('organization', '');
     form.set('websiteUrl', '');
   };
+  /* The chosen project's name in the dropdown follows its Project name field 2 seconds after typing stops, with the
+     key loader's spinner (small) after the Project name label meanwhile (Penina, prod pass 2026-12-01). */
+  const pickedId = project ? project.id : null;
+  const [pickerName, setPickerName] = useState({ id: pickedId, name: form.fields.name });
+  useEffect(() => {
+    const t = setTimeout(() => setPickerName({ id: pickedId, name: form.fields.name }), 2000);
+    return () => clearTimeout(t);
+  }, [form.fields.name, pickedId]);
+  const shownName = (n) => (n || '').trim() || (project ? project.name : '');
+  /* A name typed for another project (or a new one) never shows for this one. */
+  const pickerShown = shownName(pickerName.id === pickedId ? pickerName.name : '');
+  const namePending = !!project && !creating && pickerShown !== shownName(form.fields.name);
   const picker = (
     <EProjectPicker
-      projects={projects || []}
+      pending={namePending}
+      projects={(projects || []).map((p) => (project && p.id === project.id ? { ...p, name: pickerShown } : p))}
       value={creating ? E_NEW_PROJECT : project ? project.id : undefined}
       canAddNew={canAddNew}
       onPick={(id) => {
@@ -3056,20 +3071,22 @@ const E_SHARE_LINK = typeof window !== 'undefined' && new URLSearchParams(window
    instead of the welcome screen. */
 const E_CONTINUE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('continue');
 /* "+ Create a new project" only shows while the account can add one: under the project limit (2026-11-08). */
-const EProjectPicker = ({ projects, value, onPick, canAddNew = true }) => (
-  <Select
-    id="devESharePick"
-    value={value || ''}
-    onChange={onPick}
-    label={tK('developer.publish_form.project_picker.label')}
-    placeholder={eBi('developer.publish_form.project_picker.placeholder')}
-    options={[
-      ...projects.map((p) => ({ value: p.id, label: { en: p.name, he: p.name } })),
-      ...(canAddNew
-        ? [{ value: E_NEW_PROJECT, label: eBi('developer.publish_form.project_picker.option.new_project') }]
-        : []),
-    ]}
-  />
+const EProjectPicker = ({ projects, value, onPick, canAddNew = true, pending = false }) => (
+  <div className={'devE-pickWrap' + (pending ? ' is-pending' : '')}>
+    <Select
+      id="devESharePick"
+      value={value || ''}
+      onChange={onPick}
+      label={tK('developer.publish_form.project_picker.label')}
+      placeholder={eBi('developer.publish_form.project_picker.placeholder')}
+      options={[
+        ...projects.map((p) => ({ value: p.id, label: { en: p.name, he: p.name } })),
+        ...(canAddNew
+          ? [{ value: E_NEW_PROJECT, label: eBi('developer.publish_form.project_picker.option.new_project') }]
+          : []),
+      ]}
+    />
+  </div>
 );
 
 const EHome = ({
@@ -3510,7 +3527,7 @@ const EHome = ({
                     <tbody>
                       {project.keys.map((apiKey) => (
                         <tr key={apiKey.id} className={'devE-keyRowT' + (apiKey.id === freshKeyId ? ' is-new' : '')}>
-                          <td data-l={vK('developer.home.keys_table.name.label')} dir="auto">
+                          <td data-l={vK('developer.home.keys_table.name.label')}>
                             <EKeyName name={apiKey.label} />
                             {/* Narrow desktop tables fold the Created column into this caption (s2.css). */}
                             <span className="devE-keyDateSub" aria-hidden="true">
