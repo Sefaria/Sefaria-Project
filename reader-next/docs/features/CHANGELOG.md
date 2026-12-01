@@ -4,6 +4,17 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-01 — a live room beside the social page
+
+### Changed
+
+- **SHL-079** (changed) A live room's text is beside the social page (Sefaria Social spec 066). An address with
+  `ctx=social.room.<id>` shows Social in its column, the room's own page on a cold load. Social's moves between its pages change
+  only the column (new entries with the same reader address, so Back steps through them in the room), `openBeside` keeps the room,
+  and nothing in the shell ends the session: Escape does nothing in a room, the text's close button shows Social, and on a phone a
+  floating "Return to room" / "Back to the text" switches between them. Reader links keep a `social.*` context, and a page Django
+  serves opens in a new tab while one is active.
+
 ## 2026-11-25 — findings in the sidebar
 
 ### Built

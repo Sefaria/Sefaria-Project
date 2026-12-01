@@ -4,7 +4,8 @@
 //
 // The page mount shows where the reader is and offers three moves: open a ref in a room context through host.navigate, apply a
 // snapshot through the reader state API, and build a link through host.href. The persistent mount renders nothing until the reader
-// is in a context (ctx), then shows it with a "Leave" button. Both expose their host on window.__socialHost for the spec.
+// is in a context (ctx), then shows it with a "Leave" button. Both expose their host on window.__socialHost for the spec. A page in
+// the column beside a room's text is reached through host.navigate from the spec (window.__socialHost).
 import { CTX, describeContext } from "./chunk.js";
 
 const el = (tag, attrs, ...children) => {
@@ -47,6 +48,8 @@ function mountPage(root, host) {
       el("button", { type: "button", "data-testid": "surface-open-room", onclick: () => host.navigate(roomHref) }, "Open Genesis 1 in the room"),
       // contract 1.1: a text beside the page (an older reader has no openBeside: navigate instead)
       el("button", { type: "button", "data-testid": "surface-open-beside", onclick: () => (host.openBeside ? host.openBeside("/Genesis.1.3?lang=bi") : host.navigate("/Genesis.1.3?lang=bi")) }, "Open Genesis 1:3 beside"),
+      // another of the surface's own pages (in a live room it opens in the column beside the room's text: Sefaria Social spec 066)
+      el("button", { type: "button", "data-testid": "surface-open-profile", onclick: () => host.navigate("/social/u/reference") }, "Open a profile"),
       el("input", { "data-testid": "surface-kept", "aria-label": "Something typed on the page" }),
       el(
         "button",
@@ -71,6 +74,14 @@ function mountPage(root, host) {
   };
 }
 
+function leave(host) {
+  const off = host.reader.context.subscribe(() => {
+    off();
+    host.navigate("/social", { replace: true });
+  });
+  host.navigate(host.reader.state.getSnapshot().url, { replace: true });
+}
+
 function mountPersistent(root, host) {
   window.__socialHost = host;
   const render = () => {
@@ -90,7 +101,9 @@ function mountPersistent(root, host) {
           },
           "Follow to Genesis 2",
         ),
-        el("button", { type: "button", "data-testid": "surface-leave", onclick: () => host.navigate("/social") }, "Leave"),
+        // leaving a room (Sefaria Social spec 066 AC-001): the context comes off the reader's address first (in a room the reader
+        // keeps Social's pages in the column), then the surface's page
+        el("button", { type: "button", "data-testid": "surface-leave", onclick: () => leave(host) }, "Leave"),
       ),
     );
   };
