@@ -397,22 +397,35 @@ class TermMatcher:
 
 
 class IbidHistory:
-    def __init__(self, last_n_titles: int = 3, last_n_refs: int = 3):
+    def __init__(self, last_n_titles: int = 10, last_n_refs: int = 3):
         self.last_n_titles = last_n_titles
         self.last_n_refs = last_n_refs
         self._last_refs: list[text.Ref] = []
         self._last_titles: list[str] = []
         self._title_ref_map: dict[str, text.Ref] = {}
+        # refs recorded before the most recent unresolved citation. They are only offered to citations that
+        # explicitly name a book (e.g. "רש\"י שם"), never to bare ibids ("שם ס\"ק יא") which may well refer
+        # to the citation that failed to resolve.
+        self._stale_refs: list[text.Ref] = []
+        self._stale_title_ref_map: dict[str, text.Ref] = {}
+        self._stale_titles: list[str] = []
+        self._num_recorded = 0
+        self._recency: dict[str, int] = {}
 
     def _get_last_refs(self) -> list[text.Ref]:
         return self._last_refs
 
     def _set_last_match(self, oref: text.Ref):
+        self._num_recorded += 1
+        self._recency[oref.normal()] = self._num_recorded
         self._last_refs += [oref]
         title = oref.index.title
-        if title not in self._title_ref_map:
-            self._last_titles += [title]
-        self._title_ref_map[oref.index.title] = oref
+        if title in self._title_ref_map:
+            # keep titles in order of most recent use so the least recently cited title is evicted first
+            self._last_titles.remove(title)
+            del self._title_ref_map[title]
+        self._last_titles += [title]
+        self._title_ref_map[title] = oref
 
         # enforce last_n_titles
         if len(self._last_titles) > self.last_n_titles:
@@ -425,8 +438,66 @@ class IbidHistory:
 
     last_refs = property(_get_last_refs, _set_last_match)
 
-    def get_ref_by_title(self, title: str) -> text.Ref | None:
-        return self._title_ref_map.get(title, None)
+    def get_ref_by_title(self, title: str, include_stale: bool = False) -> text.Ref | None:
+        oref = self._title_ref_map.get(title, None)
+        if oref is None and include_stale:
+            oref = self._stale_title_ref_map.get(title, None)
+        return oref
+
+    def get_last_refs(self, include_stale: bool = False) -> list[text.Ref]:
+        if not include_stale:
+            return self._last_refs
+        fresh = set(self._last_refs)
+        return [r for r in self._stale_refs if r not in fresh] + self._last_refs
+
+    def get_all_refs_by_recency(self, include_stale: bool = False) -> list[text.Ref]:
+        """
+        All distinct refs this history can offer, most recent first
+        """
+        refs = [self._title_ref_map[title] for title in reversed(self._last_titles)]
+        if include_stale:
+            refs += [
+                self._stale_title_ref_map[title]
+                for title in reversed(self._stale_titles)
+                if title not in self._title_ref_map
+            ]
+        return refs
+
+    def is_fresh(self, oref: text.Ref) -> bool:
+        """
+        Was `oref` recorded after the most recent unresolved citation?
+        """
+        return oref in self._last_refs or oref in self._title_ref_map.values()
+
+    def get_recency(self, oref: text.Ref | None) -> int:
+        """
+        Higher is more recent. -1 if `oref` was never recorded.
+        """
+        if oref is None:
+            return -1
+        return self._recency.get(oref.normal(), -1)
+
+    def mark_failure(self) -> None:
+        """
+        A citation failed to resolve. Move the current history to the stale history instead of forgetting it.
+        """
+        if len(self._last_refs) == 0 and len(self._title_ref_map) == 0:
+            return
+        for oref in self._last_refs:
+            if oref in self._stale_refs:
+                self._stale_refs.remove(oref)
+            self._stale_refs += [oref]
+        self._stale_refs = self._stale_refs[-self.last_n_refs:]
+        for title in self._last_titles:
+            if title in self._stale_titles:
+                self._stale_titles.remove(title)
+            self._stale_titles += [title]
+            self._stale_title_ref_map[title] = self._title_ref_map[title]
+        while len(self._stale_titles) > self.last_n_titles:
+            del self._stale_title_ref_map[self._stale_titles.pop(0)]
+        self._last_refs = []
+        self._last_titles = []
+        self._title_ref_map = {}
 
 
 class RefResolver:
@@ -569,7 +640,7 @@ class RefResolver:
 
     def _update_ibid_history(self, raw_ref: RawRef, resolved_ref: PossiblyAmbigResolvedRef | None):
         if resolved_ref is None:
-            self.reset_ibid_history()
+            self._ibid_history.mark_failure()
         elif resolved_ref.is_ambiguous:
             for rr in resolved_ref.resolved_raw_refs:
                 if rr.ref is None:
@@ -581,6 +652,90 @@ class RefResolver:
             pass
         else:
             self._ibid_history.last_refs = resolved_ref.ref
+
+    def _is_sectionless_ibid_match(self, match: ResolvedRef) -> bool:
+        """
+        A match that used ibid context but ended up with no sections at all (e.g. "Tur, Yoreh De'ah" from context
+        "Tur, Yoreh De'ah 288", or "Kiddushin" from an older "Ran on Kiddushin 19a") means the context's sections
+        couldn't be carried over. Such matches are rarely what the author meant, so they are discarded unless the
+        context itself was a sectionless ref recorded after the last unresolved citation.
+        """
+        if match.context_type != ContextType.IBID or match.context_ref is None or match.ref is None:
+            return False
+        if len(match.ref.sections) > 0:
+            return False
+        return len(match.context_ref.sections) > 0 or not self._ibid_history.is_fresh(match.context_ref)
+
+    _BARE_NUMBER_RE = re.compile(r'[\u05d0-\u05ea]{1,3}|[\u05d0-\u05ea]+["\'\u05f3\u05f4][\u05d0-\u05ea]?')
+    _EXPLICIT_ADDRESS_RE = re.compile(r'(פ[\u05d0-\u05ea]?["\u05f4]|פרק|סי|ס["\u05f4]|דף|ריש|סוף)')
+
+    @staticmethod
+    def _is_unanchored_ibid_number_match(match: ResolvedRef) -> bool:
+        """
+        An ibid match with exactly one bare number (e.g. "רמ\"א בשו\"ע שם יג", "גמ' שם ב", "ושו\"ע שם ה") where no
+        section was taken from the ibid context. A lone bare number after "שם" denotes a subsection of the cited place
+        (seif 13 of the same siman, amud b of the same daf), so reading it as a top-level section of the book
+        ("Shulchan Arukh, Choshen Mishpat 13", "Bekhorot 2") is almost always wrong. Explicitly marked addresses
+        ("שם פ\"ג", "שם פי\"ב", "שם קו:", "שם צו א") are kept.
+        """
+        if match.context_type != ContextType.IBID or match.ref is None:
+            return False
+        if any(isinstance(part, SectionContext) for part in match.resolved_parts):
+            return False
+        raw_parts = [part for part in match.raw_entity.parts_to_match if not part.is_context]
+        if not any(part.type == RefPartType.IBID for part in raw_parts):
+            # e.g. "ערוך השולחן תצג" after "Arukh HaShulchan, Orach Chaim 400" legitimately replaces the siman
+            return False
+        numbered = [part for part in raw_parts if part.type == RefPartType.NUMBERED]
+        if len(numbered) != 1:
+            return False
+        num_text = numbered[0].text.strip()
+        if num_text.startswith("ו") and len(num_text) > 1:
+            num_text = num_text[1:]
+        if RefResolver._EXPLICIT_ADDRESS_RE.match(num_text):
+            return False
+        return RefResolver._BARE_NUMBER_RE.fullmatch(num_text) is not None
+
+    def _prefer_most_recent_ibid_context(self, resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
+        """
+        When every remaining candidate was resolved using ibid context, an ibid refers to the most recently cited
+        source that fits it. Keep only candidates whose context ref is the most recent one.
+        """
+        if not all(r.context_type == ContextType.IBID and r.context_ref is not None for r in resolved_refs):
+            return resolved_refs
+        recencies = [self._ibid_history.get_recency(r.context_ref) for r in resolved_refs]
+        max_recency = max(recencies)
+        if max_recency < 0:
+            return resolved_refs
+        return [r for r, rec in zip(resolved_refs, recencies) if rec == max_recency]
+
+    @staticmethod
+    def _can_use_stale_ibid(raw_ref: RawRef) -> bool:
+        """
+        Refs recorded before the last unresolved citation may only be used by citations that both name a book and
+        explicitly say "ibid" (e.g. "רש\"י שם", "רמב\"ם שם ה\"ב"). The named book anchors which earlier citation
+        is meant, so an intervening unresolved citation of some other book doesn't matter.
+        """
+        part_types = {part.type for part in raw_ref.parts_to_match if not part.is_context}
+        return RefPartType.NAMED in part_types and RefPartType.IBID in part_types
+
+    def _get_ibid_ref_for_match(self, match: "ResolvedRef") -> text.Ref | None:
+        """
+        Return the ibid ref that can supply section context to `match`.
+        First choice is the most recent ref to the same book. Otherwise, the most recent ref
+        that shares a base text with `match`, e.g. "Beitzah 35a" for a match on "Rashi on Beitzah".
+        """
+        include_stale = self._can_use_stale_ibid(match.raw_entity)
+        title = match.ref.index.title
+        oref = self._ibid_history.get_ref_by_title(title, include_stale=include_stale)
+        if oref is not None:
+            return oref
+        match_titles = {title} | set(getattr(match.ref.index, "base_text_titles", []) or [])
+        for oref in self._ibid_history.get_all_refs_by_recency(include_stale=include_stale):
+            context_titles = {oref.index.title} | set(getattr(oref.index, "base_text_titles", []) or [])
+            if context_titles & match_titles:
+                return oref
+        return None
 
     def get_ref_part_title_trie(self) -> MatchTemplateTrie:
         return self._ref_part_title_trie
@@ -676,8 +831,26 @@ class RefResolver:
         temp_resolved_list = self.refine_ref_part_matches(
             book_context_ref, unrefined_matches, keep_disqualified=keep_disqualified
         )
+        parallel_rewritten = set()
+        if CitationConvention.PARALLEL_SIMAN_IBID in conventions and not keep_disqualified:
+            # rewrite before the ibid filters: "ושו\"ע שם ח" after "טור יו\"ד פז" is a bare-number ibid that the
+            # unanchored-number filter would otherwise drop, though the parallel Tur siman anchors it (SA YD 87:8)
+            rewritten_list = []
+            for r in temp_resolved_list:
+                new_r = _apply_parallel_siman_ibid(raw_ref, r, self._ibid_history.last_refs)
+                if new_r is not r:
+                    parallel_rewritten.add(id(new_r))
+                rewritten_list.append(new_r)
+            temp_resolved_list = rewritten_list
+        temp_resolved_list = [
+            r for r in temp_resolved_list
+            if id(r) in parallel_rewritten
+            or (not self._is_sectionless_ibid_match(r) and not self._is_unanchored_ibid_number_match(r))
+        ]
         if conventions and not keep_disqualified:
             temp_resolved_list = _apply_citation_conventions(conventions, raw_ref, temp_resolved_list)
+        if len(temp_resolved_list) > 1:
+            temp_resolved_list = self._prefer_most_recent_ibid_context(temp_resolved_list)
         if CitationConvention.PARALLEL_SIMAN_IBID in conventions and len(temp_resolved_list) == 1 and not keep_disqualified:
             temp_resolved_list = [
                 _apply_parallel_siman_ibid(raw_ref, temp_resolved_list[0], self._ibid_history.last_refs)
@@ -764,10 +937,11 @@ class RefResolver:
                 for base_text_title in (getattr(book_context_ref.index, "base_text_titles", []))
             ]
         if not self._is_detached_numbered_continuation(raw_ref):
-            ibid_refs = self._ibid_history.last_refs
+            ibid_refs = self._ibid_history.get_last_refs(include_stale=self._can_use_stale_ibid(raw_ref))
             if self._is_numbered_continuation(raw_ref) and ibid_refs:
                 # "and N" continues the citation right before it, never an older one
-                ibid_refs = ibid_refs[-1:]
+                max_recency = max(self._ibid_history.get_recency(r) for r in ibid_refs)
+                ibid_refs = [r for r in ibid_refs if self._ibid_history.get_recency(r) == max_recency]
             contexts += [(ibid_ref, ContextType.IBID) for ibid_ref in ibid_refs]
         matches = context_free_matches
         if len(matches) == 0:
@@ -913,7 +1087,7 @@ class RefResolver:
             # if unrefined_match already used context, make sure it continues to use it
             # otherwise, consider other possible context
             context_ref_list = (
-                [book_context_ref, self._ibid_history.get_ref_by_title(unrefined_match.ref.index.title)]
+                [book_context_ref, self._get_ibid_ref_for_match(unrefined_match)]
                 if unrefined_match.context_ref is None
                 else [unrefined_match.context_ref]
             )
@@ -945,7 +1119,7 @@ class RefResolver:
 
     @staticmethod
     def _get_section_contexts(
-        context_ref: text.Ref, match_index: text.Index, common_index: text.Index
+        context_ref: text.Ref, match_index: text.Index, common_index: text.Index, match_ref: text.Ref | None = None
     ) -> list[SectionContext]:
         """
         Currently doesn't work if any of the indexes are complex texts
@@ -955,8 +1129,8 @@ class RefResolver:
         :param common_index: Index
         """
 
-        def get_section_set(index: text.Index) -> set[tuple[str, str, bool]]:
-            root_node = index.nodes.get_default_child() or index.nodes
+        def get_section_set(index: text.Index, node=None) -> set[tuple[str, str, bool]]:
+            root_node = node or index.nodes.get_default_child() or index.nodes
             try:
                 referenceable_sections = getattr(
                     root_node, "referenceableSections", [True] * len(root_node.addressTypes)
@@ -973,11 +1147,34 @@ class RefResolver:
         referenceable_sections = getattr(context_node, "referenceableSections", [True] * len(context_node.addressTypes))
         context_sec_list = list(zip(context_node.addressTypes, context_node.sectionNames, referenceable_sections))
         match_sec_set = get_section_set(match_index)
-        common_sec_set = get_section_set(common_index) & match_sec_set & set(context_sec_list)
+        common_index_sec_set = get_section_set(common_index)
+        if (
+            match_ref is not None
+            and common_index.title == context_ref.index.title == match_ref.index.title
+            and match_ref.index_node.full_title("en") == context_node.full_title("en")
+        ):
+            # complex text (e.g. "Tur, Yoreh De'ah" in context "Tur, Yoreh De'ah 288"): the index root has no
+            # sections but the match and context share the same jagged array node, so use its sections
+            match_sec_set = get_section_set(match_index, context_node)
+            common_index_sec_set = match_sec_set
+        common_sec_set = common_index_sec_set & match_sec_set & set(context_sec_list)
         if len(common_sec_set) == 0:
             return []
         sec_contexts = []
         for isec, sec_tuple in enumerate(context_sec_list):
+            if (
+                isec < len(context_ref.sections)
+                and isec < len(context_ref.toSections)
+                and context_ref.sections[isec] != context_ref.toSections[isec]
+            ):
+                addr_type = schema.AddressType.to_class_by_address_type(sec_tuple[0])
+                lacks_amud = hasattr(addr_type, "sections_lack_amud") and addr_type.sections_lack_amud(
+                    context_ref.sections[isec], context_ref.toSections[isec]
+                )
+                if not lacks_amud:
+                    # the context spans several sections at this depth (e.g. "Leviticus 1:1-5:26"), so neither this
+                    # section nor any deeper one can be inferred from it
+                    break
             if sec_tuple in common_sec_set and isec < len(context_ref.sections):
                 addr_type_str, sec_name, referenceable = sec_tuple
                 if not referenceable:
@@ -1050,7 +1247,9 @@ class RefResolver:
         matches = []
         for common_base_text in context_titles & match_titles:
             common_index = text.library.get_index(common_base_text)
-            sec_contexts = RefResolver._get_section_contexts(context_ref, ref_part_match.ref.index, common_index)
+            sec_contexts = RefResolver._get_section_contexts(
+                context_ref, ref_part_match.ref.index, common_index, ref_part_match.ref
+            )
             term_contexts = RefResolver._get_all_term_contexts(context_ref.index_node, include_root=False)
             context_to_consider = sec_contexts + term_contexts
             temp_matches = self._get_refined_ref_part_matches_recursive(ref_part_match, ref_parts + context_to_consider)

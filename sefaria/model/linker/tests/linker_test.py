@@ -311,11 +311,12 @@ def test_multiple_ambiguities():
     m0 = resolved[0]
     m1 = resolved[1]
 
-    # Expectations: both ambiguous between the two seeded books
-    assert m0.is_ambiguous
-    assert m1.is_ambiguous
-    assert {ref.ref for ref in m0.resolved_raw_refs} == {Ref("Psalms 105:18"), Ref("Genesis 41:15")}
-    assert {ref.ref for ref in m1.resolved_raw_refs} == {Ref("Psalms 105:39"), Ref("Genesis 41:39")}
+    # Expectations: an ibid refers to the most recently cited source, so the ambiguity between the two seeded
+    # books is resolved in favor of the later one (Psalms)
+    assert not m0.is_ambiguous
+    assert not m1.is_ambiguous
+    assert m0.ref == Ref("Psalms 105:18")
+    assert m1.ref == Ref("Psalms 105:39")
 
 
 @pytest.mark.parametrize(
@@ -469,12 +470,12 @@ def test_multiple_ambiguities():
         # Mis-classified part types
         [crrd(['@ושו"ע', "#אה״ע", "#סי׳ כ״ח", "#סעיף א"]), ("Shulchan Arukh, Even HaEzer 28:1",)],
         # Ibid
-        [crrd(["&שם", "#ז"], prev_trefs=["Genesis 1"]), ["Genesis 7", "Genesis 1:7"]],  # ambiguous ibid
+        [crrd(["&שם", "#ז"], prev_trefs=["Genesis 1"]), ["Genesis 1:7"]],  # a lone bare number after ibid is a subsection
         [
             crrd(["&Ibid", "#12"], prev_trefs=["Exodus 1:7"], lang="en"),
             ["Exodus 1:12", "Exodus 12"],
         ],  # ambiguous ibid when context is segment level (not clear if this is really ambiguous. maybe should only have segment level result)
-        [crrd(["#ב", "#ז"], prev_trefs=["Genesis 1:3", "Exodus 1:3"]), ["Genesis 2:7", "Exodus 2:7"]],
+        [crrd(["#ב", "#ז"], prev_trefs=["Genesis 1:3", "Exodus 1:3"]), ["Exodus 2:7"]],  # most recent context wins
         [crrd(["@בראשית", "&שם", "#ז"], prev_trefs=["Exodus 1:3", "Genesis 1:3"]), ["Genesis 1:7"]],
         [crrd(["&שם", "#ב", "#ז"], prev_trefs=["Genesis 1"]), ["Genesis 2:7"]],
         [crrd(["#פרק ד"], prev_trefs=["Genesis 1"]), ("Genesis 4",)],
@@ -516,7 +517,7 @@ def test_multiple_ambiguities():
         ],  # ibid named part that's not root
         [
             crrd(['@רש"י', "&שם"], prev_trefs=["Genesis 25:9", "Rashi on Genesis 21:20"]),
-            ["Rashi on Genesis 21:20", "Rashi on Genesis 25:9"],
+            ["Rashi on Genesis 21:20"],  # most recent context wins
         ],  # ambiguous ibid
         [
             crrd(["@Job"], lang="en", prev_trefs=["Job 1:1"]),
