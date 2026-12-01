@@ -27,6 +27,11 @@ const (
 	CodeKeyInvalid       = "api_key_invalid"
 	CodeOriginNotAllowed = "origin_not_allowed"
 
+	msgKeyInvalid    = "This API key is not valid. It may have been deleted; create a new one in Developer Settings."
+	msgKeyNotSfr     = "This API key is not valid. Sefaria API keys start with sfr_; create one in Developer Settings."
+	msgKeyRequired   = "This route requires an x-api-key header."
+	msgKeyNotInAuthz = " Send your key in the x-api-key header, not Authorization."
+
 	// KeyStatusHeader carries KeyNotAccepted upstream; nginx echoes it to the client as x-sefaria-key-status.
 	KeyStatusHeader      = "x-sefaria-key-status"
 	KeyStatusNotAccepted = "not_accepted"
@@ -181,7 +186,7 @@ func decide(l Lookup, cfg Config, r Request, meter string) Decision {
 		if !ok || k.Revoked {
 			// Gated: 401. Ungated: anonymous, so the page still loads, and the caller is told the key was not accepted.
 			if gated(cfg, r.Path) {
-				return notAccepted(deny(cfg, 401, CodeKeyInvalid, "The x-api-key is not valid for this project."))
+				return notAccepted(deny(cfg, 401, CodeKeyInvalid, msgKeyInvalid))
 			}
 			return notAccepted(allow("", TierAnonymous, CodeKeyInvalid))
 		}
@@ -206,7 +211,14 @@ func decide(l Lookup, cfg Config, r Request, meter string) Decision {
 		return allow("", TierEmbed, "preflight")
 	}
 	if gated(cfg, r.Path) {
-		return deny(cfg, 401, CodeKeyRequired, "This route requires an x-api-key header.")
+		// A gated route takes only sfr_ keys, so a legacy key here is an invalid key, not a missing one.
+		if r.APIKey != "" {
+			return deny(cfg, 401, CodeKeyInvalid, msgKeyNotSfr)
+		}
+		if keyInAuthorization(r.Authorization) {
+			return deny(cfg, 401, CodeKeyRequired, msgKeyRequired+msgKeyNotInAuthz)
+		}
+		return deny(cfg, 401, CodeKeyRequired, msgKeyRequired)
 	}
 	// Phase 1 verifies no tokens: a bearer token rides the anonymous tier, marked for the log.
 	if _, ok := BearerToken(r.Authorization); ok {
@@ -232,6 +244,15 @@ func Prefix(key string) string {
 		return key[:n]
 	}
 	return key
+}
+
+// keyInAuthorization reports whether an sfr_ key was sent in Authorization, bare or as a Bearer token.
+func keyInAuthorization(authorization string) bool {
+	tok, ok := BearerToken(authorization)
+	if !ok {
+		tok = strings.TrimSpace(authorization)
+	}
+	return strings.HasPrefix(tok, sfrPrefix)
 }
 
 func BearerToken(authorization string) (string, bool) {
