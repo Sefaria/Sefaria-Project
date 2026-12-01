@@ -125,6 +125,25 @@ export function isStarterRef(ref) {
   return NUSACH_KEYS.some((n) => starterLinks(n).some((link) => link.ref === norm));
 }
 
+export function switchTarget(ref, fromNusach, toNusach) {
+  // The switch rule: from `ref` in a book of `fromNusach` to `toNusach`. If `ref` is a starter
+  // link's ref for `fromNusach`, or sits under that link's recorded parent, the same link's ref in
+  // the other book; otherwise the other book's table of contents (its title).
+  const toBook = bookForNusach(toNusach);
+  if (!toBook) {
+    return null;
+  }
+  const norm = normalizeSiddurRef(ref);
+  const i = starterLinks(fromNusach).findIndex(
+    (link) => norm === link.ref || (link.parent && norm.startsWith(link.parent + ', '))
+  );
+  return i >= 0 ? starterLinks(toNusach)[i].ref : toBook;
+}
+
+export const isPickerSeen = () => !!$.cookie(PICKER_SEEN_COOKIE);
+
+export const markPickerSeen = () => $.cookie(PICKER_SEEN_COOKIE, '1', { path: '/' }); // session cookie
+
 export function siddurUrl(ref, nusach) {
   // In-app URL for `ref`, pinning the nusach's versions where needed.
   const versions = versionsForNusach(nusach);

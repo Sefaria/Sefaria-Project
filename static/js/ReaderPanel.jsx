@@ -21,6 +21,16 @@ import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
 import SiddurPage from './SiddurPage';
+import SiddurNusachPicker from './SiddurNusachPicker';
+import {
+  isPickerSeen,
+  isSiddurPersonalizationOn,
+  markPickerSeen,
+  nusachOfBook,
+  setNusach,
+  siddurUrl,
+  switchTarget,
+} from './sefaria/siddur';
 import UserStats from './UserStats';
 import SettingsPage, { EmailConfirmedPage, EmailLinkPage } from './SettingsPage';
 import ModeratorToolsPanel from './ModeratorToolsPanel';
@@ -58,6 +68,7 @@ class ReaderPanel extends Component {
       backButtonSettings: null,
       data: null,
       forceGuideOverlay: false,
+      siddurPickerClosed: false, // the reader closed or answered the nusach picker in this panel
     };
     this.sheetRef = React.createRef();
     this.readerContentRef = React.createRef();
@@ -424,6 +435,36 @@ class ReaderPanel extends Component {
       navigationTopicTitle: null,
       topicTitle: null,
     });
+  }
+  shouldShowSiddurPicker() {
+    // The nusach picker: over a siddur text whose book has a nusach, when no nusach is known and
+    // the reader has not closed it this visit, once nothing else covers the page.
+    if (!isSiddurPersonalizationOn() || this.props.pageCovered !== false || this.state.siddurPickerClosed) {
+      return false;
+    }
+    if (Sefaria.siddurNusach || this.state.menuOpen || !['Text', 'TextAndConnections'].includes(this.state.mode)) {
+      return false;
+    }
+    return !!nusachOfBook(this.currentBook()) && !isPickerSeen();
+  }
+  openInNusach(nusach) {
+    // The switch rule (static/js/sefaria/siddur.js switchTarget), through in-app navigation.
+    const ref = this.state.currentlyVisibleRef || this.currentRef();
+    const target = switchTarget(ref, nusachOfBook(this.currentBook()), nusach);
+    if (target && this.props.openURL) {
+      this.props.openURL(siddurUrl(target, nusach), true);
+    }
+  }
+  handleSiddurPickerContinue(choice) {
+    setNusach(choice);
+    this.setState({ siddurPickerClosed: true });
+    if (choice !== nusachOfBook(this.currentBook())) {
+      this.openInNusach(choice);
+    }
+  }
+  handleSiddurPickerClose() {
+    markPickerSeen();
+    this.setState({ siddurPickerClosed: true });
   }
   setNavigationCategories(categories) {
     this.conditionalSetState({ navigationCategories: categories });
@@ -1331,6 +1372,15 @@ class ReaderPanel extends Component {
           ) : null}
 
           {menu}
+          {this.shouldShowSiddurPicker() ? (
+            <SiddurNusachPicker
+              initialNusach={nusachOfBook(this.currentBook())}
+              onContinue={this.handleSiddurPickerContinue}
+              onClose={this.handleSiddurPickerClose}
+              onAuthNavigate={this.props.onAuthNavigate}
+              currentPath={Sefaria.util.currentPath()}
+            />
+          ) : null}
           {/* Guide overlay - currently only shows on the sheets editor but can be extended for other guide types */}
           {(() => {
             const guideType = this.getGuideType();
@@ -1351,6 +1401,7 @@ class ReaderPanel extends Component {
 }
 ReaderPanel.propTypes = {
   onAuthNavigate: PropTypes.func, // ReaderApp.handleAuthNavigate, for login links inside the panel
+  pageCovered: PropTypes.bool, // something (promo modal, cookie notice) covers the page; null while unknown
   initialState: PropTypes.object,
   interfaceLang: PropTypes.string,
   setCentralState: PropTypes.func,

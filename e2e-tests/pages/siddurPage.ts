@@ -40,6 +40,21 @@ export class SiddurPage extends HelperBase {
     await expect(this.nusachOption(nusach)).toHaveAttribute('aria-checked', 'true', { timeout: t(10000) });
   }
 
+  // ---- the nusach picker over a siddur text ----
+
+  get picker() {
+    return this.page.getByRole('dialog', { name: /nusach/i });
+  }
+
+  pickerOption(nusach: string) {
+    return this.picker.locator(`input[name="siddurNusach"][value="${nusach}"]`);
+  }
+
+  async continueInPicker() {
+    await this.picker.locator('.siddurNusachOk').click();
+    await expect(this.picker).toBeHidden({ timeout: t(10000) });
+  }
+
   async openStarterLink(key: string) {
     await this.starterLink(key).click();
     await expect(this.page.locator('.readerControlsOuter').first()).toBeVisible({ timeout: t(30000) });

@@ -160,7 +160,23 @@ class ReaderApp extends Component {
       // A logged-in user's "Hide Ask button" choice; null when logged out. Updated when they flip it,
       // so a remounted <lc-chatbot> gets the current value, not the one from page load.
       chatbotHideLauncher: props.chatbot_hide_launcher ?? null,
+      // What covers the page (the promo modal, the cookie notice), keyed by source. Null until
+      // mounted: both are browser-only, so on the server and the first client render the covers
+      // are unknown and overlays that wait on them (the siddur nusach picker) stay hidden.
+      pageCovers: null,
     };
+  }
+  setPageCover = (source, covering) => {
+    this.setState((state) => {
+      const covers = state.pageCovers || {};
+      return covers[source] === !!covering ? null : { pageCovers: { ...covers, [source]: !!covering } };
+    });
+  };
+  setModalCover = (covering) => this.setPageCover('modal', covering);
+  setCookieNoticeCover = (covering) => this.setPageCover('cookies', covering);
+  isPageCovered() {
+    // null while unknown (server render, before mount), else whether anything covers the page.
+    return this.state.pageCovers === null ? null : Object.values(this.state.pageCovers).some(Boolean);
   }
   setEditorSaveState = (nextState) => {
     this.setState({ editorSaveState: nextState });
@@ -293,6 +309,8 @@ class ReaderApp extends Component {
     }
 
     resumePendingAuthAttempt();
+    // Covers are now known: anything showing has reported itself during its own mount.
+    this.setState((state) => (state.pageCovers === null ? { pageCovers: {} } : null));
     if (sessionStorage.getItem('sa.reader_app_mounted') === null) {
       sessionStorage.setItem('sa.reader_app_mounted', 'true');
       sa_event('reader_app_mounted');
@@ -2791,6 +2809,7 @@ class ReaderApp extends Component {
           <ReaderPanel
             openPanelAt={this.openPanelAt}
             onAuthNavigate={this.handleAuthNavigate}
+            pageCovered={this.isPageCovered()}
             updateSearchState={updateSearchState}
             resetSearchFilters={resetSearchFilters}
             panelPosition={i}
@@ -2891,7 +2910,7 @@ class ReaderApp extends Component {
               <Button href="#main" className="skip-link">
                 {Sefaria._('reader_app.skip_to_main_content')}
               </Button>
-              <InterruptingMessage />
+              <InterruptingMessage onCoverChange={this.setModalCover} />
               <Banner onClose={this.setContainerMode} />
               <GoogleOneTap googleClientId={Sefaria.googleClientId} />
               <div className={classes} onClick={this.handleInAppLinkClick}>
@@ -2943,7 +2962,7 @@ class ReaderApp extends Component {
                   )}
                 </main>
                 {signUpModal}
-                <CookiesNotification />
+                <CookiesNotification onCoverChange={this.setCookieNoticeCover} />
               </div>
               <BannerImpressionProbe />
             </div>
