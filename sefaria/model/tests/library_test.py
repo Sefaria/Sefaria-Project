@@ -631,12 +631,15 @@ def test_get_he_text_titles():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.needs_corpus
 def test_build_index_maps_never_exposes_partial_maps(monkeypatch):
     import threading
 
     from sefaria.model import text as text_module
 
-    library.get_index("Genesis")  # make sure the maps are built
+    # Build the maps from Mongo as it is now: earlier tests may have left indexes in the
+    # maps that a rebuild drops, which would make the final count differ.
+    library._build_index_maps()
     full_index_count = len(library._index_map)
     full_title_keys = len(library._index_title_maps["en"])
     assert full_index_count > 100
@@ -691,12 +694,15 @@ def test_truncated_toc_is_not_published(monkeypatch):
         library._check_toc_plausible("toc", toc_with(150))  # badly truncated
 
 
+@pytest.mark.needs_corpus
 def test_refused_toc_leaves_shared_copies_in_place(monkeypatch):
     import sefaria.system.cache as scache
     from sefaria.system.exceptions import BuildDegradationError
 
-    library.get_toc()
-    library.get_toc_with_authors()
+    # rebuild=True writes the shared cache; a plain get_toc() can be served from this process's
+    # GenCache copy while the shared cache (cleared before every test) stays empty.
+    library.get_toc(rebuild=True)
+    library.get_toc_with_authors(rebuild=True)
     toc_before = scache.get_shared_cache_elem("toc")
     with_authors_before = scache.get_shared_cache_elem("toc_with_authors")
     assert toc_before and with_authors_before
