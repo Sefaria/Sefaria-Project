@@ -1,9 +1,8 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 Debug script: chunk and embed a single section ref, write output to a JSON file.
 
-Shows exactly what would be upserted into the library_chunks pgvector table,
+Shows exactly what would be upserted into the chunk_metadata/vectors pgvector tables,
 with embeddings truncated to their first 8 dimensions + L2 norm.
 
 Usage:
@@ -17,27 +16,31 @@ import sys
 from datetime import datetime
 
 import django
-django.setup()
 
-from sefaria.model import *
-from sefaria.search import setup_logging
+django.setup()
 
 from patot import ChunkerConfig, PatotChunker
 from patot.analytics import ChunkingRuntimeAnalytics
 
-from semantic_search.embedder import GeminiEmbedder
 from sefaria.helper.vector.embed_library_to_pgvector import (
+    build_chunk_data,
     collect_segment_records_by_section,
     get_index_context,
     get_version_context,
-    build_chunk_data,
 )
+from sefaria.model import *
+from sefaria.search import setup_logging
+from semantic_search.embedder import GeminiEmbedder
+from semantic_search.models import DEFAULT_EMBEDDING_MODEL_ID
 
 
-def chunk_to_dict(chunk) -> dict:
-    embedding = list(chunk.embedding) if chunk.embedding is not None else []
+def chunk_to_dict(built) -> dict:
+    """`built` is a `ChunkAndVector` (see embed_library_to_pgvector.py) - the
+    `chunk_metadata` row paired with the `vectors` row (text + embedding) it would become
+    once upserted."""
+    chunk = built.chunk
+    embedding = list(built.embedding) if built.embedding is not None else []
     d = {
-        "doc_id": chunk.doc_id,
         "index_title": chunk.index_title,
         "ref": chunk.ref,
         "url": chunk.url,
@@ -45,7 +48,10 @@ def chunk_to_dict(chunk) -> dict:
         "language": chunk.language,
         "version_title": chunk.version_title,
         "direction": chunk.direction,
-        "text": chunk.text,
+        "chunk_ordinal": chunk.chunk_ordinal,
+        "chunking_scheme_id": chunk.chunking_scheme_id,
+        "embedding_model_id": DEFAULT_EMBEDDING_MODEL_ID,
+        "text": built.text,
         "embedding": {
             "preview_dims_0_7": embedding[:8],
             "norm": sum(x * x for x in embedding) ** 0.5,
@@ -114,7 +120,7 @@ def main():
         "ref": section_ref.normal(),
         "index_title": index.title,
         "generated_at": datetime.now().isoformat(),
-        "table": "library_chunks",
+        "tables": ["chunk_metadata", "vectors"],
         "rows": [],
     }
 
@@ -131,8 +137,14 @@ def main():
             continue
 
         chunks = build_chunk_data(
-            section_ref, version_context["language"], version.versionTitle, index.title,
-            embedder, chunk_result, index_context, version_context,
+            section_ref,
+            version_context["language"],
+            version.versionTitle,
+            index.title,
+            embedder,
+            chunk_result,
+            index_context,
+            version_context,
         )
         output["rows"].extend(chunk_to_dict(c) for c in chunks)
 

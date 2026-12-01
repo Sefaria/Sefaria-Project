@@ -10,40 +10,51 @@ import { LinkerPartChip, LinkerParsingList, LinkerTestStringBox } from './Linker
 // keeps one and marks the rest llm_ambiguous_option_valid === false). Falls back to [span] when the
 // output map isn't populated (e.g. selection came from a URL param rather than a debug-mode click).
 const getLinkerAdminOptions = (span) => {
-  if (!span) { return []; }
+  if (!span) {
+    return [];
+  }
   const sourceRef = span.refContext || span.sourceRef;
   const lang = span.language || span.lang;
-  const charRange = Array.isArray(span.charRange) ? span.charRange.join("-") : span.charRange;
+  const charRange = Array.isArray(span.charRange) ? span.charRange.join('-') : span.charRange;
   const options = Sefaria._linkerOutputMap?.[`${sourceRef}|${lang}|${charRange}`];
-  const citationOptions = (options || []).filter(s => s.type === "citation");
-  if (!citationOptions.length) { return [span]; }
+  const citationOptions = (options || []).filter((s) => s.type === 'citation');
+  if (!citationOptions.length) {
+    return [span];
+  }
   // Push disambiguator-rejected options to the bottom; stable within each group.
   return citationOptions
-    .map((option, i) => ({option, i}))
-    .sort((a, b) => (a.option.llm_ambiguous_option_valid === false ? 1 : 0) - (b.option.llm_ambiguous_option_valid === false ? 1 : 0))
-    .map(({option}) => option);
+    .map((option, i) => ({ option, i }))
+    .sort(
+      (a, b) =>
+        (a.option.llm_ambiguous_option_valid === false ? 1 : 0) -
+        (b.option.llm_ambiguous_option_valid === false ? 1 : 0)
+    )
+    .map(({ option }) => option);
 };
 
-const linkerPartsFromSpan = (span) => (span?.inputRefParts || []).flatMap((text, i) => {
-  const type = span.inputRefPartTypes?.[i];
-  if (type === "RANGE") {
-    // Flatten a ranged part back into its NUMBERED sections + "-" + NUMBERED toSections so the
-    // server's RawRef._group_ranged_parts can reconstruct the RangedRawRefParts. Mirrors the range
-    // branch in Sefaria._getLinkerTestStringForParts.
-    const sections = span.inputRangeSections || [];
-    const toSections = span.inputRangeToSections || [];
-    return [
-      ...sections.map(t => ({text: t, type: "NUMBERED"})),
-      {text: "-", type: "RANGE_SYMBOL"},
-      ...toSections.map(t => ({text: t, type: "NUMBERED"})),
-    ];
-  }
-  return [{text, type}];
-}).filter(part => part.text && part.type);
+const linkerPartsFromSpan = (span) =>
+  (span?.inputRefParts || [])
+    .flatMap((text, i) => {
+      const type = span.inputRefPartTypes?.[i];
+      if (type === 'RANGE') {
+        // Flatten a ranged part back into its NUMBERED sections + "-" + NUMBERED toSections so the
+        // server's RawRef._group_ranged_parts can reconstruct the RangedRawRefParts. Mirrors the range
+        // branch in Sefaria._getLinkerTestStringForParts.
+        const sections = span.inputRangeSections || [];
+        const toSections = span.inputRangeToSections || [];
+        return [
+          ...sections.map((t) => ({ text: t, type: 'NUMBERED' })),
+          { text: '-', type: 'RANGE_SYMBOL' },
+          ...toSections.map((t) => ({ text: t, type: 'NUMBERED' })),
+        ];
+      }
+      return [{ text, type }];
+    })
+    .filter((part) => part.text && part.type);
 
-const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersions, currObjectVersions}) => {
+const LinkerAdminBox = ({ srefs, currentlyVisibleRef, connectionData, currVersions, currObjectVersions }) => {
   const selectedCitationData = connectionData || Sefaria._linkerAdminSelectedCitation;
-  const linkerDebugOn = Sefaria._debug_mode === "linker";
+  const linkerDebugOn = Sefaria._debug_mode === 'linker';
   const [parsed, setParsed] = useState(null);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
@@ -61,17 +72,26 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
   const spanOptions = getLinkerAdminOptions(selectedSpan);
   // CRRD test string (paste into linker_test.py). Only citation spans carry ref parts.
   const testStringCrrd = selectedSpan?.inputRefParts ? Sefaria._getLinkerTestString(selectedSpan) : null;
-  const visibleRerunVersions = selectedSpan?.versionTitle && selectedSpanLang ? [{
-    lang: selectedSpanLang,
-    versionTitle: selectedSpan.versionTitle,
-  }] : ["he", "en"].map(lang => ({
-    lang,
-    versionTitle: currVersions?.[lang]?.versionTitle || currObjectVersions?.[lang]?.versionTitle,
-  })).filter(version => version.versionTitle);
+  const visibleRerunVersions =
+    selectedSpan?.versionTitle && selectedSpanLang
+      ? [
+          {
+            lang: selectedSpanLang,
+            versionTitle: selectedSpan.versionTitle,
+          },
+        ]
+      : ['he', 'en']
+          .map((lang) => ({
+            lang,
+            versionTitle: currVersions?.[lang]?.versionTitle || currObjectVersions?.[lang]?.versionTitle,
+          }))
+          .filter((version) => version.versionTitle);
 
   const parseSpan = async (span) => {
     if (!span) {
-      setError("No linker debug citation found. Click a resolved citation in the text (in linker debug mode) to select it.");
+      setError(
+        'No linker debug citation found. Click a resolved citation in the text (in linker debug mode) to select it.'
+      );
       return;
     }
     setBusy(true);
@@ -88,13 +108,21 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
       // ibid target (if any) as prevRefs so a genuinely ibid-sourced match can still resolve — and be
       // labeled — as ibid here too.
       const homeRef = span.refContext || span.sourceRef || null;
-      const prevRefs = span.contextType === "IBID" && span.contextRef ? [span.contextRef] : [];
-      const result = await Sefaria.apiRequestWithBody("/_api/linker-admin/citation/parse", null, {
-        parts,
-        lang: span.language || span.lang || (Sefaria.hebrew.isHebrew(parts.map(part => part.text).join(" ")) ? "he" : "en"),
-        contextRef: homeRef,
-        prevRefs,
-      }, "POST");
+      const prevRefs = span.contextType === 'IBID' && span.contextRef ? [span.contextRef] : [];
+      const result = await Sefaria.apiRequestWithBody(
+        '/_api/linker-admin/citation/parse',
+        null,
+        {
+          parts,
+          lang:
+            span.language ||
+            span.lang ||
+            (Sefaria.hebrew.isHebrew(parts.map((part) => part.text).join(' ')) ? 'he' : 'en'),
+          contextRef: homeRef,
+          prevRefs,
+        },
+        'POST'
+      );
       setParsed(result);
       setSelectedSpan(span);
     } catch (e) {
@@ -106,7 +134,7 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
   };
 
   const openLinkerEditor = () => {
-    window.open("/linker-editor", "_blank", "noopener");
+    window.open('/linker-editor', '_blank', 'noopener');
   };
 
   useEffect(() => {
@@ -131,36 +159,59 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
   // delete/recreate is visible immediately, without waiting for a reload to refetch linker_output.
   // Scoped the same way TextRange's own click handler resolves a citation: by the segment's
   // data-ref, the .contentSpan language, and the span's data-range.
-  const LINKER_DEBUG_STATUS_CLASSES = ["spanSucceeded", "spanFailed", "spanAmbiguous", "spanDisambiguated", "spanDeleted"];
+  const LINKER_DEBUG_STATUS_CLASSES = [
+    'spanSucceeded',
+    'spanFailed',
+    'spanAmbiguous',
+    'spanDisambiguated',
+    'spanDeleted',
+  ];
   const debugStatusClassForSpan = (span) => {
-    if (span.failed) { return "spanFailed"; }
-    if (span.llm_resolved_ref_non_segment || span.llm_resolved_ref_ambiguous) { return "spanDisambiguated"; }
-    if (span.ambiguous) { return "spanAmbiguous"; }
-    return "spanSucceeded";
+    if (span.failed) {
+      return 'spanFailed';
+    }
+    if (span.llm_resolved_ref_non_segment || span.llm_resolved_ref_ambiguous) {
+      return 'spanDisambiguated';
+    }
+    if (span.ambiguous) {
+      return 'spanAmbiguous';
+    }
+    return 'spanSucceeded';
   };
   const restyleLinkerCitationInReader = (span, deleted) => {
     const sourceRef = span.refContext || span.sourceRef;
     const lang = span.language || span.lang;
-    const charRange = Array.isArray(span.charRange) ? span.charRange.join("-") : span.charRange;
-    if (!sourceRef || !lang || !charRange) { return; }
-    document.querySelectorAll(`a.mutc[data-range="${CSS.escape(charRange)}"]`).forEach(el => {
-      const contentSpan = el.closest(".contentSpan");
+    const charRange = Array.isArray(span.charRange) ? span.charRange.join('-') : span.charRange;
+    if (!sourceRef || !lang || !charRange) {
+      return;
+    }
+    document.querySelectorAll(`a.mutc[data-range="${CSS.escape(charRange)}"]`).forEach((el) => {
+      const contentSpan = el.closest('.contentSpan');
       // Start from the parent, not el itself: the <a class="mutc"> carries its own data-ref
       // (the citation's target ref), which would otherwise shadow the ancestor segment's data-ref.
-      const container = el.parentElement?.closest("[data-ref]");
-      if (!contentSpan?.classList.contains(lang) || container?.getAttribute("data-ref") !== sourceRef) { return; }
-      LINKER_DEBUG_STATUS_CLASSES.forEach(cls => el.classList.remove(cls));
-      el.classList.add(deleted ? "spanDeleted" : debugStatusClassForSpan(span));
+      const container = el.parentElement?.closest('[data-ref]');
+      if (!contentSpan?.classList.contains(lang) || container?.getAttribute('data-ref') !== sourceRef) {
+        return;
+      }
+      LINKER_DEBUG_STATUS_CLASSES.forEach((cls) => el.classList.remove(cls));
+      el.classList.add(deleted ? 'spanDeleted' : debugStatusClassForSpan(span));
     });
   };
 
   const toggleDeleted = async () => {
-    if (!selectedSpan) { return; }
+    if (!selectedSpan) {
+      return;
+    }
     const deleted = !!selectedSpan.deleted;
-    if (!deleted && !window.confirm(
-      "This will permanently delete this link and prevent it from being recreated, even when the linker is re-run.\n\n" +
-      "The link will remain visible in grey in linker debug mode, and can be recreated from there."
-    )) { return; }
+    if (
+      !deleted &&
+      !window.confirm(
+        'This will permanently delete this link and prevent it from being recreated, even when the linker is re-run.\n\n' +
+          'The link will remain visible in grey in linker debug mode, and can be recreated from there.'
+      )
+    ) {
+      return;
+    }
     const payload = {
       ref: selectedSpan.refContext || selectedSpan.sourceRef,
       versionTitle: selectedSpan.versionTitle,
@@ -173,8 +224,13 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
     setError(null);
     setMessage(null);
     try {
-      const result = await Sefaria.apiRequestWithBody(`/_api/linker-admin/citation/${deleted ? "recreate" : "delete"}`, null, payload, "POST");
-      setSelectedSpan({...selectedSpan, deleted: !deleted});
+      const result = await Sefaria.apiRequestWithBody(
+        `/_api/linker-admin/citation/${deleted ? 'recreate' : 'delete'}`,
+        null,
+        payload,
+        'POST'
+      );
+      setSelectedSpan({ ...selectedSpan, deleted: !deleted });
       if (result.marked) {
         restyleLinkerCitationInReader(selectedSpan, !deleted);
       }
@@ -182,7 +238,9 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
         // The citation is hidden, but no linker-generated Link was found to remove alongside it
         // (e.g. it was superseded by a more precise, non-auto-generated link). Surface that so the
         // admin doesn't assume the underlying connection is gone.
-        setMessage("Citation hidden, but no linker-generated link was found to delete. The connection may still exist if it wasn't created by the linker.");
+        setMessage(
+          "Citation hidden, but no linker-generated link was found to delete. The connection may still exist if it wasn't created by the linker."
+        );
       }
     } catch (e) {
       setError(e.message || String(e));
@@ -192,19 +250,30 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
   };
 
   const rerunLinker = async () => {
-    if (!rerunRef || !visibleRerunVersions.length) { return; }
+    if (!rerunRef || !visibleRerunVersions.length) {
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
     setRerunStatus(`Queueing linker rerun: ${rerunRef}`);
     try {
-      const tasks = await Promise.all(visibleRerunVersions.map(version => Sefaria.apiRequestWithBody("/_api/linker-admin/segment/rerun", null, {
-          ref: rerunRef,
-          lang: version.lang,
-          versionTitle: version.versionTitle,
-        }, "POST")));
+      const tasks = await Promise.all(
+        visibleRerunVersions.map((version) =>
+          Sefaria.apiRequestWithBody(
+            '/_api/linker-admin/segment/rerun',
+            null,
+            {
+              ref: rerunRef,
+              lang: version.lang,
+              versionTitle: version.versionTitle,
+            },
+            'POST'
+          )
+        )
+      );
       setRerunStatus(`Waiting for linker rerun: ${rerunRef}`);
-      await Promise.all(tasks.map(task => pollLinkerRerunTask(task.task_id || task.taskId)));
+      await Promise.all(tasks.map((task) => pollLinkerRerunTask(task.task_id || task.taskId)));
       setMessage(`Completed linker rerun: ${rerunRef}`);
       setRerunStatus(null);
       alert(`Completed linker rerun: ${rerunRef}`);
@@ -218,25 +287,37 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
   };
 
   const pollLinkerRerunTask = async (taskId) => {
-    if (!taskId) { throw new Error("Missing linker rerun task id"); }
+    if (!taskId) {
+      throw new Error('Missing linker rerun task id');
+    }
     return Sefaria.pollTask(taskId, {
       interval: 1000,
-      onProgress: (meta) => setRerunStatus(`Waiting for linker rerun: ${rerunRef}${meta?.step || meta?.state ? ` (${meta.step || meta.state})` : ""}`),
+      onProgress: (meta) =>
+        setRerunStatus(
+          `Waiting for linker rerun: ${rerunRef}${meta?.step || meta?.state ? ` (${meta.step || meta.state})` : ''}`
+        ),
     });
   };
 
   const addRefDatasetExample = async () => {
     const version = visibleRerunVersions[0];
-    if (!rerunRef || !version) { return; }
+    if (!rerunRef || !version) {
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      const result = await Sefaria.apiRequestWithBody("/_api/linker-admin/dataset/ref", null, {
-        ref: rerunRef,
-        lang: version.lang,
-        versionTitle: version.versionTitle,
-      }, "POST");
+      const result = await Sefaria.apiRequestWithBody(
+        '/_api/linker-admin/dataset/ref',
+        null,
+        {
+          ref: rerunRef,
+          lang: version.lang,
+          versionTitle: version.versionTitle,
+        },
+        'POST'
+      );
       setMessage(`Saved Ref dataset example (${result.numEntities} labels): ${rerunRef}`);
     } catch (e) {
       setError(e.message || String(e));
@@ -246,17 +327,24 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
   };
 
   const addRefPartDatasetExample = async () => {
-    if (!selectedSpan) { return; }
+    if (!selectedSpan) {
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      const result = await Sefaria.apiRequestWithBody("/_api/linker-admin/dataset/ref-part", null, {
-        ref: selectedSpan.refContext || selectedSpan.sourceRef,
-        lang: selectedSpan.language || selectedSpan.lang,
-        versionTitle: selectedSpan.versionTitle,
-        charRange: selectedSpan.charRange,
-      }, "POST");
+      const result = await Sefaria.apiRequestWithBody(
+        '/_api/linker-admin/dataset/ref-part',
+        null,
+        {
+          ref: selectedSpan.refContext || selectedSpan.sourceRef,
+          lang: selectedSpan.language || selectedSpan.lang,
+          versionTitle: selectedSpan.versionTitle,
+          charRange: selectedSpan.charRange,
+        },
+        'POST'
+      );
       setMessage(`Saved Ref Part dataset example (${result.numEntities} labels): ${selectedSpan.text}`);
     } catch (e) {
       setError(e.message || String(e));
@@ -267,7 +355,7 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
 
   const toggleLinkerDebugMode = () => {
     const url = new URL(window.location.href);
-    Sefaria.util.setLinkerAdminUrlParams(url.searchParams, {debug: !linkerDebugOn});
+    Sefaria.util.setLinkerAdminUrlParams(url.searchParams, { debug: !linkerDebugOn });
     window.location.href = url.toString();
   };
 
@@ -275,55 +363,74 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
   // others first), so they collapse into a single status line with one of three visual treatments.
   // `parsing` (the citation/parse call backing ref-part loading) takes priority since it's the
   // most time-sensitive: it should replace whatever status was showing the instant a new parse starts.
-  const statusKind = parsing ? "pending" : error ? "error" : rerunStatus ? "pending" : message ? "success" : null;
-  const statusText = parsing ? "Loading ref parts…" : (error || rerunStatus || message);
+  const statusKind = parsing ? 'pending' : error ? 'error' : rerunStatus ? 'pending' : message ? 'success' : null;
+  const statusText = parsing ? 'Loading ref parts…' : error || rerunStatus || message;
 
   return (
     <div className="linkerAdminBox sans-serif">
       <div className="linkerAdminToggle">
-        <label htmlFor="linker-admin-debug-mode" id="linker-admin-debug-mode-label">Linker debug mode</label>
-        <ToggleSwitch
-          name="linker-admin-debug-mode"
-          isChecked={linkerDebugOn}
-          onChange={toggleLinkerDebugMode}
-        />
+        <label htmlFor="linker-admin-debug-mode" id="linker-admin-debug-mode-label">
+          Linker debug mode
+        </label>
+        <ToggleSwitch name="linker-admin-debug-mode" isChecked={linkerDebugOn} onChange={toggleLinkerDebugMode} />
       </div>
       {rerunRef ? <div className="linkerAdminCurrentRef">Current Ref: {rerunRef}</div> : null}
       <div className="linkerAdminCitationActions">
-        <button className={classNames("button", "small", {disabled: busy || !rerunRef || !visibleRerunVersions.length})} disabled={busy || !rerunRef || !visibleRerunVersions.length} onClick={rerunLinker}>
+        <button
+          className={classNames('button', 'small', { disabled: busy || !rerunRef || !visibleRerunVersions.length })}
+          disabled={busy || !rerunRef || !visibleRerunVersions.length}
+          onClick={rerunLinker}
+        >
           Re-run linker
         </button>
-        <button className={classNames("button", "small", {disabled: !selectedSpan?.ref || busy, linkerAdminDanger: !selectedSpan?.deleted && selectedSpan?.ref && !busy})} disabled={!selectedSpan?.ref || busy} onClick={toggleDeleted}>
-          {selectedSpan?.deleted ? "Recreate Link" : "Delete Link"}
+        <button
+          className={classNames('button', 'small', {
+            disabled: !selectedSpan?.ref || busy,
+            linkerAdminDanger: !selectedSpan?.deleted && selectedSpan?.ref && !busy,
+          })}
+          disabled={!selectedSpan?.ref || busy}
+          onClick={toggleDeleted}
+        >
+          {selectedSpan?.deleted ? 'Recreate Link' : 'Delete Link'}
         </button>
         <button className="button small" onClick={openLinkerEditor}>
           Linker editor
         </button>
-        <button className={classNames("button", "small", {disabled: busy || !selectedSpan})} disabled={busy || !selectedSpan} onClick={() => parseSpan(selectedSpan)}>
+        <button
+          className={classNames('button', 'small', { disabled: busy || !selectedSpan })}
+          disabled={busy || !selectedSpan}
+          onClick={() => parseSpan(selectedSpan)}
+        >
           Re-parse
         </button>
       </div>
       <div className="linkerAdminCitationActions">
-        <button className={classNames("button", "small", {disabled: busy || !rerunRef || !visibleRerunVersions.length})} disabled={busy || !rerunRef || !visibleRerunVersions.length} onClick={addRefDatasetExample}>
+        <button
+          className={classNames('button', 'small', { disabled: busy || !rerunRef || !visibleRerunVersions.length })}
+          disabled={busy || !rerunRef || !visibleRerunVersions.length}
+          onClick={addRefDatasetExample}
+        >
           + Ref Dataset
         </button>
-        <button className={classNames("button", "small", {disabled: busy || !selectedSpan})} disabled={busy || !selectedSpan} onClick={addRefPartDatasetExample}>
+        <button
+          className={classNames('button', 'small', { disabled: busy || !selectedSpan })}
+          disabled={busy || !selectedSpan}
+          onClick={addRefPartDatasetExample}
+        >
           + Ref Part Dataset
         </button>
       </div>
       {statusText ? (
-        <div className={classNames("linkerAdminStatusLine", `linkerAdminStatusLine--${statusKind}`)}>
-          {statusText}
-        </div>
+        <div className={classNames('linkerAdminStatusLine', `linkerAdminStatusLine--${statusKind}`)}>{statusText}</div>
       ) : null}
       {selectedSpan ? (
         <div className="linkerAdminSelectedSpan">
           <div className="linkerAdminSectionTitle">
-            {spanOptions.some(option => option.llm_resolved_ref_non_segment || option.llm_resolved_ref_ambiguous)
-              ? "Linker Resolution (Disambiguated)"
-              : (spanOptions.length > 1 || selectedSpan.ambiguous)
-                ? "Linker Resolutions (Ambiguous)"
-                : "Linker Resolution"}
+            {spanOptions.some((option) => option.llm_resolved_ref_non_segment || option.llm_resolved_ref_ambiguous)
+              ? 'Linker Resolution (Disambiguated)'
+              : spanOptions.length > 1 || selectedSpan.ambiguous
+                ? 'Linker Resolutions (Ambiguous)'
+                : 'Linker Resolution'}
           </div>
           {selectedSpan.text ? <div className="linkerAdminSpanText">&ldquo;{selectedSpan.text}&rdquo;</div> : null}
           <div className="linkerAdminOptions">
@@ -331,19 +438,35 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
               const optionDisambiguatedRef = option.llm_resolved_ref_non_segment || option.llm_resolved_ref_ambiguous;
               const rejected = option.llm_ambiguous_option_valid === false;
               return (
-                <div className={classNames("linkerAdminRefFlow", {rejected})} key={i}>
+                <div className={classNames('linkerAdminRefFlow', { rejected })} key={i}>
                   <div className="linkerAdminRefItem">
                     <span className="linkerAdminRefTag">Linker</span>
-                    {option.ref
-                      ? <a className="linkerAdminRefValue" href={`/${Sefaria.normRef(option.ref)}`} target="_blank">{option.ref}</a>
-                      : <span className="linkerAdminRefValue">No Ref</span>}
+                    {option.ref ? (
+                      <a
+                        className="linkerAdminRefValue"
+                        href={`/${Sefaria.normRef(option.ref)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {option.ref}
+                      </a>
+                    ) : (
+                      <span className="linkerAdminRefValue">No Ref</span>
+                    )}
                   </div>
                   {optionDisambiguatedRef ? (
                     <React.Fragment>
                       <span className="linkerAdminRefArrow">→</span>
                       <div className="linkerAdminRefItem disambiguated">
                         <span className="linkerAdminRefTag">Disambiguator</span>
-                        <a className="linkerAdminRefValue" href={`/${Sefaria.normRef(optionDisambiguatedRef)}`} target="_blank">{optionDisambiguatedRef}</a>
+                        <a
+                          className="linkerAdminRefValue"
+                          href={`/${Sefaria.normRef(optionDisambiguatedRef)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {optionDisambiguatedRef}
+                        </a>
                       </div>
                     </React.Fragment>
                   ) : null}
@@ -357,14 +480,16 @@ const LinkerAdminBox = ({srefs, currentlyVisibleRef, connectionData, currVersion
         <div className="linkerAdminSection">
           <div className="linkerAdminSectionTitle">Ref Parts</div>
           <div className="linkerAdminParts">
-            {parsed.input.parts.map((part, i) => <LinkerPartChip key={i} part={part} />)}
+            {parsed.input.parts.map((part, i) => (
+              <LinkerPartChip key={i} part={part} />
+            ))}
           </div>
         </div>
       ) : null}
       {parsed?.parsings?.length ? (
         <div className="linkerAdminSection">
           <div className="linkerAdminSectionTitle">Options considered</div>
-          <LinkerParsingList parsings={parsed.parsings} keyPrefix={parsed?.input?.text || ""} />
+          <LinkerParsingList parsings={parsed.parsings} keyPrefix={parsed?.input?.text || ''} />
         </div>
       ) : null}
       {testStringCrrd ? <LinkerTestStringBox testString={testStringCrrd} /> : null}

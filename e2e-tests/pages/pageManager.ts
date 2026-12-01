@@ -18,6 +18,7 @@ import { ProfilePage } from "./profilePage"
 import { EditProfilePage } from "./editProfilePage"
 import { AccountSettingsPage } from "./accountSettingsPage"
 import { LibraryAssistantPage } from "./libraryAssistantPage"
+import { LibraryAssistantQ4Page } from "./libraryAssistantQ4Page"
 import { ResourcePanelPage } from "./resourcePanelPage"
 import { MobileHamburgerPage } from "./mobileHamburgerPage"
 import { VoicesTopicPage } from "./voicesTopicPage"
@@ -26,6 +27,7 @@ import { ReaderScrollPage } from "./readerScrollPage"
 import { MobileSurfacesPage } from "./mobileSurfacesPage"
 import { VoicesBookmarksPage } from "./voicesBookmarksPage"
 import { InterfaceStringsPage } from "./interfaceStringsPage"
+import { UserHistoryCookiePage } from "./userHistoryCookiePage"
 import { LinkExplorerPage } from "./linkExplorerPage"
 
 
@@ -48,6 +50,7 @@ export class PageManager {
     private readonly editProfilePage: EditProfilePage
     private readonly accountSettingsPage: AccountSettingsPage
     private readonly libraryAssistantPage: LibraryAssistantPage
+    private readonly libraryAssistantQ4Page: LibraryAssistantQ4Page
     private readonly resourcePanelPage: ResourcePanelPage
     private readonly mobileHamburgerPage: MobileHamburgerPage
     private readonly voicesTopicPage: VoicesTopicPage
@@ -56,6 +59,7 @@ export class PageManager {
     private readonly mobileSurfacesPage: MobileSurfacesPage
     private readonly voicesBookmarksPage: VoicesBookmarksPage
     private readonly interfaceStringsPage: InterfaceStringsPage
+    private readonly userHistoryCookiePage: UserHistoryCookiePage
     private readonly linkExplorerPage: LinkExplorerPage
 
 
@@ -79,6 +83,7 @@ export class PageManager {
         this.editProfilePage = new EditProfilePage(page, language)
         this.accountSettingsPage = new AccountSettingsPage(page, language)
         this.libraryAssistantPage = new LibraryAssistantPage(page, language)
+        this.libraryAssistantQ4Page = new LibraryAssistantQ4Page(page, language)
         this.resourcePanelPage = new ResourcePanelPage(page, language)
         this.mobileHamburgerPage = new MobileHamburgerPage(page, language)
         this.voicesTopicPage = new VoicesTopicPage(page, language)
@@ -87,6 +92,7 @@ export class PageManager {
         this.mobileSurfacesPage = new MobileSurfacesPage(page, language)
         this.voicesBookmarksPage = new VoicesBookmarksPage(page, language)
         this.interfaceStringsPage = new InterfaceStringsPage(page, language)
+        this.userHistoryCookiePage = new UserHistoryCookiePage(page, language)
         this.linkExplorerPage = new LinkExplorerPage(page, language)
 
     }
@@ -160,6 +166,10 @@ export class PageManager {
         return this.libraryAssistantPage
     }
 
+    onLibraryAssistantQ4() {
+        return this.libraryAssistantQ4Page
+    }
+
     onResourcePanel() {
         return this.resourcePanelPage
     }
@@ -192,6 +202,9 @@ export class PageManager {
         return this.interfaceStringsPage
     }
 
+    onUserHistoryCookie() {
+        return this.userHistoryCookiePage
+    }
     onLinkExplorer() {
         return this.linkExplorerPage
     }

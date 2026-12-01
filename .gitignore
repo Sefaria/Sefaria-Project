@@ -26,6 +26,9 @@
 ######################
 *.log
 *.sql
+!semantic_search/sql/*.sql
+# auth-service Postgres test fixture
+!auth-service/internal/registry/testdata/*.sql
 *.sqlite
 *.db
 
@@ -64,7 +67,13 @@ node_modules
 # AI Tools #
 ##########
 .cursor/
-.claude/
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/sefaria-release-notes/
+!.claude/skills/sefaria-release-notes/**
+!.claude/skills/mongo-test-fixtures/
+!.claude/skills/mongo-test-fixtures/**
 CLAUDE.md
 !e2e-tests/CLAUDE.md
 
@@ -146,6 +155,7 @@ e2e-tests/e2e-test-logs/
 /playwright-report/
 /playwright/.cache/
 /playwright-profile/
+e2e-tests/.auth/
 
 # Storybook #
 *storybook.log
@@ -160,3 +170,6 @@ dump/*
 .env
 static_collected/*
 scripts/debug_cache/
+
+# Mongo-usage recorder artifacts (pytest/Mongo decoupling investigation)
+.artifacts/
