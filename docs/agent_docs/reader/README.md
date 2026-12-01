@@ -144,6 +144,7 @@ Many functions handle legacy URL redirects (old sheet URLs, old profile URLs, mo
 
 - `redirect_to_module` (~4862) -- Cross-module redirects between library and voices
 - `catchall` (~412) -- The catch-all that resolves any text ref URL
+- `text_panels` search description: with `siddur_personalization` on, any page whose Index is in Liturgy › Siddur gets the single string `siddur_description()` (`sefaria/helper/siddur.py`) instead of the book description or passage excerpt
 - `texts_category_list` -- `/texts/Tanach/...` to `/texts/Tanakh/...` (302); with `siddur_personalization` on, exactly `/texts/Liturgy/Siddur` to `/siddur` (301). The client does the same for Liturgy › Siddur in `ReaderPanel.setNavigationCategories` and `ReaderApp.showLibrary`
 
 ### models.py

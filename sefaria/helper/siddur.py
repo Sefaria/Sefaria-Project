@@ -9,6 +9,8 @@ The country default is applied on the client (``defaultNusach()`` in
 ``static/js/sefaria/siddur.js``) and never saved.
 """
 
+from django.utils.translation import gettext as _
+
 from remote_config import remoteConfigCache
 from remote_config.keys import CLIENT_REMOTE_CONFIG_JSON
 from sefaria.constants.model import NUSACH_KEYS, SIDDUR_SETTING_KEY
@@ -26,6 +28,18 @@ def is_enabled():
     """The siddur_personalization flag, inside the client remote-config JSON."""
     config = remoteConfigCache.get(CLIENT_REMOTE_CONFIG_JSON, {}) or {}
     return bool(config.get(FEATURE_FLAG)) if isinstance(config, dict) else False
+
+
+def is_siddur_index(index):
+    """Whether `index` is in the Liturgy › Siddur category (read from the Index, not a title list)."""
+    return list(getattr(index, "categories", None) or [])[:2] == ["Liturgy", "Siddur"]
+
+
+def siddur_description():
+    """The search description for siddur text pages. A placeholder until product's wording replaces it."""
+    return _(
+        "Explore Jewish prayer on Sefaria in the siddur of your tradition: Ashkenaz, Sefard, Edot HaMizrach, Chabad and more, in Hebrew and English."
+    )
 
 
 def valid_nusach(value):

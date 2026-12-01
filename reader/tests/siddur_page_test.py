@@ -1,8 +1,11 @@
 """The /siddur page (siddur personalization), with the siddur_personalization flag on and off."""
 
+import re
 from contextlib import contextmanager
+from html import unescape
 from unittest import mock
 
+import pytest
 from django.test import TestCase
 
 from reader.conftest import page_props
@@ -93,3 +96,34 @@ class SiddurCategoryForwardTest(TestCase):
             for url in ("/texts/Liturgy", "/texts/Liturgy/Siddur/Linear"):
                 with self.subTest(url=url):
                     self.assertNotEqual(self.client.get(url).status_code, 301)
+
+
+@pytest.mark.needs_corpus  # renders Siddur Sefard pages: the mocked base fixture has its index but not its text
+class SiddurSearchDescriptionTest(TestCase):
+    """Siddur text pages share one search description, behind the flag."""
+
+    databases = "__all__"
+    SIDDUR_DESC = "Explore Jewish prayer on Sefaria in the siddur of your tradition"
+
+    def description(self, url, on):
+        with siddur_flag(on):
+            response = self.client.get(url, follow=True)
+        self.assertEqual(response.status_code, 200)
+        match = re.search(r'<meta name="description" content="([^"]*)"', response.content.decode("utf-8"))
+        self.assertIsNotNone(match, "no meta description on the page")
+        return unescape(match.group(1))
+
+    def test_flag_on_siddur_book_and_section_pages_carry_the_string(self):
+        for url in ("/Siddur_Sefard", "/Siddur_Sefard,_Weekday_Mincha,_Amidah"):
+            with self.subTest(url=url):
+                self.assertTrue(self.description(url, True).startswith(self.SIDDUR_DESC))
+
+    def test_flag_off_siddur_pages_are_unchanged(self):
+        for url in ("/Siddur_Sefard", "/Siddur_Sefard,_Weekday_Mincha,_Amidah"):
+            with self.subTest(url=url):
+                self.assertNotIn(self.SIDDUR_DESC, self.description(url, False))
+
+    def test_non_siddur_page_is_unchanged_either_way(self):
+        url = "/Pesach_Haggadah"
+        self.assertEqual(self.description(url, True), self.description(url, False))
+        self.assertNotIn(self.SIDDUR_DESC, self.description(url, True))

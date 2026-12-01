@@ -1140,6 +1140,10 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
             except (IndexError, KeyError):
                 desc = _("Explore 3,000 years of Jewish texts in Hebrew and English translation.")
 
+        if siddur_helper.is_enabled() and siddur_helper.is_siddur_index(primary_ref.index):
+            # One description for every siddur page, book or passage, replacing all three above.
+            desc = siddur_helper.siddur_description()
+
     else:
         sheet = panels[0].get("sheet", {})
         sheet["title"] = unescape(sheet["title"])
