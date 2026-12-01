@@ -1,11 +1,13 @@
 """The email to the Powered by Sefaria team on each new submission from developer settings."""
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core import mail
 from django.test import override_settings
 
 from powered_by.models import ApiProject
+from powered_by.submission_email import admin_change_path
 from powered_by.tests.developer_api_test import PROJECT, PUBLISH_ANSWERS, DeveloperApiTestCase
 
 
@@ -37,6 +39,9 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
         profile = ApiProject.objects.get(id=int(url.split("/")[1])).profile
+        admin_path = admin_change_path(SimpleNamespace(urlconf="sefaria.urls_library"), profile.pk)
+        self.assertTrue(admin_path.endswith(f"/powered_by/project/{profile.pk}/change/"), admin_path)
+        self.assertNotIn("//", admin_path)
         self.assertEqual(message.to, ["pb-team@example.org"])
         self.assertEqual(message.reply_to, [self.user.email])
         self.assertIn("Daf Portal", message.subject)
@@ -46,13 +51,13 @@ class SubmissionEmailTest(DeveloperApiTestCase):
             "team@dafportal.org",
             "Daf Portal Inc",
             "https://dafportal.org/app",
-            f"/admin/powered_by/project/{profile.pk}/change/",
+            admin_path,
             " UTC",
         ):
             self.assertIn(text, message.body)
         html, mimetype = message.alternatives[0]
         self.assertEqual(mimetype, "text/html")
-        self.assertIn(f'href="http://testserver/admin/powered_by/project/{profile.pk}/change/"', html)
+        self.assertIn(f'href="http://testserver{admin_path}"', html)
         self.assertIn('href="https://dafportal.org/app"', html)
 
     def test_a_project_created_through_the_publish_form_sends_one_email(self):
