@@ -1,0 +1,14 @@
+{% load tz %}<html lang="en" dir="ltr">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.6; color: #121212; padding: 24px; max-width: 560px;">
+<p style="margin: 0 0 16px;">A project was submitted to Powered by Sefaria from Developer Settings and is waiting for review.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; font-size: 15px;">
+<tr><td style="padding: 2px 16px 2px 0; color: #575757;">Project</td><td style="padding: 2px 0;"><strong>{{ project_name }}</strong></td></tr>
+<tr><td style="padding: 2px 16px 2px 0; color: #575757;">Submitted by</td><td style="padding: 2px 0;">{{ submitter_name|default:"(no name)" }} &lt;<a href="mailto:{{ submitter_email }}" style="color: #18345d;">{{ submitter_email }}</a>&gt;</td></tr>
+{% if contact_email %}<tr><td style="padding: 2px 16px 2px 0; color: #575757;">Project contact email</td><td style="padding: 2px 0;"><a href="mailto:{{ contact_email }}" style="color: #18345d;">{{ contact_email }}</a></td></tr>
+{% endif %}{% if organization %}<tr><td style="padding: 2px 16px 2px 0; color: #575757;">Organization</td><td style="padding: 2px 0;">{{ organization }}</td></tr>
+{% endif %}<tr><td style="padding: 2px 16px 2px 0; color: #575757;">Website</td><td style="padding: 2px 0;">{% if project_link %}<a href="{{ project_link }}" style="color: #18345d; word-break: break-all;">{{ project_link }}</a>{% else %}(none given){% endif %}</td></tr>
+<tr><td style="padding: 2px 16px 2px 0; color: #575757;">Submitted</td><td style="padding: 2px 0;">{{ submitted_at|utc|date:"j M Y, H:i" }} UTC</td></tr>
+</table>
+<p style="margin: 0;"><a href="{{ admin_url }}" style="color: #18345d; font-weight: bold;">Review the listing in the admin</a></p>
+</div>
+</html>

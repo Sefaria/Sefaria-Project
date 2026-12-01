@@ -22,6 +22,7 @@ from sefaria.client.util import jsonResponse
 from sefaria.system.exceptions import InputError
 
 from . import developer
+from .submission_email import send_submission_email
 
 MAX_BODY_BYTES = 16 * 1024
 
@@ -221,12 +222,18 @@ def email_confirmed_page(request):
     )
 
 
+def submission_notifier(request):
+    return lambda api_project_id, submitted_at: send_submission_email(request, api_project_id, submitted_at)
+
+
 @requires_developer_settings
 @require_http_methods(["POST"])
 @developer_api
 def projects_api(request):
     developer.require_verified_developer(request)
-    project = developer.create_project(request.user, request.json.get("project"))
+    project = developer.create_project(
+        request.user, request.json.get("project"), on_submitted=submission_notifier(request)
+    )
     return state_response(request, projectId=str(project.id))
 
 
@@ -238,7 +245,9 @@ def project_api(request, project_id):
     if request.method == "DELETE":
         developer.delete_project(request.user, project_id)
     else:
-        developer.update_project(request.user, project_id, request.json.get("project"))
+        developer.update_project(
+            request.user, project_id, request.json.get("project"), on_submitted=submission_notifier(request)
+        )
     return state_response(request)
 
 

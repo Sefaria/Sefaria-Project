@@ -1,0 +1,1 @@
+{% autoescape off %}New Powered by Sefaria submission: {{ project_name }}{% endautoescape %}
