@@ -978,6 +978,11 @@ def _classify_social_image_path(tref: str, module: str) -> SocialImagePageType:
     return SocialImagePageType.MODULE_FALLBACK
 
 
+# Highest `pN` param text_panels reads. The client shows one panel per 360px of window width
+# (ReaderApp.MIN_PANEL_WIDTH), so 10 covers screens up to about 3600px.
+MAX_PANEL_PARAM = 10
+
+
 @sanitize_get_params
 def text_panels(request, ref, version=None, lang=None, sheet=None):
     """
@@ -1040,8 +1045,9 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
         )
 
     # Handle any panels after 1 which are identified with params like `p2`, `v2`, `l2`.
+    # Stop after MAX_PANEL_PARAM: each panel loads a whole section, and a URL could otherwise ask for any number.
     i = 2
-    while True:
+    while i <= MAX_PANEL_PARAM:
         ref = request.GET.get(f"p{i}")
 
         if not ref:
