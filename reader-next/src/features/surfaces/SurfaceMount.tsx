@@ -11,6 +11,7 @@
  * @feature SHL-077 Surface loader
  * @feature SHL-078 SurfaceHost v1
  * @feature SHL-081 SurfaceHost 1.2: the reader's chrome insets (rebuild)
+ * @feature SHL-095 SurfaceHost 1.3: decoration layers beside segments (rebuild)
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
@@ -28,6 +29,7 @@ import type { UrlDefaults } from "~/lib/workspace/url";
 import type { Viewer } from "~/lib/auth/session";
 import { getSurface, resetSurfaceLoader } from "~/lib/surfaces/load";
 import { createChromeInsets } from "~/lib/surfaces/chrome";
+import { createSegmentDecorations } from "~/lib/surfaces/segments";
 import { SOCIAL_VERSION_PARAM, socialEnvForPage, socialVersionCookie, socialVersionFromCookie } from "~/lib/surfaces/version";
 import { Button } from "~/ui/Button/Button";
 import { setSocialCookie } from "~/features/shell/social-optin";
@@ -102,6 +104,15 @@ function useHostFactory(): HostFactory | null {
             win: window,
             dir: () => (getComputedStyle(document.documentElement).direction === "rtl" ? "rtl" : "ltr"),
           });
+    // SurfaceHost 1.3 reader.segments: one set of decoration layers for both mounts (src/lib/surfaces/segments.ts). Browser only.
+    const segments =
+      typeof document === "undefined"
+        ? undefined
+        : createSegmentDecorations({
+            doc: document,
+            surfaceId: "social",
+            report: (name, message) => void reportError("boundary", new Error(`[surface social] ${name}: ${message}`), { boundary: "surface:social:segments" }),
+          });
     const commands = createWorkspaceCommands(router as unknown as WorkspaceRouter, () => defaults.current);
     const identityToken = createIdentityTokenSource({ post: postJson, viewerId: () => viewerOf(qc)?.id ?? null });
     const viewer = {
@@ -130,6 +141,7 @@ function useHostFactory(): HostFactory | null {
         },
         ui,
         chrome,
+        segments,
         config: socialEnvForPage(PUBLIC_CONFIG.social),
         version,
         leavesClient: (pathname) => leavesClient(pathname, browserHost(), PUBLIC_CONFIG.voicesOrigin),

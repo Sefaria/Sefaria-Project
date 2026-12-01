@@ -4,6 +4,12 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-01 — decorations beside segments for a surface
+
+### Built
+
+- **SHL-095** SurfaceHost 1.3 adds the optional `reader.segments`: a surface opens a decoration layer and names the segment refs it marks; the reader gives it an element in a slot beside each of those segments, in the gutter after the text, while they are on the page. The slot is fixed in width, never part of the text and never re-renders a verse (Sefaria Social: where each person in a room is reading).
+
 ## 2026-11-25 — findings in the sidebar
 
 ### Built

@@ -95,6 +95,21 @@ describe("selecting a segment", () => {
     await userEvent.click(screen.getByText("When God began to create"));
     expect(onSelect).toHaveBeenCalledWith("Genesis 1:1");
   });
+  // @feature SHL-095
+  it("has an empty slot for a surface's decorations, outside the text, where a click does not select the verse", async () => {
+    const onSelect = vi.fn();
+    const { container } = render(<Segment {...base} onSelect={onSelect} />);
+    const slot = container.querySelector("[data-decorations]")!;
+    expect(slot.parentElement).toBe(screen.getByRole("group"));
+    expect(slot).toBeEmptyDOMElement();
+    expect(slot).toHaveAttribute("data-no-select", "true");
+    expect(container.querySelector("p [data-decorations]")).toBeNull();
+    const mark = document.createElement("button");
+    mark.textContent = "Reader One";
+    slot.append(mark);
+    await userEvent.click(mark);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
   it("selects with Enter and Space when focused", async () => {
     const onSelect = vi.fn();
     render(<Segment {...base} onSelect={onSelect} />);
