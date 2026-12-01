@@ -206,8 +206,12 @@ class MatchTemplateTrie:
         starti_list = [0]
         if self.lang == "he" and len(key) >= 4:
             # In AddressType.get_all_possible_sections_from_string(), we prevent stripping of prefixes from AddressInteger. No simple way to do that with terms that take the place of AddressInteger (e.g. Bavli Perek). len() check is a heuristic.
-            starti_list += get_prefixless_inds(key)
+            starti_list += sorted(set(get_prefixless_inds(key)))
         for starti in starti_list:
+            if starti > 0 and len(next_sub_tries) > 0:
+                # A shorter prefix (or none) already matched a title. Don't strip more letters: e.g. "בלח"מ" is
+                # ב + "לח"מ" (Lechem Mishneh), not בל + "ח"מ" (Choshen Mishpat); "ושמ"ק" is ו + "שמ"ק", not וש + "מ"ק".
+                break
             for match in reversed(list(re.finditer(r"(\s+|$)", key[starti:]))):
                 endi = match.start() + starti
                 sub_key = key[starti:endi]

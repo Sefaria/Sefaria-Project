@@ -359,7 +359,7 @@ def test_multiple_ambiguities():
         [crrd(["@בבלי", "#דף ב", "#עמוד א", "^עד", "#עמוד ב", "@במכות"]), ("Makkot 2",)],
         [crrd(["@בבלי", "#דף ב", "#עמוד א", "^עד", "#דף ג", "#עמוד ב", "@במכות"]), ("Makkot 2a-3b",)],
         [crrd(["@שבת", "#א", "#ב"]), ["Mishnah Shabbat 1:2"]],  # shouldn't match Shabbat 2a by reversing order of parts
-        [crrd(["@שבת", "#ב", "#א"]), ["Shabbat 2a", "Mishnah Shabbat 2:1"]],  # ambiguous case
+        [crrd(["@שבת", "#ב", "#א"]), ["Shabbat 2a"]],  # daf + amud: Bavli preferred over Mishnah 2:1
         # Parsha -> sections
         [crrd(["@Parshat Vayikra", "#2", "#3"], lang="en"), ("Leviticus 2:3",)],
         [crrd(["@Parshat Tzav", "#2", "#3"], lang="en"), ()],  # validate that sections fall within parsha
@@ -440,7 +440,8 @@ def test_multiple_ambiguities():
         ],  # rashi dibur hamatchil
         [
             crrd(['@רש"י', "@בראשית", "#פרק א", "#פסוק א", '*ד"ה בראשית']),
-            ("Rashi on Genesis 1:1:1", "Rashi on Genesis 1:1:2"),
+            # tied DH siblings on one verse collapse to their range (collapse_dh_sibling_matches)
+            ("Rashi on Genesis 1:1:1-2",),
         ],
         [crrd(["@תוספות", "@ברכות", '#י"ג ע"א', """*ד"ה 'עד כאן\'"""]), ("Tosafot on Berakhot 13a:36:1",)],
         [crrd(["@התוס'", "@בפ' היה קורא", '#י"ג ב', '*ד"ה שואל']), ("Tosafot on Berakhot 13b:29:1",)],
@@ -629,11 +630,8 @@ def test_multiple_ambiguities():
         ],  # commentator with implied book and daf from context commentator
         [
             crrd(["@קדושין", '#טו ע"ב', "@תוס'", '*ד"ה א"ק'], "Gilyon HaShas on Berakhot 21a:3"),
-            (
-                "Tosafot on Kiddushin 15b:3:1",
-                "Tosafot on Kiddushin 15b:4:1",
-            ),
-        ],  # abbrev in DH. ambiguous.
+            ("Tosafot on Kiddushin 15b",),
+        ],  # abbrev in DH. ties (with context) collapse to their common daf (collapse_dh_ambiguity)
         [
             crrd(['@בב"מ', '#פח ע"ב'], "Gilyon HaShas on Berakhot 21a:3"),
             ("Bava Metzia 88b",),
@@ -740,6 +738,12 @@ def test_multiple_ambiguities():
         #       [RPT.NAMED, RPT.NAMED, RPT.NUMBERED, RPT.NUMBERED]), ['Shulchan Arukh, Orach Chayim 330:11']],
         #
         # # support basic ref instantiation as fall-back
+        # Integer levels parsed by sectionName / labelled numbers ("סי'", "מ'") stripped by sectionName
+        [crrd(['@תשב"ץ', '#ח"ב', "#סי' קנא"]), ("Sefer HaTashbetz, Part II 151",)],
+        [crrd(['@מנ"ח', "#מ' רפד"]), ("Minchat Chinukh 284",)],
+        [crrd(["@לחם משנה", "@אסורי מזבח", '#פ"ו', '#ה"ב']), ("Lechem Mishneh on Mishneh Torah, Things Forbidden on the Altar 6:2",)],
+        # Mishnah as printed in the Bavli, cited by daf: "משנה מנחות" is one NER part
+        [crrd(["@משנה מנחות", "#כח", "#א"]), ("Menachot 28a:6-7",)],
         [crrd(["@Rashi on Genesis", "#1", "#1", "#1"], lang="en"), ["Rashi on Genesis 1:1:1"]],
     ],
 )
@@ -1092,6 +1096,10 @@ def test_context_mutation_schema_validation(context_mutation_node):
         ['מ"ד ע"ב', schema.AddressTalmud, ([88], [88], [schema.AddressTalmud])],
         ['מ"ד', schema.AddressMishnah, ([4, 44], [4, 44], [schema.AddressMishnah, schema.AddressInteger])],
         ['פ"ק', schema.AddressPerek, ([1, 100], [1, 100], [schema.AddressPerek, schema.AddressPerek])],
+        ['סופ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
+        ['סוף פ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
+        ['ריש פ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
+        ['בסופ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
     ],
 )
 def test_get_all_possible_sections_from_string(input_addr_str, AddressClass, expected_sections):
@@ -1264,3 +1272,40 @@ def test_linker_output_validate(resolver_data, is_ambiguous):
     if existing:
         pkey_data["_id"] = existing._id
     assert LinkerOutput(pkey_data)._validate()
+
+
+@pytest.mark.parametrize(
+    ("input_addr_str", "AddressClass", "expected_sections"),
+    [
+        # a lone vav ("and") prefix is stripped for Integer / Talmud continuations
+        ["ולו", schema.AddressInteger, [36]],
+        ["ולו א", schema.AddressTalmud, [71]],
+        ["וקסז", schema.AddressSiman, [167]],
+        # other prefixes are still not stripped for AddressInteger
+        ["בכ", schema.AddressInteger, []],
+    ],
+)
+def test_get_all_possible_sections_from_string_strip_vav(input_addr_str, AddressClass, expected_sections):
+    sections, _, _ = AddressClass.get_all_possible_sections_from_string("he", input_addr_str, strip_prefixes=True)
+    assert sorted(set(sections)) == expected_sections
+
+
+@pytest.mark.parametrize(
+    ("part_text", "expected_dh"),
+    [
+        ['ד"ה מה', "מה"],
+        ['בד"ה מה', "מה"],
+        ['וד"ה מה', "מה"],
+        ['ובד"ה מה', "מה"],
+        ['סוד"ה מה', "מה"],
+        ['וסוד"ה מה', "מה"],
+        ["מה", "מה"],
+    ],
+)
+def test_get_dh_text_to_match_prefixes(part_text, expected_dh):
+    from ne_span import NEDoc, NESpan, RefPartType
+
+    from sefaria.model.linker.ref_part import RawRefPart
+
+    part = RawRefPart(RefPartType.DH, NESpan(NEDoc(part_text), 0, len(part_text)))
+    assert [dh for dh, _ in part.get_dh_text_to_match("he")] == [expected_dh]

@@ -80,7 +80,8 @@ class RawRefPart(TrieEntry, abst.Cloneable):
     def get_dh_text_to_match(self, lang: str) -> Iterable[tuple[str, int]]:
         import re2
 
-        reg = r'^(?:ב?ד"ה )?(.+?)$' if lang == "he" else r"^(?:s ?\. ?v ?\. )?(.+?)$"
+        # he: optional vav/bet prefixes ('וד"ה', 'ובד"ה') and 'סוף' ('סוד"ה'/'סד"ה'/'בסוף ד"ה' = end of that DH) before ד"ה
+        reg = r'^(?:[וב]{0,2}(?:סוף\s+|סו|ס)?ד"ה\s+)?(.+?)$' if lang == "he" else r"^(?:s ?\. ?v ?\. )?(.+?)$"
         match = re2.match(reg, self.text)
         if match is None:
             return []
