@@ -72,6 +72,7 @@ from sefaria.constants.model import (
 from sefaria.donors.types import DonorStatus
 from sefaria.google_storage_manager import GoogleStorageManager
 from sefaria.helper import library_assistant
+from sefaria.helper import siddur as siddur_helper
 from sefaria.helper.category import update_order_of_category_children
 from sefaria.helper.crm.crm_mediator import CrmMediator
 from sefaria.helper.file import get_resized_file
@@ -464,6 +465,8 @@ def base_props(request):
             "initialPath": request.get_full_path(),
             "interfaceLang": request.interfaceLang,
             "countryCode": request.country_code,
+            # Sent whether or not siddur_personalization is on: the flag gates what is shown.
+            "siddurNusach": siddur_helper.request_nusach(request, profile if request.user.is_authenticated else None),
             "domainModules": settings.DOMAIN_MODULES,
             "translation_language_preference_suggestion": request.translation_language_preference_suggestion,
             "initialSettings": {
@@ -4831,10 +4834,14 @@ def profile_api(request, slug=None):
             if la_key in profileUpdate.get("settings", {}):
                 # Public endpoint — coerce so a posted "false" can't read as truthy.
                 profileUpdate["settings"][la_key] = library_assistant.normalize(profileUpdate["settings"][la_key])
+        # Keep only a valid nusach; an explicit empty one removes the saved value.
+        clear_siddur_nusach = siddur_helper.clean_settings_update(profileUpdate.get("settings")) is siddur_helper.CLEAR
 
         profile = UserProfile(id=request.user.id)
         la_was_enabled = library_assistant.is_enabled(profile)
         profile.update(profileUpdate)
+        if clear_siddur_nusach:
+            siddur_helper.clear_nusach(profile)
         library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
 
         error = profile.errors()
@@ -5069,12 +5076,16 @@ def profile_sync_api(request):
                     field_data[library_assistant.SETTING_KEY] = library_assistant.normalize(
                         field_data[library_assistant.SETTING_KEY]
                     )
+                # Same nusach validation as /api/profile. A client that never sends `siddur` leaves it alone.
+                clear_siddur_nusach = siddur_helper.clean_settings_update(field_data) is siddur_helper.CLEAR
                 if settings_time_stamp > profile.attr_time_stamps[field]:
                     # this change happened after other changes in the db
                     profile.attr_time_stamps.update({field: settings_time_stamp})
                     la_was_enabled = library_assistant.is_enabled(profile)
                     settingsInDB = profile.settings
                     settingsInDB.update(field_data)
+                    if clear_siddur_nusach:
+                        siddur_helper.clear_nusach(profile)
                     profile.update({field: settingsInDB, "attr_time_stamps": profile.attr_time_stamps})
                     library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
                     profile_updated = True
