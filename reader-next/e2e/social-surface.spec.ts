@@ -289,11 +289,15 @@ test.describe("a text beside the social page on a phone", () => {
 });
 
 // @feature SHL-076
-test("with the lab off, /social is the reader's not-found page", async ({ page, request }) => {
+test("with the lab off by default, a /social link still opens and turns the lab on for that browser", async ({ page, context, request }) => {
   const res = await request.get("/social");
-  expect(res.status()).toBe(404);
-  expect(await (await request.get("/social/r/abcdefgh")).text()).not.toContain("data-surface-mount");
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toContain('data-surface-mount="page"');
+  expect(await (await request.get("/social/r/abcdefgh")).text()).toContain('data-surface-mount="page"');
   await open(page, "/social");
-  await expect(page.locator('[data-surface-mount]')).toHaveCount(0);
-  await expect(page).toHaveTitle("Page Not Found | Sefaria");
+  await expect(page.locator('[data-surface-mount="page"]')).toHaveCount(1);
+  // the Social cookie keeps the lab on for this browser on every later page (src/features/shell/social-optin.ts)
+  await expect.poll(async () => (await context.cookies()).find((c) => c.name === "reader_social")?.value).toBe("1");
+  await open(page, "/Genesis.1");
+  await expect(page.locator('[data-surface-mount="persistent"]')).toHaveCount(1);
 });

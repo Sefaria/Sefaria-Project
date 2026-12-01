@@ -5,6 +5,8 @@
  *    a local dev server turns its labs on here.
  *  - Remote config (Django admin, /admin/remote_config/remoteconfigentry/): a bool entry `feature.reader.labs.<name>`, active, overrides
  *    the deployment's default either way — on for staging or production without a deploy, or off at once (the kill switch).
+ *  - This browser's own opt-in: a lab a browser opted in to (today only `social`, by opening a /social link:
+ *    src/features/shell/social-optin.ts) is on for it even where the deployment's default is off. Remote config's false still wins.
  * Pure, so it can be tested; useLab (src/features/reader-state/labs.ts) reads it in components.
  */
 export const LABS = ["follow_me", "recording", "social", "labs_skin", "findings", "linked_panels"] as const;
@@ -19,9 +21,18 @@ export function parseLabs(raw: string | undefined): LabName[] {
   return LABS.filter((l) => names.includes(l));
 }
 
-/** Is this lab on? A remote-config bool wins; otherwise the deployment's default. */
-export function labEnabled(name: LabName, remote: Record<string, unknown> | undefined, deploymentDefault: readonly string[] | undefined): boolean {
+/** The query-cache key holding the labs this browser opted in to (set by the root route from the cookies; read by useLab). */
+export const LAB_OPTINS_KEY = ["lab-optins"] as const;
+
+/** Is this lab on? A remote-config bool wins (false is the kill switch, even for a browser that opted in); otherwise this browser's
+ * opt-in, otherwise the deployment's default. */
+export function labEnabled(
+  name: LabName,
+  remote: Record<string, unknown> | undefined,
+  deploymentDefault: readonly string[] | undefined,
+  optedIn?: readonly LabName[],
+): boolean {
   const v = remote?.[labKey(name)];
   if (typeof v === "boolean") return v;
-  return !!deploymentDefault?.includes(name);
+  return !!optedIn?.includes(name) || !!deploymentDefault?.includes(name);
 }
