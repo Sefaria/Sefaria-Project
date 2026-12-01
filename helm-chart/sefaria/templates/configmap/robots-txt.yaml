@@ -14,26 +14,4 @@ data:
     Disallow: /activity/
     Disallow: /login?next=*
     Disallow: /register?next=*
-
-    # Search results
-    Disallow: /search
-
-    # Page variants that only change the display; the plain page is the canonical one.
-    # Not listed on purpose: lang (until the canonical URL drops it), ven/vhe/ver (a specific
-    # translation), v (CSS/JS cache busting, which crawlers need to render pages).
-    Disallow: /*?with=
-    Disallow: /*&with=
-    Disallow: /*?lang2=
-    Disallow: /*&lang2=
-    Disallow: /*?aliyot=
-    Disallow: /*&aliyot=
-    Disallow: /*?tab=
-    Disallow: /*&tab=
-    Disallow: /*?set-language-cookie
-    Disallow: /*&set-language-cookie
-    Disallow: /*?no_applink=
-    Disallow: /*&no_applink=
-
-    Sitemap: https://www.sefaria.org/static/sitemaps/en/sitemapindex.xml
-    Sitemap: https://www.sefaria.org.il/static/sitemaps/he/sitemapindex.xml
 {{- end }}

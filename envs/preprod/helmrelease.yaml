@@ -210,7 +210,8 @@ spec:
       SEARCH_PORT: "9200"
       SEARCH_PATH: ""
       SEARCH_SSL_ENABLE: false
-      disableScraping: false
+      # robots.txt Disallow: / and an X-Robots-Tag: noindex header, so preprod stays out of search indexes
+      disableScraping: true
       replicaCount: 1
       resources:
         requests:
