@@ -28,6 +28,7 @@ const (
 	CodeOriginNotAllowed = "origin_not_allowed"
 
 	msgKeyInvalid    = "This API key is not valid. It may have been deleted; create a new one in Developer Settings."
+	msgKeyRepeated   = "Send exactly one x-api-key header."
 	msgKeyNotSfr     = "This API key is not valid. Sefaria API keys start with sfr_; create one in Developer Settings."
 	msgKeyRequired   = "This route requires an x-api-key header."
 	msgKeyNotInAuthz = " Send your key in the x-api-key header, not Authorization."
@@ -186,7 +187,11 @@ func decide(l Lookup, cfg Config, r Request, meter string) Decision {
 		if !ok || k.Revoked {
 			// Gated: 401. Ungated: anonymous, so the page still loads, and the caller is told the key was not accepted.
 			if gated(cfg, r.Path) {
-				return notAccepted(deny(cfg, 401, CodeKeyInvalid, msgKeyInvalid))
+				msg := msgKeyInvalid
+				if joined {
+					msg = msgKeyRepeated
+				}
+				return notAccepted(deny(cfg, 401, CodeKeyInvalid, msg))
 			}
 			return notAccepted(allow("", TierAnonymous, CodeKeyInvalid))
 		}

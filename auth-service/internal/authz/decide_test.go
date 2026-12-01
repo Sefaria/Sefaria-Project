@@ -207,6 +207,8 @@ func TestGatedMessages(t *testing.T) {
 		{"unknown key", Request{APIKey: unknown}, CodeKeyInvalid, msgKeyInvalid},
 		{"revoked key", Request{APIKey: revoked}, CodeKeyInvalid, msgKeyInvalid},
 		{"legacy key", Request{APIKey: "hello"}, CodeKeyInvalid, msgKeyNotSfr},
+		{"repeated key", Request{APIKey: alpha + "," + alpha}, CodeKeyInvalid, msgKeyRepeated},
+		{"repeated legacy key", Request{APIKey: "hello,hello"}, CodeKeyInvalid, msgKeyRepeated},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			c.r.Method, c.r.Path = "POST", "/api/knn-search"
