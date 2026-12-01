@@ -12,7 +12,7 @@ from sefaria.constants.model import MIN_SOURCES_FOR_TOPIC_DISPLAY
 from sefaria.model import *
 from sefaria.system.database import db
 
-from .settings import STATIC_URL, STATICFILES_DIRS
+from .settings import STATICFILES_DIRS
 
 
 def chunks(l, n):
@@ -55,13 +55,14 @@ class SefariaSiteMapGenerator:
         "/william-davidson-talmud",
         "/nash-bravmann-collection",
     ]
-    sitemaps = []
 
     def __init__(self, hostSuffix="org", output_directory=STATICFILES_DIRS[0]):
         if hostSuffix in SefariaSiteMapGenerator.hostnames:
             self._interfaceLang = SefariaSiteMapGenerator.hostnames.get(hostSuffix).get("interfaceLang")
             self._hostname = SefariaSiteMapGenerator.hostnames.get(hostSuffix).get("hostname")
             self.output_directory = output_directory
+            # Per instance: the scheduled job runs "org" then "org.il" in one process.
+            self.sitemaps = []
             path = self.output_directory + "sitemaps/" + self._interfaceLang
             if not os.path.exists(path):
                 os.makedirs(path)
@@ -148,7 +149,8 @@ class SefariaSiteMapGenerator:
         """
         Creates a sitemap of static content listed above.
         """
-        self.write_urls([self._hostname + "/" + url for url in self.static_urls], "static-sitemap.xml")
+        # static_urls already start with "/" (the home page is "")
+        self.write_urls([self._hostname + (url or "/") for url in self.static_urls], "static-sitemap.xml")
 
     def write_urls(self, urls, filename):
         """
@@ -175,16 +177,19 @@ class SefariaSiteMapGenerator:
         f.close()
         self.sitemaps.append(filename)
 
+    def sitemap_url(self, filename):
+        """
+        Public URL of a sitemap file on this generator's own host. Not built from STATIC_URL: in
+        production that is already absolute (and always on sefaria.org), and search engines only
+        accept sitemaps on the host they describe.
+        """
+        return f"{self._hostname}/static/sitemaps/{self._interfaceLang}/{filename}"
+
     def generate_sitemap_index(self):
         now = datetime.now().strftime("%Y-%m-%d")
         xml = ""
         for m in self.sitemaps:
-            xml += (
-                "<sitemap>"
-                f"<loc>{self._hostname}{STATIC_URL}sitemaps/{self._interfaceLang}/{m}</loc>"
-                f"<lastmod>{now}</lastmod>"
-                "</sitemap>"
-            )
+            xml += f"<sitemap><loc>{self.sitemap_url(m)}</loc><lastmod>{now}</lastmod></sitemap>"
 
         sitemapindex = (
             '<?xml version="1.0" encoding="UTF-8"?>'
