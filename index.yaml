@@ -62,6 +62,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.96.2-sc-46895-linker-bulk-corrector.1.tgz
     version: 0.96.2-sc-46895-linker-bulk-corrector.1
   - apiVersion: v2
+    appVersion: v7.21.4
+    created: "2026-12-01T13:43:59.429425397Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 6ffc17001133c47c9b49ee74af7970e4cba47eaa650e9d9ece45a1c0a3873e11
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.96.2-featpowered-by-submission-email-30668b7.1.tgz
+    version: 0.96.2-featpowered-by-submission-email-30668b7.1
+  - apiVersion: v2
     appVersion: v7.21.2
     created: "2026-11-30T15:43:32.482148669Z"
     description: Chart to deploy complete Sefaria environment
@@ -26670,4 +26685,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-01T13:17:11.995854964Z"
+generated: "2026-12-01T13:43:59.425165828Z"
