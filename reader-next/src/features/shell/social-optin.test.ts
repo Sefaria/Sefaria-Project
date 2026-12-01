@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SOCIAL_COOKIE_MAX_AGE_S, clearSocialCookie, hasSocialCookie, setSocialCookie } from "./social-optin";
+import { QueryClient } from "@tanstack/react-query";
+import { LAB_OPTINS_KEY } from "~/lib/labs";
+import { SOCIAL_COOKIE_MAX_AGE_S, clearSocialCookie, hasSocialCookie, labOptIns, optInToSocialLab, setSocialCookie, storeLabOptIns } from "./social-optin";
 
 function fakeDoc(initial: string, protocol = "https:") {
   let jar = initial;
@@ -45,5 +47,32 @@ describe("the Social routing cookie", () => {
     expect(hasSocialCookie("a=1; reader_social=1; b=2")).toBe(true);
     expect(hasSocialCookie("reader_social=0")).toBe(false);
     expect(hasSocialCookie("xreader_social=1")).toBe(false);
+  });
+});
+
+// @feature SHL-076 Social lab and /social routes
+describe("the Social cookie turns the social lab on for this browser", () => {
+  it("reads the opt-in from the cookie", () => {
+    expect(labOptIns("")).toEqual([]);
+    expect(labOptIns("a=1; reader_social=1")).toEqual(["social"]);
+    expect(labOptIns("reader_social=0")).toEqual([]);
+  });
+
+  it("stores it where useLab reads it, without replacing an unchanged list", () => {
+    const qc = new QueryClient();
+    storeLabOptIns(qc, ["social"]);
+    const first = qc.getQueryData(LAB_OPTINS_KEY);
+    expect(first).toEqual(["social"]);
+    storeLabOptIns(qc, ["social"]);
+    expect(qc.getQueryData(LAB_OPTINS_KEY)).toBe(first);
+    storeLabOptIns(qc, []);
+    expect(qc.getQueryData(LAB_OPTINS_KEY)).toEqual([]);
+  });
+
+  it("a Social page opts in at once, once", () => {
+    const qc = new QueryClient();
+    optInToSocialLab(qc);
+    optInToSocialLab(qc);
+    expect(qc.getQueryData(LAB_OPTINS_KEY)).toEqual(["social"]);
   });
 });
