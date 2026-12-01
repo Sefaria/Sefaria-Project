@@ -402,6 +402,12 @@ describe('the first project and key', () => {
     await advance(1);
     const section = projectSection('Daf Tracker');
     expect(within(section).getByRole('row', { name: /Website key/ }).className).toContain('is-new');
+    // A shown key stays out of Hotjar and VWO recordings.
+    const keyText = within(section)
+      .getByRole('row', { name: /Website key/ })
+      .querySelector('.devE-keyText');
+    expect(keyText.hasAttribute('data-hj-suppress')).toBe(true);
+    expect(keyText.className).toContain('nls_protected');
   });
 
   it('asks for the website when the new key is limited to one, and saves it to the project first', async () => {

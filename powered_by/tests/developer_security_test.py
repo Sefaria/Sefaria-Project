@@ -375,6 +375,20 @@ class NoStoreTest(DeveloperApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assert_no_store(response)
 
+    def test_developer_settings_pages_load_no_session_recording_tools(self):
+        from django.test import RequestFactory
+
+        from sefaria.system.context_processors import global_settings
+
+        self.set_up_developer()
+        page = self.client.get("/settings/developer").content.decode()
+
+        self.assertNotIn("vwoCode", page)
+        self.assertNotIn("static.hotjar.com", page)
+        factory = RequestFactory()
+        self.assertTrue(global_settings(factory.get("/settings/developer/projects/p1"))["SESSION_RECORDING_OFF"])
+        self.assertFalse(global_settings(factory.get("/texts"))["SESSION_RECORDING_OFF"])
+
     def test_the_account_settings_page_embeds_the_developer_state_and_is_no_store_too(self):
         response = self.client.get("/settings/account")
 

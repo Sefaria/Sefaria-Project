@@ -854,6 +854,8 @@ const eCopyFallback = (text) => {
     const area = document.createElement('textarea');
     area.value = text;
     area.setAttribute('readonly', '');
+    area.setAttribute('data-hj-suppress', '');
+    area.className = 'nls_protected';
     area.style.position = 'fixed';
     area.style.top = '-1000px';
     area.style.opacity = '0';
@@ -3525,7 +3527,9 @@ const EHome = ({
                                 (shownIds.includes(apiKey.id) && keyValues[apiKey.id] ? ' is-shown' : '')
                               }
                             >
-                              <code className="devE-keyText" dir="ltr">
+                              {/* Hotjar and VWO keep a shown key out of their recordings if they were loaded before the
+                                  page was opened in the app. */}
+                              <code className="devE-keyText nls_protected" dir="ltr" data-hj-suppress="">
                                 {shownIds.includes(apiKey.id) && keyValues[apiKey.id]
                                   ? keyValues[apiKey.id]
                                   : apiKey.prefix + '••••'}
