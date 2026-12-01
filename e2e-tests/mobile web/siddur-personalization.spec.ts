@@ -12,6 +12,9 @@ import { MODULE_URLS } from '../constants';
  * The Koren Shalem Siddur; Ashkenaz and Weekday Siddur Chabad). With the flag off every test
  * skips: the feature is not deployed in that environment, which is a harness condition.
  *
+ * URLs are matched with either a literal or an encoded comma: the app's own links encode it
+ * (Sefaria.normRef gives /Siddur_Sefard%2C_Weekday_Mincha%2C_Korbanot).
+ *
  * Tests run anonymously: a fresh browser context has no siddur_nusach cookie, so no nusach is
  * known when each test starts.
  *
@@ -30,7 +33,7 @@ test.describe('Siddur personalization (mobile web)', () => {
     await pm.onSiddur().chooseNusachOnHome('sefard');
     await pm.onSiddur().openStarterLink('mincha');
 
-    await expect(page).toHaveURL(/\/Siddur_Sefard,_Weekday_Mincha,_Korbanot/, { timeout: t(20000) });
+    await expect(page).toHaveURL(/\/Siddur_Sefard(,|%2C)_Weekday_Mincha(,|%2C)_Korbanot/, { timeout: t(20000) });
   });
 
   test('SIDDUR-002: picker over a Siddur Sefard passage — preselected, continue, gone on reload', async ({
@@ -43,7 +46,7 @@ test.describe('Siddur personalization (mobile web)', () => {
     await expect(pm.onSiddur().picker).toBeVisible({ timeout: t(20000) });
     await expect(pm.onSiddur().pickerOption('sefard')).toBeChecked();
     await pm.onSiddur().continueInPicker();
-    await expect(page).toHaveURL(/\/Siddur_Sefard,_Weekday_Mincha,_Amidah/);
+    await expect(page).toHaveURL(/\/Siddur_Sefard(,|%2C)_Weekday_Mincha(,|%2C)_Amidah/);
 
     await page.reload();
     await hideAllModalsAndPopups(page);
@@ -62,6 +65,8 @@ test.describe('Siddur personalization (mobile web)', () => {
     await pm.onSiddur().closePicker();
     await pm.onSiddur().switchNusach('edot');
 
-    await expect(page).toHaveURL(/\/Siddur_Edot_HaMizrach,_Weekday_Mincha,_Offerings/, { timeout: t(20000) });
+    await expect(page).toHaveURL(/\/Siddur_Edot_HaMizrach(,|%2C)_Weekday_Mincha(,|%2C)_Offerings/, {
+      timeout: t(20000),
+    });
   });
 });

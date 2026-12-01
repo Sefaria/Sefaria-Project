@@ -160,6 +160,35 @@ describe('siddurUrl', () => {
   });
 });
 
+describe('siddurUrl with the app’s real book list', () => {
+  // In the app Sefaria.books also holds complex section titles, so normRef encodes the commas and
+  // the Koren semicolon (checked against a local server on 2026-12-01; both forms return 200).
+  beforeAll(() => {
+    Sefaria.booksDict = Object.fromEntries(NUSACH_KEYS.flatMap((n) => starterLinks(n).map((l) => [l.ref, 1])));
+    Sefaria.virtualBooks = [];
+    Sefaria._parseRef = {};
+  });
+  afterAll(() => {
+    Sefaria._parseRef = {};
+  });
+
+  test('encodes the Koren semicolons and the commas', () => {
+    expect(
+      siddurUrl('The Koren Shalem Siddur; Ashkenaz, Giving Thanks, Birkat HaMazon; Grace after Meals', 'ashkenaz')
+    ).toBe('/The_Koren_Shalem_Siddur%3B_Ashkenaz%2C_Giving_Thanks%2C_Birkat_HaMazon%3B_Grace_after_Meals');
+    expect(siddurUrl('Siddur Edot HaMizrach, Weekday Mincha, Offerings', 'edot')).toBe(
+      '/Siddur_Edot_HaMizrach%2C_Weekday_Mincha%2C_Offerings?ven=english|Sefaria_Community_Translation'
+    );
+  });
+
+  test.each(NUSACH_KEYS)('every %s starter URL parses back to its ref', (nusach) => {
+    starterLinks(nusach).forEach((link) => {
+      const path = decodeURI(siddurUrl(link.ref, nusach).split('?')[0]).slice(1);
+      expect(Sefaria.humanRef(path)).toBe(link.ref);
+    });
+  });
+});
+
 describe('isSiddurPersonalizationOn', () => {
   const saved = Sefaria.remoteConfig;
   afterEach(() => {
