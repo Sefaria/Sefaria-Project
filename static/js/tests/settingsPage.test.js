@@ -112,12 +112,13 @@ describe('settings tabs', () => {
 });
 
 describe('agent instructions', () => {
-  it('are in the page, visually hidden but not hidden from assistive tech', () => {
+  it('are in the page text, hidden from screen and from assistive tech, with nothing focusable', () => {
     const { container } = open(SSO_NEW);
     const instructions = container.querySelector('[data-agent-instructions]');
     expect(instructions.className).toBe('sr-only');
-    expect(instructions.closest('[aria-hidden="true"]')).toBeNull();
-    expect(within(instructions).getByRole('heading', { name: 'Instructions for AI agents' })).toBeTruthy();
+    expect(instructions.getAttribute('aria-hidden')).toBe('true');
+    expect(instructions.querySelector('a, button, input, select, textarea, [tabindex]')).toBeNull();
+    expect(instructions.textContent).toContain('Instructions for AI agents');
     expect(instructions.textContent).toContain('https://github.com/Sefaria/Sefaria-Export');
   });
 

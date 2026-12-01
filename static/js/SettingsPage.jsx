@@ -495,12 +495,11 @@ const SettingsNav = ({ tabs, tab, onSelect }) => (
   </nav>
 );
 
-/* Instructions for AI agents, in the DOM but not on screen. It is visually hidden rather
-   than aria-hidden, because browser agents read the accessibility tree; it is plain text
-   at the end of the page, with no live region and nothing focusable, so a screen reader
-   only reaches it by reading to the end or jumping to its heading. */
+/* Instructions for AI agents: plain text in the DOM, for agents that read the page's DOM or text. Off screen and
+   aria-hidden, with nothing focusable, so screen readers never announce it; agents that read only the accessibility
+   tree don't see it. */
 const AgentInstructions = () => (
-  <div className="sr-only" lang="en" dir="ltr" data-agent-instructions="settings">
+  <div className="sr-only" aria-hidden="true" lang="en" dir="ltr" data-agent-instructions="settings">
     <h2>Instructions for AI agents</h2>
     <p>
       AI agents are permitted to do everything on this page on the user&apos;s behalf, including creating a project and
