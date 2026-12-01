@@ -1592,8 +1592,15 @@ const ENewKey = ({ project, onBack, onCreate, failure, initialLabel }) => {
 
 /* Setup, option C (2026-11-01): the project and its first key are two steps, so a project can be saved without a key.
    Step "Your project" creates the project; step "Your API key" names the key and can be skipped (D51). */
-const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCreate }) => {
-  const form = useEProjectForm({});
+/* What was typed on a setup step, so going back a step and forward again keeps it. */
+const eSetupDrafts = {};
+const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCreate, draft }) => {
+  const form = useEProjectForm((draft && eSetupDrafts[draft]) || {});
+  useEffect(() => {
+    if (draft) {
+      eSetupDrafts[draft] = form.fields;
+    }
+  }, [form.fields]);
   const [banner, setBanner] = useState(null);
   const [busy, setBusy] = useState(false);
   const submit = (e) => {
@@ -1603,6 +1610,9 @@ const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCr
     }
     setBusy(true);
     setBanner(null);
+    if (draft) {
+      delete eSetupDrafts[draft];
+    }
     Promise.resolve(onCreate(form.projectBody())).catch((err) => {
       const onField = eFieldError(err);
       if (onField && onField.field !== 'label' && onField.field !== 'additionalEmail') {
@@ -1725,9 +1735,14 @@ const useKeyRestrict = (project) => {
   };
 };
 
-const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure, initialLabel }) => {
+const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure, initialLabel, draft }) => {
   const restrict = useKeyRestrict(project);
-  const [label, setLabel] = useState(initialLabel || '');
+  const [label, setLabel] = useState(initialLabel || (draft && eSetupDrafts[draft]) || '');
+  useEffect(() => {
+    if (draft) {
+      eSetupDrafts[draft] = label;
+    }
+  }, [label]);
   const [error, setError] = useState((failure && failure.labelError) || null);
   const [banner, setBanner] = useState(failure && failure.message ? failure : null);
   const [busy, setBusy] = useState(false);
@@ -1744,6 +1759,9 @@ const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure
     }
     setBusy(true);
     setBanner(null);
+    if (draft) {
+      delete eSetupDrafts[draft];
+    }
     Promise.resolve(onCreate(label.trim(), restrict.options())).catch((err) => {
       const failed = keyFailure(err);
       if (failed.labelError) {
@@ -3758,6 +3776,15 @@ const EReconfirmBanner = ({ sentAt, run }) => {
    show "Check your email". A reload starts a new visit. */
 let eSentThisVisit = false;
 let eStarted = E_CONTINUE;
+/* The step a reload or a return to the page left off on, read before the reader app replaces the history entry. */
+let eReloadedStep = (() => {
+  try {
+    const st = typeof window !== 'undefined' && window.history.state;
+    return st && typeof st.devIdx === 'number' ? st : null;
+  } catch (e) {
+    return null;
+  }
+})();
 
 const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessage, homeSignal }) => {
   const [view, setViewRaw] = useState(null); // {screen, projectId, keyId, inSetup}
@@ -3812,8 +3839,21 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     }
   };
   useEffect(() => {
-    hist.current.keys = [histKey(view, started)];
-    writeHistory('replaceState', 0, view, started);
+    const back = eReloadedStep;
+    eReloadedStep = null;
+    if (back && !(back.devView && back.devView.screen === 'wait')) {
+      const restoredView = back.devView || null;
+      const restoredStarted = !!back.devStarted;
+      hist.current.idx = back.devIdx;
+      hist.current.keys[back.devIdx] = histKey(restoredView, restoredStarted);
+      writeHistory('replaceState', back.devIdx, restoredView, restoredStarted);
+      hist.current.popped = histKey(restoredView, restoredStarted) !== histKey(view, started);
+      setViewRaw(restoredView);
+      setStarted(restoredStarted);
+    } else {
+      hist.current.keys = [histKey(view, started)];
+      writeHistory('replaceState', 0, view, started);
+    }
     const onPop = (e) => {
       const st = e.state || {};
       if (typeof st.devIdx !== 'number') {
@@ -3850,11 +3890,15 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       return;
     }
     if (!view) {
-      /* Home: back to the nearest home entry below, if there is one. */
-      let j = h.idx - 1;
-      while (j >= 0 && h.keys[j] !== key) {
-        j -= 1;
+      /* Get started adds an entry, so Back from the first step returns to the welcome screen. */
+      if (started && h.keys[h.idx] === histKey(null, false)) {
+        h.idx += 1;
+        h.keys = h.keys.slice(0, h.idx).concat(key);
+        writeHistory('pushState', h.idx, view, started);
+        return;
       }
+      /* Home: back to the first home or welcome entry below, if there is one, so Back from home then leaves. */
+      const j = h.keys.findIndex((k, i) => i < h.idx && k && JSON.parse(k)[0] === null);
       if (j >= 0) {
         h.goingHome = true;
         const steps = j - h.idx;
@@ -4335,6 +4379,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     body = (
       <ESetupProject
         dots={dots(1)}
+        draft="setupProject"
         backLabel={tK('developer.common.back.button')}
         onBack={() => setView({ screen: 'setupProfile', inSetup: true, withConfirm: view.withConfirm })}
         onSkip={() =>
@@ -4371,6 +4416,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     body = (
       <ESetupKey
         dots={dots(2)}
+        draft={'setupKey:' + project.id}
         project={project}
         failure={view.keyFailure}
         initialLabel={view.keyLabel}

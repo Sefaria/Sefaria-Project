@@ -377,6 +377,44 @@ describe('the first project and key', () => {
     expect(heading('Step 2 of 3: Your project')).toBeTruthy();
   });
 
+  it('keeps what was typed for the project after going back to About you and forward again', async () => {
+    await atProjectStep();
+    await fillProject();
+    await click(button('Back'));
+    await click(button('Continue'));
+    expect(heading('Step 2 of 3: Your project')).toBeTruthy();
+    expect(field(/Project name/).value).toBe('Daf Tracker');
+    expect(field(/Short description/).value).toBe('Tracks the daf');
+  });
+
+  it('keeps the key name after going back to the project and forward again', async () => {
+    await atProjectStep();
+    await fillProject();
+    await click(button('Continue'));
+    type(field(/API key name/), 'Website key');
+    await click(button('Back'));
+    await click(button('Save and continue'));
+    expect(heading('Step 3 of 3: Create an API key for Daf Tracker')).toBeTruthy();
+    expect(field(/API key name/).value).toBe('Website key');
+  });
+
+  it('goes back from About you to the welcome screen with the browser Back', async () => {
+    open(SSO_NEW);
+    await click(button('Get started'));
+    expect(heading('Step 1 of 3: About you')).toBeTruthy();
+    window.history.back();
+    await new Promise((r) => setTimeout(r, 20)); // jsdom fires popstate on a later task
+    await settle();
+    expect(heading('Get a free API key')).toBeTruthy();
+  });
+
+  it('stays on the setup step after a reload', async () => {
+    lib = loadSettings({ historyState: { devIdx: 1, devView: null, devStarted: true } });
+    open(SSO_NEW);
+    await settle();
+    expect(heading('Step 1 of 3: About you')).toBeTruthy();
+  });
+
   it('creates the project, then names its first key as step 3', async () => {
     await atProjectStep();
     await fillProject();
