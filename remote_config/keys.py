@@ -1,6 +1,9 @@
 CURRENT_LINKER_VERSION = "feature.linker.current_version"
 REF_CACHE_LIMIT_KEY = "feature.text.ref_cache_limit"
 ENABLE_WEBPAGES = "feature.webpages.enable"
+# JSON sent to every page as Sefaria.remoteConfig. Keys read inside it include
+# `siddur_personalization` (bool; absent means off), read by the server through
+# sefaria.helper.siddur.is_enabled() and by the client through isSiddurPersonalizationOn().
 CLIENT_REMOTE_CONFIG_JSON = "feature.client.remote_config_json"
 EXPIRE_LEGACY_COOKIES = "feature.cookies.expire_legacy"
 SENTRY_CONFIG_JSON = "feature.sentry.config"

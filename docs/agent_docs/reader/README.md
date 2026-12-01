@@ -254,6 +254,10 @@ Add it to the `app_props` dict in that page's view function before calling `rend
 
 Use `UserExperimentSettings` via Django admin. Bulk-enable via CSV upload. Check with `user_has_experiments(request.user)` or `request.user.experiments` in views.
 
+### The siddur personalization flag
+
+`siddur_personalization` (boolean) inside the client remote-config JSON (`feature.client.remote_config_json`). The server reads it with `sefaria.helper.siddur.is_enabled()` (the `/siddur` route, the `Liturgy/Siddur` forward, the siddur search description); the client with `isSiddurPersonalizationOn()` in `static/js/sefaria/siddur.js`. Absent means off. The cache is per process, so restart the web pods after changing it. Nothing shows for a book until `scripts/set_siddur_nusach.py` has tagged it in that environment.
+
 ### The Library Assistant switch
 
 Not a feature flag: it is a per-user setting at `profile.settings["library_assistant"]`, read and written only through `sefaria.helper.library_assistant`. Until every profile has been backfilled, an absent key falls back to the old rule (`UserExperimentSettings` row exists AND `profile.experiments`), so never read the key directly — call `is_enabled(profile)` / `is_enabled_for_user(user)`.

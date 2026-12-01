@@ -1,11 +1,13 @@
 """Siddur personalization: remembering the reader's nusach (profile setting, cookie, base props)."""
 
 import json
+from unittest import mock
 
 import pytest
 from django.test import SimpleTestCase, TestCase
 
 from reader.conftest import create_test_user, page_props, purge_test_profiles
+from remote_config.keys import CLIENT_REMOTE_CONFIG_JSON
 from sefaria.helper import siddur as siddur_helper
 from sefaria.model.user_profile import UserProfile
 from sefaria.system.database import db
@@ -191,3 +193,20 @@ class AccountSettingsPropsTest(SiddurUserTestCase):
 
     def test_no_saved_nusach_is_none(self):
         self.assertIsNone(self.account_props()["siddurNusach"])
+
+
+class FlagTest(SimpleTestCase):
+    """siddur_personalization is read from inside the client remote-config JSON; absent means off."""
+
+    def flag(self, value):
+        cache = mock.Mock()
+        cache.get.side_effect = lambda key, default=None: value if key == CLIENT_REMOTE_CONFIG_JSON else default
+        with mock.patch("sefaria.helper.siddur.remoteConfigCache", cache):
+            return siddur_helper.is_enabled()
+
+    def test_on_only_when_set_true(self):
+        self.assertTrue(self.flag({"siddur_personalization": True}))
+        self.assertFalse(self.flag({"siddur_personalization": False}))
+        self.assertFalse(self.flag({}))
+        self.assertFalse(self.flag(None))
+        self.assertFalse(self.flag("not a dict"))
