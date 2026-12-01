@@ -1682,6 +1682,22 @@ def texts_list(request):
     return menu_page(request, page="navigation", title=title, desc=desc, props=props)
 
 
+def siddur_home(request):
+    """
+    The siddur home page (siddur personalization): the nusach choice, five starter links and
+    every siddur in the library. Takes no props: the nusach arrives in base props
+    (siddurNusach) and the links come from static/js/sefaria/siddur.js.
+    With siddur_personalization off the URL behaves as it did before the page existed.
+    """
+    if not siddur_helper.is_enabled():
+        return catchall(request, "siddur")
+    title = get_page_title(_("Siddur"), module=request.active_module)
+    desc = _(
+        "Pray with the siddur of your tradition on Sefaria: Ashkenaz, Sefard, Edot HaMizrach or Chabad (Nusach Ari), in Hebrew and English."
+    )
+    return menu_page(request, page="siddur", title=title, desc=desc)
+
+
 def calendars(request):
     title = get_page_title("Learning Schedules", module=request.active_module)
     desc = _("Weekly Torah portions, Daf Yomi, and other schedules for Torah learning.")

@@ -52,6 +52,7 @@ The central rendering pattern is:
 | `edit_text_info`                 | ~1405 | Text metadata editor                                                                            |
 | `explore`                        | ~4739 | Link explorer visualization                                                                     |
 | `notifications`                  | ~1236 | Notifications page                                                                              |
+| `siddur_home`                    | ~1700 | `/siddur` (siddur personalization): `menu_page` with `menuOpen: "siddur"`; behind its flag      |
 | `sheet_crumbs` / `ld_cat_crumbs` | ~1283 | Structured data (JSON-LD breadcrumbs for SEO)                                                   |
 | `global_activity`                | ~3709 | Recent edit activity                                                                            |
 | `segment_history`                | ~3787 | Edit history for a specific text segment                                                        |

@@ -54,6 +54,7 @@ Grouped by function:
 - `BookPage.jsx` -- individual book landing page
 - `TextCategoryPage.jsx` -- category page
 - `CalendarsPage.jsx` -- learning schedules / calendar readings
+- `SiddurPage.jsx` -- `/siddur` (`menuOpen: "siddur"`): nusach choice, five starter links, "All siddurim" from the TOC. Siddur personalization; its constant, helpers and flag check are in `sefaria/siddur.js`, the only module that names a siddur title
 
 **Connections & Commentary:**
 

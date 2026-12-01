@@ -20,6 +20,7 @@ import EditCollectionPage from './EditCollectionPage';
 import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
+import SiddurPage from './SiddurPage';
 import UserStats from './UserStats';
 import SettingsPage, { EmailConfirmedPage, EmailLinkPage } from './SettingsPage';
 import ModeratorToolsPanel from './ModeratorToolsPanel';
@@ -162,7 +163,7 @@ class ReaderPanel extends Component {
     const { mode, menuOpen, connectionsMode } = this.state;
     const originalLanguage = this.state.settings.language;
     let contentLangOverride = originalLanguage;
-    if (['topics', 'allTopics', 'calendars', 'collection'].includes(menuOpen)) {
+    if (['topics', 'allTopics', 'calendars', 'siddur', 'collection'].includes(menuOpen)) {
       //  "story_editor",
       // Always bilingual for English interface, always Hebrew for Hebrew interface
       contentLangOverride = Sefaria.interfaceLang === 'english' ? 'bilingual' : 'hebrew';
@@ -1244,6 +1245,8 @@ class ReaderPanel extends Component {
       );
     } else if (this.state.menuOpen === 'calendars') {
       menu = <CalendarsPage multiPanel={this.props.multiPanel} initialWidth={this.state.width} />;
+    } else if (this.state.menuOpen === 'siddur') {
+      menu = <SiddurPage onAuthNavigate={this.props.onAuthNavigate} />;
     }
 
     let classes = { readerPanel: 1, serif: 1, narrowColumn: this.state.width < 730 };
@@ -1347,6 +1350,7 @@ class ReaderPanel extends Component {
   }
 }
 ReaderPanel.propTypes = {
+  onAuthNavigate: PropTypes.func, // ReaderApp.handleAuthNavigate, for login links inside the panel
   initialState: PropTypes.object,
   interfaceLang: PropTypes.string,
   setCentralState: PropTypes.func,

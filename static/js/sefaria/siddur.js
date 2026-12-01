@@ -3,6 +3,7 @@
 // keys in NUSACH_KEYS (sefaria/constants/model.py); keep the two in step.
 import Sefaria from './sefaria';
 import $ from './sefariaJquery';
+import { withNext } from '../auth/utils';
 
 export const NUSACH_KEYS = ['ashkenaz', 'sefard', 'edot', 'chabad'];
 
@@ -129,6 +130,13 @@ export function siddurUrl(ref, nusach) {
   const versions = versionsForNusach(nusach);
   const query = versions ? Sefaria.util.getUrlVersionsParams(versions).replace(/^&/, '') : '';
   return '/' + Sefaria.normRef(ref) + (query ? '?' + query : '');
+}
+
+export function nusachLoginPath(flow, nusach, next) {
+  // `flow` ('/login' or '/register') with `next` running through the save-on-login view, which
+  // saves `nusach` once the reader is authenticated and then returns them to `next`.
+  const save = `${SAVE_NUSACH_PATH}?nusach=${encodeURIComponent(nusach)}&next=${encodeURIComponent(next || '/')}`;
+  return withNext(flow, save);
 }
 
 export function setNusach(key) {

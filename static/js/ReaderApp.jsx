@@ -50,6 +50,7 @@ import AuthPage from './auth/AuthPage';
 import SignupOptions from './auth/SignupOptions';
 import { isAuthPath, withNext, nextFromPath, resolveInitialAuthState } from './auth/utils.js';
 import { resumePendingAuthAttempt } from './auth/authAnalytics.js';
+import { isSiddurPersonalizationOn } from './sefaria/siddur';
 
 // The signup source of the Library Assistant's sign-up options (its login prompt, once a
 // logged-out visitor's free answers are used up).
@@ -738,6 +739,11 @@ class ReaderApp extends Component {
             hist.title = Sefaria.getPageTitle('header.learning_schedules');
             hist.url = 'calendars';
             hist.mode = 'calendars';
+            break;
+          case 'siddur':
+            hist.title = Sefaria.getPageTitle('siddur.title');
+            hist.url = 'siddur';
+            hist.mode = 'siddur';
             break;
           case 'settings':
             if (state.settingsTab === 'developer') {
@@ -1591,6 +1597,8 @@ class ReaderApp extends Component {
       this.showNotifications();
     } else if (path === '/calendars') {
       this.showCalendars();
+    } else if (path === '/siddur' && isSiddurPersonalizationOn()) {
+      this.showSiddur();
     } else if (path === '/torahtracker') {
       this.showUserStats();
     } else if (path === '/linker-editor') {
@@ -2309,6 +2317,9 @@ class ReaderApp extends Component {
   showCalendars() {
     this.setSinglePanelState({ menuOpen: 'calendars' });
   }
+  showSiddur() {
+    this.setSinglePanelState({ menuOpen: 'siddur' });
+  }
   showUserStats() {
     this.setSinglePanelState({ menuOpen: 'user_stats' });
   }
@@ -2779,6 +2790,7 @@ class ReaderApp extends Component {
         <div className={classes} style={style} key={key}>
           <ReaderPanel
             openPanelAt={this.openPanelAt}
+            onAuthNavigate={this.handleAuthNavigate}
             updateSearchState={updateSearchState}
             resetSearchFilters={resetSearchFilters}
             panelPosition={i}
