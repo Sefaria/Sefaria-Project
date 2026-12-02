@@ -3772,7 +3772,8 @@ const EReconfirmBanner = ({ sentAt, run }) => {
 };
 
 /* Kept outside the component: a request can re-mount it, and a link sent a moment ago must still
-   show "Check your email". A reload starts a new visit. */
+   show "Check your email". A reload clears it; the server's sent time then keeps "Check your email" while the link
+   is live. */
 let eSentThisVisit = false;
 let eStarted = E_CONTINUE;
 /* The step a reload or a return to the page left off on, read before the reader app replaces the history entry. */
@@ -4150,7 +4151,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
 
   /* The welcome screen, until "Get started"; Cancel on About you comes back to it. */
   const linkLive = eLinkLive(state.confirmationSentAt);
-  /* Every visit opens on the welcome screen, its steps including "Confirm your email". "Get started" goes to step 1,
+  /* A visit opens on the welcome screen, its steps including "Confirm your email", unless a reload or Back restores the
+     step the page left off on. "Get started" goes to step 1,
      or straight to "Check your email" while a link sent earlier is still live. */
   if ((!developerOn || !state.profile) && !started) {
     body = (
