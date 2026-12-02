@@ -782,6 +782,11 @@ class ReaderApp extends Component {
               hist.url += '&book=' + encodeURIComponent(state.linkerEditorBook);
             }
             break;
+          case 'linkerBulkCorrector':
+            hist.title = Sefaria._('Linker Bulk Corrector');
+            hist.url = 'linker-bulk-corrector';
+            hist.mode = 'linkerBulkCorrector';
+            break;
           case 'developerEmailConfirmed':
             hist.title = Sefaria.getPageTitle('Email confirmed');
             hist.url = 'settings/developer/email-confirmed';
@@ -1634,6 +1639,8 @@ class ReaderApp extends Component {
       this.showUserStats();
     } else if (path === '/linker-editor') {
       this.showLinkerEditor(params.get('book'));
+    } else if (path === '/linker-bulk-corrector') {
+      this.showLinkerBulkCorrector();
     } else if (path.match(/^\/sheets\/\d+/)) {
       openPanel('Sheet ' + path.replace(/^\/sheets\//, ''));
     } else if (path === '/topics') {
@@ -2353,6 +2360,9 @@ class ReaderApp extends Component {
   }
   showLinkerEditor(book) {
     this.setSinglePanelState({ menuOpen: 'linkerEditor', linkerEditorBook: book || null });
+  }
+  showLinkerBulkCorrector() {
+    this.setSinglePanelState({ menuOpen: 'linkerBulkCorrector' });
   }
   showCollections() {
     this.setSinglePanelState({ menuOpen: 'collectionsPublic' });

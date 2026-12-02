@@ -24,6 +24,7 @@ import UserStats from './UserStats';
 import SettingsPage, { EmailConfirmedPage, EmailLinkPage } from './SettingsPage';
 import ModeratorToolsPanel from './ModeratorToolsPanel';
 import LinkerEditorPage from './LinkerEditorPage';
+import LinkerBulkCorrectorPage from './LinkerBulkCorrectorPage';
 import PublicCollectionsPage from './PublicCollectionsPage';
 import TranslationsPage from './TranslationsPage';
 import { TextColumnBannerChooser } from './TextColumnBanner';
@@ -1204,6 +1205,8 @@ class ReaderPanel extends Component {
           onBookChange={this.setLinkerEditorBook.bind(this)}
         />
       );
+    } else if (this.state.menuOpen === 'linkerBulkCorrector') {
+      menu = <LinkerBulkCorrectorPage />;
     } else if (['saved', 'history', 'notes'].includes(this.state.menuOpen)) {
       menu = (
         <UserHistoryPanel

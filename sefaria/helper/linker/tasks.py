@@ -1207,6 +1207,13 @@ def parse_linker_citation_task(self, payload: dict) -> dict:
     return linker_resource_panel_admin.parse_linker_citation(payload)
 
 
+@app.task(name="linker.bulk_reparse_dataset", bind=True)
+def bulk_reparse_dataset_task(self, dataset: dict, user_id: int | None = None) -> dict:
+    from sefaria.helper import linker_bulk_corrector
+
+    return linker_bulk_corrector.bulk_reparse_dataset(dataset, user_id=user_id, task=self)
+
+
 @app.task(name="linker.rebuild_nonuniqueterm_index", bind=True)
 def rebuild_nonuniqueterm_index_task(self) -> dict:
     """

@@ -4,7 +4,7 @@
 # which backs the standalone Linker Editor page instead.
 import re
 import time
-from typing import Any, Optional
+from typing import Any
 
 from ne_span import NEDoc
 from ne_span.ne_span import LABEL_TO_NAMED_ENTITY_TYPE_ATTR, LABEL_TO_REF_PART_TYPE_ATTR
@@ -68,14 +68,14 @@ def _ref_part_label(part_type_name: str, lang: str) -> str:
         raise InputError(f"No ref-part model label for {part_type_name} in language '{lang}'")
 
 
-def _required(payload: dict, key: str) -> Any:
+def required_field(payload: dict, key: str) -> Any:
     value = payload.get(key)
     if value is None or value == "":
         raise InputError(f"Missing required field: {key}")
     return value
 
 
-def _normalize_char_range(raw_char_range: Any) -> list[int]:
+def normalize_char_range(raw_char_range: Any) -> list[int]:
     if isinstance(raw_char_range, str):
         raw_char_range = raw_char_range.split("-")
     if not isinstance(raw_char_range, list) or len(raw_char_range) != 2:
@@ -99,7 +99,7 @@ def _chunk_query(ref: str, version_title: str, lang: str) -> dict:
     return {"ref": ref, "versionTitle": version_title, "language": lang}
 
 
-def _load_chunks(ref: str, version_title: str, lang: str) -> dict:
+def load_chunks(ref: str, version_title: str, lang: str) -> dict:
     """Load the LinkerOutput and MarkedUpTextChunk docs for a ref/version/lang once, keyed by class."""
     query = _chunk_query(ref, version_title, lang)
     return {klass: klass().load(query) for klass in (LinkerOutput, MarkedUpTextChunk)}
@@ -136,7 +136,7 @@ def _update_deleted_marker(payload: dict, deleted: bool, chunk) -> bool:
     return updated
 
 
-def _delete_generated_link(source_ref: str, target_refs: set[str], user_id: int | None) -> bool:
+def delete_generated_links(source_ref: str, target_refs: set[str], user_id: int | None) -> bool:
     # Callers pass already-normalized refs (see set_linker_citation_deleted).
     deleted = False
     for target_ref in target_refs:
@@ -154,9 +154,9 @@ def _delete_generated_link(source_ref: str, target_refs: set[str], user_id: int 
 
 
 def rerun_linker_for_segment(payload: dict, user_id: int | None) -> dict:
-    ref = Ref(_required(payload, "ref")).normal()
-    version_title = _required(payload, "versionTitle")
-    lang = _required(payload, "lang")
+    ref = Ref(required_field(payload, "ref")).normal()
+    version_title = required_field(payload, "versionTitle")
+    lang = required_field(payload, "lang")
     tc = TextChunk(Ref(ref), lang=lang, vtitle=version_title)
     if not tc.text:
         raise InputError(f"No text found for {ref}, {lang}, {version_title}")
@@ -181,21 +181,21 @@ def rerun_linker_for_segment(payload: dict, user_id: int | None) -> dict:
 
 def set_linker_citation_deleted(payload: dict, user_id: int | None, deleted: bool) -> dict:
     normalized = {
-        "ref": Ref(_required(payload, "ref")).normal(),
-        "versionTitle": _required(payload, "versionTitle"),
-        "lang": _required(payload, "lang"),
-        "text": _required(payload, "text"),
-        "charRange": _normalize_char_range(_required(payload, "charRange")),
-        "targetRef": Ref(_required(payload, "targetRef")).normal(),
+        "ref": Ref(required_field(payload, "ref")).normal(),
+        "versionTitle": required_field(payload, "versionTitle"),
+        "lang": required_field(payload, "lang"),
+        "text": required_field(payload, "text"),
+        "charRange": normalize_char_range(required_field(payload, "charRange")),
+        "targetRef": Ref(required_field(payload, "targetRef")).normal(),
     }
-    chunks = _load_chunks(normalized["ref"], normalized["versionTitle"], normalized["lang"])
+    chunks = load_chunks(normalized["ref"], normalized["versionTitle"], normalized["lang"])
     normalized["targetRefs"] = _target_ref_aliases(normalized, chunks)
 
     mutc_updated = _update_deleted_marker(normalized, deleted, chunks[MarkedUpTextChunk])
     linker_output_updated = _update_deleted_marker(normalized, deleted, chunks[LinkerOutput])
     link_deleted = False
     if deleted:
-        link_deleted = _delete_generated_link(normalized["ref"], normalized["targetRefs"], user_id)
+        link_deleted = delete_generated_links(normalized["ref"], normalized["targetRefs"], user_id)
     else:
         rerun_linker_for_segment(normalized, user_id)
 
@@ -331,7 +331,7 @@ def parse_linker_citation(payload: dict) -> dict:
     Runs on a Celery worker (see parse_linker_citation_task in helper.linker.tasks) — never
     call this directly from a web request.
     """
-    parts = _required(payload, "parts")
+    parts = required_field(payload, "parts")
     lang = payload.get("lang", "he")
     context_ref = payload.get("contextRef")
     prev_trefs = payload.get("prevRefs") or []
@@ -371,7 +371,15 @@ def parse_linker_citation(payload: dict) -> dict:
 
 
 def _upsert_dataset_example(
-    example_type: str, text: str, entities: list, ref: str, lang: str, version_title: str, user_id: int | None
+    example_type: str,
+    text: str,
+    entities: list,
+    ref: str,
+    lang: str,
+    version_title: str,
+    user_id: int | None,
+    reason: str | None = None,
+    possibly_bad_citation: list | None = None,
 ) -> dict:
     """
     Store (or overwrite) one gold training example. Uniqueness is (type, ref, text) so
@@ -387,6 +395,15 @@ def _upsert_dataset_example(
     example.labels = {"entities": entities}
     example.added_by = user_id
     example.added_at = int(time.time())
+    reason = reason.strip() if isinstance(reason, str) else None
+    if reason:
+        example.reason = reason
+    elif hasattr(example, "reason"):
+        delattr(example, "reason")
+    if possibly_bad_citation:
+        example.possiblyBadCitation = possibly_bad_citation
+    elif hasattr(example, "possiblyBadCitation"):
+        delattr(example, "possiblyBadCitation")
     example.save()
     return {
         "ok": True,
@@ -401,9 +418,9 @@ def add_ref_dataset_example(payload: dict, user_id: int | None) -> dict:
     Capture a named-entity ("ref") model training example for a whole segment: the normalized
     segment text plus every non-deleted citation/person span from the current linker output.
     """
-    ref = Ref(_required(payload, "ref")).normal()
-    version_title = _required(payload, "versionTitle")
-    lang = _required(payload, "lang")
+    ref = Ref(required_field(payload, "ref")).normal()
+    version_title = required_field(payload, "versionTitle")
+    lang = required_field(payload, "lang")
 
     tc = TextChunk(Ref(ref), lang=lang, vtitle=version_title)
     original_text = tc.text
@@ -438,7 +455,27 @@ def add_ref_dataset_example(payload: dict, user_id: int | None) -> dict:
         entities.append([norm_start, norm_end, label])
 
     entities.sort(key=lambda e: (e[0], e[1]))
-    return _upsert_dataset_example("ref", normalized_text, entities, ref, lang, version_title, user_id)
+
+    possibly_bad_citation = None
+    raw_char_range = payload.get("charRange")
+    if raw_char_range not in (None, ""):
+        possibly_bad_citation = list(
+            normalizer.norm_to_unnorm_indices(
+                original_text, [tuple(normalize_char_range(raw_char_range))], reverse=True
+            )[0]
+        )
+
+    return _upsert_dataset_example(
+        "ref",
+        normalized_text,
+        entities,
+        ref,
+        lang,
+        version_title,
+        user_id,
+        payload.get("reason"),
+        possibly_bad_citation,
+    )
 
 
 def _expand_ref_parts(span: dict) -> list:
@@ -532,10 +569,10 @@ def add_ref_part_dataset_example(payload: dict, user_id: int | None) -> dict:
     Capture a "ref part" model training example for a single citation: the normalized citation
     text plus its ref parts (offsets relative to the citation text). `ref` is the segment ref.
     """
-    ref = Ref(_required(payload, "ref")).normal()
-    version_title = _required(payload, "versionTitle")
-    lang = _required(payload, "lang")
-    char_range = _normalize_char_range(_required(payload, "charRange"))
+    ref = Ref(required_field(payload, "ref")).normal()
+    version_title = required_field(payload, "versionTitle")
+    lang = required_field(payload, "lang")
+    char_range = normalize_char_range(required_field(payload, "charRange"))
 
     chunk = LinkerOutput().load(_chunk_query(ref, version_title, lang))
     if not chunk:
@@ -557,4 +594,6 @@ def add_ref_part_dataset_example(payload: dict, user_id: int | None) -> dict:
     normalizer = get_linker_normalizer(lang)
     normalized_citation = normalizer.normalize(span["text"])
     entities = _locate_ref_part_entities(normalized_citation, span, normalizer, lang)
-    return _upsert_dataset_example("ref part", normalized_citation, entities, ref, lang, version_title, user_id)
+    return _upsert_dataset_example(
+        "ref part", normalized_citation, entities, ref, lang, version_title, user_id, payload.get("reason")
+    )
