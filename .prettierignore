@@ -1,0 +1,15 @@
+node_modules/
+static/bundles/
+static/js/lib/
+**/*.min.js
+# Compiled CSS (generated from SCSS — format the SCSS source instead)
+static/css/*.css
+static/css/*.css.map
+# Django migration files
+**/migrations/*.py
+# Lock file
+package-lock.json
+# Generated Mongo test fixtures (canonical encoding is checked in CI; do not reformat)
+sefaria/tests/fixtures/mongo/
+# Weblate-managed translation files: Weblate writes 4-space JSON; reformatting them breaks its rebase
+static/js/sefaria/i18n/

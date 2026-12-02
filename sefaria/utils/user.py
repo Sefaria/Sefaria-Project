@@ -3,28 +3,30 @@ user.py - helper functions related to users
 
 Account data spans Django's SQL database and MongoDB.
 """
+
+import json
+import time
 from collections import defaultdict
 from contextlib import contextmanager
 from copy import deepcopy
 from enum import Enum
-import json
-import time
 
+import structlog
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import OperationalError, transaction
-import structlog
+from pymongo.errors import DuplicateKeyError
 
 import sefaria.model as model
-from sefaria.system.database import db
 from sefaria.helper.crm.crm_mediator import CrmMediator
+from sefaria.system.database import db
 from sefaria.system.exceptions import InputError
 
 logger = structlog.get_logger(__name__)
 
 
 def delete_user_account(uid, confirm=True):
-    """ Deletes the account of `uid` as well as all owned data
+    """Deletes the account of `uid` as well as all owned data
     Returns True if user is successfully deleted from Mongo & User DB
     """
     user = model.UserProfile(id=uid)
@@ -32,13 +34,20 @@ def delete_user_account(uid, confirm=True):
         print("Are you sure you want to delete the account of '%s' (%s)?" % (user.full_name, user.email))
         if input("Type 'DELETE' to confirm: ") != "DELETE":
             print("Canceled.")
-            return
+            return None
+
+    # Before anything is deleted, so a failure here leaves the whole account in place.
+    django_user = User.objects.filter(id=uid).first()
+    if django_user is not None:
+        from powered_by import developer
+
+        developer.release_account_projects(django_user)
 
     try:
         crm_mediator = CrmMediator()
         if not crm_mediator.mark_for_review_in_crm(profile=user):
             logger.error("Failed to mark user for review in CRM")
-    except Exception as e:
+    except Exception:
         logger.error("Failed to mark user for review in CRM")
 
     # Delete user's reading history
@@ -47,8 +56,10 @@ def delete_user_account(uid, confirm=True):
     owned_sheet_ids = db.sheets.find({"owner": uid}, {"id": 1}).distinct("id")
     db.sheets.delete_many({"owner": uid})
     from sefaria.settings import SEARCH_INDEX_ON_SAVE
+
     if SEARCH_INDEX_ON_SAVE:
         from sefaria.search import queue_sheets_sync
+
         try:
             queue_sheets_sync(owned_sheet_ids)
         except Exception as e:
@@ -60,14 +71,14 @@ def delete_user_account(uid, confirm=True):
     # Delete Following Relationships
     db.following.delete_many({"follower": uid})
     db.following.delete_many({"followee": uid})
-    # Delete Sheet Likes
-    db.sheets.update_many({"likes": uid}, { "$pull": { "likes": uid } })
     # Delete Profile
     db.profiles.delete_one({"id": uid})
+    # The developer settings' email-confirmation throttle
+    db.developer_confirmation_throttle.delete_many({"uid": uid})
     # Delete User Object
     user = User.objects.get(id=uid)
     user.delete()
-    
+
     # History is left for posterity, but will no longer be tied to a user profile
 
     print("User %d deleted." % uid)
@@ -105,7 +116,7 @@ def merge_user_accounts(from_uid, into_uid, fill_in_profile_data=True, override_
     into_user = model.UserProfile(id=into_uid)
     if confirm and not _confirmed_on_command_line(from_user, into_user):
         print("Canceled.")
-        return
+        return None
 
     profile_mode = _profile_mode(fill_in_profile_data, override_profile_data)
     try:
@@ -123,8 +134,7 @@ def merge_user_accounts(from_uid, into_uid, fill_in_profile_data=True, override_
     crm_warning = _review_merged_crm_account(from_user, source, destination)
     if crm_warning:
         print(crm_warning)
-    print("Content from %s moved into %s's account; source account deleted." %
-          (from_user.email, into_user.email))
+    print("Content from %s moved into %s's account; source account deleted." % (from_user.email, into_user.email))
     warnings = [warning for warning in (cache_warning, crm_warning) if warning]
     return {"from_uid": from_uid, "into_uid": into_uid, "warnings": warnings}
 
@@ -135,8 +145,9 @@ class MergeNotStartedError(InputError):
 
 class ProfileMode(Enum):
     """What to do with profile fields (bio, location, settings, ...) during a merge."""
-    FILL = "fill"                          # Copy source values only where the destination is blank.
-    OVERRIDE = "override"                  # Copy source values over the destination's values (blank ones are skipped).
+
+    FILL = "fill"  # Copy source values only where the destination is blank.
+    OVERRIDE = "override"  # Copy source values over the destination's values (blank ones are skipped).
     KEEP_DESTINATION = "keep_destination"  # Copy nothing.
 
 
@@ -156,9 +167,13 @@ def _profile_mode(fill_in_profile_data, override_profile_data):
 
 # Fields that hold a single user ID. _move_simple_references() moves them.
 _SIMPLE_REFERENCES = (
-    ("notes", "owner"), ("history", "user"), ("notifications", "uid"),
-    ("notifications", "content.liker"), ("notifications", "content.publisher"),
-    ("notifications", "content.follower"), ("notifications", "content.adder"),
+    ("notes", "owner"),
+    ("history", "user"),
+    ("notifications", "uid"),
+    ("notifications", "content.liker"),
+    ("notifications", "content.publisher"),
+    ("notifications", "content.follower"),
+    ("notifications", "content.adder"),
 )
 
 # Every field where the source user ID may appear. After the merge, none of
@@ -168,11 +183,20 @@ _SIMPLE_REFERENCES = (
 #   - layers.owner (discussions)
 #   - linker_editor_history.uid (a staff audit log that must not be rewritten)
 _ALL_REFERENCES = _SIMPLE_REFERENCES + (
-    ("user_history", "uid"), ("sheets", "owner"), ("sheets", "assigner_id"),
-    ("sheets", "viaOwner"), ("sheets", "likes"), ("apikeys", "uid"),
-    ("groups", "admins"), ("groups", "members"), ("groups", "publishers"),
-    ("following", "follower"), ("following", "followee"),
-    ("blocking", "blocker"), ("blocking", "blockee"),
+    ("user_history", "uid"),
+    ("user_last_place", "uid"),
+    ("sheets", "owner"),
+    ("sheets", "assigner_id"),
+    ("sheets", "viaOwner"),
+    ("sheets", "likes"),
+    ("apikeys", "uid"),
+    ("groups", "admins"),
+    ("groups", "members"),
+    ("groups", "publishers"),
+    ("following", "follower"),
+    ("following", "followee"),
+    ("blocking", "blocker"),
+    ("blocking", "blockee"),
 )
 
 # Sheet fields that hold a user ID, paired with the fields that store a copy of
@@ -189,8 +213,17 @@ _SHEET_USER_FIELDS = (
 _COLLECTION_ROLES = ("admins", "members", "publishers")
 
 _MERGE_PROFILE_FIELDS = (
-    "position", "organization", "jewish_education", "bio", "website", "location",
-    "public_email", "facebook", "twitter", "linkedin", "youtube",
+    "position",
+    "organization",
+    "jewish_education",
+    "bio",
+    "website",
+    "location",
+    "public_email",
+    "facebook",
+    "twitter",
+    "linkedin",
+    "youtube",
 )
 # The large and small versions of one profile picture. They are copied together
 # or not at all; see _picture_updates().
@@ -198,7 +231,9 @@ _PICTURE_FIELDS = ("profile_pic_url", "profile_pic_url_small")
 # Only these reading settings move. Privacy and email settings stay as the
 # destination chose them.
 _MERGE_READING_SETTINGS = (
-    "interface_language", "textual_custom", "translation_language_preference",
+    "interface_language",
+    "textual_custom",
+    "translation_language_preference",
     "translation_language_preference_suggested",
 )
 
@@ -206,6 +241,7 @@ _MERGE_READING_SETTINGS = (
 # ---------------------------------------------------------------------------
 # Before the merge: check the inputs
 # ---------------------------------------------------------------------------
+
 
 def _parse_uid(uid):
     """Turn "12" or 12 into 12. Raise MergeNotStartedError for anything else."""
@@ -235,10 +271,14 @@ def _check_accounts_can_merge(from_uid, into_uid):
 
 
 def _confirmed_on_command_line(from_user, into_user):
-    print("Are you sure you want to merge the account of '%s' (%s) into the account of '%s' (%s)" %
-          (from_user.full_name, from_user.email, into_user.full_name, into_user.email))
-    print("Only destination logins will remain. Destination staff/admin access will be removed; "
-          "source-sheet collection roles will transfer. Both accounts must be quiet.")
+    print(
+        "Are you sure you want to merge the account of '%s' (%s) into the account of '%s' (%s)"
+        % (from_user.full_name, from_user.email, into_user.full_name, into_user.email)
+    )
+    print(
+        "Only destination logins will remain. Destination staff/admin access will be removed; "
+        "source-sheet collection roles will transfer. Both accounts must be quiet."
+    )
     return input("Type 'MERGE' to confirm: ") == "MERGE"
 
 
@@ -251,20 +291,28 @@ def _report_if_merge_stops(step, from_uid, into_uid, *, source_user_deleted):
         # Nothing has changed yet, so there is nothing to inspect.
         raise
     except Exception:
-        logger.exception("Account merge stopped; inspect MongoDB before retrying",
-                         from_uid=from_uid, into_uid=into_uid, step=step,
-                         source_user_deleted=source_user_deleted)
-        print("Merge stopped during %s. MongoDB changes may already have applied; "
-              "inspect both accounts before retrying." % step)
+        logger.exception(
+            "Account merge stopped; inspect MongoDB before retrying",
+            from_uid=from_uid,
+            into_uid=into_uid,
+            step=step,
+            source_user_deleted=source_user_deleted,
+        )
+        print(
+            "Merge stopped during %s. MongoDB changes may already have applied; "
+            "inspect both accounts before retrying." % step
+        )
         if source_user_deleted:
-            print("The source Django user has already been deleted; inspect and finish cleanup "
-                  "instead of merging again.")
+            print(
+                "The source Django user has already been deleted; inspect and finish cleanup instead of merging again."
+            )
         raise
 
 
 # ---------------------------------------------------------------------------
 # The merge itself
 # ---------------------------------------------------------------------------
+
 
 def _move_content_and_delete_source_user(from_uid, into_uid, profile_mode):
     """Move all content, then delete the source's Django user. Returns both raw profiles."""
@@ -325,6 +373,7 @@ def _move_content(source, destination, profile_mode):
 
     if settings.SEARCH_INDEX_ON_SAVE and changed_sheet_ids:
         from sefaria.search import queue_sheets_sync
+
         queue_sheets_sync(changed_sheet_ids)
 
 
@@ -380,14 +429,14 @@ def _delete_source_profile(source):
 # Profile data
 # ---------------------------------------------------------------------------
 
+
 def _merge_profile_data(source, destination, profile_mode):
     updates = _profile_updates(source, destination, profile_mode, now=time.time())
     if not updates:
         return
     # Write only the changed fields with $set. Using UserProfile.save() instead
     # would also run its privacy logic, which can delete reading history.
-    result = db.profiles.update_one({"_id": destination["_id"], "id": destination["id"]},
-                                    {"$set": updates})
+    result = db.profiles.update_one({"_id": destination["_id"], "id": destination["id"]}, {"$set": updates})
     if result.matched_count != 1:
         raise RuntimeError("The destination profile disappeared during the merge.")
 
@@ -425,7 +474,8 @@ def _profile_updates(source, destination, profile_mode, now):
 
     current_versions = destination.get("version_preferences_by_corpus", {})
     combined_versions = _combine_preferences(
-        current_versions, source.get("version_preferences_by_corpus", {}), replace_existing)
+        current_versions, source.get("version_preferences_by_corpus", {}), replace_existing
+    )
     if combined_versions != current_versions:
         updates["version_preferences_by_corpus"] = combined_versions
 
@@ -443,6 +493,7 @@ def _picture_updates(source, destination, replace_existing):
     Copying only one of them would show two different people's pictures on the
     same profile (one on the profile page, the other as the small thumbnail).
     """
+
     def has_picture(profile):
         return any(not _is_blank(profile.get(field)) for field in _PICTURE_FIELDS)
 
@@ -485,11 +536,12 @@ def _ordered_union(first, second):
 # Sheet collections, follows, and blocks
 # ---------------------------------------------------------------------------
 
+
 def _merge_collections(from_uid, into_uid):
     # Only collections the source belongs to. Collections that have just the
     # destination are not part of the merge and must not change.
     source_has_a_role = {"$or": [{role: from_uid} for role in _COLLECTION_ROLES]}
-    projection = {role: 1 for role in _COLLECTION_ROLES}
+    projection = dict.fromkeys(_COLLECTION_ROLES, 1)
     for group in db.groups.find(source_has_a_role, projection):
         # Write all role lists in one update, so a group is never half-changed.
         db.groups.update_one({"_id": group["_id"]}, {"$set": _merged_roles(group, from_uid, into_uid)})
@@ -497,6 +549,7 @@ def _merge_collections(from_uid, into_uid):
 
 def _merged_roles(group, from_uid, into_uid):
     """Return the group's role lists with the source user replaced by the destination user."""
+
     def replace_source(uids):
         renamed = [into_uid if uid == from_uid else uid for uid in uids]
         return _ordered_union(renamed, [])  # Removes duplicates and keeps the order.
@@ -544,6 +597,7 @@ def _duplicate_edge_ids(edges, left, right):
 # Reading history
 # ---------------------------------------------------------------------------
 
+
 def _merge_history(from_uid, into_uid):
     """Move reading history, keeping every visit.
 
@@ -556,8 +610,10 @@ def _merge_history(from_uid, into_uid):
     # update_many() below without being loaded.
     # Load them BEFORE moving them. Moving gives each source record a fresh
     # sync time stamp, which would make every source record look newest.
-    may_compete = {"uid": {"$in": [from_uid, into_uid]},
-                   "$or": [{"saved": True}, {"delete_saved": True}, {"last_place": True}]}
+    may_compete = {
+        "uid": {"$in": [from_uid, into_uid]},
+        "$or": [{"saved": True}, {"delete_saved": True}, {"last_place": True}],
+    }
     records = list(db.user_history.find(may_compete))
     bookmark_groups = _group_by([r for r in records if r.get("saved") or r.get("delete_saved")], _bookmark_key)
     last_place_groups = _group_by([r for r in records if r.get("last_place")], lambda r: r.get("book"))
@@ -571,6 +627,28 @@ def _merge_history(from_uid, into_uid):
         _update_records([winner], {"server_time_stamp": now})
     for winner, losers in _choose_winners(last_place_groups, "time_stamp", into_uid):
         _update_records(losers, {"last_place": False, "server_time_stamp": now})
+    _merge_last_places(from_uid, into_uid, now)
+
+
+def _merge_last_places(from_uid, into_uid, now):
+    """Move the user_last_place records, keeping the newer one in a book both users read.
+
+    `last_place_groups` above handles the legacy flag in user_history, which
+    books not yet backfilled into user_last_place still rely on. A tie goes to
+    the destination, as in _choose_winners(). history_id still points at the
+    right user_history record, since moving history keeps each record's _id.
+    """
+    for place in db.user_last_place.find({"uid": from_uid}, {"_id": 0}):
+        try:
+            db.user_last_place.update_one(
+                {"uid": into_uid, "book": place["book"], "time_stamp": {"$lt": place["time_stamp"]}},
+                # A fresh server_time_stamp tells the destination's apps to sync it.
+                {"$set": {**place, "uid": into_uid, "server_time_stamp": now}},
+                upsert=True,
+            )
+        except DuplicateKeyError:
+            pass  # The destination read this book more recently.
+    db.user_last_place.delete_many({"uid": from_uid})
 
 
 def _bookmark_key(record):
@@ -595,6 +673,7 @@ def _choose_winners(groups, timestamp_field, into_uid):
     Ties go to the destination's record, then to the larger _id, so the result
     is always the same for the same data.
     """
+
     def newest_first(record):
         return record.get(timestamp_field, 0), record["uid"] == into_uid, str(record["_id"])
 
@@ -614,6 +693,7 @@ def _update_records(records, fields):
 # ---------------------------------------------------------------------------
 # Sheets
 # ---------------------------------------------------------------------------
+
 
 def _merge_sheets(from_uid, into_uid):
     """Move sheet ownership, likes, and source credits. Returns the IDs of sheets to re-index."""
@@ -708,11 +788,16 @@ def _verify_merge_transfers(from_uid):
         leftover = db[collection].find_one(mentions_uid, {"_id": 1})
         if leftover:
             # Find which field still holds the ID; looking up by _id uses its index.
-            field = next(field for field in fields
-                         if db[collection].find_one({"_id": leftover["_id"], field: from_uid}, {"_id": 1}))
+            field = next(
+                field
+                for field in fields
+                if db[collection].find_one({"_id": leftover["_id"], field: from_uid}, {"_id": 1})
+            )
             raise RuntimeError("Source reference remains in %s.%s; source was not deleted." % (collection, field))
     for sheet in _sheets_mentioning(from_uid):
-        still_credited = any(source.get("addedBy") == from_uid for source in _iter_sheet_sources(sheet.get("sources") or []))
+        still_credited = any(
+            source.get("addedBy") == from_uid for source in _iter_sheet_sources(sheet.get("sources") or [])
+        )
         if still_credited:
             raise RuntimeError("Source attribution remains on sheet %s; source was not deleted." % sheet["id"])
 
@@ -721,15 +806,17 @@ def _verify_merge_transfers(from_uid):
 # After the merge: caches and CRM
 # ---------------------------------------------------------------------------
 
+
 def _refresh_merge_caches(from_uid, into_uid):
     """Clear cached profiles on this server and the others. Returns a warning if it fails."""
     try:
-        from sefaria.system.cache import invalidate_user_profile_cache
-        from sefaria.system.multiserver.coordinator import server_coordinator
+        from sefaria.model.user_profile import PUBLIC_USER_DATA_GEN_KEY
+        from sefaria.system.cache import gen_cache, invalidate_user_profile_cache
+
         invalidate_user_profile_cache([from_uid, into_uid])
-        # server_coordinator is None when only one server is running.
-        if server_coordinator:
-            server_coordinator.publish_event("scache", "invalidate_user_profile_cache", [[from_uid, into_uid]])
+        # The other server processes drop their cached public user data when this
+        # GenCache generation changes, as they do after UserProfile.save().
+        gen_cache.invalidate(PUBLIC_USER_DATA_GEN_KEY)
     except Exception:
         # Don't raise: on failure this runs while another error is being raised,
         # and that original error is the one the operator needs to see.
@@ -754,21 +841,34 @@ def _review_merged_crm_account(from_user, source, destination):
             return None
     except Exception:
         logger.exception("Merged source CRM review failed", from_uid=source["id"], into_uid=destination["id"])
-    logger.error("Account merged; source CRM record needs manual review", crm_id=source_crm_id,
-                 from_uid=source["id"], into_uid=destination["id"])
+    logger.error(
+        "Account merged; source CRM record needs manual review",
+        crm_id=source_crm_id,
+        from_uid=source["id"],
+        into_uid=destination["id"],
+    )
     return "Account merged; source CRM record %s needs manual review." % source_crm_id
 
 
 def generate_api_key(uid):
-    """ Save a new random API key for `uid` """
+    """Save a new random API key for `uid`"""
     user = model.UserProfile(id=uid)
     if not user._id:
         print("User %d does not exist." % uid)
         return
 
-    import base64, hashlib, random
-    key = base64.b64encode(hashlib.sha256(bytes(str(random.getrandbits(256)), encoding='utf-8')).digest(),
-                           random.choice([b'rA', b'aZ', b'gQ', b'hH', b'hG', b'aR', b'DD'])).rstrip(b'==').decode('utf-8')
+    import base64
+    import hashlib
+    import random
+
+    key = (
+        base64.b64encode(
+            hashlib.sha256(bytes(str(random.getrandbits(256)), encoding="utf-8")).digest(),
+            random.choice([b"rA", b"aZ", b"gQ", b"hH", b"hG", b"aR", b"DD"]),
+        )
+        .rstrip(b"==")
+        .decode("utf-8")
+    )
     db.apikeys.delete_many({"uid": uid})
     db.apikeys.insert_one({"uid": uid, "key": key})
 
@@ -776,9 +876,7 @@ def generate_api_key(uid):
 
 
 def reset_all_api_keys():
-    """ Updates all existing API keys with new random values """
+    """Updates all existing API keys with new random values"""
     keys = db.apikeys.find()
     for key in keys:
         generate_api_key(key["uid"])
-
-
