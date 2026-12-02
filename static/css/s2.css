@@ -18577,6 +18577,15 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .toggle-switch-inner, .devPocPage .toggle-switch-switch { transition-duration: 0.15s; transition-timing-function: ease-out; }
 .devPocPage .focus-visible:has(input:focus):not(:has(input:focus-visible)) { outline: none; }
 @media (prefers-reduced-motion: reduce) { .devPocPage .toggle-switch-inner, .devPocPage .toggle-switch-switch { transition: none; } }
+/* The track's color fades instead of sliding. The shared switch slides a half-on, half-off strip the whole track width
+   (46px) while the knob moves 22px, so the color edge ran ahead of the knob as a line across the track (Penina,
+   2026-11-29). Here the off color stays put and the on color fades in over it; each page keeps its own colors. */
+.devPocPage .toggle-switch-inner,
+.devPocPage .toggle-switch-checkbox:checked + .toggle-switch-label .toggle-switch-inner { position: relative; width: 100%; margin-left: 0; }
+.devPocPage .toggle-switch-inner:after { float: none; display: block; width: 100%; padding: 0; }
+.devPocPage .toggle-switch-inner:before { position: absolute; inset: 0; width: 100%; padding: 0; opacity: 0; transition: opacity 0.15s ease-out; }
+.devPocPage .toggle-switch-checkbox:checked + .toggle-switch-label .toggle-switch-inner:before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .devPocPage .toggle-switch-inner:before { transition: none; } }
 .devPocPage .devE-restrictHint strong { font-weight: 600; color: var(--near-black); /* text-primary */ }
 /* "Limit this key to your website" window, opened from the key table: stacked with design system gaps; the hint and the
    field's help text at the dialog's 14px. */
@@ -19025,6 +19034,12 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 @media (max-width: 842px) {
   .settingsNav { margin-bottom: 24px; }
   .settingsNav a { border-bottom-width: 2px; /* border-width-thick */ }
+  /* Fixed-width tabs: one row, one equal column per tab (two or three), the icon above the short label so
+     "Developer" fits down to 320px (Penina, 2026-11-29). Replaces the two-column grid of 2026-11-12, which
+     wrapped a third tab onto a second row. Doesn't scale: past three or four tabs, switch to scrollable tabs. */
+  .settingsNav { display: flex; flex-direction: row; flex-wrap: wrap; }
+  .settingsNavTitle { flex: 0 0 100%; }
+  .settingsNav a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; /* spacing-xsmall */ padding-inline: 4px; text-align: center; }
 }
 .devPocPage .devE-spinner { border-width: 2px; /* border-width-thick */ }
 .devPocPage .devE-recBadge { margin-inline-start: 8px; }
@@ -19340,7 +19355,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laHint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-secondary); } /* NO TOKEN: type */
 .laTabPage .laMeta { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
 .laTabPage .laLink { color: var(--text-link); text-decoration: underline; }
-.laTabPage .laLink:hover { color: var(--text-link-hovered); }
+@media (hover: hover) { .laTabPage .laLink:hover { color: var(--text-link-hovered); } }
 .laTabPage .laMessage { margin: 0; padding: var(--spacing-small) var(--spacing-medium); border-radius: var(--la-radius-control); background: var(--surface-page); font-size: 14px; line-height: 1.5; color: var(--text-primary); overflow-wrap: anywhere; }
 .laTabPage .laMessage.laError { background: var(--feedback-error-background); color: var(--feedback-error-text); }
 .laTabPage .laJobState, .laTabPage .laRuns, .laTabPage .laHealthResult { display: flex; flex-direction: column; gap: var(--spacing-2xsmall); }
@@ -19361,7 +19376,6 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laGroup { display: flex; flex-direction: column; gap: var(--spacing-large); }
 .laTabPage .laGroupOff { opacity: .5; } /* the whole area, heading included */
 .laTabPage .laGroupOff .laBodyOff { opacity: 1; } /* no double dimming */
-.laTabPage .laOffNote { margin: 0; padding: var(--spacing-medium) var(--spacing-large); border-radius: var(--la-radius-control); border: var(--border-width-thin) solid var(--feedback-info-border); background: var(--feedback-info-background); color: var(--feedback-info-text); font-size: 14px; line-height: 1.5; }
 
 /* Switch rows and the shared ToggleSwitch: off is API keys' light gray */
 .laTabPage .laSwitchRow { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-large); }
@@ -19373,6 +19387,9 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .toggle-switch-switch { background: var(--surface-page); }
 .laTabPage .toggle-switch-checkbox:disabled + .toggle-switch-label .toggle-switch-inner:after { background-color: var(--action-primary-disabled); }
 .laTabPage .toggle-switch-checkbox:focus-visible + .toggle-switch-label { outline: var(--border-width-thick) solid var(--la-focus); outline-offset: var(--spacing-2xsmall); }
+/* Hebrew (RTL): switches read from the right, so On has the knob on the left. The shared switch is built left-to-right
+   (its container forces direction: ltr) and has no text inside, so it is mirrored whole (Penina, 2026-11-29). */
+.interface-hebrew .devPocPage .toggle-switch { transform: scaleX(-1); }
 
 /* Profile: one white box, parts separated by space only */
 .laTabPage .laProfileList { list-style: none; margin: 0; display: flex; flex-direction: column; gap: var(--spacing-medium); padding: var(--spacing-xlarge) var(--spacing-2xlarge); border: var(--border-width-thin) solid var(--border-default); border-radius: var(--la-radius-control); background: var(--surface-page); }
@@ -19397,20 +19414,20 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laCount { font-size: 12px; line-height: 1; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .laTabPage .laCountOver { color: var(--feedback-error-text); font-weight: 600; }
 
-/* Buttons */
+/* Buttons. Hover styles only where there's a mouse, so they don't stick after a tap (as in developer settings) */
 .laTabPage .laActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-small); }
 .laTabPage .laButton { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--spacing-small); min-height: 40px; padding: 0 var(--spacing-large); border-radius: var(--la-radius-control); font: 600 14px/1 var(--english-sans-serif-font-family); cursor: pointer; white-space: nowrap; }
 .laTabPage .laButtonPrimary { border: var(--border-width-medium) solid var(--action-primary); background: var(--action-primary); color: var(--text-inverse); }
-.laTabPage .laButtonPrimary:hover { background: var(--action-primary-hover); border-color: var(--action-primary-hover); }
+@media (hover: hover) { .laTabPage .laButtonPrimary:hover { background: var(--action-primary-hover); border-color: var(--action-primary-hover); } }
 .laTabPage .laButtonPrimary:active { background: var(--action-primary-pressed); border-color: var(--action-primary-pressed); }
 .laTabPage .laButtonPrimary:disabled, .laTabPage .laButtonPrimary[aria-disabled="true"] { background: var(--action-primary-disabled); border-color: var(--action-primary-disabled); color: var(--text-disabled); cursor: not-allowed; }
 .laTabPage .laButtonSecondary { border: var(--border-width-thin) solid var(--border-default); background: var(--surface-page); color: var(--action-secondary); }
-.laTabPage .laButtonSecondary:hover { background: var(--surface-hover); color: var(--action-secondary-hover); }
+@media (hover: hover) { .laTabPage .laButtonSecondary:hover { background: var(--surface-hover); color: var(--action-secondary-hover); } }
 .laTabPage .laButtonSecondary:disabled { color: var(--text-disabled); cursor: not-allowed; }
 .laTabPage .laButtonDanger { border: var(--border-width-medium) solid var(--feedback-error-text); background: var(--feedback-error-text); color: var(--text-inverse); } /* NO TOKEN: destructive action */
-.laTabPage .laButtonDanger:hover { background: var(--feedback-error-hover); border-color: var(--feedback-error-hover); }
+@media (hover: hover) { .laTabPage .laButtonDanger:hover { background: var(--feedback-error-hover); border-color: var(--feedback-error-hover); } }
 .laTabPage .laButtonDangerSecondary { border: var(--border-width-thin) solid var(--feedback-error-border); background: var(--surface-page); color: var(--feedback-error-text); } /* NO TOKEN: destructive action */
-.laTabPage .laButtonDangerSecondary:hover { background: var(--feedback-error-background); border-color: var(--feedback-error-hover); color: var(--feedback-error-hover); }
+@media (hover: hover) { .laTabPage .laButtonDangerSecondary:hover { background: var(--feedback-error-background); border-color: var(--feedback-error-hover); color: var(--feedback-error-hover); } }
 .laTabPage .laButtonDangerSecondary:disabled { border-color: var(--border-default); color: var(--text-disabled); background: var(--surface-page); cursor: not-allowed; }
 
 /* Clear profile dialog: developer settings' confirm window */
@@ -19420,8 +19437,12 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laDialog p { margin: 0 0 var(--spacing-2xlarge); font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
 .laTabPage .laDialogActions { display: flex; flex-direction: row-reverse; gap: var(--spacing-small); }
 
-/* Phones: 44px targets, stacked dialog buttons */
-@media (max-width: 600px) {
+/* Phones and tablets: 44px targets, stacked dialog buttons. The header's mobile breakpoint, $bp-mobile-max,
+   as in developer settings (Penina, 2026-11-29) */
+@media (max-width: 842px) {
+  /* The save status gets its own line under the title, always there (24px), so "Saving…" and "Changes saved" don't
+     push the page down when they first appear (Penina, 2026-11-29). Developer settings' header is a column here too. */
+  .laTabPage .laPageHeader { flex-direction: column; align-items: flex-start; gap: var(--spacing-xsmall); }
   .laTabPage .laCard { padding: var(--spacing-large); }
   .laTabPage .laProfileList { padding: var(--spacing-large); }
   .laTabPage .laButton { min-height: 44px; }

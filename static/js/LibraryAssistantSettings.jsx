@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { chatbotApiBaseUrl, laSettings } from './chatbotApi';
+import Sefaria from './sefaria/sefaria';
 import { InterfaceText } from './Misc';
 import Input from './common/Input.jsx';
 import ToggleSwitch from './common/ToggleSwitch.jsx';
@@ -18,36 +19,100 @@ import { useDialogKeys } from './common/useDialogKeys';
 // personalization server.
 const MAX_TEXT = 300;
 
+/* Product strings come from Weblate keys (static/js/sefaria/i18n/interface/*.json, "assistant_settings." keys) in the
+   interface language; {name} placeholders are filled with plain values. The staff testing tools stay English. */
+const L = (id, params = {}) =>
+  Object.entries(params).reduce(
+    (str, [name, v]) => str.split('{' + name + '}').join(v),
+    Sefaria._v({ en: Sefaria._keyedString(id, 'en'), he: Sefaria._keyedString(id, 'he') })
+  );
+
 const STRINGS = {
-  title: 'Library Assistant Settings',
-  assistant: 'Library Assistant',
-  saving: 'Saving changes…',
-  saved: 'Changes saved',
-  notSaved: 'Changes not saved',
-  personalized: 'Personalized answers',
-  personalizedAbout:
-    'The assistant can tailor its answers to you, based on what it learns about you and the instructions you give it. You can control both below.',
-  learnMore: 'Learn more',
-  newTab: ' (opens in a new tab)',
-  turnOn: 'Turn on the Library Assistant to activate personalized answers.',
-  loading: 'Loading…',
-  profile: 'Profile',
-  profileAbout: 'This information is gathered by the assistant from your questions. Sensitive details are never saved.',
-  profileEmpty: 'As you use the Library Assistant, it will start to remember things about you and record them here.',
-  justUpdated: 'Just updated',
-  clear: 'Clear profile',
-  clearTitle: 'Clear your profile?',
-  clearText:
-    'The assistant forgets everything it has learned about you and starts again from your next question. This can’t be undone.',
-  cancel: 'Cancel',
-  editLabel: 'Want to make changes to your profile? Tell the assistant what to change.',
-  update: 'Update profile',
-  updating: 'Updating…',
-  instructions: 'Your instructions',
-  instructionsAbout: 'The Library Assistant will keep these in mind as it responds to you.',
-  instructionsPlaceholder:
-    'For example: Answer in English, keep it short, and show the Hebrew source with a translation.',
-  tooLong: `Keep it to ${MAX_TEXT} characters. Longer instructions aren’t saved.`,
+  get title() {
+    return L('assistant_settings.page.title');
+  },
+  get assistant() {
+    return L('assistant_settings.assistant.label');
+  },
+  get saving() {
+    return L('assistant_settings.save_status.saving');
+  },
+  get saved() {
+    return L('assistant_settings.save_status.saved');
+  },
+  get notSaved() {
+    return L('assistant_settings.save_status.not_saved');
+  },
+  get personalized() {
+    return L('assistant_settings.personalized.title');
+  },
+  get personalizedAbout() {
+    return L('assistant_settings.personalized.body');
+  },
+  get learnMore() {
+    return L('assistant_settings.personalized.learn_more.link');
+  },
+  // The Help Center address lives in Weblate so Hebrew can point to the Hebrew article.
+  get learnMoreUrl() {
+    return L('assistant_settings.personalized.learn_more.url');
+  },
+  get newTab() {
+    return ' ' + L('developer.common.opens_in_new_tab.aria');
+  },
+  get turnOn() {
+    return L('assistant_settings.assistant.off.hint');
+  },
+  get loading() {
+    return L('assistant_settings.loading');
+  },
+  get profile() {
+    return L('assistant_settings.profile.title');
+  },
+  get profileAbout() {
+    return L('assistant_settings.profile.hint');
+  },
+  get profileEmpty() {
+    return L('assistant_settings.profile.empty.body');
+  },
+  get justUpdated() {
+    return L('assistant_settings.profile.just_updated.label');
+  },
+  get clear() {
+    return L('assistant_settings.profile.clear.button');
+  },
+  get clearTitle() {
+    return L('assistant_settings.clear_profile_dialog.title');
+  },
+  get clearText() {
+    return L('assistant_settings.clear_profile_dialog.body');
+  },
+  get cancel() {
+    return L('developer.common.cancel.button');
+  },
+  get editLabel() {
+    return L('assistant_settings.profile.edit.label');
+  },
+  get update() {
+    return L('assistant_settings.profile.edit.button');
+  },
+  get updating() {
+    return L('assistant_settings.profile.edit.busy.button');
+  },
+  get editRefused() {
+    return L('assistant_settings.profile.edit.refused.error');
+  },
+  get instructions() {
+    return L('assistant_settings.instructions.title');
+  },
+  get instructionsAbout() {
+    return L('assistant_settings.instructions.hint');
+  },
+  get instructionsPlaceholder() {
+    return L('assistant_settings.instructions.placeholder');
+  },
+  get tooLong() {
+    return L('assistant_settings.instructions.too_long.error', { max: MAX_TEXT });
+  },
   testing: 'Testing tools',
   testingNote: 'These tools appear only on test deployments.',
   runNow: 'Run now',
@@ -64,16 +129,30 @@ const STRINGS = {
   jobRunning: 'Job running',
   jobParked: 'Paused after repeated failures',
   recentRuns: 'Recent runs',
-  notAvailable: 'Personalization is not available here.',
-  onWithoutToken: 'Your personalized answers settings will show here the next time you open this page.',
+  get notAvailable() {
+    return L('assistant_settings.errors.not_available.error');
+  },
+  get onWithoutToken() {
+    return L('assistant_settings.errors.no_token.body');
+  },
   notAvailableNoPreview:
     'Personalization is not available here. Open the test link you were sent; this page is not connected to the personalization test server.',
-  signIn: 'Reload the page to sign in again.',
-  quota: 'Too many changes. Try again in a while.',
+  get signIn() {
+    return L('assistant_settings.errors.sign_in_again.error');
+  },
+  get quota() {
+    return L('assistant_settings.errors.too_many_changes.error');
+  },
   jobQuota: 'Hourly limit reached. Try again later.',
-  unreachable: 'Could not reach the Library Assistant. Try again.',
-  tryAgain: 'Try again',
-  settingFailed: 'Could not save the setting. Try again.',
+  get unreachable() {
+    return L('assistant_settings.errors.unreachable.error');
+  },
+  get tryAgain() {
+    return L('assistant_settings.errors.try_again.button');
+  },
+  get settingFailed() {
+    return L('assistant_settings.assistant.save_failed.error');
+  },
 };
 
 const T = ({ children }) => <InterfaceText text={{ en: children, he: children }} />;
@@ -131,7 +210,8 @@ const errorMessage = (e, preview) => {
   if (e && e.status === 404) return preview ? STRINGS.notAvailable : STRINGS.notAvailableNoPreview;
   if (e && e.status === 401) return STRINGS.signIn;
   if (e && e.status === 429) return STRINGS.quota;
-  if (e && e.status === 400 && e.body && e.body.error === 'too_long') return `Keep it to ${e.body.max} characters.`;
+  if (e && e.status === 400 && e.body && e.body.error === 'too_long')
+    return L('assistant_settings.errors.too_long.error', { max: e.body.max });
   return STRINGS.unreachable;
 };
 
@@ -139,11 +219,19 @@ const formatTime = (value) => {
   const date = new Date(value);
   return isNaN(date)
     ? String(value)
-    : date.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    : date.toLocaleString(Sefaria.interfaceLang === 'hebrew' ? 'he-IL' : 'en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
 };
-const PROFILE_AUTHOR = { la: 'the assistant', you_la: 'the assistant, at your request' };
+// Who last changed it, as a whole sentence per author so each translates as one string.
+const PROFILE_AUTHOR = { la: 'by_assistant', you_la: 'by_assistant_on_request' };
 const lastUpdated = (updatedAt, by) =>
-  updatedAt ? `Last updated ${formatTime(updatedAt)}${by ? ` by ${by}` : ''}` : 'Never updated';
+  updatedAt
+    ? L(`assistant_settings.last_updated.${by || 'no_author'}`, { time: formatTime(updatedAt) })
+    : L('assistant_settings.last_updated.never');
 
 // The Profile is markdown-ish text: "# Heading" lines and paragraphs under them. Rendered as plain text
 // nodes (never as HTML).
@@ -356,7 +444,8 @@ const CardHead = ({ name, title, hint, on, disabled, onChange }) => (
 
 const Counter = ({ length }) => (
   <span className={'laCount' + (length > MAX_TEXT ? ' laCountOver' : '')} aria-live="polite">
-    {`${length} / ${MAX_TEXT}`}
+    <span aria-hidden="true">{`${length} / ${MAX_TEXT}`}</span>
+    <span className="sr-only">{L('assistant_settings.character_count.aria', { count: length, max: MAX_TEXT })}</span>
   </span>
 );
 
@@ -416,7 +505,7 @@ const ClearDialog = ({ onClear, onCancel }) => {
         </p>
         <div className="laDialogActions">
           <button type="button" className="laButton laButtonDanger" onClick={onClear}>
-            <T>{STRINGS.clear}</T>
+            <T>{L('assistant_settings.clear_profile_dialog.confirm.button')}</T>
           </button>
           <button type="button" className="laButton laButtonSecondary" ref={cancelRef} onClick={onCancel}>
             <T>{STRINGS.cancel}</T>
@@ -643,7 +732,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, active, mock }) 
     setEditing(false);
     if (!res) return;
     if (res.edit && res.edit.status === 'refused') {
-      setRefusal(res.edit.reason);
+      // One fixed message, not the model's own reason, so it reads the same every time and in Hebrew (SET-EDIT-3).
+      setRefusal(STRINGS.editRefused);
       return;
     }
     setEditRequest((current) => (current.trim() === request ? '' : current));
@@ -734,50 +824,56 @@ const Personalization = ({ base, token, off, onSaving, onDirty, active, mock }) 
               </p>
             </div>
           )}
-          {/* Clear profile sits with what it clears: under the profile, beside when it was last updated. */}
-          <div className="laProfileMetaRow">
-            <p className="laMeta">{lastUpdated(profile.updatedAt, PROFILE_AUTHOR[profile.updatedBy])}</p>
-            <button
-              type="button"
-              className="laButton laButtonDangerSecondary"
-              disabled={off || busy || !sections.length}
-              onClick={() => setConfirmClear(true)}
-            >
-              <T>{STRINGS.clear}</T>
-            </button>
-          </div>
-          <div className="laEdit">
-            <Input
-              id="laEdit"
-              label={STRINGS.editLabel}
-              multiline
-              rows={2}
-              maxLength={MAX_TEXT}
-              value={editRequest}
-              disabled={!profileOn}
-              dir="auto"
-              fieldAddon={<Counter length={editRequest.length} />}
-              onChange={(e) => setEditRequest(e.target.value)}
-              onKeyDown={(e) => {
-                // Not the Enter that confirms an IME composition
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
-                  e.preventDefault();
-                  sendEdit();
-                }
-              }}
-              error={refusal}
-            />
-            <div className="laActions">
-              <button
-                type="button"
-                className="laButton laButtonPrimary"
-                aria-disabled={busy || !profileOn || !editRequest.trim() ? 'true' : undefined}
-                onClick={sendEdit}
-              >
-                <T>{editing ? STRINGS.updating : STRINGS.update}</T>
-              </button>
-            </div>
-          </div>
+          {/* An empty Profile shows only its empty text: nothing to date, clear or change yet (Mickey, Penina,
+              2026-11-29). */}
+          {sections.length ? (
+            <>
+              {/* Clear profile sits with what it clears: under the profile, beside when it was last updated. */}
+              <div className="laProfileMetaRow">
+                <p className="laMeta">{lastUpdated(profile.updatedAt, PROFILE_AUTHOR[profile.updatedBy])}</p>
+                <button
+                  type="button"
+                  className="laButton laButtonDangerSecondary"
+                  disabled={off || busy}
+                  onClick={() => setConfirmClear(true)}
+                >
+                  <T>{STRINGS.clear}</T>
+                </button>
+              </div>
+              <div className="laEdit">
+                <Input
+                  id="laEdit"
+                  label={STRINGS.editLabel}
+                  multiline
+                  rows={2}
+                  maxLength={MAX_TEXT}
+                  value={editRequest}
+                  disabled={!profileOn}
+                  dir="auto"
+                  fieldAddon={<Counter length={editRequest.length} />}
+                  onChange={(e) => setEditRequest(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Not the Enter that confirms an IME composition
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                      e.preventDefault();
+                      sendEdit();
+                    }
+                  }}
+                  error={refusal}
+                />
+                <div className="laActions">
+                  <button
+                    type="button"
+                    className="laButton laButtonPrimary"
+                    aria-disabled={busy || !profileOn || !editRequest.trim() ? 'true' : undefined}
+                    onClick={sendEdit}
+                  >
+                    <T>{editing ? STRINGS.updating : STRINGS.update}</T>
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
         </div>
       </section>
 
@@ -805,7 +901,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, active, mock }) 
             error={over ? STRINGS.tooLong : null}
             fieldAddon={<Counter length={draft.length} />}
           />
-          <p className="laMeta">{lastUpdated(instructions.updatedAt, instructions.updatedAt && 'you')}</p>
+          <p className="laMeta">{lastUpdated(instructions.updatedAt, instructions.updatedAt && 'by_you')}</p>
         </div>
       </section>
 
@@ -1042,7 +1138,14 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
         </header>
 
         <section className="laCard" id="libraryAssistantSetting" aria-labelledby="laAssistant-label">
-          <SwitchRow name="laAssistant" label={STRINGS.assistant} on={assistantOn} onChange={setAssistant} />
+          {/* Off: the note sits under the switch, inside its card (Penina, 2026-11-29; it was a box under the card). */}
+          <SwitchRow
+            name="laAssistant"
+            label={STRINGS.assistant}
+            hint={off ? STRINGS.turnOn : null}
+            on={assistantOn}
+            onChange={setAssistant}
+          />
           {settingError ? (
             <p className="laMessage laError" role="alert">
               {settingError}
@@ -1050,12 +1153,7 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
           ) : null}
         </section>
 
-        {/* Assistant off: the note on top, everything under it grayed and out of reach. */}
-        {off ? (
-          <p className="laOffNote">
-            <T>{STRINGS.turnOn}</T>
-          </p>
-        ) : null}
+        {/* Assistant off: everything under the card grayed and out of reach. */}
         <div id="personalization" className={'laGroup' + (off ? ' laGroupOff' : '')} inert={off ? 'true' : undefined}>
           <div className="laSectionHead">
             <h2 className="laH2">
@@ -1063,7 +1161,7 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
             </h2>
             <p className="laHint" id="about-personalization">
               <T>{STRINGS.personalizedAbout}</T>{' '}
-              <a className="laLink" href="/help" target="_blank" rel="noopener noreferrer">
+              <a className="laLink" href={STRINGS.learnMoreUrl} target="_blank" rel="noopener noreferrer">
                 <T>{STRINGS.learnMore}</T>
                 <span className="sr-only">{STRINGS.newTab}</span>
               </a>
