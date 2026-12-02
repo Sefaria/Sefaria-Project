@@ -68,9 +68,20 @@ if _MOCK_MONGO_ENABLED:
     from sefaria import settings as _sefaria_settings
     from sefaria.tests.mongo_shapes import ShapeTracker, drift_message, load_shapes, shape_drift
 
+    # Workaround for mongomock not keeping up with pymongo. From pymongo 4.11 on, UpdateOne/ReplaceOne pass
+    # sort= to BulkOperationBuilder.add_update/add_replace on every bulk_write, and mongomock 4.3.0 (its latest
+    # release, Nov 2024) raises TypeError on the unknown argument:
+    #   https://github.com/mongomock/mongomock/issues/912
+    # Why a patch here rather than a different package:
+    #   - mongomock's develop branch accepts sort= but silently ignores it, and was never released.
+    #   - https://github.com/mongomock/mongomock/pull/933 implements it, but has been open and unreviewed since 2025-09.
+    #   - The mongomock-ng fork implements it, but renames the import and is a small fork; its maintainers are
+    #     working to merge it back into mongomock as 5.0 (https://github.com/mongomock/mongomock/issues/948).
+    # Sefaria never passes a real sort to these operations, so we only drop sort=None, and raise if a test does
+    # pass one, instead of silently updating the wrong document.
+    # Remove this once requirements.txt moves to a mongomock release that accepts sort= (expected 5.0).
     def _accept_unset_sort(add):
-        """pymongo >= 4.11 passes sort= to every UpdateOne/ReplaceOne in a bulk_write; mongomock 4.3.0 (the
-        latest release) doesn't take it. Drop it when unset, and fail loudly when a test really sorts."""
+        """Drop an unset sort= before calling mongomock's add_update/add_replace; fail loudly on a real sort."""
 
         def wrapper(self, *args, sort=None, **kwargs):
             if sort is not None:
