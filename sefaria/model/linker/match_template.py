@@ -221,16 +221,21 @@ class MatchTemplateTrie:
         if self.lang == "he" and len(key) >= 4:
             # In AddressType.get_all_possible_sections_from_string(), we prevent stripping of prefixes from AddressInteger. No simple way to do that with terms that take the place of AddressInteger (e.g. Bavli Perek). len() check is a heuristic.
             starti_list += sorted(set(get_prefixless_inds(key)))
+        # end positions of titles already matched with a shorter prefix (or none)
+        matched_endis = set()
         for starti in starti_list:
-            if starti > 0 and len(next_sub_tries) > 0:
-                # A shorter prefix (or none) already matched a title. Don't strip more letters: e.g. "בלח"מ" is
-                # ב + "לח"מ" (Lechem Mishneh), not בל + "ח"מ" (Choshen Mishpat); "ושמ"ק" is ו + "שמ"ק", not וש + "מ"ק".
-                break
+            matched_endis_this_start = set()
             for match in reversed(list(re.finditer(r"(\s+|$)", key[starti:]))):
                 endi = match.start() + starti
+                if starti > 0 and endi in matched_endis:
+                    # A shorter prefix already matched a title ending here. Don't strip more letters: e.g. "בלח"מ" is
+                    # ב + "לח"מ" (Lechem Mishneh), not בל + "ח"מ" (Choshen Mishpat). A longer strip that matches a
+                    # different span is still tried: "הבית יוסף" is ה + "בית יוסף" although "הבית" is a perek title.
+                    continue
                 sub_key = normalize_title_key(key[starti:endi])
                 if sub_key not in prev_sub_tries:
                     continue
+                matched_endis_this_start.add(endi)
                 if endi == len(key):
                     next_sub_tries += [prev_sub_tries[sub_key]]
                     partial_key_end_list += [None]
@@ -240,6 +245,7 @@ class MatchTemplateTrie:
                 )
                 next_sub_tries += temp_sub_tries
                 partial_key_end_list += temp_partial_key_end_list
+            matched_endis |= matched_endis_this_start
 
         if has_partial_matches and len(next_sub_tries) == 0 and allow_partial and isinstance(prev_sub_tries, dict):
             # partial match without any complete matches

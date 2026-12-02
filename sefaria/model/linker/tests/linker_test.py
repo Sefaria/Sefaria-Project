@@ -746,6 +746,8 @@ def test_multiple_ambiguities():
         #       [RPT.NAMED, RPT.NAMED, RPT.NUMBERED, RPT.NUMBERED]), ['Shulchan Arukh, Orach Chayim 330:11']],
         #
         # # support basic ref instantiation as fall-back
+        # a longer prefix strip is still tried when it matches a different span: "הבית" is a perek title
+        [crrd(["@הבית יוסף", '#או"ח', "#סי' א"]), ("Beit Yosef, Orach Chayim 1",)],
         # Integer levels parsed by sectionName / labelled numbers ("סי'", "מ'") stripped by sectionName
         [crrd(['@תשב"ץ', '#ח"ב', "#סי' קנא"]), ("Sefer HaTashbetz, Part II 151",)],
         [crrd(['@מנ"ח', "#מ' רפד"]), ("Minchat Chinukh 284",)],
