@@ -68,6 +68,24 @@ if _MOCK_MONGO_ENABLED:
     from sefaria import settings as _sefaria_settings
     from sefaria.tests.mongo_shapes import ShapeTracker, drift_message, load_shapes, shape_drift
 
+    def _accept_unset_sort(add):
+        """pymongo >= 4.11 passes sort= to every UpdateOne/ReplaceOne in a bulk_write; mongomock 4.3.0 (the
+        latest release) doesn't take it. Drop it when unset, and fail loudly when a test really sorts."""
+
+        def wrapper(self, *args, sort=None, **kwargs):
+            if sort is not None:
+                raise NotImplementedError("mongomock can't apply sort= in a bulk write; mark the test needs_corpus")
+            return add(self, *args, **kwargs)
+
+        return wrapper
+
+    for _name in ("add_update", "add_replace"):
+        setattr(
+            mongomock.collection.BulkOperationBuilder,
+            _name,
+            _accept_unset_sort(getattr(mongomock.collection.BulkOperationBuilder, _name)),
+        )
+
     # One tracker per process: install() patches mongomock classes globally.
     _SHAPES = ShapeTracker()
     _SHAPES.install()
