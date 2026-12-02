@@ -11,7 +11,7 @@ from sefaria.model import abstract as abst
 from sefaria.model import schema, text
 from sefaria.model.linker.abstract_resolved_entity import AbstractResolvedEntity
 from sefaria.model.linker.context_mutation import ContextMutation, ContextMutationOp, ContextMutationSet
-from sefaria.model.linker.match_template import LEAF_TRIE_ENTRY, MatchTemplateTrie
+from sefaria.model.linker.match_template import LEAF_TRIE_ENTRY, MatchTemplateTrie, normalize_title_key
 from sefaria.model.linker.ref_part import (
     ContextPart,
     RawRef,
@@ -187,7 +187,8 @@ class ResolvedRef(AbstractResolvedEntity, abst.Cloneable):
         has_open_bracket = re.search(r"\[[^]]+$", curr_span.text) is not None
 
         if has_open_paren or has_open_bracket:
-            for temp_end in range(curr_end, curr_end + 5):
+            # Stay within the document: an unclosed delimiter at the end of the text has nothing to extend over
+            for temp_end in range(curr_end, min(curr_end + 5, len(curr_span.doc.text))):
                 char = curr_span.doc.text[temp_end]
                 if (has_open_paren and char == ")") or (has_open_bracket and char == "]"):
                     curr_end = temp_end + 1
@@ -352,14 +353,18 @@ class TermMatcher:
         self._str2term_map = defaultdict(list)
         for term in nonunique_terms:
             for title in term.get_titles(lang):
-                self._str2term_map[title] += [term]
+                self._str2term_map[normalize_title_key(title)] += [term]
 
     def match_term(self, ref_part: RawRefPart) -> list[schema.NonUniqueTerm]:
         from sefaria.utils.hebrew import get_matches_with_prefixes
 
         if ref_part.type != RefPartType.NAMED:
             return []
-        return get_matches_with_prefixes(ref_part.text, lang=self.lang, matches_map=self._str2term_map)
+        return get_matches_with_prefixes(
+            ref_part.text,
+            lang=self.lang,
+            get_matches_func=lambda title: self._str2term_map.get(normalize_title_key(title), []),
+        )
 
     def match_terms(self, ref_parts: list[RawRefPart]) -> list[schema.NonUniqueTerm]:
         matches = []

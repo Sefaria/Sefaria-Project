@@ -9,6 +9,7 @@ import time
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth.models import User
@@ -37,7 +38,7 @@ PROJECT = {
 PUBLISH_ANSWERS = {
     "showName": True,
     "currentRole": "Teacher",
-    "isDeveloper": True,
+    "technicalLevel": "very",
     "categories": ["learning", "ai"],
     "sourceCode": "https://github.com/example/daf-portal",
     "tools": ["Sefaria API", "Sefaria MCP"],
@@ -277,8 +278,18 @@ class ConfirmationLinkTest(DeveloperApiTestCase):
         status, link = self.open_link(key)
 
         self.assertEqual(status, 200)
-        self.assertEqual(link, {"status": "expired", "key": key})
+        self.assertEqual(link, {"status": "expired", "key": key, "account": self.user.id})
         self.assertFalse(self.call("get", "state")[1]["emailVerified"])
+
+    def test_the_confirmed_page_names_the_links_account_once_for_analytics(self):
+        client = Client()  # no login: the link may be opened anywhere
+        self.assertEqual(client.get("/settings/developer/confirm-email/" + self.link_key()).status_code, 302)
+
+        first = page_props(client.get("/settings/developer/email-confirmed").content.decode("utf-8"))
+        again = page_props(client.get("/settings/developer/email-confirmed").content.decode("utf-8"))
+
+        self.assertEqual(first["initialDeveloperEmailLink"], {"status": "confirmed", "account": self.user.id})
+        self.assertEqual(again["initialDeveloperEmailLink"], {"status": "confirmed", "account": None})
 
     def test_a_new_link_for_an_expired_one_is_emailed_without_a_login_and_works(self):
         key = self.link_key(age=timedelta(days=4))
@@ -495,6 +506,57 @@ class ProfileTest(DeveloperApiTestCase):
 
         self.assertEqual(status, 400)
 
+    def test_each_technical_level_reads_back_as_picked(self):
+        self.set_up_developer()
+        for level in ("very", "somewhat", "not"):
+            with self.subTest(level=level):
+                status, state = self.call("post", "profile", {"profile": {**PROFILE, "technicalLevel": level}})
+
+                self.assertEqual(status, 200, state)
+                self.assertEqual(state["profile"]["technicalLevel"], level)
+                _, state = self.call("get", "state")
+                self.assertEqual(state["profile"]["technicalLevel"], level)
+
+    def test_a_technical_level_off_the_list_is_refused(self):
+        self.verify_email()
+
+        status, _ = self.call("post", "profile", {"profile": {**PROFILE, "technicalLevel": "expert"}})
+
+        self.assertEqual(status, 400)
+
+    def test_a_profile_save_without_a_technical_level_keeps_the_stored_answer(self):
+        self.set_up_developer()
+        self.call("post", "profile", {"profile": {**PROFILE, "technicalLevel": "not"}})
+        legacy = {k: v for k, v in PROFILE.items() if k != "technicalLevel"}
+
+        status, state = self.call("post", "profile", {"profile": {**legacy, "notADeveloper": False}})
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(self.call("get", "state")[1]["profile"]["technicalLevel"], "not")
+
+    def test_a_first_profile_save_without_a_technical_level_reads_not_a_developer(self):
+        self.verify_email()
+        legacy = {k: v for k, v in PROFILE.items() if k != "technicalLevel"}
+
+        status, state = self.call("post", "profile", {"profile": {**legacy, "notADeveloper": True}})
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(state["profile"]["technicalLevel"], "somewhat")
+
+    def test_a_profile_stored_as_yes_or_no_reads_as_a_technical_level(self):
+        self.set_up_developer()
+        for not_a_developer, level in ((False, "very"), (True, "somewhat")):
+            with self.subTest(not_a_developer=not_a_developer):
+                profile = UserProfile(id=self.user.id)
+                stored = {**PROFILE, "notADeveloper": not_a_developer}
+                profile.settings[developer.PROFILE_SETTING] = stored
+                profile.save()
+
+                _, state = self.call("get", "state")
+
+                self.assertEqual(state["profile"]["technicalLevel"], level)
+                self.assertNotIn("notADeveloper", state["profile"])
+
 
 class ProjectTest(DeveloperApiTestCase):
     def setUp(self):
@@ -668,6 +730,33 @@ class PublishAnswersTest(DeveloperApiTestCase):
         self.assertTrue(row.has_donate_link)
         self.assertTrue(row.vibe_coded)
 
+    def test_each_technical_level_is_stored_and_sets_is_developer_only_for_very(self):
+        for level, is_developer in (("very", True), ("somewhat", False), ("not", False)):
+            with self.subTest(level=level):
+                status, state = self.submit({**PUBLISH_ANSWERS, "technicalLevel": level})
+
+                self.assertEqual(status, 200, state)
+                row = self.row()
+                self.assertEqual(row.technical_level, level)
+                self.assertEqual(row.is_developer, is_developer)
+                self.assertEqual(state["projects"][0]["poweredBy"]["technicalLevel"], level)
+
+    def test_a_save_without_a_technical_level_keeps_the_stored_answer(self):
+        self.submit(PUBLISH_ANSWERS)
+        legacy = {k: v for k, v in PUBLISH_ANSWERS.items() if k != "technicalLevel"}
+
+        status, state = self.submit({**legacy, "isDeveloper": False})
+
+        self.assertEqual(status, 200, state)
+        row = self.row()
+        self.assertEqual(row.technical_level, "very")
+        self.assertTrue(row.is_developer)
+
+    def test_a_publish_technical_level_off_the_list_is_refused(self):
+        status, _ = self.submit({**PUBLISH_ANSWERS, "technicalLevel": "expert"})
+
+        self.assertEqual(status, 400)
+
     def test_the_answers_come_back_in_the_state(self):
         _, state = self.submit(PUBLISH_ANSWERS)
 
@@ -775,7 +864,7 @@ class KeyTest(DeveloperApiTestCase):
         status, state = self.call("post", "keys/" + key_id, {"restrictToWebsite": True})
 
         self.assertEqual(status, 200)
-        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, ["https://dafportal.org"])
+        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, ["dafportal.org"])
         self.assertTrue(state["projects"][0]["keys"][0]["restrictToWebsite"])
 
     def test_a_new_website_moves_restricted_keys(self):
@@ -787,8 +876,57 @@ class KeyTest(DeveloperApiTestCase):
             "post", "projects/" + self.project["id"], {"project": {**PROJECT, "websiteUrl": "https://new.example.org"}}
         )
 
-        self.assertEqual(ApiKey.objects.get(id=restricted).allowed_origins, ["https://new.example.org"])
+        self.assertEqual(ApiKey.objects.get(id=restricted).allowed_origins, ["new.example.org"])
         self.assertEqual(ApiKey.objects.get(id=unrestricted).allowed_origins, [])
+
+    def test_a_restricted_key_saves_the_domain_without_www(self):
+        self.call(
+            "post",
+            "projects/" + self.project["id"],
+            {"project": {**PROJECT, "websiteUrl": "https://www.Example.org/app"}},
+        )
+        key_id = self.create_key(self.project["id"])["keyId"]
+
+        status, _ = self.call("post", "keys/" + key_id, {"restrictToWebsite": True})
+
+        self.assertEqual(status, 200)
+        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, ["example.org"])
+
+    def test_a_key_cannot_be_restricted_to_a_shared_hosting_domain(self):
+        self.call(
+            "post", "projects/" + self.project["id"], {"project": {**PROJECT, "websiteUrl": "https://vercel.app"}}
+        )
+        key_id = self.create_key(self.project["id"])["keyId"]
+
+        status, state = self.call("post", "keys/" + key_id, {"restrictToWebsite": True})
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.SHARED_DOMAIN_ERROR.format(domain="vercel.app"))
+        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, [])
+
+    def test_a_key_can_be_restricted_to_a_site_on_a_shared_host(self):
+        self.call(
+            "post", "projects/" + self.project["id"], {"project": {**PROJECT, "websiteUrl": "https://myapp.vercel.app"}}
+        )
+        key_id = self.create_key(self.project["id"])["keyId"]
+
+        status, _ = self.call("post", "keys/" + key_id, {"restrictToWebsite": True})
+
+        self.assertEqual(status, 200)
+        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, ["myapp.vercel.app"])
+
+    def test_the_website_cannot_move_to_a_shared_hosting_domain_while_a_key_is_restricted(self):
+        restricted = self.create_key(self.project["id"], "Production")["keyId"]
+        self.call("post", "keys/" + restricted, {"restrictToWebsite": True})
+
+        status, state = self.call(
+            "post", "projects/" + self.project["id"], {"project": {**PROJECT, "websiteUrl": "https://github.io"}}
+        )
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.SHARED_DOMAIN_ERROR.format(domain="github.io"))
+        self.assertEqual(ApiProject.objects.get(id=int(self.project["id"])).profile.project_link, PROJECT["websiteUrl"])
+        self.assertEqual(ApiKey.objects.get(id=restricted).allowed_origins, ["dafportal.org"])
 
     def test_removing_the_website_turns_off_its_keys_limits_in_the_same_save(self):
         restricted = self.create_key(self.project["id"], "Production")["keyId"]
@@ -982,17 +1120,57 @@ class DeveloperSettingsStaffOnlyTest(DeveloperApiTestCase):
         self.assertTrue(EmailAddress.objects.get(user=self.user).verified)
 
 
-def test_origin_of_is_the_browser_origin():
-    from powered_by.developer import origin_of
+def test_domain_of_is_the_host_without_www_scheme_or_port():
+    from powered_by.developer import domain_of
 
-    assert origin_of("https://Example.org/app?x=1") == "https://example.org"
-    assert origin_of("https://example.org:443/") == "https://example.org"
-    assert origin_of("http://localhost:3000/") == "http://localhost:3000"
-    assert origin_of("https://bücher.example/app") == "https://xn--bcher-kva.example"
-    assert origin_of("https://BÜCHER.example") == "https://xn--bcher-kva.example"
-    assert origin_of("http://[::1]:8080/") == "http://[::1]:8080"
-    assert origin_of("http://[0:0::1]:80/") == "http://[::1]"
-    assert origin_of("http://127.0.0.1:8000/") == "http://127.0.0.1:8000"
+    assert domain_of("https://Example.org/app?x=1") == "example.org"
+    assert domain_of("https://www.example.org/") == "example.org"
+    assert domain_of("http://example.org:8443/") == "example.org"
+    assert domain_of("https://app.example.org") == "app.example.org"
+    assert domain_of("https://wwwexample.org") == "wwwexample.org"
+    assert domain_of("http://localhost:3000/") == "localhost"
+    assert domain_of("https://bücher.example/app") == "xn--bcher-kva.example"
+    assert domain_of("https://www.BÜCHER.example") == "xn--bcher-kva.example"
+    assert domain_of("http://[::1]:8080/") == "[::1]"
+    assert domain_of("http://[0:0::1]:80/") == "[::1]"
+    assert domain_of("http://127.0.0.1:8000/") == "127.0.0.1"
+    assert domain_of("https://www.example.org./") == "example.org"
+
+
+def test_the_website_must_be_on_a_public_host_name():
+    from powered_by.developer import InputError, clean_project_fields
+
+    base = {"name": "Daf Portal", "visibility": "private"}
+    for bad in (
+        "http://localhost:3000",
+        "https://127.0.0.1",
+        "http://[::1]:8080/",
+        "https://intranet",
+        "https://example.org.",
+        "https://exa_mple.org",
+        "https://example.123",
+        "ftp://example.org",
+    ):
+        with pytest.raises(InputError):
+            clean_project_fields({**base, "websiteUrl": bad})
+    for good in (
+        "https://example.org",
+        "http://www.example.org:8080/app?x=1",
+        "https://bücher.example.de",
+        "https://myapp.vercel.app",
+        "https://example.xn--p1ai",
+    ):
+        assert clean_project_fields({**base, "websiteUrl": good})["websiteUrl"] == good
+
+
+def test_check_restrictable_refuses_shared_hosts_and_single_labels():
+    from powered_by.developer import InputError, check_restrictable
+
+    for domain in ("vercel.app", "github.io", "co.uk", "co.il", "com.mx", "co.kr", "sites.google.com", "localhost"):
+        with pytest.raises(InputError):
+            check_restrictable(domain)
+    for domain in ("myapp.vercel.app", "example.co.uk", "example.org", "127.0.0.1", "[::1]"):
+        check_restrictable(domain)
 
 
 class ProjectLockTest(DeveloperApiTestCase):
@@ -1316,4 +1494,4 @@ class KeyRestrictionRaceTest(TransactionTestCase):
 
         self.assertIsNone(error)
         self.assertEqual(ApiProject.objects.get(id=self.project.id).profile.project_link, PROJECT["websiteUrl"])
-        self.assertEqual(ApiKey.objects.get(id=self.key.id).allowed_origins, ["https://dafportal.org"])
+        self.assertEqual(ApiKey.objects.get(id=self.key.id).allowed_origins, ["dafportal.org"])
