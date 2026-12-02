@@ -369,7 +369,7 @@ describe('LibraryAssistantSettings', () => {
     expect(actions()).toContain('clear_profile');
   });
 
-  it('shows the reason when an edit is refused', async () => {
+  it('shows the fixed refusal message, not the model reason, when an edit is refused', async () => {
     global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
     await render();
     global.fetch.mockImplementation(() =>
@@ -378,7 +378,10 @@ describe('LibraryAssistantSettings', () => {
     await type(q('#laEdit'), 'Only Ramban');
     await act(async () => Simulate.click(byText('button', 'Update profile')));
     await flush();
-    expect(q('#profile').textContent).toContain('That belongs in your instructions.');
+    expect(q('#profile').textContent).toContain(
+      'The assistant couldn’t make that change. Try describing one specific thing to add, remove or change.'
+    );
+    expect(q('#profile').textContent).not.toContain('That belongs in your instructions.');
   });
 
   it('marks the part an edit changed as Just updated', async () => {

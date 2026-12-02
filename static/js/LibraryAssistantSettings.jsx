@@ -94,6 +94,9 @@ const STRINGS = {
   get updating() {
     return L('assistant_settings.profile.edit.busy.button');
   },
+  get editRefused() {
+    return L('assistant_settings.profile.edit.refused.error');
+  },
   get instructions() {
     return L('assistant_settings.instructions.title');
   },
@@ -725,7 +728,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, active, mock }) 
     setEditing(false);
     if (!res) return;
     if (res.edit && res.edit.status === 'refused') {
-      setRefusal(res.edit.reason);
+      // One fixed message, not the model's own reason, so it reads the same every time and in Hebrew (SET-EDIT-3).
+      setRefusal(STRINGS.editRefused);
       return;
     }
     setEditRequest((current) => (current.trim() === request ? '' : current));
