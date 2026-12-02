@@ -315,12 +315,11 @@ def test_multiple_ambiguities():
     m0 = resolved[0]
     m1 = resolved[1]
 
-    # Expectations: an ibid refers to the most recently cited source, so the ambiguity between the two seeded
-    # books is resolved in favor of the later one (Psalms)
-    assert not m0.is_ambiguous
-    assert not m1.is_ambiguous
-    assert m0.ref == Ref("Psalms 105:18")
-    assert m1.ref == Ref("Psalms 105:39")
+    # Expectations: both ambiguous between the two seeded books
+    assert m0.is_ambiguous
+    assert m1.is_ambiguous
+    assert {ref.ref for ref in m0.resolved_raw_refs} == {Ref("Psalms 105:18"), Ref("Genesis 41:15")}
+    assert {ref.ref for ref in m1.resolved_raw_refs} == {Ref("Psalms 105:39"), Ref("Genesis 41:39")}
 
 
 @pytest.mark.parametrize(
@@ -448,8 +447,7 @@ def test_multiple_ambiguities():
         ],  # rashi dibur hamatchil
         [
             crrd(['@רש"י', "@בראשית", "#פרק א", "#פסוק א", '*ד"ה בראשית']),
-            # tied DH siblings on one verse collapse to their range (collapse_dh_sibling_matches)
-            ("Rashi on Genesis 1:1:1-2",),
+            ("Rashi on Genesis 1:1:1", "Rashi on Genesis 1:1:2"),
         ],
         [crrd(["@תוספות", "@ברכות", '#י"ג ע"א', """*ד"ה 'עד כאן\'"""]), ("Tosafot on Berakhot 13a:36:1",)],
         [crrd(["@התוס'", "@בפ' היה קורא", '#י"ג ב', '*ד"ה שואל']), ("Tosafot on Berakhot 13b:29:1",)],
@@ -482,7 +480,7 @@ def test_multiple_ambiguities():
             crrd(["&Ibid", "#12"], prev_trefs=["Exodus 1:7"], lang="en"),
             ["Exodus 1:12", "Exodus 12"],
         ],  # ambiguous ibid when context is segment level (not clear if this is really ambiguous. maybe should only have segment level result)
-        [crrd(["#ב", "#ז"], prev_trefs=["Genesis 1:3", "Exodus 1:3"]), ["Exodus 2:7"]],  # most recent context wins
+        [crrd(["#ב", "#ז"], prev_trefs=["Genesis 1:3", "Exodus 1:3"]), ["Genesis 2:7", "Exodus 2:7"]],
         [crrd(["@בראשית", "&שם", "#ז"], prev_trefs=["Exodus 1:3", "Genesis 1:3"]), ["Genesis 1:7"]],
         [crrd(["&שם", "#ב", "#ז"], prev_trefs=["Genesis 1"]), ["Genesis 2:7"]],
         [crrd(["#פרק ד"], prev_trefs=["Genesis 1"]), ("Genesis 4",)],
@@ -524,7 +522,7 @@ def test_multiple_ambiguities():
         ],  # ibid named part that's not root
         [
             crrd(['@רש"י', "&שם"], prev_trefs=["Genesis 25:9", "Rashi on Genesis 21:20"]),
-            ["Rashi on Genesis 21:20"],  # most recent context wins
+            ["Rashi on Genesis 21:20", "Rashi on Genesis 25:9"],
         ],  # ambiguous ibid
         [
             crrd(["@Job"], lang="en", prev_trefs=["Job 1:1"]),
@@ -637,8 +635,11 @@ def test_multiple_ambiguities():
         ],  # commentator with implied book and daf from context commentator
         [
             crrd(["@קדושין", '#טו ע"ב', "@תוס'", '*ד"ה א"ק'], "Gilyon HaShas on Berakhot 21a:3"),
-            ("Tosafot on Kiddushin 15b",),
-        ],  # abbrev in DH. ties (with context) collapse to their common daf (collapse_dh_ambiguity)
+            (
+                "Tosafot on Kiddushin 15b:3:1",
+                "Tosafot on Kiddushin 15b:4:1",
+            ),
+        ],  # abbrev in DH. ambiguous.
         [
             crrd(['@בב"מ', '#פח ע"ב'], "Gilyon HaShas on Berakhot 21a:3"),
             ("Bava Metzia 88b",),

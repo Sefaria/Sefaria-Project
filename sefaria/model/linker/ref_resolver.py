@@ -403,16 +403,12 @@ class IbidHistory:
         self._last_refs: list[text.Ref] = []
         self._last_titles: list[str] = []
         self._title_ref_map: dict[str, text.Ref] = {}
-        self._num_recorded = 0
-        self._recency: dict[str, int] = {}
 
     def _get_last_refs(self) -> list[text.Ref]:
         return self._last_refs
 
     def _set_last_match(self, oref: text.Ref):
         self._last_refs += [oref]
-        self._num_recorded += 1
-        self._recency[oref.normal()] = self._num_recorded
         title = oref.index.title
         # keep titles in most-recently-used order so that last_n_titles evicts the least recently cited book
         if title in self._title_ref_map:
@@ -439,14 +435,6 @@ class IbidHistory:
         One ref per title, most recently cited title first
         """
         return [self._title_ref_map[title] for title in reversed(self._last_titles)]
-
-    def get_recency(self, oref: text.Ref | None) -> int:
-        """
-        Higher is more recent. -1 if `oref` was never recorded.
-        """
-        if oref is None:
-            return -1
-        return self._recency.get(oref.normal(), -1)
 
 
 class RefResolver:
@@ -623,8 +611,6 @@ class RefResolver:
         )
         if conventions and not keep_disqualified:
             temp_resolved_list = _apply_citation_conventions(conventions, raw_ref, temp_resolved_list)
-        if len(temp_resolved_list) > 1 and not keep_disqualified:
-            temp_resolved_list = self._prefer_most_recent_ibid_context(temp_resolved_list)
         if len(temp_resolved_list) > 1:
             return AmbiguousResolvedRef(temp_resolved_list)
         if len(temp_resolved_list) == 0:
@@ -682,19 +668,6 @@ class RefResolver:
             match.context_parts += term_contexts
             matches += [match]
         return matches
-
-    def _prefer_most_recent_ibid_context(self, resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
-        """
-        When every remaining candidate was resolved using ibid context, an ibid refers to the most recently cited
-        source that fits it. Keep only candidates whose context ref is the most recent one.
-        """
-        if not all(r.context_type == ContextType.IBID and r.context_ref is not None for r in resolved_refs):
-            return resolved_refs
-        recencies = [self._ibid_history.get_recency(r.context_ref) for r in resolved_refs]
-        max_recency = max(recencies)
-        if max_recency < 0:
-            return resolved_refs
-        return [r for r, rec in zip(resolved_refs, recencies) if rec == max_recency]
 
     def _get_ibid_ref_for_match(self, match: "ResolvedRef") -> text.Ref | None:
         """
@@ -1359,37 +1332,6 @@ class ResolvedRefPruner:
         return fallbacks
 
     @staticmethod
-    def collapse_dh_ambiguity(resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
-        """
-        Abbreviated DHs (often a single word) can prefix-match several comments on the same section, e.g.
-        "Tosafot Yoma 61b s.v. Mah" matches comments 7 and 8 on 61b. Rather than returning an ambiguous result, return
-        the deepest section that contains every candidate, as long as the candidates only differ in what their DH
-        part matched.
-        """
-        if len(resolved_refs) < 2:
-            return resolved_refs
-        refs = [match.ref for match in resolved_refs]
-        if any(r is None or r.is_range() for r in refs):
-            return resolved_refs
-        if len({r.index_node.full_title() for r in refs}) != 1:
-            return resolved_refs
-
-        def non_dh_parts(match):
-            return frozenset(part for part in match.get_resolved_parts() if part.type != RefPartType.DH)
-
-        if len({non_dh_parts(match) for match in resolved_refs}) != 1:
-            return resolved_refs
-        if not all(any(part.type == RefPartType.DH for part in match.get_resolved_parts()) for match in resolved_refs):
-            return resolved_refs
-        common = 0
-        while all(len(r.sections) > common for r in refs) and len({r.sections[common] for r in refs}) == 1:
-            common += 1
-        if common == 0:
-            return resolved_refs
-        section_ref = refs[0].context_ref(len(refs[0].sections) - common)
-        return [resolved_refs[0].clone(ref=section_ref)]
-
-    @staticmethod
     def _get_index_title_context(index: text.Index) -> set[str]:
         return {index.title} | set(getattr(index, "base_text_titles", []))
 
@@ -1461,53 +1403,8 @@ class ResolvedRefPruner:
 
         resolved_refs = ResolvedRefPruner.get_top_matches_by_order_key(resolved_refs)
         resolved_refs = ResolvedRefPruner.remove_superfluous_matches(thoroughness, resolved_refs)
-        # DH ties: first try a tight range of sibling comments, else fall back to their deepest common section
-        resolved_refs = ResolvedRefPruner.collapse_dh_sibling_matches(resolved_refs)
-        resolved_refs = ResolvedRefPruner.collapse_dh_ambiguity(resolved_refs)
 
         return resolved_refs
-
-    MAX_DH_SIBLING_RANGE_SEGMENTS = 12
-
-    @staticmethod
-    def collapse_dh_sibling_matches(resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
-        """
-        A short dibur hamatchil (e.g. 'ד"ה מה') often matches several comments on the same daf / verse equally well.
-        Instead of giving up (ambiguous), return one match whose ref is the range spanning those comments: the
-        intended comment is certainly inside it, so the link is correct, if less specific.
-        Only applies when every candidate matched the same DH part to a segment of the same index and the
-        candidates all fall under the same section (e.g. the same daf for Rashi on Talmud).
-        """
-        if len(resolved_refs) < 2:
-            return resolved_refs
-        refs = [r.ref for r in resolved_refs]
-        if any(ref is None or not ref.is_segment_level() for ref in refs):
-            return resolved_refs
-        if len({ref.index.title for ref in refs}) != 1:
-            return resolved_refs
-        dh_parts = [{p for p in r.resolved_parts if p.type == RefPartType.DH} for r in resolved_refs]
-        if not dh_parts[0] or any(parts != dh_parts[0] for parts in dh_parts[1:]):
-            return resolved_refs
-        # the DH must contain at least one real word (two Hebrew letters); 'ד"ה (' matches anything
-        dh_text = " ".join(p.text for p in dh_parts[0])
-        if not re.search(r"[א-ת]{2}", re.sub(r'^\s*ד["״”]ה', "", dh_text)):
-            return resolved_refs
-        if any(r.context_ref is not None for r in resolved_refs):
-            return resolved_refs
-        depth = len(refs[0].sections)
-        if depth < 2 or any(len(ref.sections) != depth for ref in refs):
-            return resolved_refs
-        shared_prefix_len = max(depth - 2, 1)
-        if len({tuple(ref.sections[:shared_prefix_len]) for ref in refs}) != 1:
-            return resolved_refs
-        ordered = sorted(resolved_refs, key=lambda r: r.ref.order_id())
-        try:
-            range_ref = ordered[0].ref.to(ordered[-1].ref)
-            if len(range_ref.all_segment_refs()) > ResolvedRefPruner.MAX_DH_SIBLING_RANGE_SEGMENTS:
-                return resolved_refs
-        except Exception:
-            return resolved_refs
-        return [ordered[0].clone(ref=range_ref)]
 
     @staticmethod
     def prune_refined_ref_part_matches_for_debug(thoroughness, resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
