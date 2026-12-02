@@ -109,13 +109,11 @@ const STRINGS = {
   testing: 'Testing tools',
   testingNote: 'These tools appear only on test deployments.',
   runNow: 'Run now',
-  dreamNow: 'Dream now',
   updateEvery: 'Update after every message',
   plainResponse: 'Include non-personalized response',
   health: 'Job health',
   checkHealth: 'Check job health',
-  runNowHelp: 'Runs one Profile update now, from recent questions, to test a change without waiting.',
-  dreamNowHelp: 'Runs the deeper Profile update now, over a wider set of questions, to check the full pass.',
+  runNowHelp: 'Runs the nightly Profile update now, for you only, to test a change without waiting.',
   updateEveryHelp: 'Updates the Profile after every message instead of on the usual schedule, to watch changes land.',
   plainResponseHelp: 'Adds an answer without personalization to each reply, to compare it with the personalized one.',
   checkHealthHelp:
@@ -171,7 +169,7 @@ export const INSTRUCTIONS_SAVE_MS = 800;
 // A write that gets no answer in this time fails, so the serial queue moves on.
 export const MUTATION_TIMEOUT_MS = 20000;
 
-// A Run now / Dream now result in plain words, then the codes testers can quote.
+// A Run now result in plain words, then the codes testers can quote.
 const RUN_STATUS = {
   applied: 'Profile updated.',
   no_change: 'No change to the Profile.',
@@ -185,7 +183,11 @@ const RUN_REASON = {
   sensitive_only: 'The new questions held only sensitive details, which are never stored.',
   nothing_to_write: 'Nothing new to add.',
   all_screened: 'Every new question was screened out.',
-  dream_unchanged: 'The review found nothing to change.',
+  no_prompts: 'No questions to learn from yet. Sensitive questions are left out.',
+  valid_empty: 'Nothing to record about how you learn yet.',
+  retry_succeeded: 'It worked on the second try.',
+  validation_failed_kept_current: 'The update came back malformed twice, so the Profile was kept as it was.',
+  never_store_rejected: 'Parts that held details that are never stored were left out.',
   parked: 'Paused after repeated failures until you ask a new question.',
   profile_off: 'The Profile is off.',
   revision_moved: 'The Profile changed while the run was working.',
@@ -582,7 +584,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, active, mock }) 
   // Every action but the reads counts as a save for the header's status.
   const call = useCallback(
     async (action, body, accept = isState, onQuota, sendOpts = {}) => {
-      // Only real writes count as saves (header status, serial queue). Reads and job triggers (run_now, dream, ...)
+      // Only real writes count as saves (header status, serial queue). Reads and job triggers (run_now, health)
       // do not: a 429 on a trigger must not leave "Changes not saved".
       const saves = SAVE_ACTIONS.has(action);
       const saveKey =
@@ -914,17 +916,6 @@ const Personalization = ({ base, token, off, onSaving, onDirty, active, mock }) 
               onClick={() => runNow('session')}
             >
               <T>{STRINGS.runNow}</T>
-            </button>
-          </ToolRow>
-          <ToolRow name="laDreamNow" label={STRINGS.dreamNow} hint={STRINGS.dreamNowHelp}>
-            <button
-              type="button"
-              className="laButton laButtonSecondary"
-              aria-describedby="laDreamNow-hint"
-              disabled={busy || off}
-              onClick={() => runNow('dream')}
-            >
-              <T>{STRINGS.dreamNow}</T>
             </button>
           </ToolRow>
           {runResult ? (

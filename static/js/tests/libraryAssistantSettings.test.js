@@ -441,7 +441,7 @@ describe('LibraryAssistantSettings', () => {
   it('gives every testing tool its helper line', async () => {
     global.fetch.mockImplementation(() => reply(state({ labEnabled: true })));
     await render();
-    for (const id of ['laRunNow', 'laDreamNow', 'laEvery', 'laPlain', 'laHealth']) {
+    for (const id of ['laRunNow', 'laEvery', 'laPlain', 'laHealth']) {
       expect(q(`#${id}-hint`)).not.toBeNull();
     }
   });
@@ -462,9 +462,21 @@ describe('LibraryAssistantSettings', () => {
       'No change to the Profile. Nothing new to add. (no_change: nothing_to_write)'
     );
     global.fetch.mockImplementation(() => reply({}, 429));
-    await act(async () => Simulate.click(byText('button', 'Dream now')));
+    await act(async () => Simulate.click(byText('button', 'Run now')));
     await flush();
     expect(q('.laRunResult').textContent).toBe('Hourly limit reached. Try again later.');
+  });
+
+  it('Run now asks for the one run kind the server accepts, and there is no Dream now', async () => {
+    global.fetch.mockImplementation(() => reply(state({ labEnabled: true })));
+    await render();
+    expect(q('#laDreamNow-hint')).toBeNull();
+    expect(q('#testing-tools').textContent).not.toContain('Dream now');
+    await act(async () => Simulate.click(byText('button', 'Run now')));
+    await flush();
+    const sent = global.fetch.mock.calls.map(([, init]) => JSON.parse(init.body)).filter((b) => b.action === 'run_now');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].kind).toBe('session');
   });
 
   it('explains a 404 on a page with no preview server, and keeps it short with one', async () => {
