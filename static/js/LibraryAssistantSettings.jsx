@@ -52,6 +52,10 @@ const STRINGS = {
   get learnMore() {
     return L('assistant_settings.personalized.learn_more.link');
   },
+  // The Help Center address lives in Weblate so Hebrew can point to the Hebrew article.
+  get learnMoreUrl() {
+    return L('assistant_settings.personalized.learn_more.url');
+  },
   get newTab() {
     return ' ' + L('developer.common.opens_in_new_tab.aria');
   },
@@ -1157,7 +1161,7 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
             </h2>
             <p className="laHint" id="about-personalization">
               <T>{STRINGS.personalizedAbout}</T>{' '}
-              <a className="laLink" href="/help" target="_blank" rel="noopener noreferrer">
+              <a className="laLink" href={STRINGS.learnMoreUrl} target="_blank" rel="noopener noreferrer">
                 <T>{STRINGS.learnMore}</T>
                 <span className="sr-only">{STRINGS.newTab}</span>
               </a>
