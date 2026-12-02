@@ -634,6 +634,92 @@ class TestLoginsAndAccess:
         assert list(env.mongo.apikeys.find({}, {"_id": 0})) == [{"uid": env.survivor.id, "key": "personal"}]
 
 
+class TestDeveloperProjects:
+    """API projects move to the destination with working keys, and the destination can manage them."""
+
+    @staticmethod
+    def api_project(owner, name="Daf Portal", deleted=False):
+        from django.utils import timezone
+
+        from powered_by.models import ApiKey, ApiProject, Project, SubmissionSource
+
+        profile = Project.objects.create(
+            submission_source=SubmissionSource.DEVELOPER_SETTINGS,
+            submission_date=timezone.now(),
+            project_name=name,
+            project_link="https://example.org",
+            owner=owner,
+        )
+        project = ApiProject.objects.create(
+            profile=profile, owner=owner, deleted_at=timezone.now() if deleted else None
+        )
+        return project, ApiKey.objects.create(project=project, label="Production")
+
+    @staticmethod
+    def set_up_developer(env, account, technical_level):
+        env.mongo.profiles.update_one(
+            {"id": account.id},
+            {
+                "$set": {
+                    "settings.developer_enabled": True,
+                    "settings.developer_profile": {"technicalLevel": technical_level},
+                }
+            },
+        )
+
+    def test_projects_and_keys_move_and_developer_settings_follow(self, merge_env):
+        """Live and deleted projects move, keys stay valid, and the source's developer settings fill the gap"""
+        env = merge_env
+        self.set_up_developer(env, env.source, "professional")
+        live, key = self.api_project(env.source)
+        deleted, _ = self.api_project(env.source, name="Old", deleted=True)
+        result = merge(env)
+        for project in (live, deleted):
+            project.refresh_from_db()
+            project.profile.refresh_from_db()
+            assert project.owner_id == project.profile.owner_id == env.survivor.id
+        key.refresh_from_db()
+        assert key.revoked_at is None
+        assert live.deleted_at is None
+        settings = env.mongo.profiles.find_one({"id": env.survivor.id})["settings"]
+        assert settings["developer_enabled"] is True
+        assert settings["developer_profile"] == {"technicalLevel": "professional"}
+        assert result["warnings"] == []
+
+    def test_destination_keeps_its_own_developer_settings(self, merge_env):
+        """Developer settings are copied only when the destination has none"""
+        env = merge_env
+        self.set_up_developer(env, env.source, "professional")
+        self.set_up_developer(env, env.survivor, "hobbyist")
+        self.api_project(env.source)
+        merge(env)
+        settings = env.mongo.profiles.find_one({"id": env.survivor.id})["settings"]
+        assert settings["developer_profile"] == {"technicalLevel": "hobbyist"}
+
+    def test_warns_when_no_account_has_developer_settings(self, merge_env):
+        """Moved projects the destination can't manage yet produce a follow-up warning"""
+        env = merge_env
+        self.api_project(env.source)
+        result = merge(env)
+        assert any("developer settings" in warning for warning in result["warnings"])
+
+    def test_raised_project_limit_survives_and_over_limit_warns(self, merge_env, monkeypatch):
+        """The raised-limit group is kept from either account; exceeding the limit is a warning, not a failure"""
+        from powered_by import developer
+
+        env = merge_env
+        monkeypatch.setattr(developer, "MAX_PROJECTS_PER_ACCOUNT", 1)
+        monkeypatch.setattr(developer, "RAISED_MAX_PROJECTS_PER_ACCOUNT", 2)
+        env.source.groups.add(Group.objects.create(name=developer.RAISED_PROJECT_LIMIT_GROUP))
+        env.survivor.groups.add(Group.objects.create(name="merge-backend-access"))
+        self.set_up_developer(env, env.survivor, "hobbyist")
+        for name in ("One", "Two", "Three"):
+            self.api_project(env.source, name=name)
+        result = merge(env)
+        assert list(env.survivor.groups.values_list("name", flat=True)) == [developer.RAISED_PROJECT_LIMIT_GROUP]
+        assert any("3 API projects, over its limit of 2" in warning for warning in result["warnings"])
+
+
 # ============================================================================
 # When something goes wrong
 # ============================================================================

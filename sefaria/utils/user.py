@@ -13,7 +13,7 @@ from enum import Enum
 
 import structlog
 from django.conf import settings
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
 from django.db import OperationalError, transaction
 from pymongo.errors import DuplicateKeyError
 
@@ -97,7 +97,8 @@ def merge_user_accounts(from_uid, into_uid, fill_in_profile_data=True, override_
     So after any failure, look at both accounts before trying again.
 
     Things that never move to the destination: the source's logins, staff and
-    admin access, discussions, and experiment settings.
+    admin access, discussions, and experiment settings. API projects do move,
+    so their keys keep working; see _move_developer_projects().
 
     The command-line version asks you to type MERGE. A web view must do its own
     permission and confirmation checks, then pass confirm=False.
@@ -121,9 +122,13 @@ def merge_user_accounts(from_uid, into_uid, fill_in_profile_data=True, override_
     profile_mode = _profile_mode(fill_in_profile_data, override_profile_data)
     try:
         with _report_if_merge_stops("content transfer", from_uid, into_uid, source_user_deleted=False):
-            source, destination = _move_content_and_delete_source_user(from_uid, into_uid, profile_mode)
+            source, destination, developer_warning = _move_content_and_delete_source_user(
+                from_uid, into_uid, profile_mode
+            )
         with _report_if_merge_stops("source profile cleanup", from_uid, into_uid, source_user_deleted=True):
             _delete_source_profile(source)
+        if developer_warning:
+            print(developer_warning)
     finally:
         # Clear caches even when the merge failed: a partial merge may already
         # show sheets under a new owner.
@@ -135,7 +140,7 @@ def merge_user_accounts(from_uid, into_uid, fill_in_profile_data=True, override_
     if crm_warning:
         print(crm_warning)
     print("Content from %s moved into %s's account; source account deleted." % (from_user.email, into_user.email))
-    warnings = [warning for warning in (cache_warning, crm_warning) if warning]
+    warnings = [warning for warning in (cache_warning, developer_warning, crm_warning) if warning]
     return {"from_uid": from_uid, "into_uid": into_uid, "warnings": warnings}
 
 
@@ -315,7 +320,10 @@ def _report_if_merge_stops(step, from_uid, into_uid, *, source_user_deleted):
 
 
 def _move_content_and_delete_source_user(from_uid, into_uid, profile_mode):
-    """Move all content, then delete the source's Django user. Returns both raw profiles."""
+    """Move all content, then delete the source's Django user.
+
+    Returns both raw profiles, and a warning about the moved API projects or None.
+    """
     # durable=True makes Django refuse to run this inside a bigger transaction.
     # We need the SQL changes committed here, before the source profile is
     # deleted from MongoDB in the next step.
@@ -325,8 +333,11 @@ def _move_content_and_delete_source_user(from_uid, into_uid, profile_mode):
         _move_content(source, destination, profile_mode)
         # Check that nothing still points at the source BEFORE deleting it.
         _verify_merge_transfers(from_uid)
+        # SQL rows, so they move inside this transaction, before the source user
+        # is deleted: deleting it would leave its projects with no owner.
+        developer_warning = _move_developer_projects(survivor=users[into_uid], retiring=users[from_uid], source=source)
         _remove_access(survivor=users[into_uid], retiring=users[from_uid])
-    return source, destination
+    return source, destination, developer_warning
 
 
 def _lock_users(from_uid, into_uid):
@@ -409,12 +420,61 @@ def _remove_access(survivor, retiring):
     # mistake. Remove all backend access; staff can grant it again on purpose.
     survivor.is_staff = survivor.is_superuser = False
     survivor.save(update_fields=["is_staff", "is_superuser"])
+    from powered_by.developer import RAISED_PROJECT_LIMIT_GROUP
+
+    # The raised developer project limit is not backend access. Keep it if
+    # either account had it, so the moved projects still fit.
+    raised_limit = Group.objects.filter(name=RAISED_PROJECT_LIMIT_GROUP, user__in=[survivor, retiring]).first()
     survivor.groups.clear()
+    if raised_limit:
+        survivor.groups.add(raised_limit)
     survivor.user_permissions.clear()
     # Deleting the source also deletes (via Django cascades) its SSO accounts,
     # tokens, email addresses, and experiment settings. None of them move to the
     # destination, whose own password, email, and SSO accounts stay unchanged.
     retiring.delete()
+
+
+def _move_developer_projects(survivor, retiring, source):
+    """Give the source's API projects and Powered by Sefaria profiles to the destination.
+
+    Their API keys keep working. The destination can only manage them once its
+    developer settings are set up, so when the destination has none, the
+    source's are copied over. Returns a warning for a person, or None.
+    """
+    from powered_by import developer
+    from powered_by.models import ApiProject, Project
+
+    # Lock in ID order, as developer.release_account_projects() and project edits do.
+    locked = list(ApiProject.objects.select_for_update().filter(owner=retiring).order_by("id"))
+    ApiProject.objects.filter(id__in=[api_project.id for api_project in locked]).update(owner=survivor)
+    Project.objects.filter(owner=retiring).update(owner=survivor)
+    if not any(api_project.deleted_at is None for api_project in locked):
+        return None
+
+    developer_keys = (developer.ENABLED_SETTING, developer.PROFILE_SETTING)
+    destination_settings = (db.profiles.find_one({"id": survivor.id}, {"settings": 1}) or {}).get("settings") or {}
+    source_settings = source.get("settings") or {}
+    if not all(destination_settings.get(key) for key in developer_keys):
+        if all(source_settings.get(key) for key in developer_keys):
+            db.profiles.update_one(
+                {"id": survivor.id}, {"$set": {"settings.%s" % key: source_settings[key] for key in developer_keys}}
+            )
+        else:
+            return (
+                "The source's API projects moved, but the destination has not set up developer settings, "
+                "so it can't manage them until it does."
+            )
+
+    live_count = developer.owned_projects(survivor).count()
+    # _remove_access() keeps the raised limit if either account had it.
+    limit = max(developer.max_projects(survivor), developer.max_projects(retiring))
+    if live_count > limit:
+        return (
+            "The destination now has %d API projects, over its limit of %d. Its keys work, but it can't add "
+            "projects until some are deleted or the limit is raised." % (live_count, limit)
+        )
+    return None
 
 
 def _delete_source_profile(source):
