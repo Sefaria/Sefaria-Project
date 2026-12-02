@@ -27,6 +27,7 @@ import {
   websiteHost,
   websiteOrigin,
 } from './developerSettingsApi';
+import DeveloperAnalytics, { setupStatus, signInMethod } from './developerSettingsAnalytics';
 import Input from './common/Input.jsx';
 import Checkbox from './common/Checkbox.jsx';
 import ToggleSwitch from './common/ToggleSwitch.jsx';
@@ -1072,7 +1073,13 @@ const EEntry = ({ onStart, withConfirm, confirmDone, share }) => {
           </button>
           <p className="devE-links">
             {/* Leading icon only, like the home's header links (rule, Penina 2026-11-08). */}
-            <a className="devE-docs" href={vK('developer.common.api_docs.url')} target="_blank" rel="noreferrer">
+            <a
+              className="devE-docs"
+              href={vK('developer.common.api_docs.url')}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => DeveloperAnalytics.clicked('api_docs', { elementType: 'link' })}
+            >
               <EBookIcon size={12} />
               {tK('developer.common.docs.link')}
               <span className="sr-only">
@@ -1084,6 +1091,7 @@ const EEntry = ({ onStart, withConfirm, confirmDone, share }) => {
               href={vK('developer.common.library_export.url')}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => DeveloperAnalytics.clicked('download_library', { elementType: 'link' })}
             >
               <EDownloadIcon size={12} />
               {tK('developer.common.download_library.link')}
@@ -1155,6 +1163,11 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
     const next = { additionalEmail: emailError(fields.additionalEmail), developerName: nameError(), role: roleError() };
     setErrors(next);
     if (next.developerName || next.role || next.additionalEmail) {
+      DeveloperAnalytics.rejected('profile_saved', [
+        ['developerName', next.developerName],
+        ['role', next.role],
+        ['additionalEmail', next.additionalEmail],
+      ]);
       const el = document.getElementById(next.developerName ? 'devEName' : next.role ? 'devERole' : 'devEEmail2');
       if (el) {
         el.focus();
@@ -1436,7 +1449,8 @@ const useEProjectForm = (initial, withKey, initialLabel) => {
       setErrors((e) => ({ ...e, label: null }));
     }
   };
-  const validate = (needKey) => {
+  /* action: report a rejected save as that action's failure (developerSettingsAnalytics.js); none to only check. */
+  const validate = (needKey, action, item) => {
     const all = {};
     Object.keys(E_PROJECT_RULES).forEach((k) => {
       all[k] = E_PROJECT_RULES[k](fields);
@@ -1447,6 +1461,9 @@ const useEProjectForm = (initial, withKey, initialLabel) => {
     setErrors(all);
     const first = Object.keys(all).find((k) => all[k]);
     if (first) {
+      if (action) {
+        DeveloperAnalytics.rejected(action, Object.entries(all), item);
+      }
       const el = document.getElementById(E_FIELD_IDS[first]);
       if (el) {
         el.focus();
@@ -1508,6 +1525,7 @@ const ENewKey = ({ project, onBack, onCreate, failure, initialLabel }) => {
     const problem = requiredFieldValidate(label);
     setError(problem);
     if (problem) {
+      DeveloperAnalytics.rejected('key_created', [['label', problem]]);
       document.getElementById('devEKeyName').focus();
       return;
     }
@@ -1561,7 +1579,7 @@ const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCr
   const [busy, setBusy] = useState(false);
   const submit = (e) => {
     e.preventDefault();
-    if (busy || !form.validate(false)) {
+    if (busy || !form.validate(false, 'project_created')) {
       return;
     }
     setBusy(true);
@@ -1658,6 +1676,7 @@ const useKeyRestrict = (project) => {
     const problem = eSiteError(site, true);
     setSiteError(problem);
     if (problem) {
+      DeveloperAnalytics.rejected('key_created', [['site', problem]]);
       document.getElementById('devEKeySite').focus();
     }
     return !problem;
@@ -1699,6 +1718,7 @@ const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure
     const problem = requiredFieldValidate(label);
     setError(problem);
     if (problem) {
+      DeveloperAnalytics.rejected('key_created', [['label', problem]]);
       document.getElementById('devEKeyName').focus();
       return;
     }
@@ -1916,7 +1936,7 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
   };
   const submit = (e) => {
     e.preventDefault();
-    if (!form.validate(false)) {
+    if (!form.validate(false, 'project_updated', { itemType: 'project', itemId: project.id })) {
       return;
     }
     const limited =
@@ -1970,7 +1990,10 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
             type="button"
             className="devE-textBtn devE-red"
             aria-haspopup="dialog"
-            onClick={() => setAsking(true)}
+            onClick={() => {
+              DeveloperAnalytics.clicked('delete_project', { itemType: 'project', itemId: project.id });
+              setAsking(true);
+            }}
           >
             {tK('developer.edit_project.delete.button')}
           </button>
@@ -1979,7 +2002,10 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
       {asking ? (
         <EDeleteProjectDialog
           project={project}
-          onCancel={() => setAsking(false)}
+          onCancel={() => {
+            DeveloperAnalytics.clicked('cancel_delete_project', { itemType: 'project', itemId: project.id });
+            setAsking(false);
+          }}
           onDelete={() =>
             Promise.resolve(onDelete()).catch((err) => {
               setAsking(false);
@@ -2063,21 +2089,35 @@ const ELimitKeyDialog = ({ project, apiKey, run, onDone, onCancel }) => {
     const problem = eSiteError(site, true);
     setError(problem);
     if (problem) {
+      DeveloperAnalytics.rejected('website_added', [['site', problem]], { itemType: 'project', itemId: project.id });
       focusSite();
       return;
     }
     setBusy(true);
     run(
-      updateProject(project.id, {
-        name: project.name,
-        description: project.description,
-        organization: project.organization || '',
-        websiteUrl: parsed.url,
-        aiAssisted: !!project.aiAssisted,
-        visibility: project.visibility || 'private',
-      })
+      DeveloperAnalytics.track(
+        updateProject(project.id, {
+          name: project.name,
+          description: project.description,
+          organization: project.organization || '',
+          websiteUrl: parsed.url,
+          aiAssisted: !!project.aiAssisted,
+          visibility: project.visibility || 'private',
+        }),
+        'website_added',
+        { itemType: 'project', itemId: project.id }
+      )
     )
-      .then(() => (apiKey ? run(setKeyRestriction(apiKey.id, true)) : null))
+      .then(() =>
+        apiKey
+          ? run(
+              DeveloperAnalytics.track(setKeyRestriction(apiKey.id, true), 'key_restricted', {
+                itemType: 'key',
+                itemId: apiKey.id,
+              })
+            )
+          : null
+      )
       .then(onDone, () => setBusy(false));
   };
   return (
@@ -2428,7 +2468,7 @@ const ESubmitted = ({ project, onDone }) => (
    project" with only the project choice; the project's summary and the rest of the form appear under it once one is
    chosen, so nothing moves in above the choice (Penina, 2026-11-15). About you keeps what was typed when the project
    changes. */
-const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, dots, onBack, onSubmit }) => {
+const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, dots, onBack, onCancel, onSubmit }) => {
   const name = accountName();
   const email = accountEmail();
   const p = project || {};
@@ -2554,6 +2594,12 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
       ['role', 'devEShareRole'],
     ];
     const first = order.find(([k]) => next[k]);
+    if (!projectOk || first) {
+      DeveloperAnalytics.rejected('project_submitted', [
+        ...Object.keys(E_PROJECT_RULES).map((k) => [k, E_PROJECT_RULES[k](form.fields)]),
+        ...order.map(([k]) => [k, next[k]]),
+      ]);
+    }
     if (!projectOk || next.websiteUrl) {
       setEditProject(true);
     }
@@ -2996,7 +3042,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
         ) : null}
 
         <div className="devE-footer">
-          <button type="button" className="devE-backBtn" onClick={onBack}>
+          <button type="button" className="devE-backBtn" onClick={onCancel || onBack}>
             {tK('developer.common.cancel.button')}
           </button>
           {picked ? (
@@ -3086,7 +3132,10 @@ const EHome = ({
           }
           return v;
         });
-  const toggleShown = (id) => {
+  const toggleShown = (id, fromClick) => {
+    if (fromClick && !shownIds.includes(id)) {
+      DeveloperAnalytics.clicked('show_key', { itemType: 'key', itemId: id });
+    }
     if (shownIds.includes(id)) {
       setShownIds((ids) => ids.filter((x) => x !== id));
       setKeyValues((m) => {
@@ -3120,7 +3169,7 @@ const EHome = ({
   });
   const keyLimitText = tK('developer.home.key_limit_reached.tooltip', { max_keys: state.maxKeysPerProject || 5 });
   const removeKey = (apiKey) =>
-    run(deleteKey(apiKey.id)).then(
+    run(DeveloperAnalytics.track(deleteKey(apiKey.id), 'key_deleted', { itemType: 'key', itemId: apiKey.id })).then(
       () => {
         /* No confirmation message: the row disappearing is the confirmation (Penina, 2026-11-15). */
         setConfirmDel(null);
@@ -3146,7 +3195,10 @@ const EHome = ({
         <EDeleteKeyDialog
           apiKey={confirmDel}
           onDelete={() => removeKey(confirmDel)}
-          onCancel={() => setConfirmDel(null)}
+          onCancel={() => {
+            DeveloperAnalytics.clicked('cancel_delete_key', { itemType: 'key', itemId: confirmDel.id });
+            setConfirmDel(null);
+          }}
         />
       ) : null}
       {needSite ? (
@@ -3154,7 +3206,15 @@ const EHome = ({
           project={needSite.project}
           apiKey={needSite.apiKey}
           run={run}
-          onCancel={() => setNeedSite(null)}
+          onCancel={() => {
+            // The same dialog opens from the limit switch (a key) and from Add website (a project).
+            if (needSite.apiKey) {
+              DeveloperAnalytics.clicked('cancel_limit_key', { itemType: 'key', itemId: needSite.apiKey.id });
+            } else {
+              DeveloperAnalytics.clicked('cancel_add_website', { itemType: 'project', itemId: needSite.project.id });
+            }
+            setNeedSite(null);
+          }}
           onDone={() => setNeedSite(null)}
         />
       ) : null}{' '}
@@ -3351,7 +3411,16 @@ const EHome = ({
                         </span>
                       </DropdownMenuItemWithCallback>
                       {host ? null : (
-                        <DropdownMenuItemWithCallback onClick={() => setNeedSite({ project })}>
+                        <DropdownMenuItemWithCallback
+                          onClick={() => {
+                            DeveloperAnalytics.clicked('add_website', {
+                              elementType: 'menu_item',
+                              itemType: 'project',
+                              itemId: project.id,
+                            });
+                            setNeedSite({ project });
+                          }}
+                        >
                           <span className="devE-projMenuItem">
                             <EPlusIcon />
                             {tK('developer.home.project_menu.add_website.button')}
@@ -3366,7 +3435,16 @@ const EHome = ({
                           </span>
                         </div>
                       ) : (
-                        <DropdownMenuItemWithCallback onClick={() => open({ screen: 'share', projectId: project.id })}>
+                        <DropdownMenuItemWithCallback
+                          onClick={() => {
+                            DeveloperAnalytics.clicked('publish_project', {
+                              elementType: 'menu_item',
+                              itemType: 'project',
+                              itemId: project.id,
+                            });
+                            open({ screen: 'share', projectId: project.id });
+                          }}
+                        >
                           <span className="devE-projMenuItem">
                             <EPublishIcon />
                             {tK('developer.home.project_menu.publish.button')}
@@ -3442,7 +3520,10 @@ const EHome = ({
                         type="button"
                         className="devE-chip"
                         data-agent-action="add-website"
-                        onClick={() => setNeedSite({ project })}
+                        onClick={() => {
+                          DeveloperAnalytics.clicked('add_website', { itemType: 'project', itemId: project.id });
+                          setNeedSite({ project });
+                        }}
                       >
                         <EPlusIcon />
                         {tK('developer.home.project_menu.add_website.button')}
@@ -3458,7 +3539,10 @@ const EHome = ({
                         type="button"
                         className="devE-chip"
                         data-agent-action="publish-project"
-                        onClick={() => open({ screen: 'share', projectId: project.id })}
+                        onClick={() => {
+                          DeveloperAnalytics.clicked('publish_project', { itemType: 'project', itemId: project.id });
+                          open({ screen: 'share', projectId: project.id });
+                        }}
                       >
                         <EPublishIcon />
                         {tK('developer.home.project_menu.publish.button')}
@@ -3508,7 +3592,7 @@ const EHome = ({
                                     ? vK('developer.home.key.hide.aria', { key_name: apiKey.label })
                                     : vK('developer.home.key.show.aria', { key_name: apiKey.label })
                                 }
-                                onClick={() => toggleShown(apiKey.id)}
+                                onClick={() => toggleShown(apiKey.id, true)}
                               >
                                 <span
                                   className={'devE-eye' + (shownIds.includes(apiKey.id) ? ' is-off' : '')}
@@ -3520,7 +3604,8 @@ const EHome = ({
                                 className={'devE-ico' + (copiedId === apiKey.id ? ' is-copied' : '')}
                                 data-agent-action="copy-key"
                                 aria-label={vK('developer.home.key.copy.aria', { key_name: apiKey.label })}
-                                onClick={() =>
+                                onClick={() => {
+                                  DeveloperAnalytics.clicked('copy_key', { itemType: 'key', itemId: apiKey.id });
                                   /* A key already shown is on the page: copy it inside the tap (needed on http, e.g. a
                                      phone on the local network). Otherwise fetch it first. */
                                   (keyValues[apiKey.id]
@@ -3539,8 +3624,8 @@ const EHome = ({
                                         toggleShown(apiKey.id);
                                       }
                                     }
-                                  )
-                                }
+                                  );
+                                }}
                               >
                                 {copiedId === apiKey.id ? <ECopyCheckIcon /> : <ECopyIcon />}
                               </button>
@@ -3562,8 +3647,19 @@ const EHome = ({
                                 isChecked={!!host && !!apiKey.restrictToWebsite}
                                 onChange={(e) =>
                                   host
-                                    ? run(setKeyRestriction(apiKey.id, e.target.checked)).catch(() => {})
-                                    : setNeedSite({ project, apiKey })
+                                    ? run(
+                                        DeveloperAnalytics.track(
+                                          setKeyRestriction(apiKey.id, e.target.checked),
+                                          e.target.checked ? 'key_restricted' : 'key_unrestricted',
+                                          { itemType: 'key', itemId: apiKey.id }
+                                        )
+                                      ).catch(() => {})
+                                    : (DeveloperAnalytics.clicked('limit_key', {
+                                        elementType: 'switch',
+                                        itemType: 'key',
+                                        itemId: apiKey.id,
+                                      }),
+                                      setNeedSite({ project, apiKey }))
                                 }
                               />
                             </span>
@@ -3585,7 +3681,10 @@ const EHome = ({
                               data-agent-action="delete-key"
                               aria-label={vK('developer.home.key.delete.aria', { key_name: apiKey.label })}
                               aria-haspopup="dialog"
-                              onClick={() => setConfirmDel(apiKey)}
+                              onClick={() => {
+                                DeveloperAnalytics.clicked('delete_key', { itemType: 'key', itemId: apiKey.id });
+                                setConfirmDel(apiKey);
+                              }}
                             >
                               <ETrashIcon />
                             </button>
@@ -3638,7 +3737,13 @@ const EReconfirmBanner = ({ sentAt, run }) => {
     return () => clearTimeout(t);
   }, [wait]);
   const send = () =>
-    run(sendConfirmation(), { quiet: true }).then(
+    run(
+      DeveloperAnalytics.track(
+        sendConfirmation(),
+        sentHere || eLinkLive(sentAt) ? 'confirmation_resent' : 'confirmation_sent'
+      ),
+      { quiet: true }
+    ).then(
       () => {
         setError('');
         setSentHere(true);
@@ -3720,7 +3825,7 @@ const EReconfirmBanner = ({ sentAt, run }) => {
 let eSentThisVisit = false;
 let eStarted = E_CONTINUE;
 
-const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessage, homeSignal }) => {
+const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessage, homeSignal, flowId }) => {
   const [view, setViewRaw] = useState(null); // {screen, projectId, keyId, inSetup}
   const setView = setViewRaw;
   const [freshKeyId, setFreshKeyId] = useState(null);
@@ -3951,6 +4056,35 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   ];
   const dotsOf = stepLabels.length;
   const dots = (step) => ({ at: step + (confirmStep ? 1 : 0), of: dotsOf, labels: stepLabels });
+  /* Analytics (developerSettingsAnalytics.js). `back` and `skip` wrap a step's own handlers; `advance` goes in a
+     save's promise chain, after the server calls and before the next screen opens, so step_completed always comes
+     before the next step_started. It names the step on screen when the user pressed the button. */
+  const back =
+    (fn) =>
+    (...args) => {
+      DeveloperAnalytics.clicked('back');
+      return fn(...args);
+    };
+  const cancel =
+    (fn) =>
+    (...args) => {
+      DeveloperAnalytics.clicked('cancel');
+      return fn(...args);
+    };
+  const skip =
+    (fn) =>
+    (...args) => {
+      DeveloperAnalytics.stepCompleted('skipped');
+      return fn(...args);
+    };
+  const advance = (attributes) => {
+    const info = DeveloperAnalytics.currentStep();
+    return (data) => {
+      DeveloperAnalytics.stepCompleted('submitted', info, attributes);
+      return data;
+    };
+  };
+  const track = DeveloperAnalytics.track;
   const open = (next) => {
     setView(next);
     eScrollTop();
@@ -3967,11 +4101,18 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
      with the new key marked. */
   const createWithKey = (projectBody, label, inSetup, existingProjectId, keyOptions, afterKey) => {
     const keyView = view;
+    const keyStepDone = advance(); // once the key comes back, not when the loader ends
     const { restrict, websiteUrl } = keyOptions || {};
     const minimum = new Promise((resolve) => setTimeout(resolve, KEY_SETUP_MS));
     const projectReady = existingProjectId
       ? Promise.resolve(existingProjectId)
-      : run(createProject(projectBody), { quiet: true }).then((data) => {
+      : run(
+          track(createProject(projectBody), 'project_created', {
+            itemType: 'project',
+            itemId: (d) => d.projectId,
+          }),
+          { quiet: true }
+        ).then((data) => {
           setFreshProjectId(data.projectId);
           return data.projectId;
         });
@@ -3982,20 +4123,41 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       const siteReady =
         websiteUrl && project
           ? run(
-              updateProject(projectId, {
-                name: project.name,
-                description: project.description,
-                organization: project.organization || '',
-                websiteUrl,
-                aiAssisted: !!project.aiAssisted,
-                visibility: project.visibility || 'private',
-              }),
+              track(
+                updateProject(projectId, {
+                  name: project.name,
+                  description: project.description,
+                  organization: project.organization || '',
+                  websiteUrl,
+                  aiAssisted: !!project.aiAssisted,
+                  visibility: project.visibility || 'private',
+                }),
+                'website_added',
+                { itemType: 'project', itemId: projectId }
+              ),
               { quiet: true }
             )
           : Promise.resolve();
       const keyReady = siteReady
-        .then(() => run(createKey(projectId, label), { quiet: true }))
-        .then((data) => (restrict ? run(setKeyRestriction(data.keyId, true), { quiet: true }).then(() => data) : data));
+        .then(() =>
+          run(
+            track(createKey(projectId, label), 'key_created', {
+              itemType: 'key',
+              itemId: (d) => d.keyId,
+              attributes: { limited_to_website: !!restrict },
+            }),
+            { quiet: true }
+          )
+        )
+        .then((data) =>
+          restrict
+            ? run(
+                track(setKeyRestriction(data.keyId, true), 'key_restricted', { itemType: 'key', itemId: data.keyId }),
+                { quiet: true }
+              ).then(() => data)
+            : data
+        )
+        .then(keyStepDone);
       return Promise.all([keyReady, minimum]).then(
         ([data]) => {
           if (!mounted.current) {
@@ -4029,12 +4191,21 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       <button
         type="button"
         className="devE-docsMinor devE-linkBtn"
-        onClick={() => open({ screen: 'share', fromLink: true })}
+        onClick={() => {
+          DeveloperAnalytics.clicked('publish_project');
+          open({ screen: 'share', fromLink: true });
+        }}
       >
         <EPublishIcon size={12} />
         {tK('developer.frame.publish_project.button')}
       </button>
-      <a className="devE-docs" href={vK('developer.common.api_docs.url')} target="_blank" rel="noreferrer">
+      <a
+        className="devE-docs"
+        href={vK('developer.common.api_docs.url')}
+        target="_blank"
+        rel="noreferrer"
+        onClick={() => DeveloperAnalytics.clicked('api_docs', { elementType: 'link' })}
+      >
         <EBookIcon size={12} />
         {tK('developer.common.docs.link')}
         <span className="sr-only">
@@ -4046,6 +4217,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         href={vK('developer.common.library_export.url')}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => DeveloperAnalytics.clicked('download_library', { elementType: 'link' })}
       >
         <EDownloadIcon size={12} />
         {tK('developer.common.download_library.link')}
@@ -4070,13 +4242,19 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   const linkLive = eLinkLive(state.confirmationSentAt);
   /* Every visit opens on the welcome screen, its steps including "Confirm your email". "Get started" goes to step 1,
      or straight to "Check your email" while a link sent earlier is still live. */
+  /* The step on screen, for step_started: set with each screen below. Dialogs and the "Creating your key" loader
+     aren't steps and leave it null. */
+  let stepName = null;
   if ((!developerOn || !state.profile) && !started) {
+    stepName = 'welcome';
     body = (
       <EEntry
         withConfirm={needConfirm}
         confirmDone={!needConfirm && confirmStep}
         share={E_SHARE_LINK}
         onStart={() => {
+          DeveloperAnalytics.clicked('get_started');
+          DeveloperAnalytics.stepCompleted('submitted');
           setStarted(true);
           eScrollTop();
         }}
@@ -4087,9 +4265,15 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
        number gives way to an inbox screen; resend is a quiet link with a short cooldown. */
     /* The server allows one email a minute. If a link went out moments ago (another tab, or a
        return visit), it refuses; that link is still good, so show "Check your email" anyway. */
-    const sendLink = () =>
-      run(sendConfirmation(), { quiet: true }).then(
+    const onCheckEmail = linkLive || (state.confirmationSentAt && sentThisVisit);
+    const sendLink = () => {
+      /* From "Confirm your email" the send moves the user on to "Check your email"; from there it's a resend. */
+      const sendDone = onCheckEmail ? (data) => data : advance();
+      return run(track(sendConfirmation(), onCheckEmail ? 'confirmation_resent' : 'confirmation_sent'), {
+        quiet: true,
+      }).then(
         () => {
+          sendDone();
           setSendError('');
           setSentThisVisit(true);
           setSent(!!state.confirmationSentAt);
@@ -4100,6 +4284,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
           /* The one-a-minute limit while a link is out: that link still works. Anything else (such as
          the five-a-day limit) is said right here, under the button. */
           if (state.confirmationSentAt && !/today/.test(err.message || '')) {
+            sendDone();
             setSendError('');
             setSentThisVisit(true);
             setResendWait(60);
@@ -4108,6 +4293,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
           }
         }
       );
+    };
     const sendErrorLine = sendError ? (
       <p className="devE-hint devE-hintCenter devE-errorText" role="alert">
         {sendError}
@@ -4117,7 +4303,11 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       <p className="devE-hint devE-hintCenter">
         {sK('developer.confirm_email.change_address.note', {
           change_it_account_link: (
-            <a className="devE-inlineLink" href="/settings/account#username-change">
+            <a
+              className="devE-inlineLink"
+              href="/settings/account#username-change"
+              onClick={() => DeveloperAnalytics.clicked('change_email', { elementType: 'link' })}
+            >
               {vK('developer.confirm_email.change_address.change_it_account_link')}
             </a>
           ),
@@ -4148,11 +4338,11 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       <button
         type="button"
         className="devE-ghostBtn"
-        onClick={() => {
+        onClick={back(() => {
           setStarted(false);
           setCancelled(true);
           eScrollTop();
-        }}
+        })}
       >
         <EArrowLeftIcon />
         {tK('developer.common.back_to_settings.button')}
@@ -4168,8 +4358,9 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         {tK('developer.common.send_confirmation.button')}
       </button>
     );
-    if (linkLive || (state.confirmationSentAt && sentThisVisit)) {
+    if (onCheckEmail) {
       /* While a link is live, Get started lands here; there's no way back from it until the link is confirmed or expires. */
+      stepName = 'confirm_email_sent';
       body = (
         <EStep
           icon={<EMailIcon size={24} />}
@@ -4201,6 +4392,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         </EStep>
       );
     } else {
+      stepName = 'confirm_email';
       body = (
         <EStep
           dots={{ at: 0, of: dotsOf, labels: stepLabels }}
@@ -4221,95 +4413,127 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     }
   } else if (!developerOn || !state.profile) {
     /* Cancel before any profile exists goes back to the welcome screen; nothing is saved. */
+    stepName = 'about_you';
+    const profileSaved = (profile) =>
+      run(track(saveProfile(profile), 'profile_saved', { itemType: 'profile' }), { quiet: true });
     body = (
       <EWelcome
         dots={dots(0)}
-        onCancel={() => {
+        onCancel={cancel(() => {
           setStarted(false);
           setCancelled(true);
           eScrollTop();
+        })}
+        onSave={(profile) => {
+          const done = advance();
+          return (developerOn ? Promise.resolve() : run(track(enableDeveloper(), 'developer_enabled'), { quiet: true }))
+            .then(() => profileSaved(profile))
+            .then(done)
+            .then(() => setView({ screen: 'setupProject', inSetup: true, withConfirm: confirmStep }));
         }}
-        onSave={(profile) =>
-          (developerOn ? Promise.resolve() : run(enableDeveloper(), { quiet: true }))
-            .then(() => run(saveProfile(profile), { quiet: true }))
-            .then(() => setView({ screen: 'setupProject', inSetup: true, withConfirm: confirmStep }))
-        }
       />
     );
   } else if (view && view.screen === 'profile') {
+    stepName = 'edit_profile';
     body = (
       <EWelcome
         edit
         initial={state.profile}
-        onCancel={() => home()}
-        onSave={(profile) => run(saveProfile(profile), { quiet: true }).then(() => home())}
+        onCancel={cancel(() => home())}
+        onSave={(profile) =>
+          run(track(saveProfile(profile), 'profile_saved', { itemType: 'profile' }), { quiet: true })
+            .then(advance())
+            .then(() => home())
+        }
       />
     );
   } else if (view && view.screen === 'setupProfile') {
+    stepName = 'about_you';
     body = (
       <EWelcome
         dots={dots(0)}
         initial={state.profile}
         onSave={(profile) =>
-          run(saveProfile(profile), { quiet: true }).then(() =>
-            setView(
-              view.projectId
-                ? /* the project and key already exist: go forward to editing them, never to creating another */
-                  {
-                    screen: 'setupProjectEdit',
-                    projectId: view.projectId,
-                    inSetup: true,
-                    withConfirm: view.withConfirm,
-                  }
-                : { screen: 'setupProject', inSetup: true, withConfirm: view.withConfirm }
+          run(track(saveProfile(profile), 'profile_saved', { itemType: 'profile' }), { quiet: true })
+            .then(advance())
+            .then(() =>
+              setView(
+                view.projectId
+                  ? /* the project and key already exist: go forward to editing them, never to creating another */
+                    {
+                      screen: 'setupProjectEdit',
+                      projectId: view.projectId,
+                      inSetup: true,
+                      withConfirm: view.withConfirm,
+                    }
+                  : { screen: 'setupProject', inSetup: true, withConfirm: view.withConfirm }
+              )
             )
-          )
         }
       />
     );
   } else if (view && view.screen === 'setupProjectEdit' && projectById(view.projectId)) {
     const project = projectById(view.projectId);
-    const back = () =>
+    const toProfile = () =>
       setView({ screen: 'setupProfile', projectId: project.id, inSetup: true, withConfirm: view.withConfirm });
     /* Back from the key step: the project exists, so this step edits it instead of creating another. */
+    stepName = 'project';
     body = (
       <EEditProject
         project={project}
         dots={dots(1)}
         inSetup
-        onBack={back}
+        onBack={back(toProfile)}
         backLabel={tK('developer.common.back.button')}
         onSave={(fields) =>
-          run(updateProject(project.id, fields), { quiet: true }).then(() =>
-            setView({
-              screen: E_SHARE_LINK ? 'share' : 'setupKey',
-              projectId: project.id,
-              fromLink: E_SHARE_LINK,
-              inSetup: true,
-              withConfirm: view.withConfirm,
-            })
+          run(
+            track(updateProject(project.id, fields), 'project_updated', {
+              itemType: 'project',
+              itemId: project.id,
+            }),
+            {
+              quiet: true,
+            }
           )
+            .then(advance())
+            .then(() =>
+              setView({
+                screen: E_SHARE_LINK ? 'share' : 'setupKey',
+                projectId: project.id,
+                fromLink: E_SHARE_LINK,
+                inSetup: true,
+                withConfirm: view.withConfirm,
+              })
+            )
         }
       />
     );
   } else if (view && view.screen === 'setupProject') {
+    stepName = 'project';
     body = (
       <ESetupProject
         dots={dots(1)}
         backLabel={tK('developer.common.back.button')}
-        onBack={() => setView({ screen: 'setupProfile', inSetup: true, withConfirm: view.withConfirm })}
-        onSkip={() =>
+        onBack={back(() => setView({ screen: 'setupProfile', inSetup: true, withConfirm: view.withConfirm }))}
+        onSkip={skip(() =>
           E_SHARE_LINK
             ? open({ screen: 'share', fromLink: true })
             : /* No message: the home's empty state already asks for a first project (Penina, 2026-11-12). */
               home()
-        }
+        )}
         onCreate={(projectBody) =>
-          run(createProject(projectBody), { quiet: true })
+          run(
+            track(createProject(projectBody), 'project_created', {
+              itemType: 'project',
+              itemId: (d) => d.projectId,
+            }),
+            { quiet: true }
+          )
             .then((data) => {
               setFreshProjectId(data.projectId);
               return data;
             })
+            .then(advance())
             .then((data) =>
               setView(
                 E_SHARE_LINK
@@ -4329,6 +4553,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     );
   } else if (view && view.screen === 'setupKey' && projectById(view.projectId)) {
     const project = projectById(view.projectId);
+    stepName = 'create_key';
     body = (
       <ESetupKey
         dots={dots(2)}
@@ -4336,10 +4561,10 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         failure={view.keyFailure}
         initialLabel={view.keyLabel}
         backLabel={tK('developer.common.back.button')}
-        onBack={() =>
+        onBack={back(() =>
           setView({ screen: 'setupProjectEdit', projectId: project.id, inSetup: true, withConfirm: view.withConfirm })
-        }
-        onSkip={() => (E_SHARE_LINK ? open({ screen: 'share', projectId: project.id, fromLink: true }) : home())}
+        )}
+        onSkip={skip(() => (E_SHARE_LINK ? open({ screen: 'share', projectId: project.id, fromLink: true }) : home()))}
         onCreate={(label, opts) =>
           createWithKey(
             null,
@@ -4355,42 +4580,51 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   } else if ((view && view.screen === 'firstkey') || (view && view.screen === 'newproj')) {
     /* A new project from the table: the same two steps as setup (project, then a key that can be skipped),
        without step numbers. */
-    const leave = () => home();
+    stepName = 'new_project';
     body = (
       <ESetupProject
         title={tK('developer.home.new_project.button')}
-        onBack={leave}
-        onSkip={leave}
+        onBack={back(() => home())}
+        onSkip={cancel(() => home())}
         skipLabel={tK('developer.common.cancel.button')}
         onCreate={(projectBody) =>
-          run(createProject(projectBody), { quiet: true })
+          run(
+            track(createProject(projectBody), 'project_created', {
+              itemType: 'project',
+              itemId: (d) => d.projectId,
+            }),
+            { quiet: true }
+          )
             .then((data) => {
               setFreshProjectId(data.projectId);
               return data;
             })
+            .then(advance())
             .then((data) => setView({ screen: 'projectKey', projectId: data.projectId }))
         }
       />
     );
   } else if (view && view.screen === 'projectKey' && projectById(view.projectId)) {
     const project = projectById(view.projectId);
+    stepName = 'new_key';
     body = (
       <ESetupKey
         project={project}
         failure={view.keyFailure}
         initialLabel={view.keyLabel}
-        onBack={() => home()}
-        onSkip={() => home()}
+        onBack={back(() => home())}
+        onSkip={skip(() => home())}
         onCreate={(label, opts) => createWithKey(null, label, false, project.id, opts)}
       />
     );
   } else if (view && view.screen === 'newkey' && projectById(view.projectId)) {
+    stepName = 'new_key';
     body = (
       <ENewKey
         project={projectById(view.projectId)}
         failure={view.keyFailure}
         initialLabel={view.keyLabel}
-        onBack={() => home()}
+        onBack={back(() => home())}
         onCreate={(label, opts) => createWithKey(null, label, false, view.projectId, opts)}
       />
     );
@@ -4398,6 +4632,17 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     body = <EWaiting dots={view.inSetup ? dots(2) : null} />;
   } else if (view && view.screen === 'share' && (projectById(view.projectId) || view.fromLink)) {
     const project = projectById(view.projectId) || null;
+    stepName = 'publish_form';
+    const leaveShare =
+      view.inSetup && project
+        ? () =>
+            setView({
+              screen: 'setupProjectEdit',
+              projectId: project.id,
+              inSetup: true,
+              withConfirm: view.withConfirm,
+            })
+        : () => home();
     body = (
       <EShareProject
         key="share"
@@ -4407,45 +4652,73 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         onPickProject={(id) => setView({ screen: 'share', projectId: id, fromLink: true })}
         profile={state.profile}
         dots={view.inSetup ? dots(2) : null}
-        onBack={
-          view.inSetup && project
-            ? () =>
-                setView({
-                  screen: 'setupProjectEdit',
-                  projectId: project.id,
-                  inSetup: true,
-                  withConfirm: view.withConfirm,
-                })
-            : () => home()
-        }
-        onSubmit={(profile, fields, isNew) =>
-          run(saveProfile(profile), { quiet: true })
+        onBack={back(leaveShare)}
+        onCancel={cancel(leaveShare)}
+        /* One action per server call: a project new to this form is created and submitted in the same call, so it
+           reports project_submitted, like an existing one. */
+        onSubmit={(profile, fields, isNew) => {
+          const done = advance();
+          return run(track(saveProfile(profile), 'profile_saved', { itemType: 'profile' }), { quiet: true })
             .then(() =>
               isNew
-                ? run(createProject(fields), { quiet: true }).then((data) => {
+                ? run(
+                    track(createProject(fields), 'project_submitted', {
+                      itemType: 'project',
+                      itemId: (d) => d.projectId,
+                    }),
+                    { quiet: true }
+                  ).then((data) => {
                     setFreshProjectId(data.projectId);
                     return data.projectId;
                   })
-                : run(updateProject(project.id, fields), { quiet: true }).then(() => project.id)
+                : run(
+                    track(updateProject(project.id, fields), 'project_submitted', {
+                      itemType: 'project',
+                      itemId: project.id,
+                    }),
+                    { quiet: true }
+                  ).then(() => project.id)
             )
-            .then((id) => setView({ screen: 'submitted', projectId: id }))
-        }
+            .then(done)
+            .then((id) => {
+              setView({ screen: 'submitted', projectId: id });
+            });
+        }}
       />
     );
   } else if (view && view.screen === 'submitted' && projectById(view.projectId)) {
+    stepName = 'publish_submitted';
     body = <ESubmitted project={projectById(view.projectId)} onDone={() => home()} />;
   } else if (view && view.screen === 'editproj' && projectById(view.projectId)) {
     const project = projectById(view.projectId);
+    stepName = 'edit_project';
     body = (
       <EEditProject
         project={project}
-        onBack={() => home()}
+        onBack={back(() => home())}
         focusField={view.focus}
-        onSave={(fields) => run(updateProject(project.id, fields), { quiet: true }).then(() => home())}
-        onDelete={() => run(deleteProject(project.id), { quiet: true }).then(() => home())}
+        onSave={(fields) =>
+          run(
+            track(updateProject(project.id, fields), 'project_updated', {
+              itemType: 'project',
+              itemId: project.id,
+            }),
+            {
+              quiet: true,
+            }
+          )
+            .then(advance())
+            .then(() => home())
+        }
+        onDelete={() =>
+          run(track(deleteProject(project.id), 'project_deleted', { itemType: 'project', itemId: project.id }), {
+            quiet: true,
+          }).then(() => home())
+        }
       />
     );
   } else {
+    stepName = 'developer_home';
     body = (
       <EHome
         state={state}
@@ -4460,6 +4733,25 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       />
     );
   }
+
+  /* step_started: once per step shown, again when the user comes back to it from another step, and again for the
+     step on screen when a new flow starts. A screen that isn't a step (the key loader) leaves the last step standing,
+     so a failed key returning to its form doesn't count as a new visit to it.
+     Sent a tick after the screen renders, and only if it's still the screen then: between a save's answer and the
+     next step opening, the page renders the home for one frame (the new state arrives before the new view), and
+     that frame isn't a visit to the home. */
+  const stepSent = useRef({ flowId: null, step: null });
+  useEffect(() => {
+    const last = stepSent.current;
+    if (!flowId || !stepName || (last.flowId === flowId && last.step === stepName)) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      stepSent.current = { flowId, step: stepName };
+      DeveloperAnalytics.stepStarted(stepName);
+    }, 0);
+    return () => clearTimeout(timer);
+  });
 
   const showResources = developerOn && state.profile && !view;
   return (
@@ -5119,6 +5411,27 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, chatb
     latestSettings.developer = hasDeveloper ? developerState : null;
   }, [developerState]);
 
+  /* Analytics: one flow per visit to the Developer tab (developerSettingsAnalytics.js). The tab's content stays
+     mounted, hidden, while another tab shows, so the flow follows the tab rather than DeveloperE's mount. A click on
+     the tab (even while on it, which goes back to the home) starts a new flow; so does the page coming back from
+     the back/forward cache. Each flow ends with flow_ended: 'account_tab' for the Account tab, 'developer_tab' for a
+     fresh start from the Developer tab, 'navigated' for leaving the settings page in the app, 'page_closed' (flowAnalytics.js) for the page going. */
+  const [flowId, setFlowId] = useState(null);
+  const liveTab = useRef(tab);
+  liveTab.current = tab;
+  const developerShown = tab === 'developer' && hasDeveloper && verified;
+  useEffect(() => {
+    // Hidden (the Account tab) or started over (the Developer tab); a no-op when the page closing already ended it.
+    DeveloperAnalytics.endFlow(developerShown ? 'developer_tab' : 'account_tab');
+    if (!developerShown) {
+      setFlowId(null);
+      return;
+    }
+    DeveloperAnalytics.setSignInMethod(signInMethod(socialProviders));
+    setFlowId(DeveloperAnalytics.startFlow(undefined, { setup_status: setupStatus(developerState) }));
+  }, [developerShown, developerHome]);
+  useEffect(() => () => DeveloperAnalytics.endFlow('navigated'), []);
+
   /* The back/forward cache keeps the page as it was, keys and all, however long ago and whoever
      is logged in by then. Leaving clears the account and developer content from the snapshot, and a page
      brought back from the cache asks the server again before showing it: the developer state endpoint where
@@ -5137,6 +5450,9 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, chatb
     const show = (e) => {
       if (!e.persisted) {
         return;
+      }
+      if (liveTab.current === 'developer') {
+        DeveloperAnalytics.setNextSource('back_click');
       }
       hide();
       if (hasDeveloper) {
@@ -5363,6 +5679,7 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, chatb
         setNotice={setNotice}
         connectedMessage={connectedMessage}
         homeSignal={developerHome}
+        flowId={flowId}
       />
     ),
   };
@@ -5385,6 +5702,7 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, chatb
               tab={tab}
               onSelect={(t) => {
                 if (t === 'developer') {
+                  DeveloperAnalytics.setNextSource('developer_tab');
                   setDeveloperHome((n) => n + 1);
                 }
                 setTab(t);
@@ -5407,13 +5725,21 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, chatb
 
 /* Where the emailed confirmation link lands. It needs no login: confirming is a fact about
    the account, and the settings page carries on by itself wherever it is open. */
-export const EmailConfirmedPage = () => {
+export const EmailConfirmedPage = ({ link }) => {
   useEffect(() => {
     try {
       window.localStorage.setItem(CONFIRMATION_SIGNAL_KEY, String(Date.now()));
     } catch (e) {
       /* ignore */
     }
+  }, []);
+  /* Analytics: opened from the email, often in a new tab or on another device, so it's a flow of its own. It needs
+     no login, so the server names the link's account (attributes.account_id), which joins it to the user in BigQuery
+     even when nobody is signed in. Its Continue button opens /settings/developer?continue, a new flow again. */
+  useEffect(() => {
+    DeveloperAnalytics.startFlow('confirm_email_link', { account_id: link && link.account });
+    DeveloperAnalytics.stepStarted('link_confirmed');
+    return () => DeveloperAnalytics.endFlow('navigated');
   }, []);
   return (
     <div className="readerNavMenu settingsPage" key="emailConfirmed">
@@ -5449,14 +5775,30 @@ export const EmailConfirmedPage = () => {
   );
 };
 
+/* The step each link page reports. */
+const E_LINK_STEPS = {
+  'already-confirmed': 'link_already_used',
+  expired: 'link_expired',
+  'not-account-email': 'link_wrong_address',
+  'address-in-use': 'link_address_in_use',
+};
 /* Where an emailed confirmation link lands when it can't confirm: it expired, was already
    used, or was sent to an address that is no longer the account email. Needs no login. */
 export const EmailLinkPage = ({ link }) => {
-  const { status, key } = link || {};
+  const { status, key, account } = link || {};
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [wait, setWait] = useState(0);
   const [announcer, announce] = useAnnounce();
+  /* Analytics: a link that didn't confirm, as a step of its own (E_LINK_STEPS), in a flow tied to the link's account
+     like the confirmed page's. Sending a new link is confirmation_resent, after which the page is Check your email (new_link_sent). */
+  useEffect(() => {
+    DeveloperAnalytics.startFlow('confirm_email_link', { account_id: account });
+    return () => DeveloperAnalytics.endFlow('navigated');
+  }, []);
+  useEffect(() => {
+    DeveloperAnalytics.stepStarted(sent ? 'new_link_sent' : E_LINK_STEPS[status]);
+  }, [sent]);
   useEffect(() => {
     if (!wait) {
       return;
@@ -5465,7 +5807,7 @@ export const EmailLinkPage = ({ link }) => {
     return () => clearTimeout(t);
   }, [wait]);
   const sendNewLink = () =>
-    requestNewLink(key).then(
+    DeveloperAnalytics.track(requestNewLink(key), 'confirmation_resent', { attributes: { account_id: account } }).then(
       () => {
         setSent(true);
         setError('');
