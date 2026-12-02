@@ -34,6 +34,7 @@ import Select from './common/Select.jsx';
 import { DropdownMenu, DropdownMenuItemWithCallback } from './common/DropdownMenu.jsx';
 import ErrorBanner from './auth/ErrorBanner.jsx';
 import { requiredFieldValidate } from './auth/utils';
+import { NUSACH_KEYS, isSiddurPersonalizationOn } from './sefaria/siddur';
 
 /* Interface strings by Weblate key (static/js/sefaria/i18n/interface/*.json, "developer." keys). tK renders both
    languages (like InterfaceText's text prop); vK returns the current language's string. `params` fills {name} placeholders with plain values. */
@@ -4631,6 +4632,9 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
   const [readingHistory, setReadingHistory] = useState(settings.readingHistory === false ? 'false' : 'true');
   const [textualCustom, setTextualCustom] = useState(settings.textualCustom);
   const [libraryAssistant, setLibraryAssistant] = useState(settings.libraryAssistantEnabled ? 'true' : 'false');
+  /* Siddur personalization: the reader's nusach, '' when not set. Shown only behind its flag. */
+  const showSiddurNusach = torahSpecific && isSiddurPersonalizationOn();
+  const [siddurNusach, setSiddurNusach] = useState(settings.siddurNusach || '');
   /* The warning belongs to the moment the visitor picks Off, not to a setting that was already Off on load. */
   const [warnReadingHistory, setWarnReadingHistory] = useState(false);
 
@@ -4641,6 +4645,7 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
     libraryAssistant: settings.libraryAssistantEnabled ? 'true' : 'false',
     translationLanguage: settings.translationLanguagePreference,
     textualCustom: settings.textualCustom,
+    siddurNusach: settings.siddurNusach || '',
   });
 
   const [email, setEmail] = useState(settings.email);
@@ -4675,6 +4680,10 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
     if (libraryAssistant !== saved.current.libraryAssistant) {
       profile.settings.library_assistant = libraryAssistant === 'true';
     }
+    if (showSiddurNusach) {
+      // "Not set" is sent as an empty value, which the server treats as removing the saved nusach.
+      profile.settings.siddur = { nusach: siddurNusach };
+    }
     // see trans pref in cookie in case user is logged out
     if (profile.settings.translation_language_preference) {
       $.cookie('translation_language_preference', profile.settings.translation_language_preference, { path: '/' });
@@ -4701,7 +4710,12 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
                 transPref === undefined ? settings.translationLanguagePreference : transPref,
             }
           : {}),
+        ...(showSiddurNusach ? { siddurNusach } : {}),
       });
+      if (showSiddurNusach) {
+        saved.current.siddurNusach = siddurNusach;
+        Sefaria.siddurNusach = siddurNusach || null;
+      }
       alert(Sefaria._('Settings Saved'));
       Sefaria.track.event('Settings', 'Settings Save', emailNotifications);
       const languageChanged = interfaceLanguage !== saved.current.interfaceLanguage;
@@ -4898,6 +4912,24 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
                 ]}
               />
             </SettingSection>
+
+            {showSiddurNusach ? (
+              <div id="siddurNusachSetting" className="section">
+                <Select
+                  id="siddurNusach"
+                  label="siddur.settings_label"
+                  value={siddurNusach}
+                  onChange={setSiddurNusach}
+                  options={[
+                    { value: '', label: <InterfaceText>siddur.not_set</InterfaceText> },
+                    ...NUSACH_KEYS.map((key) => ({
+                      value: key,
+                      label: <InterfaceText>{`siddur.nusach.${key}`}</InterfaceText>,
+                    })),
+                  ]}
+                />
+              </div>
+            ) : null}
           </React.Fragment>
         ) : null}
 

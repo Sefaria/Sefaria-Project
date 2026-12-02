@@ -72,6 +72,7 @@ from sefaria.constants.model import (
 from sefaria.donors.types import DonorStatus
 from sefaria.google_storage_manager import GoogleStorageManager
 from sefaria.helper import library_assistant
+from sefaria.helper import siddur as siddur_helper
 from sefaria.helper.category import update_order_of_category_children
 from sefaria.helper.crm.crm_mediator import CrmMediator
 from sefaria.helper.file import get_resized_file
@@ -464,6 +465,8 @@ def base_props(request):
             "initialPath": request.get_full_path(),
             "interfaceLang": request.interfaceLang,
             "countryCode": request.country_code,
+            # Sent whether or not siddur_personalization is on: the flag gates what is shown.
+            "siddurNusach": siddur_helper.request_nusach(request, profile if request.user.is_authenticated else None),
             "domainModules": settings.DOMAIN_MODULES,
             "translation_language_preference_suggestion": request.translation_language_preference_suggestion,
             "initialSettings": {
@@ -1137,6 +1140,10 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
             except (IndexError, KeyError):
                 desc = _("Explore 3,000 years of Jewish texts in Hebrew and English translation.")
 
+        if siddur_helper.is_enabled() and siddur_helper.is_siddur_index(primary_ref.index):
+            # One description for every siddur page, book or passage, replacing all three above.
+            desc = siddur_helper.siddur_description()
+
     else:
         sheet = panels[0].get("sheet", {})
         sheet["title"] = unescape(sheet["title"])
@@ -1182,6 +1189,11 @@ def texts_category_list(request, cats=None):
     if "Tanach" in cats:
         cats = cats.replace("Tanach", "Tanakh")
         return redirect("/texts/%s" % cats)
+
+    if cats.strip("/") == "Liturgy/Siddur" and siddur_helper.is_enabled():
+        # The siddur page replaces this category page. Permanent: browsers and search engines
+        # cache it, so the flag must be on for everyone before relying on it.
+        return redirect("/siddur", permanent=True)
 
     if cats == "recent":
         title = get_page_title("Recently Viewed", module=request.active_module)
@@ -1677,6 +1689,22 @@ def texts_list(request):
     )
     props = get_user_history_props(request)
     return menu_page(request, page="navigation", title=title, desc=desc, props=props)
+
+
+def siddur_home(request):
+    """
+    The siddur home page (siddur personalization): the nusach choice, five starter links and
+    every siddur in the library. Takes no props: the nusach arrives in base props
+    (siddurNusach) and the links come from static/js/sefaria/siddur.js.
+    With siddur_personalization off the URL behaves as it did before the page existed.
+    """
+    if not siddur_helper.is_enabled():
+        return catchall(request, "siddur")
+    title = get_page_title(_("Siddur"), module=request.active_module)
+    desc = _(
+        "Pray with the siddur of your tradition on Sefaria: Ashkenaz, Sefard, Edot HaMizrach or Chabad (Nusach Ari), in Hebrew and English."
+    )
+    return menu_page(request, page="siddur", title=title, desc=desc)
 
 
 def calendars(request):
@@ -4831,10 +4859,14 @@ def profile_api(request, slug=None):
             if la_key in profileUpdate.get("settings", {}):
                 # Public endpoint — coerce so a posted "false" can't read as truthy.
                 profileUpdate["settings"][la_key] = library_assistant.normalize(profileUpdate["settings"][la_key])
+        # Keep only a valid nusach; an explicit empty one removes the saved value.
+        clear_siddur_nusach = siddur_helper.clean_settings_update(profileUpdate.get("settings")) is siddur_helper.CLEAR
 
         profile = UserProfile(id=request.user.id)
         la_was_enabled = library_assistant.is_enabled(profile)
         profile.update(profileUpdate)
+        if clear_siddur_nusach:
+            siddur_helper.clear_nusach(profile)
         library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
 
         error = profile.errors()
@@ -4890,6 +4922,42 @@ def enable_library_assistant(request):
     # Prevent a cross-site request from turning the setting on via GET.
     if request.headers.get("Sec-Fetch-Site") != "cross-site":
         library_assistant.set_enabled(request.user, True)
+
+    # The register flow appends ?welcome=to-sefaria to its redirect target; forward
+    # it onto the final destination so the new-user welcome still shows after the hop.
+    welcome = request.GET.get("welcome")
+    if welcome:
+        parsed = urllib.parse.urlparse(next_url)
+        next_url = urllib.parse.urlunparse(
+            parsed._replace(query=urllib.parse.urlencode(urllib.parse.parse_qsl(parsed.query) + [("welcome", welcome)]))
+        )
+
+    return redirect(next_url)
+
+
+def save_siddur_nusach(request):
+    """
+    Saves the nusach a reader chose before logging in, then returns them to where they were.
+    Modelled on enable_library_assistant: the nusach picker sends an anonymous reader to
+    login/register with `next` pointing here, so once authentication completes we write
+    settings.siddur.nusach and redirect to the page they were reading. Under /api/ because
+    Reader Next always passes /api/ to Django.
+    """
+    next_url = request.GET.get("next") or "/"
+    if not url_has_allowed_host_and_scheme(
+        url=next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = "/"
+
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+
+    # A GET that writes: never let a cross-site request change the setting.
+    nusach = siddur_helper.valid_nusach(request.GET.get("nusach"))
+    if nusach and request.headers.get("Sec-Fetch-Site") != "cross-site":
+        siddur_helper.set_nusach(UserProfile(user_obj=request.user), nusach)
 
     # The register flow appends ?welcome=to-sefaria to its redirect target; forward
     # it onto the final destination so the new-user welcome still shows after the hop.
@@ -5069,12 +5137,16 @@ def profile_sync_api(request):
                     field_data[library_assistant.SETTING_KEY] = library_assistant.normalize(
                         field_data[library_assistant.SETTING_KEY]
                     )
+                # Same nusach validation as /api/profile. A client that never sends `siddur` leaves it alone.
+                clear_siddur_nusach = siddur_helper.clean_settings_update(field_data) is siddur_helper.CLEAR
                 if settings_time_stamp > profile.attr_time_stamps[field]:
                     # this change happened after other changes in the db
                     profile.attr_time_stamps.update({field: settings_time_stamp})
                     la_was_enabled = library_assistant.is_enabled(profile)
                     settingsInDB = profile.settings
                     settingsInDB.update(field_data)
+                    if clear_siddur_nusach:
+                        siddur_helper.clear_nusach(profile)
                     profile.update({field: settingsInDB, "attr_time_stamps": profile.attr_time_stamps})
                     library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
                     profile_updated = True
@@ -5287,6 +5359,7 @@ def _account_settings_props(request, profile):
         "translationLanguages": translation_languages,
         "readingHistory": profile.settings.get("reading_history", True),
         "textualCustom": profile.settings.get("textual_custom"),
+        "siddurNusach": siddur_helper.profile_nusach(profile),
         # The toggle must render the *effective* value: a user who is on through the
         # legacy rule has no setting key yet, and must still see "On".
         "libraryAssistantEnabled": library_assistant.is_enabled(profile),

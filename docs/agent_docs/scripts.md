@@ -65,6 +65,7 @@ The ~238 files at the root of `scripts/` are largely ad-hoc, one-off utilities. 
 - **`export_*`** — data exports (`export_all.py`, `export_jps.py`, `export_users_not_in_salesforce.py`)
 - **`convert_*` / `change_*`** — structural transformations (`convert_to_complex_text.py`, `change_address_types.py`)
 - **`count_*` / `*_stats.py`** — reporting (`bavli_word_count.py`, `daf-yomi-stats.py`, `contributor_stats.py`)
+- **`set_siddur_nusach.py`** — tags siddur Index records with `nusach` through `Index.save()`; dry run unless `--save`. Its book list is the dict at the top.
 - **Book-specific importers** — e.g. `arukh_hashulchan.py`, `bootstrap_topics.py`, `ImportAshlagTopics.py`, `catch_refs_yerushalmi_translation.py`
 
 ## Common Patterns

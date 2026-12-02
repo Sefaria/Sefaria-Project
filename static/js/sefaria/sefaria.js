@@ -4474,6 +4474,7 @@ Sefaria.unpackBaseProps = function (props) {
     'userHistory',
     'interfaceLang',
     'countryCode',
+    'siddurNusach',
     'multiPanel',
     'community',
     'followRecommendations',

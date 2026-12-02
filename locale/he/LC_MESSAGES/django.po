@@ -1688,3 +1688,21 @@ msgstr "אם לא ביקשת את הקישור הזה, אפשר להתעלם מ�
 #: templates/developer/email_confirmation_message.html
 msgid "If the button doesn't work, copy this link into your browser:"
 msgstr "אם הכפתור לא עובד, אפשר להעתיק את הקישור הזה לדפדפן:"
+
+#: sefaria/helper/siddur.py
+msgid ""
+"Explore Jewish prayer on Sefaria in the siddur of your tradition: Ashkenaz, "
+"Sefard, Edot HaMizrach, Chabad and more, in Hebrew and English."
+msgstr ""
+
+#: reader/views.py
+msgid "Siddur"
+msgstr "סידור"
+
+#: reader/views.py
+msgid ""
+"Pray with the siddur of your tradition on Sefaria: Ashkenaz, Sefard, Edot "
+"HaMizrach or Chabad (Nusach Ari), in Hebrew and English."
+msgstr ""
+"התפללו בסידור של המסורת שלכם בספריא: אשכנז, ספרד, עדות המזרח או חב\"ד (נוסח "
+"האר\"י), בעברית ובאנגלית."

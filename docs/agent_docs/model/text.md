@@ -23,6 +23,7 @@ The gravitational center of the Sefaria model layer. Defines how texts are struc
   - `base_text_titles` -- list of titles this text depends on (FK to other Index titles).
   - `collective_title` -- groups related indices (e.g. "Rashi"), must match a Term.
   - `corpora` -- list of corpus identifiers; first element is the primary corpus.
+  - `nusach` -- optional, siddurim only: the liturgical rite, one of `NUSACH_KEYS` in `sefaria/constants/model.py` (`ashkenaz`, `sefard`, `edot`, `chabad`). `_validate()` rejects any other value. `toc_contents()` copies it into the TOC entry, and it is on `TocTextIndex.optional_param_keys` (`sefaria/model/category.py`), so the client reads it as `Sefaria.index(title).nusach`. Set by `scripts/set_siddur_nusach.py` through `Index.save()`. Drives siddur personalization (`static/js/sefaria/siddur.js`).
 - **Key methods**:
   - `contents(raw, with_content_counts, ...)` -- When `raw=False` (default), returns an expanded dict via `nodes.as_index_contents()` with legacy fields, metadata, etc. When `raw=True`, returns the bare Mongo document. With `with_content_counts=True`, annotates schema nodes with segment counts from VersionState.
   - `load_from_dict(d)` -- Overridden to handle old-style records without a `schema` key. Builds a JaggedArrayNode on the fly. Also handles `oldTitle` for renaming.

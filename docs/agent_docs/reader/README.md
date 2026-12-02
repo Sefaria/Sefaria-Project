@@ -52,6 +52,7 @@ The central rendering pattern is:
 | `edit_text_info`                 | ~1405 | Text metadata editor                                                                            |
 | `explore`                        | ~4739 | Link explorer visualization                                                                     |
 | `notifications`                  | ~1236 | Notifications page                                                                              |
+| `siddur_home`                    | ~1700 | `/siddur` (siddur personalization): `menu_page` with `menuOpen: "siddur"`; behind its flag      |
 | `sheet_crumbs` / `ld_cat_crumbs` | ~1283 | Structured data (JSON-LD breadcrumbs for SEO)                                                   |
 | `global_activity`                | ~3709 | Recent edit activity                                                                            |
 | `segment_history`                | ~3787 | Edit history for a specific text segment                                                        |
@@ -119,6 +120,8 @@ These functions build the data structures that define what the React reader disp
 | `delete_user_account_api` | ~4139 | Account deletion           |
 | `profile_upload_photo`    | ~4025 | Profile photo upload       |
 
+`save_siddur_nusach` (`/api/siddur/save-nusach?nusach=<key>&next=<path>`) is the `next` target the siddur nusach picker gives login and registration: once the reader is authenticated it saves `settings.siddur.nusach` (valid keys only, not on a cross-site request) and redirects to `next`, sanitized and carrying registration's `welcome`. It mirrors `enable_library_assistant`.
+
 #### Calendar & Liturgical APIs
 
 | Function                | Line  | Purpose                     |
@@ -141,6 +144,8 @@ Many functions handle legacy URL redirects (old sheet URLs, old profile URLs, mo
 
 - `redirect_to_module` (~4862) -- Cross-module redirects between library and voices
 - `catchall` (~412) -- The catch-all that resolves any text ref URL
+- `text_panels` search description: with `siddur_personalization` on, any page whose Index is in Liturgy › Siddur gets the single string `siddur_description()` (`sefaria/helper/siddur.py`) instead of the book description or passage excerpt
+- `texts_category_list` -- `/texts/Tanach/...` to `/texts/Tanakh/...` (302); with `siddur_personalization` on, exactly `/texts/Liturgy/Siddur` to `/siddur` (301). The client does the same for Liturgy › Siddur in `ReaderPanel.setNavigationCategories` and `ReaderApp.showLibrary`
 
 ### models.py
 
@@ -248,6 +253,10 @@ Add it to the `app_props` dict in that page's view function before calling `rend
 ### Managing feature flags
 
 Use `UserExperimentSettings` via Django admin. Bulk-enable via CSV upload. Check with `user_has_experiments(request.user)` or `request.user.experiments` in views.
+
+### The siddur personalization flag
+
+`siddur_personalization` (boolean) inside the client remote-config JSON (`feature.client.remote_config_json`). The server reads it with `sefaria.helper.siddur.is_enabled()` (the `/siddur` route, the `Liturgy/Siddur` forward, the siddur search description); the client with `isSiddurPersonalizationOn()` in `static/js/sefaria/siddur.js`. Absent means off. The cache is per process, so restart the web pods after changing it. Nothing shows for a book until `scripts/set_siddur_nusach.py` has tagged it in that environment.
 
 ### The Library Assistant switch
 
