@@ -251,7 +251,13 @@ def project_api(request, project_id):
     if request.method == "DELETE":
         developer.delete_project(request.user, project_id)
     else:
-        developer.update_project(request.user, project_id, request.json.get("project"))
+        project = request.json.get("project")
+        if isinstance(project, dict) and "poweredBy" in project:
+            # Only the publish form sends poweredBy: submitting to Powered by needs a confirmed email.
+            developer.require_verified_developer(
+                request, "Confirm your email address to submit a project to Powered by."
+            )
+        developer.update_project(request.user, project_id, project)
     return state_response(request)
 
 

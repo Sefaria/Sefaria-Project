@@ -471,6 +471,14 @@ class EmailChangeTest(DeveloperApiTestCase):
         self.assertEqual(self.call("delete", "keys/" + self.key_id)[0], 200)
         self.assertIsNotNone(ApiKey.objects.get(id=self.key_id).revoked_at)
 
+    def test_submitting_an_existing_project_to_powered_by_is_blocked(self):
+        body = {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+        status, response = self.call("post", "projects/" + self.project["id"], body)
+
+        self.assertEqual(status, 403)
+        self.assertIn("Powered by", response["error"])
+        self.assertFalse(ApiProject.objects.get(id=int(self.project["id"])).profile.show_name)
+
     def test_a_link_sent_to_the_old_address_is_not_pending_for_the_new_one(self):
         self.user.email = "tova.old@example.org"
         self.user.save()

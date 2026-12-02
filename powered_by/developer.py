@@ -541,11 +541,14 @@ def require_developer(request):
     return profile
 
 
-def require_verified_developer(request):
-    """Developer settings were set up and the current account email is verified: needed to add projects and keys."""
+def require_verified_developer(request, message="Confirm your email address to create projects and keys."):
+    """
+    Developer settings were set up and the current account email is verified: needed to add projects and keys,
+    and to submit a project to Powered by.
+    """
     profile = require_developer(request)
     if not account_verified(request):
-        raise PermissionError("Confirm your email address to create projects and keys.")
+        raise PermissionError(message)
     return profile
 
 
