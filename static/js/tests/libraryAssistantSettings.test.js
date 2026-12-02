@@ -16,7 +16,14 @@ import LibraryAssistantSettings, {
   shouldMock,
 } from '../LibraryAssistantSettings';
 
-jest.mock('../sefaria/sefaria', () => ({ __esModule: true, default: { interfaceLang: 'english', _: (k) => k } }));
+// Keyed strings resolve from the real English file, as in an English interface.
+jest.mock('../sefaria/sefaria', () => {
+  const en = jest.requireActual('../sefaria/i18n/interface/en.json');
+  return {
+    __esModule: true,
+    default: { interfaceLang: 'english', _: (k) => k, _keyedString: (id) => en[id], _v: (text) => text.en },
+  };
+});
 jest.mock('../Misc', () => ({
   __esModule: true,
   InterfaceText: ({ text, children }) => (text ? text.en : (children ?? null)),
@@ -257,7 +264,8 @@ describe('LibraryAssistantSettings', () => {
   it('counts characters and does not save over 300', async () => {
     await render();
     await type(q('#laInstructionsText'), 'x'.repeat(301));
-    expect(q('#instructions .laCount').textContent).toBe('301 / 300');
+    expect(q('#instructions .laCount [aria-hidden="true"]').textContent).toBe('301 / 300');
+    expect(q('#instructions .laCount .sr-only').textContent).toBe('301 of 300 characters');
     expect(q('#instructions').textContent).toContain('Keep it to 300 characters.');
     await act(async () => Simulate.blur(q('#laInstructionsText')));
     await flush();
@@ -362,6 +370,7 @@ describe('LibraryAssistantSettings', () => {
   });
 
   it('shows the reason when an edit is refused', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
     await render();
     global.fetch.mockImplementation(() =>
       reply({ edit: { status: 'refused', reason: 'That belongs in your instructions.' } })
@@ -388,20 +397,33 @@ describe('LibraryAssistantSettings', () => {
   });
 
   it('locks the edit field while the Profile is off', async () => {
-    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, enabled: false } })));
+    global.fetch.mockImplementation(() =>
+      reply(state({ profile: { ...state().profile, text: '# A\nB', enabled: false } }))
+    );
     await render();
     expect(q('#laEdit').disabled).toBe(true);
     expect(byText('button', 'Update profile').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('shows the 300-character limit on the edit request', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
     await render();
     await type(q('#laEdit'), 'Shorter answers');
-    expect(q('#profile .laCount').textContent).toBe('15 / 300');
+    expect(q('#profile .laCount [aria-hidden="true"]').textContent).toBe('15 / 300');
+    expect(q('#profile .laCount .sr-only').textContent).toBe('15 of 300 characters');
     expect(q('#laEdit').getAttribute('maxlength')).toBe('300');
   });
 
+  it('an empty Profile shows only its empty text: no edit field, last updated or Clear profile', async () => {
+    await render();
+    expect(q('#profile').textContent).toContain('As you use the Library Assistant');
+    expect(q('#laEdit')).toBeNull();
+    expect(q('#profile .laMeta')).toBeNull();
+    expect(q('#profile .laButtonDangerSecondary')).toBeNull();
+  });
+
   it('lets the text direction follow what is typed, for Hebrew', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
     await render();
     expect(q('#laEdit').getAttribute('dir')).toBe('auto');
     expect(q('#laInstructionsText').getAttribute('dir')).toBe('auto');
