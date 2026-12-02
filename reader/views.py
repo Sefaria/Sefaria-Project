@@ -372,6 +372,7 @@ def chatbot_access_props(request, profile):
         if library_assistant.is_enabled(profile):
             props["chatbot_user_token"] = build_chatbot_user_token(request.user.id, CHATBOT_USER_ID_SECRET)
             props["chatbot_enabled"] = True
+            props["chatbot_hide_launcher"] = library_assistant.is_floating_button_hidden(profile)
         # TEMPORARY (goes with the experiments framework): `in_chatbot_experiment`
         # suppresses the "try the Library Assistant" promo banner for users who have
         # already made a choice about the assistant — whether they are using it or
@@ -382,6 +383,14 @@ def chatbot_access_props(request, profile):
         props["chatbot_enabled"] = True
         props["chatbot_anon_free_answers"] = library_assistant.anonymous_free_answers()
     return props
+
+
+def requested_chatbot_version(request):
+    """The chatbot preview build to use, or None. The query param wins over the session, so the
+    first visit with ?chatbot_version= already talks to that build's server (the context processor
+    saves it to the session only while the template renders, after these props are built)."""
+    chatbot_version = request.GET.get("chatbot_version", "").strip() or request.session.get("chatbot_version")
+    return chatbot_version if is_int(chatbot_version) else None
 
 
 def base_props(request):
@@ -479,8 +488,7 @@ def base_props(request):
         }
     )
 
-    chatbot_version = request.session.get("chatbot_version")
-    chatbot_version = chatbot_version if is_int(chatbot_version) else None
+    chatbot_version = requested_chatbot_version(request)
 
     # Chatbot props (passed through base_props for ReaderApp)
     chatbot_data = {
@@ -2393,7 +2401,7 @@ def texts_api(request, tref):
 @csrf_exempt
 def complete_version_api(request):
 
-    def internal_do_post():
+    def internal_do_post(request):
         skip_links = bool(int(request.POST.get("skip_links", 0)))
         count_after = int(request.POST.get("count_after", 0))
         version_change = VersionChange(
@@ -2440,9 +2448,9 @@ def complete_version_api(request):
             return jsonResponse({"error": "Unrecognized API key."})
     else:
         method = None
-        internal_do_post = csrf_protect(internal_do_post())
+        internal_do_post = staff_member_required(csrf_protect(internal_do_post))
 
-    return internal_do_post()
+    return internal_do_post(request)
 
 
 @catch_error_as_json
@@ -4842,16 +4850,18 @@ def profile_api(request, slug=None):
             profileUpdate.pop("experiments", None)
 
         drop_developer_settings(profileUpdate.get("settings"))
-        la_key = library_assistant.SETTING_KEY
-        if la_key in profileUpdate.get("settings", {}):
-            # Public endpoint — coerce so a posted "false" can't read as truthy.
-            profileUpdate["settings"][la_key] = library_assistant.normalize(profileUpdate["settings"][la_key])
+        for la_key in (library_assistant.SETTING_KEY, library_assistant.FLOATING_BUTTON_HIDDEN_KEY):
+            if la_key in profileUpdate.get("settings", {}):
+                # Public endpoint — coerce so a posted "false" can't read as truthy.
+                profileUpdate["settings"][la_key] = library_assistant.normalize(profileUpdate["settings"][la_key])
 
         if "bookshelf" in profileUpdate:
             profileUpdate["bookshelf"] = _clean_bookshelf(profileUpdate["bookshelf"])
 
         profile = UserProfile(id=request.user.id)
+        la_was_enabled = library_assistant.is_enabled(profile)
         profile.update(profileUpdate)
+        library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
 
         error = profile.errors()
         # TODO: should validation not need to be called manually? maybe inside the save
@@ -5088,9 +5098,11 @@ def profile_sync_api(request):
                 if settings_time_stamp > profile.attr_time_stamps[field]:
                     # this change happened after other changes in the db
                     profile.attr_time_stamps.update({field: settings_time_stamp})
+                    la_was_enabled = library_assistant.is_enabled(profile)
                     settingsInDB = profile.settings
                     settingsInDB.update(field_data)
                     profile.update({field: settingsInDB, "attr_time_stamps": profile.attr_time_stamps})
+                    library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
                     profile_updated = True
             elif field == "user_history":
                 if len(field_data) > MAX_LEN_USER_HISTORY:
@@ -5099,7 +5111,7 @@ def profile_sync_api(request):
                             "error": f"Length of user history sync too large. Maximum supported is {MAX_LEN_USER_HISTORY}."
                         }
                     )
-                # loop thru `field_data` reversed to apply `last_place` to the last item read in each book
+                # oldest first (clients send newest first), so each book's newest item becomes its UserLastPlace
                 for hist in reversed(field_data):
                     if "ref" not in hist:
                         logger.warning(f"Ref not in hist. History item: {hist}. User ID: {request.user.id}")
@@ -5122,7 +5134,7 @@ def profile_sync_api(request):
             else:
                 last_sync = json.loads(post.get("last_sync", str(profile.last_sync_web)))
 
-            uhs = UserHistory.get_sync_items(request.user.id, last_sync)
+            uhs = profile.get_sync_history(last_sync)
             ret["last_sync"] = now
             ret["user_history"] = [uh.contents(for_api=True, annotate=False) for uh in uhs]
             ret["settings"] = profile.settings
@@ -5228,6 +5240,9 @@ def user_history_api(request):
         limit = int(request.GET.get("limit", 100))
         annotate = bool(int(request.GET.get("annotate", 0)))
         sheets_only = bool(int(request.GET.get("sheets_only", 0)))
+        if last_place:
+            places = user.get_last_places(book=book)[skip : skip + limit]
+            return jsonResponse([uh.contents(for_api=True, annotate=annotate) for uh in places])
         return jsonResponse(
             user.get_history(
                 oref=oref,

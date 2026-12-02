@@ -10,6 +10,7 @@ confirmed; existing keys keep working, but no new project or key can be created.
 
 import ipaddress
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from datetime import timezone as dt_timezone
 from urllib.parse import urlsplit
@@ -25,12 +26,13 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator, validate_email
 from django.db import transaction
 from django.utils import timezone
+from publicsuffixlist import PublicSuffixList
 
 from sefaria.model.user_profile import UserProfile
 from sefaria.system.database import db
 from sefaria.system.exceptions import InputError
 
-from .models import KEY_DISPLAY_PREFIX, ApiKey, ApiProject, Project, SubmissionSource
+from .models import KEY_DISPLAY_PREFIX, ApiKey, ApiProject, Project, Purpose, SubmissionSource, TechnicalLevel
 
 MAX_KEYS_PER_PROJECT = 5
 MAX_PROJECTS_PER_ACCOUNT = 10
@@ -39,6 +41,10 @@ RAISED_PROJECT_LIMIT_GROUP = "Developer project limit raised"
 RAISED_MAX_PROJECTS_PER_ACCOUNT = 100
 MAX_DESCRIPTION_LENGTH = 150
 MAX_PROFILE_DESCRIPTION_LENGTH = 300
+MAX_PUBLISH_ANSWER_LENGTH = 2000
+MAX_PUBLISH_CHOICES = 20
+# "What kind of project is it?" on the publish form. project_category holds the chosen ids joined with commas.
+PUBLISH_CATEGORIES = ("learning", "ai", "visualization", "community", "extensions", "other")
 
 ENABLED_SETTING = "developer_enabled"
 PROFILE_SETTING = "developer_profile"
@@ -76,9 +82,10 @@ REVEAL_THROTTLE_PREFIX = "developer-key-reveal:"
 audit_logger = logging.getLogger("powered_by.key_reveal")
 
 _url_validator = URLValidator(schemes=["http", "https"])
-
-WEBSITE_IN_USE_ERROR = (
-    "A key is restricted to this website. Turn off the restriction on every key before removing the website."
+# A public host name, as the settings page checks it: dotted labels and a top-level domain of letters or
+# punycode. No IP addresses, localhost, single labels or trailing dot.
+WEBSITE_HOST_RE = re.compile(
+    r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$"
 )
 
 
@@ -121,9 +128,6 @@ def iso(dt):
     return dt.isoformat() if dt else None
 
 
-DEFAULT_PORTS = {"http": 80, "https": 443}
-
-
 def _origin_host(hostname):
     """A host as browsers write it in the Origin header: punycode for a non-Latin name, IPv6 in brackets."""
     try:
@@ -136,17 +140,60 @@ def _origin_host(hostname):
         return hostname.lower()
 
 
-def origin_of(url):
+def domain_of(url):
     """
-    The browser Origin of a URL: scheme://host[:port], lowercase, without a default port. The
-    auth service compares it to the Origin header as an exact string.
+    The domain a restricted key works on: the website's host, lowercase, in ASCII (punycode)
+    form, without a leading www., scheme or port. The auth service accepts an Origin whose host
+    is this domain or a subdomain of it; an IP address only matches itself.
     """
-    parts = urlsplit(url)
-    scheme = parts.scheme.lower()
-    origin = "{}://{}".format(scheme, _origin_host(parts.hostname or ""))
-    if parts.port and parts.port != DEFAULT_PORTS.get(scheme):
-        origin += f":{parts.port}"
-    return origin
+    host = _origin_host(urlsplit(url).hostname or "").rstrip(".")
+    return host[len("www.") :] if host.startswith("www.") else host
+
+
+# A key restricted to a public suffix (co.uk, vercel.app, github.io, ...) would work for every site under it, so
+# that is refused; a site of one's own under it (myapp.vercel.app) is fine. The Public Suffix List's private
+# section covers most shared hosts; these are shared hosts it doesn't list.
+PUBLIC_SUFFIXES = PublicSuffixList()
+EXTRA_SHARED_HOSTS = frozenset(
+    {
+        "sites.google.com",
+        "googleusercontent.com",
+        "wordpress.com",
+        "squarespace.com",
+        "netlify.com",
+        "glitch.me",
+        "railway.app",
+        "codesandbox.io",
+        "stackblitz.io",
+    }
+)
+
+SHARED_DOMAIN_ERROR = (
+    "A key can't be restricted to {domain}, because other people's sites share it. Use your "
+    "site's own address, such as yourapp.{domain}, or leave the key unrestricted."
+)
+NOT_A_DOMAIN_ERROR = (
+    "A key can't be restricted to {domain}, because it isn't a public domain. Leave keys "
+    "you use for local development unrestricted."
+)
+
+
+def _is_ip(host):
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return True
+    except ValueError:
+        return False
+
+
+def check_restrictable(domain):
+    """Raises InputError when a key restricted to the domain would work for sites that aren't the owner's."""
+    if _is_ip(domain):
+        return
+    if "." not in domain:
+        raise InputError(NOT_A_DOMAIN_ERROR.format(domain=domain))
+    if domain in EXTRA_SHARED_HOSTS or PUBLIC_SUFFIXES.is_public(domain):
+        raise InputError(SHARED_DOMAIN_ERROR.format(domain=domain))
 
 
 def session_login(request):
@@ -216,6 +263,18 @@ def _address_id_of_link(key):
         return signing.loads(key, salt=account_settings.SALT)
     except signing.BadSignature:
         return None
+
+
+def account_of_link(key):
+    """
+    The id of the account an emailed link was sent to, or None if we didn't sign it or its address is gone. Only for
+    analytics: the link pages need no login, and this ties a visit to them to the account (the id GA already gets as
+    user_id for signed-in users).
+    """
+    pk = _address_id_of_link(key)
+    if pk is None:
+        return None
+    return EmailAddress.objects.filter(pk=pk).values_list("user_id", flat=True).first()
 
 
 def address_of_link(key):
@@ -318,9 +377,11 @@ def serialize_project(api_project):
         "description": profile.project_desc,
         "organization": profile.organization,
         "websiteUrl": profile.project_link,
+        "purpose": profile.purpose,
         "visibility": "private" if profile.request_not_to_publish else "public",
         "aiAssisted": profile.vibe_coded,
         "linkedListing": profile.submission_source != SubmissionSource.DEVELOPER_SETTINGS,
+        "poweredBy": serialize_publish_answers(profile),
         "consentWithdrawnAt": iso(profile.consent_withdrawn_at),
         "contactEmail": api_project.contact_email,
         "keys": [serialize_key(k) for k in keys],
@@ -349,9 +410,10 @@ def developer_state(request):
         "ssoConnected": sso_connected(request),
         "emailVerified": email_verified(user),
         "confirmationSentAt": sent_at,
-        "profile": profile.settings.get(PROFILE_SETTING),
+        "profile": serialize_profile(profile.settings.get(PROFILE_SETTING)),
         "projects": [serialize_project(p) for p in owned_projects(user)],
         "maxKeysPerProject": MAX_KEYS_PER_PROJECT,
+        "maxProjects": max_projects(user),
     }
     return state
 
@@ -366,6 +428,12 @@ FIELD_LABELS = {
     "organization": "The organization",
     "websiteUrl": "The website",
     "contactEmail": "The contact email",
+    "currentRole": "The current role",
+    "sourceCode": "The source code link",
+    "otherTech": "The other technologies",
+    "inspiration": "What inspired you",
+    "monthlyUsers": "The monthly users",
+    "anythingElse": "Anything else",
 }
 
 
@@ -384,6 +452,29 @@ def _text(data, field, max_length=255):
     return value
 
 
+def _technical_level(data):
+    """The answer to "What best describes you?", or None when it's left out or empty."""
+    value = data.get("technicalLevel") or None
+    if value is not None and value not in TechnicalLevel.values:
+        raise InputError("Choose what best describes you from the list.")
+    return value
+
+
+def serialize_profile(stored):
+    """
+    The stored profile, with technicalLevel read from the older yes/no notADeveloper when a profile has only that
+    (yes reads as Somewhat technical, since Somewhat and Not were both stored as yes).
+    """
+    if not stored:
+        return stored
+    profile = {k: v for k, v in stored.items() if k != "notADeveloper"}
+    if not profile.get("technicalLevel") and "notADeveloper" in stored:
+        profile["technicalLevel"] = (
+            TechnicalLevel.SOMEWHAT.value if stored["notADeveloper"] else TechnicalLevel.VERY.value
+        )
+    return profile
+
+
 def clean_profile(data):
     if not isinstance(data, dict):
         raise InputError("The profile must be a JSON object.")
@@ -393,10 +484,10 @@ def clean_profile(data):
         "additionalEmail": _text(data, "additionalEmail"),
         "termsAccepted": bool(data.get("termsAccepted")),
         "developerNews": bool(data.get("developerNews")),
-        "notADeveloper": bool(data.get("notADeveloper")),
+        "technicalLevel": _technical_level(data),
     }
     if not profile["termsAccepted"]:
-        raise InputError("Accept the API terms to continue.")
+        raise InputError("Accept the Terms of Use to continue.")
     if profile["additionalEmail"]:
         try:
             validate_email(profile["additionalEmail"])
@@ -415,7 +506,14 @@ def drop_developer_settings(profile_settings):
 
 def save_profile(user, data):
     profile = UserProfile(id=user.id)
-    profile.settings[PROFILE_SETTING] = clean_profile(data)
+    cleaned = clean_profile(data)
+    if cleaned["technicalLevel"] is None:
+        # An older page (a cached bundle) sends notADeveloper and no technicalLevel: keep the stored answer,
+        # or read it from notADeveloper, instead of erasing it.
+        stored = serialize_profile(profile.settings.get(PROFILE_SETTING)) or {}
+        legacy = serialize_profile({"notADeveloper": data["notADeveloper"]}) if "notADeveloper" in data else {}
+        cleaned["technicalLevel"] = stored.get("technicalLevel") or legacy.get("technicalLevel")
+    profile.settings[PROFILE_SETTING] = cleaned
     profile.save()
     return profile.settings[PROFILE_SETTING]
 
@@ -565,17 +663,25 @@ def clean_project_fields(data):
         "organization": _text(data, "organization"),
         "websiteUrl": _text(data, "websiteUrl", 200),
         "visibility": data.get("visibility"),
+        # None when the request leaves it out or empty, so an edit keeps the stored answer.
+        "purpose": data.get("purpose") or None,
         "aiAssisted": bool(data.get("aiAssisted")),
         # None when the request leaves it out, so an edit keeps the stored address.
         "contactEmail": _text(data, "contactEmail", CONTACT_EMAIL_MAX_LENGTH) if "contactEmail" in data else None,
+        # Only the publish form sends these; other saves leave the stored answers as they are.
+        "poweredBy": clean_publish_answers(data["poweredBy"]) if "poweredBy" in data else None,
     }
     if not fields["name"]:
         raise InputError("Give the project a name.")
     if fields["visibility"] not in ("public", "private"):
         raise InputError("Choose whether the project is public or private.")
+    if fields["purpose"] is not None and fields["purpose"] not in Purpose.values:
+        raise InputError("Choose what you are building from the list.")
     if fields["websiteUrl"]:
         try:
             _url_validator(fields["websiteUrl"])
+            if not WEBSITE_HOST_RE.match(_origin_host(urlsplit(fields["websiteUrl"]).hostname or "")):
+                raise ValidationError("not a public host name")
         except ValidationError:
             raise InputError("The website is not a valid web address.")
     if fields["contactEmail"]:
@@ -586,12 +692,91 @@ def clean_project_fields(data):
     return fields
 
 
+def _choices(data, field, allowed=None):
+    value = data.get(field, [])
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise InputError(f"{field} must be a list of text.")
+    chosen = list(dict.fromkeys(v.strip() for v in value if v.strip()))
+    if len(chosen) > MAX_PUBLISH_CHOICES or any(len(v) > 255 for v in chosen):
+        raise InputError(f"{field} has too many or too long choices.")
+    if allowed is not None and any(v not in allowed for v in chosen):
+        raise InputError(f"{field} has a choice that isn't on the form.")
+    return chosen
+
+
+def clean_publish_answers(data):
+    """The Powered by answers from the publish form, as sent next to the project's own fields."""
+    if not isinstance(data, dict):
+        raise InputError("The publish answers must be a JSON object.")
+    answers = {
+        "showName": bool(data.get("showName")),
+        "currentRole": _text(data, "currentRole"),
+        "technicalLevel": _technical_level(data),
+        "categories": _choices(data, "categories", PUBLISH_CATEGORIES),
+        "sourceCode": _text(data, "sourceCode", 200),
+        "tools": _choices(data, "tools"),
+        "otherTech": _text(data, "otherTech", MAX_PUBLISH_ANSWER_LENGTH),
+        "inspiration": _text(data, "inspiration", MAX_PUBLISH_ANSWER_LENGTH),
+        "monthlyUsers": _text(data, "monthlyUsers"),
+        "anythingElse": _text(data, "anythingElse", MAX_PUBLISH_ANSWER_LENGTH),
+        "addedLogo": bool(data.get("addedLogo")),
+        "addedDonateLink": bool(data.get("addedDonateLink")),
+    }
+    if not answers["categories"]:
+        raise InputError("Choose at least one category.")
+    if answers["sourceCode"]:
+        try:
+            _url_validator(answers["sourceCode"])
+        except ValidationError:
+            raise InputError("The source code link is not a valid web address.")
+    return answers
+
+
+def serialize_publish_answers(profile):
+    categories = [c.strip() for c in (profile.project_category or "").split(",")]
+    return {
+        "showName": profile.show_name,
+        "currentRole": profile.job_title,
+        "technicalLevel": profile.technical_level,
+        "categories": [c for c in categories if c in PUBLISH_CATEGORIES],
+        "sourceCode": profile.project_source_code or "",
+        "tools": profile.sefaria_tools_used if isinstance(profile.sefaria_tools_used, list) else [],
+        "otherTech": profile.tech_used_raw,
+        "inspiration": profile.project_why,
+        "monthlyUsers": profile.project_reach,
+        "anythingElse": profile.anything_else or "",
+        "addedLogo": profile.has_pbs_logo,
+        "addedDonateLink": profile.has_donate_link,
+    }
+
+
+def _apply_publish_answers(project, answers):
+    project.show_name = answers["showName"]
+    project.job_title = answers["currentRole"]
+    if answers["technicalLevel"] is not None:
+        project.technical_level = answers["technicalLevel"]
+        project.is_developer = answers["technicalLevel"] == TechnicalLevel.VERY
+    project.project_category = ",".join(answers["categories"])
+    project.project_source_code = answers["sourceCode"] or None
+    project.sefaria_tools_used = answers["tools"]
+    project.tech_used_raw = answers["otherTech"]
+    project.project_why = answers["inspiration"]
+    project.project_reach = answers["monthlyUsers"]
+    project.anything_else = answers["anythingElse"]
+    project.has_pbs_logo = answers["addedLogo"]
+    project.has_donate_link = answers["addedDonateLink"]
+
+
 def _apply_fields(project, fields):
     project.project_name = fields["name"]
     project.project_desc = fields["description"]
     project.organization = fields["organization"]
     project.project_link = fields["websiteUrl"]
     project.vibe_coded = fields["aiAssisted"]
+    if fields["purpose"] is not None:
+        project.purpose = fields["purpose"]
+    if fields["poweredBy"] is not None:
+        _apply_publish_answers(project, fields["poweredBy"])
 
 
 def _set_visibility(project, visibility):
@@ -644,7 +829,7 @@ def _check_project_limit(user):
     _lock_account(user)
     limit = max_projects(user)
     if owned_projects(user).count() >= limit:
-        raise InputError(f"An account can have at most {limit} projects. To add more, contact hello@sefaria.org.")
+        raise InputError(f"An account can have at most {limit} projects. To add more, contact developers@sefaria.org.")
 
 
 def _unpublish(profile):
@@ -673,16 +858,17 @@ def create_project(user, data):
 @transaction.atomic
 def update_project(user, project_id, data):
     """
-    Restricted keys follow the website to a new address. The website can't be removed while any
-    key is restricted to it: that would quietly let the key work from anywhere.
+    Restricted keys follow the website to a new address. Removing the website turns the website
+    limit off on every key that had it, in the same save: the settings page warns first and names
+    those keys (Penina, 2026-11-09).
     """
     api_project = _lock_owned_project(user, project_id)
     profile = api_project.profile
     fields = clean_project_fields(data)
     old_link = profile.project_link
-    restricted_keys = api_project.api_keys.filter(revoked_at__isnull=True).exclude(allowed_origins=[])
-    if old_link and not fields["websiteUrl"] and restricted_keys.exists():
-        raise InputError(WEBSITE_IN_USE_ERROR)
+    restricted_keys = list(api_project.api_keys.filter(revoked_at__isnull=True).exclude(allowed_origins=[]))
+    if fields["websiteUrl"] != old_link and fields["websiteUrl"] and restricted_keys:
+        check_restrictable(domain_of(fields["websiteUrl"]))
     _apply_fields(profile, fields)
     _set_visibility(profile, fields["visibility"])
     profile.save()
@@ -690,8 +876,9 @@ def update_project(user, project_id, data):
         api_project.contact_email = fields["contactEmail"]
     api_project.save()
     if profile.project_link != old_link:
+        new_origins = [domain_of(profile.project_link)] if profile.project_link else []
         for api_key in restricted_keys:
-            api_key.allowed_origins = [origin_of(profile.project_link)]
+            api_key.allowed_origins = new_origins
             api_key.save(update_fields=["allowed_origins"])
     return get_owned_project(user, project_id)
 
@@ -763,7 +950,9 @@ def set_key_restriction(user, key_id, restrict):
     website = _lock_owned_project(user, api_key.project_id).profile.project_link
     if restrict and not website:
         raise InputError("Add the project's website before restricting a key to it.")
-    api_key.allowed_origins = [origin_of(website)] if restrict else []
+    if restrict:
+        check_restrictable(domain_of(website))
+    api_key.allowed_origins = [domain_of(website)] if restrict else []
     api_key.save(update_fields=["allowed_origins"])
     return api_key
 

@@ -157,10 +157,14 @@ def new_link_api(request):
 def send_confirmation(request, user):
     """
     Reserves the send (check + record, atomically) before sending, so a failed send still
-    throttles.
+    throttles. A failed send clears the "sent" marker, so the page doesn't say an email is on its way.
     """
     developer.reserve_confirmation_send(user)
-    send_confirmation_email(request, user)
+    try:
+        send_confirmation_email(request, user)
+    except Exception:
+        developer.mark_confirmation_sent(user, False)
+        raise
 
 
 def confirmation_url(request, key):
@@ -174,15 +178,23 @@ def send_confirmation_email(request, user):
         render_to_string("developer/email_confirmation_message.txt", context),
         None,
         [user.email],
+        html_message=render_to_string(
+            "developer/email_confirmation_message.html",
+            {**context, "request": request},  # for its lang attribute
+        ),
     )
 
 
 LINK_PAGE_TITLES = {
     developer.LinkStatus.ALREADY_CONFIRMED: "Already confirmed",
-    developer.LinkStatus.EXPIRED: "This link has expired",
-    developer.LinkStatus.NOT_ACCOUNT_EMAIL: "This link is no longer valid",
-    developer.LinkStatus.ADDRESS_IN_USE: "This link is no longer valid",
+    developer.LinkStatus.EXPIRED: "This link no longer works",
+    developer.LinkStatus.NOT_ACCOUNT_EMAIL: "This link no longer works",
+    developer.LinkStatus.ADDRESS_IN_USE: "This link no longer works",
 }
+
+
+# The account a confirmed link belonged to, carried from the link to the confirmed page it redirects to.
+LINK_ACCOUNT_SESSION_KEY = "developer_link_account"
 
 
 @requires_developer_settings
@@ -190,15 +202,18 @@ LINK_PAGE_TITLES = {
 @ensure_csrf_cookie
 def confirm_email(request, key):
     status = developer.confirm_email(request, key)
-    if status == developer.LinkStatus.CONFIRMED:
-        return redirect("/settings/developer/email-confirmed")
     if status == developer.LinkStatus.INVALID:
         raise Http404
+    account = developer.account_of_link(key)
+    if status == developer.LinkStatus.CONFIRMED:
+        # The confirmed page is a redirect away, so the account goes along in the session (for analytics only).
+        request.session[LINK_ACCOUNT_SESSION_KEY] = account
+        return redirect("/settings/developer/email-confirmed")
     return menu_page(
         request,
         page="developerEmailLink",
         title=LINK_PAGE_TITLES[status],
-        props={"initialDeveloperEmailLink": {"status": status, "key": key}},
+        props={"initialDeveloperEmailLink": {"status": status, "key": key, "account": account}},
     )
 
 
@@ -210,6 +225,12 @@ def email_confirmed_page(request):
         page="developerEmailConfirmed",
         title="Email confirmed",
         desc="Your email is confirmed for Sefaria developer settings.",
+        props={
+            "initialDeveloperEmailLink": {
+                "status": "confirmed",
+                "account": request.session.pop(LINK_ACCOUNT_SESSION_KEY, None),
+            }
+        },
     )
 
 
