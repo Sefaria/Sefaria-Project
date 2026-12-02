@@ -369,6 +369,14 @@ describe('LibraryAssistantSettings', () => {
     expect(actions()).toContain('clear_profile');
   });
 
+  it('Learn more opens the Help Center address from Weblate in a new tab', async () => {
+    global.fetch.mockImplementation(() => reply(state()));
+    await render();
+    const link = byText('#about-personalization a', 'Learn more');
+    expect(link.getAttribute('href')).toBe('https://help.sefaria.org/hc/en-us');
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+
   it('shows the fixed refusal message, not the model reason, when an edit is refused', async () => {
     global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
     await render();
