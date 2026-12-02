@@ -20,6 +20,63 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 
+# Hebrew labels that commonly precede a section number in citations (e.g. "סי' קנא", "מצוה רפד", "אות ב"),
+# keyed by the normalized English sectionName of the JaggedArray level being matched.
+# These are only tried when the level's addressType fails to parse the string on its own, so they only
+# add matches for levels whose addressType doesn't already know the label (e.g. Integer levels named "Siman").
+_SIMAN_LABELS = ["סימן", "סי'", "סי׳"]
+_SEIF_LABELS = ["סעיף", "סעי'", "סעי׳", "אות"]
+HE_SECTION_NAME_LABELS = {
+    "siman": _SIMAN_LABELS,
+    "teshuva": _SIMAN_LABELS + ["תשובה", "תשו'", "שורש"],
+    "teshuvah": _SIMAN_LABELS + ["תשובה", "תשו'", "שורש"],
+    "responsum": _SIMAN_LABELS + ["תשובה", "תשו'"],
+    "mitzvah": ["מצוה", "מצות", "מצווה", "מ'", "מ׳"],
+    "positive mitzvah": ["מצוה", "מצות", "מצווה", "מ'", "מ׳", "עשין", "עשה", 'מ"ע', "מ״ע"],
+    "negative mitzvah": ["מצוה", "מצות", "מצווה", "מ'", "מ׳", "לאוין", "לאו", 'ל"ת', "ל״ת"],
+    "klal": ["כלל"],
+    "shoresh": ["שורש", "שרש"],
+    "shorash": ["שורש", "שרש"],
+    "ot": ["אות"],
+    "letter": ["אות"],
+    "gate": ["שער"],
+    "shaar": ["שער"],
+    "drush": ["דרוש"],
+    "seif": _SEIF_LABELS,
+    "se'if": _SEIF_LABELS,
+    "seif katan": ['ס"ק', "ס״ק", "סק'", 'סק"'],
+    "volume": ["חלק", "כרך"],
+    "essay": ["מאמר"],
+    "paragraph": ["פיסקא", "פסקא", "פיס'", "פיס׳"],
+}
+
+
+# Integer levels with these sectionNames are parsed with the corresponding AddressInteger subclass
+INTEGER_SECTION_NAME_ADDRESS_CLASSES = {
+    "chapter": schema.AddressPerek,
+    "perek": schema.AddressPerek,
+    "halakhah": schema.AddressHalakhah,
+    "halacha": schema.AddressHalakhah,
+    "halakha": schema.AddressHalakhah,
+    "siman": schema.AddressSiman,
+    "teshuva": schema.AddressSiman,
+    "teshuvah": schema.AddressSiman,
+    "seif": schema.AddressSeif,
+    "se'if": schema.AddressSeif,
+    "seif katan": schema.AddressSeifKatan,
+    "mishnah": schema.AddressMishnah,
+    "mishna": schema.AddressMishnah,
+    "verse": schema.AddressPasuk,
+    "passuk": schema.AddressPasuk,
+    "pasuk": schema.AddressPasuk,
+    "volume": schema.AddressVolume,
+}
+
+
+def _normalize_section_name(section_name: str) -> str:
+    return (section_name or "").strip().strip("'").lower()
+
+
 def subref(ref: text.Ref, section: int, is_amud: bool = False):
     if is_amud:
         return _talmud_subref(ref, section)
@@ -254,13 +311,26 @@ class NumberedReferenceableBookNode(IndexNodeReferenceableBookNode):
     ) -> tuple[list[int], list[int], list[schema.AddressType]]:
         try:
             possible_sections, possible_to_sections, addr_classes = (
-                self._address_class.get_all_possible_sections_from_string(
+                self._parsing_address_class.get_all_possible_sections_from_string(
                     lang, section_str, fromSections, strip_prefixes=True
                 )
             )
             return possible_sections, possible_to_sections, addr_classes
         except (IndexError, TypeError, KeyError):
             return [], [], []
+
+    @property
+    def _parsing_address_class(self) -> type[schema.AddressType]:
+        """
+        Address class used to parse section strings. Levels whose addressType is plain Integer but whose
+        sectionName says what they are (e.g. "Chapter", "Siman", "Halakhah") are parsed with the matching
+        AddressInteger subclass, so labelled numbers like 'פ"ג', "סי' קנא" or 'ה"ב' parse. The subclass's mro
+        still includes AddressInteger, so bare numbers parse exactly as before.
+        """
+        addr_class = self._address_class.__class__
+        if addr_class is schema.AddressInteger:
+            return INTEGER_SECTION_NAME_ADDRESS_CLASSES.get(_normalize_section_name(self._section_name), addr_class)
+        return addr_class
 
     def _get_all_possible_sections_for_address_class_or_section_name(
         self, lang: str, section_str: str, fromSections=None
@@ -270,15 +340,40 @@ class NumberedReferenceableBookNode(IndexNodeReferenceableBookNode):
         )
         if len(possible_sections) == 0:
             # try removing section name prefix
-            section_name = self._section_name
-            if lang == "he":
-                section_name = hebrew_term(section_name)
-            new_section_str = re.sub(rf"^{re.escape(section_name)}\s+", "", section_str, flags=re.IGNORECASE)
-            if new_section_str != section_str:
+            for new_section_str in self._strip_section_name_labels(lang, section_str):
                 possible_sections, possible_to_sections, addr_classes = (
                     self._get_all_possible_sections_for_address_class(lang, new_section_str, fromSections)
                 )
+                if len(possible_sections) > 0:
+                    break
         return possible_sections, possible_to_sections, addr_classes
+
+    def _strip_section_name_labels(self, lang: str, section_str: str) -> list[str]:
+        """
+        Return versions of `section_str` with a leading label for this node's section name removed
+        (e.g. "סי' קנא" -> "קנא" for a level named "Siman"/"Teshuva" whose addressType is Integer).
+        Labels are the Hebrew term for the section name plus common abbreviations from `HE_SECTION_NAME_LABELS`.
+        Only used when the address type itself failed to parse `section_str`.
+        """
+        section_name = self._section_name
+        labels = []
+        if lang == "he":
+            he_name = hebrew_term(section_name)
+            if he_name:
+                labels.append(he_name)
+            labels += HE_SECTION_NAME_LABELS.get(_normalize_section_name(section_name), [])
+        elif section_name:
+            labels.append(section_name)
+        stripped = []
+        for label in labels:
+            # labels ending in an abbreviation mark may be followed directly by the number
+            sep = r"\s*" if label[-1] in "'\"׳״" else r"\s+"
+            # allow "and"/"in"/"to" prefixes on the label (e.g. "וכלל לב", "ובסי' ד")
+            prefix = r"(?:וב|[ובל])?" if lang == "he" else ""
+            new_section_str = re.sub(rf"^{prefix}{re.escape(label)}{sep}", "", section_str, flags=re.IGNORECASE)
+            if new_section_str != section_str and new_section_str and new_section_str not in stripped:
+                stripped.append(new_section_str)
+        return stripped
 
     def possible_subrefs(
         self, lang: str, initial_ref: text.Ref, section_str: str, fromSections=None
@@ -329,7 +424,9 @@ class NumberedReferenceableBookNode(IndexNodeReferenceableBookNode):
     def _get_serialized_node(self) -> dict:
         serial = copy.deepcopy(self._ja_node.serialize())
         next_referenceable_depth = self._get_next_referenceable_depth()
-        if isinstance(self._address_class, schema.AddressTalmud):
+        if isinstance(self._address_class, schema.AddressTalmud) and next_referenceable_depth > 0:
+            # A default node's children start at its own first section (the daf), so the amud is only inserted
+            # below the daf once the daf itself has been matched (i.e. when next_referenceable_depth > 0).
             serial, next_referenceable_depth = insert_amud_node_values(serial)
         serial["depth"] -= next_referenceable_depth
         serial["default"] = False  # any JA node that has been modified should lose 'default' flag

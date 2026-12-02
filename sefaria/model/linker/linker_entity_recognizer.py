@@ -185,17 +185,21 @@ class LinkerEntityRecognizer:
         span: NESpan,
         part_span: NESpan,
     ) -> NESpan | None:
+        # NOTE: part spans are relative to the citation's own text (see `_deserialize_raw_ref`), while `span` is
+        # relative to the full input doc. Offsets must be converted before slicing the full doc.
         if ipart == len(part_span_list) - 1:
             curr_doc = span.doc
+            span_start, _ = span.range
             _, part_span_end = part_span.range
+            part_span_end_in_doc = span_start + part_span_end
             if ispan == len(named_entities) - 1:
-                dh_cont = curr_doc.subspan(slice(part_span_end, None))
+                dh_cont = curr_doc.subspan(slice(part_span_end_in_doc, None))
             else:
                 next_span_start, _ = named_entities[ispan + 1].span.range
-                dh_cont = curr_doc.subspan(slice(part_span_end, next_span_start))
+                dh_cont = curr_doc.subspan(slice(part_span_end_in_doc, next_span_start))
         else:
             _, part_span_end = part_span.range
             next_part_span_start, _ = part_span_list[ipart + 1].range
-            dh_cont = part_span.subspan(slice(part_span_end, next_part_span_start))
+            dh_cont = part_span.doc.subspan(slice(part_span_end, next_part_span_start))
 
         return dh_cont

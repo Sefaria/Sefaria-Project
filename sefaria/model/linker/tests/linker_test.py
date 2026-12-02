@@ -315,11 +315,12 @@ def test_multiple_ambiguities():
     m0 = resolved[0]
     m1 = resolved[1]
 
-    # Expectations: both ambiguous between the two seeded books
-    assert m0.is_ambiguous
-    assert m1.is_ambiguous
-    assert {ref.ref for ref in m0.resolved_raw_refs} == {Ref("Psalms 105:18"), Ref("Genesis 41:15")}
-    assert {ref.ref for ref in m1.resolved_raw_refs} == {Ref("Psalms 105:39"), Ref("Genesis 41:39")}
+    # Expectations: an ibid refers to the most recently cited source, so the ambiguity between the two seeded
+    # books is resolved in favor of the later one (Psalms)
+    assert not m0.is_ambiguous
+    assert not m1.is_ambiguous
+    assert m0.ref == Ref("Psalms 105:18")
+    assert m1.ref == Ref("Psalms 105:39")
 
 
 @pytest.mark.parametrize(
@@ -447,7 +448,8 @@ def test_multiple_ambiguities():
         ],  # rashi dibur hamatchil
         [
             crrd(['@רש"י', "@בראשית", "#פרק א", "#פסוק א", '*ד"ה בראשית']),
-            ("Rashi on Genesis 1:1:1", "Rashi on Genesis 1:1:2"),
+            # tied DH siblings on one verse collapse to their range (collapse_dh_sibling_matches)
+            ("Rashi on Genesis 1:1:1-2",),
         ],
         [crrd(["@תוספות", "@ברכות", '#י"ג ע"א', """*ד"ה 'עד כאן\'"""]), ("Tosafot on Berakhot 13a:36:1",)],
         [crrd(["@התוס'", "@בפ' היה קורא", '#י"ג ב', '*ד"ה שואל']), ("Tosafot on Berakhot 13b:29:1",)],
@@ -480,7 +482,7 @@ def test_multiple_ambiguities():
             crrd(["&Ibid", "#12"], prev_trefs=["Exodus 1:7"], lang="en"),
             ["Exodus 1:12", "Exodus 12"],
         ],  # ambiguous ibid when context is segment level (not clear if this is really ambiguous. maybe should only have segment level result)
-        [crrd(["#ב", "#ז"], prev_trefs=["Genesis 1:3", "Exodus 1:3"]), ["Genesis 2:7", "Exodus 2:7"]],
+        [crrd(["#ב", "#ז"], prev_trefs=["Genesis 1:3", "Exodus 1:3"]), ["Exodus 2:7"]],  # most recent context wins
         [crrd(["@בראשית", "&שם", "#ז"], prev_trefs=["Exodus 1:3", "Genesis 1:3"]), ["Genesis 1:7"]],
         [crrd(["&שם", "#ב", "#ז"], prev_trefs=["Genesis 1"]), ["Genesis 2:7"]],
         [crrd(["#פרק ד"], prev_trefs=["Genesis 1"]), ("Genesis 4",)],
@@ -522,7 +524,7 @@ def test_multiple_ambiguities():
         ],  # ibid named part that's not root
         [
             crrd(['@רש"י', "&שם"], prev_trefs=["Genesis 25:9", "Rashi on Genesis 21:20"]),
-            ["Rashi on Genesis 21:20", "Rashi on Genesis 25:9"],
+            ["Rashi on Genesis 21:20"],  # most recent context wins
         ],  # ambiguous ibid
         [
             crrd(["@Job"], lang="en", prev_trefs=["Job 1:1"]),
@@ -635,11 +637,8 @@ def test_multiple_ambiguities():
         ],  # commentator with implied book and daf from context commentator
         [
             crrd(["@קדושין", '#טו ע"ב', "@תוס'", '*ד"ה א"ק'], "Gilyon HaShas on Berakhot 21a:3"),
-            (
-                "Tosafot on Kiddushin 15b:3:1",
-                "Tosafot on Kiddushin 15b:4:1",
-            ),
-        ],  # abbrev in DH. ambiguous.
+            ("Tosafot on Kiddushin 15b",),
+        ],  # abbrev in DH. ties (with context) collapse to their common daf (collapse_dh_ambiguity)
         [
             crrd(['@בב"מ', '#פח ע"ב'], "Gilyon HaShas on Berakhot 21a:3"),
             ("Bava Metzia 88b",),
@@ -746,6 +745,13 @@ def test_multiple_ambiguities():
         #       [RPT.NAMED, RPT.NAMED, RPT.NUMBERED, RPT.NUMBERED]), ['Shulchan Arukh, Orach Chayim 330:11']],
         #
         # # support basic ref instantiation as fall-back
+        # Integer levels parsed by sectionName / labelled numbers ("סי'", "מ'") stripped by sectionName
+        [crrd(['@תשב"ץ', '#ח"ב', "#סי' קנא"]), ("Sefer HaTashbetz, Part II 151",)],
+        [crrd(['@מנ"ח', "#מ' רפד"]), ("Minchat Chinukh 284",)],
+        [
+            crrd(["@לחם משנה", "@אסורי מזבח", '#פ"ו', '#ה"ב']),
+            ("Lechem Mishneh on Mishneh Torah, Things Forbidden on the Altar 6:2",),
+        ],
         [crrd(["@Rashi on Genesis", "#1", "#1", "#1"], lang="en"), ["Rashi on Genesis 1:1:1"]],
     ],
 )
@@ -1101,6 +1107,8 @@ def test_context_mutation_schema_validation(context_mutation_node):
         ['מ"ד ע"ב', schema.AddressTalmud, ([88], [88], [schema.AddressTalmud])],
         ['מ"ד', schema.AddressMishnah, ([4, 44], [4, 44], [schema.AddressMishnah, schema.AddressInteger])],
         ['פ"ק', schema.AddressPerek, ([1, 100], [1, 100], [schema.AddressPerek, schema.AddressPerek])],
+        ['סוף פ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
+        ['ריש פ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
     ],
 )
 def test_get_all_possible_sections_from_string(input_addr_str, AddressClass, expected_sections):
@@ -1273,3 +1281,19 @@ def test_linker_output_validate(resolver_data, is_ambiguous):
     if existing:
         pkey_data["_id"] = existing._id
     assert LinkerOutput(pkey_data)._validate()
+
+
+@pytest.mark.parametrize(
+    ("input_addr_str", "AddressClass", "expected_sections"),
+    [
+        # a lone vav ("and") prefix is stripped for Integer / Talmud continuations
+        ["ולו", schema.AddressInteger, [36]],
+        ["ולו א", schema.AddressTalmud, [71]],
+        ["וקסז", schema.AddressSiman, [167]],
+        # other prefixes are still not stripped for AddressInteger
+        ["בכ", schema.AddressInteger, []],
+    ],
+)
+def test_get_all_possible_sections_from_string_strip_vav(input_addr_str, AddressClass, expected_sections):
+    sections, _, _ = AddressClass.get_all_possible_sections_from_string("he", input_addr_str, strip_prefixes=True)
+    assert sorted(set(sections)) == expected_sections
