@@ -252,8 +252,15 @@ def project_api(request, project_id):
         developer.delete_project(request.user, project_id)
     else:
         project = request.json.get("project")
-        if isinstance(project, dict) and "poweredBy" in project:
-            # Only the publish form sends poweredBy: submitting to Powered by needs a confirmed email.
+        if isinstance(project, dict) and (
+            "poweredBy" in project
+            or (
+                project.get("visibility") == "public"
+                and developer.get_owned_project(request.user, project_id).profile.request_not_to_publish
+            )
+        ):
+            # Submitting to Powered by (the publish form's poweredBy, or making a private project public) needs a
+            # confirmed email. Saves that keep a public project public pass.
             developer.require_verified_developer(
                 request, "Confirm your email address to submit a project to Powered by."
             )

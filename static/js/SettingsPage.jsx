@@ -617,6 +617,7 @@ const E_SERVER_COPY = [
   /* Same copy as the website field's own check. */
   [/^The website is not a valid web address/, eBi('developer.common.invalid_website.error')],
   [/^Your account has no email address/, eBi('developer.errors.no_account_email.error')],
+  [/^Confirm your email address to submit a project to Powered by/, eBi('developer.common.confirm_email_to_publish')],
   [/^A key can't be restricted to .+ because other people's sites share it/, eBi('developer.errors.shared_host.error')],
   [/^A key can't be restricted to .+ because it isn't a public domain/, eBi('developer.errors.not_a_domain.error')],
 ];
