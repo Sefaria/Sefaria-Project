@@ -57,6 +57,13 @@ export class MySiddurPage extends HelperBase {
     return this.page.getByTestId('my-siddur-continue');
   }
 
+  /** How the last switch landed (prayer, fallback, service or book), from its announcement. */
+  async lastSwitchLanding(): Promise<string | null> {
+    const announcement = this.page.getByTestId('my-siddur-switched');
+    await expect(announcement).toBeAttached({ timeout: t(30000) });
+    return announcement.getAttribute('data-anl-action');
+  }
+
   /** Whether siddur_personalization is on in this environment's client remote config. */
   async isFeatureOn(): Promise<boolean> {
     await this.page.waitForFunction(() => typeof (window as any).Sefaria !== 'undefined', null, { timeout: t(30000) });
@@ -110,6 +117,58 @@ export class MySiddurPage extends HelperBase {
   async openMySiddur(): Promise<void> {
     await this.headerButton.tap();
     await expect(this.sheet).toBeVisible({ timeout: t(10000) });
+  }
+
+  /**
+   * The header still fits with the button in it: the button, the title and every header control are
+   * on screen, and the button does not cover the title. Read in one evaluate, so it is atomic.
+   */
+  async expectHeaderFits(): Promise<void> {
+    await expect(this.headerButton).toBeVisible({ timeout: t(15000) });
+    const layout = await this.page.evaluate(() => {
+      const box = (el: Element | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
+      };
+      const header = document.querySelector('.readerControls');
+      const controls = header ? [...header.querySelectorAll('.leftButtons > *, .rightButtons > *')] : [];
+      return {
+        viewport: window.innerWidth,
+        button: box(document.querySelector('[data-testid="my-siddur-button"]')),
+        title: box(header?.querySelector('.readerTextToc') ?? null),
+        controls: controls.map(box).filter((b) => b && b.width > 0),
+      };
+    });
+    expect(layout.button, 'the button is in the header').not.toBeNull();
+    expect(layout.title, 'the title is in the header').not.toBeNull();
+    const onScreen = (b: { left: number; right: number }) => b.left >= -1 && b.right <= layout.viewport + 1;
+    expect(onScreen(layout.button!), 'the button is on screen').toBe(true);
+    expect(onScreen(layout.title!), 'the title is on screen').toBe(true);
+    expect(layout.title!.width, 'the title keeps some width').toBeGreaterThan(60);
+    for (const c of layout.controls) {
+      expect(onScreen(c!), 'every header control is on screen').toBe(true);
+    }
+    const b = layout.button!;
+    const title = layout.title!;
+    const overlaps = b.left < title.right - 1 && b.right > title.left + 1 && b.top < title.bottom && b.bottom > title.top;
+    expect(overlaps, 'the button does not cover the title').toBe(false);
+  }
+
+  /** Chooses another siddur from the header button, part-way through a prayer (for a logged-out reader, for the visit). */
+  async switchTo(nusach: string, book?: string): Promise<void> {
+    await this.openMySiddur();
+    await this.chooseNusach(nusach);
+    if (book) {
+      await this.chooseVersion(book);
+    }
+    // Logged out with no choice yet, Save would go through login: keep it for the visit instead.
+    if (await this.continueButton.isVisible()) {
+      await this.continueWithoutSaving();
+    } else {
+      await this.save();
+    }
+    await expect(this.sheet).toHaveCount(0);
   }
 
   /** Ends the visit: drops the session cookies a browser loses when it closes. */

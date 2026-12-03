@@ -9,8 +9,7 @@ import { MODULE_URLS } from '../constants';
  *
  * One test per behaviour in the implementation plan's "Behaviours" list, named in the same
  * words, so the Gherkin scenarios product writes later can bind to the page object
- * (pm.onMySiddur()) without rewriting. Behaviours 8–10 (the header button and switching from it)
- * are added with the button.
+ * (pm.onMySiddur()) without rewriting.
  *
  * The feature shows nothing until two things hold in the environment under test: the
  * `siddur_personalization` flag is on in the client remote config, and the tagging script
@@ -30,6 +29,12 @@ const PRAYER_PATH = '/Siddur_Sefard%2C_Upon_Arising%2C_Upon_Entering_Synagogue';
 const PRAYER_URL = `${LIBRARY}${PRAYER_PATH}`;
 const PRAYER_URL_PATTERN = /Siddur_Sefard(%2C|,)_Upon_Arising(%2C|,)_Upon_Entering_Synagogue/;
 const TOC_URL = `${LIBRARY}/Siddur_Sefard`;
+// Part-way through Ma Tovu: its second paragraph.
+const MID_PRAYER_URL = `${PRAYER_URL}.2`;
+// A prayer Weekday Siddur Chabad lacks; the map sends it to Chabad's Tefillin (its fallback).
+const INTRODUCTORY_PRAYERS_URL = `${LIBRARY}/Siddur_Sefard%2C_Upon_Arising%2C_Introductory_Prayers`;
+// A prayer Shabbat Siddur Sefard Linear lacks, with no fallback: the start of the morning service.
+const TEFILIN_URL = `${LIBRARY}/Siddur_Sefard%2C_Upon_Arising%2C_Tefilin`;
 
 async function skipUnlessFeatureIsLive(pm: PageManager): Promise<void> {
   const mySiddur = pm.onMySiddur();
@@ -125,6 +130,85 @@ test.describe('My Siddur — logged out', () => {
     await hideAllModalsAndPopups(page);
     await mySiddur.waitForReader();
     await expect(mySiddur.sheet).toHaveCount(0);
+  });
+});
+
+test.describe('My Siddur — the button', () => {
+  test('The button', async ({ context }) => {
+    const [, pm] = await openAnonymous(context, PRAYER_URL);
+    await skipUnlessFeatureIsLive(pm);
+    const mySiddur = pm.onMySiddur();
+
+    // With no choice yet.
+    await expect(mySiddur.headerButton).toBeVisible({ timeout: t(15000) });
+    await expect(mySiddur.headerButton).toHaveText('Sefard');
+
+    // With a choice.
+    await expect(mySiddur.sheet).toBeVisible({ timeout: t(15000) });
+    await mySiddur.continueWithoutSaving();
+    await expect(mySiddur.sheet).toHaveCount(0);
+    await expect(mySiddur.headerButton).toBeVisible();
+    await expect(mySiddur.headerButton).toHaveText('Sefard');
+    await mySiddur.expectHeaderFits();
+  });
+
+  test('Switch to the same prayer', async ({ context }) => {
+    const [page, pm] = await openAnonymous(context, MID_PRAYER_URL);
+    await skipUnlessFeatureIsLive(pm);
+    const mySiddur = pm.onMySiddur();
+    await expect(mySiddur.sheet).toBeVisible({ timeout: t(15000) });
+    await mySiddur.close();
+
+    await mySiddur.switchTo('ashkenaz', 'Siddur Ashkenaz');
+
+    // The start of Ma Tovu in Siddur Ashkenaz: the section, with no paragraph.
+    await expect(page).toHaveURL(
+      /Siddur_Ashkenaz(%2C|,)_Weekday(%2C|,)_Shacharit(%2C|,)_Preparatory_Prayers(%2C|,)_Ma_Tovu(\?|$)/,
+      { timeout: t(30000) }
+    );
+    expect(await mySiddur.lastSwitchLanding()).toBe('prayer');
+    await expect(mySiddur.headerButton).toHaveText('Ashkenaz', { timeout: t(30000) });
+  });
+
+  test('Switch, prayer missing', async ({ context }) => {
+    // To the mapped fallback.
+    const [page, pm] = await openAnonymous(context, INTRODUCTORY_PRAYERS_URL);
+    await skipUnlessFeatureIsLive(pm);
+    const mySiddur = pm.onMySiddur();
+    await expect(mySiddur.sheet).toBeVisible({ timeout: t(15000) });
+    await mySiddur.close();
+
+    await mySiddur.switchTo('chabad');
+    await expect(page).toHaveURL(/Weekday_Siddur_Chabad(%2C|,)_Shacharit(%2C|,)_Tefillin/, { timeout: t(30000) });
+    expect(await mySiddur.lastSwitchLanding()).toBe('fallback');
+
+    // To the start of the same service.
+    await page.goto(TEFILIN_URL);
+    await hideAllModalsAndPopups(page);
+    await mySiddur.waitForReader();
+    await mySiddur.switchTo('sefard', 'Shabbat Siddur Sefard Linear');
+    await expect(page).toHaveURL(
+      /Shabbat_Siddur_Sefard_Linear(%2C|,)_The_Morning_Prayers(%2C|,)_Upon_Arising_in_the_Morning/,
+      { timeout: t(30000) }
+    );
+    expect(await mySiddur.lastSwitchLanding()).toBe('service');
+  });
+});
+
+test.describe('My Siddur — the button, Hebrew interface', () => {
+  // Not a behaviour: the plan's check that the header still fits on a phone in Hebrew.
+  test('the header fits with the button, in Hebrew', async ({ context }) => {
+    const page = await goToPageWithLang(context, `${MODULE_URLS.HE.LIBRARY}${PRAYER_PATH}`, LANGUAGES.HE);
+    const pm = new PageManager(page, LANGUAGES.HE);
+    await hideAllModalsAndPopups(page);
+    const mySiddur = pm.onMySiddur();
+    await mySiddur.waitForReader();
+    await skipUnlessFeatureIsLive(pm);
+
+    await expect(mySiddur.sheet).toBeVisible({ timeout: t(15000) });
+    await mySiddur.close();
+    await expect(mySiddur.headerButton).toHaveText('ספרד');
+    await mySiddur.expectHeaderFits();
   });
 });
 

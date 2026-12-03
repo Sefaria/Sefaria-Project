@@ -3008,6 +3008,7 @@ class ReaderApp extends Component {
                     key={this.state.mySiddurSwitch.n}
                     className="sr-only"
                     role="status"
+                    data-testid="my-siddur-switched"
                     data-anl-event="my_siddur_switch:scrollIntoView"
                     data-anl-feature_name="my_siddur"
                     data-anl-action={this.state.mySiddurSwitch.how}

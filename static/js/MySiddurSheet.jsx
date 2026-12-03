@@ -29,6 +29,32 @@ const PersonIcon = () => (
   </svg>
 );
 
+// The header button: on every siddur text page (ReaderPanel decides), labelled with the open
+// book's nusach, whether or not a choice is saved. It opens the sheet.
+export const MySiddurButton = ({ nusach, onClick }) => (
+  <button
+    type="button"
+    className="mySiddurButton sans-serif"
+    onClick={(e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick();
+    }}
+    aria-haspopup="dialog"
+    aria-label={`${Sefaria._('my_siddur.title')}: ${nusachName(nusach, lang())}`}
+    data-testid="my-siddur-button"
+    data-anl-event="my_siddur_button:click"
+    data-anl-feature_name="my_siddur"
+    data-anl-text={nusach}
+  >
+    {nusachName(nusach, lang())}
+  </button>
+);
+MySiddurButton.propTypes = {
+  nusach: PropTypes.string.isRequired, // the open book's nusach key
+  onClick: PropTypes.func.isRequired,
+};
+
 const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onContinue, onLogin, onClose }) => {
   const [selection, setSelection] = useState(() => initialSelection(currentBook));
   const dialogRef = useRef(null);

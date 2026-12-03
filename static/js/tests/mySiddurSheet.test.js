@@ -27,7 +27,7 @@ import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import Sefaria from '../sefaria/sefaria';
 import $ from '../sefaria/sefariaJquery';
-import MySiddurSheet, { initialSelection, versionTestId } from '../MySiddurSheet';
+import MySiddurSheet, { MySiddurButton, initialSelection, versionTestId } from '../MySiddurSheet';
 
 global.ResizeObserver = class {
   observe() {}
@@ -319,9 +319,16 @@ const stubPanel = ({ book = 'Siddur Sefard', state = {}, props = {} } = {}) => {
       stub.state = { ...stub.state, ...update };
     },
   };
-  ['isSiddurText', 'shouldAutoOpenMySiddur', 'closeMySiddur', 'mySiddurRef', 'currentRef'].forEach(
-    (m) => (stub[m] = panel[m].bind(stub))
-  );
+  [
+    'isSiddurText',
+    'shouldAutoOpenMySiddur',
+    'closeMySiddur',
+    'mySiddurRef',
+    'currentRef',
+    'mySiddurButtonNusach',
+    'openMySiddur',
+    'openMySiddurFromButton',
+  ].forEach((m) => (stub[m] = panel[m].bind(stub)));
   return stub;
 };
 const opensByItself = (opts) => panel.shouldAutoOpenMySiddur.call(stubPanel(opts));
@@ -479,5 +486,107 @@ describe('ReaderPanel: the login link', () => {
     expect(params.get('next')).toContain('/The_Koren_Shalem_Siddur;_Ashkenaz');
     expect(stub.props.openURL).not.toHaveBeenCalled();
     api.mockRestore();
+  });
+});
+
+/* ---------------------------------------------------------- the header button */
+
+describe('MySiddurButton', () => {
+  let container;
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+  afterEach(() => {
+    ReactDOM.unmountComponentAtNode(container);
+    container.remove();
+  });
+  const render = (props) => {
+    act(() => {
+      ReactDOM.render(<MySiddurButton nusach="sefard" onClick={jest.fn()} {...props} />, container);
+    });
+    return container.querySelector('[data-testid="my-siddur-button"]');
+  };
+
+  test("is labelled with the open book's nusach, in the interface language", () => {
+    expect(render().textContent).toBe('Sefard');
+    expect(render({ nusach: 'edot' }).textContent).toBe('Edot HaMizrach');
+    Sefaria.interfaceLang = 'hebrew';
+    expect(render({ nusach: 'chabad' }).textContent).toBe('חב"ד');
+  });
+
+  test('opens the sheet, and its click goes no further', () => {
+    const onClick = jest.fn();
+    const parent = jest.fn();
+    act(() => {
+      ReactDOM.render(
+        <div onClick={parent}>
+          <MySiddurButton nusach="sefard" onClick={onClick} />
+        </div>,
+        container
+      );
+    });
+    act(() => {
+      container.querySelector('[data-testid="my-siddur-button"]').click();
+    });
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(parent).not.toHaveBeenCalled();
+  });
+
+  test('is a button that opens a dialog, with the analytics event', () => {
+    const button = render();
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(button.getAttribute('data-anl-event')).toBe('my_siddur_button:click');
+  });
+});
+
+describe('ReaderPanel: the header button', () => {
+  const buttonNusach = (opts) => stubPanel(opts).mySiddurButtonNusach();
+
+  test("shows on every siddur text page, with the book's nusach", () => {
+    expect(buttonNusach()).toBe('sefard');
+    expect(buttonNusach({ book: 'Siddur Ashkenaz' })).toBe('ashkenaz');
+    expect(buttonNusach({ book: 'Weekday Siddur Chabad', state: { mode: 'TextAndConnections' } })).toBe('chabad');
+  });
+
+  test('shows whether or not a choice is saved', () => {
+    Sefaria.siddurNusach = 'ashkenaz';
+    Sefaria.siddurBook = 'Siddur Ashkenaz';
+    Sefaria._uid = 7;
+    expect(buttonNusach()).toBe('sefard');
+  });
+
+  test('stays after the sheet has been closed or a choice made', () => {
+    cookies.siddur_picker_seen = '1';
+    expect(buttonNusach({ state: { mySiddurDismissed: true } })).toBe('sefard');
+  });
+
+  test('not on a table of contents, nor any other page', () => {
+    expect(buttonNusach({ state: { menuOpen: 'book toc' } })).toBeNull();
+    expect(buttonNusach({ state: { mode: 'Menu', menuOpen: 'navigation' } })).toBeNull();
+    expect(buttonNusach({ state: { mode: 'Connections' } })).toBeNull();
+    expect(buttonNusach({ book: 'Rabbi Sacks on Siddur' })).toBeNull();
+    expect(buttonNusach({ book: 'Genesis' })).toBeNull();
+  });
+
+  test('not with the flag off', () => {
+    Sefaria.remoteConfig = {};
+    expect(buttonNusach()).toBeNull();
+  });
+
+  test('opens the sheet from the button', () => {
+    const stub = stubPanel({ state: { mySiddurDismissed: true } });
+    stub.openMySiddurFromButton();
+    expect(stub.state.mySiddurOpener).toBe('button');
+  });
+
+  test('the sheet it opens is preselected to the page, not to the saved choice', () => {
+    Sefaria.siddurNusach = 'ashkenaz';
+    Sefaria.siddurBook = 'Siddur Ashkenaz';
+    expect(initialSelection('Weekday Siddur Sefard Linear')).toEqual({
+      nusach: 'sefard',
+      book: 'Weekday Siddur Sefard Linear',
+    });
   });
 });

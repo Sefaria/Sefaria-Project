@@ -19476,3 +19476,33 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
     padding: 16px 16px 24px;
   }
 }
+/* My Siddur header button: a compact pill in the reader header's right-hand buttons. */
+.mySiddurButton {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 140px;
+  margin: 0 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--light-grey);
+  border-radius: 14px;
+  background: var(--lightest-grey);
+  color: var(--dark-grey);
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.mySiddurButton:hover,
+.mySiddurButton:focus-visible {
+  border-color: var(--medium-grey);
+}
+@media (max-width: 540px) {
+  .mySiddurButton {
+    max-width: 88px;
+    margin: 0 2px;
+    padding: 3px 8px;
+    font-size: 13px;
+  }
+}

@@ -20,7 +20,7 @@ import EditCollectionPage from './EditCollectionPage';
 import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
-import MySiddurSheet from './MySiddurSheet';
+import MySiddurSheet, { MySiddurButton } from './MySiddurSheet';
 import {
   hasChoice,
   isPickerSeen,
@@ -476,6 +476,14 @@ class ReaderPanel extends Component {
   }
   openMySiddur(opener) {
     this.setState({ mySiddurOpener: opener });
+  }
+  mySiddurButtonNusach() {
+    // The header button shows on every siddur text page, with or without a saved choice, labelled
+    // with the open book's nusach; null hides it (flag off, a table of contents, any other book).
+    return this.isSiddurText() ? nusachOfBook(this.currentBook()) : null;
+  }
+  openMySiddurFromButton() {
+    this.openMySiddur('button');
   }
   closeMySiddur() {
     this.setState({ mySiddurOpener: null, mySiddurDismissed: true });
@@ -1408,6 +1416,8 @@ class ReaderPanel extends Component {
               closePanel={this.props.closePanel}
               toggleLanguage={this.toggleLanguage}
               interfaceLang={this.props.interfaceLang}
+              mySiddurNusach={this.mySiddurButtonNusach()}
+              openMySiddur={this.openMySiddurFromButton}
               toggleSignUpModal={this.props.toggleSignUpModal}
               historyObject={this.props.getHistoryObject(this.state, this.props.hasSidebar)}
               connectionData={this.state.connectionData}
@@ -1705,6 +1715,9 @@ class ReaderControls extends Component {
       hideHeader || connectionsHeader ? null : (
         <div className="rightButtons">
           {this.props.showGuide && <GuideButton onShowGuide={this.props.showGuide} tooltip={true} />}
+          {this.props.mySiddurNusach ? (
+            <MySiddurButton nusach={this.props.mySiddurNusach} onClick={this.props.openMySiddur} />
+          ) : null}
           <SaveButton
             historyObject={this.props.historyObject}
             tooltip={true}
@@ -1777,6 +1790,8 @@ ReaderControls.propTypes = {
   setTranslationLanguagePreference: PropTypes.func.isRequired,
   backButtonSettings: PropTypes.object,
   showTips: PropTypes.func,
+  mySiddurNusach: PropTypes.string, // set on siddur text pages: the open book's nusach, for the My Siddur button
+  openMySiddur: PropTypes.func,
 };
 
 export default ReaderPanel;
