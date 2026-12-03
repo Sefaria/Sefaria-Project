@@ -4962,6 +4962,26 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
           </SettingSection>
         ) : null}
 
+        {/* Reader Experiments: a link to the new reader's /experiments page, while this deployment runs the new reader and its
+            kill switch is off (experiments/access.py page_linked, sent as base prop experimentsPageLinked). */}
+        {Sefaria.experimentsPageLinked ? (
+          <SettingSection
+            id="readerExperimentsLink"
+            label={<InterfaceText text={{ en: 'Experiments', he: 'ניסויים' }} />}
+          >
+            <div className="control-elem">
+              <a href="/experiments">
+                <InterfaceText
+                  text={{
+                    en: 'Try features we are still building, and tell us what you think.',
+                    he: 'נסו תכונות שאנחנו עדיין בונים, וספרו לנו מה דעתכם.',
+                  }}
+                />
+              </a>
+            </div>
+          </SettingSection>
+        ) : null}
+
         <div id="username-change" className="section">
           <label className="control-elem">
             <InterfaceText text={{ en: 'Login Method', he: 'אמצעי התחברות' }} />

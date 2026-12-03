@@ -136,6 +136,11 @@ const LoggedInDropdown = ({ module }) => {
             <DropdownMenuItem url={'/torahtracker'}>
               <InterfaceText text={{ en: 'Torah Tracker', he: 'לימוד במספרים' }} />
             </DropdownMenuItem>
+            {Sefaria.experimentsPageLinked && (
+              <DropdownMenuItem url={'/experiments'} targetModule={Sefaria.LIBRARY_MODULE}>
+                <InterfaceText text={{ en: 'Experiments', he: 'ניסויים' }} />
+              </DropdownMenuItem>
+            )}
           </>
         )}
 
@@ -629,6 +634,12 @@ const MobileNavMenu = ({
               <img src="/static/icons/settings.svg" alt={Sefaria._('header.settings')} />
               <InterfaceText>header.settings</InterfaceText>
             </a>
+            {module === Sefaria.LIBRARY_MODULE && Sefaria.experimentsPageLinked && (
+              <a href="/experiments" onClick={close} data-target-module={Sefaria.LIBRARY_MODULE}>
+                <img src="/static/icons/iconmonstr-star-5.svg" alt="" />
+                <InterfaceText text={{ en: 'Experiments', he: 'ניסויים' }} />
+              </a>
+            )}
           </>
         )}
 
