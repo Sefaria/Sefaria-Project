@@ -223,7 +223,6 @@ INSTALLED_APPS = (
 
 DATABASE_ROUTERS = ["semantic_search.router.SemanticSearchRouter"]
 
-SEMANTIC_SEARCH_API_TOKEN = os.environ.get("SEMANTIC_SEARCH_API_TOKEN", "")
 SEMANTIC_SEARCH_TABLE_VERSION = os.environ.get("SEMANTIC_SEARCH_TABLE_VERSION", "new")
 
 # Deployed app version (semantic-release tag), set as a pod env var by the Helm chart.
