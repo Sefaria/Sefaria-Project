@@ -25,19 +25,19 @@ plan. Newest phase last.
 
 ### Checks (all local)
 
-| Check                                                                                            | Result                                                                                                   |
-| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `pytest ./experiments` (SQLite, mock Mongo)                                                      | 29 passed                                                                                                |
-| `python build/ci/reader-nginx-routing.py` (real helm + nginx)                                    | all cases pass, 17 new                                                                                   |
-| `node --experimental-strip-types build/ci/reader-nginx-paths.mjs --check`                        | up to date                                                                                               |
-| `npm run typecheck`, `npm run lint` (reader-next), `npm run lint` (root)                         | clean                                                                                                    |
-| `npm test` (unit + architecture)                                                                 | 3083 passed, 1 failed: `legacy-css.test.ts` fails the same on the base commit (static/css drift), not ours |
-| Stories `src/ui/ExperimentBar`, `src/ui/ConnectionsPanel` in English, Hebrew, dark               | 18 passed each                                                                                           |
-| `npm run features:coverage -- --unknown`                                                         | no unknown IDs                                                                                           |
-| `E2E_API_MODE=replay CI=1 npx playwright test e2e/experiments.spec.ts --project=desktop`         | 7 passed                                                                                                 |
-| same, `--project=mobile --grep @mobile`                                                          | 1 passed                                                                                                 |
-| `e2e/routing.spec.ts`, `routing-server.spec.ts`, `routing-pass-through.spec.ts` (desktop)        | 27 passed, 1 skipped (as before)                                                                         |
-| `npm run build` + `node scripts/budgets/measure.mjs`                                             | CSS raw over (+7.4 kB): 2.4 kB is the bar, the rest was already on the base; re-baselined, see below     |
+| Check                                                                                     | Result                                                                                                     |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `pytest ./experiments` (SQLite, mock Mongo)                                               | 29 passed                                                                                                  |
+| `python build/ci/reader-nginx-routing.py` (real helm + nginx)                             | all cases pass, 17 new                                                                                     |
+| `node --experimental-strip-types build/ci/reader-nginx-paths.mjs --check`                 | up to date                                                                                                 |
+| `npm run typecheck`, `npm run lint` (reader-next), `npm run lint` (root)                  | clean                                                                                                      |
+| `npm test` (unit + architecture)                                                          | 3083 passed, 1 failed: `legacy-css.test.ts` fails the same on the base commit (static/css drift), not ours |
+| Stories `src/ui/ExperimentBar`, `src/ui/ConnectionsPanel` in English, Hebrew, dark        | 18 passed each                                                                                             |
+| `npm run features:coverage -- --unknown`                                                  | no unknown IDs                                                                                             |
+| `E2E_API_MODE=replay CI=1 npx playwright test e2e/experiments.spec.ts --project=desktop`  | 7 passed                                                                                                   |
+| same, `--project=mobile --grep @mobile`                                                   | 1 passed                                                                                                   |
+| `e2e/routing.spec.ts`, `routing-server.spec.ts`, `routing-pass-through.spec.ts` (desktop) | 27 passed, 1 skipped (as before)                                                                           |
+| `npm run build` + `node scripts/budgets/measure.mjs`                                      | CSS raw over (+7.4 kB): 2.4 kB is the bar, the rest was already on the base; re-baselined, see below       |
 
 ### Differs from the plan
 
@@ -81,3 +81,45 @@ plan. Newest phase last.
   phone width in English and Hebrew were checked.
 - `<html data-experiment="<slug>">`; the e2e fixture experiment is `e2e/fixtures/experiments.ts`.
 - The nginx `/experiments` rule moved to phase 1 (with its page); on phase 0 alone `/experiments` stays with Django's catch-all.
+
+## Phase 1: the public page (branch `reader-experiments-phase-1`)
+
+### Built
+
+- **Django.** `POST /api/experiments/<slug>/enter` (signed in; upserts the enrolment, adds today to `days_entered`; 403 with the reason),
+  `…/exit` (signed in; counts the exit, keeps the optional rating and comment as feedback), `…/feedback` (anyone; rate-limited per
+  session and per address, 429 with Retry-After). Collections `experiment_enrollments` and `experiment_feedback` (`experiments/store.py`),
+  their indexes in `ensure_indices`. The catalogue fills `enrolled`. 34 new tests.
+- **Classic reader.** Experiments in the account menu (desktop and phone) and a line in account settings, while the new reader is
+  available (`experiments/access.py` `page_linked`, passed as `experimentsPageLinked` in the base props).
+- **Reader.** The `/experiments` route (`ExperimentsPage`, cards from `ExperimentCard`, Try through the confirmation sheet, Sign in to
+  try for one that saves, Exit for the active one); Experiments in the new reader's account menu; the bar's Feedback (a form in a
+  Modal, `ExperimentFeedback`); the exit prompt (thumbs up or down, a comment, or leave without answering); `startExperiment`
+  (`src/features/experiments/actions.ts`) shared by the page and the try-link; the write client `src/lib/experiments/api.ts`; the
+  analytics dimension (`setAnalyticsDimension`): every event carries `experiment: <slug>` while one is active.
+
+### Checks (all local)
+
+| Check                                                                                       | Result                                                                              |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `pytest ./experiments`                                                                      | 63 passed                                                                           |
+| `ruff check`, `ruff format --check` (experiments, reader/views.py, settings, database.py)   | clean                                                                               |
+| `mongo_indexes_test`                                                                        | 1 failed, 9 passed: the same failure on the base commit (`webpages-expandedRefs_1`) |
+| `npm run lint` (root), `npm run typecheck`, `npm run lint` (reader-next)                    | clean                                                                               |
+| `npm test` (unit project)                                                                   | 2671 passed, 1 failed: `legacy-css.test.ts`, as on the base                         |
+| Stories `ExperimentCard`, `ExperimentFeedback`, `ExperimentBar`, `SiteHeader`: en, he, dark | 24 passed each                                                                      |
+| `npm run features:coverage -- --unknown`                                                    | no unknown IDs                                                                      |
+| `e2e/experiments.spec.ts` desktop / mobile `@mobile`                                        | 11 passed / 2 passed                                                                |
+| routing specs (desktop)                                                                     | 27 passed, 1 skipped                                                                |
+| `reader-nginx-paths.mjs --check`                                                            | up to date                                                                          |
+| `npm run build` + `scripts/budgets/measure.mjs`                                             | PASS (reader page js +2.7 kB raw, css +0.1 kB gzip)                                 |
+
+(The phase 0 table's 3083 counted more than the unit project; no test file was removed since.)
+
+### Differs from the plan
+
+- The classic reader links to `/experiments` whenever the new reader is offered and not switched off, not only for its opt-in
+  audience (`may_use_next` is staff-only by default and would hide the page from almost everyone).
+- Signed out, the exit prompt's comment is kept through `…/feedback`; a rating alone is not sent (there is no enrolment to count).
+- `…/exit` and `…/feedback` also answer 413 `too_large` for an oversized body; the feedback rate limit counts valid submissions only.
+- Signed-out writes need a `csrftoken`; the reader's `ensureCsrfToken` bootstraps one through allauth's session endpoint.
