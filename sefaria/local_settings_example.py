@@ -175,6 +175,9 @@ MAINTENANCE_MESSAGE = ""
 STRAPI_LOCATION = None
 STRAPI_PORT = None
 
+# Content source for banners, modals, sidebar ads and team/jobs/products: "strapi" or "sefaria"
+SITE_CONTENT_SOURCE = "strapi"
+
 # ActiveCampaign API credentials for newsletter sign-up.
 # Get your token from ActiveCampaign → Settings → Developer.
 # Set to None to disable newsletter functionality; the sign-up page will show
@@ -421,6 +424,10 @@ if "pytest" in sys.modules:
 
 WEBHOOK_USERNAME = os.getenv("WEBHOOK_USERNAME")
 WEBHOOK_PASSWORD = os.getenv("WEBHOOK_PASSWORD")
+
+# Site content admin API used by the Sefaria hub (see site_content/README.md).
+SITE_CONTENT_HUB_TOKEN = os.getenv("SITE_CONTENT_HUB_TOKEN")
+SITE_CONTENT_IMAGE_BUCKET = os.getenv("SITE_CONTENT_IMAGE_BUCKET")
 
 POWERED_BY_FORMSTACK_HMAC_SECRET = os.getenv("POWERED_BY_FORMSTACK_HMAC_SECRET")
 

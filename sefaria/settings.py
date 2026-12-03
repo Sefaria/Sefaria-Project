@@ -148,6 +148,7 @@ TEMPLATES = [
 
 MIDDLEWARE = [
     "django_hosts.middleware.HostsRequestMiddleware",  # must be first
+    "site_content.middleware.SharedResponseMiddleware",  # above session, CSRF and locale middleware
     "sefaria.system.middleware.ApiCorsPreflightMiddleware",
     "sefaria.system.middleware.SessionCookieDomainMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -204,6 +205,7 @@ INSTALLED_APPS = (
     "django_user_agents",
     "rest_framework",
     "remote_config.apps.RemoteConfigConfig",
+    "site_content.apps.SiteContentConfig",
     #'easy_timezones'
     # Uncomment the next line to enable admin documentation:
     # 'django.contrib.admindocs',
@@ -371,6 +373,13 @@ DEVELOPER_SETTINGS_ENABLED = False
 # gets what they would with it off.
 DEVELOPER_SETTINGS_STAFF_ONLY = False
 
+# Bearer token the Sefaria hub sends to /api/admin/site-content/. Unset: those endpoints return 503.
+SITE_CONTENT_HUB_TOKEN = None
+
+# GCS bucket for site content images (hub uploads and the Strapi import), under `site-content/`.
+# Unset: image uploads return 503.
+SITE_CONTENT_IMAGE_BUCKET = None
+
 # Elasticsearch index names, defaulted here (before local_settings is imported) so that a
 # deployment whose local_settings.py predates one of these constants still boots. Without a
 # default, an omitted name is simply undefined, and `global_settings`
@@ -382,6 +391,11 @@ SEARCH_INDEX_NAME_SHEET = "sheet"
 SEARCH_INDEX_NAME_TOPIC = "topic"
 SEARCH_INDEX_NAME_BOOK = "book"
 SEARCH_INDEX_NAME_CATEGORY = "category"
+
+# Where banners, modals, sidebar ads and the team/jobs/products pages get their content:
+# "strapi" (the Strapi CMS) or "sefaria" (the site_content app's /api/site-content/ endpoints).
+# Changing it is the switchover and its rollback. Defaulted here for the same reason as above.
+SITE_CONTENT_SOURCE = "strapi"
 
 # Grab environment specific settings from a file which
 # is left out of the repo.

@@ -34,7 +34,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { routeWithStrapiPayload, expectStrapiServed } from '../support/strapi-payload-fixture.js';
+import { routeWithStrapiPayload, expectStrapiServed, isPromotionsUrl } from '../support/strapi-payload-fixture.js';
 import {
   SCENARIOS,
   prepareStrapiPage,
@@ -60,7 +60,7 @@ test.describe('Strapi Sidebar Ad — date states', () => {
 
     payload = null;
     page.on('response', async (response) => {
-      if (!response.url().includes('/api/strapi/')) return;
+      if (!isPromotionsUrl(response.url())) return;
       payload = await response.json().catch(() => null);
     });
   });

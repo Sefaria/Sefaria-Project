@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { LANGUAGES, t } from '../globals';
 import { SCENARIO_PAYLOADS } from './strapi.scenario-payloads.js';
+import { isPromotionsUrl } from '../support/strapi-payload-fixture.js';
 
 /**
  * Recorded Strapi scenarios + setup helpers for the Strapi Playwright specs.
@@ -794,7 +795,7 @@ export async function prepareStrapiPage(page, scenario) {
   const counter = { count: 0 };
   strapiHits.set(page, counter);
   page.on('response', (response) => {
-    if (response.url().includes('/api/strapi/')) counter.count += 1;
+    if (isPromotionsUrl(response.url())) counter.count += 1;
   });
 
   await page.addInitScript(() => {

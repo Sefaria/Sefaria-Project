@@ -15,6 +15,8 @@
 #   - each scrubbed line contains [REDACTED] and, where the request had x=1, still contains x=1
 # Built-in mutations (staging): the same run with scrub maps removed must FAIL, so the test is proven able to fail.
 # Also probes the nginx ERROR log (not governed by log_format) on an upstream failure; see KNOWN GAPS below.
+# Also checks the mobile app's message files in both server blocks: SITE_CONTENT_SOURCE=sefaria proxies them to the Django
+# endpoint (200, query string and upstream Cache-Control kept); strapi or unset keeps the 301 to ${STRAPI_LOCATION}.
 #
 # Run from anywhere on a host with docker, helm, python3 and PyYAML: bash helm-chart/sefaria/tests/nginx_conf_test.sh
 set -euo pipefail
@@ -62,7 +64,11 @@ bad() { echo "FAIL: $*"; fail=1; }
 cat > "$TMP/stub.conf" <<'CONF'
 events {}
 http {
-  server { listen 8040; listen 9200; location / { return 200 "stub\n"; } }
+  server {
+    listen 8040; listen 9200;
+    location / { return 200 "stub\n"; }
+    location /api/site-content/ { add_header Cache-Control "public, max-age=300" always; return 200 "stub $request_uri"; }
+  }
 }
 CONF
 start_stub() {
@@ -90,14 +96,20 @@ match = re.search(r"envsubst '([^']*)'", data["entrypoint.sh"])
 assert match, "no envsubst call in the rendered entrypoint"
 open(f"{tmp}/{env}.envsubst-list", "w").write(match.group(1))
 open(f"{tmp}/{env}.www-host", "w").write(re.search(r"server_name (www\.[^;\s]+);", data["nginx.template.conf"]).group(1))
+# A module subdomain's server block (e.g. voices.<root>) carries its own copy of the mobile locations.
+blocks = data["nginx.template.conf"].split("server {")
+sub = [m.group(1) for b in blocks if "/static/mobile/message-en.json" in b
+       for m in [re.search(r"server_name ([^;\s]+);", b)] if m and not m.group(1).startswith("www.")]
+open(f"{tmp}/{env}.sub-host", "w").write(sub[0] if sub else "")
 PY
 }
 
-substitute() { # substitute <env> <template> <out conf>
-  local env="$1" tpl="$2" out="$3"
+substitute() { # substitute <env> <template> <out conf> [site content source, default strapi]
+  local env="$1" tpl="$2" out="$3" source="${4-strapi}"
   docker run --rm -i \
     -e ENV_NAME="$env" -e VARNISH_HOST=stub -e SEARCH_HOST=stub -e SEARCH_PORT=9200 -e SEARCH_PATH=/ \
     -e SEARCH_SSL_ENABLE=false -e RELEASE_TAG=1 -e STRAPI_LOCATION=http://stub -e ELASTIC_AUTH_HEADER=dGVzdA== \
+    -e SITE_CONTENT_SOURCE="$source" \
     -e NGINX_VERSION=1.23.3 \
     "$NGINX_IMAGE" envsubst "$(cat "$TMP/$env.envsubst-list")" < "$tpl" > "$out"
 }
@@ -270,10 +282,44 @@ for env in staging preprod prod; do
   render "$env"
   substitute "$env" "$TMP/$env.template.conf" "$TMP/$env.conf"
   # shellcheck disable=SC2016
-  if grep -q '\${\(ENV_NAME\|VARNISH_HOST\|SEARCH_HOST\|SEARCH_PORT\|SEARCH_PATH\|SEARCH_SSL_ENABLE\|RELEASE_TAG\|STRAPI_LOCATION\|ELASTIC_AUTH_HEADER\)}' "$TMP/$env.conf"; then
+  if grep -q '\${\(ENV_NAME\|VARNISH_HOST\|SEARCH_HOST\|SEARCH_PORT\|SEARCH_PATH\|SEARCH_SSL_ENABLE\|RELEASE_TAG\|STRAPI_LOCATION\|SITE_CONTENT_SOURCE\|ELASTIC_AUTH_HEADER\)}' "$TMP/$env.conf"; then
     bad "$env: a variable from the envsubst list is still unsubstituted"
   fi
   run_case "$env" "$env" "$TMP/$env.conf" || fail=1
+done
+
+# Mobile message files: <source> sefaria must proxy to Django, anything else must keep the Strapi 301.
+mobile_case() { # mobile_case <env> <source>
+  local env="$1" source="$2" conf="$TMP/$1.mobile.conf" host loc code body cc location qs="?userDateTime=2026-01-01T00:00:00Z"
+  substitute "$env" "$TMP/$env.template.conf" "$conf" "$source"
+  start_stub; sleep 1
+  start_nginx "$conf" "$(cat "$TMP/$env.www-host")" || { bad "$env mobile ($source): nginx did not start"; return; }
+  for host in "$(cat "$TMP/$env.www-host")" "$(cat "$TMP/$env.sub-host")"; do
+    [ -n "$host" ] || continue
+    for loc in en he; do
+      code="$(curl -s -o "$TMP/m.body" -D "$TMP/m.head" -w '%{http_code}' -H "Host: $host" \
+        "http://127.0.0.1:$PORT/static/mobile/message-$loc.json$qs")"
+      body="$(cat "$TMP/m.body")"
+      cc="$(grep -i '^cache-control:' "$TMP/m.head" | tr -d '\r' | cut -d' ' -f2- || true)"
+      location="$(grep -i '^location:' "$TMP/m.head" | tr -d '\r' | cut -d' ' -f2- || true)"
+      if [ "$source" = "sefaria" ]; then
+        [ "$code" = 200 ] && [ "$body" = "stub /api/site-content/mobile-message/$loc$qs" ] && [ "$cc" = "public, max-age=300" ] \
+          && echo "ok: $env mobile ($source) $host message-$loc.json proxies to Django" \
+          || bad "$env mobile ($source) $host message-$loc.json: $code body=$body cache-control=$cc"
+      else
+        local want="http://stub/api/mobile-message"; [ "$loc" = he ] && want="$want-he"
+        [ "$code" = 301 ] && [ "$location" = "$want" ] \
+          && echo "ok: $env mobile (${source:-unset}) $host message-$loc.json redirects to Strapi" \
+          || bad "$env mobile (${source:-unset}) $host message-$loc.json: $code location=$location"
+      fi
+    done
+  done
+}
+for env in staging preprod prod; do
+  for source in sefaria strapi ""; do
+    note "== $env mobile message files (SITE_CONTENT_SOURCE=${source:-unset}) =="
+    mobile_case "$env" "$source"
+  done
 done
 
 # Mutations: each must make the run fail.

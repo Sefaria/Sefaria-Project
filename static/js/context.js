@@ -7,6 +7,7 @@ import {
   buildInterfaceTextDoc,
 } from './sefaria/strapiLocalization';
 import { ContentType, CONTENT_FIELDS, selectContent, buildViewerContext } from './sefaria/strapiSelection';
+import { isSefariaContentSource, isStrapiConfigured, SITE_CONTENT_API } from './sefaria/siteContentSource';
 
 const ReaderPanelContext = React.createContext({
   language: 'english',
@@ -145,159 +146,177 @@ const buildLocalizedQueryBlock = (contentType, filtersExpression, fieldsSelectio
 `
   ).join('\n');
 
-// Gets data from a Strapi CMS instance to be used for displaying static content
+// Today's Strapi request, through the Django GraphQL cache proxy (sefaria/views.py).
+function requestStrapiPromotions() {
+  let getDateWithoutTime = (date) => date.toISOString().split('T')[0];
+  let getJSONDateStringInLocalTimeZone = (date) => {
+    let parts = getDateWithoutTime(date).split('-');
+    return new Date(parts[0], parts[1] - 1, parts[2]).toJSON();
+  };
+  let [currentDate, twoWeeksAgo, twoWeeksFromNow] = Array(3)
+    .fill()
+    .map(() => {
+      return new Date();
+    });
+  twoWeeksFromNow.setDate(currentDate.getDate() + 14);
+  twoWeeksAgo.setDate(currentDate.getDate() - 14);
+  let startDate = getJSONDateStringInLocalTimeZone(twoWeeksAgo);
+  let endDate = getJSONDateStringInLocalTimeZone(twoWeeksFromNow);
+  // The GraphQL query fetches, per content type, every document whose WHOLE date window fits
+  // inside this ±14-day envelope around now (so a window can span four weeks at most). All
+  // overlapping documents arrive; which ONE a viewer sees is decided below by chooseContent.
+  const query = `
+    query {
+      ${buildLocalizedQueryBlock(
+        'banners',
+        `{
+          bannerStartDate: { gte: "${startDate}" }
+          and: [{ bannerEndDate: { lte: "${endDate}" } }]
+        }`,
+        bannerFields
+      )}
+      ${buildLocalizedQueryBlock(
+        'modals',
+        `{
+          modalStartDate: { gte: "${startDate}" }
+          and: [{ modalEndDate: { lte: "${endDate}" } }]
+        }`,
+        modalFields
+      )}
+      ${buildLocalizedQueryBlock(
+        'sidebarAds',
+        `{
+          startTime: { gte: "${startDate}" }
+          and: [{ endTime: { lte: "${endDate}" } }]
+        }`,
+        sidebarAdFields
+      )}
+    }
+    `;
+  // Use the new cache endpoint instead of calling Strapi directly to minimize API calls
+  const url = new URL('/api/strapi/graphql-cache', window.location.origin);
+  url.searchParams.append('start_date', startDate.split('T')[0]); // Only use date part
+  url.searchParams.append('end_date', endDate.split('T')[0]);
+
+  return fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain',
+    },
+    body: query,
+  });
+}
+
+// The promotions request for the configured content source, or null when there is none.
+// Both sources answer with the same {data: {en_banners, he_banners, ...}} body.
+function requestPromotions() {
+  if (isSefariaContentSource()) {
+    return fetch(new URL(SITE_CONTENT_API.promotions, window.location.origin));
+  }
+  if (isStrapiConfigured()) {
+    return requestStrapiPromotions();
+  }
+  return null;
+}
+
+// Gets the promotions (banners, modals, sidebar ads) from the configured content source
 function StrapiDataProvider({ children }) {
   const [dataFromStrapiHasBeenReceived, setDataFromStrapiHasBeenReceived] = useState(false);
   const [strapiData, setStrapiData] = useState(null);
   const [modal, setModal] = useState(null);
   const [banner, setBanner] = useState(null);
   useEffect(() => {
-    if (typeof STRAPI_INSTANCE !== 'undefined' && STRAPI_INSTANCE) {
-      const getStrapiData = async () => {
-        let getDateWithoutTime = (date) => date.toISOString().split('T')[0];
-        let getJSONDateStringInLocalTimeZone = (date) => {
-          let parts = getDateWithoutTime(date).split('-');
-          return new Date(parts[0], parts[1] - 1, parts[2]).toJSON();
-        };
-        let [currentDate, twoWeeksAgo, twoWeeksFromNow] = Array(3)
-          .fill()
-          .map(() => {
-            return new Date();
-          });
-        twoWeeksFromNow.setDate(currentDate.getDate() + 14);
-        twoWeeksAgo.setDate(currentDate.getDate() - 14);
-        let startDate = getJSONDateStringInLocalTimeZone(twoWeeksAgo);
-        let endDate = getJSONDateStringInLocalTimeZone(twoWeeksFromNow);
-        // The GraphQL query fetches, per content type, every document whose WHOLE date window fits
-        // inside this ±14-day envelope around now (so a window can span four weeks at most). All
-        // overlapping documents arrive; which ONE a viewer sees is decided below by chooseContent.
-        const query = `
-        query {
-          ${buildLocalizedQueryBlock(
-            'banners',
-            `{
-              bannerStartDate: { gte: "${startDate}" }
-              and: [{ bannerEndDate: { lte: "${endDate}" } }]
-            }`,
-            bannerFields
-          )}
-          ${buildLocalizedQueryBlock(
-            'modals',
-            `{
-              modalStartDate: { gte: "${startDate}" }
-              and: [{ modalEndDate: { lte: "${endDate}" } }]
-            }`,
-            modalFields
-          )}
-          ${buildLocalizedQueryBlock(
-            'sidebarAds',
-            `{
-              startTime: { gte: "${startDate}" }
-              and: [{ endTime: { lte: "${endDate}" } }]
-            }`,
-            sidebarAdFields
-          )}
-        }
-        `;
-        // Use the new cache endpoint instead of calling Strapi directly to minimize API calls
-        const url = new URL('/api/strapi/graphql-cache', window.location.origin);
-        url.searchParams.append('start_date', startDate.split('T')[0]); // Only use date part
-        url.searchParams.append('end_date', endDate.split('T')[0]);
-
-        const result = fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain',
-          },
-          body: query,
-        })
-          .then((response) => {
-            if (!response.ok) {
-              throw new Error(`HTTP Error: ${response.statusText}`);
-            }
-            return response.json();
-          })
-          .then((result) => {
-            // GraphQL reports failures INSIDE a 200 response ({errors: [...], data: null}), and
-            // the cache endpoint passes those through uncached (sefaria/views.py). Treat them
-            // like the network failures they morally are. Without this guard a transient error
-            // is indistinguishable from "nothing published": the dismissal-key cleanup below
-            // would wipe every viewer's dismissal state, re-showing dismissed campaigns the
-            // moment the error clears. A REAL nothing-published response still carries a data
-            // OBJECT (with empty per-locale arrays), so it passes this check and proceeds.
-            if (!result?.data || result.errors) {
-              const errorsJson = result?.errors ? JSON.stringify(result.errors) : '';
-              // "Cannot query field" is GraphQL's schema-validation wording: the server's Strapi
-              // does not have a field this frontend asks for (most likely a frontend deployed
-              // ahead of a Strapi schema update — see the COMPATIBILITY CONTRACT note above).
-              // Naming the diagnosis here saves whoever reads the log from hunting a transient
-              // outage that is actually a version mismatch. Detection is diagnostics only — the
-              // failure handling is identical either way: nothing renders until the fetch works.
-              const schemaMismatchHint = /cannot query field/i.test(errorsJson)
-                ? ' (LIKELY SCHEMA MISMATCH: this frontend queries a field the Strapi environment lacks)'
-                : '';
-              throw new Error(
-                `Strapi response carried no data${schemaMismatchHint}` +
-                  (errorsJson ? `: ${errorsJson.slice(0, 500)}` : '')
-              );
-            }
-            setDataFromStrapiHasBeenReceived(true);
-
-            // Each content type's per-locale rows, keyed by locale, e.g. {en: [...], he: [...]}
-            const rowsByLocale = (contentType) =>
-              mapLocales((locale) => result.data?.[`${locale}_${contentType}`] || []);
-
-            const groupedModals = groupByDocumentIdWithDiagnostics(rowsByLocale('modals'), LOCALIZED_FIELDS.modal);
-            const groupedBanners = groupByDocumentIdWithDiagnostics(rowsByLocale('banners'), LOCALIZED_FIELDS.banner);
-            const groupedSidebarAds = groupByDocumentIdWithDiagnostics(
-              rowsByLocale('sidebarAds'),
-              LOCALIZED_FIELDS.sidebarAd
-            );
-
-            // Promotions is the only consumer of strapiData; it iterates each grouped ad's `locales`/`byLocale` directly, so no InterfaceText normalization needed here.
-            setStrapiData({ sidebarAds: groupedSidebarAds.documents });
-
-            // Forget dismissals of documents that are no longer in the payload, so a campaign
-            // republished much later gets a fresh chance. Dismissals of every LIVE document are
-            // kept — that is what lets selection fall through to the runner-up instead of
-            // re-showing something the viewer already closed.
-            const removeStaleDismissals = ({ prefix, keep }) => {
-              const keysToKeep = new Set(keep.map((name) => prefix + name));
-              // Collect keys first, then remove: deleting while looping shifts localStorage's indexing.
-              const allKeys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
-              allKeys
-                .filter((key) => key.startsWith(prefix) && !keysToKeep.has(key))
-                .forEach((key) => localStorage.removeItem(key));
-            };
-
-            // Only one modal and one banner can be displayed at a time. All the viewer gates
-            // (date window, locale, country, audience, dismissal) run HERE, during selection, so
-            // a document this viewer can't see is skipped in favor of one they can — not chosen
-            // and then suppressed at display time, which would leave the surface empty
-            // (sc-45891). Among several eligible documents the most specific one wins; see
-            // strapiSelection.js for the ranking tiers.
-            const viewerContext = buildViewerContext();
-            const chooseContent = (groupedResult, contentType, localizedFields) => {
-              const docs = groupedResult.documents.map((doc) => buildInterfaceTextDoc(doc, localizedFields));
-              const { storagePrefix, name } = CONTENT_FIELDS[contentType];
-              // A discarded row may be the only surviving representation of a still-live
-              // campaign. In that case the partial payload cannot prove the campaign vanished,
-              // so preserve this content type's dismissal keys until a healthy response arrives.
-              if (groupedResult.discardedRowCount === 0) {
-                removeStaleDismissals({ prefix: storagePrefix, keep: docs.map((doc) => doc[name]) });
-              }
-              return selectContent(docs, viewerContext, contentType);
-            };
-
-            setModal(chooseContent(groupedModals, ContentType.MODAL, LOCALIZED_FIELDS.modal));
-            setBanner(chooseContent(groupedBanners, ContentType.BANNER, LOCALIZED_FIELDS.banner));
-          })
-          .catch((error) => {
-            console.error('Failed to get strapi data: ', error);
-          });
-      };
-      getStrapiData();
+    const request = requestPromotions();
+    if (!request) {
+      return;
     }
+    request
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP Error: ${response.statusText}`);
+        }
+        return response.json();
+      })
+      .then((result) => {
+        // GraphQL reports failures INSIDE a 200 response ({errors: [...], data: null}), and
+        // the cache endpoint passes those through uncached (sefaria/views.py). Treat them
+        // like the network failures they morally are. Without this guard a transient error
+        // is indistinguishable from "nothing published": the dismissal-key cleanup below
+        // would wipe every viewer's dismissal state, re-showing dismissed campaigns the
+        // moment the error clears. A REAL nothing-published response still carries a data
+        // OBJECT (with empty per-locale arrays), so it passes this check and proceeds.
+        if (!result?.data || result.errors) {
+          const errorsJson = result?.errors ? JSON.stringify(result.errors) : '';
+          // "Cannot query field" is GraphQL's schema-validation wording: the server's Strapi
+          // does not have a field this frontend asks for (most likely a frontend deployed
+          // ahead of a Strapi schema update — see the COMPATIBILITY CONTRACT note above).
+          // Naming the diagnosis here saves whoever reads the log from hunting a transient
+          // outage that is actually a version mismatch. Detection is diagnostics only — the
+          // failure handling is identical either way: nothing renders until the fetch works.
+          const schemaMismatchHint = /cannot query field/i.test(errorsJson)
+            ? ' (LIKELY SCHEMA MISMATCH: this frontend queries a field the Strapi environment lacks)'
+            : '';
+          throw new Error(
+            `Strapi response carried no data${schemaMismatchHint}` + (errorsJson ? `: ${errorsJson.slice(0, 500)}` : '')
+          );
+        }
+        setDataFromStrapiHasBeenReceived(true);
+
+        // Each content type's per-locale rows, keyed by locale, e.g. {en: [...], he: [...]}
+        const rowsByLocale = (contentType) => mapLocales((locale) => result.data?.[`${locale}_${contentType}`] || []);
+
+        const groupedModals = groupByDocumentIdWithDiagnostics(rowsByLocale('modals'), LOCALIZED_FIELDS.modal);
+        const groupedBanners = groupByDocumentIdWithDiagnostics(rowsByLocale('banners'), LOCALIZED_FIELDS.banner);
+        const groupedSidebarAds = groupByDocumentIdWithDiagnostics(
+          rowsByLocale('sidebarAds'),
+          LOCALIZED_FIELDS.sidebarAd
+        );
+
+        // Promotions is the only consumer of strapiData; it iterates each grouped ad's `locales`/`byLocale` directly, so no InterfaceText normalization needed here.
+        setStrapiData({ sidebarAds: groupedSidebarAds.documents });
+
+        // Forget dismissals of documents that are no longer in the payload, so a campaign
+        // republished much later gets a fresh chance. Dismissals of every LIVE document are
+        // kept — that is what lets selection fall through to the runner-up instead of
+        // re-showing something the viewer already closed.
+        const removeStaleDismissals = ({ prefix, keep }) => {
+          const keysToKeep = new Set(keep.map((name) => prefix + name));
+          // Collect keys first, then remove: deleting while looping shifts localStorage's indexing.
+          const allKeys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+          allKeys
+            .filter((key) => key.startsWith(prefix) && !keysToKeep.has(key))
+            .forEach((key) => localStorage.removeItem(key));
+        };
+
+        // Only one modal and one banner can be displayed at a time. All the viewer gates
+        // (date window, locale, country, audience, dismissal) run HERE, during selection, so
+        // a document this viewer can't see is skipped in favor of one they can — not chosen
+        // and then suppressed at display time, which would leave the surface empty
+        // (sc-45891). Among several eligible documents the most specific one wins; see
+        // strapiSelection.js for the ranking tiers.
+        const viewerContext = buildViewerContext();
+        // /api/site-content/promotions reports rows the server dropped as malformed in
+        // meta.droppedRowCount ({banners, modals, sidebarAds}); they count like rows discarded here.
+        const serverDroppedRowCount = (payloadKey) =>
+          isSefariaContentSource() ? Number(result.meta?.droppedRowCount?.[payloadKey]) || 0 : 0;
+        const chooseContent = (groupedResult, contentType, localizedFields, payloadKey) => {
+          const docs = groupedResult.documents.map((doc) => buildInterfaceTextDoc(doc, localizedFields));
+          const { storagePrefix, name } = CONTENT_FIELDS[contentType];
+          // A discarded row may be the only surviving representation of a still-live
+          // campaign. In that case the partial payload cannot prove the campaign vanished,
+          // so preserve this content type's dismissal keys until a healthy response arrives.
+          if (groupedResult.discardedRowCount === 0 && serverDroppedRowCount(payloadKey) === 0) {
+            removeStaleDismissals({ prefix: storagePrefix, keep: docs.map((doc) => doc[name]) });
+          }
+          return selectContent(docs, viewerContext, contentType);
+        };
+
+        setModal(chooseContent(groupedModals, ContentType.MODAL, LOCALIZED_FIELDS.modal, 'modals'));
+        setBanner(chooseContent(groupedBanners, ContentType.BANNER, LOCALIZED_FIELDS.banner, 'banners'));
+      })
+      .catch((error) => {
+        console.error('Failed to get strapi data: ', error);
+      });
   }, []);
 
   return (

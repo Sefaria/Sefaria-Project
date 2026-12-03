@@ -7,6 +7,7 @@ import {
   isLightBackground,
 } from './sefaria/sidebarAds';
 import { adMatchesPageTypes } from './sefaria/pageTypes';
+import { sidebarAdIconSrc } from './sefaria/siteContentSource';
 import classNames from 'classnames';
 import Sefaria from './sefaria/sefaria';
 import Util from './sefaria/util';
@@ -193,14 +194,7 @@ const SidebarAd = React.memo(({ context, matchingAd }) => {
         style={useColoredTreatment ? { color: backgroundColor } : undefined}
       >
         {matchingAd.buttonIcon ? (
-          <img
-            // TODO: Create middleware to handle serving media assets to distinguish between different environments
-            // The absolute path is needed for debugging purposes to get the media asset from the local Strapi server
-            // The local Strapi instance provides a relative path through the API
-            src={(matchingAd.debug ? STRAPI_INSTANCE : '') + matchingAd.buttonIcon.url}
-            alt={matchingAd.buttonIcon.alternativeText}
-            aria-hidden="true"
-          />
+          <img src={sidebarAdIconSrc(matchingAd)} alt={matchingAd.buttonIcon.alternativeText} aria-hidden="true" />
         ) : null}
         {matchingAd.buttonText}
       </a>
