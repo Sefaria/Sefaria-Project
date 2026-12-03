@@ -3607,13 +3607,13 @@ const EHome = ({
                     ) : (
                       <ETipWrap>
                         {/* Off while the email needs confirming, with the same tooltip style as Add key. The chips show on
-                            wider screens only. */}
+                            wider screens only, so phones get no tooltip (the ⋮ menu item carries the note). */}
                         <button
                           type="button"
                           className="devE-chip"
                           data-agent-action="publish-project"
                           aria-disabled={!canCreate ? 'true' : null}
-                          aria-describedby={!canCreate ? 'devEPubTip-' + project.id : null}
+                          aria-describedby={!canCreate && !isPhone ? 'devEPubTip-' + project.id : null}
                           onClick={() => {
                             if (!canCreate) {
                               return;
@@ -3625,7 +3625,7 @@ const EHome = ({
                           <EPublishIcon />
                           {tK('developer.home.project_menu.publish.button')}
                         </button>
-                        {!canCreate ? (
+                        {!canCreate && !isPhone ? (
                           <span className="devPocPopover devE-tip" id={'devEPubTip-' + project.id} role="tooltip">
                             {E_CONFIRM_PUBLISH_TIP()}
                           </span>

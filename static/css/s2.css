@@ -19307,7 +19307,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   .devPocPage .devE-toolLink::after { inset-inline-start: 0; }
 }
 
-/* Publish off while the email needs confirming (Penina, 2026-12-02). Same disabled look as Add key and New project. */
+/* Publish off while the email needs confirming. Same disabled look as Add key and New project. */
 .devPocPage .devE-chip[aria-disabled="true"], .devPocPage .devE-chip[aria-disabled="true"]:hover,
 .devPocPage .devE-linkBtn[aria-disabled="true"], .devPocPage .devE-linkBtn[aria-disabled="true"]:hover {
   color: var(--medium-grey-legacy); /* gray-400 */
