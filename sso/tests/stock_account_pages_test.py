@@ -89,10 +89,9 @@ class StockAccountPagesTest(TestCase):
 
         mock_logger.warning.assert_not_called()
 
-    def test_provider_login_without_trailing_slash_is_not_sent_to_login(self):
-        response = self.client.get("/accounts/google/login")
-
-        self.assertNotEqual(urlparse(response.get("Location", "")).path, "/login")
+    def test_provider_login_without_trailing_slash_is_sent_to_login(self):
+        # Only the exact provider routes are served; the catch-all takes the slashless form before APPEND_SLASH can.
+        self.assert_redirects_to(self.client.get("/accounts/google/login"), "/login")
 
     def test_posting_to_stock_password_reset_is_redirected(self):
         response = self.client.post("/accounts/password/reset/", {"email": "someone@example.com"})
@@ -110,6 +109,7 @@ URLCONFS = ["sefaria.urls_library", "sefaria.urls_sheets"]
     [
         ("/accounts/google/login/", "google_login"),
         ("/accounts/google/login/callback/", "google_callback"),
+        ("/accounts/google/login/token/", "google_login_by_token"),
         ("/accounts/apple/login/", "apple_login"),
         ("/accounts/apple/login/callback/", "apple_callback"),
         ("/accounts/apple/login/callback/finish/", "apple_finish_callback"),
