@@ -3388,6 +3388,26 @@
   "refs": []
  },
  {
+  "id": "SHL-098",
+  "area": "reader-shell",
+  "group": "Reader experiments",
+  "name": "The Experiments page, feedback and the exit prompt",
+  "summary": "/experiments lists the experiments a reader may try as cards (Try with the confirmation sheet, or Exit for the one this browser is in; signed out, one that saves asks for an account). The bar's Feedback sends a comment; Exit asks first (a thumbs up or down, a comment, or leave without answering). Linked from the account menu in both readers and from account settings.",
+  "details": [
+   "Signed in, Start calls POST /api/experiments/<slug>/enter (enrolment; a 403 keeps the reader out) and Exit POST .../exit with the prompt's answer; signed out, entering a read-only experiment needs no request and the exit prompt's comment goes to POST .../feedback (rate-limited). Every write goes through src/lib/auth/http.ts.",
+   "From the page, Start goes to the experiment's start page; from a link on a text, the reader stays on that text.",
+   "Every analytics event carries `experiment: <slug>` while one is active (setAnalyticsDimension, src/lib/analytics/core.ts); experiment_catalogue_viewed, experiment_confirmation_shown (via page|link), experiment_feedback_sent.",
+   "Phone: cards stack with full-width 44px actions. Hebrew strings inline (InterfaceText).",
+   "Classic reader: Experiments in the account menu (desktop and phone) and a line in account settings, while the new reader is available (experiments/access.py page_linked)."
+  ],
+  "src": "reader-next: src/routes/experiments.index.tsx, src/features/experiments/ExperimentsPage.tsx, src/features/experiments/actions.ts, src/ui/ExperimentCard, src/ui/ExperimentFeedback, src/lib/experiments/api.ts; experiments/views.py, experiments/store.py; static/js/Header.jsx, static/js/SettingsPage.jsx",
+  "audience": "all",
+  "platform": "all",
+  "tier": "optional",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
   "id": "TXD-001",
   "area": "text-display",
   "group": "Copy and paste",

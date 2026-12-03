@@ -7,23 +7,58 @@ routing cookies say.
 
 ## Endpoints and modules
 
-| Route                                | Module                  | What it does                                                                     |
-| ------------------------------------ | ----------------------- | -------------------------------------------------------------------------------- |
-| `GET /api/experiments[?slug=<slug>]` | `views.py`, `access.py` | the experiments this viewer may see, each with `can_enter` and `reason` (anyone) |
+| Route                                   | Module                  | Who              | What it does                                                                     |
+| --------------------------------------- | ----------------------- | ---------------- | -------------------------------------------------------------------------------- |
+| `GET /api/experiments[?slug=<slug>]`    | `views.py`, `access.py` | anyone           | the experiments this viewer may see, each with `can_enter`, `reason`, `enrolled` |
+| `POST /api/experiments/<slug>/enter`    | `views.py`, `store.py`  | signed in (CSRF) | runs `may_enter`; upserts the enrolment and adds today to `days_entered`         |
+| `POST /api/experiments/<slug>/exit`     | `views.py`, `store.py`  | signed in (CSRF) | counts the exit; an optional rating or text is stored as feedback                |
+| `POST /api/experiments/<slug>/feedback` | `views.py`, `store.py`  | anyone (CSRF)    | stores a comment; rate-limited per session and per client address                |
 
-Phase 0 has only the catalogue. Enrolment, exit, votes, feedback and data (`/api/experiments/<slug>/…`) come in later phases.
+Votes and data (`/api/experiments/<slug>/vote`, `/data`) come in phase 2.
 
 `GET /api/experiments` returns `{"experiments": [...], "disabled": bool}`. Live experiments are listed for everyone, drafts for staff
 too; paused, graduated and retired ones for nobody. `?slug=` adds that one experiment when it is not listed for this viewer, as a
-short item (`slug`, `title`, `listed: false`, `can_enter`, `reason`), so a try-link (`?exp=<slug>`) can say it cannot be entered.
-`disabled` is true while the experiments kill switch or the new reader's is on. `owner_email` is never returned. Signed in:
-`Cache-Control: private, no-store`; signed out: `public, max-age=60`; always `Vary: Cookie`.
+short item (`slug`, `title`, `listed: false`, `can_enter`, `reason`, `enrolled`, `voted`), so a try-link (`?exp=<slug>`) can say it
+cannot be entered. `enrolled` is true where a signed-in viewer has an enrolment (one Mongo query for all items; false if Mongo fails);
+`voted` is false and `stats` null until phase 2. `disabled` is true while the experiments kill switch or the new reader's is on.
+`owner_email` is never returned. Signed in: `Cache-Control: private, no-store`; signed out: `public, max-age=60`; always
+`Vary: Cookie`.
+
+The writes take a JSON body and answer JSON; every error is `{"error": "<code>"}`. A malformed slug is treated as unknown.
+
+| Route      | Body                                                                                             | Answers                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `enter`    | none                                                                                             | 200 `{"enrolled": true}`; 401 `signin_required`; 403 the `may_enter` reason; 404 `unknown_experiment`  |
+| `exit`     | optional `{rating: 1 \| -1 \| null, text: ≤2000, path}`; feedback row when rating or text is set | 200 `{"ok": true}`; 400 `bad_request`; 401; 404; 413 `too_large`. Any status: a paused one still exits |
+| `feedback` | `{text: 1..2000 (required), rating?, path?}`                                                     | 201 `{"ok": true}`; 400; 404; 413; 429 `rate_limited` with `Retry-After`                               |
+
+"Signed in" means a session: a user authenticated another way (the chatbot's `X-Session-ID`) gets 401. Text is trimmed; `path` must be
+a same-site path (`models.start_path_error`) of at most 500 characters. Bodies over 16 KB get 413. Feedback is accepted for any
+known experiment whatever its status, stored with the user's id or null, and limited to `EXPERIMENTS_FEEDBACK_RATE_LIMIT` (10) per
+`EXPERIMENTS_FEEDBACK_RATE_WINDOW_SECONDS` (3600) per session (when the visitor has one) and, separately, per client address (as
+`reader/browser_errors.py` resolves it), in Django's default cache.
+
+### Mongo collections (`store.py`)
+
+| Collection               | Document                                                                                              | Indexes                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `experiment_enrollments` | `uid`, `slug`, `first_entered`, `last_entered`, `days_entered` (UTC `YYYY-MM-DD`, each once), `exits` | (`uid`, `slug`) unique; `slug` |
+| `experiment_feedback`    | `slug`, `uid` (null when signed out), `rating` (1, -1 or null), `text`, `path`, `created`             | `slug`                         |
+
+The indexes are registered in `sefaria/system/database.py` `ensure_indices`; `./manage.py ensure_mongo_indexes --create` builds them.
+
+### Links from the classic reader
+
+`access.page_linked()` (this deployment runs the new reader, `READER_OPTIN`, and its kill switch is off) reaches the page as the
+base prop `experimentsPageLinked`. When true, the classic header's account menu and mobile menu (Library module only) and the account
+settings page link to `/experiments`. There is no audience check, as for entry.
 
 | Module      | What it holds                                                                                                       |
 | ----------- | ------------------------------------------------------------------------------------------------------------------- |
 | `models.py` | `Experiment`, edited in Django admin. `clean()` validates the slug, `start_path` and dates; `save()` runs it too.   |
 | `access.py` | `may_enter(user, experiment) -> (bool, reason)` and `visible(user, experiment)`. The client never repeats the rule. |
 | `live.py`   | The catalogue rows and the kill switch, read from the database at most every 15 seconds per process.                |
+| `store.py`  | The Mongo collections: enrolments and feedback. Only this app's views write them.                                   |
 
 `may_enter` refuses, in order: `reader_off` (`reader_choice.next_disabled()`), `experiments_off` (remote config
 `feature.reader.experiments.disabled`), `not_live` (status is not `live`, unless `draft` for a staff user), `signin`
