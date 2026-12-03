@@ -2,7 +2,8 @@
  * The catalogue of experiments as the reader sees it: GET /api/experiments (Django, experiments/views.py) adapted to the reader's
  * types. The server decides what this viewer may enter (`can_enter`, `reason`); the client shows that and never repeats the rules.
  * The answer depends on the session (staff see drafts; enrolment, votes), so it is fetched on the page's own origin with the session
- * cookie and never persisted.
+ * cookie and never persisted. A signed-out answer may be cached for a minute by HTTP caches; the reader revalidates (`no-cache`), so a
+ * pause reaches it within the server's own 30-second cache.
  *
  * @feature SHL-095 Reader experiments: active experiment and try-link
  */
@@ -58,6 +59,8 @@ export interface Experiment {
   enrolled: boolean;
   voted: boolean;
   stats: ExperimentStats | null;
+  /** Shown on the Experiments page; false for a row the reader asked for by slug that this viewer may not see listed. */
+  listed: boolean;
 }
 
 export interface Catalogue {
@@ -92,6 +95,7 @@ interface RawExperiment {
   enrolled?: unknown;
   voted?: unknown;
   stats?: Record<string, unknown> | null;
+  listed?: unknown;
 }
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -143,6 +147,7 @@ export function adaptExperiment(r: RawExperiment): Experiment | null {
     enrolled: r.enrolled === true,
     voted: r.voted === true,
     stats: adaptStats(r.stats),
+    listed: r.listed !== false,
   };
 }
 
@@ -160,7 +165,7 @@ export const enterable = (c: Catalogue, slug: string): boolean => !c.disabled &&
 
 export async function fetchCatalogue(slug?: string | null, signal?: AbortSignal, fetchImpl: typeof fetch = globalThis.fetch): Promise<Catalogue> {
   const s = parseSlug(slug);
-  const r = await fetchImpl(sameOrigin(`${CATALOGUE_URL}${s ? `?slug=${s}` : ""}`), { credentials: "same-origin", signal, headers: { Accept: "application/json" } });
+  const r = await fetchImpl(sameOrigin(`${CATALOGUE_URL}${s ? `?slug=${s}` : ""}`), { credentials: "same-origin", signal, headers: { Accept: "application/json" }, cache: "no-cache" });
   if (!r.ok) throw new Error(`experiments catalogue: HTTP ${r.status}`);
   return adaptCatalogue(await r.json());
 }
