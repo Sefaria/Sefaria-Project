@@ -162,6 +162,7 @@ class SefariaPasswordResetForm(PasswordResetForm):
     ):
         """
         As PasswordResetForm.send_mail, with Mandrill click tracking off so the reset link points at Sefaria.
+        Copied from Django 6.0.4: compare with upstream when upgrading Django.
         """
         subject = "".join(loader.render_to_string(subject_template_name, context).splitlines())
         body = loader.render_to_string(email_template_name, context)
