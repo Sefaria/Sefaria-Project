@@ -387,6 +387,12 @@ class NoStoreTest(DeveloperApiTestCase):
         self.assertNotIn("static.hotjar.com", page)
         factory = RequestFactory()
         self.assertTrue(global_settings(factory.get("/settings/developer/projects/p1"))["SESSION_RECORDING_OFF"])
+        # The Developer tab can be opened from Account settings without a page load.
+        self.assertTrue(global_settings(factory.get("/settings/account"))["SESSION_RECORDING_OFF"])
+        account = self.client.get("/settings/account").content.decode()
+        self.assertNotIn("vwoCode", account)
+        self.assertNotIn("static.hotjar.com", account)
+        self.assertIn("sessionRecordingOff", account)
         self.assertFalse(global_settings(factory.get("/texts"))["SESSION_RECORDING_OFF"])
 
     def test_the_account_settings_page_embeds_the_developer_state_and_is_no_store_too(self):
