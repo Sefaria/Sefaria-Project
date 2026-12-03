@@ -8,7 +8,7 @@ import hashlib
 import ipaddress
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import structlog
 from django.conf import settings
@@ -50,20 +50,49 @@ def _pair(experiment, field: str) -> dict:
     return {"en": getattr(experiment, f"{field}_en"), "he": getattr(experiment, f"{field}_he")}
 
 
-def _public_stats(row: dict | None, staff: bool) -> dict | None:
-    """The stats a viewer sees: counts below MIN_PUBLIC_COUNT as null; up and down for staff only. None without a row."""
+def _shown(value) -> int | None:
+    return value if isinstance(value, int) and value >= MIN_PUBLIC_COUNT else None
+
+
+def _public_stats(row: dict | None, staff: bool, loved_rank: int | None = None) -> dict | None:
+    """
+    The stats a viewer sees, or None without a row. Counts below MIN_PUBLIC_COUNT are null. ``came_back_share`` (came_back / tried,
+    two decimals) only when both counts are shown. ``loved_rank`` (1 is most loved; null while tried is under 20) instead of the raw
+    ``loved``: for a known ``tried`` the Wilson bound maps one-to-one to ``votes``, so the raw value would give away a hidden vote
+    count. Staff also get ``loved``, ``up`` and ``down``.
+    """
     if row is None:
         return None
-    stats = {}
-    for field in PUBLIC_COUNTS:
-        value = row.get(field)
-        stats[field] = value if isinstance(value, int) and value >= MIN_PUBLIC_COUNT else None
-    # loved is stored as null while tried is under 20, which is never a hidden count
-    stats["loved"] = row.get("loved")
+    stats = {field: _shown(row.get(field)) for field in PUBLIC_COUNTS}
+    tried, came_back = stats["tried"], stats["came_back"]
+    stats["came_back_share"] = round(came_back / tried, 2) if tried and came_back is not None else None
+    stats["loved_rank"] = loved_rank
     if staff:
+        stats["loved"] = row.get("loved")
         for field in STAFF_COUNTS:
             stats[field] = row.get(field, 0)
     return stats
+
+
+def _loved_ranks(rows: dict[str, dict], slugs) -> dict[str, int]:
+    """
+    Rank by the stored ``loved`` among `slugs`, highest first (1 is most loved; equal values share a rank, the next one skips).
+    A slug without a ``loved`` value (tried under 20, or no stats row) has no rank.
+    """
+    scored = sorted(
+        (
+            (rows[slug]["loved"], slug)
+            for slug in slugs
+            if isinstance((rows.get(slug) or {}).get("loved"), (int, float))
+        ),
+        reverse=True,
+    )
+    ranks: dict[str, int] = {}
+    previous = None
+    for position, (loved, slug) in enumerate(scored, start=1):
+        ranks[slug] = ranks[scored[position - 2][1]] if previous == loved else position
+        previous = loved
+    return ranks
 
 
 def _is_new(experiment, now: datetime) -> bool:
@@ -180,8 +209,9 @@ def catalogue(request):
 
     ``enrolled`` and ``voted`` are true on the items a signed-in viewer has an enrolment in or a vote for (one query each).
     ``stats`` comes from experiment_stats (written hourly by experiments/stats.py; never counted here): {votes, tried, came_back,
-    votes_14d, tried_14d, loved}, each count below 10 as null, loved null while tried is under 20; staff also get up and down.
-    null when the experiment has no stats row yet. ``new`` is true while live_at is within 14 days.
+    votes_14d, tried_14d, came_back_share, loved_rank}, each count below 10 as null, came_back_share null unless both its counts are
+    shown, loved_rank among the live experiments listed (null while tried is under 20); staff also get loved, up and down. null when
+    the experiment has no stats row yet. ``new`` is true while live_at is within 14 days.
 
     Order (trending): votes_14d descending, then tried_14d descending, then live_at descending; the short item comes last.
 
@@ -206,8 +236,17 @@ def catalogue(request):
     stats = _stats_rows([e.slug for e in rows])
     rows.sort(key=_trending(stats))
     staff = access._is_staff(user)
+    ranks = _loved_ranks(stats, [e.slug for e in rows if e.status == Status.LIVE])
     items = [
-        _item(user, e, True, e.slug in enrolled, e.slug in voted, _public_stats(stats.get(e.slug), staff), now)
+        _item(
+            user,
+            e,
+            True,
+            e.slug in enrolled,
+            e.slug in voted,
+            _public_stats(stats.get(e.slug), staff, ranks.get(e.slug)),
+            now,
+        )
         for e in rows
     ]
     if named is not None:
@@ -423,8 +462,67 @@ def exit_experiment(request, slug):
     return JsonResponse({"ok": True})
 
 
-@require_POST
+FEEDBACK_PAGE_SIZE = 50
+
+
+@require_http_methods(["GET", "POST"])
 def feedback(request, slug):
+    """POST: a comment (feedback_post). GET: staff read the comments (feedback_list)."""
+    if request.method == "GET":
+        return feedback_list(request, slug)
+    return feedback_post(request, slug)
+
+
+def feedback_list(request, slug):
+    """
+    GET /api/experiments/<slug>/feedback[?page=N] -- staff only: the experiment's feedback, newest first, FEEDBACK_PAGE_SIZE a page.
+
+    Each row is {rating: 1 | -1 | null, text, path, created (ISO 8601), signed_in: bool}; the text is the stored plain text, as a
+    JSON string (never markup; the client shows it as text). No user id. The owner page that reads it comes in phase 3.
+
+    Returns:
+      200 {"feedback": [...], "page": N, "has_more": bool}   -- Cache-Control: private, no-store
+      400 {"error": "bad_request"}  -- page is not a whole number from 1
+      401 {"error": "signin_required"}
+      403 {"error": "staff_only"}   -- before the slug is looked at, so it says nothing about which slugs exist
+      404 {"error": "unknown_experiment"}
+    """
+    if not _signed_in(request):
+        return _error("signin_required", 401)
+    if not access._is_staff(request.user):
+        return _error("staff_only", 403)
+    experiment = _experiment_for(request, slug)
+    if experiment is None:
+        return _error("unknown_experiment", 404)
+    raw_page = request.GET.get("page", "1")
+    if not raw_page.isdigit() or int(raw_page) < 1:
+        return _error("bad_request", 400)
+    page = int(raw_page)
+    rows = store.feedback_page(experiment.slug, (page - 1) * FEEDBACK_PAGE_SIZE, FEEDBACK_PAGE_SIZE + 1)
+    items = [
+        {
+            "rating": row.get("rating"),
+            "text": row.get("text") or "",
+            "path": row.get("path") or "",
+            "created": _iso(_aware(row.get("created"))),
+            "signed_in": row.get("uid") is not None,
+        }
+        for row in rows[:FEEDBACK_PAGE_SIZE]
+    ]
+    response = JsonResponse({"feedback": items, "page": page, "has_more": len(rows) > FEEDBACK_PAGE_SIZE})
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    """pymongo returns naive datetimes in UTC."""
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
+@require_POST
+def feedback_post(request, slug):
     """
     POST /api/experiments/<slug>/feedback -- a comment on an experiment, from anyone (CSRF still applies).
 
@@ -456,22 +554,26 @@ def feedback(request, slug):
     return JsonResponse({"ok": True}, status=201)
 
 
-def _refused_for_vote_or_data(request, slug, needs_data: bool):
+def _refused_for_vote_or_data(request, slug, needs_data: bool, write: bool):
     """
     The shared checks of the vote and data routes, in order, as an error response, or (None, experiment) when they pass:
-    401 signin_required; 404 unknown_experiment; 403 no_data (data routes: stores_data is off); 403 <may_enter reason>;
-    403 not_enrolled.
+    401 signin_required; 404 unknown_experiment (also a draft, for anyone but staff); 403 no_data (data routes: stores_data is
+    off); for a write (adding a vote, PUT) 403 <may_enter reason>; 403 not_enrolled.
+
+    Reading and removing what is already the user's (withdrawing a vote, listing, reading or deleting saved data) needs only an
+    experiment that exists and an enrolment, so it works while the experiment is paused or switched off. Adding needs may_enter.
     """
     if not _signed_in(request):
         return _error("signin_required", 401), None
-    experiment = live.get(slug) if is_valid_slug(slug) else None
+    experiment = _experiment_for(request, slug)
     if experiment is None:
         return _error("unknown_experiment", 404), None
     if needs_data and not experiment.stores_data:
         return _error("no_data", 403), None
-    allowed, reason = access.may_enter(request.user, experiment)
-    if not allowed:
-        return _error(reason, 403), None
+    if write:
+        allowed, reason = access.may_enter(request.user, experiment)
+        if not allowed:
+            return _error(reason, 403), None
     if not store.is_enrolled(request.user.id, experiment.slug):
         return _error("not_enrolled", 403), None
     return None, experiment
@@ -482,16 +584,17 @@ def vote(request, slug):
     """
     POST /api/experiments/<slug>/vote -- add the user's vote; DELETE the same -- remove it. Both idempotent. Body: none.
 
-    The user must be signed in, enrolled, and the experiment enterable now (access.may_enter).
+    The user must be signed in and enrolled; adding a vote also needs the experiment enterable now (access.may_enter), while
+    withdrawing one works whatever its status (a paused experiment's vote can still be taken back).
 
     Returns:
       200 {"voted": true}  (POST) / {"voted": false}  (DELETE)
       401 {"error": "signin_required"}
-      403 {"error": "<reason>"}     -- may_enter's reason: reader_off, experiments_off or not_live
+      403 {"error": "<reason>"}     -- POST only: may_enter's reason, reader_off, experiments_off or not_live
       403 {"error": "not_enrolled"}
-      404 {"error": "unknown_experiment"}
+      404 {"error": "unknown_experiment"} -- also a draft, for anyone but staff
     """
-    refused, experiment = _refused_for_vote_or_data(request, slug, needs_data=False)
+    refused, experiment = _refused_for_vote_or_data(request, slug, needs_data=False, write=request.method == "POST")
     if refused is not None:
         return refused
     if request.method == "POST":
@@ -523,15 +626,15 @@ def data_keys(request, slug):
     """
     GET /api/experiments/<slug>/data -- the keys this user has saved in this experiment.
 
-    The experiment must have stores_data, be enterable (live, or draft for staff) and the user signed in and enrolled.
+    The experiment must have stores_data and the user be signed in and enrolled; it works whatever the experiment's status.
 
     Returns:
       200 {"keys": ["...", ...]}    -- sorted
       401 {"error": "signin_required"}
-      403 {"error": "no_data" | "<may_enter reason>" | "not_enrolled"}
-      404 {"error": "unknown_experiment"}
+      403 {"error": "no_data" | "not_enrolled"}
+      404 {"error": "unknown_experiment"} -- also a draft, for anyone but staff
     """
-    refused, experiment = _refused_for_vote_or_data(request, slug, needs_data=True)
+    refused, experiment = _refused_for_vote_or_data(request, slug, needs_data=True, write=False)
     if refused is not None:
         return refused
     return JsonResponse({"keys": store.data_keys(request.user.id, experiment.slug)})
@@ -542,16 +645,18 @@ def data_item(request, slug, key):
     """
     GET, PUT, DELETE /api/experiments/<slug>/data/<key> -- one saved value of this user in this experiment.
 
-    The same checks as data_keys, then the key must match ^[A-Za-z0-9_.-]{1,64}$.
+    The same checks as data_keys (a PUT also needs the experiment enterable now: access.may_enter; reading and deleting work
+    whatever its status), then the key must match ^[A-Za-z0-9_.-]{1,64}$.
       GET     200 {"value": <json>}; 404 {"error": "not_found"} when the key is not saved
       PUT     body {"value": <any JSON>} -> 200 {"ok": true}. 400 bad_request (not a JSON object with "value"); 413 too_large (the
               value, serialized, is over EXPERIMENTS_DATA_MAX_VALUE_BYTES); 409 too_many_keys (a new key while the user already
               has EXPERIMENTS_DATA_MAX_KEYS); 429 rate_limited with Retry-After (over EXPERIMENTS_DATA_RATE_LIMIT PUTs per
               EXPERIMENTS_DATA_RATE_WINDOW_SECONDS per user)
       DELETE  200 {"ok": true}, whether or not the key was saved
-    Also 400 {"error": "bad_key"}, 401 signin_required, 403 no_data / <may_enter reason> / not_enrolled, 404 unknown_experiment.
+    Also 400 {"error": "bad_key"}, 401 signin_required, 403 no_data / <may_enter reason> (PUT) / not_enrolled, 404
+    unknown_experiment (also a draft, for anyone but staff).
     """
-    refused, experiment = _refused_for_vote_or_data(request, slug, needs_data=True)
+    refused, experiment = _refused_for_vote_or_data(request, slug, needs_data=True, write=request.method == "PUT")
     if refused is not None:
         return refused
     if DATA_KEY_RE.fullmatch(key) is None:

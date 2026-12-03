@@ -7,9 +7,9 @@ import json
 from django.test import override_settings
 from django.utils import timezone
 
-from experiments import store
-from experiments.models import Status
-from experiments.tests.helpers import make_experiment
+from experiments import live, store
+from experiments.models import Experiment, Status
+from experiments.tests.helpers import make_experiment, set_experiments_switch
 from experiments.tests.routes_test import CSRF, LOCMEM
 from experiments.tests.votes_test import PhaseTwoBase
 
@@ -136,12 +136,35 @@ class DataTest(PhaseTwoBase):
         self.assertEqual((res.status_code, res.json()), (404, {"error": "unknown_experiment"}))
 
     def test_draft_for_staff_only(self):
+        # a draft is an unknown slug to anyone but staff, on every data route
         store.record_entry(self.user.id, "saver_draft", timezone.now())
-        res = self.put("k", {"value": 1}, slug="saver_draft")
-        self.assertEqual((res.status_code, res.json()), (403, {"error": "not_live"}))
+        for res in (
+            self.put("k", {"value": 1}, slug="saver_draft"),
+            self.get("k", slug="saver_draft"),
+            self.get(slug="saver_draft"),
+            self.client_.delete(data_url("saver_draft", "k"), HTTP_X_CSRFTOKEN=CSRF),
+        ):
+            self.assertEqual((res.status_code, res.json()), (404, {"error": "unknown_experiment"}))
         store.record_entry(self.staff.id, "saver_draft", timezone.now())
         res = self.put("k", {"value": 1}, client=self.client_for(self.staff), slug="saver_draft")
         self.assertEqual(res.status_code, 200)
+
+    def test_while_paused_saved_data_can_be_read_and_deleted_but_not_written(self):
+        self.put("k", {"value": 1})
+        Experiment.objects.filter(slug="saver").update(status=Status.PAUSED)
+        live.clear()
+        self.assertEqual(self.get("k").json(), {"value": 1})
+        self.assertEqual(self.get().json(), {"keys": ["k"]})
+        res = self.put("k", {"value": 2})
+        self.assertEqual((res.status_code, res.json()), (403, {"error": "not_live"}))
+        set_experiments_switch(True)
+        self.assertEqual(self.get("k").json(), {"value": 1})
+        res = self.client_.delete(data_url("saver", "k"), HTTP_X_CSRFTOKEN=CSRF)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.get().json(), {"keys": []})
+        # still only one's own, and only while enrolled
+        res = self.get(client=self.client_for(self.staff))
+        self.assertEqual((res.status_code, res.json()), (403, {"error": "not_enrolled"}))
 
     def test_csrf_is_enforced_on_put_and_delete(self):
         client = self.client_for(self.user, csrf=False)

@@ -64,13 +64,15 @@ def delete_user_account(uid, confirm=True):
     db.profiles.delete_one({"id": uid})
     # The developer settings' email-confirmation throttle
     db.developer_confirmation_throttle.delete_many({"uid": uid})
-    # Reader Experiments: enrolments, votes, feedback and saved data. A failure is logged and the deletion goes on.
+    # Reader Experiments: enrolments, votes, feedback and saved data. Mongo, like the steps above: a failure stops the deletion
+    # before the account goes (run it again, or ./manage.py purge_experiment_user <uid>).
     from experiments import store as experiments_store
 
     try:
         experiments_store.delete_user(uid)
-    except Exception as e:
-        logger.error("Failed to delete experiment rows", uid=uid, error=f"{type(e).__name__}: {e}")
+    except Exception:
+        logger.exception("Failed to delete experiment rows", uid=uid)
+        raise
     # Delete User Object
     user = User.objects.get(id=uid)
     user.delete()

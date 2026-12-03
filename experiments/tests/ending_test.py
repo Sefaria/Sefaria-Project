@@ -148,7 +148,8 @@ class ComputeStatsTest(MongoBase):
         self.assertEqual(item["stats"]["tried"], 25)
         self.assertEqual(item["stats"]["votes"], 12)
         self.assertIsNone(item["stats"]["came_back"])
-        self.assertAlmostEqual(item["stats"]["loved"], stats.wilson_lower_bound(12, 25))
+        self.assertEqual(item["stats"]["loved_rank"], 1)
+        self.assertNotIn("loved", item["stats"])
         self.assertNotIn("up", item["stats"])
 
 
@@ -202,7 +203,7 @@ class PurgeTest(MongoBase):
             live_at=self.now - timedelta(days=90),
             ends_at=self.now - timedelta(days=29),
         )
-        make_experiment(slug="undated", status=Status.RETIRED)
+        make_experiment(slug="undated", status=Status.RETIRED)  # save() gives it ends_at now: purged in 30 days
         make_experiment(
             slug="grad_old",
             status=Status.GRADUATED,
@@ -227,6 +228,38 @@ class PurgeTest(MongoBase):
         out = StringIO()
         call_command("purge_retired_experiments", stdout=out)
         self.assertIn("long_gone:", out.getvalue())
+        self.assertEqual(set(self.counts("long_gone").values()), {0})
+
+    def test_retired_or_graduated_without_ends_at_gets_now(self):
+        before = timezone.now()
+        retired = make_experiment(slug="retired_now", status=Status.RETIRED)
+        graduated = make_experiment(slug="grad_now", status=Status.GRADUATED)
+        live_one = make_experiment(slug="still_live", status=Status.LIVE)
+        self.assertGreaterEqual(retired.ends_at, before)
+        self.assertGreaterEqual(graduated.ends_at, before)
+        self.assertIsNone(live_one.ends_at)
+        live_one.status = Status.RETIRED
+        live_one.save()
+        self.assertIsNotNone(Experiment.objects.get(slug="still_live").ends_at)
+
+    def test_a_retired_row_without_ends_at_is_reported_not_skipped_silently(self):
+        make_experiment(
+            slug="long_gone",
+            status=Status.RETIRED,
+            live_at=self.now - timedelta(days=90),
+            ends_at=self.now - timedelta(days=31),
+        )
+        make_experiment(slug="no_end", status=Status.RETIRED)
+        Experiment.objects.filter(slug="no_end").update(ends_at=None)  # changed around save()
+        self.fill("long_gone")
+        self.fill("no_end")
+        result = ending.purge_retired()
+        self.assertEqual(result.missing_ends_at, ["no_end"])
+        self.assertIn("long_gone", result)
+        out = StringIO()
+        with self.assertRaisesRegex(CommandError, "no_end"):
+            call_command("purge_retired_experiments", stdout=out)
+        self.assertEqual(self.counts("no_end")[store.ENROLLMENTS], 2)
         self.assertEqual(set(self.counts("long_gone").values()), {0})
 
 
@@ -290,15 +323,32 @@ class AccountDeletionTest(MongoBase):
         self.assertEqual(db[store.FEEDBACK].count_documents({"uid": None}), 1)
         self.assertFalse(User.objects.filter(id=self.uid).exists())
 
-    def test_a_failure_does_not_stop_the_deletion(self):
-        from sefaria.utils.user import delete_user_account
+    def test_a_failure_is_logged_and_stops_the_deletion_before_the_account_goes(self):
+        # as the other Mongo steps of delete_user_account: the account stays, so the deletion can be run again
+        from sefaria.utils import user as user_utils
 
         with (
-            patch("social.user_deleted.queue_user_deleted_webhooks"),
+            patch("social.user_deleted.queue_user_deleted_webhooks") as webhooks,
             patch.object(store, "delete_user", side_effect=RuntimeError("mongo down")),
+            patch.object(user_utils.logger, "exception") as logged,
+            self.assertRaises(RuntimeError),
         ):
-            self.assertTrue(delete_user_account(self.uid, confirm=False))
-        self.assertFalse(User.objects.filter(id=self.uid).exists())
+            user_utils.delete_user_account(self.uid, confirm=False)
+        logged.assert_called_once()
+        webhooks.assert_not_called()
+        self.assertTrue(User.objects.filter(id=self.uid).exists())
+
+    def test_purge_experiment_user_command(self):
+        for uid in (self.uid, self.uid + 1):
+            store.record_entry(uid, "one", self.now)
+            store.add_vote(uid, "one", self.now)
+            store.add_feedback("one", uid, None, "x", "", self.now)
+            store.data_put(uid, "one", "k", "1", self.now)
+        out = StringIO()
+        call_command("purge_experiment_user", str(self.uid), stdout=out)
+        self.assertEqual(set(self.user_rows(self.uid).values()), {0})
+        self.assertEqual(set(self.user_rows(self.uid + 1).values()), {1})
+        self.assertIn("experiment_votes: 1 deleted", out.getvalue())
 
 
 def test_purge_refused_error_names_the_status():

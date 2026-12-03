@@ -42,8 +42,20 @@ def purge(slug: str, force: bool = False) -> dict[str, int]:
     return counts
 
 
-def purge_retired(now: datetime | None = None) -> dict[str, dict[str, int]]:
-    """Purges every retired experiment whose ends_at is more than PURGE_AFTER_DAYS past. Returns the counts, by slug."""
+class PurgeRetiredResult(dict):
+    """The counts purged, by slug; ``missing_ends_at``: the retired slugs not purged because their ends_at is empty."""
+
+    def __init__(self, purged: dict[str, dict[str, int]], missing_ends_at: list[str]):
+        super().__init__(purged)
+        self.missing_ends_at = missing_ends_at
+
+
+def purge_retired(now: datetime | None = None) -> PurgeRetiredResult:
+    """
+    Purges every retired experiment whose ends_at is more than PURGE_AFTER_DAYS past. Returns the counts, by slug. A retired row
+    with no ends_at is never purged (when it ended is unknown) and is reported as an error: logged, and listed in
+    ``missing_ends_at`` (the model sets ends_at when a row is saved retired, so only a row changed around save() has none).
+    """
     from experiments.models import Experiment, Status
 
     now = now or timezone.now()
@@ -51,7 +63,12 @@ def purge_retired(now: datetime | None = None) -> dict[str, dict[str, int]]:
     purged = {}
     for slug in Experiment.objects.filter(status=Status.RETIRED, ends_at__lt=cutoff).values_list("slug", flat=True):
         purged[slug] = purge(slug)
-    return purged
+    missing = sorted(
+        Experiment.objects.filter(status=Status.RETIRED, ends_at__isnull=True).values_list("slug", flat=True)
+    )
+    for slug in missing:
+        logger.error("experiments_retired_without_ends_at", slug=slug)
+    return PurgeRetiredResult(purged, missing)
 
 
 def export_lines(slug: str):

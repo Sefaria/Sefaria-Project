@@ -86,7 +86,7 @@ class VoteTest(PhaseTwoBase):
         res = self.post(self.client_for(self.user), url("nope_none", "vote"))
         self.assertEqual((res.status_code, res.json()), (404, {"error": "unknown_experiment"}))
 
-    def test_a_paused_experiment_or_the_switch_refuses_with_the_reason(self):
+    def test_a_paused_experiment_or_the_switch_refuses_a_new_vote_with_the_reason(self):
         client = self.enrolled_client()
         store.record_entry(self.user.id, "a_paused", timezone.now())
         res = self.post(client, url("a_paused", "vote"))
@@ -95,6 +95,26 @@ class VoteTest(PhaseTwoBase):
         res = self.post(client, url("live_one", "vote"))
         self.assertEqual((res.status_code, res.json()), (403, {"error": "experiments_off"}))
         self.assertEqual(self.votes(), [])
+
+    def test_a_vote_can_be_withdrawn_while_paused_or_switched_off(self):
+        client = self.enrolled_client()
+        self.post(client, url("live_one", "vote"))
+        Experiment.objects.filter(slug="live_one").update(status=Status.PAUSED)
+        live.clear()
+        set_experiments_switch(True)
+        res = self.delete(client, url("live_one", "vote"))
+        self.assertEqual((res.status_code, res.json()), (200, {"voted": False}))
+        self.assertEqual(self.votes(), [])
+        # withdrawing still needs an enrolment
+        res = self.delete(self.client_for(self.staff), url("live_one", "vote"))
+        self.assertEqual((res.status_code, res.json()), (403, {"error": "not_enrolled"}))
+
+    def test_a_draft_is_an_unknown_slug_for_anyone_but_staff(self):
+        client = self.enrolled_client(slug="a_draft")
+        for res in (self.post(client, url("a_draft", "vote")), self.delete(client, url("a_draft", "vote"))):
+            self.assertEqual((res.status_code, res.json()), (404, {"error": "unknown_experiment"}))
+        staff = self.enrolled_client(self.staff, slug="a_draft")
+        self.assertEqual(self.post(staff, url("a_draft", "vote")).status_code, 200)
 
     def test_csrf_is_enforced(self):
         self.enrolled_client()
@@ -148,15 +168,68 @@ class CatalogueStatsTest(PhaseTwoBase):
     def test_no_stats_row_is_null(self):
         self.assertIsNone(self.by_slug()["live_one"]["stats"])
 
-    def test_counts_below_ten_are_null_and_up_down_are_staff_only(self):
+    def test_counts_below_ten_are_null_and_loved_up_down_are_staff_only(self):
         self.stats_row("live_one", tried=40, came_back=9, votes=10, votes_14d=3, tried_14d=25, loved=0.12, up=2, down=1)
         public = self.by_slug(self.user)["live_one"]["stats"]
         self.assertEqual(
-            public, {"tried": 40, "came_back": None, "votes": 10, "votes_14d": None, "tried_14d": 25, "loved": 0.12}
+            public,
+            {
+                "tried": 40,
+                "came_back": None,
+                "votes": 10,
+                "votes_14d": None,
+                "tried_14d": 25,
+                "came_back_share": None,
+                "loved_rank": 1,
+            },
         )
         self.assertEqual(self.by_slug()["live_one"]["stats"], public)
         staff = self.by_slug(self.staff)["live_one"]["stats"]
-        self.assertEqual(staff, {**public, "up": 2, "down": 1})
+        self.assertEqual(staff, {**public, "loved": 0.12, "up": 2, "down": 1})
+
+    def test_no_non_staff_field_gives_away_a_hidden_vote_count(self):
+        # for a known tried, the raw Wilson bound maps one-to-one to votes; with votes under 10 two answers must be identical
+        from experiments.stats import wilson_lower_bound
+
+        answers = []
+        for votes in (3, 4):
+            self.stats_row(
+                "live_one",
+                tried=40,
+                came_back=12,
+                votes=votes,
+                votes_14d=votes,
+                tried_14d=30,
+                loved=wilson_lower_bound(votes, 40),
+                up=votes,
+                down=0,
+            )
+            answers.append([self.by_slug(user)["live_one"]["stats"] for user in (None, self.user)])
+        self.assertEqual(answers[0], answers[1])
+        self.assertNotIn("loved", answers[0][0])
+        self.assertIsNone(answers[0][0]["votes"])
+
+    def test_came_back_share_and_loved_rank(self):
+        make_experiment(slug="live_two", status=Status.LIVE)
+        make_experiment(slug="live_three", status=Status.LIVE)
+        self.stats_row("live_one", tried=40, came_back=10, loved=0.2)
+        self.stats_row("live_two", tried=40, came_back=9, loved=0.5)
+        self.stats_row("live_three", tried=15, loved=None)
+        items = self.by_slug()
+        self.assertEqual(items["live_one"]["stats"]["came_back_share"], 0.25)
+        self.assertIsNone(items["live_two"]["stats"]["came_back_share"])  # came_back hidden, so is its share
+        self.assertEqual(
+            [items[s]["stats"]["loved_rank"] for s in ("live_two", "live_one", "live_three")],
+            [1, 2, None],
+        )
+
+    def test_equal_loved_share_a_rank(self):
+        make_experiment(slug="live_two", status=Status.LIVE)
+        make_experiment(slug="live_three", status=Status.LIVE)
+        for slug, loved in (("live_one", 0.3), ("live_two", 0.3), ("live_three", 0.1)):
+            self.stats_row(slug, tried=30, loved=loved)
+        items = self.by_slug()
+        self.assertEqual([items[s]["stats"]["loved_rank"] for s in ("live_one", "live_two", "live_three")], [1, 1, 3])
 
     def test_trending_order_uses_the_real_counts(self):
         now = timezone.now()
@@ -214,3 +287,53 @@ class CatalogueStatsTest(PhaseTwoBase):
             self.assertIn("Cookie", res["Vary"])
         self.assertEqual(theirs["Cache-Control"], "private, no-store")
         self.assertEqual(anon["Cache-Control"], "public, max-age=60")
+
+
+class StaffFeedbackListTest(PhaseTwoBase):
+    def rows(self, n, slug="live_one"):
+        base = timezone.now()
+        for i in range(n):
+            store.add_feedback(
+                slug,
+                self.user.id if i % 2 else None,
+                1 if i % 3 == 0 else None,
+                f"note {i}",
+                "/Genesis.1",
+                base + timedelta(seconds=i),
+            )
+
+    def test_staff_read_feedback_newest_first_paged(self):
+        from experiments.views import FEEDBACK_PAGE_SIZE
+
+        self.rows(FEEDBACK_PAGE_SIZE + 3)
+        client = self.client_for(self.staff)
+        first = client.get(url("live_one", "feedback"))
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first["Cache-Control"], "private, no-store")
+        body = first.json()
+        self.assertEqual((body["page"], body["has_more"], len(body["feedback"])), (1, True, FEEDBACK_PAGE_SIZE))
+        top = body["feedback"][0]
+        self.assertEqual(top["text"], f"note {FEEDBACK_PAGE_SIZE + 2}")
+        self.assertEqual(set(top), {"rating", "text", "path", "created", "signed_in"})  # no user id
+        self.assertTrue(top["created"].endswith("+00:00"))
+        second = client.get(url("live_one", "feedback") + "?page=2").json()
+        self.assertEqual(
+            (second["has_more"], [r["text"] for r in second["feedback"]]), (False, ["note 2", "note 1", "note 0"])
+        )
+
+    def test_text_comes_back_as_the_stored_text(self):
+        store.add_feedback("live_one", None, None, "<b>bold</b> & <script>x</script>", "", timezone.now())
+        [row] = self.client_for(self.staff).get(url("live_one", "feedback")).json()["feedback"]
+        self.assertEqual(row["text"], "<b>bold</b> & <script>x</script>")
+
+    def test_staff_only_and_says_nothing_about_slugs_to_others(self):
+        for slug in ("live_one", "a_draft", "no_such_one"):
+            res = self.client_for(self.user).get(url(slug, "feedback"))
+            self.assertEqual((res.status_code, res.json()), (403, {"error": "staff_only"}))
+            res = self.client_for().get(url(slug, "feedback"))
+            self.assertEqual((res.status_code, res.json()), (401, {"error": "signin_required"}))
+        staff = self.client_for(self.staff)
+        self.assertEqual(staff.get(url("no_such_one", "feedback")).status_code, 404)
+        self.assertEqual(staff.get(url("a_draft", "feedback")).status_code, 200)
+        for page in ("0", "-1", "x", "1.5"):
+            self.assertEqual(staff.get(url("live_one", "feedback") + f"?page={page}").status_code, 400, page)

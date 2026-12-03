@@ -13,6 +13,7 @@ routing cookies say.
 | `POST /api/experiments/<slug>/enter`                      | `views.py`, `store.py`  | signed in (CSRF)                     | runs `may_enter`; upserts the enrolment and adds today to `days_entered`                            |
 | `POST /api/experiments/<slug>/exit`                       | `views.py`, `store.py`  | signed in (CSRF)                     | counts the exit; an optional rating or text is stored as feedback                                   |
 | `POST /api/experiments/<slug>/feedback`                   | `views.py`, `store.py`  | anyone (CSRF)                        | stores a comment; rate-limited per user or address, and for everyone together                       |
+| `GET /api/experiments/<slug>/feedback[?page=N]`           | `views.py`, `store.py`  | staff                                | the comments, newest first, 50 a page: `{feedback, page, has_more}`                                 |
 | `POST`, `DELETE /api/experiments/<slug>/vote`             | `views.py`, `store.py`  | signed in, enrolled (CSRF)           | adds or removes the user's vote; idempotent                                                         |
 | `GET /api/experiments/<slug>/data`                        | `views.py`, `store.py`  | signed in, enrolled                  | the user's saved keys in this experiment                                                            |
 | `GET`, `PUT`, `DELETE /api/experiments/<slug>/data/<key>` | `views.py`, `store.py`  | signed in, enrolled (CSRF on writes) | one saved value; the experiment's only write path                                                   |
@@ -22,8 +23,10 @@ too; paused, graduated and retired ones for nobody. `?slug=` adds that one exper
 short item (`slug`, `title`, `listed: false`, `can_enter`, `reason`, `enrolled`, `voted`), so a try-link (`?exp=<slug>`) can say it
 cannot be entered. `enrolled` and `voted` are true where a signed-in viewer has an enrolment or a vote (one Mongo query each for all
 items; false if Mongo fails). `stats` is read from `experiment_stats` (never counted per request): `{votes, tried, came_back,
-votes_14d, tried_14d, loved}`, every count below 10 as null and `loved` null while `tried` is under 20; staff also get `up` and
-`down`; `stats` is null when the experiment has no stats row yet (or Mongo fails). `new` is true while `live_at` is within 14 days.
+votes_14d, tried_14d, came_back_share, loved_rank}`, every count below 10 as null; `came_back_share` is `came_back / tried` (two
+decimals) when both are shown, else null; `loved_rank` is the rank by `loved` among the live experiments listed (1 is most loved,
+equal values share a rank; null while `tried` is under 20). The raw `loved` goes to staff only: for a known `tried` it maps one-to-one
+to `votes`, so it would give away a hidden vote count. Staff also get `loved`, `up` and `down`; `stats` is null when the experiment has no stats row yet (or Mongo fails). `new` is true while `live_at` is within 14 days.
 Listed items come in trending order: `votes_14d` descending, then `tried_14d`, then `live_at` descending (none last), using the
 stored counts, not the nulled ones; the short `?slug=` item comes last. `disabled` is true while the experiments kill switch or the
 new reader's is on.
@@ -57,9 +60,10 @@ stored with the user's id or null, and limited in Django's default cache, per `E
   separately, per session when the visitor has one;
 - then `EXPERIMENTS_FEEDBACK_RATE_LIMIT_GLOBAL` (500) from everyone together, as `reader/browser_errors.py` caps its beacons.
 
-The vote and data routes check, in order: signed in (401 `signin_required`), a known slug (404 `unknown_experiment`), for data
-`stores_data` (403 `no_data`), `may_enter` (403 with its reason, so live, or draft for staff), and an enrolment (403
-`not_enrolled`); then for data the key, `^[A-Za-z0-9_.-]{1,64}$` (400 `bad_key`). A `PUT` value is any JSON (not NaN or
+The vote and data routes check, in order: signed in (401 `signin_required`), a known slug (404 `unknown_experiment`; a draft too,
+for anyone but staff), for data `stores_data` (403 `no_data`), for adding (`POST` vote, `PUT` data) `may_enter` (403 with its
+reason, so live, or draft for staff), and an enrolment (403 `not_enrolled`). Withdrawing a vote and listing, reading or deleting
+one's own saved data need only the experiment and the enrolment, so they work while it is paused, retired or switched off; then for data the key, `^[A-Za-z0-9_.-]{1,64}$` (400 `bad_key`). A `PUT` value is any JSON (not NaN or
 Infinity); serialized compactly it may be at most `EXPERIMENTS_DATA_MAX_VALUE_BYTES` (65,536) bytes of UTF-8 (413), and a new key
 is refused once the user has `EXPERIMENTS_DATA_MAX_KEYS` (200) in the experiment (409; rewriting an existing key is fine). `PUT` is
 limited to `EXPERIMENTS_DATA_RATE_LIMIT` (120) per `EXPERIMENTS_DATA_RATE_WINDOW_SECONDS` (60) per user (429 with `Retry-After`).
@@ -91,9 +95,16 @@ default), which runs the command.
   `{"uid", "key", "value", "updated"}` per line, ordered by uid and key (stdout by default). Run it before purging a graduated one.
 - Daily, `./manage.py purge_retired_experiments` (Celery task `experiments.purge_retired`; Helm CronJob
   `experiments-purge-retired`, `cronJobs.experimentsPurgeRetired.enabled`, off by default) purges every `retired` experiment
-  whose `ends_at` is more than 30 days past. Graduated ones are left for an export first.
+  whose `ends_at` is more than 30 days past. Graduated ones are left for an export first. Saving a row as `retired` or
+  `graduated` with no `ends_at` sets it to now (`models.Experiment.save`); a retired row that still has none (changed around
+  `save()`) is not purged and is reported: logged as an error, and the command exits with an error naming it.
 - Account deletion: `sefaria.utils.user.delete_user_account` calls `store.delete_user(uid)`, removing the user's rows in
-  enrolments, votes, feedback and data. A failure there is logged and the account is still deleted.
+  enrolments, votes, feedback and data. As for the Mongo steps before it, a failure is logged (`logger.exception`) and stops the
+  deletion before the account is removed, so it can be run again. `./manage.py purge_experiment_user <uid>` removes one user's rows
+  on its own (cleanup).
+- Staff read an experiment's feedback with `GET /api/experiments/<slug>/feedback[?page=N]`: newest first, 50 a page, each row
+  `{rating, text, path, created, signed_in}` (plain text as a JSON string; no user id); 401 signed out, 403 `staff_only` for anyone
+  else (before the slug is looked at), 400 for a bad `page`. The owner page that reads it is phase 3.
 
 ### Mongo collections (`store.py`)
 

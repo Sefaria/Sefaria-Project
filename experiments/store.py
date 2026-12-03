@@ -71,6 +71,12 @@ def add_feedback(slug: str, uid: int | None, rating: int | None, text: str, path
     _db()[FEEDBACK].insert_one({"slug": slug, "uid": uid, "rating": rating, "text": text, "path": path, "created": now})
 
 
+def feedback_page(slug: str, skip: int, limit: int) -> list[dict]:
+    """`slug`'s feedback rows, newest first, `skip` then up to `limit` (staff listing)."""
+    cursor = _db()[FEEDBACK].find({"slug": slug}, {"_id": 0}).sort([("created", -1)]).skip(skip).limit(limit)
+    return list(cursor)
+
+
 def is_enrolled(uid: int, slug: str) -> bool:
     return _db()[ENROLLMENTS].count_documents({"uid": uid, "slug": slug}, limit=1) > 0
 
