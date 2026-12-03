@@ -20,7 +20,7 @@ from django.db.utils import DatabaseError
 
 logger = structlog.get_logger(__name__)
 
-TTL_SECONDS = 30
+TTL_SECONDS = 15
 
 _clock = time.monotonic  # patched in tests
 _lock = threading.Lock()

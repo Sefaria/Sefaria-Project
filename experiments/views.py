@@ -11,7 +11,7 @@ from django.utils.cache import patch_vary_headers
 from django.views.decorators.http import require_GET
 
 from experiments import access, live
-from experiments.models import is_valid_slug
+from experiments.models import Status, is_valid_slug
 from sefaria.helper import reader_choice
 
 PUBLIC_MAX_AGE_SECONDS = 60
@@ -28,10 +28,9 @@ def _pair(experiment, field: str) -> dict:
 def _item(user, experiment, listed: bool) -> dict:
     can_enter, reason = access.may_enter(user, experiment)
     if not listed:
-        # Named by ?slug= but not in this viewer's catalogue: enough for the client to say it cannot be entered, nothing more.
+        # Named by ?slug= but not in this viewer's catalogue (paused, retired, graduated): the reason, and no catalogue field at all.
         return {
             "slug": experiment.slug,
-            "title": _pair(experiment, "title"),
             "listed": False,
             "can_enter": can_enter,
             "reason": reason,
@@ -74,11 +73,13 @@ def catalogue(request):
     GET /api/experiments[?slug=<slug>] -- the experiments this viewer may see.
 
     Every viewer gets the live experiments; staff also get drafts. ``?slug=`` adds that one experiment even when it is not listed
-    for this viewer (a draft for a non-staff viewer, or a paused one), as a short item with ``listed: false``, so the client can
-    tell a try-link's visitor it cannot be entered. An unknown or malformed slug adds nothing.
+    for this viewer and is not a draft (paused, retired, graduated), as a short item with ``listed: false``, ``can_enter`` and
+    ``reason`` and no catalogue field (no title), so the client can tell a try-link's visitor it cannot be entered. For a viewer who
+    may not see drafts, a draft is indistinguishable from an unknown or malformed slug: nothing is added.
 
     Returns 200 { experiments: [...], disabled } -- disabled: the experiments kill switch or the new reader's is on.
-    Cache-Control: private, no-store for a signed-in viewer; public, max-age=60 for a signed-out one. Vary: Cookie.
+    Cache-Control: no-store with ``?slug=`` (the active experiment's check: a pause must reach the reader within the server's
+    TTL, never from a shared cache) or for a signed-in viewer (private); public, max-age=60 for the signed-out list. Vary: Cookie.
     """
     user = request.user
     rows = sorted(live.all_experiments(), key=_newest_first)
@@ -87,13 +88,15 @@ def catalogue(request):
     slug = request.GET.get("slug", "")
     if is_valid_slug(slug) and not any(item["slug"] == slug for item in items):
         named = live.get(slug)
-        if named is not None:
+        if named is not None and named.status != Status.DRAFT:
             items.append(_item(user, named, False))
 
     disabled = reader_choice.next_disabled() or live.experiments_disabled()
     response = JsonResponse({"experiments": items, "disabled": disabled})
     if user.is_authenticated:
         response["Cache-Control"] = "private, no-store"
+    elif slug:
+        response["Cache-Control"] = "no-store"
     else:
         response["Cache-Control"] = f"public, max-age={PUBLIC_MAX_AGE_SECONDS}"
     patch_vary_headers(response, ("Cookie",))

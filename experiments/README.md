@@ -23,7 +23,7 @@ short item (`slug`, `title`, `listed: false`, `can_enter`, `reason`), so a try-l
 | ----------- | ------------------------------------------------------------------------------------------------------------------- |
 | `models.py` | `Experiment`, edited in Django admin. `clean()` validates the slug, `start_path` and dates; `save()` runs it too.   |
 | `access.py` | `may_enter(user, experiment) -> (bool, reason)` and `visible(user, experiment)`. The client never repeats the rule. |
-| `live.py`   | The catalogue rows and the kill switch, read from the database at most every 30 seconds per process.                |
+| `live.py`   | The catalogue rows and the kill switch, read from the database at most every 15 seconds per process.                |
 
 `may_enter` refuses, in order: `reader_off` (`reader_choice.next_disabled()`), `experiments_off` (remote config
 `feature.reader.experiments.disabled`), `not_live` (status is not `live`, unless `draft` for a staff user), `signin`
@@ -36,7 +36,7 @@ short item (`slug`, `title`, `listed: false`, `can_enter`, `reason`), so a try-l
 - The new reader: remote config `feature.reader.next.disabled` (existing).
 
 remote_config's own cache reloads only in the process that saved a change, so `live.py` reads the experiments switch and the
-`Experiment` rows straight from the database with a 30-second cache: a pause or the switch reaches every pod within 30 seconds, no
+`Experiment` rows straight from the database with a 15-second cache: a pause or the switch reaches every pod within 15 seconds, no
 restart. A save in the same process clears its cache at once. (`next_disabled()` still goes through `remoteConfigCache`.)
 
 ## Adding to it

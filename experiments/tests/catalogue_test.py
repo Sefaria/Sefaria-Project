@@ -82,18 +82,26 @@ class CatalogueTest(TestCase):
         self.assertTrue(draft["can_enter"])
         self.assertNotIn("a_paused", [i["slug"] for i in staff])
 
-    def test_slug_param_returns_a_not_enterable_draft_for_non_staff(self):
+    def test_slug_param_for_a_draft_is_like_an_unknown_slug_for_non_staff(self):
         for viewer in (None, self.user):
-            items = self.get(viewer, slug="a_draft").json()["experiments"]
-            named = [i for i in items if i["slug"] == "a_draft"]
-            self.assertEqual(len(named), 1)
-            item = named[0]
-            self.assertFalse(item["listed"])
-            self.assertFalse(item["can_enter"])
-            self.assertEqual(item["reason"], "not_live")
-            self.assertEqual(item["title"], {"en": "Test", "he": "ניסוי"})
-            self.assertNotIn("description", item)
-            self.assertNotIn("pitch", item)
+            self.assertEqual(self.get(viewer, slug="a_draft").content, self.get(viewer, slug="nope_none").content)
+            self.assertNotIn("a_draft", self.slugs(self.get(viewer, slug="a_draft")))
+
+    def test_slug_param_for_a_paused_one_says_why_and_nothing_else(self):
+        for viewer in (None, self.user):
+            items = self.get(viewer, slug="a_paused").json()["experiments"]
+            paused = next(i for i in items if i["slug"] == "a_paused")
+            self.assertEqual(
+                paused,
+                {
+                    "slug": "a_paused",
+                    "listed": False,
+                    "can_enter": False,
+                    "reason": "not_live",
+                    "enrolled": False,
+                    "voted": False,
+                },
+            )
 
     def test_slug_param_for_paused_unknown_and_malformed(self):
         items = self.get(self.staff, slug="a_paused").json()["experiments"]
@@ -131,6 +139,9 @@ class CatalogueTest(TestCase):
         signed_in = self.get(self.user)
         self.assertEqual(signed_in["Cache-Control"], "private, no-store")
         self.assertIn("Cookie", signed_in["Vary"])
+        # the active experiment's check (?slug=) is never answered from a shared cache
+        self.assertEqual(self.get(slug="live_new")["Cache-Control"], "no-store")
+        self.assertEqual(self.get(self.user, slug="live_new")["Cache-Control"], "private, no-store")
 
     def test_post_is_refused(self):
         self.assertEqual(Client().post(URL).status_code, 405)

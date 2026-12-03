@@ -1,5 +1,5 @@
 """
-experiments/access.py and experiments/live.py: the may_enter matrix, catalogue visibility, and the 30-second cache that carries a
+experiments/access.py and experiments/live.py: the may_enter matrix, catalogue visibility, and the 15-second cache that carries a
 pause or the kill switch to every process.
 """
 
@@ -116,20 +116,20 @@ class LiveCacheTest(TestCase):
         self.addCleanup(live.clear)
         set_experiments_switch(False)
 
-    def test_kill_switch_changed_elsewhere_is_seen_after_30_seconds(self):
+    def test_kill_switch_changed_elsewhere_is_seen_after_15_seconds(self):
         self.assertFalse(live.experiments_disabled())
         # Another process saves the switch: this process gets no signal, only the database changes.
         RemoteConfigEntry.objects.filter(key=READER_EXPERIMENTS_DISABLED).update(raw_value="1")
-        self.now += 29
+        self.now += 14
         self.assertFalse(live.experiments_disabled())
         self.now += 2
         self.assertTrue(live.experiments_disabled())
 
-    def test_pause_changed_elsewhere_is_seen_after_30_seconds(self):
+    def test_pause_changed_elsewhere_is_seen_after_15_seconds(self):
         make_experiment(slug="pausable")
         self.assertEqual(live.get("pausable").status, Status.LIVE)
         Experiment.objects.filter(slug="pausable").update(status=Status.PAUSED)
-        self.now += 29
+        self.now += 14
         self.assertEqual(live.get("pausable").status, Status.LIVE)
         self.now += 2
         self.assertEqual(live.get("pausable").status, Status.PAUSED)
