@@ -19306,3 +19306,20 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 @media (max-width: 842px) {
   .devPocPage .devE-toolLink::after { inset-inline-start: 0; }
 }
+
+/* Publish off while the email needs confirming (Penina, 2026-12-02). Same disabled look as Add key and New project. */
+.devPocPage .devE-chip[aria-disabled="true"], .devPocPage .devE-chip[aria-disabled="true"]:hover,
+.devPocPage .devE-linkBtn[aria-disabled="true"], .devPocPage .devE-linkBtn[aria-disabled="true"]:hover {
+  color: var(--medium-grey-legacy); /* gray-400 */
+  background: none;
+  text-decoration: none;
+  cursor: not-allowed;
+}
+.devPocPage .devE-chip[aria-disabled="true"] svg, .devPocPage .devE-linkBtn[aria-disabled="true"] svg { color: var(--medium-grey-legacy); }
+.devPocPage .devE-headLinks .devE-tipWrap { position: relative; display: inline-flex; }
+.devPocPage .devE-pubOff { display: flex; flex-direction: column; align-items: flex-start; }
+.devPocPage .devE-pubOff .devE-btnNote { margin: 0 0 8px; }
+.devPocPage .devE-projMenuOff { flex-direction: column; align-items: flex-start; cursor: default; }
+.devPocPage .devE-projMenu .devE-projMenuOff { cursor: default; padding-block: 8px; }
+.devPocPage .devE-projMenuOff .devE-projMenuItem, .devPocPage .devE-projMenuOff .devE-projMenuItem svg { color: var(--medium-grey-legacy); /* gray-400 */ cursor: not-allowed; }
+.devPocPage .devE-projMenuNote { font-size: 14px; line-height: 1.5; color: var(--darker-grey); /* text-secondary */ white-space: normal; }
