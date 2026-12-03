@@ -13,6 +13,7 @@
  *    experiment's start page when this is not a text); Cancel, or an invalid or unavailable link, drops `exp` and leaves the reader
  *    where the browser would otherwise be (a full load when nothing else routes it to this client, so it lands in the classic reader).
  *  - Exit: clears the cookie and reloads the same address, which the browser's usual reader then serves.
+ *  - Return visits: while active and signed in, enters again once a UTC day per browser (actions.ts enterOncePerDay).
  *
  * @feature SHL-095 Reader experiments: active experiment and try-link
  * @feature SHL-097 Reader experiments: the experiment bar
@@ -28,7 +29,7 @@ import { clearExperimentCookie, setExperimentCookie } from "~/lib/experiments/co
 import { exitExperiment, sendExperimentFeedback, FEEDBACK_MAX, type Rating } from "~/lib/experiments/api";
 import { ExperimentFeedback } from "~/ui/ExperimentFeedback/ExperimentFeedback";
 import { Modal } from "~/ui/Modal/Modal";
-import { markEntered, secondsIn, startExperiment } from "./actions";
+import { enterOncePerDay, markEntered, secondsIn, startExperiment } from "./actions";
 import { ejectExperiment } from "~/lib/experiments/eject";
 import { tryLinkOf, withoutTryLink } from "~/lib/experiments/param";
 import { useViewer } from "~/features/auth/viewer";
@@ -149,6 +150,13 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
     setActiveExperiment({ slug: active, title: findExperiment(c, active)?.title ?? null });
   }, [active, activeQ.data, eject]);
 
+  // a return visit: enter again once a day while signed in (also enrols a reader who started signed out and signed in since)
+  const uid = viewer?.id ?? null;
+  useEffect(() => {
+    if (!active || uid === null || state.slug !== active) return; // only once the server said this browser may stay
+    void enterOncePerDay(active, uid);
+  }, [active, uid, state.slug]);
+
   // every analytics event carries the active experiment (lib/analytics/core.ts)
   useEffect(() => {
     setAnalyticsDimension("experiment", active);
@@ -260,6 +268,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
     const r = await startExperiment(sheet, {
       via: "link",
       signedIn: !!viewer,
+      uid: viewer?.id ?? null,
       qc,
       previous: active,
       here: { pathname: router.history.location.pathname, href: withoutTryLink(href()) },

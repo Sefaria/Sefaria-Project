@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { activeSlugOf } from "./active-slug";
-import { startExperiment } from "./actions";
+import { enterOncePerDay, startExperiment } from "./actions";
 import { adaptExperiment } from "~/lib/experiments/catalogue";
 
 const api = vi.hoisted(() => ({ enterExperiment: vi.fn(), exitExperiment: vi.fn() }));
@@ -47,5 +47,51 @@ describe("entering an experiment", () => {
     expect(api.enterExperiment).not.toHaveBeenCalled();
     expect(api.exitExperiment).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith("/Exodus.2?lang=bi");
+  });
+});
+
+// @feature SHL-095
+describe("return visits: entering again once a day", () => {
+  const DAY = 86_400_000;
+  const t0 = Date.UTC(2026, 11, 3, 9);
+  beforeEach(() => {
+    localStorage.clear();
+    api.enterExperiment.mockReset();
+    api.enterExperiment.mockResolvedValue({ ok: true, status: 200, data: { enrolled: true }, networkError: false });
+  });
+
+  it("enters on the first visit of a day and not again that day", async () => {
+    expect(await enterOncePerDay("sample_reading_time", 7, t0)).toBe("entered");
+    expect(await enterOncePerDay("sample_reading_time", 7, t0 + 3_600_000)).toBe("already");
+    expect(api.enterExperiment).toHaveBeenCalledTimes(1);
+  });
+
+  it("a visit on the next UTC day enters again (the server adds the day)", async () => {
+    await enterOncePerDay("sample_reading_time", 7, t0);
+    expect(await enterOncePerDay("sample_reading_time", 7, t0 + DAY)).toBe("entered");
+    expect(api.enterExperiment).toHaveBeenCalledTimes(2);
+  });
+
+  it("signing in while inside enrols: a new account enters even on a day this browser already entered", async () => {
+    await enterOncePerDay("sample_reading_time", 7, t0);
+    expect(await enterOncePerDay("sample_reading_time", 8, t0)).toBe("entered");
+    expect(api.enterExperiment).toHaveBeenLastCalledWith("sample_reading_time");
+  });
+
+  it("a refusal or an outage is not remembered, so the next load asks again", async () => {
+    api.enterExperiment.mockResolvedValueOnce({ ok: false, status: 0, data: {}, networkError: true });
+    expect(await enterOncePerDay("sample_reading_time", 7, t0)).toBe("failed");
+    expect(await enterOncePerDay("sample_reading_time", 7, t0)).toBe("entered");
+  });
+
+  it("one request at a time: two calls at once send one", async () => {
+    await Promise.all([enterOncePerDay("sample_reading_time", 7, t0), enterOncePerDay("sample_reading_time", 7, t0)]);
+    expect(api.enterExperiment).toHaveBeenCalledTimes(1);
+  });
+
+  it("starting signed in counts as today's entry", async () => {
+    await startExperiment(e, { via: "page", signedIn: true, uid: 7, qc: new QueryClient(), previous: null, here: { pathname: "/experiments", href: "/experiments" }, navigate: vi.fn() });
+    expect(await enterOncePerDay("sample_reading_time", 7)).toBe("already");
+    expect(api.enterExperiment).toHaveBeenCalledTimes(1);
   });
 });

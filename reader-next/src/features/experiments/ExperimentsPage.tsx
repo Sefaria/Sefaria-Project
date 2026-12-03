@@ -49,7 +49,7 @@ export function ExperimentsPage() {
   const start = async () => {
     if (!asked) return;
     setStarting(true);
-    const r = await startExperiment(asked, { via: "page", signedIn: !!viewer, qc, previous: active, here: here(), navigate: (href) => router.navigate({ href }) });
+    const r = await startExperiment(asked, { via: "page", signedIn: !!viewer, uid: viewer?.id ?? null, qc, previous: active, here: here(), navigate: (href) => router.navigate({ href }) });
     setStarting(false);
     setAsked(null);
     if (!r.ok) {
