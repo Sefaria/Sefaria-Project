@@ -636,7 +636,9 @@ def test_build_index_maps_never_exposes_partial_maps(monkeypatch):
 
     from sefaria.model import text as text_module
 
-    library.get_index("Genesis")  # make sure the maps are built
+    # Start from a fresh build, not whatever earlier tests left: get_index() caches alternate
+    # titles (e.g. "Avot") into _index_map as extra keys, which a rebuild then drops.
+    library._build_index_maps()
     full_index_count = len(library._index_map)
     full_title_keys = len(library._index_title_maps["en"])
     assert full_index_count > 100
@@ -695,8 +697,11 @@ def test_refused_toc_leaves_shared_copies_in_place(monkeypatch):
     import sefaria.system.cache as scache
     from sefaria.system.exceptions import BuildDegradationError
 
-    library.get_toc()
-    library.get_toc_with_authors()
+    # rebuild=True publishes to the shared cache. conftest empties that cache before every test,
+    # but a plain get_toc() returns this process's copy (still fresh from an earlier test) and
+    # never republishes it.
+    library.get_toc(rebuild=True)
+    library.get_toc_with_authors(rebuild=True)
     toc_before = scache.get_shared_cache_elem("toc")
     with_authors_before = scache.get_shared_cache_elem("toc_with_authors")
     assert toc_before and with_authors_before

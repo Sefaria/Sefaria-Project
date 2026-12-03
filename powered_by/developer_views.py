@@ -198,20 +198,27 @@ LINK_PAGE_TITLES = {
 }
 
 
+# The account a confirmed link belonged to, carried from the link to the confirmed page it redirects to.
+LINK_ACCOUNT_SESSION_KEY = "developer_link_account"
+
+
 @requires_developer_settings
 @xframe_options_deny
 @ensure_csrf_cookie
 def confirm_email(request, key):
     status = developer.confirm_email(request, key)
-    if status == developer.LinkStatus.CONFIRMED:
-        return redirect("/settings/developer/email-confirmed")
     if status == developer.LinkStatus.INVALID:
         raise Http404
+    account = developer.account_of_link(key)
+    if status == developer.LinkStatus.CONFIRMED:
+        # The confirmed page is a redirect away, so the account goes along in the session (for analytics only).
+        request.session[LINK_ACCOUNT_SESSION_KEY] = account
+        return redirect("/settings/developer/email-confirmed")
     return menu_page(
         request,
         page="developerEmailLink",
         title=LINK_PAGE_TITLES[status],
-        props={"initialDeveloperEmailLink": {"status": status, "key": key}},
+        props={"initialDeveloperEmailLink": {"status": status, "key": key, "account": account}},
     )
 
 
@@ -223,6 +230,12 @@ def email_confirmed_page(request):
         page="developerEmailConfirmed",
         title="Email confirmed",
         desc="Your email is confirmed for Sefaria developer settings.",
+        props={
+            "initialDeveloperEmailLink": {
+                "status": "confirmed",
+                "account": request.session.pop(LINK_ACCOUNT_SESSION_KEY, None),
+            }
+        },
     )
 
 

@@ -265,6 +265,18 @@ def _address_id_of_link(key):
         return None
 
 
+def account_of_link(key):
+    """
+    The id of the account an emailed link was sent to, or None if we didn't sign it or its address is gone. Only for
+    analytics: the link pages need no login, and this ties a visit to them to the account (the id GA already gets as
+    user_id for signed-in users).
+    """
+    pk = _address_id_of_link(key)
+    if pk is None:
+        return None
+    return EmailAddress.objects.filter(pk=pk).values_list("user_id", flat=True).first()
+
+
 def address_of_link(key):
     """The address an emailed link was sent for, or None if we didn't sign it or the address is gone."""
     pk = _address_id_of_link(key)

@@ -1025,5 +1025,7 @@
     "assistant_settings.errors.sign_in_again.error": "רעננו את הדף כדי להתחבר מחדש.",
     "assistant_settings.errors.too_many_changes.error": "יותר מדי שינויים. נסו שוב מאוחר יותר.",
     "assistant_settings.errors.unreachable.error": "לא הצלחנו להתחבר לעוזר הספרייה. נסו שוב.",
-    "assistant_settings.errors.try_again.button": "נסו שוב"
+    "assistant_settings.errors.try_again.button": "נסו שוב",
+    "assistant_settings.personalized.learn_more.url": "https://help.sefaria.org/hc/he",
+    "developer.common.confirm_email_to_publish": "אשרו את כתובת הדוא״ל בבאנר למעלה כדי לפרסם פרויקטים."
 }

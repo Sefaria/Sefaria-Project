@@ -283,8 +283,18 @@ class ConfirmationLinkTest(DeveloperApiTestCase):
         status, link = self.open_link(key)
 
         self.assertEqual(status, 200)
-        self.assertEqual(link, {"status": "expired", "key": key})
+        self.assertEqual(link, {"status": "expired", "key": key, "account": self.user.id})
         self.assertFalse(self.call("get", "state")[1]["emailVerified"])
+
+    def test_the_confirmed_page_names_the_links_account_once_for_analytics(self):
+        client = Client()  # no login: the link may be opened anywhere
+        self.assertEqual(client.get("/settings/developer/confirm-email/" + self.link_key()).status_code, 302)
+
+        first = page_props(client.get("/settings/developer/email-confirmed").content.decode("utf-8"))
+        again = page_props(client.get("/settings/developer/email-confirmed").content.decode("utf-8"))
+
+        self.assertEqual(first["initialDeveloperEmailLink"], {"status": "confirmed", "account": self.user.id})
+        self.assertEqual(again["initialDeveloperEmailLink"], {"status": "confirmed", "account": None})
 
     def test_a_new_link_for_an_expired_one_is_emailed_without_a_login_and_works(self):
         key = self.link_key(age=timedelta(days=4))
