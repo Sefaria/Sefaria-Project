@@ -33,6 +33,9 @@ import { openAssistantFromHeader, useAssistantShown } from "~/features/shell/ass
 import { LibraryAssistant } from "~/features/assistant/LibraryAssistant";
 import { SurfacePersistentSlot } from "~/features/surfaces/SurfacePersistentSlot";
 import { labOptIns, storeLabOptIns } from "~/features/shell/social-optin";
+import { activeExperiment } from "~/lib/experiments/cookie";
+import { storeActiveSlug } from "~/features/experiments/active-slug";
+import { ExperimentArea } from "~/features/experiments/ExperimentArea";
 import { SurfaceBesideClose, SurfaceBesidePane, SurfaceBesideToggle, useBeside, useBesideCollapsed } from "~/features/surfaces/SurfaceBeside";
 import { installLegacyEvents } from "~/lib/integration/legacy-events";
 import { remoteConfigQueryOptions } from "~/lib/shell/remote-config";
@@ -68,6 +71,8 @@ const prefsFromCookies = (header: string, diaspora: boolean, host?: string) => {
     host,
     /** The labs this browser opted in to (a Social link opts it in to `social`: features/shell/social-optin.ts). */
     labOptIns: labOptIns(header),
+    /** The active reader experiment (the `reader_exp` cookie: src/lib/experiments/cookie.ts), or null. */
+    experiment: activeExperiment(header),
   };
 };
 type RootPrefs = ReturnType<typeof prefsFromCookies>;
@@ -100,6 +105,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const prefs = typeof document === "undefined" ? await getRequestPrefs() : prefsFromCookies(document.cookie, pageDiaspora(), window.location.host);
     // the labs this browser opted in to, where useLab reads them (src/features/reader-state/labs.ts)
     storeLabOptIns(opts.context.queryClient, prefs.labOptIns);
+    // the active experiment, where the experiments shell and its bar read it (src/features/experiments/active-slug.ts)
+    storeActiveSlug(opts.context.queryClient, prefs.experiment);
     // Neither this client nor Django has a page here: the server asks for the reader's own 404 page (src/lib/routing/not-found.ts).
     // Thrown from beforeLoad so no page loader runs (none can fetch, or redirect instead of the 404); the reader's language rides on
     // the not-found's data and the signed-in reader is loaded first, so the 404 page is drawn in their language with their header.
@@ -273,6 +280,8 @@ function Shell() {
       <div className={appCss.header}>
         <SiteHeader next={loc.pathname + (loc.searchStr ?? "")} search={search} viewer={viewer} menuOpen={menuOpen} onMenuOpenChange={setMobileMenuOpen} optIn={optIn.actions} onOpenAssistant={assistantShown ? openAssistantFromHeader : undefined} />
       </div>
+      {/* the active experiment's bar, and a try-link's confirmation (src/features/experiments): nothing without one */}
+      <ExperimentArea reading={reading} />
       {/* the page and the Library Assistant side by side: docked, the widget is a full-height column in this row and the page narrows
           beside it (sefaria.org's #main, a flex row of .panelContainer and <lc-chatbot>) */}
       <div className={appCss.body} data-beside={beside ? (besideCollapsed ? "collapsed" : "") : undefined}>

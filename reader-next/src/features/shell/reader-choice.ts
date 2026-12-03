@@ -7,7 +7,7 @@
  *    sefaria/helper/reader_choice.py), then clear the cookie here too (and reader_follow, reader_social) and reload without `follow`: the
  *    next request goes to the classic reader.
  *  - Kill switch: remote config `feature.reader.next.disabled` true clears the cookie (and the routing cookies of follow me and Social,
- *    which bring readers who never opted in; follow/params.ts, shell/social-optin.ts) and reloads into the classic reader, without a `follow` parameter, at most once
+ *    which bring readers who never opted in; follow/params.ts, shell/social-optin.ts; and an experiment's, lib/experiments/cookie.ts) and reloads into the classic reader, without a `follow` parameter, at most once
  *    every RELOAD_INTERVAL_MS per browser session (a deployment that still serves this client must not reload forever, and a switch
  *    flipped again later still takes effect). Django must not set the cookie again meanwhile (Django's ReaderChoiceMiddleware).
  *
@@ -17,6 +17,8 @@ import { postJson, type PostResult } from "~/lib/auth/http";
 import { clearFollowCookie, hasFollowCookie, withoutFollowParam } from "~/features/reader-state/follow/params";
 import { reportError } from "~/lib/monitoring/error-reporter";
 import { clearSocialCookie, hasSocialCookie } from "./social-optin";
+import { clearExperimentCookie, hasExperimentCookie } from "~/lib/experiments/cookie";
+import { withoutTryLink } from "~/lib/experiments/param";
 
 /** Django's reader-choice endpoint (one constant, so it changes in one place). */
 export const READER_CHOICE_URL = "/api/reader-choice";
@@ -76,7 +78,7 @@ export interface LeaveDeps {
  */
 export function applyKillSwitch(remote: Record<string, unknown> | undefined, deps: LeaveDeps = {}): boolean {
   const doc = deps.doc ?? document;
-  if (!killSwitchOn(remote) || !(readerCookie(doc.cookie) || hasFollowCookie(doc.cookie) || hasSocialCookie(doc.cookie))) return false;
+  if (!killSwitchOn(remote) || !(readerCookie(doc.cookie) || hasFollowCookie(doc.cookie) || hasSocialCookie(doc.cookie) || hasExperimentCookie(doc.cookie))) return false;
   const storage = deps.storage === undefined ? safeSession() : deps.storage;
   const now = (deps.now ?? Date.now)();
   try {
@@ -89,13 +91,19 @@ export function applyKillSwitch(remote: Record<string, unknown> | undefined, dep
   clearReaderCookie(doc, deps.hostname ?? location.hostname);
   clearFollowCookie(doc);
   clearSocialCookie(doc);
+  clearExperimentCookie(doc);
   (deps.reload ?? reloadWithoutFollow)();
   return true;
 }
 
-/** Reload; an address still carrying `follow` (which nginx routes to this client) is replaced by the same address without it. */
+/**
+ * Reload; an address still carrying `follow` or an experiment's `exp` (both routed to this client by nginx) is replaced by the same
+ * address without them.
+ *
+ * @feature SHL-095 Reader experiments: active experiment and try-link (the kill switch and back to classic leave experiments too)
+ */
 export function reloadWithoutFollow(loc: Pick<Location, "pathname" | "search" | "hash" | "reload" | "replace"> = location): void {
-  const search = withoutFollowParam(loc.search);
+  const search = withoutTryLink(`/${withoutFollowParam(loc.search)}`).slice(1);
   if (search === loc.search) loc.reload();
   else loc.replace(`${loc.pathname}${search}${loc.hash}`);
 }
@@ -154,6 +162,7 @@ export async function backToClassic(deps: LeaveDeps & { post?: typeof postJson; 
   clearReaderCookie(doc, deps.hostname ?? location.hostname);
   clearFollowCookie(doc);
   clearSocialCookie(doc);
+  clearExperimentCookie(doc);
   (deps.reload ?? (() => reloadWithoutFollow()))();
   return { ok, status, timedOut };
 }
