@@ -1,0 +1,30 @@
+/* One row of the Experiments page (ExperimentCard.tsx). */
+.card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: var(--sefaria-space-3);
+  padding: var(--sefaria-space-4);
+  background: var(--sefaria-color-surface);
+  border: 1px solid var(--sefaria-color-border);
+  border-radius: var(--sefaria-radius-lg);
+  box-shadow: var(--sefaria-shadow-card);
+  list-style: none;
+}
+.card + .card { margin-block-start: var(--sefaria-space-3); }
+.card[data-active] { border-color: var(--sefaria-color-brand); }
+.rank { font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-h3); color: var(--sefaria-color-text-secondary); min-inline-size: 1.5em; }
+.body { grid-column: 2; min-inline-size: 0; }
+.card:not(:has(.rank)) .body { grid-column: 1 / 3; }
+.name { margin: 0; font-size: var(--sefaria-text-sans-body); font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sefaria-space-2); }
+.chip { padding: 0 var(--sefaria-space-2); border-radius: var(--sefaria-radius-pill); background: var(--sefaria-color-chip); color: var(--sefaria-color-text-on-chip); font-size: var(--sefaria-text-micro); font-weight: 400; }
+.pitch { margin: var(--sefaria-space-1) 0 0; font-size: var(--sefaria-text-sans-small); color: var(--sefaria-color-text-secondary); }
+.owner, .stats { margin: var(--sefaria-space-1) 0 0; font-size: var(--sefaria-text-caption); color: var(--sefaria-color-text-dark-grey); }
+.note { margin: var(--sefaria-space-2) 0 0; font-size: var(--sefaria-text-caption); color: var(--sefaria-color-text-secondary); }
+.actions { grid-column: 3; display: flex; gap: var(--sefaria-space-2); align-items: center; }
+
+@media (max-width: 600px) {
+  .card { grid-template-columns: auto 1fr; }
+  .actions { grid-column: 1 / -1; flex-direction: column; align-items: stretch; }
+  .actions > * { min-block-size: 44px; inline-size: 100%; }
+}
