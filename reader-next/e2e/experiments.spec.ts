@@ -330,6 +330,7 @@ test.describe("reader experiments", () => {
     await expect.poll(names).toEqual([expect.stringContaining("Beta"), expect.stringContaining("Gamma"), expect.stringContaining("Alpha")]);
     await page.getByRole("radio", { name: "Most loved" }).click();
     await expect.poll(names).toEqual([expect.stringContaining("Gamma"), expect.stringContaining("Alpha"), expect.stringContaining("Beta")]);
+    expect(new URL(page.url()).pathname).toBe("/experiments"); // no trailing slash for the server to redirect on reload
     await page.goBack();
     await expect.poll(() => new URL(page.url()).searchParams.get("sort")).toBe("newest");
     await page.goto("/experiments?sort=loved");
@@ -363,7 +364,7 @@ test.describe("reader experiments", () => {
     });
     await open(page, "/experiments?sort=newest&vote=aaa_one");
     await expect.poll(() => sent).toEqual(["POST /api/experiments/aaa_one/vote"]);
-    await expect.poll(() => new URL(page.url()).search).toBe("?sort=newest");
+    await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search; }).toBe("/experiments?sort=newest");
 
     await open(page, "/experiments?vote=bbb_two");
     await expect(page.getByTestId("experiment-notice")).toContainText("Try it to vote");

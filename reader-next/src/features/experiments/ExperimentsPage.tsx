@@ -60,7 +60,7 @@ export function ExperimentsPage() {
   const sortSearch = (v: Sort): { sort?: Sort } => (v === "trending" ? {} : { sort: v });
   const setSort = (v: Sort) =>
     void navigate({
-      to: "/experiments/",
+      to: "/experiments",
       search: sortSearch(v),
       replace: false,
       resetScroll: false,
@@ -118,7 +118,7 @@ export function ExperimentsPage() {
   useEffect(() => {
     if (!pendingVote || !q.data || handledVote.current === pendingVote) return;
     handledVote.current = pendingVote;
-    void navigate({ to: "/experiments/", search: sortSearch(sort), replace: true, resetScroll: false });
+    void navigate({ to: "/experiments", search: sortSearch(sort), replace: true, resetScroll: false });
     const e = findExperiment(q.data, pendingVote);
     if (!e || !e.listed || e.status !== "live" || e.voted || q.data.disabled) return;
     if (e.enrolled) void vote(e);
