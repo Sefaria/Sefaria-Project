@@ -131,6 +131,11 @@ class VerificationTest(DeveloperApiTestCase):
         self.assertEqual(mimetype, "text/html")
         self.assertIn('href="%s"' % link, html)
 
+    def test_the_confirmation_email_turns_off_mandrill_click_tracking(self):
+        self.call("post", "confirmation")
+
+        self.assertIs(mail.outbox[0].track_clicks, False)
+
     def test_the_emailed_link_confirms_the_address_without_a_login_and_turns_developer_settings_on(self):
         status, state = self.call("post", "confirmation")
 
