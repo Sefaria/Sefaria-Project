@@ -123,3 +123,5 @@ plan. Newest phase last.
 - Signed out, the exit prompt's comment is kept through `…/feedback`; a rating alone is not sent (there is no enrolment to count).
 - `…/exit` and `…/feedback` also answer 413 `too_large` for an oversized body; the feedback rate limit counts valid submissions only.
 - Signed-out writes need a `csrftoken`; the reader's `ensureCsrfToken` bootstraps one through allauth's session endpoint.
+- The first-load module check (phase 0 review fixes) also allows `src/features/experiments/experiments-head.ts`, the `/experiments`
+  route's title and description (817 B of source, strings only): TanStack's route tree holds every route's head up front.
