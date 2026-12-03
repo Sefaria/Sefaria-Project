@@ -750,6 +750,8 @@ localSettings:
   DEVELOPER_SETTINGS_ENABLED: "False"
   # With DEVELOPER_SETTINGS_ENABLED on, limits the developer tab and its routes to staff.
   DEVELOPER_SETTINGS_STAFF_ONLY: "False"
+  # Who is told by email about each new Powered by Sefaria submission; empty sends nothing.
+  POWERED_BY_SUBMISSION_EMAIL: "developers@sefaria.org"
   SESSION_COOKIE_SECURE: true
   SESSION_COOKIE_HTTPONLY: true
   SESSION_COOKIE_SAMESITE: "Lax"

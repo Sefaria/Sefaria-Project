@@ -1,0 +1,142 @@
+"""The email to the Powered by Sefaria team on each new submission from developer settings."""
+
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from django.core import mail
+from django.test import override_settings
+
+from powered_by.models import ApiProject
+from powered_by.submission_email import admin_change_path
+from powered_by.tests.developer_api_test import PROJECT, PUBLISH_ANSWERS, DeveloperApiTestCase
+
+
+@override_settings(POWERED_BY_SUBMISSION_EMAIL="pb-team@example.org")
+class SubmissionEmailTest(DeveloperApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.set_up_developer()
+        mail.outbox = []
+
+    def save(self, url, **fields):
+        with self.captureOnCommitCallbacks(execute=True):
+            status, state = self.call("post", url, {"project": {**PROJECT, **fields}})
+        self.assertEqual(status, 200, state)
+        return state
+
+    def submit(self, url="projects", **fields):
+        return self.save(url, visibility="public", poweredBy=PUBLISH_ANSWERS, **fields)
+
+    def private_project(self):
+        state = self.save("projects")
+        return "projects/" + state["projectId"]
+
+    def test_publishing_an_existing_project_sends_one_email_to_the_setting(self):
+        url = self.private_project()
+
+        self.submit(url, contactEmail="team@dafportal.org", organization="Daf Portal Inc")
+
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        profile = ApiProject.objects.get(id=int(url.split("/")[1])).profile
+        admin_path = admin_change_path(SimpleNamespace(urlconf="sefaria.urls_library"), profile.pk)
+        self.assertTrue(admin_path.endswith(f"/powered_by/project/{profile.pk}/change/"), admin_path)
+        self.assertNotIn("//", admin_path)
+        self.assertEqual(message.to, ["pb-team@example.org"])
+        self.assertEqual(message.reply_to, [self.user.email])
+        self.assertIn("Daf Portal", message.subject)
+        for text in (
+            "Daf Portal",
+            self.user.email,
+            "team@dafportal.org",
+            "Daf Portal Inc",
+            "https://dafportal.org/app",
+            admin_path,
+            " UTC",
+        ):
+            self.assertIn(text, message.body)
+        html, mimetype = message.alternatives[0]
+        self.assertEqual(mimetype, "text/html")
+        self.assertIn(f'href="http://testserver{admin_path}"', html)
+        self.assertIn('href="https://dafportal.org/app"', html)
+
+    def test_a_project_created_through_the_publish_form_sends_one_email(self):
+        self.submit()
+
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_the_html_version_escapes_what_the_submitter_typed(self):
+        self.submit(name="<b>Daf</b> & Co")
+
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "New Powered by Sefaria submission: <b>Daf</b> & Co")
+        self.assertIn("&lt;b&gt;Daf&lt;/b&gt; &amp; Co", message.alternatives[0][0])
+
+    def test_the_email_turns_off_mandrill_click_tracking(self):
+        self.submit()
+
+        self.assertIs(mail.outbox[0].track_clicks, False)
+
+    def test_saves_that_are_not_a_submission_send_nothing(self):
+        url = self.private_project()
+        self.save(url, name="Renamed")
+        self.save(url, visibility="public")
+        self.save("projects", visibility="public", name="Public, no answers")
+
+        self.assertEqual(mail.outbox, [])
+
+    def test_resubmitting_a_project_already_public_sends_nothing_more(self):
+        url = self.private_project()
+        self.submit(url)
+
+        self.submit(url, name="Renamed")
+
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_submitting_again_after_going_private_sends_a_new_email(self):
+        url = self.private_project()
+        self.submit(url)
+        self.save(url, visibility="private")
+
+        self.submit(url)
+
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_a_failed_save_sends_nothing(self):
+        url = self.private_project()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            status, _ = self.call(
+                "post", url, {"project": {**PROJECT, "visibility": "public", "poweredBy": {"categories": []}}}
+            )
+
+        self.assertEqual(status, 400)
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_failed_send_is_logged_and_the_submission_still_succeeds(self):
+        url = self.private_project()
+
+        with (
+            patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("SMTP down")),
+            self.assertLogs("powered_by.submission_email", level="ERROR") as logs,
+        ):
+            state = self.submit(url)
+
+        self.assertIn("submission email failed", logs.output[0])
+        project = next(p for p in state["projects"] if p["id"] == url.split("/")[1])
+        self.assertEqual(project["visibility"], "public")
+
+    def test_the_email_waits_for_the_commit(self):
+        url = self.private_project()
+
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            self.call("post", url, {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}})
+
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(len(callbacks), 1)
+
+    @override_settings(POWERED_BY_SUBMISSION_EMAIL="")
+    def test_an_empty_setting_sends_nothing(self):
+        self.submit()
+
+        self.assertEqual(mail.outbox, [])
