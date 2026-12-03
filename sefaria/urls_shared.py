@@ -28,16 +28,15 @@ from sso.views import MobileTokenObtainPairView, headless_endpoint_not_offered, 
 # its own URL names.
 _sso_provider_routes = "|".join(re.escape(provider) for provider in SOCIALACCOUNT_PROVIDERS)
 
-# allauth's headless email/password endpoints are not served; its signup endpoint is closed by
-# SefariaAccountAdapter.is_open_for_signup. The SSO provider, session and config endpoints stay.
-_headless_email_password_routes = (
-    r"auth/(?:login|reauthenticate|password/|email/|phone/)|account/(?:password/|email|phone)"
-)
+# Of allauth's headless API only the SSO provider, session and config endpoints are served; every
+# other route, including any a later allauth adds, answers 404. Signup is also closed by
+# SefariaAccountAdapter.is_open_for_signup.
+_served_headless_routes = r"config|auth/session|auth/provider/(?:signup|redirect|token)|account/providers"
 
 shared_patterns = [
-    re_path(rf"^_allauth/(?:browser|app)/v1/(?:{_headless_email_password_routes})", headless_endpoint_not_offered),
+    re_path(rf"^_allauth/(?:browser|app)/v1/(?!(?:{_served_headless_routes})$)", headless_endpoint_not_offered),
     path("_allauth/", include("allauth.headless.urls")),
-    re_path(rf"^accounts/(?!(?:{_sso_provider_routes})/login/)", redirect_stock_account_page),
+    re_path(rf"^accounts/(?!(?:{_sso_provider_routes})/login(?:/|$))", redirect_stock_account_page),
     path("accounts/", include("allauth.urls")),
     path("", include("sso.urls")),
     re_path(r"^login/?$", sefaria_views.CustomLoginView.as_view(), name="login"),

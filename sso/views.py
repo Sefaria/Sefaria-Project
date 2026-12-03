@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import urlencode
 
 import requests
 import structlog
@@ -13,6 +14,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.models import User
 from django.http import HttpResponseRedirect, JsonResponse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from rest_framework import exceptions
@@ -358,16 +360,31 @@ def redirect_stock_account_page(request):
     """
     allauth's stock account pages (signup, login, password reset, email, ...) are unstyled,
     frameable and skip /register's captcha, so they send the user to Sefaria's own auth pages.
+    A safe `next` is kept, as /register does.
     """
-    is_signup = request.path.rstrip("/").endswith("/signup")
-    return HttpResponseRedirect("/register" if is_signup else "/login")
+    path = request.path.rstrip("/")
+    if path.endswith("/3rdparty/signup"):
+        # allauth sends an SSO login here when the provider returned no email; the pending
+        # sign-in is left in the session and the user only sees /register.
+        pending = request.session.get("socialaccount_sociallogin") or {}
+        logger.warning(
+            "SSO signup reached allauth's social signup page",
+            provider=(pending.get("account") or {}).get("provider"),
+        )
+    target = "/register" if path.endswith("/signup") else "/login"
+    next_url = request.GET.get("next", "")
+    if next_url and url_has_allowed_host_and_scheme(
+        url=next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        target = f"{target}?{urlencode({'next': next_url})}"
+    return HttpResponseRedirect(target)
 
 
 def headless_endpoint_not_offered(request):
     """
-    allauth's headless email/password endpoints (login, password reset and change, email and
-    phone verification and management) duplicate Sefaria's own /api/auth/ views and account
-    settings without their checks, and no client calls them. Only the SSO provider flows and
-    session endpoints under /_allauth/ are served.
+    Only the SSO provider flows, the session and the config under /_allauth/ are served. allauth's
+    email/password endpoints (signup, login, login codes, password reset and change, email and
+    phone verification and management) duplicate Sefaria's own /register, /api/auth/ views and
+    account settings without their checks, and no client calls them.
     """
     return JsonResponse({"status": 404}, status=404)

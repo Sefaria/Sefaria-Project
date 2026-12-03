@@ -65,7 +65,7 @@ class HeadlessEmailSignupClosedTest(TestCase):
                     {"email": email, "password": "a-Strong-pass-123"},
                 )
 
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, 404)
                 self.assertFalse(User.objects.filter(email=email).exists())
 
     def test_config_reports_signup_closed(self):
@@ -77,7 +77,9 @@ class HeadlessEmailSignupClosedTest(TestCase):
 
 class HeadlessEmailPasswordEndpointsTest(TestCase):
     BLOCKED = (
+        "auth/signup",
         "auth/login",
+        "auth/code/confirm",
         "auth/reauthenticate",
         "auth/password/request",
         "auth/password/reset",
@@ -87,6 +89,9 @@ class HeadlessEmailPasswordEndpointsTest(TestCase):
         "account/password/change",
         "account/email",
         "account/phone",
+        "config/",
+        "auth/session/extra",
+        "auth/some-future-endpoint",
     )
 
     def test_email_password_endpoints_are_not_served(self):

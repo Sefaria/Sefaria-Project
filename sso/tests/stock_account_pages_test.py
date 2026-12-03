@@ -1,5 +1,6 @@
 import sys
-from urllib.parse import urlparse
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from django.contrib.auth.models import User
@@ -57,6 +58,41 @@ class StockAccountPagesTest(TestCase):
 
         self.assert_redirects_to(response, "/register")
         self.assertFalse(User.objects.filter(email="bot@example.com").exists())
+
+    def test_safe_next_is_kept(self):
+        for path, target in (("/accounts/3rdparty/login/cancelled/", "/login"), ("/accounts/signup/", "/register")):
+            with self.subTest(path=path):
+                response = self.client.get(path, {"next": "/texts?tab=1"})
+                self.assert_redirects_to(response, target)
+                self.assertEqual(parse_qs(urlparse(response["Location"]).query)["next"], ["/texts?tab=1"])
+
+    def test_offsite_next_is_dropped(self):
+        response = self.client.get("/accounts/3rdparty/login/error/", {"next": "https://evil.example.com/"})
+
+        self.assert_redirects_to(response, "/login")
+        self.assertNotIn("next", parse_qs(urlparse(response["Location"]).query))
+
+    def test_social_signup_page_is_logged(self):
+        session = self.client.session
+        session["socialaccount_sociallogin"] = {"account": {"provider": "apple"}}
+        session.save()
+
+        with patch("sso.views.logger") as mock_logger:
+            self.assert_redirects_to(self.client.get("/accounts/3rdparty/signup/"), "/register")
+
+        mock_logger.warning.assert_called_once()
+        self.assertEqual(mock_logger.warning.call_args.kwargs["provider"], "apple")
+
+    def test_plain_signup_page_is_not_logged(self):
+        with patch("sso.views.logger") as mock_logger:
+            self.client.get("/accounts/signup/")
+
+        mock_logger.warning.assert_not_called()
+
+    def test_provider_login_without_trailing_slash_is_not_sent_to_login(self):
+        response = self.client.get("/accounts/google/login")
+
+        self.assertNotEqual(urlparse(response.get("Location", "")).path, "/login")
 
     def test_posting_to_stock_password_reset_is_redirected(self):
         response = self.client.post("/accounts/password/reset/", {"email": "someone@example.com"})
