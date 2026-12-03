@@ -8,8 +8,8 @@ from django.test import RequestFactory, override_settings
 
 @pytest.mark.parametrize(
     "authorization",
-    [None, "Bearer wrong-token", "Bearer internal-token", "Basic dXNlcjpwYXNz"],
-    ids=["no-header", "wrong-bearer", "correct-bearer", "non-bearer"],
+    [None, "Bearer some-token", "Basic dXNlcjpwYXNz"],
+    ids=["no-header", "bearer", "non-bearer"],
 )
 def test_knn_search_ignores_authorization_header(authorization):
     from api.views import KnnSearch
@@ -24,7 +24,6 @@ def test_knn_search_ignores_authorization_header(authorization):
     with (
         override_settings(
             SEMANTIC_SEARCH_TABLE_VERSION="new",
-            SEMANTIC_SEARCH_API_TOKEN="internal-token",
             GEMINI_API_KEY="test-key",
         ),
         patch("semantic_search.search.get_query_embedding", return_value=[0.1] * 1536),

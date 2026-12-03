@@ -605,9 +605,6 @@ secrets:
   pgvectorPassword:
     ref: pgvector-secret
     # data:
-  semanticSearchApiToken:
-    ref: semantic-search-api-token
-    # data:
   geminiApiKey:
     ref: gemini-api-key
     # data:
