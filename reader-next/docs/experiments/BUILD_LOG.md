@@ -259,3 +259,29 @@ the experiment); a pause in the admin ejected the open page 28.9 s later (polls 
 and Hebrew at desktop and phone width; the classic account menu and settings link to `/experiments`. Found and fixed: on a phone
 `/experiments` hid the site header (phase 1, `src/lib/reader/paths.ts`). Not covered: classic `/texts` and text pages crash on the
 fixture data (calendars, version state), so the classic links were checked on `/settings/account`.
+
+## Manual run 2 against a local stack (2026-12-03, after the review fixes, phase 2 tip)
+
+The same throwaway stack (Django `runserver`, Postgres 16, Mongo 4.4 seeded as above, Redis; placeholder accounts
+user1@example.com, user2@example.com, staff1@example.com). API flows by script, 31 of 31 passed:
+
+- a draft answers 404 to non-staff on enter, exit, feedback, vote and data; staff enter it;
+- vote, then withdraw, each seen from the same account's second browser;
+- data saved in one browser is read and listed in another;
+- feedback stored (201); signed-out `/exit` is 401; `/exit` by a signed-in reader not in the experiment stores the text
+  without the rating; staff list feedback (text returned as text), non-staff 403, signed out 401;
+- `compute_experiment_stats` output equals the enrolment and vote counts in Mongo for each live experiment; non-staff
+  stats carry `loved_rank` and `came_back_share` and never `loved`, `up` or `down`; staff get them; counts under 10 null;
+- paused (after the 15 s cache): writing data and casting a vote refused, reading data, withdrawing the vote and deleting
+  data work;
+- retiring sets `ends_at`; with `ends_at` 31 days back, `purge_retired_experiments` leaves no row of that slug in any of
+  the five collections;
+- `delete_user_account` removes the account's experiment rows; `purge_experiment_user <uid>` removes one account's rows.
+
+In the browser (the reader's dev server with `SEFARIA_PASS_THROUGH=1`): the signed-out account menu links to
+`/experiments`; cards show "Tried by 1,200 · 25% came back · 80 votes" and "New" where every count is hidden; signed-out
+Vote opens sign-up with `next=/experiments?sort=loved&vote=voter`, and coming back signed in and enrolled casts the vote
+and removes `vote` from the address; `?vote=` for an experiment the account has not tried shows "Try it to vote"; Start
+marks the day, a reload the same day sends no `enter`, and a reload with yesterday's mark adds today to `days_entered`.
+Found and fixed: the page rewrote the address to `/experiments/` (trailing slash, which the server redirects on reload);
+it now writes `/experiments`, and e2e checks the path.
