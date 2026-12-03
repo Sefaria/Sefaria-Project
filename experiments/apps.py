@@ -4,7 +4,7 @@ from django.apps import AppConfig
 class ExperimentsConfig(AppConfig):
     name = "experiments"
     label = "experiments"
-    verbose_name = "Reader Experiments"
+    verbose_name = "Reader Experiments catalogue"
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self):
