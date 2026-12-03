@@ -29,14 +29,19 @@ export interface Bilingual {
   he: string;
 }
 
+/** The leaderboard numbers as the server shows them: every count below 10 is null (hidden at the source). */
 export interface ExperimentStats {
   tried: number | null;
   votes: number | null;
   cameBack: number | null;
+  /** came back / tried (0..1), null unless both counts are shown. */
+  cameBackShare: number | null;
   votes14d: number | null;
   tried14d: number | null;
-  loved: number | null;
+  /** Rank by "loved" among the live experiments (1 is most loved), null while too few tried. The raw value goes to staff only. */
+  lovedRank: number | null;
   /** Staff only. */
+  loved?: number | null;
   up?: number | null;
   down?: number | null;
 }
@@ -115,9 +120,11 @@ function adaptStats(s: Record<string, unknown> | null | undefined): ExperimentSt
     tried: count(s.tried),
     votes: count(s.votes),
     cameBack: count(s.came_back),
+    cameBackShare: count(s.came_back_share),
     votes14d: count(s.votes_14d),
     tried14d: count(s.tried_14d),
-    loved: count(s.loved),
+    lovedRank: count(s.loved_rank),
+    ...("loved" in s ? { loved: count(s.loved) } : {}),
     ...("up" in s ? { up: count(s.up) } : {}),
     ...("down" in s ? { down: count(s.down) } : {}),
   };

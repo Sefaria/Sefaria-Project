@@ -4,8 +4,9 @@
  *
  * @feature SHL-095 Reader experiments: active experiment and try-link
  * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-099 Reader experiments: the leaderboard and votes
  */
-import { postJson, type PostResult } from "~/lib/auth/http";
+import { deleteRequest, postJson, type PostResult } from "~/lib/auth/http";
 import { parseSlug } from "./slug";
 
 export type Rating = 1 | -1 | null;
@@ -33,6 +34,12 @@ export const exitExperiment = (slug: string, body: FeedbackBody = {}): Promise<P
 
 /** Anyone: a comment (rate-limited on the server). */
 export const sendExperimentFeedback = (slug: string, body: FeedbackBody): Promise<PostResult> => postJson(route(slug, "feedback"), clip(body));
+
+/** Signed in and enrolled: adds (POST) or removes (DELETE) this user's vote. Idempotent; 200 {"voted": bool}. */
+export const voteExperiment = (slug: string, on: boolean): Promise<PostResult> => (on ? postJson(route(slug, "vote"), {}) : deleteRequest(route(slug, "vote")));
+
+/** The data route of `slug` (and `key`): exported for the data store (./data.ts). */
+export const dataRoute = (slug: string, key?: string) => route(slug, key === undefined ? "data" : `data/${encodeURIComponent(key)}`);
 
 function clip(b: FeedbackBody): FeedbackBody {
   const out: FeedbackBody = {};

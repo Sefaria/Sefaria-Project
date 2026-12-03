@@ -5,6 +5,7 @@
  * section the reader already has costs no request.
  *
  * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-100 Reader experiments: saving (the data store)
  */
 import { useEffect, useMemo, useRef } from "react";
 import { useRouter } from "@tanstack/react-router";
@@ -18,7 +19,8 @@ import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { createWorkspaceCommands, urlDefaultsFor, type WorkspaceRouter } from "~/lib/workspace/commands";
 import type { Viewer } from "~/lib/auth/session";
 import { textQueryOptions } from "~/lib/text/queries";
-import { createExperimentHost, NO_DATA_STORE } from "~/lib/experiments/host";
+import { createExperimentHost } from "~/lib/experiments/host";
+import { createDataStore } from "~/lib/experiments/data";
 import type { ExperimentHost } from "~/lib/experiments/types";
 import type { SurfaceRouter, UiState } from "~/lib/surfaces/host";
 import { viewerQuery } from "~/features/auth/viewer";
@@ -109,7 +111,8 @@ export function useExperimentHost(slug: string, controls: ExperimentControls): E
           return { ref: p.ref, sectionRef: p.sectionRef, segments: p.segments.map((s) => ({ ref: s.ref, primary: s.primary, translation: s.translation })) };
         },
       },
-      data: controls.data ?? NO_DATA_STORE,
+      // the server decides (signed in, enrolled, an experiment that stores data); a refusal rejects with its code
+      data: controls.data ?? createDataStore(slug),
     });
     // one host per experiment and page; the controls are read through the ref
     // eslint-disable-next-line react-hooks/exhaustive-deps

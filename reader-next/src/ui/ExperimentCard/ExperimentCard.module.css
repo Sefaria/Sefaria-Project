@@ -22,9 +22,12 @@
 .owner, .stats { margin: var(--sefaria-space-1) 0 0; font-size: var(--sefaria-text-caption); color: var(--sefaria-color-text-dark-grey); }
 .note { margin: var(--sefaria-space-2) 0 0; font-size: var(--sefaria-text-caption); color: var(--sefaria-color-text-secondary); }
 .actions { grid-column: 3; display: flex; gap: var(--sefaria-space-2); align-items: center; }
+.vote[aria-pressed="true"] { background: var(--sefaria-color-highlight); color: var(--sefaria-color-brand); border-color: var(--sefaria-color-brand); }
+.vote:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
+.hint { font-size: var(--sefaria-text-caption); color: var(--sefaria-color-text-secondary); }
 
 @media (max-width: 600px) {
   .card { grid-template-columns: auto 1fr; }
   .actions { grid-column: 1 / -1; flex-direction: column; align-items: stretch; }
-  .actions > * { min-block-size: 44px; inline-size: 100%; }
+  .actions > :not(.hint) { min-block-size: 44px; inline-size: 100%; }
 }
