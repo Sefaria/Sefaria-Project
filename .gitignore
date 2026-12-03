@@ -181,11 +181,10 @@ scripts/debug_cache/
 # playwright-bdd generated specs (npm run bddgen)
 /.features-gen/
 /playwright-report-bdd/
+# Mongo-usage recorder artifacts (pytest/Mongo decoupling investigation)
+.artifacts/
 
 # Developer portal (devportal/, devportal-ui/)
 /.devportal-run/
 /devportal-ui/dist/
 /devportal-ui/node_modules/
-
-# Mongo-usage recorder artifacts (pytest/Mongo decoupling investigation)
-.artifacts/

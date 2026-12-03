@@ -87,8 +87,8 @@ export { expect } from '@playwright/test';
 
 const bdd = createBdd(test);
 
-/** True when a step function's body has no code (comments only). Exported for its test. */
-export function hasEmptyBody(fn: Function): boolean {
+/** True when a step function's body has no code (comments only). */
+function hasEmptyBody(fn: Function): boolean {
   const src = fn
     .toString()
     .replace(/\/\*[\s\S]*?\*\//g, '')

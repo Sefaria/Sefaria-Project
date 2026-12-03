@@ -96,6 +96,9 @@ spec:
     varnish:
       logging: {}
       replicaCount: 1
+      # Store JSON gzipped (~5-10x smaller), so the same storage holds more objects
+      # (see the gzipJson comment in helm-chart/sefaria/values.yaml).
+      gzipJson: true
       resources:
         requests:
           memory: "17Gi"

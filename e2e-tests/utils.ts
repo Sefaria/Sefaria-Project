@@ -860,7 +860,7 @@ export const waitForSegment = async (page: Page, selector: string) => {
  */
 export const getModuleFromUrl = (url: string): 'library' | 'voices' | 'developers' | 'unknown' => {
   // Developers first: its host is the only one that is not a prefix-match candidate for the
-  // other two (www., voices.), and under E2E_LIBRARY_URL Library and Voices share one URL.
+  // other two (www., voices.).
   if (url.includes(MODULE_URLS.EN.DEVELOPERS) || /^(https?:\/\/)?developers\./i.test(url)) {
     return 'developers';
   } else if (url.includes(MODULE_URLS.EN.LIBRARY) || url.includes('www.')) {

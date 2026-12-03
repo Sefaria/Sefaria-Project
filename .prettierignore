@@ -25,3 +25,5 @@ docs/openAPI.json
 static/js/sefaria/i18n/interface/*.json
 # Generated Mongo test fixtures (canonical encoding is checked in CI; do not reformat)
 sefaria/tests/fixtures/mongo/
+# Weblate-managed translation files: Weblate writes 4-space JSON; reformatting them breaks its rebase
+static/js/sefaria/i18n/

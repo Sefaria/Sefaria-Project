@@ -80,18 +80,10 @@ const localBase = (raw: string | undefined, voicesHost?: string) => {
   return `${u.protocol}//${host}`
 }
 
-// Explicit per-module URLs win over the derivations below. CI's per-PR sandboxes
-// (https://sandbox-<sha>.cauldron.sefaria.org, Voices on sheets.sandbox-<sha>...)
-// don't follow the www./voices. pattern, so the PR e2e job sets these.
-// Keep this in sync with the same override in ../playwright.config.ts.
-const EXPLICIT_LIBRARY_URL = process.env.E2E_LIBRARY_URL
-const EXPLICIT_VOICES_URL = process.env.E2E_VOICES_URL
-
 // The developer portal (developers.<domain>) is the third module. It is English only, so
 // EN and HE carry the same value. Resolution order: E2E_DEVELOPERS_URL; for a local
 // SANDBOX_URL, the developers. sub-host of the local base (127.0.0.1 becomes localhost,
 // because Chromium only resolves *.localhost); otherwise https://developers.<SANDBOX_DOMAIN>.
-// It does not follow E2E_LIBRARY_URL: a per-PR sandbox serves the portal on its own host.
 // Keep this in sync with ../playwright.config.ts and ../playwright.mobileweb.config.ts.
 const DEVELOPERS_URL =
   process.env.E2E_DEVELOPERS_URL ??
@@ -105,19 +97,7 @@ const DEVELOPERS_URL =
 const DEVELOPERS_ORIGIN = new URL(DEVELOPERS_URL).origin
 const DEVELOPERS_URL_PATTERN = new RegExp(`^${DEVELOPERS_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(/|$)`)
 
-export const MODULE_URLS = EXPLICIT_LIBRARY_URL ? {
-  EN : {
-    LIBRARY: EXPLICIT_LIBRARY_URL,
-    VOICES:  EXPLICIT_VOICES_URL ?? EXPLICIT_LIBRARY_URL,
-    DEVELOPERS: DEVELOPERS_URL
-  },
-  // No Hebrew-domain sandbox exists per PR; Hebrew runs use the interfaceLang cookie.
-  HE : {
-    LIBRARY: EXPLICIT_LIBRARY_URL,
-    VOICES:  EXPLICIT_VOICES_URL ?? EXPLICIT_LIBRARY_URL,
-    DEVELOPERS: DEVELOPERS_URL
-  }
-} as const : isLocalSandbox ? {
+export const MODULE_URLS = isLocalSandbox ? {
   EN : {
     LIBRARY: localBase(process.env.SANDBOX_URL),
     VOICES:  localBase(process.env.SANDBOX_URL, 'voices'),
