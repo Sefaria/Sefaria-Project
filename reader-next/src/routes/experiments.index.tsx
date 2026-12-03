@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ExperimentsPage } from "~/features/experiments/ExperimentsPage";
 import { experimentsHead } from "~/features/experiments/experiments-head";
-import { SORTS, type Sort } from "~/lib/experiments/leaderboard";
+import { SORTS, type Sort } from "~/lib/experiments/sort";
 
 /**
  * /experiments: the reader experiments anyone may try (Django's catalogue, GET /api/experiments, asked from the browser: it depends

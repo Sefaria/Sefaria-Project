@@ -6,10 +6,9 @@
  * @feature SHL-099 Reader experiments: the leaderboard and votes
  */
 import type { Experiment } from "./catalogue";
+import type { Sort } from "./sort";
 
-export const SORTS = ["trending", "loved", "newest"] as const;
-export type Sort = (typeof SORTS)[number];
-export const parseSort = (v: unknown): Sort => (SORTS.includes(v as Sort) ? (v as Sort) : "trending");
+export { parseSort, SORTS, type Sort } from "./sort";
 
 /** An experiment is New while it went live within this many days. */
 export const NEW_DAYS = 14;

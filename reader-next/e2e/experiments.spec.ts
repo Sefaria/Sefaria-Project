@@ -44,7 +44,7 @@ test.describe("reader experiments", () => {
       // (ExperimentArea, active-slug, active-store) and the Experiments page's title (experiments-head) are in the page up front.
       // every module under these folders but the first-load ones (scripts/budgets/measure.mjs EXPERIMENT_UP_FRONT_ALLOWED, which
       // checks the production build by module)
-      const code = /\/src\/features\/experiments\/(?!ExperimentArea|active-slug|active-store|experiments-head)|\/src\/experiments\/|\/src\/lib\/experiments\/(?!cookie|slug|param)|\/src\/ui\/ExperimentBar\/|Experiment(?:Shell|Slot|Bar)-|sample_reading_time|sample_saved_place/;
+      const code = /\/src\/features\/experiments\/(?!ExperimentArea|active-slug|active-store|experiments-head)|\/src\/experiments\/|\/src\/lib\/experiments\/(?!cookie|slug|param|sort\.)|\/src\/ui\/ExperimentBar\/|Experiment(?:Shell|Slot|Bar)-|sample_reading_time|sample_saved_place/;
       if (/\/api\/experiments/.test(u) || code.test(u)) asked.push(u);
     });
     await open(page, "/Genesis.1?lang=bi");
