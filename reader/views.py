@@ -4945,10 +4945,13 @@ def save_siddur_choice(request):
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
 
-    # A GET that writes: never let a cross-site request change the setting. set_choice writes
-    # only a valid choice.
-    if request.headers.get("Sec-Fetch-Site") != "cross-site":
-        siddur_helper.set_choice(UserProfile(user_obj=request.user), request.GET.get("nusach"), request.GET.get("book"))
+    # A GET that writes, so it saves only the choice the reader's own browser holds: My Siddur sets
+    # the visit cookies before sending a logged-out reader to login, and another site cannot set
+    # them. Not Sec-Fetch-Site: after Google or Apple sign-in by redirect, the whole chain that
+    # lands here counts as cross-site, and some browsers send no such header at all.
+    nusach, book = request.GET.get("nusach"), request.GET.get("book")
+    if siddur_helper.valid_choice(nusach, book) and siddur_helper.visit_choice(request) == (nusach, book):
+        siddur_helper.set_choice(UserProfile(user_obj=request.user), nusach, book)
 
     # The register flow appends ?welcome=to-sefaria to its redirect target; forward
     # it onto the final destination so the new-user welcome still shows after the hop.

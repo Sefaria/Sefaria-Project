@@ -118,14 +118,19 @@ def profile_choice(profile):
     return None, None
 
 
-def request_choice(request, profile=None):
-    """The reader's (nusach, book): from the profile when logged in, else from the cookies."""
-    if request.user.is_authenticated:
-        return profile_choice(profile)
+def visit_choice(request):
+    """The (nusach, book) in the visit cookies, or (None, None) when they hold no valid choice."""
     # The client sets these with $.cookie, which percent-encodes the value (the Koren title has a
     # semicolon and spaces).
     nusach, book = (unquote(request.COOKIES.get(name) or "") for name in (NUSACH_COOKIE, BOOK_COOKIE))
     return (nusach, book) if valid_choice(nusach, book) else (None, None)
+
+
+def request_choice(request, profile=None):
+    """The reader's (nusach, book): from the profile when logged in, else from the cookies."""
+    if request.user.is_authenticated:
+        return profile_choice(profile)
+    return visit_choice(request)
 
 
 def clean_settings_update(settings_update):
