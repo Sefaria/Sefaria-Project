@@ -161,3 +161,48 @@ Candidate spots, each already listing site links to a signed-out visitor:
 | Sidebar footer links                   | `static/js/NavSidebar.jsx:362` (`SidebarFooter`) | the About / Help / Terms row shown on most library pages                |
 
 Each would still be gated by `Sefaria.experimentsPageLinked` (`experiments/access.py` `page_linked`), as the signed-in links are.
+
+## Phase 2: the leaderboard, votes and saving (branch `reader-experiments-phase-2`)
+
+### Built
+
+- **Django.** Votes (`POST`/`DELETE /api/experiments/<slug>/vote`, enrolled viewers only), the per-user data routes
+  (`/api/experiments/<slug>/data[/<key>]`: list, read, write, delete, with size, key-count and rate limits), the hourly stats
+  (`experiments/stats.py` → `experiment_stats`), the catalogue's `voted`, `stats`, `new` and trending order, purge and export
+  (`ending.py`, commands `purge_experiment`, `purge_retired_experiments`, `export_experiment_data`, `compute_experiment_stats`),
+  account-deletion cleanup, Helm CronJobs (off by default), the second sample row `sample_saved_place` (draft).
+- **Reader.** The leaderboard on `/experiments` (Trending / Most loved / Newest as `?sort=`, ranks, counts, Vote), the data store
+  in the host (`host.data`: `src/lib/experiments/data.ts`), the sample experiment `sample_saved_place` (mark, go to, clear a place;
+  survives reload and another browser), the ending notice.
+
+### Checks (all local, after the rebase on the phase 0 fixes)
+
+| Check                                                                | Result                                                        |
+| -------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `pytest ./experiments`                                               | 115 passed                                                    |
+| `ruff check`, `ruff format --check`                                  | clean                                                         |
+| `npm run lint` (root), `npm run typecheck`, `npm run lint`           | clean                                                         |
+| `npm test` (unit project)                                            | 2686 passed, 1 failed: `legacy-css.test.ts`, as on the base   |
+| Stories ExperimentBar, ExperimentCard, ExperimentFeedback, SiteHeader | 30 passed in English, Hebrew and dark                         |
+| `npm run features:coverage -- --unknown`                             | no unknown IDs                                                |
+| `e2e/experiments.spec.ts` desktop / mobile `@mobile`                 | 18 passed / 3 passed                                          |
+| routing specs (desktop), `reader-nginx-routing.py`, nginx paths      | 27 passed, 1 skipped; PASS; up to date                        |
+| `npm run build` + budgets (with the first-load module check)         | PASS, after moving the sort names out of `leaderboard.ts`     |
+
+### Differs from the plan
+
+- A vote needs an enrolment; signed in but not enrolled is covered by a story, not e2e (the server's viewer cannot be faked there).
+- No Celery beat in the project: the schedule is two Helm CronJobs running management commands; an extra command purges retired
+  experiments daily.
+- Data values are stored as JSON text; the key limit can be exceeded by one under concurrent writes.
+
+## Manual run against a local stack (2026-12-03, phase 2 tip)
+
+Django (`runserver`) on Postgres 16, Mongo 4.4 and Redis in throwaway Docker containers; Mongo seeded from
+`sefaria/tests/fixtures/mongo` with placeholder Genesis 1–3 text; the reader's dev server with `SEFARIA_PASS_THROUGH=1` in front;
+`READER_OPTIN = True`. Passed: staff enters a draft by `?exp=`, non-staff (signed in) refused; the bar across navigation, reload and
+`/texts`; feedback stored in Mongo; enrolment row written, `exits` counted; the exit prompt (rating and comment stored, Stay keeps
+the experiment); a pause in the admin ejected the open page 28.9 s later (polls 30 s apart with `?slug=`); `/experiments` in English
+and Hebrew at desktop and phone width; the classic account menu and settings link to `/experiments`. Found and fixed: on a phone
+`/experiments` hid the site header (phase 1, `src/lib/reader/paths.ts`). Not covered: classic `/texts` and text pages crash on the
+fixture data (calendars, version state), so the classic links were checked on `/settings/account`.
