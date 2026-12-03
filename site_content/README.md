@@ -140,4 +140,6 @@ updates in place and saves only what changed), and prints counts, every default 
 null or invalid Strapi value, and every row it skipped. `--dry-run` runs the whole import and
 rolls it back, uploading nothing. Media files are copied to `SITE_CONTENT_IMAGE_BUCKET` under
 `site-content/`; `--skip-media` keeps the Strapi URLs. Hebrew-only team members are skipped,
-since the team page lists only members published in English.
+since the team page lists only members published in English. Job postings missing a start or end date
+are imported disabled and listed in the report, since the jobs page shows only postings with both
+dates; editors set the dates and switch them on in the hub.
