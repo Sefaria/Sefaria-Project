@@ -67,7 +67,14 @@ class MiddlewareURLMixin:
 class SharedCacheMiddleware(MiddlewareMixin):
     def process_request(self, request):
         last_cached = get_shared_cache_elem("last_cached")
-        if not last_cached:
+        if last_cached:
+            # Pages point at /data.<last_cached>.js, which is cached for a year. Adopt the shared
+            # value so that when any process rebuilds the TOC, every process links the new bundle;
+            # otherwise browsers keep a TOC without new books until this process restarts.
+            from sefaria.model import library
+
+            library.last_cached = last_cached
+        else:
             regen_in_progress = get_shared_cache_elem("regenerating")
             if not regen_in_progress:
                 set_shared_cache_elem("regenerating", True)
