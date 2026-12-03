@@ -71,7 +71,8 @@ from sefaria.constants.model import (
 )
 from sefaria.donors.types import DonorStatus
 from sefaria.google_storage_manager import GoogleStorageManager
-from sefaria.helper import library_assistant
+from sefaria.helper import library_assistant, siddur_map
+from sefaria.helper import siddur as siddur_helper
 from sefaria.helper.category import update_order_of_category_children
 from sefaria.helper.crm.crm_mediator import CrmMediator
 from sefaria.helper.file import get_resized_file
@@ -456,6 +457,9 @@ def base_props(request):
             "saved": {"loaded": False, "items": []},
             "last_place": [],
         }
+    siddur_nusach, siddur_book = siddur_helper.request_choice(
+        request, profile if request.user.is_authenticated else None
+    )
     user_data.update(
         {
             "activeModule": getattr(request, "active_module", LIBRARY_MODULE),
@@ -464,6 +468,10 @@ def base_props(request):
             "initialPath": request.get_full_path(),
             "interfaceLang": request.interfaceLang,
             "countryCode": request.country_code,
+            # Sent whether or not siddur_personalization is on: the flag gates what is shown.
+            "siddurNusach": siddur_nusach,
+            "siddurBook": siddur_book,
+            "siddurBooks": siddur_helper.siddur_books_prop(),
             "domainModules": settings.DOMAIN_MODULES,
             "translation_language_preference_suggestion": request.translation_language_preference_suggestion,
             "initialSettings": {
@@ -4842,10 +4850,14 @@ def profile_api(request, slug=None):
             if la_key in profileUpdate.get("settings", {}):
                 # Public endpoint — coerce so a posted "false" can't read as truthy.
                 profileUpdate["settings"][la_key] = library_assistant.normalize(profileUpdate["settings"][la_key])
+        # Keep only a valid siddur choice; an explicit empty one removes the saved choice.
+        clear_siddur_choice = siddur_helper.clean_settings_update(profileUpdate.get("settings")) is siddur_helper.CLEAR
 
         profile = UserProfile(id=request.user.id)
         la_was_enabled = library_assistant.is_enabled(profile)
         profile.update(profileUpdate)
+        if clear_siddur_choice:
+            siddur_helper.clear_choice(profile)
         library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
 
         error = profile.errors()
@@ -4912,6 +4924,57 @@ def enable_library_assistant(request):
         )
 
     return redirect(next_url)
+
+
+def save_siddur_choice(request):
+    """
+    Saves the siddur a reader chose before logging in, then returns them to where they were.
+    Modelled on enable_library_assistant: My Siddur sends an anonymous reader to login/register
+    with `next` pointing here, so once authentication completes we write settings.siddur
+    ({nusach, book}) and redirect to the page they should land on. Under /api/ because
+    Reader Next always passes /api/ to Django.
+    """
+    next_url = request.GET.get("next") or "/"
+    if not url_has_allowed_host_and_scheme(
+        url=next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = "/"
+
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+
+    # A GET that writes, so it saves only the choice the reader's own browser holds: My Siddur sets
+    # the visit cookies before sending a logged-out reader to login, and another site cannot set
+    # them. Not Sec-Fetch-Site: after Google or Apple sign-in by redirect, the whole chain that
+    # lands here counts as cross-site, and some browsers send no such header at all.
+    nusach, book = request.GET.get("nusach"), request.GET.get("book")
+    if siddur_helper.valid_choice(nusach, book) and siddur_helper.visit_choice(request) == (nusach, book):
+        siddur_helper.set_choice(UserProfile(user_obj=request.user), nusach, book)
+
+    # The register flow appends ?welcome=to-sefaria to its redirect target; forward
+    # it onto the final destination so the new-user welcome still shows after the hop.
+    welcome = request.GET.get("welcome")
+    if welcome:
+        parsed = urllib.parse.urlparse(next_url)
+        next_url = urllib.parse.urlunparse(
+            parsed._replace(query=urllib.parse.urlencode(urllib.parse.parse_qsl(parsed.query) + [("welcome", welcome)]))
+        )
+
+    return redirect(next_url)
+
+
+@catch_error_as_json
+def siddur_switch_api(request):
+    """
+    Where a reader at `ref` lands on switching to siddur `book` (My Siddur):
+    {"ref": <ref to open>, "how": same|prayer|fallback|service|book}. For `book` the ref is the
+    book's title: open its table of contents. Reads only; no login needed. All the logic, and the
+    only reader of the section map, is sefaria/helper/siddur_map.py.
+    """
+    ref, how = siddur_map.resolve_switch(request.GET.get("ref"), request.GET.get("book"))
+    return jsonResponse({"ref": ref, "how": how})
 
 
 @login_required
@@ -5080,12 +5143,16 @@ def profile_sync_api(request):
                     field_data[library_assistant.SETTING_KEY] = library_assistant.normalize(
                         field_data[library_assistant.SETTING_KEY]
                     )
+                # Same siddur validation as /api/profile. A client that never sends `siddur` leaves it alone.
+                clear_siddur_choice = siddur_helper.clean_settings_update(field_data) is siddur_helper.CLEAR
                 if settings_time_stamp > profile.attr_time_stamps[field]:
                     # this change happened after other changes in the db
                     profile.attr_time_stamps.update({field: settings_time_stamp})
                     la_was_enabled = library_assistant.is_enabled(profile)
                     settingsInDB = profile.settings
                     settingsInDB.update(field_data)
+                    if clear_siddur_choice:
+                        siddur_helper.clear_choice(profile)
                     profile.update({field: settingsInDB, "attr_time_stamps": profile.attr_time_stamps})
                     library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
                     profile_updated = True

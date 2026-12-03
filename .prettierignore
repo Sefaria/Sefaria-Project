@@ -13,3 +13,5 @@ package-lock.json
 sefaria/tests/fixtures/mongo/
 # Weblate-managed translation files: Weblate writes 4-space JSON; reformatting them breaks its rebase
 static/js/sefaria/i18n/
+# Siddur section map: copied unchanged from the wiki and replaced whole by later versions
+data/siddur/siddur-section-map.json

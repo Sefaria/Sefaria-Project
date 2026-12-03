@@ -19323,3 +19323,186 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .devE-projMenu .devE-projMenuOff { cursor: default; padding-block: 8px; }
 .devPocPage .devE-projMenuOff .devE-projMenuItem, .devPocPage .devE-projMenuOff .devE-projMenuItem svg { color: var(--medium-grey-legacy); /* gray-400 */ cursor: not-allowed; }
 .devPocPage .devE-projMenuNote { font-size: 14px; line-height: 1.5; color: var(--darker-grey); /* text-secondary */ white-space: normal; }
+/* My Siddur (siddur personalization): one sheet to choose a nusach and siddur. A bottom sheet on
+   phones, a centred dialog on wider screens. */
+.mySiddur {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.mySiddurOverlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+}
+.mySiddurSheet {
+  position: relative;
+  box-sizing: border-box;
+  width: 420px;
+  max-width: 92%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 20px 24px 24px;
+  background-color: var(--white);
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+  color: var(--dark-grey);
+}
+.mySiddurSheet:focus {
+  outline: none;
+}
+.mySiddurHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.mySiddurHeader h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--near-black);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.mySiddurClose {
+  border: none;
+  background: none;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--medium-grey);
+  cursor: pointer;
+  padding: 0 4px;
+}
+.mySiddurPrompt {
+  margin: 8px 0 16px;
+  color: var(--dark-grey);
+}
+.mySiddurNusachim {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mySiddurNusach {
+  border: 1px solid var(--lighter-grey);
+  border-radius: 8px;
+}
+.mySiddurNusach.selected {
+  border-color: var(--sefaria-blue);
+}
+.mySiddurNusachLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.mySiddurNusachName {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 18px;
+  color: var(--near-black);
+}
+.mySiddurNusachNameHe {
+  font-family: var(--hebrew-sans-serif-font-family);
+  direction: rtl;
+}
+.mySiddurVersions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 14px 12px 40px;
+}
+.interface-hebrew .mySiddurVersions {
+  padding: 0 40px 12px 14px;
+}
+.mySiddurVersion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.mySiddurNote {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--medium-grey);
+}
+.mySiddurButtons {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 20px;
+}
+.mySiddurButtons .mySiddurSave {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+}
+.mySiddurPersonIcon {
+  flex-shrink: 0;
+}
+.mySiddurQuiet {
+  border: none;
+  background: none;
+  padding: 8px;
+  font-size: 16px;
+  color: var(--dark-grey);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.mySiddurSave:disabled,
+.mySiddurQuiet:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 540px) {
+  .mySiddur {
+    align-items: flex-end;
+  }
+  .mySiddurSheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: 85vh;
+    border-radius: 16px 16px 0 0;
+    padding: 16px 16px 24px;
+  }
+}
+/* My Siddur header button: a compact pill in the reader header's right-hand buttons. */
+.mySiddurButton {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 140px;
+  margin: 0 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--light-grey);
+  border-radius: 14px;
+  background: var(--lightest-grey);
+  color: var(--dark-grey);
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.mySiddurButton:hover,
+.mySiddurButton:focus-visible {
+  border-color: var(--medium-grey);
+}
+@media (max-width: 540px) {
+  .mySiddurButton {
+    max-width: 88px;
+    margin: 0 2px;
+    padding: 3px 8px;
+    font-size: 13px;
+  }
+}

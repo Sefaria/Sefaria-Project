@@ -121,6 +121,7 @@ Grouped by function:
 - `Promotions.jsx` -- promotional banners/modals from Strapi CMS
 - `StaticPages.jsx` -- contest pages, landing pages, donate page, etc.
 - `GuideOverlay.jsx`, `GuideBox.jsx` -- guided learning overlays
+- `MySiddurSheet.jsx` -- My Siddur (siddur personalization, behind the `siddur_personalization` remote-config flag): `MySiddurSheet`, the sheet for choosing a nusach and siddur, and `MySiddurButton`, its header button in `ReaderControls`. `ReaderPanel` decides when they show (`isSiddurText`, `shouldAutoOpenMySiddur`, `mySiddurButtonNusach`) and what the buttons do; helpers and cookie names are in `static/js/sefaria/siddur.js`. Tests: `static/js/tests/mySiddurSheet.test.js`; Playwright `e2e-tests/mobile web/my-siddur.spec.ts`, one test per behaviour, through `pm.onMySiddur()`
 
 ## State Management
 
@@ -165,6 +166,7 @@ Grouped by function:
 - **Multi-panel vs single-panel**: determined by `props.multiPanel` (based on viewport width > 600px). In single-panel mode, connections open within the same panel (`TextAndConnections` mode). In multi-panel mode, a new panel is added to the array.
 - **`headerMode`**: when true, `ReaderApp` renders only the `Header` component on top of a static Django-rendered page. Clicking a link in the header navigates via `ReaderApp`'s in-app link handling.
 - **Custom hooks** in `Hooks.jsx`: `useContentLang` (resolves display language from context), `useDebounce`, `useScrollToLoad` (infinite scroll pagination), `usePaginatedDisplay` (client-side pagination of already-loaded data), `useIncrementalLoad` (chunked async data loading with cancellation).
+- **Page-cover signal**: `ReaderApp.state.pageCovers` records what covers the page (`InterruptingMessage` and `CookiesNotification` report through their `onCoverChange` prop) and passes `pageCovered` to each `ReaderPanel`. It is `null` until `ReaderApp` mounts, so anything that waits for an uncovered page (My Siddur opening by itself) never shows in the server render. While My Siddur is open, `InterruptingMessage` is `held` and does not show.
 - **jQuery still present**: `sefariaJquery` is used throughout for AJAX calls (`$.getJSON`, `$.ajax`), DOM manipulation, and scroll handling. Migration to fetch/native APIs is incomplete.
 
 ## Relationships
