@@ -2431,6 +2431,8 @@ const EFieldError = ({ id, error }) =>
 const E_LINK_DAYS = 3;
 const eLinkLive = (sentAt) => !!sentAt && Date.now() - new Date(sentAt).getTime() < E_LINK_DAYS * 24 * 60 * 60 * 1000;
 const E_CONFIRM_TIP = () => tK('developer.common.confirm_email_first');
+/* Publishing waits on the same confirmation (Penina, 2026-12-02): a changed email has to be confirmed again. */
+const E_CONFIRM_PUBLISH_TIP = () => tK('developer.common.confirm_email_to_publish');
 /* Intro rewritten for "Publish project" (2026-11-08): says what happens (our team reviews it) and where an approved
    project appears, without promising it will be published. Replaces the Formstack form's wording. */
 const EShareLead = () => (
@@ -3486,7 +3488,7 @@ const EHome = ({
                             {tK('developer.home.project_menu.submitted.note')}
                           </span>
                         </div>
-                      ) : (
+                      ) : canCreate ? (
                         <DropdownMenuItemWithCallback
                           onClick={() => {
                             DeveloperAnalytics.clicked('publish_project', {
@@ -3502,6 +3504,22 @@ const EHome = ({
                             {tK('developer.home.project_menu.publish.button')}
                           </span>
                         </DropdownMenuItemWithCallback>
+                      ) : (
+                        /* Off while the email needs confirming. The menu is phones only, which have no tooltips, so the
+                             reason is a line under the item. */
+                        <div className="interfaceLinks-option int-bi dropdownItem devE-projMenuOff">
+                          <span
+                            className="devE-projMenuItem"
+                            aria-disabled="true"
+                            aria-describedby={'devEPubMenuTip-' + project.id}
+                          >
+                            <EPublishIcon />
+                            {tK('developer.home.project_menu.publish.button')}
+                          </span>
+                          <span className="devE-projMenuNote" id={'devEPubMenuTip-' + project.id}>
+                            {E_CONFIRM_PUBLISH_TIP()}
+                          </span>
+                        </div>
                       )}
                     </DropdownMenu>
                   </div>
@@ -3587,18 +3605,32 @@ const EHome = ({
                         {tK('developer.home.project_menu.submitted.note')}
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        className="devE-chip"
-                        data-agent-action="publish-project"
-                        onClick={() => {
-                          DeveloperAnalytics.clicked('publish_project', { itemType: 'project', itemId: project.id });
-                          open({ screen: 'share', projectId: project.id });
-                        }}
-                      >
-                        <EPublishIcon />
-                        {tK('developer.home.project_menu.publish.button')}
-                      </button>
+                      <ETipWrap>
+                        {/* Off while the email needs confirming, with the same tooltip style as Add key. The chips show on
+                            wider screens only, so phones get no tooltip (the ⋮ menu item carries the note). */}
+                        <button
+                          type="button"
+                          className="devE-chip"
+                          data-agent-action="publish-project"
+                          aria-disabled={!canCreate ? 'true' : null}
+                          aria-describedby={!canCreate && !isPhone ? 'devEPubTip-' + project.id : null}
+                          onClick={() => {
+                            if (!canCreate) {
+                              return;
+                            }
+                            DeveloperAnalytics.clicked('publish_project', { itemType: 'project', itemId: project.id });
+                            open({ screen: 'share', projectId: project.id });
+                          }}
+                        >
+                          <EPublishIcon />
+                          {tK('developer.home.project_menu.publish.button')}
+                        </button>
+                        {!canCreate && !isPhone ? (
+                          <span className="devPocPopover devE-tip" id={'devEPubTip-' + project.id} role="tooltip">
+                            {E_CONFIRM_PUBLISH_TIP()}
+                          </span>
+                        ) : null}
+                      </ETipWrap>
                     )}
                   </span>
                 </div>
@@ -3879,6 +3911,7 @@ let eStarted = E_CONTINUE;
 
 const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessage, homeSignal, flowId }) => {
   const [view, setViewRaw] = useState(null); // {screen, projectId, keyId, inSetup}
+  const isPhoneE = useEIsPhone();
   const setView = setViewRaw;
   const [freshKeyId, setFreshKeyId] = useState(null);
   const [freshKeyValue, setFreshKeyValue] = useState(null); // a new key's value, from its creation answer only
@@ -4238,12 +4271,22 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
      the home, so the page starts with the banners and projects (Penina, 2026-11-08). */
   /* Publish a project first; every link has only a leading icon, no external arrow after it (Penina, 2026-11-08).
      The two that open another site say so to screen readers. */
-  const resourceLinks = (
-    <React.Fragment>
+  /* Off while the email needs confirming, like Publish on the project cards: a tooltip beside the title, a line under
+     it in the phones' Resources list. */
+  const publishOff = !accountVerified(state);
+  /* Rendered in the header and again in the Resources list, so each copy gets its own tooltip id. */
+  const resourceLinksFor = (where) => {
+    const tipId = 'devEPubLinkTip-' + where;
+    const publishLink = (
       <button
         type="button"
         className="devE-docsMinor devE-linkBtn"
+        aria-disabled={publishOff ? 'true' : null}
+        aria-describedby={publishOff ? tipId : null}
         onClick={() => {
+          if (publishOff) {
+            return;
+          }
           DeveloperAnalytics.clicked('publish_project');
           open({ screen: 'share', fromLink: true });
         }}
@@ -4251,41 +4294,62 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         <EPublishIcon size={12} />
         {tK('developer.frame.publish_project.button')}
       </button>
-      <a
-        className="devE-docs"
-        href={vK('developer.common.api_docs.url')}
-        target="_blank"
-        rel="noreferrer"
-        onClick={() => DeveloperAnalytics.clicked('api_docs', { elementType: 'link' })}
-      >
-        <EBookIcon size={12} />
-        {tK('developer.common.docs.link')}
-        <span className="sr-only">
-          {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
-        </span>
-      </a>
-      <a
-        className="devE-docsMinor"
-        href={vK('developer.common.library_export.url')}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => DeveloperAnalytics.clicked('download_library', { elementType: 'link' })}
-      >
-        <EDownloadIcon size={12} />
-        {tK('developer.common.download_library.link')}
-        <span className="sr-only">
-          {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
-        </span>
-      </a>
-    </React.Fragment>
-  );
+    );
+    return (
+      <React.Fragment>
+        {!publishOff ? (
+          publishLink
+        ) : isPhoneE ? (
+          <span className="devE-pubOff">
+            {publishLink}
+            <span className="devE-btnNote" id={tipId}>
+              {E_CONFIRM_PUBLISH_TIP()}
+            </span>
+          </span>
+        ) : (
+          <ETipWrap>
+            {publishLink}
+            <span className="devPocPopover devE-tip" id={tipId} role="tooltip">
+              {E_CONFIRM_PUBLISH_TIP()}
+            </span>
+          </ETipWrap>
+        )}
+        <a
+          className="devE-docs"
+          href={vK('developer.common.api_docs.url')}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => DeveloperAnalytics.clicked('api_docs', { elementType: 'link' })}
+        >
+          <EBookIcon size={12} />
+          {tK('developer.common.docs.link')}
+          <span className="sr-only">
+            {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
+          </span>
+        </a>
+        <a
+          className="devE-docsMinor"
+          href={vK('developer.common.library_export.url')}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => DeveloperAnalytics.clicked('download_library', { elementType: 'link' })}
+        >
+          <EDownloadIcon size={12} />
+          {tK('developer.common.download_library.link')}
+          <span className="sr-only">
+            {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
+          </span>
+        </a>
+      </React.Fragment>
+    );
+  };
   const header = (
     <header className="devPocPageHeader devE-pageHeader">
       <h1>
         <InterfaceText text={eBi('developer.frame.developer_tab.label')} />
       </h1>
       {/* D57 (2026-10-26): the library download is only a small link beside the API docs, never a callout. */}
-      {developerOn && state.profile && !view ? <p className="devE-headLinks">{resourceLinks}</p> : null}
+      {developerOn && state.profile && !view ? <p className="devE-headLinks">{resourceLinksFor('head')}</p> : null}
     </header>
   );
   let body;
@@ -4816,7 +4880,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
           <h2 className="devE-resourcesTitle" id="devEResourcesTitle">
             {tK('developer.home.resources.header')}
           </h2>
-          <p className="devE-resourcesLinks">{resourceLinks}</p>
+          <p className="devE-resourcesLinks">{resourceLinksFor('resources')}</p>
         </section>
       ) : null}
     </div>
