@@ -60,3 +60,24 @@ plan. Newest phase last.
   experiments code (`e2e/experiments.spec.ts`, dev server, 8/8; production manifest lists no experiments chunk up front; budgets PASS).
 - Cache policy: pages without `reader_exp` (none, empty, look-alike name) keep `no-cache` (unit test).
 - The kill-switch flip is seen within 30 s without a reload (`experiments/tests/access_test.py`, already present).
+
+### Review fixes (after the independent review of phase 0)
+
+- **Ejection unmounts at once.** The shell's `eject` empties the active slug and the active module store before the notice, so
+  slots unmount whether or not the reload runs; the 10-minute guard only limits the reload. e2e: the reload path and the
+  guard-blocked path (`pauseWhileInside`).
+- **Pause to eject under 60 s.** Poll every 30 s while active with `?slug=` (Django: `no-store`, signed in `private, no-store`);
+  server cache 15 s (`experiments/live.py`); `public, max-age=60` only for the signed-out list. Tests updated.
+- **No experiment code up front.** The bar and its CSS are lazy now; the server renders an inline-styled placeholder of the bar's
+  token height, so there is no layout shift. `vite-plugins/chunk-modules.ts` writes the build's module map and
+  `scripts/budgets/measure.mjs` fails if any experiment module other than `cookie.ts`, `slug.ts`, `param.ts`, `ExperimentArea.tsx`,
+  `active-slug.ts`, `active-store.ts` is in the first load. Up front today: ExperimentArea, active-slug, cookie, param, slug (about
+  12.6 kB of source before minifying). Against the baseline: JS −2351 B raw, CSS −2449 B raw (−407 B gzip). Baseline not rewritten.
+- **Drafts do not leak through `?slug=`.** The `?slug=` row has no title or catalogue fields; for non-staff a draft answers
+  exactly like an unknown slug; paused answers the reason only.
+- **Malformed `reader_exp`** is expired by the server's response (`src/start.ts`) and by the browser, with one reload under the
+  guard. Unit and e2e tests.
+- **Phone bar:** full bar, pill (bottom corner) after the first scroll, tap to expand floating, collapse on scroll. Screenshots at
+  phone width in English and Hebrew were checked.
+- `<html data-experiment="<slug>">`; the e2e fixture experiment is `e2e/fixtures/experiments.ts`.
+- The nginx `/experiments` rule moved to phase 1 (with its page); on phase 0 alone `/experiments` stays with Django's catch-all.
