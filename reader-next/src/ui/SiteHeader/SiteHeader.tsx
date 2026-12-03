@@ -289,6 +289,8 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
                 <div className={dd.separator} />
                 <A href={`${LIBRARY}/settings/account`} className={dd.item}>{t("Account Settings", "הגדרות")}</A>
                 <Link href={lib("/torahtracker")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Torah Tracker", "לימוד במספרים")}</Link>
+                {/* reader experiments (SHL-098) */}
+                <Link href={lib("/experiments")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Experiments", "ניסויים")}</Link>
                 <div className={dd.separator} />
                 <DropdownLanguageToggle next={next} lang={lang} />
                 <div className={dd.separator} />
@@ -353,6 +355,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
             <>
               <Link href="/saved" onClick={() => setMobileOpen(false)}><img src="/icons/bookmarkset_outline_mdl.svg" alt="" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
               <A href={`${LIBRARY}/settings/account`}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Account Settings" he="הגדרות" /></A>
+              <Link href="/experiments" onClick={() => setMobileOpen(false)}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Experiments" he="ניסויים" /></Link>
             </>
           ) : null}
           <div className={mn.languageToggle}>

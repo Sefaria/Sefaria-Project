@@ -25,6 +25,7 @@ import { Route as AuthRegisterRouteImport } from './routes/_auth.register'
 import { Route as ActivitySplatRouteImport } from './routes/activity.$'
 import { Route as CompareIndexRouteImport } from './routes/compare.index'
 import { Route as CompareSplatRouteImport } from './routes/compare.$'
+import { Route as ExperimentsIndexRouteImport } from './routes/experiments.index'
 import { Route as InterfaceLangRouteImport } from './routes/interface.$lang'
 import { Route as SocialIndexRouteImport } from './routes/social.index'
 import { Route as SocialSplatRouteImport } from './routes/social.$'
@@ -117,6 +118,11 @@ const CompareIndexRoute = CompareIndexRouteImport.update({
 const CompareSplatRoute = CompareSplatRouteImport.update({
   id: '/compare/$',
   path: '/compare/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExperimentsIndexRoute = ExperimentsIndexRouteImport.update({
+  id: '/experiments/',
+  path: '/experiments/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InterfaceLangRoute = InterfaceLangRouteImport.update({
@@ -214,6 +220,7 @@ export interface FileRoutesByFullPath {
   '/topics/$': typeof TopicsSplatRoute
   '/translations/$slug': typeof TranslationsSlugRoute
   '/compare/': typeof CompareIndexRoute
+  '/experiments/': typeof ExperimentsIndexRoute
   '/social/': typeof SocialIndexRoute
   '/texts/': typeof TextsIndexRoute
   '/topics/': typeof TopicsIndexRoute
@@ -245,6 +252,7 @@ export interface FileRoutesByTo {
   '/topics/$': typeof TopicsSplatRoute
   '/translations/$slug': typeof TranslationsSlugRoute
   '/compare': typeof CompareIndexRoute
+  '/experiments': typeof ExperimentsIndexRoute
   '/social': typeof SocialIndexRoute
   '/texts': typeof TextsIndexRoute
   '/topics': typeof TopicsIndexRoute
@@ -278,6 +286,7 @@ export interface FileRoutesById {
   '/topics/$': typeof TopicsSplatRoute
   '/translations/$slug': typeof TranslationsSlugRoute
   '/compare/': typeof CompareIndexRoute
+  '/experiments/': typeof ExperimentsIndexRoute
   '/social/': typeof SocialIndexRoute
   '/texts/': typeof TextsIndexRoute
   '/topics/': typeof TopicsIndexRoute
@@ -311,6 +320,7 @@ export interface FileRouteTypes {
     | '/topics/$'
     | '/translations/$slug'
     | '/compare/'
+    | '/experiments/'
     | '/social/'
     | '/texts/'
     | '/topics/'
@@ -342,6 +352,7 @@ export interface FileRouteTypes {
     | '/topics/$'
     | '/translations/$slug'
     | '/compare'
+    | '/experiments'
     | '/social'
     | '/texts'
     | '/topics'
@@ -374,6 +385,7 @@ export interface FileRouteTypes {
     | '/topics/$'
     | '/translations/$slug'
     | '/compare/'
+    | '/experiments/'
     | '/social/'
     | '/texts/'
     | '/topics/'
@@ -405,6 +417,7 @@ export interface RootRouteChildren {
   TopicsSplatRoute: typeof TopicsSplatRoute
   TranslationsSlugRoute: typeof TranslationsSlugRoute
   CompareIndexRoute: typeof CompareIndexRoute
+  ExperimentsIndexRoute: typeof ExperimentsIndexRoute
   SocialIndexRoute: typeof SocialIndexRoute
   TextsIndexRoute: typeof TextsIndexRoute
   TopicsIndexRoute: typeof TopicsIndexRoute
@@ -525,6 +538,13 @@ declare module '@tanstack/react-router' {
       path: '/compare/$'
       fullPath: '/compare/$'
       preLoaderRoute: typeof CompareSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/experiments/': {
+      id: '/experiments/'
+      path: '/experiments'
+      fullPath: '/experiments/'
+      preLoaderRoute: typeof ExperimentsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/interface/$lang': {
@@ -665,6 +685,7 @@ const rootRouteChildren: RootRouteChildren = {
   TopicsSplatRoute: TopicsSplatRoute,
   TranslationsSlugRoute: TranslationsSlugRoute,
   CompareIndexRoute: CompareIndexRoute,
+  ExperimentsIndexRoute: ExperimentsIndexRoute,
   SocialIndexRoute: SocialIndexRoute,
   TextsIndexRoute: TextsIndexRoute,
   TopicsIndexRoute: TopicsIndexRoute,
