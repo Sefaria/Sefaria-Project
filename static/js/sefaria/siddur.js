@@ -1,0 +1,111 @@
+// Siddur personalization ("My Siddur"): the reader's choice and pure helpers.
+// The siddurim offered come from the server as Sefaria.siddurBooks (SIDDUR_BOOKS in
+// sefaria/helper/siddur.py, the one list); this module names no siddur title of its own.
+import Sefaria from './sefaria';
+import $ from './sefariaJquery';
+
+export const NUSACH_COOKIE = 'siddur_nusach'; // session cookie, path /
+export const BOOK_COOKIE = 'siddur_book'; // session cookie, path /
+export const PICKER_SEEN_COOKIE = 'siddur_picker_seen'; // session cookie, path /
+export const FEATURE_FLAG = 'siddur_personalization'; // key inside Sefaria.remoteConfig
+export const SAVE_CHOICE_PATH = '/api/siddur/save-choice';
+
+export const isSiddurPersonalizationOn = () => !!(Sefaria.remoteConfig && Sefaria.remoteConfig[FEATURE_FLAG]);
+
+// [{key, names: {en, he}, books: [{title, nickname: {en, he}, versions?}]}], nusachim in order.
+export const siddurNusachim = () => (Sefaria.siddurBooks && Sefaria.siddurBooks.nusachim) || [];
+
+export const nusachKeys = () => siddurNusachim().map((n) => n.key);
+
+export const isNusach = (key) => nusachKeys().includes(key);
+
+const nusachEntry = (key) => siddurNusachim().find((n) => n.key === key) || null;
+
+const bookEntry = (title) => {
+  for (const n of siddurNusachim()) {
+    const book = n.books.find((b) => b.title === title);
+    if (book) {
+      return { nusach: n.key, ...book };
+    }
+  }
+  return null;
+};
+
+export function nusachOfBook(title) {
+  // From the book's TOC entry (the Index's `nusach`). Nothing until the tagging script has run in
+  // this environment, so nothing shows before then.
+  const index = title ? Sefaria.index(title) : null;
+  return index && isNusach(index.nusach) ? index.nusach : null;
+}
+
+export function booksForNusach(key) {
+  // Titles of the siddurim offered for `key`, in order. The first is preselected.
+  const n = nusachEntry(key);
+  return n ? n.books.map((b) => b.title) : [];
+}
+
+export function nusachName(key, lang = 'en') {
+  const n = nusachEntry(key);
+  return n ? n.names[lang] || n.names.en : '';
+}
+
+export function nickname(title, lang = 'en') {
+  // The book's nickname in `lang`; an empty or missing one shows the book's own title.
+  const book = bookEntry(title);
+  const nick = book && book.nickname && book.nickname[lang];
+  if (nick) {
+    return nick;
+  }
+  if (lang === 'he') {
+    const index = Sefaria.index(title);
+    return (index && index.heTitle) || title;
+  }
+  return title;
+}
+
+export function isValidChoice(nusach, book) {
+  const entry = bookEntry(book);
+  return !!entry && entry.nusach === nusach;
+}
+
+export const hasChoice = () => isValidChoice(Sefaria.siddurNusach, Sefaria.siddurBook);
+
+export function siddurUrl(ref, book) {
+  // In-app URL for `ref`, pinning the book's versions where needed: Edot HaMizrach's merged
+  // English includes a Portuguese version.
+  const entry = bookEntry(book);
+  const pinned = entry && entry.versions;
+  let query = '';
+  if (pinned) {
+    const versions = {};
+    if (pinned.en) {
+      versions.en = { languageFamilyName: 'english', versionTitle: pinned.en };
+    }
+    if (pinned.he) {
+      versions.he = { languageFamilyName: 'hebrew', versionTitle: pinned.he };
+    }
+    query = Sefaria.util.getUrlVersionsParams(versions).replace(/^&/, '');
+  }
+  return '/' + Sefaria.normRef(ref) + (query ? '?' + query : '');
+}
+
+export function saveChoicePath(nusach, book, next) {
+  // The save-on-login view, as login's or registration's `next`.
+  const params = new URLSearchParams({ nusach, book, next });
+  return `${SAVE_CHOICE_PATH}?${params.toString()}`;
+}
+
+export function setChoice(nusach, book) {
+  // Remember the reader's choice: on the profile when logged in, else in session cookies.
+  if (!isValidChoice(nusach, book)) {
+    return Promise.resolve();
+  }
+  Sefaria.siddurNusach = nusach;
+  Sefaria.siddurBook = book;
+  if (Sefaria._uid) {
+    return Sefaria.editProfileAPI({ settings: { siddur: { nusach, book } } });
+  }
+  $.cookie(NUSACH_COOKIE, nusach, { path: '/' });
+  $.cookie(BOOK_COOKIE, book, { path: '/' });
+  return Promise.resolve();
+}
