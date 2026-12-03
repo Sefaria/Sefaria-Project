@@ -1,0 +1,69 @@
+/* The experiment bar (ExperimentBar.tsx). The Labs night palette with its teal rule (tokens.css --sefaria-labs-*): its own colours,
+   never a promotion banner's. The slot's height is a token, so the server render reserves it and nothing shifts on hydration. */
+.slot { flex: none; block-size: var(--sefaria-experiment-bar-height); }
+.inPlace { block-size: 100%; }
+
+.bar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--sefaria-space-3);
+  block-size: var(--sefaria-experiment-bar-height);
+  padding-inline: var(--sefaria-space-4);
+  background: var(--sefaria-labs-night);
+  color: var(--sefaria-labs-night-ink);
+  border-block-end: 2px solid var(--sefaria-labs-live-bright);
+  font-family: var(--sefaria-font-ui-en);
+  font-size: var(--sefaria-text-caption);
+}
+[dir="rtl"] .bar, :global(html[dir="rtl"]) .bar { font-family: var(--sefaria-font-ui-he); }
+.bar[data-floating] { position: fixed; inset-block-start: 0; inset-inline: 0; z-index: var(--sefaria-z-header); }
+
+.flask { display: inline-flex; color: var(--sefaria-labs-live-bright); order: 1; }
+.text { order: 2; flex: 1; min-inline-size: 0; margin: 0; display: flex; gap: var(--sefaria-space-3); align-items: baseline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.note { color: var(--sefaria-labs-night-muted); overflow: hidden; text-overflow: ellipsis; }
+
+.button {
+  order: 3;
+  flex: none;
+  min-block-size: 28px;
+  padding: 0 var(--sefaria-space-3);
+  border: 1px solid var(--sefaria-labs-night-line);
+  border-radius: var(--sefaria-radius-pill);
+  background: var(--sefaria-labs-night-raised);
+  color: var(--sefaria-labs-night-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.button:hover { border-color: var(--sefaria-labs-live-bright); }
+.button:focus-visible, .pill:focus-visible { outline: 2px solid var(--sefaria-labs-live-bright); outline-offset: 2px; }
+.button:disabled { opacity: 0.6; cursor: default; }
+/* first in the tab order, drawn last */
+.exit { order: 4; }
+
+.pill {
+  position: fixed;
+  inset-block-start: var(--sefaria-space-2);
+  inset-inline-end: var(--sefaria-space-3);
+  z-index: var(--sefaria-z-header);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sefaria-space-2);
+  max-inline-size: calc(100vw - 2 * var(--sefaria-space-3));
+  min-block-size: 44px;
+  padding: 0 var(--sefaria-space-4);
+  border: 1px solid var(--sefaria-labs-live-bright);
+  border-radius: var(--sefaria-radius-pill);
+  background: var(--sefaria-labs-night);
+  color: var(--sefaria-labs-night-ink);
+  font-size: var(--sefaria-text-caption);
+  box-shadow: var(--sefaria-shadow-card);
+  cursor: pointer;
+}
+.pillText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .note { display: none; }
+  .bar[data-floating] .note { display: inline; }
+}
