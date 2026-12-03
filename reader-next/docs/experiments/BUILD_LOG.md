@@ -153,12 +153,12 @@ plan. Newest phase last.
 Every classic link today is in a signed-in branch (`static/js/Header.jsx` account menu and phone menu, `static/js/SettingsPage.jsx`).
 Candidate spots, each already listing site links to a signed-out visitor:
 
-| Spot                                   | Where                                         | Note                                                                     |
-| -------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
-| Account menu, signed out               | `static/js/Header.jsx:93` (`LoggedOutDropdown`) | after New Additions, as the new reader now has it; Library module only  |
-| Phone menu                             | `static/js/Header.jsx:631`                      | move the existing link out of the `Sefaria._uid &&` block               |
-| Library sidebar, "Resources" module    | `static/js/NavSidebar.jsx:338` (`Resources`)    | beside Mobile Apps, Teach with Sefaria, Visualizations, Torah Tab        |
-| Sidebar footer links                   | `static/js/NavSidebar.jsx:362` (`SidebarFooter`) | the About / Help / Terms row shown on most library pages                |
+| Spot                                | Where                                            | Note                                                                   |
+| ----------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
+| Account menu, signed out            | `static/js/Header.jsx:93` (`LoggedOutDropdown`)  | after New Additions, as the new reader now has it; Library module only |
+| Phone menu                          | `static/js/Header.jsx:631`                       | move the existing link out of the `Sefaria._uid &&` block              |
+| Library sidebar, "Resources" module | `static/js/NavSidebar.jsx:338` (`Resources`)     | beside Mobile Apps, Teach with Sefaria, Visualizations, Torah Tab      |
+| Sidebar footer links                | `static/js/NavSidebar.jsx:362` (`SidebarFooter`) | the About / Help / Terms row shown on most library pages               |
 
 Each would still be gated by `Sefaria.experimentsPageLinked` (`experiments/access.py` `page_linked`), as the signed-in links are.
 
@@ -177,17 +177,17 @@ Each would still be gated by `Sefaria.experimentsPageLinked` (`experiments/acces
 
 ### Checks (all local, after the rebase on the phase 0 fixes)
 
-| Check                                                                | Result                                                        |
-| -------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `pytest ./experiments`                                               | 115 passed                                                    |
-| `ruff check`, `ruff format --check`                                  | clean                                                         |
-| `npm run lint` (root), `npm run typecheck`, `npm run lint`           | clean                                                         |
-| `npm test` (unit project)                                            | 2686 passed, 1 failed: `legacy-css.test.ts`, as on the base   |
-| Stories ExperimentBar, ExperimentCard, ExperimentFeedback, SiteHeader | 30 passed in English, Hebrew and dark                         |
-| `npm run features:coverage -- --unknown`                             | no unknown IDs                                                |
-| `e2e/experiments.spec.ts` desktop / mobile `@mobile`                 | 18 passed / 3 passed                                          |
-| routing specs (desktop), `reader-nginx-routing.py`, nginx paths      | 27 passed, 1 skipped; PASS; up to date                        |
-| `npm run build` + budgets (with the first-load module check)         | PASS, after moving the sort names out of `leaderboard.ts`     |
+| Check                                                                 | Result                                                      |
+| --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `pytest ./experiments`                                                | 115 passed                                                  |
+| `ruff check`, `ruff format --check`                                   | clean                                                       |
+| `npm run lint` (root), `npm run typecheck`, `npm run lint`            | clean                                                       |
+| `npm test` (unit project)                                             | 2686 passed, 1 failed: `legacy-css.test.ts`, as on the base |
+| Stories ExperimentBar, ExperimentCard, ExperimentFeedback, SiteHeader | 30 passed in English, Hebrew and dark                       |
+| `npm run features:coverage -- --unknown`                              | no unknown IDs                                              |
+| `e2e/experiments.spec.ts` desktop / mobile `@mobile`                  | 18 passed / 3 passed                                        |
+| routing specs (desktop), `reader-nginx-routing.py`, nginx paths       | 27 passed, 1 skipped; PASS; up to date                      |
+| `npm run build` + budgets (with the first-load module check)          | PASS, after moving the sort names out of `leaderboard.ts`   |
 
 ### Differs from the plan
 
@@ -196,6 +196,24 @@ Each would still be gated by `Sefaria.experimentsPageLinked` (`experiments/acces
 - No Celery beat in the project: the schedule is two Helm CronJobs running management commands; an extra command purges retired
   experiments daily.
 - Data values are stored as JSON text; the key limit can be exceeded by one under concurrent writes.
+
+### Review fixes (after the independent review of phases 1 and 2)
+
+- **Hidden counts:** non-staff get `loved_rank` (null under 20 tries) instead of `loved`; the client sorts by it. A test
+  checks that two experiments with 3 and 4 votes and the same tries answer non-staff identically. Staff keep `loved`, `up`,
+  `down`; the card shows "Staff: N up, M down".
+- **Card:** came back as a share of those who tried; "New" when every count is hidden.
+- **Drafts** answer as unknown slugs on vote and data too (enter, exit and feedback were fixed in phase 1).
+- **Paused:** withdrawing a vote, reading, listing and deleting one's own data work; casting and writing stay gated.
+- **Ending:** the model sets `ends_at` on retire/graduate; `purge_retired_experiments` purges the rest and then fails
+  naming any retired row with no `ends_at`.
+- **Account deletion** logs with `logger.exception` and re-raises, like its neighbours; new command
+  `purge_experiment_user <uid>`.
+- **Pending vote:** the sign-up modal returns to `/experiments?vote=<slug>`; e2e covers the vote being sent and the
+  "Try it to vote" notice.
+- **Staff feedback:** `GET /api/experiments/<slug>/feedback?page=N`, staff only (403 before the slug is looked at), 50 a
+  page, `private, no-store`.
+- **Helm:** both CronJobs have `concurrencyPolicy: Forbid`, as the neighbouring cronjob templates do.
 
 ### "Enrolled or voted counts as signed in": what is cached, and why no reader sees another's state
 
