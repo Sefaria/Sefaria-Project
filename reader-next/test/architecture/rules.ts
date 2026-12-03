@@ -99,8 +99,20 @@ export function importTarget(file: string, spec: string): string | null {
  * contract (contract/) and the reference surface the e2e suite serves (e2e/fixtures/social-surface).
  */
 const SURFACE_CODE = /^(?:src\/lib\/surfaces|src\/features\/surfaces|contract|e2e\/fixtures\/social-surface)(?:\/|$)/;
-/** ...which only itself and the shell may import: the root layout (persistent mount) and the /social routes (page mount). */
-const SURFACE_IMPORTERS = /^src\/(?:lib\/surfaces\/|features\/surfaces\/|routes\/__root\.tsx$|routes\/social\.[^/]+\.tsx$)/;
+/**
+ * ...which only itself and the shell may import: the root layout (persistent mount), the /social routes (page mount), and the
+ * experiments shell (src/lib/experiments, src/features/experiments), whose ExperimentHost is built from the SurfaceHost's pieces.
+ */
+const SURFACE_IMPORTERS = /^src\/(?:lib\/surfaces\/|features\/surfaces\/|lib\/experiments\/|features\/experiments\/|routes\/__root\.tsx$|routes\/social\.[^/]+\.tsx$)/;
+
+/**
+ * Experiments (experiment-boundary): an experiment's folder imports only itself, src/ui and the two files of the experiments lib meant
+ * for it (types.ts, react-slot.ts); only the experiments shell imports the registry, which is how a module is ever loaded.
+ */
+const EXPERIMENTS_DIR = /^src\/experiments\/([^/]+)\//;
+const EXPERIMENT_ALLOWED = /^(?:src\/ui(?:\/|$)|src\/lib\/experiments\/(?:types|react-slot)$)/;
+const REGISTRY = /^src\/experiments\/registry$/;
+const REGISTRY_IMPORTERS = /^src\/(?:lib|features)\/experiments\//;
 
 /** The reader state core (reader-state-core-pure) is the future open-source package: no app, React, router or Sefaria imports. */
 const CORE_DIR = "src/lib/reader-state/core/";
@@ -149,6 +161,24 @@ export const RULES: Rule[] = [
       return importsOf(src).filter((i) => {
         const t = importTarget(f, i);
         return t !== null && SURFACE_CODE.test(t);
+      });
+    },
+  },
+  {
+    id: "experiment-boundary",
+    why: "an experiment (src/experiments/<slug>/) imports only its own folder, src/ui and src/lib/experiments/types.ts and react-slot.ts; only src/lib/experiments and src/features/experiments import src/experiments/registry.ts",
+    check: (f, src) => {
+      const r = rel(f);
+      if (!/\.tsx?$/.test(f)) return [];
+      const own = r.match(EXPERIMENTS_DIR)?.[1];
+      return importsOf(src).filter((i) => {
+        const t = importTarget(f, i)?.replace(/\.(tsx?|css)$/, "") ?? null;
+        if (t !== null && REGISTRY.test(t) && !REGISTRY_IMPORTERS.test(r) && r !== "src/experiments/registry.ts") return true;
+        if (own === undefined) return false;
+        // packages: React only (an experiment brings no dependencies of its own)
+        if (t === null) return !/^react(?:-dom)?(?:\/|$)/.test(i);
+        if (t.startsWith(`src/experiments/${own}/`)) return false;
+        return !EXPERIMENT_ALLOWED.test(t);
       });
     },
   },
