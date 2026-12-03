@@ -361,3 +361,13 @@ def redirect_stock_account_page(request):
     """
     is_signup = request.path.rstrip("/").endswith("/signup")
     return HttpResponseRedirect("/register" if is_signup else "/login")
+
+
+def headless_endpoint_not_offered(request):
+    """
+    allauth's headless email/password endpoints (login, password reset and change, email and
+    phone verification and management) duplicate Sefaria's own /api/auth/ views and account
+    settings without their checks, and no client calls them. Only the SSO provider flows and
+    session endpoints under /_allauth/ are served.
+    """
+    return JsonResponse({"status": 404}, status=404)

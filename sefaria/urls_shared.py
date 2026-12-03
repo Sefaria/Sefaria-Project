@@ -21,14 +21,21 @@ import sourcesheets.views as sheets_views
 from sefaria.heapdump import heapdump_view
 from sefaria.settings import ADMIN_PATH, SOCIALACCOUNT_PROVIDERS
 from sefaria.site.urls import site_urlpatterns
-from sso.views import MobileTokenObtainPairView, redirect_stock_account_page
+from sso.views import MobileTokenObtainPairView, headless_endpoint_not_offered, redirect_stock_account_page
 
 # Only the SSO providers' login and callback routes under /accounts/ stay reachable; every other
 # allauth page there is redirected. The full include stays below it so allauth can still reverse
 # its own URL names.
 _sso_provider_routes = "|".join(re.escape(provider) for provider in SOCIALACCOUNT_PROVIDERS)
 
+# allauth's headless email/password endpoints are not served; its signup endpoint is closed by
+# SefariaAccountAdapter.is_open_for_signup. The SSO provider, session and config endpoints stay.
+_headless_email_password_routes = (
+    r"auth/(?:login|reauthenticate|password/|email/|phone/)|account/(?:password/|email|phone)"
+)
+
 shared_patterns = [
+    re_path(rf"^_allauth/(?:browser|app)/v1/(?:{_headless_email_password_routes})", headless_endpoint_not_offered),
     path("_allauth/", include("allauth.headless.urls")),
     re_path(rf"^accounts/(?!(?:{_sso_provider_routes})/login/)", redirect_stock_account_page),
     path("accounts/", include("allauth.urls")),

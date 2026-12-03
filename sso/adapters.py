@@ -71,6 +71,11 @@ class SefariaAccountAdapter(DefaultAccountAdapter):
     # mechanism and never reaches these fallbacks. Keep this name in sync with the JS.
     SSO_NEXT_COOKIE = "sefaria_sso_next"
 
+    def is_open_for_signup(self, request):
+        # Email/password accounts are created only by Sefaria's own /register, which has the captcha.
+        # This closes allauth's headless signup endpoint; SSO signups are opened by the social adapter.
+        return False
+
     def populate_username(self, request, user):
         # emailusernames requires username == email
         user.username = user.email
@@ -121,6 +126,10 @@ class SefariaAccountAdapter(DefaultAccountAdapter):
 
 
 class SefariaSocialAccountAdapter(DefaultSocialAccountAdapter):
+    def is_open_for_signup(self, request, sociallogin):
+        # The default defers to the account adapter, which refuses email/password signups.
+        return True
+
     def pre_social_login(self, request, sociallogin):
         """
         Called after sociallogin.lookup() has run (so is_existing already
