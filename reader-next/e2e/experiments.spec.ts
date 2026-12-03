@@ -307,9 +307,9 @@ test.describe("reader experiments", () => {
   test("the leaderboard: ranks with three live, counts below 10 hidden, the order in ?sort=, Vote signed out asks for an account", async ({ page }) => {
     const day = 86_400_000;
     const rows = [
-      row({ slug: "aaa_one", title: { en: "Alpha", he: "אלפא" }, live_at: new Date(Date.now() - 40 * day).toISOString(), stats: { tried: 1200, came_back: 300, votes: 80, votes_14d: 30, tried_14d: 400, loved: 0.05 } }),
-      row({ slug: "bbb_two", title: { en: "Beta", he: "בטא" }, live_at: new Date(Date.now() - 2 * day).toISOString(), stats: { tried: 40, came_back: null, votes: null, votes_14d: null, tried_14d: 40, loved: null } }),
-      row({ slug: "ccc_three", title: { en: "Gamma", he: "גמא" }, live_at: new Date(Date.now() - 20 * day).toISOString(), stats: { tried: 500, came_back: 90, votes: 60, votes_14d: 12, tried_14d: 100, loved: 0.09 } }),
+      row({ slug: "aaa_one", title: { en: "Alpha", he: "אלפא" }, live_at: new Date(Date.now() - 40 * day).toISOString(), stats: { tried: 1200, came_back: 300, came_back_share: 0.25, votes: 80, votes_14d: 30, tried_14d: 400, loved_rank: 2 } }),
+      row({ slug: "bbb_two", title: { en: "Beta", he: "בטא" }, live_at: new Date(Date.now() - 2 * day).toISOString(), stats: { tried: 40, came_back: null, came_back_share: null, votes: null, votes_14d: null, tried_14d: 40, loved_rank: null } }),
+      row({ slug: "ccc_three", title: { en: "Gamma", he: "גמא" }, live_at: new Date(Date.now() - 20 * day).toISOString(), stats: { tried: 500, came_back: 90, came_back_share: 0.18, votes: 60, votes_14d: 12, tried_14d: 100, loved_rank: 1 } }),
     ];
     await page.route("**/api/experiments*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ experiments: rows, disabled: false }) }));
     await page.route(/\/_allauth\/browser\/v1\/auth\/session$/, (r) => r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ meta: { is_authenticated: false } }) }));
@@ -318,7 +318,7 @@ test.describe("reader experiments", () => {
     await expect.poll(names).toEqual([expect.stringContaining("Alpha"), expect.stringContaining("Beta"), expect.stringContaining("Gamma")]);
     const alpha = page.getByRole("listitem").filter({ hasText: "Alpha" });
     await expect(alpha).toContainText("1");
-    await expect(alpha.getByTestId("experiment-stats")).toHaveText("Tried by 1,200 · 300 came back · 80 votes");
+    await expect(alpha.getByTestId("experiment-stats")).toHaveText("Tried by 1,200 · 25% came back · 80 votes");
     const beta = page.getByRole("listitem").filter({ hasText: "Beta" });
     await expect(beta.getByTestId("experiment-stats")).toHaveText("Tried by 40");
     await expect(beta).toContainText("New");
@@ -338,6 +338,37 @@ test.describe("reader experiments", () => {
 
     await page.getByRole("listitem").filter({ hasText: "Alpha" }).getByTestId("experiment-vote").click();
     await expect(page.getByRole("dialog")).toBeVisible();
+    // the vote rides along in the sign-up's return address
+    const back = encodeURIComponent("/experiments?sort=loved&vote=aaa_one");
+    await expect(page.getByRole("dialog").locator(`a[href*="${back}"]`).first()).toBeVisible();
+  });
+
+  // @feature SHL-099 Reader experiments: the leaderboard and votes
+  test("back from sign-up with ?vote=: cast when enrolled, else told to try it first; the address is cleaned", async ({ page }) => {
+    await signIn(page);
+    const enrolled = { aaa_one: true, bbb_two: false };
+    await page.route("**/api/experiments*", (r) =>
+      r.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          experiments: [row({ slug: "aaa_one", title: { en: "Alpha", he: "אלפא" }, enrolled: enrolled.aaa_one }), row({ slug: "bbb_two", title: { en: "Beta", he: "בטא" }, enrolled: enrolled.bbb_two })],
+          disabled: false,
+        }),
+      }),
+    );
+    const sent: string[] = [];
+    await page.route("**/api/experiments/*/vote", (r) => {
+      sent.push(`${r.request().method()} ${new URL(r.request().url()).pathname}`);
+      r.fulfill({ contentType: "application/json", body: JSON.stringify({ voted: true }) });
+    });
+    await open(page, "/experiments?sort=newest&vote=aaa_one");
+    await expect.poll(() => sent).toEqual(["POST /api/experiments/aaa_one/vote"]);
+    await expect.poll(() => new URL(page.url()).search).toBe("?sort=newest");
+
+    await open(page, "/experiments?vote=bbb_two");
+    await expect(page.getByTestId("experiment-notice")).toContainText("Try it to vote");
+    expect(sent).toHaveLength(1);
+    await expect.poll(() => new URL(page.url()).search).toBe("");
   });
 
   /** A signed-in reader (id 7), as compare.spec.ts does: the session and profile answers. */

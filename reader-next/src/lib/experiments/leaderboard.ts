@@ -1,7 +1,8 @@
 /**
  * The leaderboard's three orders over the catalogue (READER_EXPERIMENTS_ARCHITECTURE.md, "Leaderboard"). The server returns the list
  * in trending order with every field; the page re-sorts for the other two tabs, since the list is short. Counts below 10 arrive as
- * null (hidden at the source), and sorting treats a hidden count as 0.
+ * null (hidden at the source), and sorting treats a hidden count as 0. Most loved uses the server's `loved_rank` (the raw Wilson
+ * bound would give away hidden vote counts, so only staff receive it).
  *
  * @feature SHL-099 Reader experiments: the leaderboard and votes
  */
@@ -26,11 +27,12 @@ const newestFirst = (a: Experiment, b: Experiment) => liveAt(b) - liveAt(a);
 
 const ORDERS: Record<Sort, (a: Experiment, b: Experiment) => number> = {
   trending: (a, b) => n(b.stats?.votes14d) - n(a.stats?.votes14d) || n(b.stats?.tried14d) - n(a.stats?.tried14d) || newestFirst(a, b),
+  // the server's rank by the Wilson lower bound (1 first); unranked (too few tried) last, in newest order
   loved: (a, b) => {
-    const la = a.stats?.loved ?? null;
-    const lb = b.stats?.loved ?? null;
-    if (la === null || lb === null) return la === lb ? newestFirst(a, b) : la === null ? 1 : -1;
-    return lb - la || newestFirst(a, b);
+    const ra = a.stats?.lovedRank ?? null;
+    const rb = b.stats?.lovedRank ?? null;
+    if (ra === null || rb === null) return ra === rb ? newestFirst(a, b) : ra === null ? 1 : -1;
+    return ra - rb || newestFirst(a, b);
   },
   newest: newestFirst,
 };

@@ -71,16 +71,36 @@ const fmt = (n: number, he: boolean) => n.toLocaleString(he ? "he-IL" : "en-US")
 
 export interface ExperimentStatsLineProps {
   tried: number | null;
-  cameBack: number | null;
+  /** came back / tried, 0..1; null when hidden. */
+  cameBackShare: number | null;
   votes: number | null;
+  /** Staff only: feedback ratings up and down (shown whatever their size). */
+  up?: number | null;
+  down?: number | null;
+  /** Say "New" when every count is hidden (default). False when the card already shows its New chip: the chip says it. */
+  sayNew?: boolean;
 }
 
-/** "Tried by 1,200 · 340 came back · 56 votes", leaving out every count the server hid (below 10); nothing when all are hidden. */
-export function ExperimentStatsLine({ tried, cameBack, votes }: ExperimentStatsLineProps) {
+const pct = (share: number, he: boolean) => `${Math.round(share * 100).toLocaleString(he ? "he-IL" : "en-US")}%`;
+
+/**
+ * "Tried by 1,200 · 25% came back · 56 votes", leaving out every count the server hid (below 10). When it hid them all (a new
+ * experiment, few readers yet) the line says "New" in their place. Staff also see the up and down ratings.
+ *
+ * @feature SHL-099 Reader experiments: the leaderboard and votes
+ */
+export function ExperimentStatsLine({ tried, cameBackShare, votes, up, down, sayNew = true }: ExperimentStatsLineProps) {
   const parts: ReactNode[] = [];
   if (tried !== null) parts.push(<InterfaceText key="t" en={`Tried by ${fmt(tried, false)}`} he={`נוסה על ידי ${fmt(tried, true)}`} />);
-  if (cameBack !== null) parts.push(<InterfaceText key="c" en={`${fmt(cameBack, false)} came back`} he={`${fmt(cameBack, true)} חזרו`} />);
+  if (cameBackShare !== null) parts.push(<InterfaceText key="c" en={`${pct(cameBackShare, false)} came back`} he={`${pct(cameBackShare, true)} חזרו`} />);
   if (votes !== null) parts.push(<InterfaceText key="v" en={`${fmt(votes, false)} votes`} he={`${fmt(votes, true)} הצבעות`} />);
+  if (!parts.length && sayNew) parts.push(<InterfaceText key="n" en="New" he="חדש" />);
+  if (up != null || down != null)
+    parts.push(
+      <span key="s" data-testid="experiment-staff-ratings">
+        <InterfaceText en={`Staff: ${fmt(up ?? 0, false)} up, ${fmt(down ?? 0, false)} down`} he={`לצוות: ${fmt(up ?? 0, true)} בעד, ${fmt(down ?? 0, true)} נגד`} />
+      </span>,
+    );
   if (!parts.length) return null;
   return (
     <span data-testid="experiment-stats">

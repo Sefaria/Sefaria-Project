@@ -9,9 +9,9 @@ const exp = (slug: string, liveAt: string | null, stats: Record<string, number |
   adaptExperiment({ slug, live_at: liveAt, status: "live", can_enter: true, stats }) as Experiment;
 
 describe("leaderboard orders", () => {
-  const a = exp("aaa", "2026-11-01T00:00:00Z", { votes_14d: 5, tried_14d: 50, loved: 0.2 });
-  const b = exp("bbb", "2026-11-20T00:00:00Z", { votes_14d: 5, tried_14d: 80, loved: null });
-  const c = exp("ccc", "2026-10-01T00:00:00Z", { votes_14d: 9, tried_14d: 10, loved: 0.4 });
+  const a = exp("aaa", "2026-11-01T00:00:00Z", { votes_14d: 5, tried_14d: 50, loved_rank: 2 });
+  const b = exp("bbb", "2026-11-20T00:00:00Z", { votes_14d: 5, tried_14d: 80, loved_rank: null });
+  const c = exp("ccc", "2026-10-01T00:00:00Z", { votes_14d: 9, tried_14d: 10, loved_rank: 1 });
   const d = exp("ddd", null, null);
 
   it("trending: votes in 14 days, then tried in 14 days, then newest; a hidden count is 0", () => {
@@ -20,7 +20,7 @@ describe("leaderboard orders", () => {
   it("trending on the page keeps the server's order", () => {
     expect(sortExperiments([d, a], "trending").map((e) => e.slug)).toEqual(["ddd", "aaa"]);
   });
-  it("most loved: the lower bound, nulls last in newest order", () => {
+  it("most loved: the server's rank, unranked last in newest order", () => {
     expect(sortExperiments([a, b, c, d], "loved").map((e) => e.slug)).toEqual(["ccc", "aaa", "bbb", "ddd"]);
   });
   it("newest: live_at descending, none last", () => {

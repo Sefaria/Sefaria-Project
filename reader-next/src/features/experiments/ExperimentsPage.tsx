@@ -3,12 +3,14 @@
  * Exit for the one this browser is in. Read-only experiments can be tried signed out; one that saves asks for an account.
  *
  * The leaderboard: three orders (Trending, the server's; Most loved; Newest) kept in the address as `?sort=`, rank numerals with three
- * live experiments or more, the counts the server shows (below 10 it sends none), and Vote for the experiments this account is in.
+ * live experiments or more, the counts the server shows (below 10 it sends none; "New" when it hides them all), and Vote for the
+ * experiments this account is in. Signed out, Vote asks for an account and carries the vote through the sign-up's return address
+ * (`?vote=<slug>`): back on the page it is cast if the account is in that experiment, else the page says to try it first.
  *
  * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
  * @feature SHL-099 Reader experiments: the leaderboard and votes
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "~/ui/Button/Button";
@@ -21,7 +23,8 @@ import { experimentAnalytics } from "~/lib/analytics";
 import { withNext } from "~/lib/auth/utils";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { EXPERIMENTS_DESCRIPTION as DESCRIPTION } from "./experiments-head";
-import { catalogueQueryOptions, type Experiment } from "~/lib/experiments/catalogue";
+import { catalogueQueryOptions, findExperiment, type Experiment } from "~/lib/experiments/catalogue";
+import { parseSlug } from "~/lib/experiments/slug";
 import { voteExperiment } from "~/lib/experiments/api";
 import { isNew, parseSort, RANK_MIN_LIVE, sortExperiments, type Sort } from "~/lib/experiments/leaderboard";
 import { useViewer } from "~/features/auth/viewer";
@@ -48,16 +51,21 @@ export function ExperimentsPage() {
   const [starting, setStarting] = useState(false);
   const [notice, setNotice] = useState<{ en: string; he: string } | null>(null);
   const [voting, setVoting] = useState<string | null>(null);
-  const [signUp, setSignUp] = useState(false);
+  // signed out, Vote opens the sign-up dialog; the slug rides along in the return address (?vote=) and is cast on the way back
+  const [signUp, setSignUp] = useState<string | null>(null);
   const navigate = useNavigate();
-  const sort = parseSort((useSearch({ strict: false }) as { sort?: unknown }).sort);
+  const search = useSearch({ strict: false }) as { sort?: unknown; vote?: unknown };
+  const sort = parseSort(search.sort);
+  const pendingVote = parseSlug(search.vote);
+  const sortSearch = (v: Sort): { sort?: Sort } => (v === "trending" ? {} : { sort: v });
   const setSort = (v: Sort) =>
     void navigate({
       to: "/experiments/",
-      search: v === "trending" ? {} : { sort: v },
+      search: sortSearch(v),
       replace: false,
       resetScroll: false,
     });
+  const signUpNext = (slug: string) => `/experiments?${new URLSearchParams(sort === "trending" ? { vote: slug } : { sort, vote: slug })}`;
   useEffect(() => experimentAnalytics.catalogueViewed(), []);
   useEffect(() => {
     if (asked) experimentAnalytics.confirmationShown(asked.slug, "page");
@@ -94,16 +102,29 @@ export function ExperimentsPage() {
 
   const vote = async (e: Experiment) => {
     // enrolled or voted: the server knows this reader (the catalogue is asked with the session), whatever the cached viewer says
-    if (!viewer && !e.enrolled && !e.voted) return setSignUp(true);
+    if (!viewer && !e.enrolled && !e.voted) return setSignUp(e.slug);
     setVoting(e.slug);
     const r = await voteExperiment(e.slug, !e.voted);
     if (r.ok) {
       experimentAnalytics.voteChanged(e.slug, r.data.voted === true);
       await qc.invalidateQueries({ queryKey: ["experiments", "catalogue"] });
-    } else if (r.status === 401) setSignUp(true);
+    } else if (r.status === 401) setSignUp(e.slug);
     else setNotice({ en: "Your vote could not be saved. Try again.", he: "לא ניתן היה לשמור את ההצבעה. נסו שוב." });
     setVoting(null);
   };
+
+  // back from sign-up with ?vote=<slug>: cast it if this account is in that experiment, else say voting needs a try first. Once.
+  const handledVote = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pendingVote || !q.data || handledVote.current === pendingVote) return;
+    handledVote.current = pendingVote;
+    void navigate({ to: "/experiments/", search: sortSearch(sort), replace: true, resetScroll: false });
+    const e = findExperiment(q.data, pendingVote);
+    if (!e || !e.listed || e.status !== "live" || e.voted || q.data.disabled) return;
+    if (e.enrolled) void vote(e);
+    else setNotice({ en: "Try it to vote: votes come from readers who have tried an experiment.", he: "נסו כדי להצביע: ההצבעות באות מקוראים שניסו את הניסוי." });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingVote, q.data]);
 
   const now = Date.now();
   const list = sortExperiments(
@@ -182,7 +203,18 @@ export function ExperimentsPage() {
                   rank={shownRank}
                   isNew={isNew(e, now)}
                   active={mine}
-                  stats={e.stats ? <ExperimentStatsLine tried={e.stats.tried} cameBack={e.stats.cameBack} votes={e.stats.votes} /> : null}
+                  stats={
+                    live ? (
+                      <ExperimentStatsLine
+                        tried={e.stats?.tried ?? null}
+                        cameBackShare={e.stats?.cameBackShare ?? null}
+                        votes={e.stats?.votes ?? null}
+                        up={e.stats?.up}
+                        down={e.stats?.down}
+                        sayNew={!isNew(e, now)}
+                      />
+                    ) : null
+                  }
                   note={
                     e.status === "draft" ? (
                       <InterfaceText en="Draft: visible to staff only." he="טיוטה: גלויה לצוות בלבד." />
@@ -214,7 +246,7 @@ export function ExperimentsPage() {
           </ol>
         </>
       )}
-      {signUp ? <SignUpModal kind="default" next="/experiments" onClose={() => setSignUp(false)} /> : null}
+      {signUp ? <SignUpModal kind="default" next={signUpNext(signUp)} onClose={() => setSignUp(null)} /> : null}
       {asked ? (
         <ConfirmSheet
           experiment={asked}

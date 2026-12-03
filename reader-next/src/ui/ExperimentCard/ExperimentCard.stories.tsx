@@ -31,10 +31,14 @@ const voteActions = (voted: boolean, count: number | null, extra?: { disabled?: 
   </>
 );
 export const Leaderboard: Story = {
-  args: { rank: 2, stats: <ExperimentStatsLine tried={1240} cameBack={310} votes={86} />, actions: voteActions(false, 86) },
+  args: { rank: 2, stats: <ExperimentStatsLine tried={1240} cameBackShare={0.25} votes={86} />, actions: voteActions(false, 86) },
 };
-export const Voted: Story = { args: { rank: 1, stats: <ExperimentStatsLine tried={1240} cameBack={310} votes={87} />, actions: voteActions(true, 87) } };
-export const SmallCountsHidden: Story = { args: { isNew: true, stats: <ExperimentStatsLine tried={42} cameBack={null} votes={null} />, actions: voteActions(false, null) } };
+export const Voted: Story = { args: { rank: 1, stats: <ExperimentStatsLine tried={1240} cameBackShare={0.25} votes={87} />, actions: voteActions(true, 87) } };
+export const SmallCountsHidden: Story = { args: { isNew: true, stats: <ExperimentStatsLine tried={42} cameBackShare={null} votes={null} />, actions: voteActions(false, null) } };
+export const AllCountsHidden: Story = { args: { stats: <ExperimentStatsLine tried={null} cameBackShare={null} votes={null} />, actions: voteActions(false, null) } };
+export const StaffRatings: Story = {
+  args: { rank: 2, stats: <ExperimentStatsLine tried={1240} cameBackShare={0.25} votes={86} up={14} down={3} />, actions: voteActions(false, 86) },
+};
 export const VoteNeedsTry: Story = { args: { actions: voteActions(false, 12, { disabled: true, hint: "Try it to vote" }) } };
 export const VotePending: Story = { args: { actions: voteActions(false, 12, { pending: true }) } };
 export const LeaderboardPhone: Story = { ...Leaderboard, parameters: { viewport: { defaultViewport: "mobile" } } };
