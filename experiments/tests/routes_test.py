@@ -120,8 +120,6 @@ class EnterTest(RoutesTestBase):
         client = self.client_for(self.user)
         res = self.post(client, url("a_paused", "enter"))
         self.assertEqual((res.status_code, res.json()), (403, {"error": "not_live"}))
-        res = self.post(client, url("a_draft", "enter"))
-        self.assertEqual((res.status_code, res.json()), (403, {"error": "not_live"}))
         set_experiments_switch(True)
         res = self.post(client, url("live_one", "enter"))
         self.assertEqual((res.status_code, res.json()), (403, {"error": "experiments_off"}))
@@ -129,6 +127,19 @@ class EnterTest(RoutesTestBase):
         res = self.post(client, url("live_one", "enter"))
         self.assertEqual((res.status_code, res.json()), (403, {"error": "reader_off"}))
         self.assertEqual(db[store.ENROLLMENTS].count_documents({}), 0)
+
+    def test_a_draft_is_an_unknown_slug_for_anyone_but_staff(self):
+        # every write route answers a draft as it answers a slug that does not exist, so a draft's slug cannot be probed
+        for client in (self.client_for(self.user), self.client_for()):
+            for action, body in (("enter", None), ("exit", {"text": "hi"}), ("feedback", {"text": "hi"})):
+                draft = self.post(client, url("a_draft", action), body)
+                unknown = self.post(client, url("no_such_one", action), body)
+                self.assertEqual((draft.status_code, draft.json()), (unknown.status_code, unknown.json()), action)
+        self.assertEqual(db[store.ENROLLMENTS].count_documents({}), 0)
+        self.assertEqual(self.feedback_rows("a_draft"), [])
+        staff = self.client_for(self.staff)
+        self.assertEqual(self.post(staff, url("a_draft", "exit"), {"text": "hi"}).status_code, 200)
+        self.assertEqual(self.post(staff, url("a_draft", "feedback"), {"text": "hi"}).status_code, 201)
 
     def test_staff_may_enter_a_draft(self):
         res = self.post(self.client_for(self.staff), url("a_draft", "enter"))
@@ -168,6 +179,7 @@ class ExitTest(RoutesTestBase):
 
     def test_exit_with_rating_and_text_stores_feedback(self):
         client = self.client_for(self.user)
+        self.post(client, url("live_one", "enter"))
         res = self.post(client, url("live_one", "exit"), {"rating": 1, "text": "  Lovely  ", "path": "/Genesis.1"})
         self.assertEqual(res.status_code, 200)
         [row] = self.feedback_rows()
@@ -176,6 +188,14 @@ class ExitTest(RoutesTestBase):
             {"slug": "live_one", "uid": self.user.id, "rating": 1, "text": "Lovely", "path": "/Genesis.1"},
         )
         self.assertIsNotNone(row["created"])
+
+    def test_a_rating_is_kept_only_from_an_enrolled_user(self):
+        client = self.client_for(self.user)
+        res = self.post(client, url("live_one", "exit"), {"rating": 1, "text": "Hmm"})
+        self.assertEqual(res.status_code, 200)
+        self.post(client, url("live_one", "exit"), {"rating": -1})
+        [row] = self.feedback_rows()
+        self.assertEqual((row["rating"], row["text"]), (None, "Hmm"))
 
     def test_exit_with_an_empty_rating_and_text_stores_no_feedback(self):
         res = self.post(self.client_for(self.user), url("live_one", "exit"), {"rating": None, "text": "  "})
@@ -291,7 +311,7 @@ class FeedbackTest(RoutesTestBase):
         other = self.post(self.client_for(), url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR="198.51.100.2")
         self.assertEqual(other.status_code, 201)
 
-    def test_rate_limited_per_session_across_addresses(self):
+    def test_signed_in_is_limited_per_user_across_addresses(self):
         client = self.client_for(self.user)
         for i in range(3):
             res = self.post(client, url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR=f"198.51.100.{10 + i}")
@@ -299,6 +319,62 @@ class FeedbackTest(RoutesTestBase):
         res = self.post(client, url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR="198.51.100.99")
         self.assertEqual(res.status_code, 429)
         self.assertEqual(len(self.feedback_rows()), 3)
+
+    def test_signed_in_readers_behind_one_address_are_not_capped_together(self):
+        office = {"REMOTE_ADDR": "198.51.100.7"}
+        for user in (self.user, self.staff):
+            for _ in range(3):
+                res = self.post(self.client_for(user), url("live_one", "feedback"), {"text": "hi"}, **office)
+                self.assertEqual(res.status_code, 201)
+        # and the address is not used up for a signed-out visitor either
+        self.assertEqual(
+            self.post(self.client_for(), url("live_one", "feedback"), {"text": "hi"}, **office).status_code, 201
+        )
+
+    def test_signed_out_is_limited_per_session_across_addresses(self):
+        client = self.client_for()
+        session = client.session  # a signed-out visitor with a session (the cookie is set on the client)
+        session["seen"] = True
+        session.save()
+        for i in range(3):
+            res = self.post(client, url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR=f"198.51.100.{20 + i}")
+            self.assertEqual(res.status_code, 201)
+        res = self.post(client, url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR="198.51.100.98")
+        self.assertEqual(res.status_code, 429)
+
+    def test_ipv6_is_limited_per_64(self):
+        for host in ("2001:db8:1:2::1", "2001:db8:1:2::2", "2001:db8:1:2:ffff::9"):
+            res = self.post(self.client_for(), url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR=host)
+            self.assertEqual(res.status_code, 201)
+        res = self.post(self.client_for(), url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR="2001:db8:1:2::3")
+        self.assertEqual(res.status_code, 429)
+        other = self.post(self.client_for(), url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR="2001:db8:1:3::1")
+        self.assertEqual(other.status_code, 201)
+
+    @override_settings(EXPERIMENTS_FEEDBACK_RATE_LIMIT_GLOBAL=5)
+    def test_a_global_cap_bounds_every_visitor_together(self):
+        for i in range(5):
+            res = self.post(
+                self.client_for(), url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR=f"203.0.113.{i}"
+            )
+            self.assertEqual(res.status_code, 201)
+        res = self.post(
+            self.client_for(self.user), url("live_one", "feedback"), {"text": "hi"}, REMOTE_ADDR="203.0.113.50"
+        )
+        self.assertEqual((res.status_code, res.json()), (429, {"error": "rate_limited"}))
+        self.assertEqual(len(self.feedback_rows()), 5)
+
+    def test_exit_feedback_shares_the_limit_and_still_counts_the_exit(self):
+        client = self.client_for(self.user)
+        self.post(client, url("live_one", "enter"))
+        for _ in range(3):
+            self.assertEqual(self.post(client, url("live_one", "feedback"), {"text": "hi"}).status_code, 201)
+        res = self.post(client, url("live_one", "exit"), {"rating": 1, "text": "bye"})
+        self.assertEqual((res.status_code, res.json()), (429, {"error": "rate_limited"}))
+        self.assertEqual(self.enrolment(self.user)["exits"], 1)
+        self.assertEqual(len(self.feedback_rows()), 3)
+        # an exit with nothing to store is never limited
+        self.assertEqual(self.post(client, url("live_one", "exit")).status_code, 200)
 
 
 class CatalogueEnrolledTest(RoutesTestBase):

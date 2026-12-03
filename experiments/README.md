@@ -12,7 +12,7 @@ routing cookies say.
 | `GET /api/experiments[?slug=<slug>]`    | `views.py`, `access.py` | anyone           | the experiments this viewer may see, each with `can_enter`, `reason`, `enrolled` |
 | `POST /api/experiments/<slug>/enter`    | `views.py`, `store.py`  | signed in (CSRF) | runs `may_enter`; upserts the enrolment and adds today to `days_entered`         |
 | `POST /api/experiments/<slug>/exit`     | `views.py`, `store.py`  | signed in (CSRF) | counts the exit; an optional rating or text is stored as feedback                |
-| `POST /api/experiments/<slug>/feedback` | `views.py`, `store.py`  | anyone (CSRF)    | stores a comment; rate-limited per session and per client address                |
+| `POST /api/experiments/<slug>/feedback` | `views.py`, `store.py`  | anyone (CSRF)    | stores a comment; rate-limited per user or address, and for everyone together    |
 
 Votes and data (`/api/experiments/<slug>/vote`, `/data`) come in phase 2.
 
@@ -24,19 +24,29 @@ cannot be entered. `enrolled` is true where a signed-in viewer has an enrolment 
 `owner_email` is never returned. Signed in: `Cache-Control: private, no-store`; signed out: `public, max-age=60`; always
 `Vary: Cookie`.
 
-The writes take a JSON body and answer JSON; every error is `{"error": "<code>"}`. A malformed slug is treated as unknown.
+The writes take a JSON body and answer JSON; every error is `{"error": "<code>"}`. A malformed slug is treated as unknown, and so is
+a draft for anyone but staff (404 `unknown_experiment` on every route), so a draft's slug cannot be found by probing.
 
-| Route      | Body                                                                                             | Answers                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `enter`    | none                                                                                             | 200 `{"enrolled": true}`; 401 `signin_required`; 403 the `may_enter` reason; 404 `unknown_experiment`  |
-| `exit`     | optional `{rating: 1 \| -1 \| null, text: ≤2000, path}`; feedback row when rating or text is set | 200 `{"ok": true}`; 400 `bad_request`; 401; 404; 413 `too_large`. Any status: a paused one still exits |
-| `feedback` | `{text: 1..2000 (required), rating?, path?}`                                                     | 201 `{"ok": true}`; 400; 404; 413; 429 `rate_limited` with `Retry-After`                               |
+The reader calls `enter` when an experiment starts and again, while one is active and the reader is signed in, once a day per browser
+(`reader-next/src/features/experiments/actions.ts` `enterOncePerDay`). That is what adds return days to `days_entered`, and it enrols
+a reader who started an experiment signed out and signed in later.
+
+| Route      | Body                                                                                             | Answers                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `enter`    | none                                                                                             | 200 `{"enrolled": true}`; 401 `signin_required`; 403 the `may_enter` reason; 404 `unknown_experiment`     |
+| `exit`     | optional `{rating: 1 \| -1 \| null, text: ≤2000, path}`; feedback row when rating or text is set | 200 `{"ok": true}`; 400 `bad_request`; 401; 404; 413 `too_large`; 429 (feedback not stored, exit counted) |
+| `feedback` | `{text: 1..2000 (required), rating?, path?}`                                                     | 201 `{"ok": true}`; 400; 404; 413; 429 `rate_limited` with `Retry-After`                                  |
 
 "Signed in" means a session: a user authenticated another way (the chatbot's `X-Session-ID`) gets 401. Text is trimmed; `path` must be
-a same-site path (`models.start_path_error`) of at most 500 characters. Bodies over 16 KB get 413. Feedback is accepted for any
-known experiment whatever its status, stored with the user's id or null, and limited to `EXPERIMENTS_FEEDBACK_RATE_LIMIT` (10) per
-`EXPERIMENTS_FEEDBACK_RATE_WINDOW_SECONDS` (3600) per session (when the visitor has one) and, separately, per client address (as
-`reader/browser_errors.py` resolves it), in Django's default cache.
+a same-site path (`models.start_path_error`) of at most 500 characters. Bodies over 16 KB get 413. `exit` succeeds whatever the status:
+a reader ejected by a pause still exits. Its rating is kept only from a user enrolled in the experiment (the text is kept either way).
+Feedback (from `feedback`, or from `exit` when it carries a rating or text) is accepted for any known experiment whatever its status,
+stored with the user's id or null, and limited in Django's default cache, per `EXPERIMENTS_FEEDBACK_RATE_WINDOW_SECONDS` (3600):
+
+- signed in: `EXPERIMENTS_FEEDBACK_RATE_LIMIT` (10) per user id, so readers behind one office address are not capped together;
+- signed out: the same limit per client address (as `reader/browser_errors.py` resolves it; an IPv6 address by its /64) and,
+  separately, per session when the visitor has one;
+- then `EXPERIMENTS_FEEDBACK_RATE_LIMIT_GLOBAL` (500) from everyone together, as `reader/browser_errors.py` caps its beacons.
 
 ### Mongo collections (`store.py`)
 

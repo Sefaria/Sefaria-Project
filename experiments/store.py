@@ -40,9 +40,9 @@ def record_entry(uid: int, slug: str, now: datetime) -> None:
         collection.update_one({"uid": uid, "slug": slug}, update, upsert=True)
 
 
-def record_exit(uid: int, slug: str) -> None:
-    """Counts one exit on the enrolment, if there is one. Never creates a row."""
-    _db()[ENROLLMENTS].update_one({"uid": uid, "slug": slug}, {"$inc": {"exits": 1}})
+def record_exit(uid: int, slug: str) -> bool:
+    """Counts one exit on the enrolment, if there is one (True), and never creates a row (False when there is none)."""
+    return _db()[ENROLLMENTS].update_one({"uid": uid, "slug": slug}, {"$inc": {"exits": 1}}).matched_count > 0
 
 
 def enrolled_slugs(uid: int, slugs) -> set[str]:
