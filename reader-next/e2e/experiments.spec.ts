@@ -1,37 +1,13 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { open } from "./helpers";
+import { open, wheel } from "./helpers";
+import { row, SLUG } from "./fixtures/experiments";
 
 /**
  * Reader experiments, phase 0 (src/features/experiments): entering by a try-link (`?exp=`), the bar across navigation and reload,
  * Exit, Cancel, an invalid or unavailable link, ejection when the experiment is paused, the phone pill, the Hebrew interface and the
  * sample experiment's side panel. The catalogue (Django's GET /api/experiments) is answered here with page.route, in its shape
- * (experiments/views.py); nginx's routing by the cookie is tested by build/ci/reader-nginx-routing.py, not here.
+ * (experiments/views.py), from the fixture experiment e2e/fixtures/experiments.ts; nginx's routing by the cookie is tested by build/ci/reader-nginx-routing.py, not here.
  */
-const SLUG = "sample_reading_time";
-const row = (over: Record<string, unknown> = {}) => ({
-  slug: SLUG,
-  title: { en: "Reading time", he: "זמן קריאה" },
-  pitch: { en: "How long a section takes to read.", he: "כמה זמן לוקח לקרוא פרק." },
-  description: { en: "Shows an estimated reading time beside the text.", he: "מציג זמן קריאה משוער ליד הטקסט." },
-  data_notice: { en: "Nothing.", he: "דבר." },
-  image_url: null,
-  owner: { name: "Sefaria Labs" },
-  status: "live",
-  requires_signin: false,
-  stores_data: false,
-  start_path: "/Genesis.1",
-  kind: "builtin",
-  live_at: null,
-  ends_at: null,
-  can_enter: true,
-  reason: null,
-  enrolled: false,
-  voted: false,
-  stats: null,
-  listed: true,
-  ...over,
-});
-
 /** Answer the catalogue; `state.row` can be changed between requests (a pause). Returns how many times it was asked. */
 async function serveCatalogue(page: Page, state: { row: Record<string, unknown> | null; disabled?: boolean }) {
   const calls = { n: 0 };
@@ -53,7 +29,9 @@ test.describe("reader experiments", () => {
       const u = r.url();
       // the dev server serves each module by its path; the build names chunks after their module. Only the bar's small pieces
       // (ExperimentArea, active-slug, active-store) are in the page up front.
-      const code = /\/features\/experiments\/(?!ExperimentArea|active-slug|active-store)|\/src\/experiments\/|\/lib\/experiments\/(?:host|react-slot|eject)|Experiment(?:Shell|Slot)-|sample_reading_time/;
+      // every module under these folders but the first-load ones (scripts/budgets/measure.mjs EXPERIMENT_UP_FRONT_ALLOWED, which
+      // checks the production build by module)
+      const code = /\/src\/features\/experiments\/(?!ExperimentArea|active-slug|active-store)|\/src\/experiments\/|\/src\/lib\/experiments\/(?!cookie|slug|param)|\/src\/ui\/ExperimentBar\/|Experiment(?:Shell|Slot|Bar)-|sample_reading_time/;
       if (/\/api\/experiments/.test(u) || code.test(u)) asked.push(u);
     });
     await open(page, "/Genesis.1?lang=bi");
@@ -83,9 +61,10 @@ test.describe("reader experiments", () => {
     await page.goto("/Exodus.2");
     await page.waitForSelector("html[data-hydrated='true']");
     await expect(bar(page)).toContainText("Reading time");
-    // a reload: the bar is in the server's render, before any script
+    // a reload: the bar's place is in the server's render, before any script (the bar's own code is not: it loads after hydration)
     const html = await (await page.request.get("/Exodus.2", { headers: { cookie: `reader_exp=${SLUG}` } })).text();
-    expect(html).toContain('data-testid="experiment-bar"');
+    expect(html).toContain('data-testid="experiment-bar-placeholder"');
+    expect(html).toContain('data-experiment="sample_reading_time"');
     await page.reload();
     await expect(bar(page)).toContainText("Reading time");
 
@@ -125,22 +104,59 @@ test.describe("reader experiments", () => {
     expect(await expCookie(context)).toBeNull();
   });
 
-  // @feature SHL-095 Reader experiments: active experiment and try-link
-  test("a paused experiment ejects its readers: a notice, the cookie cleared, the page reloaded without it", async ({ page, context }) => {
+  /** In the sample experiment with its side panel open, then paused; the next check (every 30 s) ejects. */
+  async function pauseWhileInside(page: Page, context: BrowserContext, guardHolds: boolean) {
     const state = { row: row() as Record<string, unknown> | null };
     await serveCatalogue(page, state);
     await context.addCookies([{ name: "reader_exp", value: SLUG, domain: "localhost", path: "/" }]);
+    await page.setViewportSize({ width: 1400, height: 900 });
     await page.clock.install();
-    await open(page, "/Genesis.1");
+    await open(page, "/Genesis.1.1?with=Experiment&lang=bi");
     await expect(bar(page)).toContainText("Reading time");
+    await expect(page.getByTestId("reading-time")).toBeVisible({ timeout: 20_000 });
+    // a reload marker, and (guardHolds) an ejection a minute ago: the reload guard (lib/experiments/eject.ts) then holds the reload back
+    await page.evaluate((hold) => {
+      (window as unknown as { __noReload?: boolean }).__noReload = true;
+      if (hold) sessionStorage.setItem("reader_exp_ejected", String(Date.now() - 60_000));
+    }, guardHolds);
     state.row = row({ status: "paused", can_enter: false, reason: "not_live" });
-    // the catalogue is asked again every minute (CATALOGUE_REFETCH_MS)
-    await page.clock.fastForward(61_000);
-    await expect(page.getByTestId("experiment-notice")).toContainText("has ended");
+    // the active experiment is asked again every 30 seconds (CATALOGUE_REFETCH_MS)
+    await page.clock.fastForward(31_000);
+    const notice = page.getByTestId("experiment-notice");
+    await expect(notice).toContainText("has ended");
+    // out at once, before OK: no bar, no side panel, no cookie
+    await expect(bar(page)).toHaveCount(0);
+    await expect(page.getByTestId("reading-time")).toHaveCount(0);
     expect(await expCookie(context)).toBeNull();
-    await page.getByTestId("experiment-notice").getByRole("button", { name: "OK" }).click();
+    await notice.getByRole("button", { name: "OK" }).click();
+  }
+
+  // @feature SHL-095 Reader experiments: active experiment and try-link
+  test("a paused experiment ejects its readers within 30 seconds: out at once, a notice, then a reload without it", async ({ page, context }) => {
+    await pauseWhileInside(page, context, false);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload ?? false)).toBe(false);
     await page.waitForSelector("html[data-hydrated='true']");
     await expect(bar(page)).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.dataset.experiment ?? null)).toBeNull();
+  });
+
+  // @feature SHL-095 Reader experiments: active experiment and try-link
+  test("ejected again within the reload guard: no reload, and still out of the experiment", async ({ page, context }) => {
+    await pauseWhileInside(page, context, true);
+    await expect(page.getByTestId("experiment-notice")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
+    await expect(bar(page)).toHaveCount(0);
+    await expect(page.getByTestId("reading-time")).toHaveCount(0);
+  });
+
+  // @feature SHL-095 Reader experiments: active experiment and try-link
+  test("a malformed reader_exp cookie is expired by the server and cleared, with one reload", async ({ page, context }) => {
+    await context.addCookies([{ name: "reader_exp", value: "Not-A-Slug", domain: "localhost", path: "/" }]);
+    const res = await page.goto("/Genesis.1");
+    expect((await res!.allHeaders())["set-cookie"] ?? "").toContain("reader_exp=; Max-Age=0");
+    await page.waitForSelector("html[data-hydrated='true']");
+    await expect.poll(() => expCookie(context)).toBeNull();
+    await expect(page.getByTestId("experiment-bar")).toHaveCount(0);
   });
 
   // @feature SHL-096 Reader experiments: modules, slots and the host
@@ -170,16 +186,36 @@ test.describe("reader experiments", () => {
   });
 
   // @feature SHL-097 Reader experiments: the experiment bar
-  test("on a phone, reading: a pill that opens the bar @mobile", async ({ page, context }) => {
-    await serveCatalogue(page, { row: row() });
-    await context.addCookies([{ name: "reader_exp", value: SLUG, domain: "localhost", path: "/" }]);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await open(page, "/Genesis.1");
-    const pill = page.getByTestId("experiment-pill");
-    await expect(pill).toBeVisible();
-    await expect(pill).toContainText("Reading time");
-    await pill.click();
-    await expect(page.locator('[data-testid="experiment-bar"][data-floating]')).toBeVisible();
-    await expect(page.locator('[data-testid="experiment-bar"][data-floating]').getByRole("button", { name: "Exit" })).toBeVisible();
-  });
+  for (const lang of ["english", "hebrew"] as const) {
+    test(`on a phone, reading (${lang}): the bar, a pill after the first scroll, a tap opens it, a scroll folds it @mobile`, async ({ page, context }, info) => {
+      await serveCatalogue(page, { row: row() });
+      await context.addCookies([
+        { name: "reader_exp", value: SLUG, domain: "localhost", path: "/" },
+        ...(lang === "hebrew" ? [{ name: "interfaceLang", value: "hebrew", domain: "localhost", path: "/" }] : []),
+      ]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open(page, "/Genesis.1");
+      const inPlace = page.locator('[data-testid="experiment-bar"]:not([data-floating])');
+      const floating = page.locator('[data-testid="experiment-bar"][data-floating]');
+      const pill = page.getByTestId("experiment-pill");
+      await expect(inPlace).toBeVisible();
+      await expect(pill).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath(`phone-${lang}-1-bar.png`) });
+
+      await wheel(page, 600, 3);
+      await expect(pill).toBeVisible();
+      await expect(pill).toContainText(lang === "hebrew" ? "זמן קריאה" : "Reading time");
+      await expect(inPlace).toBeHidden(); // never drawn twice
+      await page.screenshot({ path: info.outputPath(`phone-${lang}-2-pill.png`) });
+
+      await pill.click();
+      await expect(floating).toBeVisible();
+      await expect(floating.getByRole("button", { name: lang === "hebrew" ? "יציאה" : "Exit" })).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`phone-${lang}-3-expanded.png`) });
+
+      await wheel(page, 300, 1);
+      await expect(floating).toHaveCount(0);
+      await expect(pill).toBeVisible();
+    });
+  }
 });
