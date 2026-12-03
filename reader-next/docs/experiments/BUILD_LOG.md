@@ -128,3 +128,36 @@ plan. Newest phase last.
 - Signed-out writes need a `csrftoken`; the reader's `ensureCsrfToken` bootstraps one through allauth's session endpoint.
 - The first-load module check (phase 0 review fixes) also allows `src/features/experiments/experiments-head.ts`, the `/experiments`
   route's title and description (817 B of source, strings only): TanStack's route tree holds every route's head up front.
+
+### Review fixes (after the independent review of phases 1 and 2)
+
+- **Return visits.** `days_entered` only grows on `POST /enter`, which the reader called only when an experiment started, so a reader
+  who stayed inside through the cookie never added a day (`came_back`, `tried_14d` and Trending undercounted). The shell now enters
+  again while an experiment is active and the reader is signed in, at most once per UTC day per browser and account
+  (`actions.ts` `enterOncePerDay`, remembered in `localStorage` only after a 200). The same call enrols a reader who started signed
+  out and signed in later, so Vote and `host.data` work for them.
+- **Drafts are not detectable.** `enter`, `exit` and `feedback` answer a draft as an unknown slug (404 `unknown_experiment`) for
+  anyone but staff (`views._experiment_for`); the vote and data routes do the same in phase 2.
+- **`/exit` feedback.** Stored under the `/feedback` rate limit (429; the exit is still counted), refused for a draft as above, and a
+  rating is kept only from a user enrolled in the experiment.
+- **The feedback limit.** Per user id when signed in (an office behind one address is not capped together); per address (IPv6 by
+  its /64) and session when signed out; then `EXPERIMENTS_FEEDBACK_RATE_LIMIT_GLOBAL` (500 per window) for everyone together, as
+  `reader/browser_errors.py` caps its beacons.
+- **Signed-out link, new reader.** The account menu (signed out: after New Additions) and the phone menu (now outside the signed-in
+  block) link to `/experiments`.
+- **Analytics.** The `experiment` dimension now also goes with Simple Analytics events (`saEvent`), onto GA4 page views
+  (`gtag("set", …)`) and onto Simple Analytics page views (`window.sa_metadata`, kept when `setSaMetadata` rewrites it). A full
+  load's first page view can go out before the lazy shell sets it.
+
+**Classic reader, signed out: where a link to `/experiments` could go (an open product question for the owner; nothing added).**
+Every classic link today is in a signed-in branch (`static/js/Header.jsx` account menu and phone menu, `static/js/SettingsPage.jsx`).
+Candidate spots, each already listing site links to a signed-out visitor:
+
+| Spot                                   | Where                                         | Note                                                                     |
+| -------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
+| Account menu, signed out               | `static/js/Header.jsx:93` (`LoggedOutDropdown`) | after New Additions, as the new reader now has it; Library module only  |
+| Phone menu                             | `static/js/Header.jsx:631`                      | move the existing link out of the `Sefaria._uid &&` block               |
+| Library sidebar, "Resources" module    | `static/js/NavSidebar.jsx:338` (`Resources`)    | beside Mobile Apps, Teach with Sefaria, Visualizations, Torah Tab        |
+| Sidebar footer links                   | `static/js/NavSidebar.jsx:362` (`SidebarFooter`) | the About / Help / Terms row shown on most library pages                |
+
+Each would still be gated by `Sefaria.experimentsPageLinked` (`experiments/access.py` `page_linked`), as the signed-in links are.
