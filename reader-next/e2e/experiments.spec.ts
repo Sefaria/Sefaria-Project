@@ -18,6 +18,19 @@ async function serveCatalogue(page: Page, state: { row: Record<string, unknown> 
   return calls;
 }
 
+/** Answer the write routes (enter, exit, feedback); returns what was posted. */
+async function serveWrites(page: Page, status = 200) {
+  const posts: { path: string; body: Record<string, unknown> }[] = [];
+  await page.context().addCookies([{ name: "csrftoken", value: "test-csrf", domain: "localhost", path: "/" }]);
+  await page.route("**/api/experiments/*/*", (r) => {
+    posts.push({ path: new URL(r.request().url()).pathname, body: JSON.parse(r.request().postData() || "{}") });
+    r.fulfill({ status, contentType: "application/json", body: JSON.stringify(status < 300 ? { ok: true } : { error: "not_live" }) });
+  });
+  return posts;
+}
+type Logged = { channel: string; name: string; params?: Record<string, unknown> };
+const events = (page: Page) => page.evaluate(() => ((window as unknown as { __SEFARIA_ANALYTICS__?: Logged[] }).__SEFARIA_ANALYTICS__ ?? []).filter((e) => e.name.startsWith("experiment_")));
+
 const expCookie = async (ctx: BrowserContext) => (await ctx.cookies()).find((c) => c.name === "reader_exp")?.value ?? null;
 const bar = (page: Page) => page.getByRole("region", { name: "Active experiment" });
 
@@ -28,10 +41,10 @@ test.describe("reader experiments", () => {
     page.on("request", (r) => {
       const u = r.url();
       // the dev server serves each module by its path; the build names chunks after their module. Only the bar's small pieces
-      // (ExperimentArea, active-slug, active-store) are in the page up front.
+      // (ExperimentArea, active-slug, active-store) and the Experiments page's title (experiments-head) are in the page up front.
       // every module under these folders but the first-load ones (scripts/budgets/measure.mjs EXPERIMENT_UP_FRONT_ALLOWED, which
       // checks the production build by module)
-      const code = /\/src\/features\/experiments\/(?!ExperimentArea|active-slug|active-store)|\/src\/experiments\/|\/src\/lib\/experiments\/(?!cookie|slug|param)|\/src\/ui\/ExperimentBar\/|Experiment(?:Shell|Slot|Bar)-|sample_reading_time/;
+      const code = /\/src\/features\/experiments\/(?!ExperimentArea|active-slug|active-store|experiments-head)|\/src\/experiments\/|\/src\/lib\/experiments\/(?!cookie|slug|param)|\/src\/ui\/ExperimentBar\/|Experiment(?:Shell|Slot|Bar)-|sample_reading_time/;
       if (/\/api\/experiments/.test(u) || code.test(u)) asked.push(u);
     });
     await open(page, "/Genesis.1?lang=bi");
@@ -69,6 +82,9 @@ test.describe("reader experiments", () => {
     await expect(bar(page)).toContainText("Reading time");
 
     await bar(page).getByRole("button", { name: "Exit" }).click();
+    // the exit prompt first; leaving without answering is one click
+    await page.getByTestId("experiment-exit-prompt").getByRole("button", { name: "Exit without answering" }).click();
+    await page.waitForURL(/\/Exodus\.2/);
     await page.waitForLoadState("load");
     await page.waitForSelector("html[data-hydrated='true']");
     expect(new URL(page.url()).pathname).toBe("/Exodus.2");
@@ -218,4 +234,68 @@ test.describe("reader experiments", () => {
       await expect(pill).toBeVisible();
     });
   }
+
+  // @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+  test("the Experiments page: find, Try with the sheet, the bar; the card then offers Exit", async ({ page, context }) => {
+    await serveCatalogue(page, { row: row({ live_at: new Date().toISOString() }) });
+    await serveWrites(page);
+    await open(page, "/experiments");
+    await expect(page.getByRole("heading", { name: "Experiments", level: 1 })).toBeVisible();
+    const card = page.getByRole("listitem").filter({ hasText: "Reading time" });
+    await expect(card).toContainText("New");
+    await card.getByRole("button", { name: "Try it" }).click();
+    await page.getByTestId("experiment-confirm").getByRole("button", { name: "Start" }).click();
+    // the experiment's start page
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/Genesis.1");
+    await expect(bar(page)).toContainText("Reading time");
+    expect(await expCookie(context)).toBe(SLUG);
+    await page.goto("/experiments");
+    await page.waitForSelector("html[data-hydrated='true']");
+    await expect(page.getByRole("listitem").filter({ hasText: "Reading time" }).getByRole("button", { name: "Exit" })).toBeVisible();
+    const names = (await events(page)).map((e) => e.name);
+    expect(names).toEqual(expect.arrayContaining(["experiment_catalogue_viewed"]));
+  });
+
+  // @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+  test("Feedback from the bar is sent with the page it came from; the exit prompt's answer goes with the exit", async ({ page, context }) => {
+    await serveCatalogue(page, { row: row() });
+    const posts = await serveWrites(page);
+    await context.addCookies([{ name: "reader_exp", value: SLUG, domain: "localhost", path: "/" }]);
+    await open(page, "/Genesis.1");
+    await bar(page).getByRole("button", { name: "Feedback" }).click();
+    const form = page.getByTestId("experiment-feedback");
+    await form.getByLabel("What worked, what did not?").fill("The estimate seems long.");
+    await form.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByText("Thank you.", { exact: false })).toBeVisible();
+    expect(posts.at(-1)).toEqual({ path: `/api/experiments/${SLUG}/feedback`, body: { text: "The estimate seems long.", path: expect.stringMatching(/^\/Genesis\.1(\?|$)/) } });
+    expect((await events(page)).some((e) => e.name === "experiment_feedback_sent")).toBe(true);
+    // every event while in the experiment carries its slug
+    expect((await events(page)).every((e) => e.params?.experiment === SLUG)).toBe(true);
+    await page.getByTestId("experiment-feedback-sent").getByRole("button", { name: "Close" }).click();
+
+    // signed out, the exit prompt's comment is sent as feedback with the rating
+    await bar(page).getByRole("button", { name: "Exit" }).click();
+    const prompt = page.getByTestId("experiment-exit-prompt");
+    await prompt.getByRole("button", { name: /Liked it/ }).click();
+    await prompt.getByLabel("Anything to add? (optional)").fill("Useful.");
+    await prompt.getByRole("button", { name: "Send and exit" }).click();
+    await page.waitForLoadState("load");
+    await page.waitForSelector("html[data-hydrated='true']");
+    await expect(bar(page)).toHaveCount(0);
+    expect(posts.at(-1)).toEqual({ path: `/api/experiments/${SLUG}/feedback`, body: { text: "Useful.", rating: 1, path: expect.stringMatching(/^\/Genesis\.1(\?|$)/) } });
+    expect(await expCookie(context)).toBeNull();
+  });
+
+  // @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+  test("the Experiments page in Hebrew, on a phone: stacked cards and full-width actions @mobile", async ({ page, context }) => {
+    await serveCatalogue(page, { row: row() });
+    await context.addCookies([{ name: "interfaceLang", value: "hebrew", domain: "localhost", path: "/" }]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "/experiments");
+    await expect(page.getByRole("heading", { name: "ניסויים", level: 1 })).toBeVisible();
+    const button = page.getByRole("listitem").filter({ hasText: "זמן קריאה" }).getByRole("button", { name: "לנסות" });
+    const box = await button.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.width).toBeGreaterThan(300);
+  });
 });
