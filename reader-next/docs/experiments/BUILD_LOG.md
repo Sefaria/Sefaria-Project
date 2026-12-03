@@ -120,6 +120,9 @@ plan. Newest phase last.
 
 - The classic reader links to `/experiments` whenever the new reader is offered and not switched off, not only for its opt-in
   audience (`may_use_next` is staff-only by default and would hide the page from almost everyone).
+  What it reads: `READER_OPTIN` (chart: set only in `nodejs.mode: optin`, from `reader.optin.enabled`, default true) and remote config
+  `feature.reader.next.disabled`. Legacy mode: no link; optin: linked while `reader.optin.enabled` and the switch is off; reader mode: no
+  classic link (no classic pages are served).
 - Signed out, the exit prompt's comment is kept through `…/feedback`; a rating alone is not sent (there is no enrolment to count).
 - `…/exit` and `…/feedback` also answer 413 `too_large` for an oversized body; the feedback rate limit counts valid submissions only.
 - Signed-out writes need a `csrftoken`; the reader's `ensureCsrfToken` bootstraps one through allauth's session endpoint.
