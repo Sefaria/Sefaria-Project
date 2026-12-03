@@ -2,10 +2,13 @@
  * The experiments shell, between the site header and the page (src/routes/__root.tsx; its own chunk, loaded only while an experiment
  * is active or the address carries `exp`):
  *
- *  - Active (the `reader_exp` cookie): asks the catalogue every minute and on focus whether it may stay. Yes: the bar, the module
- *    (src/experiments/registry.ts), the persistent slot, and the cookie's 30 days refreshed. No (paused, retired, switched off, no
- *    module in this build): "This experiment has ended", then the cookie is cleared and the page reloads without it
- *    (lib/experiments/eject.ts, guarded against reload loops).
+ *  - Active (the `reader_exp` cookie): asks the catalogue every 30 seconds and on focus whether it may stay. Yes: the bar, the
+ *    module (src/experiments/registry.ts), the persistent slot, and the cookie's 30 days refreshed. No (paused, retired, switched off,
+ *    no module in this build): at once the cookie is cleared, the active slug reset and every slot unmounted; then "This experiment
+ *    has ended", and OK reloads the page without it (lib/experiments/eject.ts) unless the reload guard holds it back — the reader is
+ *    out of the experiment either way.
+ *  - On a phone, reading: the full bar in its place; after the first scroll a pill at the top (the bar's place keeps its height, its
+ *    bar hidden), a tap expands it, and the next scroll folds it again; back at the top, the bar in its place.
  *  - A try-link (`?exp=<slug>`): the confirmation sheet, never a silent entry. Start sets the cookie and drops `exp` (to the
  *    experiment's start page when this is not a text); Cancel, or an invalid or unavailable link, drops `exp` and leaves the reader
  *    where the browser would otherwise be (a full load when nothing else routes it to this client, so it lands in the classic reader).
@@ -74,6 +77,31 @@ function usePhone(): boolean {
   return phone;
 }
 
+/**
+ * Has the reader scrolled away from the top (`on` only)? Any scroller counts (the window or a panel: scroll events are caught on the
+ * document). Each scroll calls `onScroll` (the expanded bar folds back into the pill).
+ */
+function useScrolled(on: boolean, onScroll: () => void): boolean {
+  const [scrolled, setScrolled] = useState(false);
+  const cb = useRef(onScroll);
+  cb.current = onScroll;
+  useEffect(() => {
+    if (!on) {
+      setScrolled(false);
+      return;
+    }
+    const handler = (e: Event) => {
+      const t = e.target;
+      const top = t instanceof Element ? t.scrollTop : (document.scrollingElement?.scrollTop ?? window.scrollY);
+      setScrolled(top > 0);
+      cb.current();
+    };
+    document.addEventListener("scroll", handler, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", handler, { capture: true });
+  }, [on]);
+  return scrolled;
+}
+
 type Notice = { en: string; he: string; then: () => void };
 
 export default function ExperimentShell({ reading, malformedLink, onMalformedShown }: { reading: boolean; malformedLink?: boolean; onMalformedShown?: () => void }) {
@@ -93,6 +121,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
   const [starting, setStarting] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const phone = usePhone();
+  const scrolled = useScrolled(phone && reading, () => setExpanded(false));
   const state = useActiveExperiment();
 
   // ── the active experiment ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -108,9 +137,12 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
       experimentAnalytics.exited(slug, since(slug), c?.disabled ? "kill" : "paused");
       markSince(null);
       clearExperimentCookie();
+      // out at once: no bar, no slot, no module, whether or not the reload below happens
+      storeActiveSlug(qc, null);
+      resetActiveExperiment();
       setNotice({ en: "This experiment has ended. Thank you for trying it.", he: "הניסוי הזה הסתיים. תודה שניסיתם אותו.", then: () => ejectExperiment() });
     },
-    [],
+    [qc],
   );
 
   useEffect(() => {
@@ -224,7 +256,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
   const signIn = () => void router.navigate({ href: withNext("/login", href()) });
 
   const replacing = sheet && active ? (state.title ?? { en: active, he: active }) : null;
-  const float = phone && reading ? (expanded ? "bar" : "pill") : undefined;
+  const float = phone && reading && scrolled ? (expanded ? "bar" : "pill") : undefined;
 
   return (
     <>

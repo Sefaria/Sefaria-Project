@@ -2,6 +2,9 @@
    never a promotion banner's. The slot's height is a token, so the server render reserves it and nothing shifts on hydration. */
 .slot { flex: none; block-size: var(--sefaria-experiment-bar-height); }
 .inPlace { block-size: 100%; }
+/* a floating copy stands in for it (a phone, scrolled): the place folds away and its bar is not drawn twice */
+.slot[data-floating] { block-size: 0; overflow: visible; }
+.inPlace[inert] { visibility: hidden; }
 
 .bar {
   box-sizing: border-box;
@@ -42,9 +45,10 @@
 /* first in the tab order, drawn last */
 .exit { order: 4; }
 
+/* at the bottom, clear of the panel's own controls along the top, above the home indicator */
 .pill {
   position: fixed;
-  inset-block-start: var(--sefaria-space-2);
+  inset-block-end: calc(var(--sefaria-space-3) + env(safe-area-inset-bottom, 0px));
   inset-inline-end: var(--sefaria-space-3);
   z-index: var(--sefaria-z-header);
   display: inline-flex;

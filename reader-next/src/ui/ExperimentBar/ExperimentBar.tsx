@@ -21,8 +21,8 @@ export interface ExperimentBarProps {
   /** Feedback; left out, the bar has no Feedback button. */
   onFeedback?: () => void;
   /**
-   * On a phone after the first scroll the bar is a pill (`"pill"`) floating at the top; a tap on it expands it (`"bar"`, the whole bar
-   * floating). Undefined: the bar in its place under the header.
+   * On a phone after the first scroll the bar is a pill (`"pill"`) floating at the bottom, and its place under the header folds away;
+   * a tap on the pill expands it (`"bar"`, the whole bar floating at the top). Undefined: the bar in its place under the header.
    */
   float?: "pill" | "bar";
   onExpand?: () => void;
@@ -82,7 +82,7 @@ export function ExperimentBar({ title, endsAt, now = Date.now(), failed, leaving
   );
 
   return (
-    <div className={styles.slot}>
+    <div className={styles.slot} data-floating={float ? "" : undefined}>
       {/* in its place under the header: hidden from the tab order while a floating copy stands in for it */}
       <div className={styles.inPlace} inert={float ? true : undefined} aria-hidden={float ? true : undefined}>
         {bar(false)}
