@@ -1,0 +1,483 @@
+/**
+ * My Siddur: the sheet's layout, preselection and buttons, and ReaderPanel's rules for when it
+ * opens by itself, what its buttons do and the login link's `next`. ReaderPanel's methods are
+ * called on the prototype with a stub `this`, so these are the real methods without mounting
+ * the whole panel.
+ */
+// ReaderPanel pulls in most of the app: stub the heavy imports, with a working InterfaceText.
+// (jest.mock factories may only reference variables named mock*.)
+function mockStubModule(overrides = {}) {
+  return new Proxy(overrides, {
+    get: (target, prop) => (prop === '__esModule' ? true : prop in target ? target[prop] : () => null),
+  });
+}
+jest.mock('../Misc', () => {
+  const Sefaria = require('../sefaria/sefaria').default;
+  return mockStubModule({
+    InterfaceText: ({ text, children }) =>
+      text ? text[Sefaria.interfaceLang === 'hebrew' ? 'he' : 'en'] : Sefaria._(children),
+  });
+});
+jest.mock('../ImageCropper', () => mockStubModule());
+jest.mock('json-edit-react', () => mockStubModule());
+jest.mock('react-simple-wysiwyg', () => mockStubModule({ createButton: () => () => null }));
+
+import React from 'react';
+import ReactDOM from 'react-dom';
+import { act } from 'react-dom/test-utils';
+import Sefaria from '../sefaria/sefaria';
+import $ from '../sefaria/sefariaJquery';
+import MySiddurSheet, { initialSelection, versionTestId } from '../MySiddurSheet';
+
+global.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+const ReaderPanel = require('../ReaderPanel').default;
+const panel = ReaderPanel.prototype;
+
+// The shape base_props sends as siddurBooks (sefaria/helper/siddur.py, siddur_books_prop).
+const SIDDUR_BOOKS = {
+  nusachim: [
+    {
+      key: 'ashkenaz',
+      names: { en: 'Ashkenaz', he: 'אשכנז' },
+      books: [
+        { title: 'The Koren Shalem Siddur; Ashkenaz', nickname: { en: 'Koren', he: '' } },
+        { title: 'Siddur Ashkenaz', nickname: { en: 'Metsuda', he: '' } },
+      ],
+    },
+    {
+      key: 'sefard',
+      names: { en: 'Sefard', he: 'ספרד' },
+      books: [
+        { title: 'Siddur Sefard', nickname: { en: 'Siddur Shalem', he: '' } },
+        { title: 'Weekday Siddur Sefard Linear', nickname: { en: 'Weekday Linear', he: '' } },
+        { title: 'Shabbat Siddur Sefard Linear', nickname: { en: 'Shabbat Linear', he: '' } },
+      ],
+    },
+    {
+      key: 'edot',
+      names: { en: 'Edot HaMizrach', he: 'עדות המזרח' },
+      books: [
+        {
+          title: 'Siddur Edot HaMizrach',
+          nickname: { en: '', he: '' },
+          versions: { en: 'Sefaria Community Translation' },
+        },
+      ],
+    },
+    {
+      key: 'chabad',
+      names: { en: 'Chabad', he: 'חב"ד' },
+      books: [{ title: 'Weekday Siddur Chabad', nickname: { en: '', he: '' } }],
+    },
+  ],
+};
+const TAGGED = {
+  'The Koren Shalem Siddur; Ashkenaz': 'ashkenaz',
+  'Siddur Ashkenaz': 'ashkenaz',
+  'Siddur Sefard': 'sefard',
+  'Weekday Siddur Sefard Linear': 'sefard',
+  'Shabbat Siddur Sefard Linear': 'sefard',
+  'Siddur Edot HaMizrach': 'edot',
+  'Weekday Siddur Chabad': 'chabad',
+};
+
+const saved = {};
+let cookies;
+beforeEach(() => {
+  [
+    'siddurBooks',
+    'siddurNusach',
+    'siddurBook',
+    '_uid',
+    'remoteConfig',
+    'interfaceLang',
+    'booksDict',
+    'virtualBooks',
+  ].forEach((k) => (saved[k] = Sefaria[k]));
+  Sefaria.siddurBooks = SIDDUR_BOOKS;
+  Sefaria.interfaceLang = 'english';
+  Sefaria.remoteConfig = { siddur_personalization: true };
+  Sefaria.siddurNusach = null;
+  Sefaria.siddurBook = null;
+  Sefaria._uid = null;
+  Sefaria.booksDict = Object.fromEntries(Object.keys(TAGGED).map((t) => [t, 1]));
+  Sefaria.virtualBooks = [];
+  Object.entries(TAGGED).forEach(([title, nusach]) => (Sefaria._index[title] = { title, nusach }));
+  Sefaria._index['Rabbi Sacks on Siddur'] = { title: 'Rabbi Sacks on Siddur' };
+  cookies = {};
+  $.cookie = jest.fn((k, v) => (v === undefined ? cookies[k] : (cookies[k] = v)));
+  Sefaria.editProfileAPI = jest.fn(() => Promise.resolve());
+});
+afterEach(() => {
+  Object.entries(saved).forEach(([k, v]) => (Sefaria[k] = v));
+});
+
+/* ---------------------------------------------------------------- the sheet */
+
+describe('MySiddurSheet', () => {
+  let container;
+  const handlers = () => ({ onSave: jest.fn(), onContinue: jest.fn(), onLogin: jest.fn(), onClose: jest.fn() });
+  const render = (props) => {
+    const h = handlers();
+    act(() => {
+      ReactDOM.render(
+        <MySiddurSheet
+          currentBook="Siddur Sefard"
+          opener="auto"
+          hasChoice={false}
+          loggedIn={false}
+          {...h}
+          {...props}
+        />,
+        container
+      );
+    });
+    return h;
+  };
+  const byTestId = (id) => container.querySelector(`[data-testid="${id}"]`);
+  const radioIn = (id) => byTestId(id).querySelector('input');
+  const click = (el) => act(() => el.click());
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+  afterEach(() => {
+    ReactDOM.unmountComponentAtNode(container);
+    container.remove();
+  });
+
+  test('a labelled dialog with four nusach cards, each with its English and Hebrew name', () => {
+    render();
+    const dialog = byTestId('my-siddur-sheet');
+    expect(dialog.getAttribute('role')).toBe('dialog');
+    expect(container.querySelector('#' + dialog.getAttribute('aria-labelledby')).textContent).toBe('My Siddur');
+    ['ashkenaz', 'sefard', 'edot', 'chabad'].forEach((key) => expect(byTestId(`nusach-${key}`)).not.toBeNull());
+    expect(byTestId('nusach-edot').textContent).toContain('Edot HaMizrach');
+    expect(byTestId('nusach-edot').textContent).toContain('עדות המזרח');
+  });
+
+  test("preselects the page's nusach and version", () => {
+    render({ currentBook: 'Shabbat Siddur Sefard Linear' });
+    expect(radioIn('nusach-sefard').checked).toBe(true);
+    expect(radioIn(versionTestId('Shabbat Siddur Sefard Linear')).checked).toBe(true);
+  });
+
+  test('versions show only under the selected nusach, by nickname', () => {
+    render({ currentBook: 'Siddur Sefard' });
+    expect(byTestId('versions-sefard')).not.toBeNull();
+    expect(byTestId('versions-ashkenaz')).toBeNull();
+    expect(byTestId('versions-sefard').textContent).toBe('Siddur ShalemWeekday LinearShabbat Linear');
+  });
+
+  test('selecting another nusach opens its versions and preselects its first', () => {
+    render({ currentBook: 'Siddur Sefard' });
+    click(radioIn('nusach-ashkenaz'));
+    expect(byTestId('versions-sefard')).toBeNull();
+    expect(byTestId('versions-ashkenaz').textContent).toBe('KorenMetsuda');
+    expect(radioIn(versionTestId('The Koren Shalem Siddur; Ashkenaz')).checked).toBe(true);
+  });
+
+  test('a nusach with one version shows no list', () => {
+    render({ currentBook: 'Siddur Sefard' });
+    click(radioIn('nusach-chabad'));
+    expect(byTestId('versions-chabad')).toBeNull();
+    expect(container.querySelectorAll('input[name="mySiddurVersion"]')).toHaveLength(0);
+  });
+
+  test('a book with no nickname shows its title', () => {
+    Sefaria.interfaceLang = 'hebrew';
+    Sefaria._index['Siddur Ashkenaz'] = { title: 'Siddur Ashkenaz', heTitle: 'סידור אשכנז', nusach: 'ashkenaz' };
+    render({ currentBook: 'Siddur Ashkenaz' });
+    expect(byTestId(versionTestId('Siddur Ashkenaz')).textContent).toBe('סידור אשכנז');
+  });
+
+  test('logged out, no choice: Save (with a person icon) logs in; Continue without saving keeps it', () => {
+    const h = render({ loggedIn: false, hasChoice: false });
+    expect(byTestId('my-siddur-save').querySelector('svg')).not.toBeNull();
+    expect(byTestId('my-siddur-login')).toBeNull();
+    click(radioIn(versionTestId('Weekday Siddur Sefard Linear')));
+    click(byTestId('my-siddur-save'));
+    expect(h.onLogin).toHaveBeenCalledWith('sefard', 'Weekday Siddur Sefard Linear');
+    click(byTestId('my-siddur-continue'));
+    expect(h.onContinue).toHaveBeenCalledWith('sefard', 'Weekday Siddur Sefard Linear');
+    expect(h.onSave).not.toHaveBeenCalled();
+  });
+
+  test('logged in, no choice: one Save button that saves', () => {
+    const h = render({ loggedIn: true, hasChoice: false });
+    expect(byTestId('my-siddur-continue')).toBeNull();
+    expect(byTestId('my-siddur-login')).toBeNull();
+    expect(byTestId('my-siddur-save').querySelector('svg')).toBeNull();
+    click(byTestId('my-siddur-save'));
+    expect(h.onSave).toHaveBeenCalledWith('sefard', 'Siddur Sefard');
+  });
+
+  test('logged out with a choice: Save keeps it for the visit, with a note and a login link', () => {
+    const h = render({ loggedIn: false, hasChoice: true, opener: 'button' });
+    expect(container.querySelector('.mySiddurNote').textContent).toBe('Your choice is kept for this visit only.');
+    expect(byTestId('my-siddur-continue')).toBeNull();
+    click(byTestId('my-siddur-save'));
+    expect(h.onContinue).toHaveBeenCalledWith('sefard', 'Siddur Sefard');
+    click(byTestId('my-siddur-login'));
+    expect(h.onLogin).toHaveBeenCalledWith('sefard', 'Siddur Sefard');
+  });
+
+  test('logged in with a choice: Save only, no note', () => {
+    const h = render({ loggedIn: true, hasChoice: true, opener: 'button' });
+    expect(container.querySelector('.mySiddurNote')).toBeNull();
+    expect(byTestId('my-siddur-login')).toBeNull();
+    click(byTestId('my-siddur-save'));
+    expect(h.onSave).toHaveBeenCalled();
+  });
+
+  test('× and Escape close', () => {
+    const h = render();
+    click(byTestId('my-siddur-close'));
+    expect(h.onClose).toHaveBeenCalledTimes(1);
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(h.onClose).toHaveBeenCalledTimes(2);
+  });
+
+  test("clicks do not reach the app's own click handler (ReaderApp.handleInAppLinkClick)", () => {
+    const appClick = jest.fn();
+    const h = handlers();
+    act(() => {
+      ReactDOM.render(
+        <div onClick={appClick}>
+          <MySiddurSheet currentBook="Siddur Sefard" opener="auto" hasChoice={false} loggedIn={false} {...h} />
+        </div>,
+        container
+      );
+    });
+    click(byTestId('my-siddur-save'));
+    click(radioIn('nusach-edot'));
+    click(byTestId('my-siddur-continue'));
+    expect(h.onLogin).toHaveBeenCalled();
+    expect(appClick).not.toHaveBeenCalled();
+  });
+
+  test('focus moves to the selected nusach on open and returns on close', () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+    render();
+    expect(document.activeElement).toBe(radioIn('nusach-sefard'));
+    act(() => {
+      ReactDOM.unmountComponentAtNode(container);
+    });
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  test('analytics: shown with its opener, selections and buttons tagged', () => {
+    render({ opener: 'button' });
+    expect(container.querySelector('.mySiddur').getAttribute('data-anl-from')).toBe('button');
+    expect(byTestId('my-siddur-sheet').getAttribute('data-anl-event')).toBe('my_siddur_shown:scrollIntoView');
+    expect(radioIn('nusach-edot').getAttribute('data-anl-event')).toBe('my_siddur_nusach_selected:click');
+    expect(radioIn(versionTestId('Siddur Sefard')).getAttribute('data-anl-event')).toBe(
+      'my_siddur_version_selected:click'
+    );
+    expect(byTestId('my-siddur-save').getAttribute('data-anl-event')).toBe('my_siddur_save:click');
+    expect(byTestId('my-siddur-continue').getAttribute('data-anl-event')).toBe('my_siddur_continue:click');
+    expect(byTestId('my-siddur-close').getAttribute('data-anl-event')).toBe('my_siddur_closed:click');
+  });
+});
+
+describe('initialSelection', () => {
+  test('a book not offered falls back to the first nusach and its first book', () => {
+    expect(initialSelection('Rabbi Sacks on Siddur')).toEqual({
+      nusach: 'ashkenaz',
+      book: 'The Koren Shalem Siddur; Ashkenaz',
+    });
+  });
+});
+
+/* ------------------------------------------------- ReaderPanel: when it opens */
+
+/* A stub `this` for ReaderPanel methods: a Siddur Sefard passage, nothing covering the page. */
+const stubPanel = ({ book = 'Siddur Sefard', state = {}, props = {} } = {}) => {
+  const stub = {
+    state: {
+      mode: 'Text',
+      menuOpen: null,
+      mySiddurOpener: null,
+      mySiddurDismissed: false,
+      refs: [`${book}, Weekday Mincha, Korbanot`],
+      currentlyVisibleRef: `${book}, Weekday Mincha, Korbanot 3`,
+      ...state,
+    },
+    props: { pageCovered: false, openURL: jest.fn(), onAuthNavigate: jest.fn(), ...props },
+    currentBook: () => book,
+    setState(update) {
+      stub.state = { ...stub.state, ...update };
+    },
+  };
+  ['isSiddurText', 'shouldAutoOpenMySiddur', 'closeMySiddur', 'mySiddurRef', 'currentRef'].forEach(
+    (m) => (stub[m] = panel[m].bind(stub))
+  );
+  return stub;
+};
+const opensByItself = (opts) => panel.shouldAutoOpenMySiddur.call(stubPanel(opts));
+
+describe('ReaderPanel: when My Siddur opens by itself', () => {
+  test('on a siddur text, with no choice, nothing covering, never closed', () => {
+    expect(opensByItself()).toBe(true);
+    expect(opensByItself({ state: { mode: 'TextAndConnections' } })).toBe(true);
+  });
+
+  test('never on a table of contents', () => {
+    expect(opensByItself({ state: { menuOpen: 'book toc' } })).toBe(false);
+    expect(opensByItself({ state: { mode: 'Menu', menuOpen: 'navigation' } })).toBe(false);
+    expect(opensByItself({ state: { mode: 'Connections' } })).toBe(false);
+  });
+
+  test('not with the flag off', () => {
+    Sefaria.remoteConfig = {};
+    expect(opensByItself()).toBe(false);
+    Sefaria.remoteConfig = undefined;
+    expect(opensByItself()).toBe(false);
+  });
+
+  test('not on a book without a nusach', () => {
+    expect(opensByItself({ book: 'Rabbi Sacks on Siddur' })).toBe(false);
+    delete Sefaria._index['Siddur Sefard'].nusach;
+    expect(opensByItself()).toBe(false);
+  });
+
+  test('not when a choice is known', () => {
+    Sefaria.siddurNusach = 'sefard';
+    Sefaria.siddurBook = 'Siddur Sefard';
+    expect(opensByItself()).toBe(false);
+  });
+
+  test('not once closed this visit', () => {
+    cookies.siddur_picker_seen = '1';
+    expect(opensByItself()).toBe(false);
+    delete cookies.siddur_picker_seen;
+    expect(opensByItself({ state: { mySiddurDismissed: true } })).toBe(false);
+  });
+
+  test('not while the page is covered, nor before mount (server render)', () => {
+    expect(opensByItself({ props: { pageCovered: true } })).toBe(false);
+    expect(opensByItself({ props: { pageCovered: null } })).toBe(false);
+  });
+
+  test('not when already open', () => {
+    expect(opensByItself({ state: { mySiddurOpener: 'button' } })).toBe(false);
+  });
+});
+
+/* ------------------------------------------------- ReaderPanel: what it does */
+
+describe('ReaderPanel: closing and choosing', () => {
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  test('× marks it seen for the visit and keeps the page', () => {
+    const stub = stubPanel({ state: { mySiddurOpener: 'auto' } });
+    panel.handleMySiddurClose.call(stub);
+    expect(cookies.siddur_picker_seen).toBe('1');
+    expect(stub.state.mySiddurOpener).toBeNull();
+    expect(stub.props.openURL).not.toHaveBeenCalled();
+  });
+
+  test('choosing the open siddur saves the choice and does not navigate', () => {
+    const stub = stubPanel();
+    Sefaria.switchApi = jest.spyOn(Sefaria, '_ApiPromise');
+    panel.applyMySiddurChoice.call(stub, 'sefard', 'Siddur Sefard');
+    expect(cookies.siddur_nusach).toBe('sefard');
+    expect(cookies.siddur_book).toBe('Siddur Sefard');
+    expect(Sefaria._ApiPromise).not.toHaveBeenCalled();
+    expect(stub.props.openURL).not.toHaveBeenCalled();
+    Sefaria._ApiPromise.mockRestore();
+  });
+
+  test('choosing another siddur asks the switch endpoint with the visible ref and navigates in-app', async () => {
+    const api = jest
+      .spyOn(Sefaria, '_ApiPromise')
+      .mockImplementation(() =>
+        Promise.resolve({ ref: 'Siddur Edot HaMizrach, Weekday Mincha, Offerings', how: 'prayer' })
+      );
+    const onSwitched = jest.fn();
+    const stub = stubPanel({ props: { onMySiddurSwitched: onSwitched } });
+    panel.applyMySiddurChoice.call(stub, 'edot', 'Siddur Edot HaMizrach');
+    await flush();
+    const asked = new URL(api.mock.calls[0][0], 'https://www.sefaria.org');
+    expect(asked.pathname).toBe('/api/siddur/switch');
+    expect(asked.searchParams.get('ref')).toBe('Siddur Sefard, Weekday Mincha, Korbanot 3');
+    expect(asked.searchParams.get('book')).toBe('Siddur Edot HaMizrach');
+    const [url, replace] = stub.props.openURL.mock.calls[0];
+    expect(url.startsWith('/Siddur_Edot_HaMizrach')).toBe(true);
+    expect(url).toContain('ven=english|Sefaria_Community_Translation');
+    expect(replace).toBe(true);
+    expect(onSwitched).toHaveBeenCalledWith('prayer', 'Siddur Edot HaMizrach');
+    api.mockRestore();
+  });
+
+  test('a `book` result opens that book’s table of contents', async () => {
+    const api = jest
+      .spyOn(Sefaria, '_ApiPromise')
+      .mockImplementation(() => Promise.resolve({ ref: 'Weekday Siddur Chabad', how: 'book' }));
+    const stub = stubPanel();
+    panel.applyMySiddurChoice.call(stub, 'chabad', 'Weekday Siddur Chabad');
+    await flush();
+    expect(stub.props.openURL).toHaveBeenCalledWith('/Weekday_Siddur_Chabad', true);
+    api.mockRestore();
+  });
+
+  test('logged in: saves to the profile', () => {
+    Sefaria._uid = 7;
+    panel.applyMySiddurChoice.call(stubPanel(), 'sefard', 'Siddur Sefard');
+    expect(Sefaria.editProfileAPI).toHaveBeenCalledWith({
+      settings: { siddur: { nusach: 'sefard', book: 'Siddur Sefard' } },
+    });
+  });
+});
+
+describe('ReaderPanel: the login link', () => {
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const loginNext = (stub) => {
+    const [path, source] = stub.props.onAuthNavigate.mock.calls[0];
+    expect(source).toBe('my_siddur');
+    const url = new URL(path, 'https://www.sefaria.org');
+    expect(url.pathname).toBe('/login');
+    const saveUrl = new URL(url.searchParams.get('next'), 'https://www.sefaria.org');
+    expect(saveUrl.pathname).toBe('/api/siddur/save-choice');
+    return saveUrl.searchParams;
+  };
+
+  test('same siddur: next is the current page', () => {
+    const current = jest
+      .spyOn(Sefaria.util, 'currentPath')
+      .mockImplementation(() => '/Siddur_Sefard,_Weekday_Mincha,_Korbanot.3');
+    const stub = stubPanel();
+    panel.loginWithMySiddurChoice.call(stub, 'sefard', 'Siddur Sefard');
+    const params = loginNext(stub);
+    expect(params.get('nusach')).toBe('sefard');
+    expect(params.get('book')).toBe('Siddur Sefard');
+    expect(params.get('next')).toBe('/Siddur_Sefard,_Weekday_Mincha,_Korbanot.3');
+    current.mockRestore();
+  });
+
+  test('another siddur: next is the switched ref, Koren semicolon included', async () => {
+    const api = jest
+      .spyOn(Sefaria, '_ApiPromise')
+      .mockImplementation(() =>
+        Promise.resolve({ ref: 'The Koren Shalem Siddur; Ashkenaz, Weekdays, Minha for Weekdays', how: 'prayer' })
+      );
+    const stub = stubPanel();
+    panel.loginWithMySiddurChoice.call(stub, 'ashkenaz', 'The Koren Shalem Siddur; Ashkenaz');
+    await flush();
+    const params = loginNext(stub);
+    expect(params.get('book')).toBe('The Koren Shalem Siddur; Ashkenaz');
+    expect(params.get('next')).toContain('/The_Koren_Shalem_Siddur;_Ashkenaz');
+    expect(stub.props.openURL).not.toHaveBeenCalled();
+    api.mockRestore();
+  });
+});

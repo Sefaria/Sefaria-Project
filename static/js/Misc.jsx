@@ -2388,10 +2388,16 @@ export const replaceNewLinesWithLinebreaks = (content, options = {}) => {
   return transformValues(content, (s) => s.replace(/\n(?!\n)/g, ' \n'));
 };
 
-const InterruptingMessage = ({ onClose }) => {
+const InterruptingMessage = ({ onClose, onCoverChange, held = false }) => {
   const [interruptingMessageShowDelayHasElapsed, setInterruptingMessageShowDelayHasElapsed] = useState(false);
   const [hasInteractedWithModal, setHasInteractedWithModal] = useState(false);
   const strapi = useContext(StrapiDataContext);
+  // Tells ReaderApp while the modal covers the page, so other overlays (My Siddur) wait for it to
+  // close. While `held` (My Siddur is open) the modal stays hidden; it shows once released.
+  const covering = interruptingMessageShowDelayHasElapsed && !hasInteractedWithModal && !held;
+  useEffect(() => {
+    onCoverChange && onCoverChange(covering);
+  }, [covering]);
 
   const markModalAsHasBeenInteractedWith = (modalName) => {
     localStorage.setItem('modal_' + modalName, 'true');
@@ -2447,7 +2453,7 @@ const InterruptingMessage = ({ onClose }) => {
     }
   }, [strapi.modal]); // execute useEffect when the modal changes
 
-  if (!interruptingMessageShowDelayHasElapsed) return null;
+  if (!interruptingMessageShowDelayHasElapsed || held) return null;
 
   if (!hasInteractedWithModal) {
     return (
@@ -3091,6 +3097,8 @@ class CookiesNotification extends Component {
   }
   componentDidMount() {
     this.releaseBottomBar = reserveBottomBar(this.bannerRef.current);
+    // Tells ReaderApp whether the notice is showing, so other overlays (My Siddur) wait for it.
+    this.props.onCoverChange?.(this.state.showNotification);
   }
   componentWillUnmount() {
     this.releaseBottomBar?.();
@@ -3108,6 +3116,7 @@ class CookiesNotification extends Component {
     $.cookie('cookiesNotificationAccepted', 1, cookieOptions);
     this.releaseBottomBar?.();
     this.setState({ showNotification: false });
+    this.props.onCoverChange?.(false);
   }
   render() {
     if (!this.state.showNotification) {

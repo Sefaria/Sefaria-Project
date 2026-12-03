@@ -9,6 +9,7 @@ export const BOOK_COOKIE = 'siddur_book'; // session cookie, path /
 export const PICKER_SEEN_COOKIE = 'siddur_picker_seen'; // session cookie, path /
 export const FEATURE_FLAG = 'siddur_personalization'; // key inside Sefaria.remoteConfig
 export const SAVE_CHOICE_PATH = '/api/siddur/save-choice';
+export const SWITCH_PATH = '/api/siddur/switch';
 
 export const isSiddurPersonalizationOn = () => !!(Sefaria.remoteConfig && Sefaria.remoteConfig[FEATURE_FLAG]);
 
@@ -109,3 +110,19 @@ export function setChoice(nusach, book) {
   $.cookie(BOOK_COOKIE, book, { path: '/' });
   return Promise.resolve();
 }
+
+export function switchRef(ref, book) {
+  // Ask the server where `ref` lands in `book`: {ref, how}, how one of same, prayer, fallback,
+  // service, book. A `book` result is the book itself: open its table of contents.
+  const params = new URLSearchParams({ ref, book });
+  return Sefaria._ApiPromise(`${Sefaria.apiHost}${SWITCH_PATH}?${params.toString()}`);
+}
+
+export function switchUrl(result, book) {
+  // The in-app URL a switch result opens: the text, or for `book` the book's table of contents.
+  return result.how === 'book' ? '/' + Sefaria.normRef(book) : siddurUrl(result.ref, book);
+}
+
+export const isPickerSeen = () => !!$.cookie(PICKER_SEEN_COOKIE);
+
+export const markPickerSeen = () => $.cookie(PICKER_SEEN_COOKIE, '1', { path: '/' });
