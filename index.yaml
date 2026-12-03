@@ -17,6 +17,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.97.0-reader-next.1.tgz
     version: 0.97.0-reader-next.1
   - apiVersion: v2
+    appVersion: v7.21.4
+    created: "2026-12-03T07:00:26.6102139Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 247e1ed4e0879727ea7a7822dcdcf34ca3b0cf8de4c3a28624531e9ef0be3199
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.97.0-reader-experiments-phase-2.1.tgz
+    version: 0.97.0-reader-experiments-phase-2.1
+  - apiVersion: v2
     appVersion: v7.21.3
     created: "2026-12-01T10:59:48.71874083Z"
     description: Chart to deploy complete Sefaria environment
@@ -26760,4 +26775,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-02T14:26:51.832644187Z"
+generated: "2026-12-03T07:00:26.606910395Z"
