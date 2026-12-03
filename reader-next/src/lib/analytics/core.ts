@@ -54,8 +54,12 @@ const record = (e: LoggedEvent) => {
 
 /** A GA4 event: `gtag("event", name, params)`. */
 /**
- * Dimensions every gtag event carries while they are set: the active reader experiment's slug (`experiment`), so an experiment's
- * effect on ordinary reading can be measured (src/features/experiments/ExperimentShell.tsx sets it).
+ * Dimensions every event and page view carries while they are set: the active reader experiment's slug (`experiment`), so an
+ * experiment's effect on ordinary reading can be measured (src/features/experiments/ExperimentShell.tsx sets it).
+ *  - gtag events: added to the parameters here; GA4 page views: `gtag("set", …)`, which GA4 attaches to every later hit.
+ *  - Simple Analytics events: added to the parameters here; its page views: `window.sa_metadata`, which the script sends with
+ *    every page view and event (session.ts setSaMetadata keeps the dimensions when it rewrites the object).
+ * A full load's first page view can go before the shell has set it (the shell is a lazy chunk); later page views carry it.
  *
  * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
  */
@@ -63,11 +67,25 @@ const dimensions: Record<string, string> = {};
 export function setAnalyticsDimension(name: string, value: string | null): void {
   if (value) dimensions[name] = value;
   else delete dimensions[name];
+  if (!inBrowser) return;
+  try {
+    window.gtag?.("set", { [name]: value || null });
+    const meta = window.sa_metadata;
+    if (meta) {
+      if (value) meta[name] = value;
+      else delete meta[name];
+    }
+  } catch {
+    /* analytics never breaks the page */
+  }
 }
+/** The dimensions set now (a copy). */
+export const analyticsDimensions = (): Record<string, string> => ({ ...dimensions });
+const withDimensions = (params?: AnalyticsParams) => (Object.keys(dimensions).length ? clean({ ...dimensions, ...params }) : clean(params));
 
 export function gtagEvent(name: string, params?: AnalyticsParams): void {
   if (!inBrowser) return;
-  const p = Object.keys(dimensions).length ? clean({ ...dimensions, ...params }) : clean(params);
+  const p = withDimensions(params);
   record({ channel: "gtag", name, params: p });
   try {
     if (p) window.gtag?.("event", name, p);
@@ -80,7 +98,7 @@ export function gtagEvent(name: string, params?: AnalyticsParams): void {
 /** A Simple Analytics event. */
 export function saEvent(name: string, params?: AnalyticsParams): void {
   if (!inBrowser) return;
-  const p = clean(params);
+  const p = withDimensions(params);
   record({ channel: "sa", name, params: p });
   try {
     if (p) window.sa_event?.(name, p);
