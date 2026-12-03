@@ -466,6 +466,14 @@ def ensure_indices(active_db=None, collections=None, dry_run=False):
         # hinted by sefaria/helper/linker/tasks.py (MarkedUpTextChunkSet(..., hint="ref_1"))
         ("marked_up_text_chunks", ["ref"], {}),
         ("developer_confirmation_throttle", ["uid"], {"unique": True}),
+        # Reader Experiments (experiments/store.py): one enrolment per user and experiment; feedback read per experiment.
+        (
+            "experiment_enrollments",
+            [[("uid", pymongo.ASCENDING), ("slug", pymongo.ASCENDING)]],
+            {"unique": True},
+        ),
+        ("experiment_enrollments", ["slug"], {}),
+        ("experiment_feedback", ["slug"], {}),
     ]
 
     if collections is not None:
