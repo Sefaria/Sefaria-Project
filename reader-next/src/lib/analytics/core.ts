@@ -53,9 +53,21 @@ const record = (e: LoggedEvent) => {
 };
 
 /** A GA4 event: `gtag("event", name, params)`. */
+/**
+ * Dimensions every gtag event carries while they are set: the active reader experiment's slug (`experiment`), so an experiment's
+ * effect on ordinary reading can be measured (src/features/experiments/ExperimentShell.tsx sets it).
+ *
+ * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ */
+const dimensions: Record<string, string> = {};
+export function setAnalyticsDimension(name: string, value: string | null): void {
+  if (value) dimensions[name] = value;
+  else delete dimensions[name];
+}
+
 export function gtagEvent(name: string, params?: AnalyticsParams): void {
   if (!inBrowser) return;
-  const p = clean(params);
+  const p = Object.keys(dimensions).length ? clean({ ...dimensions, ...params }) : clean(params);
   record({ channel: "gtag", name, params: p });
   try {
     if (p) window.gtag?.("event", name, p);
