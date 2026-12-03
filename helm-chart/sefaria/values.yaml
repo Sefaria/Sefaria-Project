@@ -682,6 +682,12 @@ cronJobs:
         cpu: "2"
   dailyEmailNotifications:
     enabled: false
+  # Reader Experiments (experiments/README.md): rewrite the leaderboard numbers (experiment_stats) hourly, and purge retired
+  # experiments whose ends_at is more than 30 days past daily (manage.py compute_experiment_stats / purge_retired_experiments).
+  experimentsComputeStats:
+    enabled: false
+  experimentsPurgeRetired:
+    enabled: false
   embedLibraryToPgvector:
     enabled: false
     schedule: "0 5 * * 0"  # weekly, Sunday 5am - full chunk+embed pass (patot + Gemini)
