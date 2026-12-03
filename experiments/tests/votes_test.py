@@ -198,3 +198,19 @@ class CatalogueStatsTest(PhaseTwoBase):
     def test_signed_out_still_public_cacheable(self):
         res = Client().get("/api/experiments")
         self.assertEqual(res["Cache-Control"], "public, max-age=60")
+
+    def test_one_readers_enrolment_and_vote_reach_only_that_reader(self):
+        # the only response a shared cache may keep is the signed-out list, and it carries nobody's state
+        store.record_entry(self.user.id, "live_one", timezone.now())
+        store.add_vote(self.user.id, "live_one", timezone.now())
+        mine = self.client_for(self.user).get("/api/experiments")
+        theirs = self.client_for(self.staff).get("/api/experiments")
+        anon = Client().get("/api/experiments")
+        row = {i["slug"]: i for i in mine.json()["experiments"]}["live_one"]
+        self.assertEqual((row["enrolled"], row["voted"]), (True, True))
+        self.assertEqual(mine["Cache-Control"], "private, no-store")
+        for res in (theirs, anon):
+            self.assertTrue(all(not i["enrolled"] and not i["voted"] for i in res.json()["experiments"]))
+            self.assertIn("Cookie", res["Vary"])
+        self.assertEqual(theirs["Cache-Control"], "private, no-store")
+        self.assertEqual(anon["Cache-Control"], "public, max-age=60")

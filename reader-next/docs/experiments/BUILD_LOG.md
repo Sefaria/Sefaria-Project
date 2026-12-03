@@ -191,10 +191,45 @@ Each would still be gated by `Sefaria.experimentsPageLinked` (`experiments/acces
 
 ### Differs from the plan
 
-- A vote needs an enrolment; signed in but not enrolled is covered by a story, not e2e (the server's viewer cannot be faked there).
+- A vote needs an enrolment; signed in but not enrolled is covered by a story, not e2e (the viewer the reader's server renders
+  into the page cannot be faked from the browser).
 - No Celery beat in the project: the schedule is two Helm CronJobs running management commands; an extra command purges retired
   experiments daily.
 - Data values are stored as JSON text; the key limit can be exceeded by one under concurrent writes.
+
+### "Enrolled or voted counts as signed in": what is cached, and why no reader sees another's state
+
+DECISIONS.md said the page treats an enrolled or voted viewer as signed in "because the server caches the viewer". That wording
+was loose. What it means:
+
+- **The viewer.** `useViewer()` reads the query `["user", "viewer"]` (`src/features/auth/viewer.ts`). On the reader's server it
+  forwards this request's own Cookie to Django's session endpoint (only when it holds a `sessionid`) and the answer is dehydrated
+  into this page. The server makes a new QueryClient per request (`getRouter()` → `makeQueryClient()`, `src/router.tsx`), so nothing
+  is kept between requests or readers. In the browser the answer stays fresh for 5 minutes (`staleTime`) in that tab's QueryClient.
+  "Cached" means this copy in one tab, not a cache on the server shared by readers.
+- **Why the page does not rely on it alone.** That copy can say "signed out" while the session is signed in: `fetchViewer` answers
+  null on any error or non-200 (a slow Django while the page was rendered), with no retry, for up to 5 minutes; or the reader
+  signed in in another tab and came back (the catalogue refetches on focus, the viewer waits until stale). The catalogue's
+  `enrolled` and `voted` come from `GET /api/experiments`, asked by the browser on each visit with the session cookie
+  (`cache: "no-cache"`, refetched on focus), and Django sets them only for `request.user` when signed in. So a true `enrolled` or
+  `voted` is proof of a signed-in session at least as fresh as the viewer, and the page shows that reader the Vote button instead
+  of the sign-up dialog. It only picks what to show: the vote itself is checked by Django (401 signed out, 403 `not_enrolled`), and
+  a 401 opens the sign-up dialog.
+
+**One reader's `enrolled`/`voted` cannot be served to another.** Checked layer by layer:
+
+1. **Django** (`experiments/views.py`). `_enrolled` and `_voted` look up `request.user` only and return an empty set when nobody is
+   signed in. A signed-in answer is `private, no-store`; any `?slug=` answer is `no-store`; the only cacheable answer is the
+   signed-out list (`public, max-age=60`), and every row there has `enrolled` and `voted` false. Every answer says `Vary: Cookie`.
+   Test: `experiments/tests/votes_test.py::CatalogueStatsTest::test_one_readers_enrolment_and_vote_reach_only_that_reader`.
+2. **Varnish** (`helm-chart/sefaria/templates/configmap/varnish-config.yaml`). `/api/experiments` is not among the API URLs whose
+   cookies are stripped for caching, so it falls to `return (pass)`; Varnish would also refuse to store a `private` or `no-store`
+   answer.
+3. **The reader's server.** The catalogue is never fetched while rendering (the route's loader returns the interface language
+   only; `fetchCatalogue` runs in the browser), so no reader's `enrolled`/`voted` is in any HTML. The viewer that is in the HTML is
+   the requester's own, and a page for a signed-in reader or one with `reader_exp` is `private, no-store`
+   (`src/server/cache-policy.ts`); a signed-out page holds viewer null.
+4. **The browser.** Each tab has its own QueryClient; sign-in and sign-out are full page loads, which start a new one.
 
 ## Manual run against a local stack (2026-12-03, phase 2 tip)
 
