@@ -293,6 +293,8 @@ test.describe("reader experiments", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, "/experiments");
     await expect(page.getByRole("heading", { name: "ניסויים", level: 1 })).toBeVisible();
+    // a site page, not a text: the site header stays on a phone (src/lib/reader/paths.ts)
+    expect((await page.locator("header").first().boundingBox())?.height ?? 0).toBeGreaterThan(0);
     const button = page.getByRole("listitem").filter({ hasText: "זמן קריאה" }).getByRole("button", { name: "לנסות" });
     const box = await button.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
