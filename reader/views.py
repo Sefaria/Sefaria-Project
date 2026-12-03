@@ -71,7 +71,7 @@ from sefaria.constants.model import (
 )
 from sefaria.donors.types import DonorStatus
 from sefaria.google_storage_manager import GoogleStorageManager
-from sefaria.helper import library_assistant
+from sefaria.helper import library_assistant, siddur_map
 from sefaria.helper import siddur as siddur_helper
 from sefaria.helper.category import update_order_of_category_children
 from sefaria.helper.crm.crm_mediator import CrmMediator
@@ -4960,6 +4960,18 @@ def save_siddur_choice(request):
         )
 
     return redirect(next_url)
+
+
+@catch_error_as_json
+def siddur_switch_api(request):
+    """
+    Where a reader at `ref` lands on switching to siddur `book` (My Siddur):
+    {"ref": <ref to open>, "how": same|prayer|fallback|service|book}. For `book` the ref is the
+    book's title: open its table of contents. Reads only; no login needed. All the logic, and the
+    only reader of the section map, is sefaria/helper/siddur_map.py.
+    """
+    ref, how = siddur_map.resolve_switch(request.GET.get("ref"), request.GET.get("book"))
+    return jsonResponse({"ref": ref, "how": how})
 
 
 @login_required
