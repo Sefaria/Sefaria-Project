@@ -1,5 +1,7 @@
-"""Import published Strapi content into the site_content models.
+"""Import Strapi content into the site_content models.
 
+Published documents keep their schedule. Documents that exist only as Strapi drafts are
+imported switched off, so editors can copy old messages without any of them going live.
 Re-running is safe: rows are matched on `strapi_document_id` and only saved when something
 changed. Strapi rows with null or invalid values are imported with safe defaults and every
 default applied is listed in the report.
@@ -67,6 +69,9 @@ class StrapiType:
     # whose non-nullable field is null, so they are fetched separately, filtered to non-null.
     nullable_required: tuple = ()
     supplementary_files: tuple = ()
+    # Drafts are read for types with an on/off switch; a draft call to action or team member
+    # would show on a published product or on /team, so those stay published-only.
+    with_drafts: bool = True
 
 
 STRAPI_TYPES = {
@@ -119,6 +124,7 @@ STRAPI_TYPES = {
         collection="ctaLabels",
         snapshot_file="cta-labels-published.json",
         selection=f"{_META_FIELDS} url text icon {_MEDIA_SELECTION} product {{ documentId }}",
+        with_drafts=False,
     ),
     "jobPostings": StrapiType(
         key="jobPostings",
@@ -135,6 +141,7 @@ STRAPI_TYPES = {
         collection="teamMembers",
         snapshot_file="team-members-published.json",
         selection=f"{_META_FIELDS} teamName teamTitle isTeamBoardMember teamMemberImage {_MEDIA_SELECTION}",
+        with_drafts=False,
     ),
 }
 
@@ -155,8 +162,19 @@ def _merge_supplementary(rows_by_locale, supplementary_rows):
                     target[key] = value
 
 
+PUBLISHED = "published"
+DRAFT = "draft"
+
+
+def _status_file(filename, status):
+    return filename.replace("-published.json", f"-{status}.json")
+
+
 class SnapshotSource:
-    """Reads the snapshot layout: `<dir>/graphql-direct/*-published.json` with `en_*`/`he_*` aliases."""
+    """Reads the snapshot layout: `<dir>/graphql-direct/*-{published,draft}.json` with `en_*`/`he_*` aliases.
+
+    A missing draft file reads as no drafts.
+    """
 
     def __init__(self, snapshot_dir):
         root = Path(snapshot_dir)
@@ -171,11 +189,13 @@ class SnapshotSource:
             return {None: list(data.get(collection) or [])}
         return {locale: list(data.get(f"{locale}_{collection}") or []) for locale in STRAPI_LOCALES}
 
-    def fetch(self, strapi_type):
-        rows = self._rows_by_locale(
-            self._read(strapi_type.snapshot_file), strapi_type.collection, strapi_type.localized
-        )
+    def fetch(self, strapi_type, status=PUBLISHED):
+        main_file = _status_file(strapi_type.snapshot_file, status)
+        if status != PUBLISHED and not (self.dir / main_file).exists():
+            return self._rows_by_locale({}, strapi_type.collection, strapi_type.localized)
+        rows = self._rows_by_locale(self._read(main_file), strapi_type.collection, strapi_type.localized)
         for filename in strapi_type.supplementary_files:
+            filename = _status_file(filename, status)
             if (self.dir / filename).exists():
                 supp = self._rows_by_locale(self._read(filename), strapi_type.collection, True)
                 _merge_supplementary(rows, supp)
@@ -183,7 +203,7 @@ class SnapshotSource:
 
 
 class GraphQLSource:
-    """Reads published content from a live Strapi GraphQL endpoint. Read-only: POSTs queries only."""
+    """Reads published or draft content from a live Strapi GraphQL endpoint. Read-only: POSTs queries only."""
 
     def __init__(self, base_url, session=None, timeout=60):
         import requests
@@ -206,15 +226,15 @@ class GraphQLSource:
         return body.get("data") or {}
 
     @staticmethod
-    def _block(alias, collection, selection, locale=None, filters=None):
-        args = ["status: PUBLISHED", "pagination: { limit: -1 }"]
+    def _block(alias, collection, selection, locale=None, filters=None, status=PUBLISHED):
+        args = [f"status: {status.upper()}", "pagination: { limit: -1 }"]
         if locale:
             args.insert(0, f'locale: "{locale}"')
         if filters:
             args.append(f"filters: {filters}")
         return f"{alias}: {collection}({', '.join(args)}) {{ {selection} }}"
 
-    def fetch(self, strapi_type):
+    def fetch(self, strapi_type, status=PUBLISHED):
         locales = STRAPI_LOCALES if strapi_type.localized else (None,)
         blocks = [
             self._block(
@@ -222,6 +242,7 @@ class GraphQLSource:
                 strapi_type.collection,
                 strapi_type.selection,
                 locale,
+                status=status,
             )
             for locale in locales
         ]
@@ -238,6 +259,7 @@ class GraphQLSource:
                     f"documentId locale {name}",
                     locale,
                     f"{{ {name}: {{ notNull: true }} }}",
+                    status=status,
                 )
                 for locale in locales
             ]
@@ -351,11 +373,13 @@ class MediaHandler:
 @dataclass
 class TypeCounts:
     source: Counter = field(default_factory=Counter)
+    draft_source: Counter = field(default_factory=Counter)
     documents: int = 0
     created: int = 0
     updated: int = 0
     unchanged: int = 0
     skipped: int = 0
+    drafts_off: int = 0
 
 
 @dataclass
@@ -378,9 +402,11 @@ class ImportReport:
         out = [f"Strapi import {'(dry run, nothing written)' if self.dry_run else ''}".rstrip()]
         for key, c in self.counts.items():
             source = " ".join(f"{loc or 'rows'}={n}" for loc, n in c.source.items())
+            drafts = " ".join(f"{loc or 'rows'}={n}" for loc, n in c.draft_source.items() if n)
             out.append(
-                f"  {key}: source {source}; documents={c.documents} created={c.created} "
-                f"updated={c.updated} unchanged={c.unchanged} skipped={c.skipped}"
+                f"  {key}: source {source}{f' drafts {drafts}' if drafts else ''}; documents={c.documents} "
+                f"created={c.created} updated={c.updated} unchanged={c.unchanged} skipped={c.skipped} "
+                f"drafts_imported_off={c.drafts_off}"
             )
         if self.media:
             out.append("  media: " + " ".join(f"{k}={v}" for k, v in sorted(self.media.items())))
@@ -582,16 +608,21 @@ class StrapiImporter:
             counts.updated += 1
         return instance
 
-    def _run_document(self, type_key, doc_id, fn):
+    def _run_document(self, type_key, doc_id, fn, is_draft=False):
         try:
             with transaction.atomic():
                 fn()
         except SkipDocument as exc:
             self.report.counts[type_key].skipped += 1
-            self.report.problem(type_key, doc_id, f"skipped: {exc}")
+            self.report.problem(type_key, doc_id, f"skipped{' draft' if is_draft else ''}: {exc}")
         except ValidationError as exc:
             self.report.counts[type_key].skipped += 1
-            self.report.problem(type_key, doc_id, f"skipped, failed validation: {exc.messages}")
+            self.report.problem(
+                type_key, doc_id, f"skipped{' draft' if is_draft else ''}, failed validation: {exc.messages}"
+            )
+        else:
+            if is_draft:
+                self.report.counts[type_key].drafts_off += 1
 
     @staticmethod
     def _created_at(by_locale):
@@ -599,25 +630,54 @@ class StrapiImporter:
         values = [v for v in values if v]
         return min(values) if values else None
 
-    def _count_source(self, type_key, rows_by_locale):
-        counts = self.report.counts[type_key]
+    def _count_source(self, type_key, rows_by_locale, counter="source"):
+        counts = getattr(self.report.counts[type_key], counter)
         for locale, rows in rows_by_locale.items():
-            counts.source[locale] += len(rows)
+            counts[locale] += len(rows)
+
+    def _documents(self, type_key):
+        """Yield (doc_id, by_locale, is_draft): published documents, then draft-only documents.
+
+        A document with any published locale is imported from its published rows only; its
+        draft-only locales would go live with it, so they are reported and left out.
+        """
+        strapi_type = STRAPI_TYPES[type_key]
+        rows = self.source.fetch(strapi_type)
+        self._count_source(type_key, rows)
+        published = _group(rows)
+        for doc_id, by_locale in published.items():
+            yield doc_id, by_locale, False
+        if not strapi_type.with_drafts:
+            return
+        draft_rows = self.source.fetch(strapi_type, DRAFT)
+        self._count_source(type_key, draft_rows, "draft_source")
+        for doc_id, by_locale in _group(draft_rows).items():
+            if doc_id not in published:
+                yield doc_id, by_locale, True
+                continue
+            for locale in sorted(set(by_locale) - set(published[doc_id])):
+                self.report.problem(type_key, doc_id, f"[{locale}] not imported: draft locale of a published document")
+
+    @staticmethod
+    def _switch_off_draft(values, is_draft):
+        if is_draft:
+            values["enabled"] = False
 
     # -- messages -------------------------------------------------------
 
     def import_messages(self, kind):
         type_key = "banners" if kind == MessageKind.BANNER else "modals"
         prefix = "banner" if kind == MessageKind.BANNER else "modal"
-        rows = self.source.fetch(STRAPI_TYPES[type_key])
-        self._count_source(type_key, rows)
-        for doc_id, by_locale in _group(rows).items():
+        for doc_id, by_locale, is_draft in self._documents(type_key):
             self.report.counts[type_key].documents += 1
             self._run_document(
-                type_key, doc_id, lambda: self._import_message(kind, type_key, prefix, doc_id, by_locale)
+                type_key,
+                doc_id,
+                lambda: self._import_message(kind, type_key, prefix, doc_id, by_locale, is_draft),
+                is_draft,
             )
 
-    def _import_message(self, kind, type_key, prefix, doc_id, by_locale):
+    def _import_message(self, kind, type_key, prefix, doc_id, by_locale, is_draft=False):
         shared = _shared(by_locale)
         name_key = f"internal{prefix.capitalize()}Name"
         internal_name = shared.get(name_key)
@@ -680,6 +740,7 @@ class StrapiImporter:
             }
         if not locale_values:
             raise SkipDocument("no usable locale")
+        self._switch_off_draft(values, is_draft)
         instance, created, changed = self._upsert(Message, doc_id, values)
         self._write(
             type_key,
@@ -697,13 +758,13 @@ class StrapiImporter:
 
     def import_sidebar_ads(self):
         type_key = "sidebarAds"
-        rows = self.source.fetch(STRAPI_TYPES[type_key])
-        self._count_source(type_key, rows)
-        for doc_id, by_locale in _group(rows).items():
+        for doc_id, by_locale, is_draft in self._documents(type_key):
             self.report.counts[type_key].documents += 1
-            self._run_document(type_key, doc_id, lambda: self._import_sidebar_ad(type_key, doc_id, by_locale))
+            self._run_document(
+                type_key, doc_id, lambda: self._import_sidebar_ad(type_key, doc_id, by_locale, is_draft), is_draft
+            )
 
-    def _import_sidebar_ad(self, type_key, doc_id, by_locale):
+    def _import_sidebar_ad(self, type_key, doc_id, by_locale, is_draft=False):
         shared = _shared(by_locale)
         start, end, window_ok = self._window(
             type_key, doc_id, _parse_dt(shared.get("startTime")), _parse_dt(shared.get("endTime"))
@@ -756,6 +817,7 @@ class StrapiImporter:
             }
         if not locale_values:
             raise SkipDocument("no usable locale")
+        self._switch_off_draft(values, is_draft)
         instance, created, changed = self._upsert(SidebarAd, doc_id, values)
         self._write(
             type_key,
@@ -773,9 +835,7 @@ class StrapiImporter:
 
     def import_team_members(self):
         type_key = "teamMembers"
-        rows = self.source.fetch(STRAPI_TYPES[type_key])
-        self._count_source(type_key, rows)
-        for doc_id, by_locale in _group(rows).items():
+        for doc_id, by_locale, _ in self._documents(type_key):
             self.report.counts[type_key].documents += 1
             if "en" not in by_locale:
                 # The team page lists only members published in English; Hebrew-only entries
@@ -818,13 +878,13 @@ class StrapiImporter:
 
     def import_job_postings(self):
         type_key = "jobPostings"
-        rows = self.source.fetch(STRAPI_TYPES[type_key])
-        self._count_source(type_key, rows)
-        for doc_id, by_locale in _group(rows).items():
+        for doc_id, by_locale, is_draft in self._documents(type_key):
             self.report.counts[type_key].documents += 1
-            self._run_document(type_key, doc_id, lambda: self._import_job_posting(type_key, doc_id, by_locale))
+            self._run_document(
+                type_key, doc_id, lambda: self._import_job_posting(type_key, doc_id, by_locale, is_draft), is_draft
+            )
 
-    def _import_job_posting(self, type_key, doc_id, by_locale):
+    def _import_job_posting(self, type_key, doc_id, by_locale, is_draft=False):
         row = _shared(by_locale)
         if not row.get("jobDescription"):
             raise SkipDocument("no jobDescription")
@@ -858,6 +918,7 @@ class StrapiImporter:
             "start_at": start,
             "end_at": end,
         }
+        self._switch_off_draft(values, is_draft)
         instance, created, changed = self._upsert(JobPosting, doc_id, values)
         self._write(type_key, doc_id, instance, created, changed, created_at=self._created_at(by_locale))
 
@@ -865,16 +926,16 @@ class StrapiImporter:
 
     def import_products(self):
         type_key = "products"
-        rows = self.source.fetch(STRAPI_TYPES[type_key])
-        self._count_source(type_key, rows)
-        for doc_id, by_locale in _group(rows).items():
+        for doc_id, by_locale, is_draft in self._documents(type_key):
             self.report.counts[type_key].documents += 1
             for locale in ("en", "he"):
                 for index, cta in enumerate((by_locale.get(locale) or {}).get("call_to_actions") or []):
                     self.cta_order.setdefault(cta.get("documentId"), index)
-            self._run_document(type_key, doc_id, lambda: self._import_product(type_key, doc_id, by_locale))
+            self._run_document(
+                type_key, doc_id, lambda: self._import_product(type_key, doc_id, by_locale, is_draft), is_draft
+            )
 
-    def _import_product(self, type_key, doc_id, by_locale):
+    def _import_product(self, type_key, doc_id, by_locale, is_draft=False):
         shared = _shared(by_locale)
         rank = shared.get("rank")
         if isinstance(rank, bool) or not isinstance(rank, (int, float)):
@@ -908,6 +969,7 @@ class StrapiImporter:
             }
         if not locale_values:
             raise SkipDocument("no usable locale")
+        self._switch_off_draft(values, is_draft)
         instance, created, changed = self._upsert(Product, doc_id, values)
         instance = self._write(
             type_key,
@@ -924,10 +986,8 @@ class StrapiImporter:
 
     def import_call_to_actions(self):
         type_key = "ctaLabels"
-        rows = self.source.fetch(STRAPI_TYPES[type_key])
-        self._count_source(type_key, rows)
         seen_by_product = defaultdict(set)
-        for doc_id, by_locale in _group(rows).items():
+        for doc_id, by_locale, _ in self._documents(type_key):
             self.report.counts[type_key].documents += 1
             self._run_document(
                 type_key, doc_id, lambda: self._import_call_to_action(type_key, doc_id, by_locale, seen_by_product)

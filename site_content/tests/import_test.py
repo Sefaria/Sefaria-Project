@@ -534,16 +534,20 @@ class FakeSession:
     def post(self, url, json, timeout, headers):
         query = json["query"]
         self.queries.append((url, query))
+        status = "draft" if "status: DRAFT" in query else "published"
         if "notNull" in query:
-            if "banners" in query:
-                return FakeResponse(copy.deepcopy(self.files["supp-banners-showTo-published.json"]))
+            supp = self.files.get(f"supp-banners-showTo-{status}.json")
+            if "banners" in query and supp:
+                return FakeResponse(copy.deepcopy(supp))
             return FakeResponse({"data": {}})
         for name, content in self.files.items():
-            if name.startswith("supp-"):
+            if name.startswith("supp-") or not name.endswith(f"-{status}.json"):
                 continue
             keys = [k for k in content["data"] if k != "total_connection"]
             if all(f"{k}:" in query for k in keys):
                 return FakeResponse(copy.deepcopy(content))
+        if status == "draft":
+            return FakeResponse({"data": {}})
         raise AssertionError(f"unexpected query {query[:80]}")
 
 
@@ -552,7 +556,8 @@ def test_graphql_source_reads_published_rows_and_supplementary_fields():
     source = GraphQLSource("https://strapi.example/", session=session)
     report = run(source)
     assert all(url == "https://strapi.example/graphql" for url, _ in session.queries)
-    assert all("status: PUBLISHED" in q and "pagination: { limit: -1 }" in q for _, q in session.queries)
+    assert all("pagination: { limit: -1 }" in q for _, q in session.queries)
+    assert any("status: PUBLISHED" in q for _, q in session.queries)
     assert any("showTo: { notNull: true }" in q for _, q in session.queries)
     assert any("pageType: { notNull: true }" in q for _, q in session.queries)
     assert Message.objects.get(strapi_document_id="b1").show_to == "logged_in_only"
@@ -569,12 +574,111 @@ def test_graphql_errors_abort():
     assert Message.objects.count() == 0
 
 
+def draft_files():
+    """A published modal with an unpublished Hebrew draft, plus draft-only documents of each switchable type."""
+    files = snapshot_files()
+    files["modals-draft.json"] = {
+        "data": {
+            "en_modals": [
+                {**modal("m1", modalText="edited, not yet published"), "publishedAt": None},
+                {
+                    **modal(
+                        "m-old", modalStartDate="2020-01-01T00:00:00.000Z", modalEndDate="2020-02-01T00:00:00.000Z"
+                    ),
+                    "publishedAt": None,
+                },
+                {**modal("m-draft-future"), "publishedAt": None},
+                {**modal("m-draft-empty", modalText=None), "publishedAt": None},
+            ],
+            "he_modals": [{**modal("m1", "he"), "publishedAt": None}],
+        }
+    }
+    files["supp-modals-showTo-draft.json"] = {
+        "data": {"en_modals": [{"documentId": "m-old", "locale": "en", "showTo": "logged_out_only"}], "he_modals": []}
+    }
+    files["banners-draft.json"] = {
+        "data": {"en_banners": [{**banner("b-draft"), "publishedAt": None}], "he_banners": []}
+    }
+    files["sidebar-ads-draft.json"] = {
+        "data": {"en_sidebarAds": [{**sidebar_ad("s-draft"), "publishedAt": None}], "he_sidebarAds": []}
+    }
+    files["products-draft.json"] = {
+        "data": {"en_products": [{**product("p-draft"), "publishedAt": None}], "he_products": []}
+    }
+    files["job-postings-draft.json"] = {"data": {"jobPostings": [{**job("j-draft"), "publishedAt": None}]}}
+    files["cta-labels-draft.json"] = {
+        "data": {"en_ctaLabels": [{**cta("c-draft", "p1"), "publishedAt": None}], "he_ctaLabels": []}
+    }
+    return files
+
+
+def test_draft_only_documents_are_imported_switched_off(tmp_path):
+    report = run(SnapshotSource(write_snapshot(tmp_path, draft_files())))
+    old = Message.objects.get(strapi_document_id="m-old")
+    assert old.enabled is False
+    assert old.show_to == "logged_out_only"
+    assert old.internal_name == "modal-m-old"
+    assert Message.objects.get(strapi_document_id="m-draft-future").enabled is False
+    assert Message.objects.get(strapi_document_id="b-draft").enabled is False
+    assert SidebarAd.objects.get(strapi_document_id="s-draft").enabled is False
+    assert Product.objects.get(strapi_document_id="p-draft").enabled is False
+    assert JobPosting.objects.get(strapi_document_id="j-draft").enabled is False
+    counts = report.counts
+    assert counts["modals"].drafts_off == 2
+    assert counts["banners"].drafts_off == 1
+    assert counts["sidebarAds"].drafts_off == 1
+    assert counts["products"].drafts_off == 1
+    assert counts["jobPostings"].drafts_off == 1
+    assert dict(counts["modals"].draft_source) == {"en": 4, "he": 1}
+    assert ("modals", "m-draft-empty", "skipped draft: no usable locale") in report.problems
+
+
+def test_published_documents_keep_their_published_version(tmp_path):
+    report = run(SnapshotSource(write_snapshot(tmp_path, draft_files())))
+    m1 = Message.objects.get(strapi_document_id="m1")
+    assert m1.enabled is True
+    assert [loc.text for loc in m1.locales.all()] == ["**modal** en"]
+    assert ("modals", "m1", "[he] not imported: draft locale of a published document") in report.problems
+    assert report.counts["modals"].drafts_off == 2
+
+
+def test_call_to_action_and_team_drafts_are_not_read(tmp_path):
+    run(SnapshotSource(write_snapshot(tmp_path, draft_files())))
+    assert not ProductCallToAction.objects.filter(strapi_document_id="c-draft").exists()
+
+
+def test_missing_draft_files_read_as_no_drafts(snapshot):
+    report = run(SnapshotSource(snapshot))
+    assert all(c.drafts_off == 0 for c in report.counts.values())
+    assert all(sum(c.draft_source.values()) == 0 for c in report.counts.values())
+
+
+def test_rerun_with_drafts_is_idempotent(tmp_path):
+    root = write_snapshot(tmp_path, draft_files())
+    run(SnapshotSource(root))
+    report = run(SnapshotSource(root))
+    assert report.counts["modals"].created == 0
+    assert report.counts["modals"].updated == 0
+    assert Message.objects.get(strapi_document_id="m-old").enabled is False
+
+
+def test_graphql_source_reads_drafts_read_only():
+    session = FakeSession(draft_files())
+    run(GraphQLSource("https://strapi.example/", session=session))
+    draft_queries = [q for _, q in session.queries if "status: DRAFT" in q]
+    assert any("en_modals: modals(" in q for q in draft_queries)
+    assert not any("teamMembers" in q or "ctaLabels" in q for q in draft_queries)
+    assert all(q.startswith("query {") for _, q in session.queries)
+    assert Message.objects.get(strapi_document_id="m-old").enabled is False
+
+
 def test_command_dry_run_prints_summary(snapshot):
     out = io.StringIO()
     call_command("import_strapi_content", snapshot_dir=str(snapshot), skip_media=True, dry_run=True, stdout=out)
     text = out.getvalue()
     assert "dry run" in text
     assert "banners: source en=2 he=1; documents=2 created=2" in text
+    assert "drafts_imported_off=0" in text
     assert "Defaults applied:" in text
     assert Message.objects.count() == 0
 

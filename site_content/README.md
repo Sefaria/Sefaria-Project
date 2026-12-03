@@ -135,7 +135,12 @@ environment). Use a long random token, the same value the hub has as its Sefaria
 ./manage.py import_strapi_content --strapi-url https://<strapi-host> --skip-media
 ```
 
-The command reads published content only, matches rows on `strapi_document_id` (re-running
+The command reads published content and, for banners, modals, sidebar ads, products and job
+postings, Strapi drafts. A document with no published version is imported switched off, so old
+messages can be copied without going live (`drafts_imported_off` in the report). A document that is
+published keeps its published version; a locale that exists only as its draft is left out and
+listed, since importing it would put it live. Call to actions and team members are read published
+only. It matches rows on `strapi_document_id` (re-running
 updates in place and saves only what changed), and prints counts, every default it applied to a
 null or invalid Strapi value, and every row it skipped. `--dry-run` runs the whole import and
 rolls it back, uploading nothing. Media files are copied to `SITE_CONTENT_IMAGE_BUCKET` under

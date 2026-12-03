@@ -13,8 +13,9 @@ from site_content.strapi_import import (
 
 class Command(BaseCommand):
     help = (
-        "Import published banners, modals, sidebar ads, products, call to actions, job postings and team "
-        "members from Strapi (a snapshot directory or a live GraphQL endpoint). Safe to re-run."
+        "Import banners, modals, sidebar ads, products, call to actions, job postings and team members from "
+        "Strapi (a snapshot directory or a live GraphQL endpoint). Documents that exist only as drafts are "
+        "imported switched off. Safe to re-run."
     )
 
     def add_arguments(self, parser):
