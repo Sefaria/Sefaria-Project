@@ -11,6 +11,10 @@ import { parseSlug } from "./slug";
 
 export const EXPERIMENT_COOKIE = "reader_exp";
 export const EXPERIMENT_COOKIE_MAX_AGE_S = 30 * 24 * 60 * 60;
+/** The query-cache key of the active experiment's slug (from the cookie; null when none). Here, so the first load needs nothing else. */
+export const ACTIVE_EXPERIMENT_KEY = ["active-experiment"] as const;
+/** The Set-Cookie value that expires `reader_exp` (the server sends it for a malformed one: src/start.ts). */
+export const EXPIRE_EXPERIMENT_COOKIE = "reader_exp=; Max-Age=0; Path=/; SameSite=Lax";
 
 function maybeDocument(): Document | null {
   return typeof document === "undefined" ? null : document;
@@ -36,6 +40,15 @@ export function activeExperiment(cookie: string): string | null {
 /** Does the cookie string carry `reader_exp` at all (well-formed or not)? A malformed one still routes here, so it must be cleared. */
 export function hasExperimentCookie(cookie: string): boolean {
   return cookie.split(/;\s*/).some((p) => p.startsWith(`${EXPERIMENT_COOKIE}=`) && p.length > EXPERIMENT_COOKIE.length + 1);
+}
+
+/**
+ * A `reader_exp` that names no valid slug: nginx still routes it to this client, and the client treats it as no experiment, so the
+ * browser would stay in the new reader with no bar and no Exit for 30 days. The server expires it on the answer, and the client
+ * clears it and reloads once (lib/experiments/eject.ts), so the next request goes where the browser belongs.
+ */
+export function experimentCookieInvalid(cookie: string): boolean {
+  return hasExperimentCookie(cookie) && !activeExperiment(cookie);
 }
 
 function cookieTail(doc: Document): string {

@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { ACTIVE_EXPERIMENT_KEY } from "~/lib/experiments/catalogue";
+import { ACTIVE_EXPERIMENT_KEY } from "~/lib/experiments/cookie";
 
 export function storeActiveSlug(qc: QueryClient, slug: string | null): void {
   if ((qc.getQueryData<string | null>(ACTIVE_EXPERIMENT_KEY) ?? null) === slug) return;

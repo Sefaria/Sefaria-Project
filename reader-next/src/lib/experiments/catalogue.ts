@@ -2,8 +2,8 @@
  * The catalogue of experiments as the reader sees it: GET /api/experiments (Django, experiments/views.py) adapted to the reader's
  * types. The server decides what this viewer may enter (`can_enter`, `reason`); the client shows that and never repeats the rules.
  * The answer depends on the session (staff see drafts; enrolment, votes), so it is fetched on the page's own origin with the session
- * cookie and never persisted. A signed-out answer may be cached for a minute by HTTP caches; the reader revalidates (`no-cache`), so a
- * pause reaches it within the server's own 30-second cache.
+ * cookie and never persisted. The signed-out list may be cached for a minute by HTTP caches; the active experiment's check (`?slug=`)
+ * is `no-store`, so a pause reaches the reader within the server's own 15-second cache.
  *
  * @feature SHL-095 Reader experiments: active experiment and try-link
  */
@@ -13,10 +13,12 @@ import { withPolicy } from "~/lib/cache/query-options";
 import { parseSlug } from "./slug";
 
 export const CATALOGUE_URL = "/api/experiments";
-/** While an experiment is active the catalogue is asked again this often (and on focus): a pause ejects within a minute. */
-export const CATALOGUE_REFETCH_MS = 60_000;
-/** The query-cache key of the active experiment's slug (from the cookie; null when none). */
-export const ACTIVE_EXPERIMENT_KEY = ["active-experiment"] as const;
+/**
+ * While an experiment is active its own row is asked again this often (and on focus), with `?slug=`, which the server answers
+ * `no-store`: with the server's 15-second cache a pause ejects within 45 seconds, never from a shared cache.
+ */
+export const CATALOGUE_REFETCH_MS = 30_000;
+export { ACTIVE_EXPERIMENT_KEY } from "./cookie";
 
 export type ExperimentStatus = "draft" | "live" | "paused" | "graduated" | "retired";
 /** Why an experiment cannot be entered (experiments/access.py may_enter). */

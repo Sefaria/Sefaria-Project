@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { activeExperiment, clearExperimentCookie, EXPERIMENT_COOKIE_MAX_AGE_S, hasExperimentCookie, setExperimentCookie } from "./cookie";
+import { activeExperiment, clearExperimentCookie, EXPERIMENT_COOKIE_MAX_AGE_S, experimentCookieInvalid, hasExperimentCookie, setExperimentCookie } from "./cookie";
 import { tryLinkOf, withoutTryLink } from "./param";
 import { parseSlug } from "./slug";
 import { adaptCatalogue, enterable, fetchCatalogue, findExperiment } from "./catalogue";
-import { ejectExperiment, EJECT_INTERVAL_MS } from "./eject";
+import { clearInvalidExperimentCookie, ejectExperiment, EJECT_INTERVAL_MS } from "./eject";
 import { rawReservedOf, reservedOf, withoutReserved, withReserved } from "~/lib/reader/reserved-params";
 import { validateReaderSearch } from "~/lib/reader/url-state";
 import { decodeWorkspace, encodeWorkspace } from "~/lib/workspace/url";
@@ -174,5 +174,31 @@ describe("ejection's reload guard", () => {
     now += EJECT_INTERVAL_MS;
     expect(ejectExperiment({ doc, storage, reload, location, now: () => now })).toBe(true);
     expect(reload).toHaveBeenCalledTimes(2);
+  });
+});
+
+// @feature SHL-095
+describe("a malformed reader_exp cookie", () => {
+  it("is told apart from none and from a valid one", () => {
+    expect(experimentCookieInvalid("reader_exp=Not-A-Slug")).toBe(true);
+    expect(experimentCookieInvalid("a=1; reader_exp=x")).toBe(true);
+    expect(experimentCookieInvalid("reader_exp=sample_reading_time")).toBe(false);
+    expect(experimentCookieInvalid("a=1")).toBe(false);
+    expect(experimentCookieInvalid("reader_exp=")).toBe(false);
+  });
+  it("is cleared with one reload under the ejection guard; nothing happens without one", () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const reload = vi.fn();
+    const location = { pathname: "/Genesis.1", search: "", hash: "" };
+    expect(clearInvalidExperimentCookie(false, { doc: fakeDoc("https:", "a=1"), storage, reload, location })).toBe(false);
+    expect(clearInvalidExperimentCookie(false, { doc: fakeDoc("https:", "reader_exp=sample_reading_time"), storage, reload, location })).toBe(false);
+    const doc = fakeDoc("https:", "reader_exp=Bad!");
+    expect(clearInvalidExperimentCookie(false, { doc, storage, reload, location, now: () => 1_000_000 })).toBe(true);
+    expect(doc.cookie).not.toContain("reader_exp=Bad");
+    expect(reload).toHaveBeenCalledWith("/Genesis.1");
+    // the server already expired it: still one reload, and never a second within the interval
+    expect(clearInvalidExperimentCookie(true, { doc: fakeDoc("https:", ""), storage, reload, location, now: () => 1_001_000 })).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

@@ -6,7 +6,7 @@
  *
  * @feature SHL-095 Reader experiments: active experiment and try-link
  */
-import { clearExperimentCookie } from "./cookie";
+import { clearExperimentCookie, experimentCookieInvalid } from "./cookie";
 import { withoutTryLink } from "./param";
 
 const EJECTED_KEY = "reader_exp_ejected";
@@ -44,4 +44,14 @@ export function ejectExperiment(deps: EjectDeps = {}): boolean {
   const loc = deps.location ?? location;
   (deps.reload ?? ((href) => location.replace(href)))(withoutTryLink(`${loc.pathname}${loc.search}${loc.hash}`));
   return true;
+}
+
+/**
+ * A malformed `reader_exp` (cookie.ts experimentCookieInvalid), seen by the server (`serverSaw`, it already expired it) or still in
+ * document.cookie: cleared, and the page reloaded once under the same guard as an ejection. Returns whether it reloaded.
+ */
+export function clearInvalidExperimentCookie(serverSaw: boolean, deps: EjectDeps = {}): boolean {
+  const doc = deps.doc ?? (typeof document === "undefined" ? null : document);
+  if (!serverSaw && !(doc && experimentCookieInvalid(doc.cookie))) return false;
+  return ejectExperiment(deps);
 }
