@@ -48,3 +48,15 @@ plan. Newest phase last.
   is not valid.
 - Budget: the experiment bar's stylesheet is up front (the bar is in the first paint). The baseline was rewritten; it also absorbs
   about 5 kB of CSS growth already on the base commit.
+
+### Follow-ups after the master's rulings (commits 983810b174, c155d2cd09)
+
+- No clash on `/experiments`, `/api/experiments` (Django: only `api/experiments` in experiments/urls.py; legacy is
+  `/api/profile/experiments/opt-in`), tables (`experiments_experiment` vs legacy `reader_userexperimentsettings`) or the admin
+  (section now "Reader Experiments catalogue"; legacy is under Reader).
+- ExperimentHost contract 1.1: `library.text` (read-only). The surface-boundary exception is narrowed to `lib/experiments/host.ts`,
+  `types.ts` and the type-only import in `features/experiments/use-experiment-host.ts`.
+- The side-panel slot is a lazy chunk: with no cookie and no `exp`, a page makes no `/api/experiments` request and fetches no
+  experiments code (`e2e/experiments.spec.ts`, dev server, 8/8; production manifest lists no experiments chunk up front; budgets PASS).
+- Cache policy: pages without `reader_exp` (none, empty, look-alike name) keep `no-cache` (unit test).
+- The kill-switch flip is seen within 30 s without a reload (`experiments/tests/access_test.py`, already present).
