@@ -1,6 +1,9 @@
 import requests
+import structlog
 
 from sefaria.settings import SLACK_URL
+
+logger = structlog.get_logger(__name__)
 
 
 def send_message(
@@ -27,6 +30,16 @@ def send_message(
     post_object = {"icon_emoji": icon_emoji, "username": username, "channel": channel, "attachments": [attachment]}
 
     response = requests.post(SLACK_URL, json=post_object, timeout=timeout)
+    if not response.ok:
+        # Slack answers a bad/rotated webhook with a 4xx and a short reason (e.g. invalid_token,
+        # no_service, channel_not_found). Without this the failure is invisible.
+        logger.warning(
+            "slack:send_message_failed",
+            channel=channel,
+            username=username,
+            status=response.status_code,
+            reason=response.text[:200],
+        )
     return response
 
 
