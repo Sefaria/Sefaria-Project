@@ -399,7 +399,7 @@ jobs:
         run: >
           python -m pytest -q --reuse-db
           -m "not deep and not failing and not needs_mongo and not needs_linker and not needs_corpus"
-          ./sefaria ./sso ./reader ./powered_by
+          ./sefaria ./sso ./reader ./powered_by ./experiments
           ./semantic_search
           scripts/test_impact scripts/pytest_minimal_dataset
       - name: Check the Mongo fixtures against the collected tests
@@ -468,7 +468,7 @@ jobs:
         run: >
           python -m pytest -q --reuse-db
           -m "not deep and not failing and needs_mongo and not needs_linker and not needs_corpus"
-          ./sefaria ./sso ./reader ./powered_by
+          ./sefaria ./sso ./reader ./powered_by ./experiments
       - name: Fixtures were not rewritten by the tests
         run: git diff --exit-code -- sefaria/tests/fixtures/mongo
   pytest-linker-job:
