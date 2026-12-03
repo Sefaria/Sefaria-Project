@@ -297,8 +297,8 @@ def main():
                             + ("" if ok else f" (expected {want})")
                         )
                 print(f"[{mode}] {len(social_cases)} Social routes checked")
-                # Reader Experiments: an active experiment (reader_exp=<slug>), the Experiments page and a try-link (?exp=<slug>) reach
-                # the new reader without the opt-in cookie in optin mode; never in legacy or with the kill switch; Django's paths and
+                # Reader Experiments: an active experiment (reader_exp=<slug>) and a try-link (?exp=<slug>) reach
+                # the new reader without the opt-in cookie in optin mode (the Experiments page comes with its route, in phase 1); never in legacy or with the kill switch; Django's paths and
                 # the Voices host are untouched. The follow-me cases above still pass with the two fields added after $arg_follow.
                 experiments_cases = [
                     ("/Genesis.1", LIBRARY, "reader_exp=sample_reading_time", "reader" if to_reader else "varnish"),
@@ -309,9 +309,9 @@ def main():
                         "reader" if to_reader else "varnish",
                     ),
                     ("/Genesis.1", LIBRARY, "reader_exp=", "reader" if mode == "reader" else "varnish"),
-                    ("/experiments", LIBRARY, False, "reader" if to_reader else "varnish"),
-                    ("/experiments/", LIBRARY, False, "reader" if to_reader else "varnish"),
-                    ("/experiments/foo", LIBRARY, False, "reader" if to_reader else "varnish"),
+                    ("/experiments", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
+                    ("/experiments/", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
+                    ("/experiments/foo", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
                     ("/experimentsx", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
                     ("/Genesis.1?exp=sample_reading_time", LIBRARY, False, "reader" if to_reader else "varnish"),
                     (
