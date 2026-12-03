@@ -2,20 +2,28 @@
  * The Experiments page: every experiment this reader may see, as cards, with Try (the same confirmation sheet a try-link shows) or
  * Exit for the one this browser is in. Read-only experiments can be tried signed out; one that saves asks for an account.
  *
+ * The leaderboard: three orders (Trending, the server's; Most loved; Newest) kept in the address as `?sort=`, rank numerals with three
+ * live experiments or more, the counts the server shows (below 10 it sends none), and Vote for the experiments this account is in.
+ *
  * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-099 Reader experiments: the leaderboard and votes
  */
 import { useEffect, useState } from "react";
-import { useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "~/ui/Button/Button";
 import { InterfaceText } from "~/ui/InterfaceText/InterfaceText";
 import { Skeleton } from "~/ui/Skeleton/Skeleton";
-import { ExperimentCard } from "~/ui/ExperimentCard/ExperimentCard";
+import { ExperimentCard, ExperimentStatsLine, VoteButton } from "~/ui/ExperimentCard/ExperimentCard";
+import { SegmentedControl } from "~/ui/SegmentedControl/SegmentedControl";
+import { SignUpModal } from "~/ui/SignUpModal/SignUpModal";
 import { experimentAnalytics } from "~/lib/analytics";
 import { withNext } from "~/lib/auth/utils";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { EXPERIMENTS_DESCRIPTION as DESCRIPTION } from "./experiments-head";
 import { catalogueQueryOptions, type Experiment } from "~/lib/experiments/catalogue";
+import { voteExperiment } from "~/lib/experiments/api";
+import { isNew, parseSort, RANK_MIN_LIVE, sortExperiments, type Sort } from "~/lib/experiments/leaderboard";
 import { useViewer } from "~/features/auth/viewer";
 import { getActiveExperiment } from "./active-store";
 import { useActiveSlug } from "./active-slug";
@@ -23,8 +31,11 @@ import { startExperiment } from "./actions";
 import { ConfirmSheet, ExperimentNotice } from "./ConfirmSheet";
 import styles from "./ExperimentsPage.module.css";
 
-const NEW_DAYS = 14;
-const isNew = (e: Experiment, now: number) => !!e.liveAt && now - Date.parse(e.liveAt) < NEW_DAYS * 86_400_000;
+const SORT_OPTIONS: { value: Sort; en: string; he: string }[] = [
+  { value: "trending", en: "Trending", he: "פופולריים עכשיו" },
+  { value: "loved", en: "Most loved", he: "האהובים ביותר" },
+  { value: "newest", en: "Newest", he: "החדשים ביותר" },
+];
 
 export function ExperimentsPage() {
   const he = useInterfaceLang() === "hebrew";
@@ -36,6 +47,17 @@ export function ExperimentsPage() {
   const [asked, setAsked] = useState<Experiment | null>(null);
   const [starting, setStarting] = useState(false);
   const [notice, setNotice] = useState<{ en: string; he: string } | null>(null);
+  const [voting, setVoting] = useState<string | null>(null);
+  const [signUp, setSignUp] = useState(false);
+  const navigate = useNavigate();
+  const sort = parseSort((useSearch({ strict: false }) as { sort?: unknown }).sort);
+  const setSort = (v: Sort) =>
+    void navigate({
+      to: "/experiments/",
+      search: v === "trending" ? {} : { sort: v },
+      replace: false,
+      resetScroll: false,
+    });
   useEffect(() => experimentAnalytics.catalogueViewed(), []);
   useEffect(() => {
     if (asked) experimentAnalytics.confirmationShown(asked.slug, "page");
@@ -49,17 +71,47 @@ export function ExperimentsPage() {
   const start = async () => {
     if (!asked) return;
     setStarting(true);
-    const r = await startExperiment(asked, { via: "page", signedIn: !!viewer, uid: viewer?.id ?? null, qc, previous: active, here: here(), navigate: (href) => router.navigate({ href }) });
+    const r = await startExperiment(asked, {
+      via: "page",
+      signedIn: !!viewer,
+      uid: viewer?.id ?? null,
+      qc,
+      previous: active,
+      here: here(),
+      navigate: (href) => router.navigate({ href }),
+    });
     setStarting(false);
     setAsked(null);
     if (!r.ok) {
-      setNotice(r.why === "cookies" ? { en: "This browser blocks the cookie an experiment needs.", he: "הדפדפן הזה חוסם את העוגייה שניסוי צריך." } : { en: "This experiment is not available.", he: "הניסוי הזה אינו זמין." });
+      setNotice(
+        r.why === "cookies"
+          ? { en: "This browser blocks the cookie an experiment needs.", he: "הדפדפן הזה חוסם את העוגייה שניסוי צריך." }
+          : { en: "This experiment is not available.", he: "הניסוי הזה אינו זמין." },
+      );
       void q.refetch();
     }
   };
 
+  const vote = async (e: Experiment) => {
+    // enrolled or voted: the server knows this reader (the catalogue is asked with the session), whatever the cached viewer says
+    if (!viewer && !e.enrolled && !e.voted) return setSignUp(true);
+    setVoting(e.slug);
+    const r = await voteExperiment(e.slug, !e.voted);
+    if (r.ok) {
+      experimentAnalytics.voteChanged(e.slug, r.data.voted === true);
+      await qc.invalidateQueries({ queryKey: ["experiments", "catalogue"] });
+    } else if (r.status === 401) setSignUp(true);
+    else setNotice({ en: "Your vote could not be saved. Try again.", he: "לא ניתן היה לשמור את ההצבעה. נסו שוב." });
+    setVoting(null);
+  };
+
   const now = Date.now();
-  const list = (q.data?.experiments ?? []).filter((e) => e.listed);
+  const list = sortExperiments(
+    (q.data?.experiments ?? []).filter((e) => e.listed),
+    sort,
+  );
+  const liveCount = list.filter((e) => e.status === "live").length;
+  let rank = 0;
   return (
     <div className={styles.page} lang={he ? "he" : "en"} dir={he ? "rtl" : "ltr"}>
       <h1 className={styles.heading}>
@@ -96,45 +148,73 @@ export function ExperimentsPage() {
           <InterfaceText en="No experiments are open right now. Come back soon." he="אין ניסויים פתוחים כרגע. חזרו בקרוב." />
         </p>
       ) : (
-        <ol className={styles.list} aria-label={he ? "ניסויים" : "Experiments"}>
-          {list.map((e) => {
-            const mine = e.slug === active;
-            const needsAccount = !e.canEnter && e.reason === "signin" && !viewer;
-            return (
-              <ExperimentCard
-                key={e.slug}
-                title={e.title}
-                pitch={e.pitch}
-                ownerName={e.ownerName}
-                isNew={isNew(e, now)}
-                active={mine}
-                note={
-                  e.status === "draft" ? (
-                    <InterfaceText en="Draft: visible to staff only." he="טיוטה: גלויה לצוות בלבד." />
-                  ) : needsAccount ? (
-                    <InterfaceText en="This one saves your work, so it needs an account." he="הניסוי הזה שומר את העבודה שלכם, ולכן נדרש חשבון." />
-                  ) : null
-                }
-                actions={
-                  mine ? (
-                    <Button variant="primary" onClick={() => getActiveExperiment().controls?.exit()}>
-                      <InterfaceText en="Exit" he="יציאה" />
-                    </Button>
-                  ) : needsAccount ? (
-                    <Button variant="primary" onClick={signIn}>
-                      <InterfaceText en="Sign in to try" he="התחברו כדי לנסות" />
-                    </Button>
-                  ) : e.canEnter ? (
-                    <Button variant="primary" onClick={() => setAsked(e)}>
-                      <InterfaceText en="Try it" he="לנסות" />
-                    </Button>
-                  ) : null
-                }
-              />
-            );
-          })}
-        </ol>
+        <>
+          <div className={styles.sort}>
+            <SegmentedControl
+              label={he ? "סדר" : "Order"}
+              value={sort}
+              onValueChange={setSort}
+              options={SORT_OPTIONS.map((o) => ({ value: o.value, label: <InterfaceText en={o.en} he={o.he} /> }))}
+            />
+          </div>
+          <ol className={styles.list} aria-label={he ? "ניסויים" : "Experiments"}>
+            {list.map((e) => {
+              const mine = e.slug === active;
+              const needsAccount = !e.canEnter && e.reason === "signin" && !viewer;
+              const live = e.status === "live";
+              const shownRank = live && liveCount >= RANK_MIN_LIVE ? ++rank : undefined;
+              const voteButton = live ? (
+                <VoteButton
+                  voted={e.voted}
+                  count={e.stats?.votes ?? null}
+                  pending={voting === e.slug}
+                  disabled={!!viewer && !e.enrolled && !e.voted}
+                  hint={viewer && !e.enrolled && !e.voted ? <InterfaceText en="Try it to vote" he="נסו כדי להצביע" /> : null}
+                  onToggle={() => void vote(e)}
+                />
+              ) : null;
+              return (
+                <ExperimentCard
+                  key={e.slug}
+                  title={e.title}
+                  pitch={e.pitch}
+                  ownerName={e.ownerName}
+                  rank={shownRank}
+                  isNew={isNew(e, now)}
+                  active={mine}
+                  stats={e.stats ? <ExperimentStatsLine tried={e.stats.tried} cameBack={e.stats.cameBack} votes={e.stats.votes} /> : null}
+                  note={
+                    e.status === "draft" ? (
+                      <InterfaceText en="Draft: visible to staff only." he="טיוטה: גלויה לצוות בלבד." />
+                    ) : needsAccount ? (
+                      <InterfaceText en="This one saves your work, so it needs an account." he="הניסוי הזה שומר את העבודה שלכם, ולכן נדרש חשבון." />
+                    ) : null
+                  }
+                  actions={
+                    <>
+                      {voteButton}
+                      {mine ? (
+                        <Button variant="primary" onClick={() => getActiveExperiment().controls?.exit()}>
+                          <InterfaceText en="Exit" he="יציאה" />
+                        </Button>
+                      ) : needsAccount ? (
+                        <Button variant="primary" onClick={signIn}>
+                          <InterfaceText en="Sign in to try" he="התחברו כדי לנסות" />
+                        </Button>
+                      ) : e.canEnter ? (
+                        <Button variant="primary" onClick={() => setAsked(e)}>
+                          <InterfaceText en="Try it" he="לנסות" />
+                        </Button>
+                      ) : null}
+                    </>
+                  }
+                />
+              );
+            })}
+          </ol>
+        </>
       )}
+      {signUp ? <SignUpModal kind="default" next="/experiments" onClose={() => setSignUp(false)} /> : null}
       {asked ? (
         <ConfirmSheet
           experiment={asked}
