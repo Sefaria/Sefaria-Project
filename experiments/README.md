@@ -127,6 +127,26 @@ settings page link to `/experiments`. There is no audience check, as for entry.
 `feature.reader.experiments.disabled`), `not_live` (status is not `live`, unless `draft` for a staff user), `signin`
 (`requires_signin` and signed out).
 
+## Scheduled jobs (Helm CronJobs)
+
+Both jobs are off in `helm-chart/sefaria/values.yaml`; which environments run them is a deploy decision. To turn one on in an
+environment, set its flag in that environment's values override (the values its HelmRelease or `helm upgrade -f` passes, as
+`build/ci/preprod-values.yaml` does for `cronJobs.dailyEmailNotifications`):
+
+```yaml
+cronJobs:
+  experimentsComputeStats: # experiments-compute-stats, "7 * * * *": compute_experiment_stats
+    enabled: true
+  experimentsPurgeRetired: # experiments-purge-retired, "23 7 * * *": purge_retired_experiments
+    enabled: true
+```
+
+Each renders `<deployEnv>-experiments-…` from `helm-chart/sefaria/templates/cronjob/`. Without the stats job the leaderboard's
+counts and trending order stay as the last run left them (no counts and newest first if it never ran); without the purge job
+retired experiments' rows stay until `purge_experiment` is run by hand. Either command can be run once by hand
+(`./manage.py compute_experiment_stats`) to check an environment before turning its job on. Turning the purge job on deletes
+data for good: check the retired experiments' `ends_at` first.
+
 ## Kill switches
 
 - One experiment: set its `status` to `paused` in admin.
