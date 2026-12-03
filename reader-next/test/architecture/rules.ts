@@ -101,9 +101,10 @@ export function importTarget(file: string, spec: string): string | null {
 const SURFACE_CODE = /^(?:src\/lib\/surfaces|src\/features\/surfaces|contract|e2e\/fixtures\/social-surface)(?:\/|$)/;
 /**
  * ...which only itself and the shell may import: the root layout (persistent mount), the /social routes (page mount), and the
- * experiments shell (src/lib/experiments, src/features/experiments), whose ExperimentHost is built from the SurfaceHost's pieces.
+ * experiments' host (src/lib/experiments/host.ts and types.ts, and the type-only import in src/features/experiments/use-experiment-host.ts),
+ * whose ExperimentHost is built from the SurfaceHost's pieces.
  */
-const SURFACE_IMPORTERS = /^src\/(?:lib\/surfaces\/|features\/surfaces\/|lib\/experiments\/|features\/experiments\/|routes\/__root\.tsx$|routes\/social\.[^/]+\.tsx$)/;
+const SURFACE_IMPORTERS = /^src\/(?:lib\/surfaces\/|features\/surfaces\/|lib\/experiments\/(?:host|types)\.ts$|features\/experiments\/use-experiment-host\.ts$|routes\/__root\.tsx$|routes\/social\.[^/]+\.tsx$)/;
 
 /**
  * Experiments (experiment-boundary): an experiment's folder imports only itself, src/ui and the two files of the experiments lib meant

@@ -30,6 +30,10 @@ describe("pageCacheHeaders", () => {
     expect(pageCacheHeaders("xuser_history=1", html()).get("cache-control")).toBe("no-cache");
     // @feature SHL-095: a page in a reader experiment carries its bar; never kept by a shared cache
     expect(pageCacheHeaders("reader_exp=sample_reading_time", html()).get("cache-control")).toBe("private, no-store");
+    // without the cookie the headers are what they were: a look-alike or an empty one changes nothing
+    expect(pageCacheHeaders("interfaceLang=english", html()).get("cache-control")).toBe("no-cache");
+    expect(pageCacheHeaders("reader_exp=", html()).get("cache-control")).toBe("no-cache");
+    expect(pageCacheHeaders("xreader_exp=sample_reading_time", html()).get("cache-control")).toBe("no-cache");
   });
   it("a cookie merely named like the session one does not count", () => {
     expect(pageCacheHeaders("xsessionid=1", html()).get("cache-control")).toBe("no-cache");

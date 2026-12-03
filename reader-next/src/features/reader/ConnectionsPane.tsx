@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tocQueryOptions } from "~/lib/catalog/toc";
 import { filterLinks, linksForRefs, makeIndexLookup, sortLinks, withoutEssays, type RelatedLink } from "~/lib/connections/links";
 import { linksQueryOptions } from "~/lib/connections/queries";
@@ -59,7 +59,6 @@ import { assetsApiOrigin, assetsForRefs, assetsQueryOptions, type PassageAsset }
 import { AssetsView } from "~/ui/AssetsView/AssetsView";
 import { useLab } from "~/features/reader-state/labs";
 import { useActiveExperiment } from "~/features/experiments/active-store";
-import { ExperimentSlot } from "~/features/experiments/ExperimentSlot";
 import type { ExperimentHost, Unmount } from "~/lib/experiments/types";
 import { ManuscriptsView } from "~/ui/ManuscriptsView/ManuscriptsView";
 import { TorahReadingsView } from "~/ui/TorahReadingsView/TorahReadingsView";
@@ -90,6 +89,9 @@ import { bookVersionsQueryOptions, versionsQueryOptions } from "~/lib/versions/b
 import type { VersionMeta } from "~/lib/text/model";
 import { SITE_ORIGIN } from "~/lib/config";
 import { withoutReserved } from "~/lib/reader/reserved-params";
+
+/** The active experiment's side panel: its own chunk, fetched only when an experiment's panel is opened (SHL-096). */
+const ExperimentSlot = lazy(() => import("~/features/experiments/ExperimentSlot").then((m) => ({ default: m.ExperimentSlot })));
 
 export interface ConnectionsPaneProps {
   /** The owning panel's id: an experiment's side panel is told which panel it is in (SHL-096). */
@@ -436,7 +438,9 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   if (onExperiment && experiment.slug && sidePanelTitle) {
     return (
       <ConnectionsPanel label={sidePanelTitle} back={{ href: resourcesHref, label: <InterfaceText en="Resources" he="קישורים וכלים" /> }} lang={shownLang} onLang={props.onLang} onClose={onClose}>
-        <ExperimentSlot key={`${experiment.slug}:${panelId}`} slug={experiment.slug} slot="sidePanel" mount={mountSidePanel} />
+        <Suspense fallback={null}>
+          <ExperimentSlot key={`${experiment.slug}:${panelId}`} slug={experiment.slug} slot="sidePanel" mount={mountSidePanel} />
+        </Suspense>
       </ConnectionsPanel>
     );
   }

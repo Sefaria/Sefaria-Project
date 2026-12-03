@@ -12,7 +12,11 @@ import type { SurfaceHost } from "../../../contract/surface-host.v1";
 
 export type Unmount = () => void;
 
-export const EXPERIMENT_HOST_CONTRACT = { major: 1, minor: 0 } as const;
+/**
+ * The ExperimentHost contract. 1.0: the SurfaceHost pieces an experiment needs, its controls and its data store. 1.1: `library.text`,
+ * a read-only read of library text through the reader's query cache (the one library method; no writes, no prefetching).
+ */
+export const EXPERIMENT_HOST_CONTRACT = { major: 1, minor: 1 } as const;
 
 /** One segment of library text as an experiment reads it: plain strings of HTML, as the API gives them. */
 export interface ExperimentSegment {
@@ -37,7 +41,7 @@ export interface ExperimentHost {
   reader: SurfaceHost["reader"];
   viewer: Pick<SurfaceHost["viewer"], "get" | "subscribe" | "requestSignIn">;
   ui: SurfaceHost["ui"];
-  /** Library text, through the reader's own cache and API layer (no extra request for a section the reader already has). */
+  /** Library text, read-only, through the reader's own cache and API layer (no extra request for a section the reader already has). Since 1.1. */
   library: {
     text(ref: string): Promise<{ ref: string; sectionRef: string; segments: ExperimentSegment[] }>;
   };

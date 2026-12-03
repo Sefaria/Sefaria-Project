@@ -47,6 +47,24 @@ const bar = (page: Page) => page.getByRole("region", { name: "Active experiment"
 
 test.describe("reader experiments", () => {
   // @feature SHL-095 Reader experiments: active experiment and try-link
+  test("no cookie and no link: no catalogue request and no experiments code", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => {
+      const u = r.url();
+      // the dev server serves each module by its path; the build names chunks after their module. Only the bar's small pieces
+      // (ExperimentArea, active-slug, active-store) are in the page up front.
+      const code = /\/features\/experiments\/(?!ExperimentArea|active-slug|active-store)|\/src\/experiments\/|\/lib\/experiments\/(?:host|react-slot|eject)|Experiment(?:Shell|Slot)-|sample_reading_time/;
+      if (/\/api\/experiments/.test(u) || code.test(u)) asked.push(u);
+    });
+    await open(page, "/Genesis.1?lang=bi");
+    await page.goto("/Exodus.2");
+    await page.waitForSelector("html[data-hydrated='true']");
+    await page.waitForLoadState("networkidle");
+    expect(asked).toEqual([]);
+    await expect(page.getByTestId("experiment-bar")).toHaveCount(0);
+  });
+
+  // @feature SHL-095 Reader experiments: active experiment and try-link
   // @feature SHL-097 Reader experiments: the experiment bar
   test("a try-link asks first; Start enters, the bar stays across navigation and reload, Exit leaves to the same text", async ({ page, context }) => {
     await serveCatalogue(page, { row: row() });
