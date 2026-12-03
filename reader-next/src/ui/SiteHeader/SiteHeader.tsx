@@ -308,6 +308,8 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
               <DropdownLanguageToggle next={next} lang={lang} />
               <div className={dd.separator} />
               <Link href={lib("/updates")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("New Additions", "חידושים בארון הספרים של ספריא")}</Link>
+              {/* reader experiments (SHL-098): open to signed-out readers too */}
+              <Link href={lib("/experiments")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Experiments", "ניסויים")}</Link>
               <A href={HELP[lang]} className={dd.item} target="_blank">{t("Help", "עזרה")}</A>
               {optIn ? <><div className={dd.separator} /><OptInItems actions={optIn} variant="dropdown" t={t} /></> : null}
             </Menu>
@@ -355,9 +357,10 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
             <>
               <Link href="/saved" onClick={() => setMobileOpen(false)}><img src="/icons/bookmarkset_outline_mdl.svg" alt="" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
               <A href={`${LIBRARY}/settings/account`}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Account Settings" he="הגדרות" /></A>
-              <Link href="/experiments" onClick={() => setMobileOpen(false)}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Experiments" he="ניסויים" /></Link>
             </>
           ) : null}
+          {/* reader experiments (SHL-098), signed in or out */}
+          <Link href="/experiments" onClick={() => setMobileOpen(false)}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Experiments" he="ניסויים" /></Link>
           <div className={mn.languageToggle}>
             <img src="/icons/globallanguageswitcher_mdl.svg" alt="" />
             {he ? (
