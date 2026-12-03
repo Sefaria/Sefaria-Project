@@ -34,9 +34,11 @@ const bookEntry = (title) => {
 
 export function nusachOfBook(title) {
   // From the book's TOC entry (the Index's `nusach`). Nothing until the tagging script has run in
-  // this environment, so nothing shows before then.
+  // this environment, so nothing shows before then. Only a book My Siddur offers under that same
+  // nusach counts, so a tag on any other Index cannot open the sheet or a switch from it.
   const index = title ? Sefaria.index(title) : null;
-  return index && isNusach(index.nusach) ? index.nusach : null;
+  const nusach = index && isNusach(index.nusach) ? index.nusach : null;
+  return nusach && bookEntry(title)?.nusach === nusach ? nusach : null;
 }
 
 export function booksForNusach(key) {

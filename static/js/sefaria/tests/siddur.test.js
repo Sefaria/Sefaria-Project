@@ -135,6 +135,14 @@ describe('nusachOfBook', () => {
     Sefaria._index['Siddur Sefard'] = { title: 'Siddur Sefard', nusach: 'sfard' };
     expect(nusachOfBook('Siddur Sefard')).toBeNull();
   });
+
+  test('returns nothing for a tagged book My Siddur does not offer under that nusach', () => {
+    Sefaria._index['Siddur Sefard'] = { title: 'Siddur Sefard', nusach: 'ashkenaz' };
+    expect(nusachOfBook('Siddur Sefard')).toBeNull();
+    Sefaria._index['Some Other Siddur'] = { title: 'Some Other Siddur', nusach: 'ashkenaz' };
+    expect(nusachOfBook('Some Other Siddur')).toBeNull();
+    delete Sefaria._index['Some Other Siddur'];
+  });
 });
 
 describe('isValidChoice and hasChoice', () => {
