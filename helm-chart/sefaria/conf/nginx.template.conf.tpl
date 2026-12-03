@@ -186,7 +186,7 @@ http {
     keepalive 32;
   }
   {{- if .Values.reader.optin.enabled }}
-  # "1" for a page request that goes to the new reader (location / hands it to @reader); empty for everyone else. Three ways in:
+  # "1" for a page request that goes to the new reader (location / hands it to @reader); empty for everyone else. The ways in:
   #  - reader_version=next: the reader opted in (set by Django, sefaria/helper/reader_choice.py);
   #  - follow=<session id> (43 base62 characters): a follow-me link, which only the new reader can open — whoever opens it, opted in
   #    or not, signed in or not; otherwise a guest outside the opt-in lands on legacy, which drops the parameter without a word;
@@ -195,13 +195,22 @@ http {
   #  - /social or /social/…: Social's pages, which only the new reader has (legacy Django 404s them) — whoever opens them;
   #  - reader_social=1: the new reader sets it on a Social page (reader-next src/features/shell/social-optin.ts), so whoever came
   #    in through Social stays in the new reader. Django never touches it (ReaderChoiceMiddleware manages only reader_version).
-  map "$cookie_reader_version|$cookie_reader_follow|$cookie_reader_social|$uri|$arg_follow" $reader_page {
-    default                                   "";
-    "~^next\|"                                1;
-    "~^[^|]*\|1\|"                            1;
-    "~^[^|]*\|[^|]*\|1\|"                     1;
-    "~^[^|]*\|[^|]*\|[^|]*\|/social(/|\|)"    1;
-    "~\|[0-9A-Za-z]{43}$"                     1;
+  #  - reader_exp=<slug> (any non-empty value): the browser has a Reader Experiment active (reader-next src/lib/experiments/cookie.ts),
+  #    which only the new reader runs — whoever holds it, opted in or not, signed in or not. Django never sets it; it grants nothing;
+  #  - /experiments or /experiments/…: the Experiments page, which only the new reader has;
+  #  - exp=<slug> (non-empty): a try-link to an experiment (experiments/README.md), which the new reader confirms before anything changes.
+  # The key joins seven fields with "|": reader_version | reader_follow | reader_social | $uri | follow | reader_exp | exp. Fields before
+  # $uri are matched from the start, the ones after it from the end, so a "|" in the path cannot shift them.
+  map "$cookie_reader_version|$cookie_reader_follow|$cookie_reader_social|$uri|$arg_follow|$cookie_reader_exp|$arg_exp" $reader_page {
+    default                                        "";
+    "~^next\|"                                     1;
+    "~^[^|]*\|1\|"                                 1;
+    "~^[^|]*\|[^|]*\|1\|"                          1;
+    "~^[^|]*\|[^|]*\|[^|]*\|/social(/|\|)"         1;
+    "~^[^|]*\|[^|]*\|[^|]*\|/experiments(/|\|)"    1;
+    "~\|[0-9A-Za-z]{43}\|[^|]*\|[^|]*$"            1;
+    "~\|[^|]+\|[^|]*$"                             1;
+    "~\|[^|]+$"                                    1;
   }
   {{- else }}
   # reader.optin.enabled is false (the kill switch): the cookie is ignored, location / is legacy's, and the reader rollout keeps
@@ -354,7 +363,7 @@ http {
 
     location / {
       {{- if and (eq $.Values.nodejs.mode "optin") $.Values.reader.optin.enabled }}
-      # nodejs.mode optin: a visitor who chose the new reader ($reader_page: the reader_version cookie, follow me, Social) is handed to @reader;
+      # nodejs.mode optin: a visitor who chose the new reader ($reader_page: the reader_version cookie, follow me, Social, an experiment) is handed to @reader;
       # for everyone else this location is legacy's, unchanged (no other error_page here, so recursive_error_pages only lets
       # @reader's own error_page work: nginx checks it in the location where the first error_page fired)
       recursive_error_pages on;
