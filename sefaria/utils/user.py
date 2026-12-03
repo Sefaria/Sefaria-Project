@@ -64,6 +64,13 @@ def delete_user_account(uid, confirm=True):
     db.profiles.delete_one({"id": uid})
     # The developer settings' email-confirmation throttle
     db.developer_confirmation_throttle.delete_many({"uid": uid})
+    # Reader Experiments: enrolments, votes, feedback and saved data. A failure is logged and the deletion goes on.
+    from experiments import store as experiments_store
+
+    try:
+        experiments_store.delete_user(uid)
+    except Exception as e:
+        logger.error("Failed to delete experiment rows", uid=uid, error=f"{type(e).__name__}: {e}")
     # Delete User Object
     user = User.objects.get(id=uid)
     user.delete()
