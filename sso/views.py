@@ -12,7 +12,7 @@ from allauth.socialaccount.providers.google.views import (
 from django.contrib.auth import authenticate
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.models import User
-from django.http import JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from rest_framework import exceptions
@@ -352,3 +352,12 @@ def email_login(request):
 
     auth_login(request, user)
     return JsonResponse({})
+
+
+def redirect_stock_account_page(request):
+    """
+    allauth's stock account pages (signup, login, password reset, email, ...) are unstyled,
+    frameable and skip /register's captcha, so they send the user to Sefaria's own auth pages.
+    """
+    is_signup = request.path.rstrip("/").endswith("/signup")
+    return HttpResponseRedirect("/register" if is_signup else "/login")

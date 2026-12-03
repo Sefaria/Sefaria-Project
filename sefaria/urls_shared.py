@@ -1,3 +1,5 @@
+import re
+
 from django.contrib import admin
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path, re_path
@@ -17,12 +19,18 @@ import sefaria.gauth.views as gauth_views
 import sefaria.views as sefaria_views
 import sourcesheets.views as sheets_views
 from sefaria.heapdump import heapdump_view
-from sefaria.settings import ADMIN_PATH
+from sefaria.settings import ADMIN_PATH, SOCIALACCOUNT_PROVIDERS
 from sefaria.site.urls import site_urlpatterns
-from sso.views import MobileTokenObtainPairView
+from sso.views import MobileTokenObtainPairView, redirect_stock_account_page
+
+# Only the SSO providers' login and callback routes under /accounts/ stay reachable; every other
+# allauth page there is redirected. The full include stays below it so allauth can still reverse
+# its own URL names.
+_sso_provider_routes = "|".join(re.escape(provider) for provider in SOCIALACCOUNT_PROVIDERS)
 
 shared_patterns = [
     path("_allauth/", include("allauth.headless.urls")),
+    re_path(rf"^accounts/(?!(?:{_sso_provider_routes})/login/)", redirect_stock_account_page),
     path("accounts/", include("allauth.urls")),
     path("", include("sso.urls")),
     re_path(r"^login/?$", sefaria_views.CustomLoginView.as_view(), name="login"),
