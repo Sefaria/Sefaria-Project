@@ -3329,6 +3329,65 @@
   "refs": []
  },
  {
+  "id": "SHL-095",
+  "area": "reader-shell",
+  "group": "Reader experiments",
+  "name": "Active experiment and try-link",
+  "summary": "A browser is in at most one reader experiment, named by the routing cookie reader_exp=<slug>. A link with ?exp=<slug> offers it with a confirmation sheet (never a silent entry); Exit, a pause, the experiments kill switch or the reader's own kill switch take the reader out.",
+  "details": [
+   "Cookie reader_exp (host-only, path=/, samesite=lax, secure on https, 30 days refreshed on each page while active); slug ^[a-z][a-z0-9_]{1,31}$; a malformed value counts as none (src/lib/experiments/cookie.ts). nginx sends a page request carrying it, or ?exp=, to this client (helm-chart $reader_page; build/ci/reader-nginx-routing.py).",
+   "exp is a reserved parameter like ctx (src/lib/reader/reserved-params.ts): never in a canonical, og:url, a share link, a reader-state snapshot or a surface's location.",
+   "Try-link: the sheet (description, what it stores, the four promises, Start/Cancel; signed out and the experiment needs an account: Sign in to start). Start sets the cookie and drops exp (to the experiment's start page off a text). Cancel, or an invalid or unavailable link (a notice), drops exp; with nothing else routing the browser here it is a full load, so the reader lands where it would have.",
+   "While active the catalogue (GET /api/experiments) is asked every minute and on focus; not enterable any more (paused, retired, switched off, no module in this build): 'This experiment has ended', the cookie cleared, a reload without it, at most once per 10 minutes per tab session (src/lib/experiments/eject.ts). An outage of the catalogue ejects nobody.",
+   "Exit: cookie cleared, location.replace of the same address. The reader kill switch and Back to classic clear reader_exp too (src/features/shell/reader-choice.ts).",
+   "A page rendered with reader_exp is Cache-Control private, no-store (src/server/cache-policy.ts).",
+   "Analytics: experiment_confirmation_shown, experiment_entered, experiment_exited (via bar|switch|paused|kill), experiment_error (src/lib/analytics/experiments.ts)."
+  ],
+  "src": "reader-next: src/lib/experiments/, src/features/experiments/ExperimentShell.tsx, src/features/experiments/ConfirmSheet.tsx, src/features/experiments/active-slug.ts; experiments/ (Django: catalogue, may_enter)",
+  "audience": "all",
+  "platform": "all",
+  "tier": "optional",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
+  "id": "SHL-096",
+  "area": "reader-shell",
+  "group": "Reader experiments",
+  "name": "Experiment modules, slots and the host",
+  "summary": "An experiment is a module in src/experiments/<slug>/ registered in src/experiments/registry.ts, loaded in its own chunk only while active. It offers slots (side panel, persistent; page and toolbar button later) and gets an ExperimentHost: the SurfaceHost v1 plus the experiment's own controls, library text, and its data store.",
+  "details": [
+   "Loaded by registry lookup only (never an import path built from a slug); a module whose id or contract does not match, or a slug with no module, is not enterable and is reported once (src/features/experiments/load.ts).",
+   "Each slot is mounted into its own element; a throw, or a render error caught by the slot's boundary (reactSlot, src/lib/experiments/react-slot.ts), unmounts it, reports it with the slug, and the bar says something went wrong. The reader keeps working.",
+   "Side panel: a Tools row under the text's Resources (with=Experiment) naming the experiment's panel; with=Experiment while no experiment with a side panel is active shows Resources.",
+   "experiment-boundary architecture rule: an experiment imports only its own folder, src/ui, react and lib/experiments/types|react-slot.",
+   "The sample experiment sample_reading_time (a reading-time estimate for the section) is kept in draft."
+  ],
+  "src": "reader-next: src/experiments/, src/lib/experiments/types.ts, src/lib/experiments/host.ts, src/lib/experiments/react-slot.ts, src/features/experiments/ExperimentSlot.tsx, src/features/experiments/use-experiment-host.ts, src/features/reader/ConnectionsPane.tsx",
+  "audience": "all",
+  "platform": "all",
+  "tier": "optional",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
+  "id": "SHL-097",
+  "area": "reader-shell",
+  "group": "Reader experiments",
+  "name": "The experiment bar",
+  "summary": "While an experiment is active, a labelled strip under the site header on every page: the flask, 'Experiment: <title>', an end date within 14 days, Feedback and Exit. It cannot be dismissed; Exit is first in the tab order. On a phone while reading it is a pill that opens the bar.",
+  "details": [
+   "Its own colours (the Labs night palette), never a promotion banner's; its height is the token --sefaria-experiment-bar-height, in the server's render, so nothing shifts on hydration (src/features/experiments/ExperimentArea.tsx).",
+   "Region named 'Active experiment' / 'ניסוי פעיל'. A failed slot: 'Something went wrong in this experiment'."
+  ],
+  "src": "reader-next: src/ui/ExperimentBar/ExperimentBar.tsx, src/features/experiments/ExperimentArea.tsx",
+  "audience": "all",
+  "platform": "all",
+  "tier": "optional",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
   "id": "TXD-001",
   "area": "text-display",
   "group": "Copy and paste",
