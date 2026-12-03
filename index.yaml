@@ -47,6 +47,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.97.0-localsite-content-integration-cce08d0.1.tgz
     version: 0.97.0-localsite-content-integration-cce08d0.1
   - apiVersion: v2
+    appVersion: v7.23.10
+    created: "2026-12-03T18:01:37.438959906Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: dedf4a54fde1bbc409106fddd89f4a2b96b1231fed2ab7b2fc3d1294b82a14a8
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.96.4-sc-48158-rebuild-self-hosted-readme-for-010499c.1.tgz
+    version: 0.96.4-sc-48158-rebuild-self-hosted-readme-for-010499c.1
+  - apiVersion: v2
     appVersion: v7.23.6
     created: "2026-12-03T10:39:32.198117871Z"
     description: Chart to deploy complete Sefaria environment
@@ -26955,4 +26970,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-03T10:39:32.193783406Z"
+generated: "2026-12-03T18:01:37.435258985Z"
