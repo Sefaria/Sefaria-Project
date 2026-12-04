@@ -23,6 +23,7 @@ import { useWorkspaceNav } from "../workspace/navigation";
 import { PanelLinkToggle } from "../workspace/PanelLinkToggle";
 import { loadAssetSource, withPolicy } from "./source";
 import { useAssetChannel } from "./use-asset-channel";
+import { AssetVideo } from "./AssetVideo";
 import styles from "./AssetPanel.module.css";
 
 export function AssetPanel({ panel }: { panel: AssetPanelState }) {
@@ -93,6 +94,7 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
         start={<CloseTextButton label={label} onClick={closePanel} />}
       />
       <div className={styles.body}>
+        <AssetVideo key={panel.asset} frame={frame} />
         {source.isPending ? (
           <LoadingState />
         ) : source.isError ? (
