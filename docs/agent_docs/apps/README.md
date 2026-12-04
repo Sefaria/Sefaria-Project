@@ -90,6 +90,15 @@ These are the smaller Django apps that sit alongside the main `reader/` and `sef
 - **Settings**: defaults (off) in `sefaria/settings.py` before local settings load, so older `local_settings.py` files still boot.
 - **Tests**: `social/tests/` (`token_test.py`, `user_deleted_test.py`, `room_invites_test.py`); the `mcp` route boundary is pinned in `sefaria/system/tests/test_middleware.py` (`TestSessionIDAuthMiddlewareUserMCP`).
 
+### experiments/ (Reader Experiments)
+
+> Source: `experiments/` (design: `READER_EXPERIMENTS_ARCHITECTURE.md`; routes: `experiments/README.md`)
+
+- **Purpose**: The Django half of opt-in experiments that run inside the new reader: the `Experiment` catalogue (edited in admin), who may enter, and `GET /api/experiments`.
+- **Key files**: `models.py` (`Experiment`: slug `^[a-z][a-z0-9_]{1,31}$`, en/he copy, `status` draft/live/paused/graduated/retired, `requires_signin`, `stores_data`, same-site `start_path`, `kind`, dates; `save()` runs `full_clean()`), `access.py` (`may_enter` -> `reader_off`, `experiments_off`, `not_live`, `signin` in that order; `visible`), `live.py` (rows + kill switch from the DB, 30s per-process cache), `views.py` (`catalogue`), migration `0002_sample_reading_time` (the sample, a draft).
+- **Non-obvious**: The kill switch `feature.reader.experiments.disabled` (remote_config migration 0006) is deliberately **not** read through `remoteConfigCache`, which reloads only in the saving process; `live.py` reads it from the DB so it reaches every pod within 30s. Unrelated to the legacy `reader.models.UserExperimentSettings` "experiments" flag. Routing: nginx's `$reader_page` sends a page to the new reader when the `reader_exp` cookie or a non-empty `exp` argument is present, or the path is `/experiments[/…]`.
+- **Tests**: `experiments/tests/` (unmarked Django `TestCase`s; `./experiments` is passed to the CI pytest jobs).
+
 ### promotions/
 
 > Source: `promotions/`

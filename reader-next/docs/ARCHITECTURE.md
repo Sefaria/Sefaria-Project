@@ -64,7 +64,8 @@ leave the baseline (`node scripts/architecture-baseline.mjs`), so the list only 
 | `literal-colours`       | Every colour is a token with light and dark values (`src/ui/tokens/tokens.css`).                       |
 | `writes-through-helper` | Every write to Django goes through `src/lib/auth/http.ts` (session cookie and CSRF).                   |
 | `lang-with-dir`         | An element that sets `lang` sets `dir` too (`src/ui/LangText`).                                        |
-| `surface-boundary`      | Only `src/lib/surfaces`, `src/features/surfaces` and the shell (`__root.tsx`, `/social` routes) import surface code or `contract/`. |
+| `surface-boundary`      | Only `src/lib/surfaces`, `src/features/surfaces`, the experiments shell (`src/lib/experiments`, `src/features/experiments`) and the shell (`__root.tsx`, `/social` routes) import surface code or `contract/`. |
+| `experiment-boundary`   | An experiment (`src/experiments/<slug>/`) imports only its own folder, `src/ui`, React and `src/lib/experiments/types.ts` / `react-slot.ts`; only the experiments shell imports `src/experiments/registry.ts`. |
 | `reader-state-core-pure` | `src/lib/reader-state/core` imports nothing from `~/`, React, the router or vendored code, nor outside itself. |
 
 ### Surfaces

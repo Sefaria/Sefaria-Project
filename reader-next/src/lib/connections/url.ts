@@ -21,6 +21,8 @@ export const SIDEBAR_MODES = [
   "Findings",
   // interactive pages (Claude assets) on the passage, behind the linked_panels lab; new in this reader (CON-075)
   "Assets",
+  // the active reader experiment's side panel (src/features/experiments); new in this reader (SHL-096)
+  "Experiment",
 ] as const;
 export type SidebarModeName = (typeof SIDEBAR_MODES)[number];
 

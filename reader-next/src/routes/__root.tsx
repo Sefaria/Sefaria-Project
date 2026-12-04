@@ -33,6 +33,9 @@ import { openAssistantFromHeader, useAssistantShown } from "~/features/shell/ass
 import { LibraryAssistant } from "~/features/assistant/LibraryAssistant";
 import { SurfacePersistentSlot } from "~/features/surfaces/SurfacePersistentSlot";
 import { labOptIns, storeLabOptIns } from "~/features/shell/social-optin";
+import { activeExperiment, experimentCookieInvalid } from "~/lib/experiments/cookie";
+import { storeActiveSlug } from "~/features/experiments/active-slug";
+import { ExperimentArea } from "~/features/experiments/ExperimentArea";
 import { SurfaceBesideClose, SurfaceBesidePane, SurfaceBesideToggle, useBeside, useBesideCollapsed } from "~/features/surfaces/SurfaceBeside";
 import { installLegacyEvents } from "~/lib/integration/legacy-events";
 import { remoteConfigQueryOptions } from "~/lib/shell/remote-config";
@@ -58,7 +61,7 @@ import heeboHebrewBold from "@fontsource/heebo/files/heebo-hebrew-700-normal.wof
 import heeboHebrew from "@fontsource/heebo/files/heebo-hebrew-400-normal.woff2?url";
 
 /** Reader settings and interface language from a cookie string (same names as the old site); `diaspora` as decided for this visit. */
-const prefsFromCookies = (header: string, diaspora: boolean, host?: string) => {
+const prefsFromCookies = (header: string, diaspora: boolean, host?: string, expInvalid = false) => {
   const cookies = parseCookieHeader(header);
   return {
     settings: parseCookieSettings(cookies),
@@ -68,6 +71,10 @@ const prefsFromCookies = (header: string, diaspora: boolean, host?: string) => {
     host,
     /** The labs this browser opted in to (a Social link opts it in to `social`: features/shell/social-optin.ts). */
     labOptIns: labOptIns(header),
+    /** The active reader experiment (the `reader_exp` cookie: src/lib/experiments/cookie.ts), or null. */
+    experiment: activeExperiment(header),
+    /** The request carried a malformed `reader_exp` (the server expired it; the page clears it and reloads once). */
+    experimentCookieInvalid: expInvalid || experimentCookieInvalid(header),
   };
 };
 type RootPrefs = ReturnType<typeof prefsFromCookies>;
@@ -84,7 +91,8 @@ const getRequestPrefs = createServerFn({ method: "GET" }).handler(async () =>
   prefsFromCookies(getRequestHeader("cookie") ?? "", diasporaFor(getRequestHeader("cf-ipcountry")), getRequestHeader("x-forwarded-host")?.split(",")[0]?.trim() || getRequestHeader("host") || undefined),
 );
 /** In the browser: what the server decided for this page (written into it by RootDocument). */
-const pageDiaspora = () => (window as unknown as { __SEFARIA_REQUEST__?: { diaspora?: boolean } }).__SEFARIA_REQUEST__?.diaspora ?? true;
+const pageRequest = () => (window as unknown as { __SEFARIA_REQUEST__?: { diaspora?: boolean; expInvalid?: boolean } }).__SEFARIA_REQUEST__;
+const pageDiaspora = () => pageRequest()?.diaspora ?? true;
 
 /** The interface language in head(): the root's context, or the preferences the forced not-found carries. */
 function headLang(matches: readonly { context?: unknown; error?: unknown }[]): TitleLang {
@@ -97,9 +105,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // Every navigation runs this: in the browser the cookies are right here (a server function was an HTTP round trip per navigation,
   // scroll-driven address updates included)
   beforeLoad: async (opts): Promise<RootPrefs> => {
-    const prefs = typeof document === "undefined" ? await getRequestPrefs() : prefsFromCookies(document.cookie, pageDiaspora(), window.location.host);
+    const prefs = typeof document === "undefined" ? await getRequestPrefs() : prefsFromCookies(document.cookie, pageDiaspora(), window.location.host, !!pageRequest()?.expInvalid);
     // the labs this browser opted in to, where useLab reads them (src/features/reader-state/labs.ts)
     storeLabOptIns(opts.context.queryClient, prefs.labOptIns);
+    // the active experiment, where the experiments shell and its bar read it (src/features/experiments/active-slug.ts)
+    storeActiveSlug(opts.context.queryClient, prefs.experiment);
     // Neither this client nor Django has a page here: the server asks for the reader's own 404 page (src/lib/routing/not-found.ts).
     // Thrown from beforeLoad so no page loader runs (none can fetch, or redirect instead of the 404); the reader's language rides on
     // the not-found's data and the signed-in reader is loaded first, so the 404 page is drawn in their language with their header.
@@ -273,6 +283,8 @@ function Shell() {
       <div className={appCss.header}>
         <SiteHeader next={loc.pathname + (loc.searchStr ?? "")} search={search} viewer={viewer} menuOpen={menuOpen} onMenuOpenChange={setMobileMenuOpen} optIn={optIn.actions} onOpenAssistant={assistantShown ? openAssistantFromHeader : undefined} />
       </div>
+      {/* the active experiment's bar, and a try-link's confirmation (src/features/experiments): nothing without one */}
+      <ExperimentArea reading={reading} />
       {/* the page and the Library Assistant side by side: docked, the widget is a full-height column in this row and the page narrows
           beside it (sefaria.org's #main, a flex row of .panelContainer and <lc-chatbot>) */}
       <div className={appCss.body} data-beside={beside ? (besideCollapsed ? "collapsed" : "") : undefined}>
@@ -302,18 +314,18 @@ function RootDocument({ children, lang, dir, standalone }: Readonly<{ children: 
   // readers were reported as signed out on 404 pages)
   const cachedViewer = useViewer();
   const viewer = Route.useLoaderData()?.viewer ?? cachedViewer;
-  const { interfaceLang, diaspora } = useRootPrefs();
+  const { interfaceLang, diaspora, experiment, experimentCookieInvalid: expInvalid } = useRootPrefs();
   // the Sefaria Labs skin (src/ui/tokens/labs-skin.css), behind its lab; never on a standalone page
   const labsSkin = useLab("labs_skin") && !standalone;
   const saMetadata = saMetadataScript(PUBLIC_CONFIG.analytics, { loggedIn: !!viewer, staff: !!viewer?.email?.includes("sefaria.org") });
   // The runtime config (before any module runs: src/lib/config.ts), then the analytics vendors, each only when configured. Plain
   // <script> tags here run once per document; the router's head() would re-inject them on every navigation.
   // a standalone page (compare.html) loads Google Tag Manager only
-  const headScripts = [{ children: configScript() }, { children: `window.__SEFARIA_REQUEST__=${JSON.stringify({ diaspora: diaspora !== false })};` }, ...analyticsHeadScripts(standalone ? { ...PUBLIC_CONFIG.analytics, gtag: null, simpleAnalyticsHost: null } : PUBLIC_CONFIG.analytics, interfaceLang ?? "english", viewer ? { uid: viewer.id, email: viewer.email } : null)];
+  const headScripts = [{ children: configScript() }, { children: `window.__SEFARIA_REQUEST__=${JSON.stringify({ diaspora: diaspora !== false, ...(expInvalid ? { expInvalid: true } : {}) })};` }, ...analyticsHeadScripts(standalone ? { ...PUBLIC_CONFIG.analytics, gtag: null, simpleAnalyticsHost: null } : PUBLIC_CONFIG.analytics, interfaceLang ?? "english", viewer ? { uid: viewer.id, email: viewer.email } : null)];
   return (
     // Pinned light: with no theme the tokens follow the OS, but ~200 literal colours do not, so dark-OS readers got a
     // half-dark page. Dark mode arrives behind its remote-config flag once every colour is a token.
-    <html lang={lang} dir={dir} data-theme="light" data-skin={labsSkin ? "labs" : undefined}>
+    <html lang={lang} dir={dir} data-theme="light" data-skin={labsSkin ? "labs" : undefined} data-experiment={experiment ?? undefined}>
       <head>
         {headScripts.map(({ children: code, ...attrs }, i) => (code ? <script key={i} {...attrs} dangerouslySetInnerHTML={{ __html: code }} /> : <script key={i} {...attrs} />))}
         {/* base.html's static links and meta (src/lib/shell/site-head.ts): plain tags, once per document. Declared in head() they were

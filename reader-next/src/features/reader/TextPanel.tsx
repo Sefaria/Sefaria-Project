@@ -922,6 +922,7 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
           ) : view ? (
             <div className={styles.aside} ref={asideBox}>
               <ConnectionsPane
+                panelId={id}
                 view={view}
                 hrefFor={hrefFor}
                 sectionRef={sidebarSectionRef}

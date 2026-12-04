@@ -28,6 +28,39 @@ describe("surface-boundary", () => {
   });
 });
 
+// @feature SHL-096
+describe("experiment-boundary", () => {
+  const check = (path: string, src: string) => rule("experiment-boundary").check(at(path), src);
+
+  it("lets an experiment import its own folder, src/ui, the experiment types and reactSlot, and React", () => {
+    const src = [
+      `import { reactSlot } from "~/lib/experiments/react-slot";`,
+      `import type { ExperimentModule } from "~/lib/experiments/types";`,
+      `import { Button } from "~/ui/Button/Button";`,
+      `import { Panel } from "./Panel";`,
+      `import styles from "./Panel.module.css";`,
+      `import { useState } from "react";`,
+    ].join("\n");
+    expect(check("src/experiments/sample_reading_time/index.ts", src)).toEqual([]);
+  });
+
+  it("flags anything else an experiment imports, statically or lazily", () => {
+    expect(check("src/experiments/a_b/index.ts", `import { postJson } from "~/lib/auth/http";`)).toEqual(["~/lib/auth/http"]);
+    expect(check("src/experiments/a_b/index.ts", `import { x } from "~/lib/experiments/host";`)).toEqual(["~/lib/experiments/host"]);
+    expect(check("src/experiments/a_b/index.ts", `import { y } from "../c_d/index";`)).toEqual(["../c_d/index"]);
+    expect(check("src/experiments/a_b/index.ts", `const m = import("~/features/reader/TextPanel");`)).toEqual(["~/features/reader/TextPanel"]);
+    expect(check("src/experiments/a_b/index.ts", `import _ from "lodash";`)).toEqual(["lodash"]);
+  });
+
+  it("lets only the experiments shell import the registry", () => {
+    const src = `import { EXPERIMENTS } from "~/experiments/registry";`;
+    expect(check("src/features/experiments/ExperimentProvider.tsx", src)).toEqual([]);
+    expect(check("src/lib/experiments/load.ts", src)).toEqual([]);
+    expect(check("src/features/reader/TextPanel.tsx", src)).toEqual(["~/experiments/registry"]);
+    expect(check("src/experiments/a_b/index.ts", `import { EXPERIMENTS } from "../registry";`)).toEqual(["../registry"]);
+  });
+});
+
 describe("reader-state-core-pure", () => {
   const check = (src: string, path = "src/lib/reader-state/core/api.ts") => rule("reader-state-core-pure").check(at(path), src);
 

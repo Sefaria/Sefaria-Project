@@ -6,9 +6,12 @@
  */
 /**
  * A page that carries one reader's own data: signed in (`sessionid`), or signed out with a reading history (`user_history`, which the
- * server reads to draw the library home's Recently Viewed, src/lib/library/recently-viewed.ts).
+ * server reads to draw the library home's Recently Viewed, src/lib/library/recently-viewed.ts), or in a reader experiment (`reader_exp`:
+ * the page carries its bar, and whether a shared cache keys on Cookie is not something this server can know).
+ *
+ * @feature SHL-095 Reader experiments: active experiment and try-link (reader_exp pages are private)
  */
-const PERSONAL_COOKIE = /(?:^|;\s*)(?:sessionid|user_history)=[^;]+/;
+const PERSONAL_COOKIE = /(?:^|;\s*)(?:sessionid|user_history|reader_exp)=[^;]+/;
 
 export function pageCacheHeaders(requestCookie: string | null, response: Headers, status = 200, languagePinned = false): Headers {
   if (response.get("x-served-by") === "django" || !(response.get("content-type") ?? "").includes("text/html")) return response;

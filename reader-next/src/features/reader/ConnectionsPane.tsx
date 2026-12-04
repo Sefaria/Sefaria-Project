@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tocQueryOptions } from "~/lib/catalog/toc";
 import { filterLinks, linksForRefs, makeIndexLookup, sortLinks, withoutEssays, type RelatedLink } from "~/lib/connections/links";
 import { linksQueryOptions } from "~/lib/connections/queries";
@@ -58,6 +58,8 @@ import { FindingsView } from "~/ui/FindingsView/FindingsView";
 import { assetsApiOrigin, assetsForRefs, assetsQueryOptions, type PassageAsset } from "~/lib/connections/assets";
 import { AssetsView } from "~/ui/AssetsView/AssetsView";
 import { useLab } from "~/features/reader-state/labs";
+import { useActiveExperiment } from "~/features/experiments/active-store";
+import type { ExperimentHost, Unmount } from "~/lib/experiments/types";
 import { ManuscriptsView } from "~/ui/ManuscriptsView/ManuscriptsView";
 import { TorahReadingsView } from "~/ui/TorahReadingsView/TorahReadingsView";
 import { indexDetailsQueryOptions } from "~/lib/catalog/index-details";
@@ -86,9 +88,14 @@ import { aboutVersions, versionSectionOrder } from "~/lib/versions/about";
 import { bookVersionsQueryOptions, versionsQueryOptions } from "~/lib/versions/book-versions";
 import type { VersionMeta } from "~/lib/text/model";
 import { SITE_ORIGIN } from "~/lib/config";
-import { withoutCtx } from "~/lib/reader/ctx";
+import { withoutReserved } from "~/lib/reader/reserved-params";
+
+/** The active experiment's side panel: its own chunk, fetched only when an experiment's panel is opened (SHL-096). */
+const ExperimentSlot = lazy(() => import("~/features/experiments/ExperimentSlot").then((m) => ({ default: m.ExperimentSlot })));
 
 export interface ConnectionsPaneProps {
+  /** The owning panel's id: an experiment's side panel is told which panel it is in (SHL-096). */
+  panelId?: string;
   view: ConnectionsView;
   /** The address of each sidebar view (the owning panel decides; docs/WORKSPACE.md). */
   hrefFor: (view: ConnectionsView) => string;
@@ -300,6 +307,13 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   // the selection's picked out here. Never waited for: the row shows once there is an answer with some; a failure is none.
   const assetsLab = useLab("linked_panels") && !!assetsApiOrigin() && !!props.onOpenAsset;
   const onAssets = assetsLab && view.view === "mode" && view.mode === "Assets";
+  // the active reader experiment's side panel (src/features/experiments): a row in Tools and a view of its own, once its module is in
+  const experiment = useActiveExperiment();
+  const sidePanel = experiment.slug && experiment.module?.slots.sidePanel ? experiment.module.slots.sidePanel : undefined;
+  const sidePanelTitle = sidePanel ? { en: sidePanel.titleEn, he: sidePanel.titleHe || sidePanel.titleEn } : undefined;
+  const panelId = props.panelId ?? "";
+  const mountSidePanel = useCallback<(el: HTMLElement, host: ExperimentHost) => Unmount>((el, host) => sidePanel!.mount(el, host, panelId), [sidePanel, panelId]);
+  const onExperiment = !!sidePanel && view.view === "mode" && view.mode === "Experiment";
   const assetsQ = useQuery({ ...assetsQueryOptions(sectionRef), enabled: assetsLab && (onResources || onAssets) });
   const assetRefs = useMemo(() => (selectedRefs.length ? selectedRefs : (props.section?.segments.map((s) => s.ref) ?? [])), [selectedRefs, props.section]);
   const selectedAssets = useMemo(() => assetsForRefs(assetsQ.data, assetRefs), [assetsQ.data, assetRefs]);
@@ -417,6 +431,16 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
           refHref={(r) => `/${refToUrl(r)}`}
           onOpenRef={(r) => onOpenText(r)}
         />
+      </ConnectionsPanel>
+    );
+  }
+
+  if (onExperiment && experiment.slug && sidePanelTitle) {
+    return (
+      <ConnectionsPanel label={sidePanelTitle} back={{ href: resourcesHref, label: <InterfaceText en="Resources" he="קישורים וכלים" /> }} lang={shownLang} onLang={props.onLang} onClose={onClose}>
+        <Suspense fallback={null}>
+          <ExperimentSlot key={`${experiment.slug}:${panelId}`} slug={experiment.slug} slot="sidePanel" mount={mountSidePanel} />
+        </Suspense>
       </ConnectionsPanel>
     );
   }
@@ -551,8 +575,8 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   }
 
   if (view.view === "mode" && view.mode === "Share") {
-    // the link shares the page, not a surface's context the reader may be in (the reserved `ctx`: lib/reader/ctx.ts)
-    const href = withoutCtx(location.href);
+    // the link shares the page, not a surface's context or an experiment try-link (the reserved parameters: lib/reader/reserved-params.ts)
+    const href = withoutReserved(location.href);
     const url = typeof window === "undefined" ? href : new URL(href, window.location.origin).href;
     return (
       <ConnectionsPanel label="Share" back={{ href: resourcesHref, label: <InterfaceText en="Resources" he="קישורים וכלים" /> }} lang={shownLang} onLang={props.onLang} onClose={onClose}>
@@ -849,6 +873,7 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
               notesCount={notesQ.data?.length ?? 0}
               findingsCount={findingsCount}
               assetsCount={assetsLab ? selectedAssets.length : undefined}
+              experimentPanel={sidePanelTitle}
             />
             {/* the connections above came from /api/links; a cold /api/related (sheets, topics…) can end in a 504 after 15 s */}
             <PartLoad q={resourcesQ} what={RESOURCES} />
@@ -982,13 +1007,16 @@ export function ConnectionsPane(props: ConnectionsPaneProps) {
   // with=Assets where interactive pages are off (the lab, or no Social server): Resources, as if the view did not exist
   const assetsOn = useLab("linked_panels") && !!assetsApiOrigin() && !!props.onOpenAsset;
   const assetsOff = !assetsOn && props.view.view === "mode" && props.view.mode === "Assets";
+  // with=Experiment while no experiment with a side panel is active: Resources, as if the view did not exist
+  const experiment = useActiveExperiment();
+  const experimentOff = !(experiment.slug && experiment.module?.slots.sidePanel) && props.view.view === "mode" && props.view.mode === "Experiment";
   const kind = gated ?? asked;
   const close = () => {
     setAsked(undefined);
     if (gated) props.onNavigate(props.hrefFor(resources));
   };
   const root = useRef<HTMLDivElement>(null);
-  useSidebarScroll(root, gated || findingsOff || assetsOff ? resources : props.view);
+  useSidebarScroll(root, gated || findingsOff || assetsOff || experimentOff ? resources : props.view);
   // The filters used in this sidebar, newest first (the old panel's recentFilters: set from the address on load, each new filter put
   // in front; a recent filter's own link keeps the order: setConnectionsFilter with updateRecent false)
   const filterNow = props.view.view === "texts" ? props.view.filter : undefined;
@@ -1005,7 +1033,7 @@ export function ConnectionsPane(props: ConnectionsPaneProps) {
     <>
       {/* display: contents: the panel stays the flex child it was; this only gives the scroll memory its element */}
       <div ref={root} style={{ display: "contents" }}>
-        <ConnectionsPaneInner {...props} view={gated || findingsOff || assetsOff ? resources : props.view} onSignUp={setAsked} recentFilters={recentShown} onRecentChip={() => (fromChip.current = true)} />
+        <ConnectionsPaneInner {...props} view={gated || findingsOff || assetsOff || experimentOff ? resources : props.view} onSignUp={setAsked} recentFilters={recentShown} onRecentChip={() => (fromChip.current = true)} />
       </div>
       <SignUpModal kind={kind} onClose={close} next={location.href} />
     </>
