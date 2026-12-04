@@ -746,6 +746,15 @@ def test_multiple_ambiguities():
         #       [RPT.NAMED, RPT.NAMED, RPT.NUMBERED, RPT.NUMBERED]), ['Shulchan Arukh, Orach Chayim 330:11']],
         #
         # # support basic ref instantiation as fall-back
+        # a longer prefix strip is still tried when it matches a different span: "הבית" is a perek title
+        [crrd(["@הבית יוסף", '#או"ח', "#סי' א"]), ("Beit Yosef, Orach Chayim 1",)],
+        # Integer levels parsed by sectionName / labelled numbers ("סי'", "מ'") stripped by sectionName
+        [crrd(['@תשב"ץ', '#ח"ב', "#סי' קנא"]), ("Sefer HaTashbetz, Part II 151",)],
+        [crrd(['@מנ"ח', "#מ' רפד"]), ("Minchat Chinukh 284",)],
+        [
+            crrd(["@לחם משנה", "@אסורי מזבח", '#פ"ו', '#ה"ב']),
+            ("Lechem Mishneh on Mishneh Torah, Things Forbidden on the Altar 6:2",),
+        ],
         [crrd(["@Rashi on Genesis", "#1", "#1", "#1"], lang="en"), ["Rashi on Genesis 1:1:1"]],
     ],
 )
@@ -1101,6 +1110,8 @@ def test_context_mutation_schema_validation(context_mutation_node):
         ['מ"ד ע"ב', schema.AddressTalmud, ([88], [88], [schema.AddressTalmud])],
         ['מ"ד', schema.AddressMishnah, ([4, 44], [4, 44], [schema.AddressMishnah, schema.AddressInteger])],
         ['פ"ק', schema.AddressPerek, ([1, 100], [1, 100], [schema.AddressPerek, schema.AddressPerek])],
+        ['סוף פ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
+        ['ריש פ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
     ],
 )
 def test_get_all_possible_sections_from_string(input_addr_str, AddressClass, expected_sections):
@@ -1273,3 +1284,19 @@ def test_linker_output_validate(resolver_data, is_ambiguous):
     if existing:
         pkey_data["_id"] = existing._id
     assert LinkerOutput(pkey_data)._validate()
+
+
+@pytest.mark.parametrize(
+    ("input_addr_str", "AddressClass", "expected_sections"),
+    [
+        # a lone vav ("and") prefix is stripped for Integer / Talmud continuations
+        ["ולו", schema.AddressInteger, [36]],
+        ["ולו א", schema.AddressTalmud, [71]],
+        ["וקסז", schema.AddressSiman, [167]],
+        # other prefixes are still not stripped for AddressInteger
+        ["בכ", schema.AddressInteger, []],
+    ],
+)
+def test_get_all_possible_sections_from_string_strip_vav(input_addr_str, AddressClass, expected_sections):
+    sections, _, _ = AddressClass.get_all_possible_sections_from_string("he", input_addr_str, strip_prefixes=True)
+    assert sorted(set(sections)) == expected_sections
