@@ -3300,7 +3300,8 @@
    "PanelState gains kind \"asset\" {asset}: sample:<name> (public/assets/samples), local:<key> (a file opened in this tab, sessionStorage), or a stored asset id served by Sefaria Social (GET /api/v1/claude-assets/<id> → contentUrl).",
    "The frame is sandbox=\"allow-scripts\" only (opaque origin: no cookies, storage, forms, popups or top navigation). A previewed file gets a Content-Security-Policy meta tag at the top of its head: no network beyond the trusted script CDNs. A stored asset is framed by URL so its server's CSP applies.",
    "Address: a<n> in the panel's slot of sefaria.org's numbering; the loader loads only p<n> texts. Closing the text closes the assets linked to it.",
-   "Surfaces (SurfaceHost 1.x) see text panels only (src/lib/surfaces/workspace-view.ts); a surface's navigation keeps the assets beside their texts."
+   "Surfaces (SurfaceHost 1.x) see text panels only (src/lib/surfaces/workspace-view.ts); a surface's navigation keeps the assets beside their texts.",
+      "On reader-next.cauldron.sefaria.org and loopback only, an asset can request a host-owned YouTube player above its sandboxed frame. Loading requires a viewer click; the player persists across source changes. A private media port reports the actual playback clock, with pause, buffering and manual ad holds (docs/ASSET_VIDEO_EXPERIMENT.md)."
   ],
   "src": "reader-next: src/features/assets/AssetPanel.tsx, src/features/assets/source.ts, src/lib/workspace/types.ts, src/lib/workspace/url.ts, src/lib/surfaces/workspace-view.ts, public/assets/samples/seven-days.html",
   "audience": "all",
