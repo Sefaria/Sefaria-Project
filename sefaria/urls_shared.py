@@ -8,6 +8,7 @@ import api.lexicon_admin_views as lexicon_api_views
 import api.linker_admin_views as linker_api_views
 import api.mcp_auth_views as mcp_auth_views
 import api.newsletter_views as newsletter_views
+import api.ref_expand as ref_expand_views
 import api.views as api_views
 import guides.views as guides_views
 import powered_by.views as powered_by_views
@@ -25,9 +26,12 @@ shared_patterns = [
     path("_allauth/", include("allauth.headless.urls")),
     path("accounts/", include("allauth.urls")),
     path("", include("sso.urls")),
+    # Everything Sefaria serves for Sefaria Social (social/urls.py, social/README.md).
+    path("", include("social.urls")),
     re_path(r"^login/?$", sefaria_views.CustomLoginView.as_view(), name="login"),
     re_path(r"^register/?$", sefaria_views.register, name="register"),
     re_path(r"^enable-library-assistant/?$", reader_views.enable_library_assistant, name="enable_library_assistant"),
+    path("api/library-assistant", reader_views.library_assistant_api, name="library_assistant_api"),
     re_path(r"logout/?$", sefaria_views.CustomLogoutView.as_view(), name="logout"),
     path(
         "password/reset/confirm/<uidb64>/<token>/",
@@ -146,6 +150,8 @@ shared_patterns = [
     path("_api/linker-admin/dataset/ref", linker_api_views.LinkerAdminAddRefDatasetView.as_view()),
     path("_api/linker-admin/dataset/ref-part", linker_api_views.LinkerAdminAddRefPartDatasetView.as_view()),
     path("api/ref/<path:tref>", api_views.RefView.as_view()),
+    # Validates refs and expands ranges to section and segment refs, for Sefaria Social (POST, read-only).
+    re_path(r"^api/refs/expand/?$", ref_expand_views.refs_expand_api),
     re_path(r"^api/category/?(?P<path>.+)?$", reader_views.category_api),
     re_path(r"^api/tag-category/?(?P<path>.+)?$", reader_views.tag_category_api),
     path("api/words/completion/<path:word>/<path:lexicon>", reader_views.dictionary_completion_api),
@@ -226,6 +232,8 @@ shared_patterns = [
     re_path(r"^api/authors/(?P<author_slug>[^/]+)/indexes/?$", reader_views.author_indexes_api),
     path("api/topics", reader_views.topics_list_api),
     path("api/topics/generate-prompts/<path:slug>", reader_views.generate_topic_prompts_api),
+    re_path(r"^api/topics-toc/?$", reader_views.topics_toc_api),
+    re_path(r"^api/topics/library-count/?$", reader_views.num_library_topics_api),
     path("api/topics-graph/<path:topic>", reader_views.topic_graph_api),
     path("api/topics/pools/<path:pool_name>", reader_views.topic_pool_api),
     re_path(r"^_api/topics/featured-topic/?$", reader_views.featured_topic_api),
@@ -245,6 +253,7 @@ shared_patterns = [
     path("api/bulktopics", reader_views.bulk_topic_api),
     re_path(r"^api/recommend/topics(/(?P<ref_list>.+))?", reader_views.recommend_topics_api),
     path("api/portals/<path:slug>", reader_views.portals_api),
+    re_path(r"^api/activity/(?P<tref>.+?)/(?P<lang>.{2})/(?P<version>.+)$", reader_views.segment_history_api),
     re_path(r"^api/history/(?P<tref>.+)/(?P<lang>\w\w)/(?P<version>.+)$", reader_views.texts_history_api),
     path("api/history/<path:tref>", reader_views.texts_history_api),
     re_path(r"^api/locks/set/(?P<tref>.+)/(?P<lang>\w\w)/(?P<version>.+)$", reader_views.set_lock_api),

@@ -1,0 +1,22 @@
+{
+  "tolerance": 0.02,
+  "measured": "2026-11-26",
+  "pages": {
+    "reader page (/Genesis.1)": {
+      "routes": [
+        "__root__",
+        "/$"
+      ],
+      "js": {
+        "files": 74,
+        "raw": 904276,
+        "gzip": 322716
+      },
+      "css": {
+        "files": 22,
+        "raw": 278315,
+        "gzip": 65338
+      }
+    }
+  }
+}
