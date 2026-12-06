@@ -1,0 +1,2 @@
+::highlight(sefaria-song-phrase) { background-color: var(--sefaria-labs-highlight); color: var(--sefaria-color-text); }
+::highlight(sefaria-song-word) { background-color: var(--sefaria-labs-gold-bright); color: var(--sefaria-labs-night); text-decoration: underline; text-decoration-thickness: 2px; }
