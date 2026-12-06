@@ -1,2 +1,2 @@
-::highlight(sefaria-song-phrase) { background-color: #fff0bd; color: #262016; }
-::highlight(sefaria-song-word) { background-color: #e2ad4c; color: #201609; text-decoration: underline; text-decoration-thickness: 2px; }
+::highlight(sefaria-song-phrase) { background-color: var(--sefaria-labs-highlight); color: var(--sefaria-color-text); }
+::highlight(sefaria-song-word) { background-color: var(--sefaria-labs-gold-bright); color: var(--sefaria-labs-night); text-decoration: underline; text-decoration-thickness: 2px; }
