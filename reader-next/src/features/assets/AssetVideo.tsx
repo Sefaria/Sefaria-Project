@@ -3,7 +3,6 @@ import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { rateLimiter } from "~/lib/assets/protocol";
 import { contentClock, mediaCommand, mediaHostAllowed, mediaRequest, type MediaRequest } from "./media-protocol";
 import { createMediaHighlighter, mediaHighlight } from "./media-highlight";
-import "./media-highlight.css";
 import styles from "./AssetPanel.module.css";
 
 interface Player {
@@ -65,6 +64,8 @@ export function AssetVideo({ frame, targetPanelId, allowedRefs }: { frame: RefOb
       if (event.source !== frame.current?.contentWindow || port.current || !allow()) return;
       const parsed = mediaRequest.safeParse(event.data);
       if (!parsed.success) return;
+      // Media-only paint styles do not belong in an ordinary text page's initial CSS.
+      void import("./media-highlight.css");
       const channel = new MessageChannel();
       port.current = channel.port1;
       channel.port1.onmessage = (message: MessageEvent) => {
