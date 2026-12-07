@@ -498,6 +498,26 @@ def test_profile_without_id_is_skipped_without_error():
     assert [r["user_id"] for r in rows] == [4]
 
 
+def test_profile_with_non_int_id_is_skipped():
+    class Cursor(list):
+        def sort(self, field, direction):
+            return self
+
+    class Profiles:
+        def find(self, query, fields):
+            return Cursor(
+                [
+                    {"id": "abc", "settings": {"developer_enabled": True}},
+                    {"id": True, "settings": {"developer_enabled": True}},
+                    {"id": 4.5, "settings": {"developer_enabled": True}},
+                    {"id": 4, "settings": {"developer_enabled": True}},
+                ]
+            )
+
+    rows = list(bigquery_sync.developer_profile_rows(Profiles()))
+    assert [r["user_id"] for r in rows] == [4]
+
+
 def test_load_order_puts_parents_first():
     assert list(bigquery_sync.TABLES) == [
         "api_tiers",

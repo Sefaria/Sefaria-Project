@@ -198,14 +198,15 @@ def developer_profile_rows(profiles=None):
     }
     fields = {"id": 1, f"settings.{ENABLED_SETTING}": 1, f"settings.{PROFILE_SETTING}": 1}
     for doc in profiles.find(query, fields).sort("id", 1):
-        if doc.get("id") is None:
+        user_id = doc.get("id")
+        if not isinstance(user_id, int) or isinstance(user_id, bool):
             continue
         user_settings = doc.get("settings") or {}
         answers = user_settings.get(PROFILE_SETTING)
         answers = answers if isinstance(answers, dict) else {}
         not_a_developer = answers.get("notADeveloper")
         yield {
-            "user_id": doc["id"],
+            "user_id": user_id,
             "developer_enabled": bool(user_settings.get(ENABLED_SETTING)),
             "has_profile": bool(answers),
             "technical_level": _one_of(answers.get("technicalLevel"), TECHNICAL_LEVELS),
