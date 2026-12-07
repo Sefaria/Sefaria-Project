@@ -247,6 +247,10 @@ spec:
     secrets:
       localSettings:
         ref: local-settings-secrets-production
+      # Read-only role on the prod pgvector (pgvector.default); the password lives in the
+      # infrastructure repo at prod/cluster-1/spec/preprod/pgvector-readonly-secret.yaml.
+      pgvectorPassword:
+        ref: pgvector-readonly-secret
       backupManager:
         ref: backup-manager-secret-production
     instrumentation:
@@ -255,6 +259,7 @@ spec:
       jaegerEndpoint: "jaeger-agent-dev.monitoring.svc.cluster.local:6831"
     localSettings:
       DEBUG: true
+      PGVECTOR_USER: pgvector_preprod_ro
       OFFLINE: false
       DOMAIN_LANGUAGE:
         "https://www.sefaria.org": "english"
