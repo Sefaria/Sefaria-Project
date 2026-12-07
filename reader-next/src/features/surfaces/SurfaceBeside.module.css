@@ -49,4 +49,8 @@
   .close:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
   .close svg { inline-size: 16px; block-size: 16px; }
   :global([dir="rtl"]) .close svg { transform: scaleX(-1); }
+  /* beside a live room's text (Sefaria Social spec 066), "Return to room" shows Social's page over the text, which stays mounted
+     under it; "Back to the text" shows the text again */
+  :global([data-beside-page="social"]) > .pane { display: block; flex: 1 1 auto; inline-size: 100%; border-inline-end: 0; }
+  :global([data-beside-page="social"] > #main) { display: none; }
 }

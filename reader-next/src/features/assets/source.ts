@@ -11,9 +11,9 @@
  * @feature SHL-093 Asset panel
  */
 import { PUBLIC_CONFIG } from "~/lib/config";
-import { MAX_ASSET_BYTES } from "~/lib/assets/manifest";
+import { MAX_ASSET_BYTES, assetManifestSchema, type AssetManifest } from "~/lib/assets/manifest";
 
-export type AssetSource = { kind: "html"; html: string } | { kind: "url"; url: string; title?: string };
+export type AssetSource = { kind: "html"; html: string } | { kind: "url"; url: string; title?: string; manifest?: AssetManifest };
 
 const LOCAL_PREFIX = "sefaria.asset.";
 /** The script hosts a previewed file may load from (plan D7's trusted CDN list). */
@@ -104,10 +104,13 @@ async function loadStoredAsset(asset: string, signal?: AbortSignal): Promise<Ass
   const url = v?.contentUrl ?? body.contentUrl ?? body.currentVersion?.contentUrl;
   if (!url || !/^https?:\/\//.test(url)) throw new Error("The page has no content to show.");
   // the content URL is the server's, policy and all (its context is signed there: never widened or rewritten here)
-  return { kind: "url", url, title: body.title };
+  // The top-level manifest describes the current version, not a historical pinned version.
+  const manifest = !version || v?.id === body.currentVersionId ? assetManifestSchema.safeParse(body.manifest) : null;
+  return { kind: "url", url, title: body.title, ...(manifest?.success ? { manifest: manifest.data } : {}) };
 }
 
 interface StoredAsset {
+  manifest?: unknown;
   title?: string;
   currentVersionId?: string;
   contentUrl?: string;
