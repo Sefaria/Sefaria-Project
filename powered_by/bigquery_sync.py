@@ -13,18 +13,41 @@ Off unless REGISTRY_BIGQUERY_PROJECT and REGISTRY_BIGQUERY_DATASET are set.
 """
 
 import json
+import logging
 import time
 import uuid
 from datetime import UTC, datetime
 
+import requests
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+from google.auth.exceptions import GoogleAuthError
 
 from .developer import ENABLED_SETTING, PROFILE_SETTING, PUBLISH_CATEGORIES
-from .models import ApiKey, ApiProject, ApiTier, ApiTierMeterLimit, Project, Purpose, SubmissionSource
+from .models import ApiKey, ApiProject, ApiTier, ApiTierMeterLimit, Project, Purpose, Status, SubmissionSource
 
 BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery"
 API_ROOT = "https://bigquery.googleapis.com/bigquery/v2"
 UPLOAD_ROOT = "https://bigquery.googleapis.com/upload/bigquery/v2"
+
+logger = logging.getLogger(__name__)
+
+# The CronJob has activeDeadlineSeconds 1800. Every call has a timeout, a retry is capped, and a table's poll has a
+# deadline, so six tables fit inside it (see worst_case_seconds).
+HTTP_TIMEOUT = (10, 120)  # connect, read
+RETRY_STATUSES = (429, 500, 502, 503, 504)
+MAX_RETRIES = 3
+RETRY_WAIT_CAP = 10
+POLL_DEADLINE = 200
+
+
+def worst_case_seconds(tables=None):
+    """The longest the loader waits on its own account for this many tables (default: all): each table's poll
+    deadline plus the backoff waits of its upload and of its polls. Time spent inside an HTTP call is bounded
+    separately, by HTTP_TIMEOUT."""
+    count = len(TABLES) if tables is None else tables
+    return count * (POLL_DEADLINE + 2 * MAX_RETRIES * RETRY_WAIT_CAP)
+
 
 # project_reach holds the publish form's choice, or the number typed under "Other".
 MONTHLY_USERS = ("poc", "10", "100", "1000")
@@ -60,8 +83,10 @@ SYNCED_AT = _field("synced_at", "TIMESTAMP", "When this snapshot was taken.", "R
 
 
 def api_project_rows():
-    for p in ApiProject.objects.order_by("id").values(
-        "id", "profile_id", "owner_id", "tier_id", "created_at", "updated_at", "deleted_at"
+    for p in (
+        ApiProject.objects.order_by("id")
+        .values("id", "profile_id", "owner_id", "tier_id", "created_at", "updated_at", "deleted_at")
+        .iterator()
     ):
         yield {
             "api_project_id": p["id"],
@@ -75,8 +100,10 @@ def api_project_rows():
 
 
 def api_key_rows():
-    for k in ApiKey.objects.order_by("created_at", "id").values(
-        "id", "project_id", "allowed_origins", "created_at", "revoked_at", "last_used_at"
+    for k in (
+        ApiKey.objects.order_by("created_at", "id")
+        .values("id", "project_id", "allowed_origins", "created_at", "revoked_at", "last_used_at")
+        .iterator()
     ):
         domains = k["allowed_origins"] if isinstance(k["allowed_origins"], list) else []
         yield {
@@ -91,17 +118,20 @@ def api_key_rows():
 
 
 def api_tier_rows():
-    for t in ApiTier.objects.order_by("id").values("id", "name", "per_minute_per_project"):
+    for t in ApiTier.objects.order_by("id").values("id", "name", "per_minute_per_project").iterator():
         yield {"tier": t["id"], "name": t["name"], "per_minute_per_project": t["per_minute_per_project"]}
 
 
 def api_tier_meter_limit_rows():
-    for m in ApiTierMeterLimit.objects.order_by("tier_id", "meter").values("tier_id", "meter", "monthly_per_project"):
+    for m in (
+        ApiTierMeterLimit.objects.order_by("tier_id", "meter")
+        .values("tier_id", "meter", "monthly_per_project")
+        .iterator()
+    ):
         yield {"tier": m["tier_id"], "meter": m["meter"], "monthly_per_project": m["monthly_per_project"]}
 
 
 def project_rows():
-    has_technical_level = any(f.name == "technical_level" for f in Project._meta.get_fields())
     columns = [
         "id",
         "owner_id",
@@ -126,10 +156,9 @@ def project_rows():
         "request_not_to_publish",
         "consent_withdrawn_at",
         "deleted_at",
+        "technical_level",
     ]
-    if has_technical_level:
-        columns.append("technical_level")
-    for p in Project.objects.order_by("id").values(*columns):
+    for p in Project.objects.order_by("id").values(*columns).iterator():
         yield {
             "profile_id": p["id"],
             "owner_user_id": p["owner_id"],
@@ -138,7 +167,7 @@ def project_rows():
             "created_at": _ts(p["created_at"]),
             "updated_at": _ts(p["updated_at"]),
             "purpose": _one_of(p["purpose"], Purpose.values),
-            "technical_level": _one_of(p.get("technical_level"), TECHNICAL_LEVELS),
+            "technical_level": _one_of(p["technical_level"], TECHNICAL_LEVELS),
             "is_developer": p["is_developer"],
             "built_with_ai": p["vibe_coded"],
             "categories": _categories(p["project_category"]),
@@ -148,7 +177,7 @@ def project_rows():
             "show_name": p["show_name"],
             "added_logo": p["has_pbs_logo"],
             "added_donate_link": p["has_donate_link"],
-            "link_status": p["status"],
+            "link_status": _one_of(p["status"], Status.values),
             "is_buggy": p["is_buggy"],
             "is_published": p["is_published"],
             "featured": p["featured"],
@@ -175,6 +204,8 @@ def developer_profile_rows(profiles=None):
     }
     fields = {"id": 1, f"settings.{ENABLED_SETTING}": 1, f"settings.{PROFILE_SETTING}": 1}
     for doc in profiles.find(query, fields).sort("id", 1):
+        if doc.get("id") is None:
+            continue
         user_settings = doc.get("settings") or {}
         answers = user_settings.get(PROFILE_SETTING)
         answers = answers if isinstance(answers, dict) else {}
@@ -191,34 +222,8 @@ def developer_profile_rows(profiles=None):
 
 
 # table name -> (description, schema, row source). Every column of every row is in the schema, and nothing else.
+# The order is the load order: parents first (tiers, then profiles, then api projects, then keys).
 TABLES = {
-    "api_projects": (
-        "API projects (api_project): the unit that holds keys. GA4 item_id when item_type = 'project'; "
-        "nginx logs' sefariaProject.",
-        [
-            _field("api_project_id", "INTEGER", "api_project.id.", "REQUIRED"),
-            _field("profile_id", "INTEGER", "The Powered by profile (projects.profile_id).", "REQUIRED"),
-            _field("owner_user_id", "INTEGER", "auth_user.id of the owner; GA4 user_id."),
-            _field("tier", "STRING", "api_tiers.tier.", "REQUIRED"),
-            _field("created_at", "TIMESTAMP"),
-            _field("updated_at", "TIMESTAMP"),
-            _field("deleted_at", "TIMESTAMP", "Set when the owner deleted the project."),
-        ],
-        api_project_rows,
-    ),
-    "api_keys": (
-        "API keys, without their values. GA4 item_id when item_type = 'key'.",
-        [
-            _field("key_id", "STRING", "powered_by_apikey.id (a UUID).", "REQUIRED"),
-            _field("api_project_id", "INTEGER", "api_projects.api_project_id.", "REQUIRED"),
-            _field("restricted_to_website", "BOOLEAN", "Limited to the project's website."),
-            _field("allowed_domain_count", "INTEGER"),
-            _field("created_at", "TIMESTAMP"),
-            _field("revoked_at", "TIMESTAMP"),
-            _field("last_used_at", "TIMESTAMP"),
-        ],
-        api_key_rows,
-    ),
     "api_tiers": (
         "API tiers and their per-minute limit.",
         [
@@ -270,6 +275,33 @@ TABLES = {
         ],
         project_rows,
     ),
+    "api_projects": (
+        "API projects (api_project): the unit that holds keys. GA4 item_id when item_type = 'project'; "
+        "nginx logs' sefariaProject.",
+        [
+            _field("api_project_id", "INTEGER", "api_project.id.", "REQUIRED"),
+            _field("profile_id", "INTEGER", "The Powered by profile (projects.profile_id).", "REQUIRED"),
+            _field("owner_user_id", "INTEGER", "auth_user.id of the owner; GA4 user_id."),
+            _field("tier", "STRING", "api_tiers.tier.", "REQUIRED"),
+            _field("created_at", "TIMESTAMP"),
+            _field("updated_at", "TIMESTAMP"),
+            _field("deleted_at", "TIMESTAMP", "Set when the owner deleted the project."),
+        ],
+        api_project_rows,
+    ),
+    "api_keys": (
+        "API keys, without their values. GA4 item_id when item_type = 'key'.",
+        [
+            _field("key_id", "STRING", "powered_by_apikey.id (a UUID).", "REQUIRED"),
+            _field("api_project_id", "INTEGER", "api_projects.api_project_id.", "REQUIRED"),
+            _field("restricted_to_website", "BOOLEAN", "Limited to the project's website."),
+            _field("allowed_domain_count", "INTEGER"),
+            _field("created_at", "TIMESTAMP"),
+            _field("revoked_at", "TIMESTAMP"),
+            _field("last_used_at", "TIMESTAMP"),
+        ],
+        api_key_rows,
+    ),
     "developer_profiles": (
         "Developer settings' About you answers and switch, per account (Mongo profiles).",
         [
@@ -286,16 +318,32 @@ TABLES = {
 }
 
 
-def snapshot(tables=None, now=None):
-    """{table: (description, schema, rows)} for every table (or the named ones), with synced_at on every row."""
+def enabled_tables():
+    """The tables REGISTRY_BIGQUERY_TABLES turns on, in load order. Empty or unset means all of them."""
+    raw = getattr(settings, "REGISTRY_BIGQUERY_TABLES", "") or ""
+    names = [name.strip() for name in raw.split(",") if name.strip()]
+    unknown = [name for name in names if name not in TABLES]
+    if unknown:
+        raise ImproperlyConfigured(
+            f"REGISTRY_BIGQUERY_TABLES names unknown table(s) {', '.join(unknown)}. Valid tables: {', '.join(TABLES)}."
+        )
+    return [table for table in TABLES if table in names] if names else list(TABLES)
+
+
+def iter_snapshot(tables=None, now=None):
+    """Yields (table, description, schema, rows) for every table (or the named ones), one table at a time, in load
+    order, with the same synced_at on every row. A table is built only when the caller asks for it."""
     synced_at = _ts(now or datetime.now(UTC))
-    result = {}
     for table, (description, schema, source) in TABLES.items():
         if tables and table not in tables:
             continue
         rows = [{**row, "synced_at": synced_at} for row in source()]
-        result[table] = (description, [*schema, SYNCED_AT], rows)
-    return result
+        yield table, description, [*schema, SYNCED_AT], rows
+
+
+def snapshot(tables=None, now=None):
+    """{table: (description, schema, rows)}: every table at once, for callers that want them all in memory."""
+    return {table: (description, schema, rows) for table, description, schema, rows in iter_snapshot(tables, now)}
 
 
 class SyncNotConfigured(Exception):
@@ -336,7 +384,7 @@ def authorized_session(credentials_file=""):
 class Loader:
     """Replaces BigQuery tables through load jobs (REST, so no client library is needed)."""
 
-    def __init__(self, session, project, dataset, location, poll_seconds=2, timeout_seconds=300):
+    def __init__(self, session, project, dataset, location, poll_seconds=2, timeout_seconds=POLL_DEADLINE):
         self.session = session
         self.project = project
         self.dataset = dataset
@@ -372,13 +420,37 @@ class Loader:
             f"--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n{data}\r\n"
             f"--{boundary}--\r\n"
         ).encode()
-        response = self.session.post(
+        logger.info("Loading %s: %d bytes", table, len(payload))
+        response = self._send(
+            "post",
             f"{UPLOAD_ROOT}/projects/{self.project}/jobs?uploadType=multipart",
+            f"starting the load of {table}",
             data=payload,
             headers={"Content-Type": f"multipart/related; boundary={boundary}"},
         )
-        job = self._json(response, f"starting the load of {table}")
+        if response.status_code == 409:
+            # The job id is ours, so "already exists" means an earlier attempt of this same insert got through.
+            job = {"jobReference": {"jobId": body["jobReference"]["jobId"]}}
+        else:
+            job = self._json(response, f"starting the load of {table}")
         return self._wait(job, table)
+
+    def _send(self, method, url, doing, **kwargs):
+        """One HTTP call with a timeout, retried (capped, with exponential backoff) on 429/5xx and connection
+        errors. Returns the last response; any other failure is raised as a BigQueryError."""
+        for attempt in range(MAX_RETRIES + 1):
+            last = attempt == MAX_RETRIES
+            try:
+                response = getattr(self.session, method)(url, timeout=HTTP_TIMEOUT, **kwargs)
+            except (requests.ConnectionError, requests.Timeout) as e:
+                if last:
+                    raise BigQueryError(f"Could not reach BigQuery while {doing}: {e}") from e
+            except (requests.RequestException, GoogleAuthError) as e:
+                raise BigQueryError(f"Could not talk to BigQuery while {doing}: {e}") from e
+            else:
+                if response.status_code not in RETRY_STATUSES or last:
+                    return response
+            time.sleep(min(2**attempt, RETRY_WAIT_CAP))
 
     def _wait(self, job, table):
         job_id = job["jobReference"]["jobId"]
@@ -387,8 +459,11 @@ class Loader:
             if time.monotonic() > deadline:
                 raise BigQueryError(f"The load of {table} (job {job_id}) did not finish in {self.timeout_seconds}s.")
             time.sleep(self.poll_seconds)
-            response = self.session.get(
-                f"{API_ROOT}/projects/{self.project}/jobs/{job_id}", params={"location": self.location}
+            response = self._send(
+                "get",
+                f"{API_ROOT}/projects/{self.project}/jobs/{job_id}",
+                f"checking the load of {table}",
+                params={"location": self.location},
             )
             job = self._json(response, f"checking the load of {table}")
         error = job["status"].get("errorResult")
@@ -404,9 +479,13 @@ class Loader:
 
 
 def sync(loader, tables=None, now=None):
-    """Loads every table (or the named ones); returns {table: row count}."""
+    """Loads every table (or the named ones), parents first, one table at a time; returns {table: row count}.
+
+    Each table swaps atomically (one WRITE_TRUNCATE load job), but the six together do not: a failed run can leave
+    some tables at the new synced_at and the rest at an older one.
+    """
     counts = {}
-    for table, (description, schema, rows) in snapshot(tables, now).items():
+    for table, description, schema, rows in iter_snapshot(tables, now):
         loader.load(table, description, schema, rows)
         counts[table] = len(rows)
     return counts

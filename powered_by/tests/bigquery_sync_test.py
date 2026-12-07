@@ -4,13 +4,17 @@ database, the load job it sends, and that the command does nothing until it is c
 """
 
 import json
+import logging
 from datetime import UTC, datetime
 from io import StringIO
 from unittest import mock
 
 import pytest
+import requests
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import override_settings
 
 from powered_by import bigquery_sync
@@ -207,6 +211,7 @@ class FakeSession:
         self.gets = []
         self.states = list(states)
         self.error = error
+        self.timeouts = []
 
     def _job(self):
         status = {"state": self.states.pop(0)}
@@ -214,11 +219,13 @@ class FakeSession:
             status["errorResult"] = {"message": self.error}
         return FakeResponse({"jobReference": {"jobId": "job1"}, "status": status})
 
-    def post(self, url, data, headers):
+    def post(self, url, data, headers, timeout=None):
+        self.timeouts.append(timeout)
         self.posts.append((url, data, headers))
         return self._job()
 
-    def get(self, url, params):
+    def get(self, url, params, timeout=None):
+        self.timeouts.append(timeout)
         self.gets.append((url, params))
         return self._job()
 
@@ -301,3 +308,397 @@ def test_dry_run_sends_nothing(registry):
     session.assert_not_called()
     assert "api_keys: 2 row(s)" in out
     assert registry["key"].key not in out
+
+
+# Hardening: timeouts, retries, the time budget, one table at a time, small data fixes.
+
+
+class ScriptedSession(FakeSession):
+    """Answers each call from a script of statuses (or exceptions), then DONE."""
+
+    def __init__(self, script):
+        super().__init__(states=["DONE"] * 10)
+        self.script = list(script)
+
+    def _job(self):
+        step = self.script.pop(0) if self.script else 200
+        if isinstance(step, Exception):
+            raise step
+        if step != 200:
+            return FakeResponse({"error": step}, status_code=step)
+        return super()._job()
+
+
+@pytest.fixture
+def no_sleep():
+    with mock.patch.object(bigquery_sync.time, "sleep") as sleep:
+        yield sleep
+
+
+def test_timeout_every_call_passes_one(no_sleep):
+    session = FakeSession(states=("RUNNING", "RUNNING", "DONE"))
+    bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    assert len(session.timeouts) == 3
+    assert set(session.timeouts) == {bigquery_sync.HTTP_TIMEOUT}
+    assert bigquery_sync.HTTP_TIMEOUT == (10, 120)
+
+
+def test_retry_a_503_then_200_succeeds(no_sleep):
+    session = ScriptedSession([503])
+    bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    assert len(session.posts) == 2
+    no_sleep.assert_called()
+
+
+def test_retry_a_connection_error_then_200_succeeds(no_sleep):
+    session = ScriptedSession([requests.ConnectionError("reset")])
+    bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    assert len(session.posts) == 2
+
+
+def test_retry_a_409_on_insert_is_polled_not_failed(no_sleep):
+    session = ScriptedSession([409])
+    session.states = ["DONE"]
+    bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    assert len(session.posts) == 1
+    ((url, _),) = session.gets
+    assert url.startswith("https://bigquery.googleapis.com/bigquery/v2/projects/p/jobs/registry_sync_api_tiers_")
+
+
+def test_retry_a_400_is_not_retried(no_sleep):
+    session = ScriptedSession([400])
+    with pytest.raises(bigquery_sync.BigQueryError, match="400"):
+        bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    assert len(session.posts) == 1
+    no_sleep.assert_not_called()
+
+
+def test_retry_gives_up_after_the_cap_with_one_clear_error(no_sleep):
+    session = ScriptedSession([503] * 10)
+    with pytest.raises(bigquery_sync.BigQueryError, match="503"):
+        bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    assert len(session.posts) == bigquery_sync.MAX_RETRIES + 1
+    assert max(c.args[0] for c in no_sleep.call_args_list) <= bigquery_sync.RETRY_WAIT_CAP
+
+
+def test_retry_a_request_error_becomes_a_bigquery_error(no_sleep):
+    session = ScriptedSession([requests.exceptions.InvalidURL("bad")])
+    with pytest.raises(bigquery_sync.BigQueryError, match="bad"):
+        bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+
+
+def test_budget_the_worst_case_for_all_tables_is_under_the_cronjob_deadline():
+    assert bigquery_sync.POLL_DEADLINE == 200
+    assert bigquery_sync.worst_case_seconds() < 1800
+    assert bigquery_sync.worst_case_seconds(len(bigquery_sync.TABLES)) < 1800
+
+
+def test_empty_table_still_sends_a_valid_load_request(no_sleep):
+    session = FakeSession()
+    schema = [{"name": "a", "type": "INTEGER", "mode": "NULLABLE"}]
+    bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "Tiers", schema, [])
+    ((_, data, headers),) = session.posts
+    meta, rows = parts(data, headers)
+    assert meta["configuration"]["load"]["schema"] == {"fields": schema}
+    assert rows == []
+
+
+def test_payload_size_is_logged_per_table(caplog, no_sleep):
+    with caplog.at_level(logging.INFO, logger="powered_by.bigquery_sync"):
+        bigquery_sync.Loader(FakeSession(), "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [{"a": 1}])
+    assert any("api_tiers" in r.getMessage() and "bytes" in r.getMessage() for r in caplog.records)
+
+
+def project_with_status(registry, status):
+    """The project row as the sync sees it, with a status the database's check constraint would not let us store."""
+    row = Project.objects.filter(pk=registry["profile"].pk).values()[0]
+    row["status"] = status
+    queryset = mock.MagicMock()
+    queryset.order_by.return_value.values.return_value.iterator.return_value = iter([row])
+    with mock.patch.object(bigquery_sync.Project, "objects", queryset):
+        (project,) = bigquery_sync.project_rows()
+    return project
+
+
+def test_link_status_outside_the_fixed_choices_becomes_null(registry):
+    assert project_with_status(registry, "Ada Lovelace was here")["link_status"] is None
+    assert project_with_status(registry, "dead")["link_status"] == "dead"
+
+
+def test_profile_without_id_is_skipped_without_error():
+    class Cursor(list):
+        def sort(self, field, direction):
+            return self
+
+    class Profiles:
+        def find(self, query, fields):
+            return Cursor(
+                [{"settings": {"developer_enabled": True}}, {"id": 4, "settings": {"developer_enabled": True}}]
+            )
+
+    rows = list(bigquery_sync.developer_profile_rows(Profiles()))
+    assert [r["user_id"] for r in rows] == [4]
+
+
+def test_load_order_puts_parents_first():
+    assert list(bigquery_sync.TABLES) == [
+        "api_tiers",
+        "api_tier_meter_limits",
+        "projects",
+        "api_projects",
+        "api_keys",
+        "developer_profiles",
+    ]
+
+
+def test_one_table_at_a_time_the_loader_gets_one_before_the_next_is_built():
+    events = []
+
+    def source(name):
+        def rows():
+            events.append(f"built {name}")
+            yield {"a": 1}
+
+        return rows
+
+    tables = {name: ("d", [], source(name)) for name in ("first", "second")}
+
+    class Loader:
+        def load(self, table, description, schema, rows):
+            events.append(f"loaded {table}")
+
+    with mock.patch.object(bigquery_sync, "TABLES", tables):
+        assert bigquery_sync.sync(Loader(), now=NOW) == {"first": 1, "second": 1}
+    assert events == ["built first", "loaded first", "built second", "loaded second"]
+
+
+def test_dry_run_builds_one_table_at_a_time(registry):
+    with mock.patch.object(bigquery_sync, "iter_snapshot", wraps=bigquery_sync.iter_snapshot) as it:
+        run("--dry-run", "--table", "api_keys")
+    it.assert_called_once_with(["api_keys"])
+
+
+# REGISTRY_BIGQUERY_TABLES: which tables the sync covers.
+
+
+@override_settings(REGISTRY_BIGQUERY_TABLES="")
+def test_table_list_empty_means_all_six():
+    assert bigquery_sync.enabled_tables() == list(bigquery_sync.TABLES)
+    assert len(bigquery_sync.enabled_tables()) == 6
+    assert "developer_profiles" in bigquery_sync.enabled_tables()
+
+
+@override_settings(REGISTRY_BIGQUERY_TABLES="api_keys, api_tiers")
+def test_table_list_narrows_in_load_order():
+    assert bigquery_sync.enabled_tables() == ["api_tiers", "api_keys"]
+
+
+@override_settings(REGISTRY_BIGQUERY_TABLES="api_keys,nope")
+def test_table_list_unknown_name_errors_naming_the_valid_tables():
+    with pytest.raises(ImproperlyConfigured, match="nope") as error:
+        bigquery_sync.enabled_tables()
+    for table in bigquery_sync.TABLES:
+        assert table in str(error.value)
+
+
+@override_settings(REGISTRY_BIGQUERY_PROJECT="p", REGISTRY_BIGQUERY_DATASET="d", REGISTRY_BIGQUERY_TABLES="api_keys")
+def test_table_list_command_syncs_only_the_enabled_tables(registry):
+    fake = FakeSession(states=["DONE"])
+    with mock.patch.object(bigquery_sync, "authorized_session", return_value=fake):
+        out = run()
+    assert "Synced 1 table(s) to p.d." in out
+    assert len(fake.posts) == 1
+
+
+@override_settings(REGISTRY_BIGQUERY_PROJECT="p", REGISTRY_BIGQUERY_DATASET="d", REGISTRY_BIGQUERY_TABLES="api_keys")
+def test_table_list_table_outside_the_list_errors_naming_the_setting(registry):
+    with (
+        mock.patch.object(bigquery_sync, "authorized_session") as session,
+        pytest.raises(CommandError, match="REGISTRY_BIGQUERY_TABLES"),
+    ):
+        run("--table", "api_projects")
+    session.assert_not_called()
+
+
+@override_settings(REGISTRY_BIGQUERY_TABLES="api_keys,api_projects")
+def test_table_list_dry_run_honours_the_list(registry):
+    out = run("--dry-run")
+    assert "api_keys: 2 row(s)" in out
+    assert "api_projects: 1 row(s)" in out
+    assert "api_tiers" not in out
+    with pytest.raises(CommandError, match="REGISTRY_BIGQUERY_TABLES"):
+        run("--dry-run", "--table", "api_tiers")
+
+
+GOLDEN = {
+    "api_tiers": [
+        {
+            "name": "Developer",
+            "per_minute_per_project": 600,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "developer",
+        },
+        {
+            "name": "Internal",
+            "per_minute_per_project": 60000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "internal",
+        },
+        {"name": "MCP server", "per_minute_per_project": 6000, "synced_at": "2026-11-30T12:00:00+00:00", "tier": "mcp"},
+        {
+            "name": "Partner",
+            "per_minute_per_project": 6000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "partner",
+        },
+    ],
+    "api_tier_meter_limits": [
+        {
+            "meter": "semantic",
+            "monthly_per_project": 100000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "developer",
+        },
+        {
+            "meter": "semantic",
+            "monthly_per_project": 100000000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "internal",
+        },
+        {"meter": "semantic", "monthly_per_project": 1000000, "synced_at": "2026-11-30T12:00:00+00:00", "tier": "mcp"},
+        {
+            "meter": "semantic",
+            "monthly_per_project": 1000000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "partner",
+        },
+    ],
+    "projects": [
+        {
+            "added_donate_link": False,
+            "added_logo": False,
+            "built_with_ai": True,
+            "categories": ["learning", "ai"],
+            "consent_withdrawn_at": None,
+            "created_at": "<ts>",
+            "deleted_at": None,
+            "featured": False,
+            "has_source_code": True,
+            "has_website": True,
+            "is_buggy": False,
+            "is_developer": False,
+            "is_published": True,
+            "link_status": "unknown",
+            "monthly_users": "other",
+            "owner_user_id": "<id>",
+            "profile_id": "<id>",
+            "purpose": "research",
+            "request_not_to_publish": False,
+            "show_name": True,
+            "submission_date": None,
+            "submission_source": "developer_settings",
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "technical_level": None,
+            "updated_at": "<ts>",
+        }
+    ],
+    "api_projects": [
+        {
+            "api_project_id": "<id>",
+            "created_at": "<ts>",
+            "deleted_at": None,
+            "owner_user_id": "<id>",
+            "profile_id": "<id>",
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "developer",
+            "updated_at": "<ts>",
+        }
+    ],
+    "api_keys": [
+        {
+            "allowed_domain_count": 1,
+            "api_project_id": "<id>",
+            "created_at": "<ts>",
+            "key_id": "<uuid>",
+            "last_used_at": None,
+            "restricted_to_website": True,
+            "revoked_at": None,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+        },
+        {
+            "allowed_domain_count": 0,
+            "api_project_id": "<id>",
+            "created_at": "<ts>",
+            "key_id": "<uuid>",
+            "last_used_at": None,
+            "restricted_to_website": False,
+            "revoked_at": "2026-11-30T12:00:00+00:00",
+            "synced_at": "2026-11-30T12:00:00+00:00",
+        },
+    ],
+    "developer_profiles": [
+        {
+            "developer_enabled": False,
+            "developer_news": None,
+            "has_profile": False,
+            "not_a_developer": None,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "technical_level": None,
+            "terms_accepted": None,
+            "user_id": 3,
+        },
+        {
+            "developer_enabled": True,
+            "developer_news": True,
+            "has_profile": True,
+            "not_a_developer": None,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "technical_level": "somewhat",
+            "terms_accepted": True,
+            "user_id": 7,
+        },
+        {
+            "developer_enabled": False,
+            "developer_news": False,
+            "has_profile": True,
+            "not_a_developer": True,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "technical_level": None,
+            "terms_accepted": True,
+            "user_id": 9,
+        },
+    ],
+}
+
+ID_COLUMNS = ("api_project_id", "profile_id", "owner_user_id")
+VARYING_TIMESTAMPS = ("created_at", "updated_at")
+
+
+def normalised(rows):
+    """Ids and timestamps that differ between runs become placeholders; everything else is compared as it is."""
+    out = []
+    for row in rows:
+        row = dict(row)
+        for column in ID_COLUMNS:
+            if row.get(column) is not None:
+                row[column] = "<id>"
+        if "key_id" in row:
+            row["key_id"] = "<uuid>"
+        for column in VARYING_TIMESTAMPS:
+            if row.get(column) is not None:
+                row[column] = "<ts>"
+        out.append(row)
+    return out
+
+
+def test_parity_rows_match_the_rows_before_the_hardening(registry):
+    now = {table: normalised(rows) for table, (_, _, rows) in take(registry).items()}
+    assert now == GOLDEN
+
+
+def test_parity_rows_only_link_status_outside_the_choices_changes(registry):
+    project = project_with_status(registry, "whatever")
+    project["synced_at"] = NOW.isoformat()
+    golden = dict(GOLDEN["projects"][0])
+    golden["link_status"] = None
+    assert normalised([project]) == [golden]

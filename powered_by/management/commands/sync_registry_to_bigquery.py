@@ -11,6 +11,7 @@ Does nothing (and exits 0) until REGISTRY_BIGQUERY_PROJECT and REGISTRY_BIGQUERY
 
 import json
 
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import BaseCommand, CommandError
 
 from powered_by import bigquery_sync
@@ -25,12 +26,24 @@ class Command(BaseCommand):
             "--table",
             action="append",
             choices=sorted(bigquery_sync.TABLES),
-            help="Only this table; repeat for several. Default: all.",
+            help="Only this table; repeat for several. Must be one REGISTRY_BIGQUERY_TABLES enables. Default: all enabled.",
         )
 
     def handle(self, *args, dry_run=False, table=None, **options):
+        try:
+            enabled = bigquery_sync.enabled_tables()
+        except ImproperlyConfigured as e:
+            raise CommandError(str(e))
+        outside = [name for name in table or [] if name not in enabled]
+        if outside:
+            raise CommandError(
+                f"--table {', '.join(outside)} is not enabled by REGISTRY_BIGQUERY_TABLES "
+                f"(enabled: {', '.join(enabled)})."
+            )
+        selected = table or enabled
+
         if dry_run:
-            for name, (_, schema, rows) in bigquery_sync.snapshot(table).items():
+            for name, _, schema, rows in bigquery_sync.iter_snapshot(selected):
                 self.stdout.write(f"{name}: {len(rows)} row(s), {len(schema)} column(s)")
                 if rows:
                     self.stdout.write("  " + json.dumps(rows[0], sort_keys=True))
@@ -49,7 +62,7 @@ class Command(BaseCommand):
             config["location"],
         )
         try:
-            counts = bigquery_sync.sync(loader, table)
+            counts = bigquery_sync.sync(loader, selected)
         except bigquery_sync.BigQueryError as e:
             raise CommandError(str(e))
         target = f"{config['project']}.{config['dataset']}"

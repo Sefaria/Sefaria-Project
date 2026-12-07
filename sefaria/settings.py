@@ -381,6 +381,8 @@ REGISTRY_BIGQUERY_PROJECT = os.getenv("REGISTRY_BIGQUERY_PROJECT", "")
 REGISTRY_BIGQUERY_DATASET = os.getenv("REGISTRY_BIGQUERY_DATASET", "")
 REGISTRY_BIGQUERY_LOCATION = os.getenv("REGISTRY_BIGQUERY_LOCATION", "US")
 REGISTRY_BIGQUERY_CREDENTIALS_FILE = os.getenv("REGISTRY_BIGQUERY_CREDENTIALS_FILE", "")
+# Comma-separated names of the tables to sync. Empty or unset: all six, developer_profiles included.
+REGISTRY_BIGQUERY_TABLES = os.getenv("REGISTRY_BIGQUERY_TABLES", "")
 
 # Elasticsearch index names, defaulted here (before local_settings is imported) so that a
 # deployment whose local_settings.py predates one of these constants still boots. Without a
