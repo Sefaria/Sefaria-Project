@@ -3410,6 +3410,43 @@
   "refs": []
  },
  {
+  "id": "SHL-099",
+  "area": "reader-shell",
+  "group": "Reader experiments",
+  "name": "The leaderboard and votes",
+  "summary": "The Experiments page ranks experiments: Trending (the server's order: votes in the last 14 days, then tries in the last 14 days, then newest), Most loved (the server's loved_rank, from the Wilson lower bound of votes over tries; unranked under 20 tries) and Newest, kept in the address as ?sort=. Each card shows the counts the server sends (none below 10; 'New' in their place when all are hidden), came back as a share of those who tried, a New chip for 14 days, and Vote for readers who are in the experiment.",
+  "details": [
+   "Rank numerals appear with three live experiments or more.",
+   "Vote is a toggle (aria-pressed) whose label carries the count; POST or DELETE /api/experiments/<slug>/vote, then the catalogue is asked again (no optimistic count). Signed out, Vote opens the sign-up modal and carries the vote in its return address (/experiments?vote=<slug>): back on the page it is cast if the account is in the experiment, else the page says 'Try it to vote'. Signed in but never in it, Vote waits ('Try it to vote').",
+   "experiments.compute_stats (Celery, hourly; also a management command) writes experiment_stats; the catalogue only reads it.",
+   "Non-staff never receive the raw loved value (for a known tried it gives away hidden vote counts); staff get loved and the up/down ratings, shown on the card. Staff read feedback through GET /api/experiments/<slug>/feedback (paged).",
+   "experiment_vote_changed analytics event."
+  ],
+  "src": "reader-next: src/lib/experiments/leaderboard.ts, src/features/experiments/ExperimentsPage.tsx, src/ui/ExperimentCard (VoteButton, ExperimentStatsLine), src/lib/experiments/api.ts; experiments/views.py, experiments/stats.py",
+  "audience": "all",
+  "platform": "all",
+  "tier": "optional",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
+  "id": "SHL-100",
+  "area": "reader-shell",
+  "group": "Reader experiments",
+  "name": "Saving: an experiment's data store",
+  "summary": "An experiment that stores data keeps per-reader values through host.data (get, set, delete, list) over /api/experiments/<slug>/data[/<key>]: signed in and enrolled; writing only while the experiment may be entered, reading and deleting also while it is paused; up to 64 KB a value and 200 keys. The sample experiment sample_saved_place ('Mark my place') keeps one place that survives a reload and another browser.",
+  "details": [
+   "src/lib/experiments/data.ts: refuses a bad key or an oversized value without a request; every refusal rejects with the server's error code.",
+   "Retired experiments are purged (purge_experiment, and a daily task 30 days after ends_at); graduated ones are exported first (export_experiment_data). Deleting an account deletes its experiment rows; if that step fails the deletion stops (logged) and can be run again, and purge_experiment_user <uid> removes one account's rows by hand."
+  ],
+  "src": "reader-next: src/lib/experiments/data.ts, src/features/experiments/use-experiment-host.ts, src/experiments/sample_saved_place; experiments/views.py, experiments/store.py, experiments/management/commands",
+  "audience": "signed-in",
+  "platform": "all",
+  "tier": "optional",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
   "id": "TXD-001",
   "area": "text-display",
   "group": "Copy and paste",

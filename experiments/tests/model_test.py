@@ -31,7 +31,7 @@ class ExperimentValidationTest(TestCase):
                 with self.assertRaises(ValidationError) as ctx:
                     make_experiment(slug=slug)
                 self.assertIn("slug", ctx.exception.message_dict)
-        self.assertFalse(Experiment.objects.exclude(slug="sample_reading_time").exists())
+        self.assertFalse(Experiment.objects.exclude(slug__in=["sample_reading_time", "sample_saved_place"]).exists())
 
     def test_longest_slug_is_accepted(self):
         make_experiment(slug="a" + "b" * 31)

@@ -10,4 +10,5 @@ import type { ExperimentModule } from "~/lib/experiments/types";
 
 export const EXPERIMENTS: Record<string, () => Promise<{ default: ExperimentModule }>> = {
   sample_reading_time: () => import("./sample_reading_time"),
+  sample_saved_place: () => import("./sample_saved_place"),
 };
