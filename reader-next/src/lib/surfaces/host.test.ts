@@ -4,7 +4,7 @@ import type { ReaderStateApi } from "~/lib/reader-state/core/types";
 import type { WorkspaceCommands } from "~/lib/workspace/commands";
 import { socialEnvFrom } from "~/lib/config";
 import { closeBeside, createSurfaceHost, SURFACE_STATE_KEY, type SurfaceHostDeps, type SurfaceRouter, type UiState } from "./host";
-import { besideCollapsed, besideOrigin, closePlan, isBeside, setBesideCollapsed, setBesideOrigin } from "./beside";
+import { besideCollapsed, besideOrigin, clearPanePages, closePlan, isBeside, setBesideCollapsed, setBesideOrigin } from "./beside";
 
 function makeRouter(initial = "/social") {
   const root = createRootRoute();
@@ -89,7 +89,8 @@ describe("the SurfaceHost", () => {
     const cb = vi.fn();
     host.reader.context.subscribe(cb);
     host.navigate("/Genesis.2?lang=bi&ctx=social.room.abcdefgh");
-    await vi.waitFor(() => expect(host.location.get().pathname).toBe("/Genesis.2"));
+    // the page mount shows the room's page beside the text (spec 066): the reader's own address is the router's
+    await vi.waitFor(() => expect(router.history.location.pathname).toBe("/Genesis.2"));
     expect(cb).not.toHaveBeenCalled();
     host.navigate("/Genesis.2?lang=bi");
     await vi.waitFor(() => expect(host.reader.context.get()).toBeNull());
@@ -163,7 +164,9 @@ describe("a text beside the social page (openBeside, contract 1.1)", () => {
     expect(isBeside({ pathname: "/texts", search: "?ctx=social.beside" })).toBe(true);
     expect(isBeside({ pathname: "/texts", search: "" })).toBe(false);
     expect(isBeside({ pathname: "/social", search: "?ctx=social.beside" })).toBe(false);
-    expect(isBeside({ pathname: "/Genesis.1", search: "?ctx=social.room.abc" })).toBe(false);
+    // a live room's text is beside the page too (Sefaria Social spec 066)
+    expect(isBeside({ pathname: "/Genesis.1", search: "?ctx=social.room.abc" })).toBe(true);
+    expect(isBeside({ pathname: "/Genesis.1", search: "?ctx=social.shiur.abc" })).toBe(false);
   });
 
   it("a refresh beside a text shows the feed in the page mount", async () => {
@@ -184,6 +187,79 @@ describe("a text beside the social page (openBeside, contract 1.1)", () => {
     await vi.waitFor(() => expect(router.history.location.pathname).toBe("/Genesis.1"));
     await closeBeside(router as unknown as SurfaceRouter);
     await vi.waitFor(() => expect(router.history.location.pathname).toBe("/social"));
+  });
+});
+
+// @feature SHL-079
+describe("a live room beside the social page (Sefaria Social spec 066)", () => {
+  const ROOM = "?lang=bi&ctx=social.room.abcdefgh";
+
+  it("shows the room's own page beside its text on a cold load, and Social's pages open in the column without leaving the room", async () => {
+    setBesideOrigin(null);
+    clearPanePages();
+    const { host, router } = hostWith({}, `/Genesis.1${ROOM}`);
+    await router.load();
+    expect(host.location.get()).toMatchObject({ pathname: "/social/r/abcdefgh", search: "" });
+    const heard = vi.fn();
+    host.location.subscribe(heard);
+    const length = router.history.length;
+    host.navigate("/social?tab=following", { state: { __TSR_index: 1, __TSR_key: "feed" } });
+    await vi.waitFor(() => expect(host.location.get()).toMatchObject({ pathname: "/social", search: "?tab=following" }));
+    // the reader stays on the room's text, in the room, with one more entry to go back through
+    expect(router.history.location.pathname).toBe("/Genesis.1");
+    expect(host.reader.context.get()).toBe("social.room.abcdefgh");
+    expect(router.history.length).toBe(length + 1);
+    expect(heard).toHaveBeenCalled();
+    // the reader's own move (another text) keeps the page Social shows
+    host.navigate(`/Genesis.2${ROOM}`);
+    await vi.waitFor(() => expect(router.history.location.pathname).toBe("/Genesis.2"));
+    expect(host.location.get().pathname).toBe("/social");
+    // Back steps through the entries: the text, then the room's page, still in the room
+    router.history.go?.(-1);
+    await vi.waitFor(() => expect(router.history.location.pathname).toBe("/Genesis.1"));
+    expect(host.location.get().pathname).toBe("/social");
+    router.history.go?.(-1);
+    await vi.waitFor(() => expect(host.location.get().pathname).toBe("/social/r/abcdefgh"));
+    expect(host.reader.context.get()).toBe("social.room.abcdefgh");
+  });
+
+  it("forgets a column page when a new entry takes its place", async () => {
+    setBesideOrigin(null);
+    clearPanePages();
+    const { host, router } = hostWith({}, `/Genesis.1${ROOM}`);
+    await router.load();
+    host.navigate("/social/u/someone");
+    await vi.waitFor(() => expect(host.location.get().pathname).toBe("/social/u/someone"));
+    router.history.go?.(-1);
+    await vi.waitFor(() => expect(host.location.get().pathname).toBe("/social/r/abcdefgh"));
+    host.navigate(`/Exodus.1${ROOM}`);
+    await vi.waitFor(() => expect(router.history.location.pathname).toBe("/Exodus.1"));
+    expect(host.location.get().pathname).toBe("/social/r/abcdefgh");
+  });
+
+  it("opens a text from Social inside the room, keeping the column's page", async () => {
+    setBesideOrigin(null);
+    clearPanePages();
+    const { host, router } = hostWith({}, `/Genesis.1${ROOM}`);
+    await router.load();
+    host.navigate("/social");
+    await vi.waitFor(() => expect(host.location.get().pathname).toBe("/social"));
+    host.openBeside!("/Psalms.23?a2=asset@v1&link=2-1");
+    await vi.waitFor(() => expect(router.history.location.pathname).toBe("/Psalms.23"));
+    expect(router.history.location.search).toBe("?a2=asset%40v1&link=2-1&ctx=social.room.abcdefgh");
+    expect(host.location.get().pathname).toBe("/social");
+  });
+
+  it("leaves the room when Social takes the context off the reader's address; then Social's pages are pages again", async () => {
+    setBesideOrigin(null);
+    clearPanePages();
+    const { host, router } = hostWith({}, `/Genesis.1${ROOM}`);
+    await router.load();
+    host.navigate("/Genesis.1?lang=bi", { replace: true });
+    await vi.waitFor(() => expect(host.reader.context.get()).toBeNull());
+    expect(isBeside(router.history.location)).toBe(false);
+    host.navigate("/social/r/abcdefgh", { replace: true });
+    await vi.waitFor(() => expect(router.history.location.pathname).toBe("/social/r/abcdefgh"));
   });
 });
 

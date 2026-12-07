@@ -62,3 +62,30 @@ describe("RouterLink: a link to a page this client does not serve on this host l
     expect(assign).not.toHaveBeenCalled();
   });
 });
+
+// @feature SHL-079
+describe("RouterLink inside Social (Sefaria Social spec 066): reader links stay in the session", () => {
+  it("keeps the Social context on a reader link, never on Social's own pages or a link with a context of its own", async () => {
+    const { withSocialCtx, socialCtx } = await import("./RouterLink");
+    const room = socialCtx("?lang=bi&ctx=social.room.abcdefgh");
+    expect(room).toBe("social.room.abcdefgh");
+    expect(socialCtx("?ctx=other.x")).toBeNull();
+    expect(withSocialCtx("/Genesis.2", { lang: "bi" }, room)).toEqual({ lang: "bi", ctx: "social.room.abcdefgh" });
+    expect(withSocialCtx("/texts", undefined, room)).toEqual({ ctx: "social.room.abcdefgh" });
+    expect(withSocialCtx("/social/r/abcdefgh", undefined, room)).toBeUndefined();
+    expect(withSocialCtx("/Genesis.2", { ctx: "social.beside" }, room)).toEqual({ ctx: "social.beside" });
+    expect(withSocialCtx("/Genesis.2", { lang: "bi" }, null)).toEqual({ lang: "bi" });
+  });
+
+  it("opens a page the server serves in a new tab, so the session is not ended by a full page load", () => {
+    const assign = onHost("www.sefaria.org");
+    const open = vi.fn();
+    vi.stubGlobal("location", { ...window.location, host: "www.sefaria.org", hostname: "www.sefaria.org", search: "?ctx=social.room.abcdefgh", assign });
+    vi.stubGlobal("open", open);
+    const e = click();
+    fullLoadOnClick("/sheets/123")(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(assign).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledWith("/sheets/123", "_blank", "noopener");
+  });
+});
