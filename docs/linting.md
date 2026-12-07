@@ -26,7 +26,7 @@ pip install -r requirements.txt   # or just: pip install ruff==0.17.0
 git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
 
-Node 18.18+ is required for ESLint 9 (CI lints with Node 20).
+Use the Node version in `.nvmrc` (`nvm use`); CI uses the same file.
 
 ## What happens when you commit
 
@@ -116,7 +116,7 @@ See [`docs/runbooks/linting-rollout.md`](runbooks/linting-rollout.md#updating-an
 | --------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `ruff not found — Python linting skipped`           | Activate your venv or `pip install ruff==0.17.0`.                            |
 | ESLint: `Cannot find module '@eslint/js'`           | Run `npm install` (new devDependencies).                                     |
-| ESLint requires newer Node                          | Use Node 18.18+ (`nvm install 20`).                                          |
+| ESLint requires newer Node                          | Use the Node version in `.nvmrc` (`nvm use`).                                |
 | Pre-commit hook doesn't run                         | `npm install` (runs `husky install`), and check `git config core.hooksPath`. |
 | CI Prettier job fails on a Markdown file            | `npx prettier --write path/to/file.md`.                                      |
 | `'Foo' is not defined` for a Django-injected global | Add it to `sefariaGlobals` in `eslint.config.mjs`.                           |
