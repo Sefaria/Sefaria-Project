@@ -584,6 +584,26 @@ def test_table_list_dry_run_honours_the_list(registry):
         run("--dry-run", "--table", "api_tiers")
 
 
+@override_settings(REGISTRY_BIGQUERY_PROJECT="", REGISTRY_BIGQUERY_DATASET="", REGISTRY_BIGQUERY_TABLES="nope")
+def test_command_order_when_off_it_never_reads_the_table_list():
+    assert "Registry sync is off" in run()
+
+
+@override_settings(REGISTRY_BIGQUERY_PROJECT="p", REGISTRY_BIGQUERY_DATASET="d", REGISTRY_BIGQUERY_TABLES="nope")
+def test_command_order_when_on_a_bad_table_list_still_fails():
+    with pytest.raises(CommandError, match="nope"):
+        run()
+
+
+def test_unknown_table_name_raises_instead_of_being_skipped():
+    with pytest.raises(ValueError, match="nope"):
+        list(bigquery_sync.iter_snapshot(["api_keys", "nope"]))
+    loader = mock.Mock()
+    with pytest.raises(ValueError, match="nope"):
+        bigquery_sync.sync(loader, ["nope"])
+    loader.load.assert_not_called()
+
+
 GOLDEN = {
     "api_tiers": [
         {

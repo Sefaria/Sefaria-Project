@@ -327,6 +327,9 @@ def enabled_tables():
 def iter_snapshot(tables=None, now=None):
     """Yields (table, description, schema, rows) for every table (or the named ones), one table at a time, in load
     order, with the same synced_at on every row. A table is built only when the caller asks for it."""
+    unknown = [name for name in tables or [] if name not in TABLES]
+    if unknown:
+        raise ValueError(f"Unknown table(s) {', '.join(unknown)}. Valid tables: {', '.join(TABLES)}.")
     synced_at = _ts(now or datetime.now(UTC))
     for table, (description, schema, source) in TABLES.items():
         if tables and table not in tables:

@@ -30,6 +30,14 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, dry_run=False, table=None, **options):
+        config = None
+        if not dry_run:
+            try:
+                config = bigquery_sync.config()
+            except bigquery_sync.SyncNotConfigured as e:
+                self.stdout.write(f"Registry sync is off. {e}")
+                return
+
         try:
             enabled = bigquery_sync.enabled_tables()
         except ImproperlyConfigured as e:
@@ -47,12 +55,6 @@ class Command(BaseCommand):
                 self.stdout.write(f"{name}: {len(rows)} row(s), {len(schema)} column(s)")
                 if rows:
                     self.stdout.write("  " + json.dumps(rows[0], sort_keys=True))
-            return
-
-        try:
-            config = bigquery_sync.config()
-        except bigquery_sync.SyncNotConfigured as e:
-            self.stdout.write(f"Registry sync is off. {e}")
             return
 
         loader = bigquery_sync.Loader(
