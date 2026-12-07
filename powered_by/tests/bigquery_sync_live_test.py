@@ -1,13 +1,14 @@
 """
 The registry sync against real BigQuery. Skipped unless REGISTRY_BIGQUERY_LIVE_PROJECT and
 REGISTRY_BIGQUERY_LIVE_DATASET are both set; then it loads synthetic rows for all six tables into that dataset
-(which must already exist) with Application Default Credentials, and reads every table's row count back.
+(which must already exist and whose name must contain "scratch") with Application Default Credentials, and reads every table's row count back.
 """
 
 import os
 from unittest import mock
 
 import pytest
+from django.conf import settings
 from django.contrib.auth import get_user_model
 
 from powered_by import bigquery_sync
@@ -66,6 +67,17 @@ def count_rows(session, table):
 
 
 def test_live_load_reads_back_every_row_count(synthetic_registry):
+    # A load replaces whole tables (WRITE_TRUNCATE), so this must never be pointed at the real dataset.
+    if "scratch" not in LIVE_DATASET:
+        pytest.fail(
+            f'REGISTRY_BIGQUERY_LIVE_DATASET is "{LIVE_DATASET}": it must contain "scratch", because this test '
+            "replaces every table in it."
+        )
+    if getattr(settings, "REGISTRY_BIGQUERY_DATASET", "") == LIVE_DATASET:
+        pytest.fail(
+            f'REGISTRY_BIGQUERY_LIVE_DATASET "{LIVE_DATASET}" is the app\'s REGISTRY_BIGQUERY_DATASET: refusing to '
+            "replace the real tables."
+        )
     session = bigquery_sync.authorized_session()
     loader = bigquery_sync.Loader(session, LIVE_PROJECT, LIVE_DATASET, "US")
 
