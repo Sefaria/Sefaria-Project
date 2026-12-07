@@ -25,7 +25,7 @@ services:
       - "6379:6379"
 
   node:
-    image: "node:${NODE_VERSION:?export NODE_VERSION=$(cat .nvmrc)}"
+    image: "node:latest"
     working_dir: /app
     volumes:
       - .:/app
