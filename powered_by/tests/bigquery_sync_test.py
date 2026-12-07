@@ -366,6 +366,29 @@ def test_retry_a_409_on_insert_is_polled_not_failed(no_sleep):
     assert url.startswith("https://bigquery.googleapis.com/bigquery/v2/projects/p/jobs/registry_sync_api_tiers_")
 
 
+def test_retry_a_poll_503_then_200_succeeds(no_sleep):
+    session = ScriptedSession([200, 503])
+    session.states = ["RUNNING", "DONE"]
+    bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    assert len(session.posts) == 1
+    assert len(session.gets) == 2
+
+
+def test_retry_every_attempt_a_connection_error_ends_in_a_bigquery_error(no_sleep):
+    session = ScriptedSession([requests.ConnectionError("down")] * 10)
+    with pytest.raises(bigquery_sync.BigQueryError, match="Could not reach BigQuery"):
+        bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    assert len(session.posts) == bigquery_sync.MAX_RETRIES + 1
+
+
+def test_retry_a_400_on_the_poll_is_not_retried(no_sleep):
+    session = ScriptedSession([200, 400])
+    session.states = ["RUNNING", "DONE"]
+    with pytest.raises(bigquery_sync.BigQueryError, match="400"):
+        bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    assert len(session.gets) == 1
+
+
 def test_retry_a_400_is_not_retried(no_sleep):
     session = ScriptedSession([400])
     with pytest.raises(bigquery_sync.BigQueryError, match="400"):
