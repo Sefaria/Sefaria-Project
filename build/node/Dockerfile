@@ -1,6 +1,6 @@
-ARG NODE_VERSION=24.23.0
-FROM node:${NODE_VERSION}-bookworm
+# Passed in by the build from .nvmrc (no default on purpose).
 ARG NODE_VERSION
+FROM node:${NODE_VERSION}-bookworm
 
 # These environment variables can be overwritten at run-time
 ENV DJANGO_HOST web
@@ -13,8 +13,6 @@ RUN npm install forever -g
 RUN mkdir -p /app/log \
  && mkdir -p /app/log/forever \
  && touch /app/log/forever/forever.log
-
-RUN test "$(node --version)" = "v${NODE_VERSION}"
 
 ARG TYPE=build-prod
 

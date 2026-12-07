@@ -81,6 +81,9 @@ jobs:
             type=sha
           flavor: |
             latest=true
+      - name: Read Node version
+        id: node
+        run: echo "version=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
       - name: build and push
         uses: docker/build-push-action@v6
         with:
@@ -90,6 +93,7 @@ jobs:
           push: true
           build-args: |
             TYPE=build
+            NODE_VERSION=${{ steps.node.outputs.version }}
           file: ./build/${{ matrix.app }}/Dockerfile
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -633,23 +637,6 @@ jobs:
       - run: pip install pytest
       # --noconftest: the repo-root conftest.py loads Django, which these script tests never touch.
       - run: python -m pytest -q -p no:cacheprovider --noconftest build/ci/tests/test_check_feature_spec_lock.py
-  node-version-check:
-    name: "Continuous Testing: Node version check"
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install pytest
-      - run: python build/ci/check_node_version.py
-      # --noconftest: the repo-root conftest.py loads Django, which these script tests never touch.
-      - run: python -m pytest -q -p no:cacheprovider --noconftest build/ci/tests/test_check_node_version.py
   ending-notification:
     name: "Continuous Testing: Notifications"
     runs-on: ubuntu-latest
@@ -687,7 +674,6 @@ jobs:
       - spec-lock-tests
       - jest-tests
       - auth-service-tests
-      - node-version-check
     runs-on: ubuntu-latest
     if: always()
     steps:
@@ -699,10 +685,6 @@ jobs:
           if [ "${{ needs.build-generic.result }}" != "success" ] || \
              [ "${{ needs.build-derived.result }}" != "success" ]; then
             echo "One or more build jobs failed"
-            exit 1
-          fi
-          if [ "${{ needs.node-version-check.result }}" != "success" ]; then
-            echo "Node version check failed"
             exit 1
           fi
           if [ "${{ github.event.pull_request.draft }}" == "false" ]; then

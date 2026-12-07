@@ -1,8 +1,6 @@
-ARG NODE_VERSION=24.23.0
-FROM node:${NODE_VERSION}-bookworm
+# Passed in by the build from .nvmrc (no default on purpose).
 ARG NODE_VERSION
-
-RUN test "$(node --version)" = "v${NODE_VERSION}"
+FROM node:${NODE_VERSION}-bookworm
 
 WORKDIR /app
 
