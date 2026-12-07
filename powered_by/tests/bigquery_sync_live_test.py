@@ -1,7 +1,7 @@
 """
 The registry sync against real BigQuery. Skipped unless REGISTRY_BIGQUERY_LIVE_PROJECT and
 REGISTRY_BIGQUERY_LIVE_DATASET are both set; then it loads synthetic rows for all six tables into that dataset
-(which must already exist and whose name must contain "scratch") with Application Default Credentials, and reads every table's row count back.
+(which must already exist and whose name must start with "scratch" or end with "_scratch") with Application Default Credentials, and reads every table's row count back.
 """
 
 import os
@@ -66,18 +66,24 @@ def count_rows(session, table):
     return int(body["rows"][0]["f"][0]["v"])
 
 
+def live_target_problem(project, dataset):
+    """Why this project and dataset must not be loaded into (a load replaces every table in it), or "" if it is safe."""
+    if not (dataset.startswith("scratch") or dataset.endswith("_scratch")):
+        return f'REGISTRY_BIGQUERY_LIVE_DATASET is "{dataset}": it must start with "scratch" or end with "_scratch".'
+    app_project = getattr(settings, "REGISTRY_BIGQUERY_PROJECT", "")
+    app_dataset = getattr(settings, "REGISTRY_BIGQUERY_DATASET", "")
+    if dataset == app_dataset:
+        return f'REGISTRY_BIGQUERY_LIVE_DATASET "{dataset}" is the app\'s REGISTRY_BIGQUERY_DATASET.'
+    if (project, dataset) == (app_project, app_dataset):
+        return f'REGISTRY_BIGQUERY_LIVE_PROJECT and dataset "{project}.{dataset}" are the app\'s real registry tables.'
+    return ""
+
+
 def test_live_load_reads_back_every_row_count(synthetic_registry):
     # A load replaces whole tables (WRITE_TRUNCATE), so this must never be pointed at the real dataset.
-    if "scratch" not in LIVE_DATASET:
-        pytest.fail(
-            f'REGISTRY_BIGQUERY_LIVE_DATASET is "{LIVE_DATASET}": it must contain "scratch", because this test '
-            "replaces every table in it."
-        )
-    if getattr(settings, "REGISTRY_BIGQUERY_DATASET", "") == LIVE_DATASET:
-        pytest.fail(
-            f'REGISTRY_BIGQUERY_LIVE_DATASET "{LIVE_DATASET}" is the app\'s REGISTRY_BIGQUERY_DATASET: refusing to '
-            "replace the real tables."
-        )
+    problem = live_target_problem(LIVE_PROJECT, LIVE_DATASET)
+    if problem:
+        pytest.fail(f"{problem} Refusing to replace the tables in it.")
     session = bigquery_sync.authorized_session()
     loader = bigquery_sync.Loader(session, LIVE_PROJECT, LIVE_DATASET, "US")
 
