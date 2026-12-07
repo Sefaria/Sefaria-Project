@@ -200,9 +200,9 @@ jobs:
         run: echo "SANDBOX_URL=http://nginx-integration-${{ needs.variables.outputs.commit }}.${{ secrets.DEV_SANDBOX_NAMESPACE }}/texts" >> $GITHUB_ENV
       
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version-file: .nvmrc
       
       - name: Install dependencies
         run: npm ci
@@ -234,9 +234,9 @@ jobs:
       - run-tests
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v3
+      - uses: actions/setup-node@v4
         with:
-          node-version: '14'
+          node-version-file: .nvmrc
       - run: npm ci
         working-directory: ./build/notify
       - run: node notifyEnd.js

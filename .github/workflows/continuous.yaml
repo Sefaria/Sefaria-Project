@@ -176,6 +176,9 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
       - name: Install dependencies
         run: |
           npm install
@@ -548,7 +551,7 @@ jobs:
           cache-dependency-path: requirements.txt
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version-file: .nvmrc
           cache: 'npm'
       - name: Install dependencies
         timeout-minutes: 12
@@ -630,6 +633,23 @@ jobs:
       - run: pip install pytest
       # --noconftest: the repo-root conftest.py loads Django, which these script tests never touch.
       - run: python -m pytest -q -p no:cacheprovider --noconftest build/ci/tests/test_check_feature_spec_lock.py
+  node-version-check:
+    name: "Continuous Testing: Node version check"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pytest
+      - run: python build/ci/check_node_version.py
+      # --noconftest: the repo-root conftest.py loads Django, which these script tests never touch.
+      - run: python -m pytest -q -p no:cacheprovider --noconftest build/ci/tests/test_check_node_version.py
   ending-notification:
     name: "Continuous Testing: Notifications"
     runs-on: ubuntu-latest
@@ -642,9 +662,9 @@ jobs:
       - e2e-job
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v2
+      - uses: actions/setup-node@v4
         with:
-          node-version: '14'
+          node-version-file: .nvmrc
       - run: npm ci
         working-directory: ./build/notify
       - run: node notifyEnd.js
@@ -667,6 +687,7 @@ jobs:
       - spec-lock-tests
       - jest-tests
       - auth-service-tests
+      - node-version-check
     runs-on: ubuntu-latest
     if: always()
     steps:
@@ -678,6 +699,10 @@ jobs:
           if [ "${{ needs.build-generic.result }}" != "success" ] || \
              [ "${{ needs.build-derived.result }}" != "success" ]; then
             echo "One or more build jobs failed"
+            exit 1
+          fi
+          if [ "${{ needs.node-version-check.result }}" != "success" ]; then
+            echo "Node version check failed"
             exit 1
           fi
           if [ "${{ github.event.pull_request.draft }}" == "false" ]; then
