@@ -1,0 +1,79 @@
+# Temporary Postgres pod in the DEV cluster serving a crash-consistent copy of the PROD pgvector
+# volume (GCE disk pgvector-prod-copy-20261130). scripts/k8s/restore-pgvector-tables-dev.sh
+# --source-pod pgvector-prod-copy streams the four semantic-search tables from it into dev pgvector.
+#
+# Apply:   kubectl --context gke_development-205018_us-east1-b_cluster-1 apply -f scripts/k8s/pgvector-prod-copy-dev.yaml
+# Delete:  kubectl --context gke_development-205018_us-east1-b_cluster-1 delete -f scripts/k8s/pgvector-prod-copy-dev.yaml
+#
+# After the restore the disk and the PV are deleted: run the kubectl delete above, then
+#   gcloud compute disks delete pgvector-prod-copy-20261130 --zone us-east1-b --project development-205018
+# (the PV has reclaimPolicy Retain, so the disk is not removed by deleting the PV or PVC).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pgvector-prod-copy
+spec:
+  capacity:
+    storage: 90Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  csi:
+    driver: pd.csi.storage.gke.io
+    volumeHandle: projects/development-205018/zones/us-east1-b/disks/pgvector-prod-copy-20261130
+    fsType: ext4
+  claimRef:
+    namespace: default
+    name: pgvector-prod-copy
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pgvector-prod-copy
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: pgvector-prod-copy
+  resources:
+    requests:
+      storage: 90Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pgvector-prod-copy
+  namespace: default
+  labels:
+    app: pgvector-prod-copy
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    topology.kubernetes.io/zone: us-east1-b
+  tolerations:
+    - key: schedule-on-database-vm
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+  containers:
+    - name: postgres
+      image: pgvector/pgvector:0.8.2-pg18-bookworm
+      args:
+        - -c
+        - maintenance_work_mem=2GB
+      envFrom:
+        - secretRef:
+            name: pgvector-secret
+      resources:
+        requests:
+          cpu: "1"
+          memory: 4Gi
+      volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: pgvector-prod-copy

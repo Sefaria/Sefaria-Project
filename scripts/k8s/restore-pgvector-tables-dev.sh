@@ -7,12 +7,15 @@
 # context other than the development one is refused (exit 2), also in --dry-run.
 #
 # Usage:
-#   restore-pgvector-tables-dev.sh [--dry-run | --apply] [--context <ctx>] --backup <gs://obj> [--date <YYYYMMDD>]
+#   restore-pgvector-tables-dev.sh [--dry-run | --apply] [--context <ctx>] (--backup <gs://obj> | --source-pod <pod>) [--date <YYYYMMDD>]
 #     --dry-run  (default) print every command, run nothing against a cluster or bucket
-#     --apply    actually run; requires --backup
+#     --apply    actually run; requires --backup or --source-pod (not both)
 #     --backup   gs:// object of a fresh custom-format archive made with
 #                pg_dump -Fc -t chunking_schemes -t embedding_models -t chunk_metadata -t vectors
 #                (never auto-picked; the archive must list all four as TABLE DATA, else refused)
+#     --source-pod  temporary Postgres pod in the dev cluster holding a copy of a prod snapshot
+#                (scripts/k8s/pgvector-prod-copy-dev.yaml); the four tables are checked there, then
+#                streamed pg_dump | pg_restore from inside that pod (detached, polled) into dev pgvector
 #     --date     suffix for the renamed legacy vectors table (default: today)
 #
 # Steps: check the archive, snapshot, refuse if the new tables already hold rows, rename the
@@ -32,6 +35,7 @@ CONTEXT="$DEV_CONTEXT"
 NAMESPACE="default"
 POD="pgvector-0"
 BACKUP=""
+SOURCE_POD=""
 DATE="$(date +%Y%m%d)"
 APPLY=0
 MWM="2GB"
@@ -44,6 +48,7 @@ while [ $# -gt 0 ]; do
     --apply) APPLY=1 ;;
     --context) CONTEXT="${2:?--context needs a value}"; shift ;;
     --backup) BACKUP="${2:?--backup needs a value}"; shift ;;
+    --source-pod) SOURCE_POD="${2:?--source-pod needs a value}"; shift ;;
     --date) DATE="${2:?--date needs a value}"; shift ;;
     *) echo "unknown argument: $1" >&2; exit 64 ;;
   esac
@@ -55,11 +60,16 @@ if [ "$CONTEXT" != "$DEV_CONTEXT" ]; then
   exit 2
 fi
 
-if [ "$APPLY" -eq 1 ]; then
-  [ -n "$BACKUP" ] || { echo "--apply requires --backup gs://... (no automatic pick)" >&2; exit 64; }
-  case "$BACKUP" in gs://*) ;; *) echo "--backup must be a gs:// object, got '$BACKUP'" >&2; exit 64 ;; esac
+if [ -n "$BACKUP" ] && [ -n "$SOURCE_POD" ]; then
+  echo "--backup and --source-pod are mutually exclusive" >&2; exit 64
 fi
-[ -n "$BACKUP" ] || BACKUP="<gs://...>"
+if [ "$APPLY" -eq 1 ]; then
+  { [ -n "$BACKUP" ] || [ -n "$SOURCE_POD" ]; } || { echo "--apply requires --backup gs://... or --source-pod <pod> (no automatic pick)" >&2; exit 64; }
+  if [ -n "$BACKUP" ]; then
+    case "$BACKUP" in gs://*) ;; *) echo "--backup must be a gs:// object, got '$BACKUP'" >&2; exit 64 ;; esac
+  fi
+fi
+[ -n "$BACKUP" ] || [ -n "$SOURCE_POD" ] || BACKUP="<gs://...>"
 
 KXI=(kubectl --context "$CONTEXT" -n "$NAMESPACE" exec -i "$POD" --)
 # Run inside the pod so the password never leaves it.
@@ -73,7 +83,7 @@ RESTORE="PGOPTIONS=\"-c maintenance_work_mem=$MWM\" $PGRESTORE -h localhost -U \
 show() { printf '+ %s\n' "$*"; }
 
 if [ "$APPLY" -eq 1 ]; then echo "mode: APPLY ($CONTEXT)"; else echo "mode: DRY-RUN (nothing is run)"; fi
-echo "backup: $BACKUP"
+if [ -n "$SOURCE_POD" ]; then echo "source pod: $SOURCE_POD"; else echo "backup: $BACKUP"; fi
 echo "legacy suffix: _legacy_$DATE"
 
 # SQL goes over stdin so the pod's shell never re-expands it ($$, quotes).
@@ -83,6 +93,23 @@ run_sql() { # run_sql <sql> [psql-prefix]
   if [ "$APPLY" -eq 1 ]; then printf '%s\n' "$1" | "${KXI[@]}" sh -c "$cmd -f -"; fi
 }
 
+if [ -n "$SOURCE_POD" ]; then
+  KXS=(kubectl --context "$CONTEXT" -n "$NAMESPACE" exec "$SOURCE_POD" --)
+  SRC_PSQL=(psql -U pgvector -h /var/run/postgresql -d pgvector -tAc)
+  echo "== stage 0: the four tables must exist in $SOURCE_POD (to_regclass), with their row counts"
+  for t in $TABLES; do
+    show "${KXS[*]} ${SRC_PSQL[*]} \"select to_regclass('public.$t')\""
+    show "${KXS[*]} ${SRC_PSQL[*]} \"select '$t', count(*) from $t\""
+    if [ "$APPLY" -eq 1 ]; then
+      reg="$("${KXS[@]}" "${SRC_PSQL[@]}" "select to_regclass('public.$t')")"
+      if [ -z "$reg" ]; then
+        echo "source pod $SOURCE_POD has no table '$t'; refusing to restore" >&2
+        exit 3
+      fi
+      "${KXS[@]}" "${SRC_PSQL[@]}" "select '$t', count(*) from $t"
+    fi
+  done
+else
 echo "== stage 0: the archive must list all four tables as TABLE DATA (pg_restore -l)"
 show "gcloud storage cat $BACKUP | ${KXI[*]} sh -c '$PGRESTORE -l'   # must show TABLE DATA for: $TABLES"
 if [ "$APPLY" -eq 1 ]; then
@@ -94,6 +121,7 @@ if [ "$APPLY" -eq 1 ]; then
     fi
   done
   echo "archive ok: all four tables present"
+fi
 fi
 
 echo "== stage 1: snapshot (tables and row counts before any change)"
@@ -168,10 +196,35 @@ echo "   ALTER TABLE vectors_legacy_$DATE RENAME CONSTRAINT <con> TO <con>_legac
 echo "   ALTER INDEX <idx> RENAME TO <idx>_legacy_$DATE   (each of pg_indexes not already renamed)"
 echo "   ALTER SEQUENCE <seq from pg_get_serial_sequence> RENAME TO <seq>_legacy_$DATE"
 
+if [ -n "$SOURCE_POD" ]; then
+  echo "== stage 4: pg_dump | pg_restore --no-owner --no-privileges of the four tables, run inside $SOURCE_POD (detached)"
+  # Expanded inside the pod: the password stays in the pod's env and is never printed here.
+  # shellcheck disable=SC2016
+  SRC_RESTORE='nohup sh -c "PGOPTIONS=\"-c maintenance_work_mem='"$MWM"'\" pg_dump -Fc -U pgvector -h /var/run/postgresql -d pgvector -t chunking_schemes -t embedding_models -t chunk_metadata -t vectors | PGPASSWORD=\"$PGVECTOR_PASSWORD\" pg_restore --no-owner --no-privileges --exit-on-error -h pgvector.default.svc.cluster.local -U \"$PGVECTOR_USER\" -d pgvector; echo EXIT=\$?" > /tmp/restore.log 2>&1 &'
+  show "${KXS[*]} sh -c '$SRC_RESTORE'"
+  show "poll every 30s: ${KXS[*]} sh -c 'grep ^EXIT= /tmp/restore.log' until an EXIT= line appears"
+  if [ "$APPLY" -eq 1 ]; then
+    "${KXS[@]}" sh -c "$SRC_RESTORE"
+    exitline=""
+    while [ -z "$exitline" ]; do
+      sleep 30
+      printf '.'
+      exitline="$("${KXS[@]}" sh -c 'grep "^EXIT=" /tmp/restore.log 2>/dev/null | tail -1' || true)"
+    done
+    echo
+    echo "$exitline"
+    if [ "$exitline" != "EXIT=0" ]; then
+      "${KXS[@]}" sh -c 'tail -n 5 /tmp/restore.log' || true
+      echo "restore inside $SOURCE_POD failed; stopping before schema.sql" >&2
+      exit 4
+    fi
+  fi
+else
 echo "== stage 4: pg_restore --no-owner --no-privileges of the four tables from the backup"
 show "gcloud storage cat $BACKUP | ${KXI[*]} sh -c '$RESTORE'"
 if [ "$APPLY" -eq 1 ]; then
   gcloud storage cat "$BACKUP" | "${KXI[@]}" sh -c "$RESTORE"
+fi
 fi
 
 echo "== stage 5: apply semantic_search/sql/schema.sql (autocommit, ON_ERROR_STOP, maintenance_work_mem=$MWM) to create anything missing"
