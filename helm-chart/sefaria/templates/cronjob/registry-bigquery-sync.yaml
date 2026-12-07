@@ -1,5 +1,17 @@
 {{- if .Values.cronJobs.registryBigquerySync.enabled }}
 {{- $sync := .Values.cronJobs.registryBigquerySync }}
+{{- $wi := $sync.workloadIdentity | default dict }}
+{{- if $wi.create }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: registry-bigquery-sync
+  labels:
+    {{- include "sefaria.labels" . | nindent 4 }}
+  annotations:
+    iam.gke.io/gcp-service-account: {{ required "cronJobs.registryBigquerySync.workloadIdentity.gcpServiceAccount is required when workloadIdentity.create is true" $wi.gcpServiceAccount | quote }}
+{{- end }}
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -16,8 +28,10 @@ spec:
       activeDeadlineSeconds: 1800
       template:
         spec:
-          {{- with $sync.serviceAccountName }}
-          serviceAccountName: {{ . }}
+          {{- if $sync.serviceAccountName }}
+          serviceAccountName: {{ $sync.serviceAccountName }}
+          {{- else if $wi.create }}
+          serviceAccountName: registry-bigquery-sync
           {{- end }}
           containers:
           - name: registry-bigquery-sync
@@ -29,6 +43,8 @@ spec:
               value: {{ required "cronJobs.registryBigquerySync.dataset is required" $sync.dataset | quote }}
             - name: REGISTRY_BIGQUERY_LOCATION
               value: {{ $sync.location | quote }}
+            - name: REGISTRY_BIGQUERY_TABLES
+              value: {{ $sync.tables | quote }}
             {{- if $sync.credentialsSecret }}
             - name: REGISTRY_BIGQUERY_CREDENTIALS_FILE
               value: "/registry-bigquery-secret/{{ $sync.credentialsSecretKey }}"
