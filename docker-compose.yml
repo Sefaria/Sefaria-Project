@@ -25,7 +25,7 @@ services:
       - "6379:6379"
 
   node:
-    image: "node:latest"
+    image: "node:${NODE_VERSION:-24.23.0}"
     working_dir: /app
     volumes:
       - .:/app

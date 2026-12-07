@@ -1,5 +1,16 @@
+ARG NODE_VERSION=24.23.0
+FROM node:${NODE_VERSION}-bookworm-slim AS node
+
 FROM us-east1-docker.pkg.dev/production-deployment/containers/base-web:3.12-slim-bookworm
 ARG TYPE=build-prod
+ARG NODE_VERSION
+
+# The pinned Node (see .nvmrc) shadows the Debian Node that the base image installs.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+RUN test "$(node --version)" = "v${NODE_VERSION}" && test "$(command -v node)" = /usr/local/bin/node && npm --version
 
 WORKDIR /app/
 # Copied separately to allow for caching of the `pip install` build step

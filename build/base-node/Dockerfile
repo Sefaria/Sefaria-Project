@@ -1,4 +1,6 @@
-FROM node:22
+ARG NODE_VERSION=24.23.0
+FROM node:${NODE_VERSION}
+ARG NODE_VERSION
 
 # These environment variables can be overwritten at run-time
 ENV DJANGO_HOST web
