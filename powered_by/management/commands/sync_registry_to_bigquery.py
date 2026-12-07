@@ -13,6 +13,7 @@ import json
 
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import BaseCommand, CommandError
+from google.auth.exceptions import GoogleAuthError
 
 from powered_by import bigquery_sync
 
@@ -57,12 +58,14 @@ class Command(BaseCommand):
                     self.stdout.write("  " + json.dumps(rows[0], sort_keys=True))
             return
 
-        loader = bigquery_sync.Loader(
-            bigquery_sync.authorized_session(config["credentials_file"]),
-            config["project"],
-            config["dataset"],
-            config["location"],
-        )
+        try:
+            session = bigquery_sync.authorized_session(config["credentials_file"])
+        except (GoogleAuthError, OSError) as e:
+            raise CommandError(
+                "Could not load Google credentials: check the REGISTRY_BIGQUERY_CREDENTIALS_FILE key file "
+                f"(exists and readable) or Application Default Credentials ({e})."
+            )
+        loader = bigquery_sync.Loader(session, config["project"], config["dataset"], config["location"])
         try:
             counts = bigquery_sync.sync(loader, selected)
         except bigquery_sync.BigQueryError as e:

@@ -17,6 +17,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import override_settings
+from google.auth.exceptions import DefaultCredentialsError
 
 from powered_by import bigquery_sync
 from powered_by.models import ApiKey, ApiProject, Project, SubmissionSource
@@ -301,6 +302,19 @@ def test_the_command_syncs_when_configured(registry):
     session.assert_called_once_with("")
     assert "p.d.api_keys: 2 row(s)" in out
     assert "Synced 2 table(s) to p.d." in out
+
+
+@override_settings(REGISTRY_BIGQUERY_PROJECT="p", REGISTRY_BIGQUERY_DATASET="d")
+def test_command_credentials_failure_is_a_command_error(registry):
+    for error, match in [
+        (DefaultCredentialsError("no ADC"), "Application Default Credentials"),
+        (FileNotFoundError("key.json"), "REGISTRY_BIGQUERY_CREDENTIALS_FILE"),
+    ]:
+        with (
+            mock.patch.object(bigquery_sync, "authorized_session", side_effect=error),
+            pytest.raises(CommandError, match=match),
+        ):
+            run()
 
 
 def test_dry_run_sends_nothing(registry):
