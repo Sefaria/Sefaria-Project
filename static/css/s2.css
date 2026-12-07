@@ -19040,6 +19040,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   .settingsNav { display: flex; flex-direction: row; flex-wrap: wrap; }
   .settingsNavTitle { flex: 0 0 100%; }
   .settingsNav a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; /* spacing-xsmall */ padding-inline: 4px; text-align: center; }
+  .settingsNav a .settingsNavShort { min-width: 0; overflow-wrap: anywhere; text-align: center; }
 }
 .devPocPage .devE-spinner { border-width: 2px; /* border-width-thick */ }
 .devPocPage .devE-recBadge { margin-inline-start: 8px; }
