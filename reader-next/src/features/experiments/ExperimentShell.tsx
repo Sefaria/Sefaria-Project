@@ -13,6 +13,7 @@
  *    experiment's start page when this is not a text); Cancel, or an invalid or unavailable link, drops `exp` and leaves the reader
  *    where the browser would otherwise be (a full load when nothing else routes it to this client, so it lands in the classic reader).
  *  - Exit: clears the cookie and reloads the same address, which the browser's usual reader then serves.
+ *  - Return visits: while active and signed in, enters again once a UTC day per browser (actions.ts enterOncePerDay).
  *
  * @feature SHL-095 Reader experiments: active experiment and try-link
  * @feature SHL-097 Reader experiments: the experiment bar
@@ -21,14 +22,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExperimentBar } from "~/ui/ExperimentBar/ExperimentBar";
-import { experimentAnalytics } from "~/lib/analytics";
+import { experimentAnalytics, setAnalyticsDimension } from "~/lib/analytics";
 import { withNext } from "~/lib/auth/utils";
-import { isReaderPath } from "~/lib/reader/paths";
 import { CATALOGUE_REFETCH_MS, catalogueQueryOptions, enterable, findExperiment, type Catalogue, type Experiment } from "~/lib/experiments/catalogue";
 import { clearExperimentCookie, setExperimentCookie } from "~/lib/experiments/cookie";
+import { exitExperiment, sendExperimentFeedback, FEEDBACK_MAX, type Rating } from "~/lib/experiments/api";
+import { ExperimentFeedback } from "~/ui/ExperimentFeedback/ExperimentFeedback";
+import { Modal } from "~/ui/Modal/Modal";
+import { enterOncePerDay, markEntered, secondsIn, startExperiment } from "./actions";
 import { ejectExperiment } from "~/lib/experiments/eject";
 import { tryLinkOf, withoutTryLink } from "~/lib/experiments/param";
 import { useViewer } from "~/features/auth/viewer";
+import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { optedIn } from "~/features/shell/reader-choice";
 import { hasSocialCookie } from "~/features/shell/social-optin";
 import { hasFollowCookie } from "~/features/reader-state/follow/params";
@@ -39,25 +44,7 @@ import { ConfirmSheet, ExperimentNotice } from "./ConfirmSheet";
 import { ExperimentSlot } from "./ExperimentSlot";
 import styles from "./experiments.module.css";
 
-const SINCE_KEY = "reader_exp_since";
 const PHONE = "(max-width: 600px)";
-
-function since(slug: string): number | null {
-  try {
-    const [s, t] = (localStorage.getItem(SINCE_KEY) ?? "").split(":");
-    return s === slug && Number(t) ? Math.round((Date.now() - Number(t)) / 1000) : null;
-  } catch {
-    return null;
-  }
-}
-function markSince(slug: string | null) {
-  try {
-    if (slug) localStorage.setItem(SINCE_KEY, `${slug}:${Date.now()}`);
-    else localStorage.removeItem(SINCE_KEY);
-  } catch {
-    /* storage blocked: no duration */
-  }
-}
 
 /** Would nginx send this browser's next page request here without `exp`? (Then dropping `exp` is a router move, not a full load.) */
 function routedHere(cookie: string): boolean {
@@ -109,6 +96,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
   const qc = useQueryClient();
   const loc = useLocation();
   const viewer = useViewer();
+  const interfaceHe = useInterfaceLang() === "hebrew";
   const active = useActiveSlug();
   const href = () => {
     const l = router.history.location;
@@ -123,6 +111,8 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
   const phone = usePhone();
   const scrolled = useScrolled(phone && reading, () => setExpanded(false));
   const state = useActiveExperiment();
+  const [prompt, setPrompt] = useState<null | "exit" | "feedback">(null);
+  const [sendState, setSendState] = useState<{ sending?: boolean; error?: boolean; sent?: boolean }>({});
 
   // ── the active experiment ──────────────────────────────────────────────────────────────────────────────────────────────────
   // always asked again on focus (staleTime 0): a reader coming back to the tab learns of a pause at once
@@ -134,8 +124,8 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
     (slug: string, c: Catalogue | undefined) => {
       if (ejected.current === slug) return;
       ejected.current = slug;
-      experimentAnalytics.exited(slug, since(slug), c?.disabled ? "kill" : "paused");
-      markSince(null);
+      experimentAnalytics.exited(slug, secondsIn(slug), c?.disabled ? "kill" : "paused");
+      markEntered(null);
       clearExperimentCookie();
       // out at once: no bar, no slot, no module, whether or not the reload below happens
       storeActiveSlug(qc, null);
@@ -160,6 +150,19 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
     setActiveExperiment({ slug: active, title: findExperiment(c, active)?.title ?? null });
   }, [active, activeQ.data, eject]);
 
+  // a return visit: enter again once a day while signed in (also enrols a reader who started signed out and signed in since)
+  const uid = viewer?.id ?? null;
+  useEffect(() => {
+    if (!active || uid === null || state.slug !== active) return; // only once the server said this browser may stay
+    void enterOncePerDay(active, uid);
+  }, [active, uid, state.slug]);
+
+  // every analytics event carries the active experiment (lib/analytics/core.ts)
+  useEffect(() => {
+    setAnalyticsDimension("experiment", active);
+    return () => setAnalyticsDimension("experiment", null);
+  }, [active]);
+
   // the module, once the server said yes
   useEffect(() => {
     if (!active || state.slug !== active || state.module) return;
@@ -174,20 +177,43 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
     };
   }, [active, state.slug, state.module, eject, activeQ.data]);
 
+  /** Exit asks first (the exit prompt); leaving is a full load of the same address, which the browser's usual reader serves. */
   const exit = useCallback(() => {
+    setSendState({});
+    setPrompt("exit");
+  }, []);
+  const openFeedback = useCallback(() => {
+    setSendState({});
+    setPrompt("feedback");
+  }, []);
+  const leave = async (answer: { rating: Rating; text: string } | null) => {
     if (!active) return;
     setLeaving(true);
-    experimentAnalytics.exited(active, since(active), "bar");
-    markSince(null);
+    setSendState({ sending: true });
+    const path = withoutTryLink(href()).split("#")[0];
+    const body = answer ? { rating: answer.rating, text: answer.text, path } : {};
+    // the server counts the exit (signed in) or keeps the comment (signed out); a slow answer never holds the reader for long
+    const send = viewer ? exitExperiment(active, body) : answer?.text ? sendExperimentFeedback(active, body) : Promise.resolve(null);
+    await Promise.race([send.catch(() => null), new Promise((r) => setTimeout(r, 2_000))]);
+    if (answer) experimentAnalytics.feedbackSent(active, answer.rating !== null);
+    experimentAnalytics.exited(active, secondsIn(active), "bar");
+    markEntered(null);
     clearExperimentCookie();
     window.location.replace(withoutTryLink(href()));
-    // the router's href is read at call time
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
+  };
+  const sendFeedback = async (answer: { rating: Rating; text: string }) => {
+    if (!active) return;
+    setSendState({ sending: true });
+    const r = await sendExperimentFeedback(active, { ...answer, path: withoutTryLink(href()).split("#")[0] });
+    if (r.ok) {
+      experimentAnalytics.feedbackSent(active, answer.rating !== null);
+      setSendState({ sent: true });
+    } else setSendState({ error: true });
+  };
 
   useEffect(() => {
-    if (active) setActiveExperiment({ controls: { exit, openFeedback: () => undefined } });
-  }, [active, exit]);
+    if (active) setActiveExperiment({ controls: { exit, openFeedback } });
+  }, [active, exit, openFeedback]);
 
   // ── a try-link ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const linkQ = useQuery({ ...catalogueQueryOptions(linkSlug), enabled: !!linkSlug && linkSlug !== active });
@@ -235,22 +261,26 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
     }
   }, [sheet]);
 
-  const start = () => {
+  const start = async () => {
     if (!sheet) return;
     setStarting(true);
-    if (!setExperimentCookie(sheet.slug)) {
-      setStarting(false);
-      setNotice({ en: "This browser blocks the cookie an experiment needs.", he: "הדפדפן הזה חוסם את העוגייה שניסוי צריך.", then: leaveLink });
-      return;
-    }
-    if (active) experimentAnalytics.exited(active, since(active), "switch");
-    markSince(sheet.slug);
-    experimentAnalytics.entered(sheet.slug, "link", !!viewer);
     ejected.current = null;
-    storeActiveSlug(qc, sheet.slug);
-    const l = router.history.location;
-    const to = isReaderPath(l.pathname) || !sheet.startPath ? withoutTryLink(href()) : sheet.startPath;
-    void router.navigate({ href: to, replace: true }).finally(() => setStarting(false));
+    const r = await startExperiment(sheet, {
+      via: "link",
+      signedIn: !!viewer,
+      uid: viewer?.id ?? null,
+      qc,
+      previous: active,
+      here: { pathname: router.history.location.pathname, href: withoutTryLink(href()) },
+      navigate: (to) => router.navigate({ href: to, replace: true }),
+    });
+    setStarting(false);
+    if (!r.ok)
+      setNotice(
+        r.why === "cookies"
+          ? { en: "This browser blocks the cookie an experiment needs.", he: "הדפדפן הזה חוסם את העוגייה שניסוי צריך.", then: leaveLink }
+          : { en: "This experiment is not available.", he: "הניסוי הזה אינו זמין.", then: leaveLink },
+      );
   };
 
   const signIn = () => void router.navigate({ href: withNext("/login", href()) });
@@ -267,6 +297,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
           failed={state.failed.length > 0}
           leaving={leaving}
           onExit={exit}
+          onFeedback={openFeedback}
           float={float}
           onExpand={() => setExpanded(true)}
         />
@@ -275,6 +306,19 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
         <ExperimentSlot slug={active} slot="persistent" mount={state.module.slots.persistent} className={styles.persistent} />
       ) : null}
       {sheet && !notice ? <ConfirmSheet experiment={sheet} needsSignIn={needsSignIn} replacing={replacing} starting={starting} onStart={start} onSignIn={signIn} onCancel={leaveLink} /> : null}
+      {prompt && active ? (
+        <Modal open onClose={() => !leaving && setPrompt(null)} label={prompt === "exit" ? (interfaceHe ? "יציאה מהניסוי" : "Exit the experiment") : interfaceHe ? "משוב" : "Feedback"}>
+          <ExperimentFeedback
+            mode={prompt}
+            title={(interfaceHe ? state.title?.he || state.title?.en : state.title?.en) ?? active}
+            maxLength={FEEDBACK_MAX}
+            {...sendState}
+            onSubmit={(a) => void (prompt === "exit" ? leave(a) : sendFeedback(a))}
+            onSkip={() => void leave(null)}
+            onCancel={() => setPrompt(null)}
+          />
+        </Modal>
+      ) : null}
       {notice ? (
         <ExperimentNotice
           en={notice.en}

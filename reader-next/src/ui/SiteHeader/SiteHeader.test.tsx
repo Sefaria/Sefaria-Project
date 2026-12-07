@@ -167,6 +167,16 @@ describe("SiteHeader", () => {
     const menu = screen.getByRole("dialog", { name: "Account menu" });
     expect(within(menu).getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login?next=%2FGenesis.1%3Flang%3Dbi");
   });
+  // @feature SHL-098
+  it("signed out or in: the account menu and the phone menu link to Experiments", async () => {
+    for (const viewer of [undefined, { name: "Ada" }]) {
+      const { unmount } = render(<SiteHeader next="/" search={STUB_SEARCH} viewer={viewer} />);
+      await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+      expect(within(screen.getByRole("dialog", { name: "Account menu" })).getByRole("link", { name: "Experiments" })).toHaveAttribute("href", "/experiments");
+      expect(within(document.getElementById("mobile-nav")!).getByRole("link", { name: "Experiments", hidden: true })).toHaveAttribute("href", "/experiments");
+      unmount();
+    }
+  });
   it("on the login page, Sign Up keeps that page's own next", () => {
     render(<SiteHeader next="/login?next=%2FGenesis.1" search={STUB_SEARCH} />);
     expect(screen.getAllByRole("link", { name: "Sign Up" })[0]).toHaveAttribute("href", "/register?next=%2FGenesis.1");

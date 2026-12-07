@@ -46,6 +46,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
 import sefaria.tracker as tracker
+from experiments import access as experiments_access
 from powered_by.developer import developer_state, drop_developer_settings, session_login
 from powered_by.developer import settings_enabled as developer_settings_enabled
 from reader import static_content
@@ -484,6 +485,8 @@ def base_props(request):
             "_debug": DEBUG,
             "_debug_mode": request.GET.get("debug_mode", None),
             "appVersion": APP_VERSION,
+            # Reader Experiments: the classic reader's links to /experiments (Header.jsx, SettingsPage.jsx)
+            "experimentsPageLinked": experiments_access.page_linked(),
         }
     )
 
