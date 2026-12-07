@@ -11,7 +11,17 @@ import { flushSync } from "react-dom";
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { useLab } from "~/features/reader-state/labs";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
-import { besideCollapsed, isBeside, setBesideCollapsed, subscribeBesideCollapsed, withTransition } from "~/lib/surfaces/beside";
+import {
+  besideCollapsed,
+  besidePhonePage,
+  isBeside,
+  roomOf,
+  setBesideCollapsed,
+  setBesidePhonePage,
+  subscribeBesideCollapsed,
+  subscribeBesidePhonePage,
+  withTransition,
+} from "~/lib/surfaces/beside";
 import { setSolePanelClose } from "~/lib/reader/sole-panel-close";
 import styles from "./SurfaceBeside.module.css";
 
@@ -23,6 +33,15 @@ export function useBeside(): boolean {
   const loc = useLocation();
   return on && isBeside({ pathname: loc.pathname, search: loc.searchStr ?? "" });
 }
+
+/** The live room the text beside the social page belongs to, or null (Sefaria Social spec 066). */
+export function useBesideRoom(): string | null {
+  const loc = useLocation();
+  return roomOf({ pathname: loc.pathname, search: loc.searchStr ?? "" });
+}
+
+/** On a phone beside a live room's text, is Social's page shown instead of the text (src/lib/surfaces/beside.ts)? */
+export const useBesidePhonePage = (): boolean => useSyncExternalStore(subscribeBesidePhonePage, besidePhonePage, () => false);
 
 /** Is the text beside the social page collapsed to its rail (src/lib/surfaces/beside.ts)? */
 export const useBesideCollapsed = (): boolean => useSyncExternalStore(subscribeBesideCollapsed, besideCollapsed, () => false);
@@ -65,6 +84,44 @@ export function SurfaceBesidePane() {
  * the text too, unless something used the key first (the panel's own handler, a menu, a dialog, a field).
  */
 export function SurfaceBesideClose() {
+  return useBesideRoom() ? <RoomPageToggle /> : <TextClose />;
+}
+
+/**
+ * In a live room (Sefaria Social spec 066) nothing here ends the session: only Social's Leave room does. On a phone the floating
+ * button switches between the room's text and Social's page instead (the text covers the page there); Escape and the text's own
+ * close button do nothing to the room.
+ */
+function RoomPageToggle() {
+  const shown = useBesidePhonePage();
+  const he = useInterfaceLang() === "hebrew";
+  // the text's own close button (TextPanel.tsx reads this) brings Social into view and leaves the room's text where it is: leaving
+  // is Social's Leave room
+  useEffect(
+    () =>
+      setSolePanelClose({
+        label: { en: "Show Social beside the room's text", he: "הצגת הרשת החברתית לצד טקסט החדר" },
+        close: () => {
+          setBesideCollapsed(false);
+          setBesidePhonePage(true);
+        },
+      }),
+    [],
+  );
+  // leaving the room's text for good forgets the choice
+  useEffect(() => () => setBesidePhonePage(false), []);
+  const label = shown ? (he ? "חזרה לטקסט" : "Back to the text") : he ? "חזרה לחדר" : "Return to room";
+  return (
+    <button type="button" className={styles.close} onClick={() => setBesidePhonePage(!shown)} aria-pressed={shown} aria-controls="social-beside-pane" data-social-beside="room-toggle" data-reader-state-ui="">
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M10 3L5 8l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </svg>
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function TextClose() {
   const router = useRouter();
   const lang = useInterfaceLang();
   const he = lang === "hebrew";
@@ -103,16 +160,18 @@ export function SurfaceBesideClose() {
 export function SurfaceBesideToggle() {
   const collapsed = useBesideCollapsed();
   const he = useInterfaceLang() === "hebrew";
+  // in a live room the column shows any of Social's pages (the room's, the feed, a profile): it is named for Social (spec 066)
+  const room = useBesideRoom() !== null;
   if (collapsed) {
-    const label = he ? "הצגת הפיד" : "Show the feed";
+    const label = room ? (he ? "הצגת הרשת החברתית" : "Show Social") : he ? "הצגת הפיד" : "Show the feed";
     return (
       <button type="button" className={styles.rail} onClick={() => setCollapsed(false)} aria-expanded="false" aria-controls="social-beside-pane" aria-label={label} title={label} data-social-beside="expand" data-reader-state-ui="">
         <Chevron />
-        <span className={styles.railTitle}>{he ? "פיד" : "Feed"}</span>
+        <span className={styles.railTitle}>{room ? (he ? "חברתי" : "Social") : he ? "פיד" : "Feed"}</span>
       </button>
     );
   }
-  const label = he ? "כיווץ הפיד לצד" : "Collapse the feed to the side";
+  const label = room ? (he ? "כיווץ הרשת החברתית לצד" : "Collapse Social to the side") : he ? "כיווץ הפיד לצד" : "Collapse the feed to the side";
   return (
     <button type="button" className={styles.collapse} onClick={() => setCollapsed(true)} aria-expanded="true" aria-controls="social-beside-pane" aria-label={label} title={label} data-social-beside="collapse" data-reader-state-ui="">
       <Chevron />
