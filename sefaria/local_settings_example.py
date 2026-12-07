@@ -175,6 +175,9 @@ MAINTENANCE_MESSAGE = ""
 STRAPI_LOCATION = None
 STRAPI_PORT = None
 
+# Content source for banners, modals, sidebar ads and team/jobs/products: "strapi" or "sefaria"
+SITE_CONTENT_SOURCE = "strapi"
+
 # ActiveCampaign API credentials for newsletter sign-up.
 # Get your token from ActiveCampaign → Settings → Developer.
 # Set to None to disable newsletter functionality; the sign-up page will show

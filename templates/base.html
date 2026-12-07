@@ -347,6 +347,7 @@
       {% else %}
           var STRAPI_INSTANCE = null;
       {% endif %}
+      var SITE_CONTENT_SOURCE = {% if SITE_CONTENT_SOURCE == "sefaria" %}"sefaria"{% else %}"strapi"{% endif %};
 
       {% endautoescape %}
     </script>
