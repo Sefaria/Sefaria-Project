@@ -389,6 +389,16 @@ def test_retry_a_400_on_the_poll_is_not_retried(no_sleep):
     assert len(session.gets) == 1
 
 
+def test_retry_a_409_polls_the_job_id_the_insert_sent(no_sleep):
+    session = ScriptedSession([409])
+    session.states = ["DONE"]
+    bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
+    ((_, data, headers),) = session.posts
+    meta, _ = parts(data, headers)
+    ((url, _),) = session.gets
+    assert url.rsplit("/", 1)[1] == meta["jobReference"]["jobId"]
+
+
 def test_retry_a_400_is_not_retried(no_sleep):
     session = ScriptedSession([400])
     with pytest.raises(bigquery_sync.BigQueryError, match="400"):
