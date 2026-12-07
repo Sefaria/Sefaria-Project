@@ -16,18 +16,22 @@
 #     --source-pod  temporary Postgres pod in the dev cluster holding a copy of a prod snapshot
 #                (scripts/k8s/pgvector-prod-copy-dev.yaml); the four tables are checked there, then
 #                streamed pg_dump | pg_restore from inside that pod (detached, polled) into dev pgvector
-#     --date     suffix for the renamed legacy vectors table (default: today)
+#     --date     suffix for the renamed legacy tables (default: today)
 #
-# Steps: check the archive, snapshot, refuse if the new tables already hold rows, rename the
-# OLD-layout vectors (it has chunk_id and no chunk_metadata_id) with its indexes, constraints and
-# sequence, pg_restore the four tables, apply schema.sql, fail on INVALID indexes, reset
+# Steps: check the archive, snapshot, refuse if chunk_metadata or a new-layout vectors already
+# holds rows, rename the OLD-layout vectors (it has chunk_id and no chunk_metadata_id) and the old
+# chunking_schemes and embedding_models (when chunk_metadata does not exist yet) to
+# *_legacy_<date> with their indexes, constraints and sequences (foreign keys follow the renamed
+# tables), pg_restore the four tables, apply schema.sql, fail on INVALID indexes, reset
 # sequences, grant SELECT to the app role.
 #
 # Credentials come only from the pod's own env (PGVECTOR_USER, PGVECTOR_PASSWORD); nothing secret
 # is printed. Nothing is ever dropped automatically.
 #
-# rollback: drop table chunking_schemes, embedding_models, chunk_metadata, vectors; then alter table vectors_legacy_<date> rename to vectors
-#           (and rename the *_legacy_<date> indexes, constraints and sequence back)
+# rollback: drop table chunking_schemes, embedding_models, chunk_metadata, vectors (the four restored tables); then rename
+#           vectors_legacy_<date>, chunking_schemes_legacy_<date> and embedding_models_legacy_<date> back
+#           (alter table <name>_legacy_<date> rename to <name>), and rename their *_legacy_<date> indexes,
+#           constraints and sequences back too
 set -euo pipefail
 
 DEV_CONTEXT="gke_development-205018_us-east1-b_cluster-1"
@@ -127,12 +131,12 @@ fi
 echo "== stage 1: snapshot (tables and row counts before any change)"
 run_sql "select relname, n_live_tup from pg_stat_user_tables order by relname"
 
-echo "== stage 2: stop if the new tables already hold rows (run the rollback first; nothing is dropped here)"
+echo "== stage 2: stop if chunk_metadata or a new-layout vectors already holds rows (run the rollback first; nothing is dropped here)"
 read -r -d '' PRECHECK <<'EOF' || true
 DO $$
 DECLARE t text; n bigint;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['chunking_schemes','embedding_models','chunk_metadata'] LOOP
+  FOREACH t IN ARRAY ARRAY['chunk_metadata'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('select count(*) from public.%I', t) INTO n;
       IF n > 0 THEN
@@ -151,48 +155,63 @@ END $$
 EOF
 run_sql "$PRECHECK"
 
-echo "== stage 3: rename the OLD-layout vectors (has chunk_id, no chunk_metadata_id) to vectors_legacy_$DATE, then its indexes, constraints and sequence"
+echo "== stage 3: rename the OLD-layout vectors (has chunk_id, no chunk_metadata_id) to vectors_legacy_$DATE and, while chunk_metadata does not exist, chunking_schemes and embedding_models to *_legacy_$DATE, each with its indexes, constraints and sequence"
 read -r -d '' RENAME <<'EOF' || true
 DO $$
 DECLARE
   r record;
+  tbl text;
+  leg text;
   seqname text;
   stmt text;
-  leg constant text := 'vectors_legacy_@DATE@';
+  do_rename boolean;
 BEGIN
-  IF to_regclass('public.vectors') IS NOT NULL
-     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vectors' AND column_name='chunk_id')
-     AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vectors' AND column_name='chunk_metadata_id') THEN
-    ALTER TABLE public.vectors RENAME TO vectors_legacy_@DATE@;
-    FOR r IN SELECT conname FROM pg_constraint
-             WHERE conrelid = 'public.vectors_legacy_@DATE@'::regclass AND contype IN ('p','u','f','c','x') LOOP
-      stmt := format('ALTER TABLE public.%I RENAME CONSTRAINT %I TO %I', leg, r.conname, r.conname || '_legacy_@DATE@');
-      RAISE NOTICE '%', stmt;
-      EXECUTE stmt;
-    END LOOP;
-    FOR r IN SELECT indexname FROM pg_indexes
-             WHERE schemaname = 'public' AND tablename = leg AND indexname NOT LIKE '%\_legacy\_@DATE@' LOOP
-      stmt := format('ALTER INDEX public.%I RENAME TO %I', r.indexname, r.indexname || '_legacy_@DATE@');
-      RAISE NOTICE '%', stmt;
-      EXECUTE stmt;
-    END LOOP;
-    SELECT c.relname INTO seqname FROM pg_class c
-      WHERE c.oid = pg_get_serial_sequence('public.' || leg, 'id')::regclass;
-    IF seqname IS NOT NULL THEN
-      stmt := format('ALTER SEQUENCE public.%I RENAME TO %I', seqname, seqname || '_legacy_@DATE@');
-      RAISE NOTICE '%', stmt;
-      EXECUTE stmt;
+  FOREACH tbl IN ARRAY ARRAY['vectors','chunking_schemes','embedding_models'] LOOP
+    leg := tbl || '_legacy_@DATE@';
+    IF tbl = 'vectors' THEN
+      do_rename := to_regclass('public.vectors') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vectors' AND column_name='chunk_id')
+        AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vectors' AND column_name='chunk_metadata_id');
+    ELSE
+      do_rename := to_regclass('public.' || tbl) IS NOT NULL AND to_regclass('public.chunk_metadata') IS NULL;
     END IF;
-  ELSE
-    RAISE NOTICE 'vectors is missing or not the old chunk_id layout: nothing renamed';
-  END IF;
+    IF do_rename THEN
+      stmt := format('ALTER TABLE public.%I RENAME TO %I', tbl, leg);
+      RAISE NOTICE '%', stmt;
+      EXECUTE stmt;
+      FOR r IN SELECT conname FROM pg_constraint
+               WHERE conrelid = ('public.' || leg)::regclass AND contype IN ('p','u','f','c','x') LOOP
+        stmt := format('ALTER TABLE public.%I RENAME CONSTRAINT %I TO %I', leg, r.conname, r.conname || '_legacy_@DATE@');
+        RAISE NOTICE '%', stmt;
+        EXECUTE stmt;
+      END LOOP;
+      FOR r IN SELECT indexname FROM pg_indexes
+               WHERE schemaname = 'public' AND tablename = leg AND indexname NOT LIKE '%\_legacy\_@DATE@' LOOP
+        stmt := format('ALTER INDEX public.%I RENAME TO %I', r.indexname, r.indexname || '_legacy_@DATE@');
+        RAISE NOTICE '%', stmt;
+        EXECUTE stmt;
+      END LOOP;
+      SELECT c.relname INTO seqname FROM pg_class c
+        WHERE c.oid = pg_get_serial_sequence('public.' || leg, 'id')::regclass;
+      IF seqname IS NOT NULL THEN
+        stmt := format('ALTER SEQUENCE public.%I RENAME TO %I', seqname, seqname || '_legacy_@DATE@');
+        RAISE NOTICE '%', stmt;
+        EXECUTE stmt;
+      END IF;
+    ELSE
+      RAISE NOTICE '%: missing, not the old layout, or chunk_metadata already exists: nothing renamed', tbl;
+    END IF;
+  END LOOP;
 END $$
 EOF
 RENAME="${RENAME//@DATE@/$DATE}"
 run_sql "$RENAME"
 echo "   statements generated at apply time (one per object found):"
-echo "   ALTER TABLE vectors RENAME TO vectors_legacy_$DATE"
-echo "   ALTER TABLE vectors_legacy_$DATE RENAME CONSTRAINT <con> TO <con>_legacy_$DATE   (each of pg_constraint)"
+echo "   ALTER TABLE vectors RENAME TO vectors_legacy_$DATE   (only the old chunk_id layout)"
+echo "   ALTER TABLE chunking_schemes RENAME TO chunking_schemes_legacy_$DATE   (only while chunk_metadata does not exist)"
+echo "   ALTER TABLE embedding_models RENAME TO embedding_models_legacy_$DATE   (only while chunk_metadata does not exist)"
+echo "   for each renamed table <t>_legacy_$DATE:"
+echo "   ALTER TABLE <t>_legacy_$DATE RENAME CONSTRAINT <con> TO <con>_legacy_$DATE   (each of pg_constraint)"
 echo "   ALTER INDEX <idx> RENAME TO <idx>_legacy_$DATE   (each of pg_indexes not already renamed)"
 echo "   ALTER SEQUENCE <seq from pg_get_serial_sequence> RENAME TO <seq>_legacy_$DATE"
 
