@@ -500,10 +500,36 @@ def test_one_table_at_a_time_the_loader_gets_one_before_the_next_is_built():
     assert events == ["built first", "loaded first", "built second", "loaded second"]
 
 
-def test_dry_run_builds_one_table_at_a_time(registry):
-    with mock.patch.object(bigquery_sync, "iter_snapshot", wraps=bigquery_sync.iter_snapshot) as it:
-        run("--dry-run", "--table", "api_keys")
-    it.assert_called_once_with(["api_keys"])
+def test_dry_run_builds_table_b_only_after_table_a_is_reported():
+    events = []
+
+    def source(name):
+        def rows():
+            events.append(f"built {name}")
+            yield {"a": 1}
+
+        return rows
+
+    tables = {name: ("d", [], source(name)) for name in ("first", "second", "third")}
+
+    class RecordingOut:
+        def write(self, text):
+            if "row(s)" in text:
+                events.append(f"reported {text.split(':')[0]}")
+
+        def flush(self):
+            pass
+
+    with mock.patch.object(bigquery_sync, "TABLES", tables):
+        call_command("sync_registry_to_bigquery", "--dry-run", stdout=RecordingOut())
+    assert events == [
+        "built first",
+        "reported first",
+        "built second",
+        "reported second",
+        "built third",
+        "reported third",
+    ]
 
 
 # REGISTRY_BIGQUERY_TABLES: which tables the sync covers.
