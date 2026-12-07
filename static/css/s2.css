@@ -19039,7 +19039,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
      wrapped a third tab onto a second row. Doesn't scale: past three or four tabs, switch to scrollable tabs. */
   .settingsNav { display: flex; flex-direction: row; flex-wrap: wrap; }
   .settingsNavTitle { flex: 0 0 100%; }
-  .settingsNav a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; /* spacing-xsmall */ padding-inline: 4px; text-align: center; }
+  .settingsNav a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; /* spacing-xsmall */ padding-inline: 4px; text-align: center; white-space: normal; }
   .settingsNav a .settingsNavShort { min-width: 0; overflow-wrap: anywhere; text-align: center; }
 }
 .devPocPage .devE-spinner { border-width: 2px; /* border-width-thick */ }
