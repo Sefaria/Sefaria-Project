@@ -9,7 +9,7 @@ spec:
   chart:
     spec:
       chart: sefaria
-      version: "0.96.1"
+      version: "0.96.3"
       sourceRef:
         kind: HelmRepository
         name: sefaria-project-helm-repo
@@ -30,7 +30,7 @@ spec:
     web:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-web
-        tag: "v7.23.0"
+        tag: "v7.23.11"
       resources:
         web:
           resources:
@@ -54,7 +54,7 @@ spec:
     nodejs:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-node
-        tag: "v7.23.0"
+        tag: "v7.23.11"
       resources:
         requests:
           memory: "400Mi"
@@ -96,7 +96,7 @@ spec:
       image:
         # Release image, built by scripts/release-prepare.sh; deploy-static.yaml writes the tag on each release.
         repository: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-auth-service
-        tag: "v7.23.0"
+        tag: "v7.23.11"
       extAuth:
         # Fail open: if the auth service is down or slower than the timeout, the request goes through as the anonymous tier.
         failOpen: true
@@ -108,6 +108,8 @@ spec:
             # auth-service-registry names the cauldrons' sefaria_auth and must not be used here.
             ref: auth-service-registry-staging
             key: AUTH_PG_DSN
+        # The weekly production copy drops sefariastaging; the sync job re-grants this role afterwards (it lost them on 2026-11-22).
+        readerRole: auth_service_reader_staging
       rateLimit:
         # Needs the controller rateLimit backend (infrastructure repo) first.
         enabled: false
@@ -117,7 +119,7 @@ spec:
     nginx:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-asset
-        tag: "v7.23.0"
+        tag: "v7.23.11"
     monitor:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-web

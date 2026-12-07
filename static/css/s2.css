@@ -19449,3 +19449,80 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   .laTabPage .laDialogActions { flex-direction: column; }
 }
 .laTabPage .laSaveStatus.laSaveStatusFail { color: var(--feedback-error-text); }
+/* Prod pass fixes (Penina, 2026-12-01). */
+/* Text people type (project name, description, organization, key name, email) wraps inside its box instead of running
+   off the page or making a window scroll sideways. break-word only breaks a word that doesn't fit on a line. */
+.devPocPage, .devE-deleteModal { overflow-wrap: break-word; }
+/* Phones: the ⋮ menu's space is kept beside the project name only, so the description and website use the full width
+   under it. */
+@media (max-width: 842px) {
+  .devPocPage .devE-projInfo { padding-inline-end: 0; }
+  .devPocPage .devE-projInfo .devE-projName { padding-inline-end: 34px; /* the ⋮ button's 44px less its -10px offset */ }
+}
+/* Publish form: while the chosen project's new name waits to reach the dropdown, the key loader's spinner shows right
+   after the Project name label, at the small icon size (16px, dimension-200; 2px ring, border-width-thick)
+   (Penina, 2026-12-01). */
+.devPocPage .devE-shareSection:has(.devE-pickWrap.is-pending) label[for="devEProjName"]::after {
+  content: ""; display: inline-block; width: 16px; height: 16px; box-sizing: border-box; margin-inline-start: 8px; /* spacing-small */
+  vertical-align: -3px; border: 2px solid #e4eaf3; border-top-color: var(--sefaria-blue); border-radius: 50%; /* as .devE-spinner */
+  animation: sefaria-auth-spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .devPocPage .devE-shareSection:has(.devE-pickWrap.is-pending) label[for="devEProjName"]::after { animation-duration: 2.4s; }
+}
+/* Phones: the page title fills its row and aligns by text direction. The header is a column here, and its
+   align-items: baseline put the title on the left in Hebrew on iPhone Safari (prod pass, 2026-12-01). */
+@media (max-width: 842px) {
+  .devPocPage .devE-pageHeader { align-items: stretch; }
+  .devPocPage .devE-pageHeader h1 { text-align: start; }
+}
+/* Step titles (prod pass, 2026-12-01): the step number lines up with the title's first line when the title wraps,
+   instead of sitting between its lines. The offset centers the 24px circle on the 22px/1.4 title line. */
+.devPocPage .devE-title:has(.devE-stepN) { align-items: flex-start; }
+.devPocPage .devE-title .devE-stepN { margin-top: calc((22px * 1.4 - 24px) / 2); }
+/* Phones: the back arrow's space is kept on its own side only, so a step title has room for one more word before it
+   wraps. */
+@media (max-width: 842px) {
+  .devPocPage .devE-head:has(.devE-stepBack) { padding-inline-end: 0; }
+}
+/* Titles fill each line before they wrap, with or without a step number (Penina, 2026-12-01). balance evened the lines
+   out and pretty kept one word off the last line; both wrapped before the line was full. */
+.devPocPage .devE-title { text-wrap: wrap; }
+/* The back arrow lines up with the title's first line (and its step number) whether or not the title wraps: the
+   title starts at the top of the header, moved down so its first 30.8px line is centered on the arrow's 40px box. */
+.devPocPage .devE-head:has(.devE-stepBack) { justify-content: flex-start; }
+.devPocPage .devE-head:has(.devE-stepBack) > .devE-title { margin-top: calc((40px - 22px * 1.4) / 2); }
+/* A wrapped step title aligns to the start (right in Hebrew) under its first line; a one-line title stays centered,
+   since the title box shrinks to its text (Penina, 2026-12-01, option B). */
+.devPocPage .devE-title:has(.devE-stepN) { text-align: start; }
+/* Profile card on phones, Hebrew (prod pass, 2026-12-01): the email lines up on the right under the name, even when
+   it wraps (it showed on the left on an iPhone), and the pencil's pull toward the card's corner uses the end side,
+   so it reaches the left corner in Hebrew instead of pushing away from it. */
+.interface-hebrew .devPocPage .devE-profileEmail { text-align: right; }
+@media (max-width: 842px) {
+  .devPocPage .devE-profileCard > .devE-quiet { margin: -6px 0 0; margin-inline-end: -10px; }
+}
+/* Publish form ↗ links (Penina, 2026-12-01): the icon sits a little farther from its tool's name (about 8px with the
+   space), and on phones its 44px tap area starts at the icon, so tapping the name ticks the box instead of opening
+   the link. */
+.devPocPage .devE-toolLink { margin-inline-start: 4px; }
+@media (max-width: 842px) {
+  .devPocPage .devE-toolLink::after { inset-inline-start: 0; }
+}
+
+/* Publish off while the email needs confirming. Same disabled look as Add key and New project. */
+.devPocPage .devE-chip[aria-disabled="true"], .devPocPage .devE-chip[aria-disabled="true"]:hover,
+.devPocPage .devE-linkBtn[aria-disabled="true"], .devPocPage .devE-linkBtn[aria-disabled="true"]:hover {
+  color: var(--medium-grey-legacy); /* gray-400 */
+  background: none;
+  text-decoration: none;
+  cursor: not-allowed;
+}
+.devPocPage .devE-chip[aria-disabled="true"] svg, .devPocPage .devE-linkBtn[aria-disabled="true"] svg { color: var(--medium-grey-legacy); }
+.devPocPage .devE-headLinks .devE-tipWrap { position: relative; display: inline-flex; }
+.devPocPage .devE-pubOff { display: flex; flex-direction: column; align-items: flex-start; }
+.devPocPage .devE-pubOff .devE-btnNote { margin: 0 0 8px; }
+.devPocPage .devE-projMenuOff { flex-direction: column; align-items: flex-start; cursor: default; }
+.devPocPage .devE-projMenu .devE-projMenuOff { cursor: default; padding-block: 8px; }
+.devPocPage .devE-projMenuOff .devE-projMenuItem, .devPocPage .devE-projMenuOff .devE-projMenuItem svg { color: var(--medium-grey-legacy); /* gray-400 */ cursor: not-allowed; }
+.devPocPage .devE-projMenuNote { font-size: 14px; line-height: 1.5; color: var(--darker-grey); /* text-secondary */ white-space: normal; }

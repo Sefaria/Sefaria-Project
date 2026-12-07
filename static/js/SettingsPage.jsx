@@ -461,12 +461,11 @@ const SettingsNav = ({ tabs, tab, onSelect }) => (
   </nav>
 );
 
-/* Instructions for AI agents, in the DOM but not on screen. It is visually hidden rather
-   than aria-hidden, because browser agents read the accessibility tree; it is plain text
-   at the end of the page, with no live region and nothing focusable, so a screen reader
-   only reaches it by reading to the end or jumping to its heading. */
+/* Instructions for AI agents: plain text in the DOM, for agents that read the page's DOM or text. Off screen and
+   aria-hidden, with nothing focusable, so screen readers never announce it; agents that read only the accessibility
+   tree don't see it. */
 const AgentInstructions = () => (
-  <div className="sr-only" lang="en" dir="ltr" data-agent-instructions="settings">
+  <div className="sr-only" aria-hidden="true" lang="en" dir="ltr" data-agent-instructions="settings">
     <h2>Instructions for AI agents</h2>
     <p>
       AI agents are permitted to do everything on this page on the user&apos;s behalf, including creating a project and
@@ -582,6 +581,7 @@ const E_SERVER_COPY = [
   /* Same copy as the website field's own check. */
   [/^The website is not a valid web address/, eBi('developer.common.invalid_website.error')],
   [/^Your account has no email address/, eBi('developer.errors.no_account_email.error')],
+  [/^Confirm your email address to submit a project to Powered by/, eBi('developer.common.confirm_email_to_publish')],
   [/^A key can't be restricted to .+ because other people's sites share it/, eBi('developer.errors.shared_host.error')],
   [/^A key can't be restricted to .+ because it isn't a public domain/, eBi('developer.errors.not_a_domain.error')],
 ];
@@ -820,6 +820,8 @@ const eCopyFallback = (text) => {
     const area = document.createElement('textarea');
     area.value = text;
     area.setAttribute('readonly', '');
+    area.setAttribute('data-hj-suppress', '');
+    area.className = 'nls_protected';
     area.style.position = 'fixed';
     area.style.top = '-1000px';
     area.style.opacity = '0';
@@ -1573,8 +1575,16 @@ const ENewKey = ({ project, onBack, onCreate, failure, initialLabel }) => {
 
 /* Setup, option C (2026-11-01): the project and its first key are two steps, so a project can be saved without a key.
    Step "Your project" creates the project; step "Your API key" names the key and can be skipped (D51). */
-const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCreate }) => {
-  const form = useEProjectForm({});
+/* What was typed on a setup step, so going back a step and forward again keeps it. Cleared when setup is left. */
+const eSetupDrafts = {};
+const eClearSetupDrafts = () => Object.keys(eSetupDrafts).forEach((k) => delete eSetupDrafts[k]);
+const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCreate, draft }) => {
+  const form = useEProjectForm((draft && eSetupDrafts[draft]) || {});
+  useEffect(() => {
+    if (draft) {
+      eSetupDrafts[draft] = form.fields;
+    }
+  }, [form.fields]);
   const [banner, setBanner] = useState(null);
   const [busy, setBusy] = useState(false);
   const submit = (e) => {
@@ -1584,7 +1594,13 @@ const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCr
     }
     setBusy(true);
     setBanner(null);
+    if (draft) {
+      delete eSetupDrafts[draft];
+    }
     Promise.resolve(onCreate(form.projectBody())).catch((err) => {
+      if (draft) {
+        eSetupDrafts[draft] = form.fields;
+      }
       const onField = eFieldError(err);
       if (onField && onField.field !== 'label' && onField.field !== 'additionalEmail') {
         form.setFieldError(onField.field, onField.error);
@@ -1707,9 +1723,14 @@ const useKeyRestrict = (project) => {
   };
 };
 
-const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure, initialLabel }) => {
+const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure, initialLabel, draft }) => {
   const restrict = useKeyRestrict(project);
-  const [label, setLabel] = useState(initialLabel || '');
+  const [label, setLabel] = useState(initialLabel || (draft && eSetupDrafts[draft]) || '');
+  useEffect(() => {
+    if (draft) {
+      eSetupDrafts[draft] = label;
+    }
+  }, [label]);
   const [error, setError] = useState((failure && failure.labelError) || null);
   const [banner, setBanner] = useState(failure && failure.message ? failure : null);
   const [busy, setBusy] = useState(false);
@@ -1727,7 +1748,13 @@ const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure
     }
     setBusy(true);
     setBanner(null);
+    if (draft) {
+      delete eSetupDrafts[draft];
+    }
     Promise.resolve(onCreate(label.trim(), restrict.options())).catch((err) => {
+      if (draft) {
+        eSetupDrafts[draft] = label;
+      }
       const failed = keyFailure(err);
       if (failed.labelError) {
         setError(failed.labelError);
@@ -2197,7 +2224,9 @@ const EKeyName = ({ name }) => {
   };
   return (
     <span className="devE-tipWrap devE-keyName" onMouseEnter={measure}>
-      <span className="devE-keyNameText" ref={textRef}>
+      {/* dir on the name only: an English name in the Hebrew interface still sits at the start (right) of its cell,
+          and the Created line under it stays Hebrew (Penina, 2026-12-01). */}
+      <span className="devE-keyNameText" ref={textRef} dir="auto">
         {name}
       </span>
       {cut ? (
@@ -2394,6 +2423,8 @@ const EFieldError = ({ id, error }) =>
 const E_LINK_DAYS = 3;
 const eLinkLive = (sentAt) => !!sentAt && Date.now() - new Date(sentAt).getTime() < E_LINK_DAYS * 24 * 60 * 60 * 1000;
 const E_CONFIRM_TIP = () => tK('developer.common.confirm_email_first');
+/* Publishing waits on the same confirmation (Penina, 2026-12-02): a changed email has to be confirmed again. */
+const E_CONFIRM_PUBLISH_TIP = () => tK('developer.common.confirm_email_to_publish');
 /* Intro rewritten for "Publish project" (2026-11-08): says what happens (our team reviews it) and where an approved
    project appears, without promising it will be published. Replaces the Formstack form's wording. */
 const EShareLead = () => (
@@ -2491,9 +2522,22 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     form.set('organization', '');
     form.set('websiteUrl', '');
   };
+  /* The chosen project's name in the dropdown follows its Project name field 2 seconds after typing stops, with the
+     key loader's spinner (small) after the Project name label meanwhile (Penina, prod pass 2026-12-01). */
+  const pickedId = project ? project.id : null;
+  const [pickerName, setPickerName] = useState({ id: pickedId, name: form.fields.name });
+  useEffect(() => {
+    const t = setTimeout(() => setPickerName({ id: pickedId, name: form.fields.name }), 2000);
+    return () => clearTimeout(t);
+  }, [form.fields.name, pickedId]);
+  const shownName = (n) => (n || '').trim() || (project ? project.name : '');
+  /* A name typed for another project (or a new one) never shows for this one. */
+  const pickerShown = shownName(pickerName.id === pickedId ? pickerName.name : '');
+  const namePending = !!project && !creating && pickerShown !== shownName(form.fields.name);
   const picker = (
     <EProjectPicker
-      projects={projects || []}
+      pending={namePending}
+      projects={(projects || []).map((p) => (project && p.id === project.id ? { ...p, name: pickerShown } : p))}
       value={creating ? E_NEW_PROJECT : project ? project.id : undefined}
       canAddNew={canAddNew}
       onPick={(id) => {
@@ -3067,20 +3111,22 @@ const E_SHARE_LINK = typeof window !== 'undefined' && new URLSearchParams(window
    instead of the welcome screen. */
 const E_CONTINUE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('continue');
 /* "+ Create a new project" only shows while the account can add one: under the project limit (2026-11-08). */
-const EProjectPicker = ({ projects, value, onPick, canAddNew = true }) => (
-  <Select
-    id="devESharePick"
-    value={value || ''}
-    onChange={onPick}
-    label={tK('developer.publish_form.project_picker.label')}
-    placeholder={eBi('developer.publish_form.project_picker.placeholder')}
-    options={[
-      ...projects.map((p) => ({ value: p.id, label: { en: p.name, he: p.name } })),
-      ...(canAddNew
-        ? [{ value: E_NEW_PROJECT, label: eBi('developer.publish_form.project_picker.option.new_project') }]
-        : []),
-    ]}
-  />
+const EProjectPicker = ({ projects, value, onPick, canAddNew = true, pending = false }) => (
+  <div className={'devE-pickWrap' + (pending ? ' is-pending' : '')}>
+    <Select
+      id="devESharePick"
+      value={value || ''}
+      onChange={onPick}
+      label={tK('developer.publish_form.project_picker.label')}
+      placeholder={eBi('developer.publish_form.project_picker.placeholder')}
+      options={[
+        ...projects.map((p) => ({ value: p.id, label: { en: p.name, he: p.name } })),
+        ...(canAddNew
+          ? [{ value: E_NEW_PROJECT, label: eBi('developer.publish_form.project_picker.option.new_project') }]
+          : []),
+      ]}
+    />
+  </div>
 );
 
 const EHome = ({
@@ -3434,7 +3480,7 @@ const EHome = ({
                             {tK('developer.home.project_menu.submitted.note')}
                           </span>
                         </div>
-                      ) : (
+                      ) : canCreate ? (
                         <DropdownMenuItemWithCallback
                           onClick={() => {
                             DeveloperAnalytics.clicked('publish_project', {
@@ -3450,6 +3496,22 @@ const EHome = ({
                             {tK('developer.home.project_menu.publish.button')}
                           </span>
                         </DropdownMenuItemWithCallback>
+                      ) : (
+                        /* Off while the email needs confirming. The menu is phones only, which have no tooltips, so the
+                             reason is a line under the item. */
+                        <div className="interfaceLinks-option int-bi dropdownItem devE-projMenuOff">
+                          <span
+                            className="devE-projMenuItem"
+                            aria-disabled="true"
+                            aria-describedby={'devEPubMenuTip-' + project.id}
+                          >
+                            <EPublishIcon />
+                            {tK('developer.home.project_menu.publish.button')}
+                          </span>
+                          <span className="devE-projMenuNote" id={'devEPubMenuTip-' + project.id}>
+                            {E_CONFIRM_PUBLISH_TIP()}
+                          </span>
+                        </div>
                       )}
                     </DropdownMenu>
                   </div>
@@ -3535,18 +3597,32 @@ const EHome = ({
                         {tK('developer.home.project_menu.submitted.note')}
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        className="devE-chip"
-                        data-agent-action="publish-project"
-                        onClick={() => {
-                          DeveloperAnalytics.clicked('publish_project', { itemType: 'project', itemId: project.id });
-                          open({ screen: 'share', projectId: project.id });
-                        }}
-                      >
-                        <EPublishIcon />
-                        {tK('developer.home.project_menu.publish.button')}
-                      </button>
+                      <ETipWrap>
+                        {/* Off while the email needs confirming, with the same tooltip style as Add key. The chips show on
+                            wider screens only, so phones get no tooltip (the ⋮ menu item carries the note). */}
+                        <button
+                          type="button"
+                          className="devE-chip"
+                          data-agent-action="publish-project"
+                          aria-disabled={!canCreate ? 'true' : null}
+                          aria-describedby={!canCreate && !isPhone ? 'devEPubTip-' + project.id : null}
+                          onClick={() => {
+                            if (!canCreate) {
+                              return;
+                            }
+                            DeveloperAnalytics.clicked('publish_project', { itemType: 'project', itemId: project.id });
+                            open({ screen: 'share', projectId: project.id });
+                          }}
+                        >
+                          <EPublishIcon />
+                          {tK('developer.home.project_menu.publish.button')}
+                        </button>
+                        {!canCreate && !isPhone ? (
+                          <span className="devPocPopover devE-tip" id={'devEPubTip-' + project.id} role="tooltip">
+                            {E_CONFIRM_PUBLISH_TIP()}
+                          </span>
+                        ) : null}
+                      </ETipWrap>
                     )}
                   </span>
                 </div>
@@ -3559,7 +3635,7 @@ const EHome = ({
                     <tbody>
                       {project.keys.map((apiKey) => (
                         <tr key={apiKey.id} className={'devE-keyRowT' + (apiKey.id === freshKeyId ? ' is-new' : '')}>
-                          <td data-l={vK('developer.home.keys_table.name.label')} dir="auto">
+                          <td data-l={vK('developer.home.keys_table.name.label')}>
                             <EKeyName name={apiKey.label} />
                             {/* Narrow desktop tables fold the Created column into this caption (s2.css). */}
                             <span className="devE-keyDateSub" aria-hidden="true">
@@ -3574,7 +3650,9 @@ const EHome = ({
                                 (shownIds.includes(apiKey.id) && keyValues[apiKey.id] ? ' is-shown' : '')
                               }
                             >
-                              <code className="devE-keyText" dir="ltr">
+                              {/* Hotjar and VWO keep a shown key out of their recordings if they were loaded before the
+                                  page was opened in the app. */}
+                              <code className="devE-keyText nls_protected" dir="ltr" data-hj-suppress="">
                                 {shownIds.includes(apiKey.id) && keyValues[apiKey.id]
                                   ? keyValues[apiKey.id]
                                   : apiKey.prefix + '••••'}
@@ -3821,12 +3899,23 @@ const EReconfirmBanner = ({ sentAt, run }) => {
 };
 
 /* Kept outside the component: a request can re-mount it, and a link sent a moment ago must still
-   show "Check your email". A reload starts a new visit. */
+   show "Check your email". A reload clears it; the server's sent time then keeps "Check your email" while the link
+   is live. */
 let eSentThisVisit = false;
 let eStarted = E_CONTINUE;
+/* The step a reload or a return to the page left off on, read before the reader app replaces the history entry. */
+let eReloadedStep = (() => {
+  try {
+    const st = typeof window !== 'undefined' && window.history.state;
+    return st && typeof st.devIdx === 'number' ? st : null;
+  } catch (e) {
+    return null;
+  }
+})();
 
 const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessage, homeSignal, flowId }) => {
   const [view, setViewRaw] = useState(null); // {screen, projectId, keyId, inSetup}
+  const isPhoneE = useEIsPhone();
   const setView = setViewRaw;
   const [freshKeyId, setFreshKeyId] = useState(null);
   const [freshKeyValue, setFreshKeyValue] = useState(null); // a new key's value, from its creation answer only
@@ -3855,6 +3944,9 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   const [started, setStartedState] = useState(eStarted);
   const setStarted = (v) => {
     eStarted = v;
+    if (!v) {
+      eClearSetupDrafts();
+    }
     setStartedState(v);
   };
 
@@ -3869,7 +3961,14 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   const writeHistory = (method, idx, v, st) => {
     try {
       window.history[method](
-        { ...(window.history.state || {}), devIdx: idx, devView: v, devStarted: !!st },
+        {
+          ...(window.history.state || {}),
+          devIdx: idx,
+          devView: v,
+          devStarted: !!st,
+          /* The entries below this one, so after a reload going home can still find the home or welcome entry. */
+          devKeys: hist.current.keys.slice(0, idx),
+        },
         '',
         window.location.href
       );
@@ -3878,8 +3977,22 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     }
   };
   useEffect(() => {
-    hist.current.keys = [histKey(view, started)];
-    writeHistory('replaceState', 0, view, started);
+    const back = eReloadedStep;
+    eReloadedStep = null;
+    if (back && !(back.devView && back.devView.screen === 'wait')) {
+      const restoredView = back.devView || null;
+      const restoredStarted = !!back.devStarted;
+      hist.current.idx = back.devIdx;
+      hist.current.keys = (Array.isArray(back.devKeys) ? back.devKeys : []).slice(0, back.devIdx);
+      hist.current.keys[back.devIdx] = histKey(restoredView, restoredStarted);
+      writeHistory('replaceState', back.devIdx, restoredView, restoredStarted);
+      hist.current.popped = histKey(restoredView, restoredStarted) !== histKey(view, started);
+      setViewRaw(restoredView);
+      setStarted(restoredStarted);
+    } else {
+      hist.current.keys = [histKey(view, started)];
+      writeHistory('replaceState', 0, view, started);
+    }
     const onPop = (e) => {
       const st = e.state || {};
       if (typeof st.devIdx !== 'number') {
@@ -3916,11 +4029,15 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       return;
     }
     if (!view) {
-      /* Home: back to the nearest home entry below, if there is one. */
-      let j = h.idx - 1;
-      while (j >= 0 && h.keys[j] !== key) {
-        j -= 1;
+      /* Get started adds an entry, so Back from the first step returns to the welcome screen. */
+      if (started && h.keys[h.idx] === histKey(null, false)) {
+        h.idx += 1;
+        h.keys = h.keys.slice(0, h.idx).concat(key);
+        writeHistory('pushState', h.idx, view, started);
+        return;
       }
+      /* Home: back to the first home or welcome entry below, if there is one, so Back from home then leaves. */
+      const j = h.keys.findIndex((k, i) => i < h.idx && k && JSON.parse(k)[0] === null);
       if (j >= 0) {
         h.goingHome = true;
         const steps = j - h.idx;
@@ -4075,6 +4192,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     (fn) =>
     (...args) => {
       DeveloperAnalytics.stepCompleted('skipped');
+      eClearSetupDrafts();
       return fn(...args);
     };
   const advance = (attributes) => {
@@ -4092,6 +4210,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   /* Room for one more project: under the limit and with a confirmed email, as for New project. */
   const canAddProject = state.projects.length < (state.maxProjects || 10) && accountVerified(state);
   const home = () => {
+    eClearSetupDrafts();
     setView(null);
     eScrollTop();
   };
@@ -4186,12 +4305,22 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
      the home, so the page starts with the banners and projects (Penina, 2026-11-08). */
   /* Publish a project first; every link has only a leading icon, no external arrow after it (Penina, 2026-11-08).
      The two that open another site say so to screen readers. */
-  const resourceLinks = (
-    <React.Fragment>
+  /* Off while the email needs confirming, like Publish on the project cards: a tooltip beside the title, a line under
+     it in the phones' Resources list. */
+  const publishOff = !accountVerified(state);
+  /* Rendered in the header and again in the Resources list, so each copy gets its own tooltip id. */
+  const resourceLinksFor = (where) => {
+    const tipId = 'devEPubLinkTip-' + where;
+    const publishLink = (
       <button
         type="button"
         className="devE-docsMinor devE-linkBtn"
+        aria-disabled={publishOff ? 'true' : null}
+        aria-describedby={publishOff ? tipId : null}
         onClick={() => {
+          if (publishOff) {
+            return;
+          }
           DeveloperAnalytics.clicked('publish_project');
           open({ screen: 'share', fromLink: true });
         }}
@@ -4199,48 +4328,70 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         <EPublishIcon size={12} />
         {tK('developer.frame.publish_project.button')}
       </button>
-      <a
-        className="devE-docs"
-        href={vK('developer.common.api_docs.url')}
-        target="_blank"
-        rel="noreferrer"
-        onClick={() => DeveloperAnalytics.clicked('api_docs', { elementType: 'link' })}
-      >
-        <EBookIcon size={12} />
-        {tK('developer.common.docs.link')}
-        <span className="sr-only">
-          {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
-        </span>
-      </a>
-      <a
-        className="devE-docsMinor"
-        href={vK('developer.common.library_export.url')}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => DeveloperAnalytics.clicked('download_library', { elementType: 'link' })}
-      >
-        <EDownloadIcon size={12} />
-        {tK('developer.common.download_library.link')}
-        <span className="sr-only">
-          {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
-        </span>
-      </a>
-    </React.Fragment>
-  );
+    );
+    return (
+      <React.Fragment>
+        {!publishOff ? (
+          publishLink
+        ) : isPhoneE ? (
+          <span className="devE-pubOff">
+            {publishLink}
+            <span className="devE-btnNote" id={tipId}>
+              {E_CONFIRM_PUBLISH_TIP()}
+            </span>
+          </span>
+        ) : (
+          <ETipWrap>
+            {publishLink}
+            <span className="devPocPopover devE-tip" id={tipId} role="tooltip">
+              {E_CONFIRM_PUBLISH_TIP()}
+            </span>
+          </ETipWrap>
+        )}
+        <a
+          className="devE-docs"
+          href={vK('developer.common.api_docs.url')}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => DeveloperAnalytics.clicked('api_docs', { elementType: 'link' })}
+        >
+          <EBookIcon size={12} />
+          {tK('developer.common.docs.link')}
+          <span className="sr-only">
+            {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
+          </span>
+        </a>
+        <a
+          className="devE-docsMinor"
+          href={vK('developer.common.library_export.url')}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => DeveloperAnalytics.clicked('download_library', { elementType: 'link' })}
+        >
+          <EDownloadIcon size={12} />
+          {tK('developer.common.download_library.link')}
+          <span className="sr-only">
+            {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
+          </span>
+        </a>
+      </React.Fragment>
+    );
+  };
   const header = (
     <header className="devPocPageHeader devE-pageHeader">
       <h1>
         <InterfaceText text={eBi('developer.frame.developer_tab.label')} />
       </h1>
       {/* D57 (2026-10-26): the library download is only a small link beside the API docs, never a callout. */}
-      {developerOn && state.profile && !view ? <p className="devE-headLinks">{resourceLinks}</p> : null}
+      {developerOn && state.profile && !view ? <p className="devE-headLinks">{resourceLinksFor('head')}</p> : null}
     </header>
   );
   let body;
 
   /* The welcome screen, until "Get started"; Cancel on About you comes back to it. */
   const linkLive = eLinkLive(state.confirmationSentAt);
-  /* Every visit opens on the welcome screen, its steps including "Confirm your email". "Get started" goes to step 1,
+  /* A visit opens on the welcome screen, its steps including "Confirm your email", unless a reload or Back restores the
+     step the page left off on. "Get started" goes to step 1,
      or straight to "Check your email" while a link sent earlier is still live. */
   /* The step on screen, for step_started: set with each screen below. Dialogs and the "Creating your key" loader
      aren't steps and leave it null. */
@@ -4513,6 +4664,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     body = (
       <ESetupProject
         dots={dots(1)}
+        draft="setupProject"
         backLabel={tK('developer.common.back.button')}
         onBack={back(() => setView({ screen: 'setupProfile', inSetup: true, withConfirm: view.withConfirm }))}
         onSkip={skip(() =>
@@ -4557,6 +4709,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     body = (
       <ESetupKey
         dots={dots(2)}
+        draft={'setupKey:' + project.id}
         project={project}
         failure={view.keyFailure}
         initialLabel={view.keyLabel}
@@ -4764,7 +4917,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
           <h2 className="devE-resourcesTitle" id="devEResourcesTitle">
             {tK('developer.home.resources.header')}
           </h2>
-          <p className="devE-resourcesLinks">{resourceLinks}</p>
+          <p className="devE-resourcesLinks">{resourceLinksFor('resources')}</p>
         </section>
       ) : null}
     </div>

@@ -88,6 +88,9 @@ spec:
     varnish:
       logging: {}
       replicaCount: 1
+      # Store JSON gzipped (~5-10x smaller), so the same storage holds more objects
+      # (see the gzipJson comment in helm-chart/sefaria/values.yaml).
+      gzipJson: true
       resources:
         requests:
           memory: "17Gi"
@@ -207,7 +210,8 @@ spec:
       SEARCH_PORT: "9200"
       SEARCH_PATH: ""
       SEARCH_SSL_ENABLE: false
-      disableScraping: false
+      # robots.txt Disallow: / and an X-Robots-Tag: noindex header, so preprod stays out of search indexes
+      disableScraping: true
       replicaCount: 1
       resources:
         requests:

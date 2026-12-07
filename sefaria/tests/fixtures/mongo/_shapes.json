@@ -738,6 +738,22 @@
    ],
    "schema_sha": "44136fa355b3"
   },
+  "user_last_place": {
+   "optional": [
+    "language"
+   ],
+   "required": [
+    "book",
+    "he_ref",
+    "history_id",
+    "ref",
+    "server_time_stamp",
+    "time_stamp",
+    "uid",
+    "versions"
+   ],
+   "schema_sha": "44136fa355b3"
+  },
   "vstate": {
    "optional": [
     "first_section_ref",

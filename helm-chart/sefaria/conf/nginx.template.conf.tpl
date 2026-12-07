@@ -156,6 +156,13 @@ http {
     default '';    # otherwise, make it empty so add_header emits nothing
   }
   add_header 'Access-Control-Allow-Origin' $cors_header always;
+{{- if .Values.nginx.disableScraping }}
+
+  # Non-prod environments must stay out of search indexes. robots.txt alone isn't enough: Cloudflare's
+  # managed robots.txt can prepend "User-agent: *  Allow: /", which wins over our "Disallow: /", and
+  # pages canonical to their own host would then be indexed as duplicates of prod.
+  add_header X-Robots-Tag "noindex, nofollow" always;
+{{- end }}
 
 {{ if and .Values.authService.enabled .Values.gateway.enabled }}  # keyStatus: ext_authz sends x-sefaria-key-status: not_accepted when a bad key was answered as anonymous
   # (ungated, or observe mode). Echo it to the caller; Access-Control-Expose-Headers lets browsers read it cross-origin.
