@@ -5,6 +5,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
+import Sefaria from '../sefaria/sefaria';
 import LibraryAssistantSettings, {
   changedSectionIndex,
   describeRun,
@@ -375,6 +376,21 @@ describe('LibraryAssistantSettings', () => {
     const link = byText('#about-personalization a', 'Learn more');
     expect(link.getAttribute('href')).toBe('https://help.sefaria.org/hc/en-us');
     expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('Learn more falls back to the Help Center when the translated address is not on it', async () => {
+    const original = Sefaria._keyedString;
+    Sefaria._keyedString = (id) =>
+      id === 'assistant_settings.personalized.learn_more.url' ? 'javascript:alert(1)' : original(id);
+    try {
+      global.fetch.mockImplementation(() => reply(state()));
+      await render();
+      expect(byText('#about-personalization a', 'Learn more').getAttribute('href')).toBe(
+        'https://help.sefaria.org/hc/en-us'
+      );
+    } finally {
+      Sefaria._keyedString = original;
+    }
   });
 
   it('shows the fixed refusal message, not the model reason, when an edit is refused', async () => {

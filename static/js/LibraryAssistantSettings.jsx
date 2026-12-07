@@ -18,6 +18,9 @@ import { useDialogKeys } from './common/useDialogKeys';
 // ?la_mock=1 (not in production) swaps the server for an in-memory one, to look at the design without the
 // personalization server.
 const MAX_TEXT = 300;
+// A translated Help Center address is used only when it points at the Help Center.
+const HELP_CENTER_PREFIX = 'https://help.sefaria.org/';
+const HELP_CENTER_FALLBACK = 'https://help.sefaria.org/hc/en-us';
 
 /* Product strings come from Weblate keys (static/js/sefaria/i18n/interface/*.json, "assistant_settings." keys) in the
    interface language; {name} placeholders are filled with plain values. The staff testing tools stay English. */
@@ -54,7 +57,8 @@ const STRINGS = {
   },
   // The Help Center address lives in Weblate so Hebrew can point to the Hebrew article.
   get learnMoreUrl() {
-    return L('assistant_settings.personalized.learn_more.url');
+    const url = L('assistant_settings.personalized.learn_more.url');
+    return url.startsWith(HELP_CENTER_PREFIX) ? url : HELP_CENTER_FALLBACK;
   },
   get newTab() {
     return ' ' + L('developer.common.opens_in_new_tab.aria');
