@@ -32,21 +32,15 @@ UPLOAD_ROOT = "https://bigquery.googleapis.com/upload/bigquery/v2"
 
 logger = logging.getLogger(__name__)
 
-# The CronJob has activeDeadlineSeconds 1800. Every call has a timeout, a retry is capped, and a table's poll has a
-# deadline, so six tables fit inside it (see worst_case_seconds).
+# The CronJob has activeDeadlineSeconds 1800. The Loader holds one run-level deadline (RUN_DEADLINE, under that), and
+# every HTTP call and every retry wait is cut to the time left, so a stalled BigQuery ends the run with a BigQueryError
+# before the CronJob would kill it.
 HTTP_TIMEOUT = (10, 120)  # connect, read
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 MAX_RETRIES = 3
 RETRY_WAIT_CAP = 10
 POLL_DEADLINE = 200
-
-
-def worst_case_seconds(tables=None):
-    """The longest the loader waits on its own account for this many tables (default: all): each table's poll
-    deadline plus the backoff waits of its upload and of its polls. Time spent inside an HTTP call is bounded
-    separately, by HTTP_TIMEOUT."""
-    count = len(TABLES) if tables is None else tables
-    return count * (POLL_DEADLINE + 2 * MAX_RETRIES * RETRY_WAIT_CAP)
+RUN_DEADLINE = 1700
 
 
 # project_reach holds the publish form's choice, or the number typed under "Other".
@@ -384,13 +378,36 @@ def authorized_session(credentials_file=""):
 class Loader:
     """Replaces BigQuery tables through load jobs (REST, so no client library is needed)."""
 
-    def __init__(self, session, project, dataset, location, poll_seconds=2, timeout_seconds=POLL_DEADLINE):
+    def __init__(
+        self,
+        session,
+        project,
+        dataset,
+        location,
+        poll_seconds=2,
+        timeout_seconds=POLL_DEADLINE,
+        run_seconds=RUN_DEADLINE,
+    ):
         self.session = session
         self.project = project
         self.dataset = dataset
         self.location = location
         self.poll_seconds = poll_seconds
         self.timeout_seconds = timeout_seconds
+        self.run_seconds = run_seconds
+        self.deadline = None
+
+    def start_run(self):
+        """Starts the run-level clock; sync() calls this once, and a lone load() starts it if nobody has."""
+        self.deadline = time.monotonic() + self.run_seconds
+
+    def _time_left(self, table):
+        if self.deadline is None:
+            self.start_run()
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise BigQueryError(f"The sync ran out of time ({self.run_seconds}s) while loading {table}.")
+        return left
 
     def job_body(self, table, description, schema):
         return {
@@ -425,6 +442,7 @@ class Loader:
             "post",
             f"{UPLOAD_ROOT}/projects/{self.project}/jobs?uploadType=multipart",
             f"starting the load of {table}",
+            table,
             data=payload,
             headers={"Content-Type": f"multipart/related; boundary={boundary}"},
         )
@@ -435,13 +453,16 @@ class Loader:
             job = self._json(response, f"starting the load of {table}")
         return self._wait(job, table)
 
-    def _send(self, method, url, doing, **kwargs):
+    def _send(self, method, url, doing, table, **kwargs):
         """One HTTP call with a timeout, retried (capped, with exponential backoff) on 429/5xx and connection
-        errors. Returns the last response; any other failure is raised as a BigQueryError."""
+        errors. The timeout and each backoff are never longer than the run time left; when it is gone, a
+        BigQueryError names the table. Returns the last response; any other failure is raised as a BigQueryError."""
         for attempt in range(MAX_RETRIES + 1):
             last = attempt == MAX_RETRIES
+            left = self._time_left(table)
+            timeout = tuple(min(seconds, left) for seconds in HTTP_TIMEOUT)
             try:
-                response = getattr(self.session, method)(url, timeout=HTTP_TIMEOUT, **kwargs)
+                response = getattr(self.session, method)(url, timeout=timeout, **kwargs)
             except (requests.ConnectionError, requests.Timeout) as e:
                 if last:
                     raise BigQueryError(f"Could not reach BigQuery while {doing}: {e}") from e
@@ -450,7 +471,7 @@ class Loader:
             else:
                 if response.status_code not in RETRY_STATUSES or last:
                     return response
-            time.sleep(min(2**attempt, RETRY_WAIT_CAP))
+            time.sleep(min(2**attempt, RETRY_WAIT_CAP, self._time_left(table)))
 
     def _wait(self, job, table):
         job_id = job["jobReference"]["jobId"]
@@ -458,11 +479,12 @@ class Loader:
         while job.get("status", {}).get("state") != "DONE":
             if time.monotonic() > deadline:
                 raise BigQueryError(f"The load of {table} (job {job_id}) did not finish in {self.timeout_seconds}s.")
-            time.sleep(self.poll_seconds)
+            time.sleep(min(self.poll_seconds, self._time_left(table)))
             response = self._send(
                 "get",
                 f"{API_ROOT}/projects/{self.project}/jobs/{job_id}",
                 f"checking the load of {table}",
+                table,
                 params={"location": self.location},
             )
             job = self._json(response, f"checking the load of {table}")
@@ -485,6 +507,7 @@ def sync(loader, tables=None, now=None):
     some tables at the new synced_at and the rest at an older one.
     """
     counts = {}
+    loader.start_run()
     for table, description, schema, rows in iter_snapshot(tables, now):
         loader.load(table, description, schema, rows)
         counts[table] = len(rows)

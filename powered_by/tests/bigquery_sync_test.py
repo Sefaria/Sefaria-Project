@@ -5,6 +5,7 @@ database, the load job it sends, and that the command does nothing until it is c
 
 import json
 import logging
+import types
 from datetime import UTC, datetime
 from io import StringIO
 from unittest import mock
@@ -387,10 +388,34 @@ def test_retry_a_request_error_becomes_a_bigquery_error(no_sleep):
         bigquery_sync.Loader(session, "p", "d", "US", poll_seconds=0).load("api_tiers", "", [], [])
 
 
-def test_budget_the_worst_case_for_all_tables_is_under_the_cronjob_deadline():
-    assert bigquery_sync.POLL_DEADLINE == 200
-    assert bigquery_sync.worst_case_seconds() < 1800
-    assert bigquery_sync.worst_case_seconds(len(bigquery_sync.TABLES)) < 1800
+def test_budget_a_stalled_session_ends_in_a_bigquery_error_before_the_deadline():
+    clock = [1000.0]
+    deadline = clock[0] + 300
+    seen = []
+
+    def sleep(seconds):
+        seen.append(("sleep", seconds, deadline - clock[0]))
+        clock[0] += seconds
+
+    fake_time = types.SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep)
+
+    class StalledSession:
+        def post(self, url, data, headers, timeout=None):
+            seen.append(("post", timeout, deadline - clock[0]))
+            clock[0] += timeout[1]  # every call waits out its whole read timeout
+            raise requests.Timeout("stalled")
+
+    loader = bigquery_sync.Loader(StalledSession(), "p", "d", "US", run_seconds=300)
+    with (
+        mock.patch.object(bigquery_sync, "time", fake_time),
+        pytest.raises(bigquery_sync.BigQueryError, match="api_tiers"),
+    ):
+        loader.load("api_tiers", "", [], [])
+
+    assert clock[0] <= deadline
+    assert len([step for step in seen if step[0] == "post"]) > 1
+    for kind, wait, left in seen:
+        assert (wait[1] if kind == "post" else wait) <= left, (kind, wait, left)
 
 
 def test_empty_table_still_sends_a_valid_load_request(no_sleep):
@@ -464,6 +489,9 @@ def test_one_table_at_a_time_the_loader_gets_one_before_the_next_is_built():
     tables = {name: ("d", [], source(name)) for name in ("first", "second")}
 
     class Loader:
+        def start_run(self):
+            pass
+
         def load(self, table, description, schema, rows):
             events.append(f"loaded {table}")
 
