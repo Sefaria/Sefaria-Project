@@ -164,6 +164,8 @@
   /* ── Layout constants ─────────────────────────────── */
   --sefaria-header-height: 60px;
   --sefaria-reader-controls-height: 60px;
+  /* the reader experiment bar (src/ui/ExperimentBar): its height is reserved in the first paint, so nothing shifts on hydration */
+  --sefaria-experiment-bar-height: 40px;
   --sefaria-nav-sidebar-width: 420px;
   --sefaria-nav-menu-width: 725px;
   --sefaria-layout-max: 1485px;

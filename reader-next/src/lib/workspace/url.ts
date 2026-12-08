@@ -21,6 +21,7 @@ import { leaf, row } from "~/lib/layout/tree";
 import { refToUrl, urlToRef } from "~/lib/ref/url";
 import { decodeVtitle, encodeVtitle, versionParamToApi } from "~/lib/reader/url-state";
 import { CTX_PARAM, parseCtx } from "~/lib/reader/ctx";
+import { parseReserved } from "~/lib/reader/reserved-params";
 import type { AsideState, PanelId, PanelState, TextPanelState, Workspace } from "./types";
 import { panelOrder } from "./ops";
 
@@ -92,10 +93,12 @@ export function decodeWorkspace(firstRef: string, search: RawSearch): Workspace 
     p.link = { to: `p${l.leader}` as PanelId, ...(l.away ? { away: true as const } : {}) };
   }
   const ctx = parseCtx(search[CTX_PARAM]);
+  const exp = parseReserved("exp", search.exp);
   return {
     panels: Object.fromEntries(panels.map((p) => [p.id, p])),
     layout: panels.length === 1 ? leaf(panels[0]!.id) : row(...panels.map((p) => leaf(p.id))),
     ...(ctx ? { ctx } : {}),
+    ...(exp ? { exp } : {}),
   };
 }
 
@@ -277,6 +280,9 @@ function workspaceParams(ws: Workspace, d: UrlDefaults): { path: string; params:
   if (links) params.push(raw(LINK_PARAM, links));
   const ctx = parseCtx(ws.ctx);
   if (ctx) params.push(raw(CTX_PARAM, ctx));
+  // an experiment try-link not yet resolved (lib/experiments/param.ts), after the context
+  const exp = parseReserved("exp", ws.exp);
+  if (exp) params.push(raw("exp", exp));
   return { path, params };
 }
 

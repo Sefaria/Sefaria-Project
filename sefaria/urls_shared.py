@@ -28,6 +28,8 @@ shared_patterns = [
     path("", include("sso.urls")),
     # Everything Sefaria serves for Sefaria Social (social/urls.py, social/README.md).
     path("", include("social.urls")),
+    # Reader Experiments: the catalogue and its routes under /api/experiments (experiments/urls.py, experiments/README.md).
+    path("", include("experiments.urls")),
     re_path(r"^login/?$", sefaria_views.CustomLoginView.as_view(), name="login"),
     re_path(r"^register/?$", sefaria_views.register, name="register"),
     re_path(r"^enable-library-assistant/?$", reader_views.enable_library_assistant, name="enable_library_assistant"),

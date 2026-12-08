@@ -31,3 +31,8 @@ READER_OPTIN_AUDIENCE = "feature.reader.optin.audience"
 # into the legacy reader; Django never sets the cookie, clears it on Library responses and refuses the switch to it
 # (sefaria/helper/reader_choice.py). Bool; missing or anything but true = false.
 READER_NEXT_DISABLED = "feature.reader.next.disabled"
+
+# Kill switch for every Reader Experiment: when true, experiments/access.py may_enter refuses all of them and the new reader's client
+# ejects whoever is inside one. Read straight from the database through experiments/live.py (a 30-second cache), not remoteConfigCache,
+# so it reaches every pod without a restart. Bool; missing or anything but true = false. Created by migration 0006.
+READER_EXPERIMENTS_DISABLED = "feature.reader.experiments.disabled"

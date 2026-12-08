@@ -91,6 +91,11 @@ export interface Workspace {
    * operation and written back last so the reader's own rewrites (scroll, panels, canonicalize) keep it.
    */
   ctx?: string;
+  /**
+   * An experiment try-link not yet resolved (`exp`, lib/reader/reserved-params.ts, src/lib/experiments/param.ts): kept like `ctx` until
+   * the reader has shown its confirmation sheet and removed it.
+   */
+  exp?: string;
 }
 
 export const EMPTY_WORKSPACE: Workspace = { panels: {}, layout: null };

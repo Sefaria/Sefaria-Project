@@ -46,6 +46,8 @@ export interface ResourcesViewProps {
   findingsCount?: number;
   /** Interactive pages on the selection (CON-075): undefined leaves the row out (the lab is off, or no Social server); 0 hides it. */
   assetsCount?: number;
+  /** The active reader experiment's side panel, by its title (SHL-096): a Tools row that opens it; undefined leaves the row out. */
+  experimentPanel?: { en: string; he: string };
 }
 
 interface ToolRow {
@@ -77,8 +79,9 @@ const visible = (r: ToolRow) => r.count === undefined || r.count === null || r.c
  * @feature CON-023 Top-level summary: Quoting Commentary merged, collapse to 4
  * @feature CON-024 Essay links in summary
  * @feature CON-073 Findings anchored to this text
+ * @feature SHL-096 Reader experiments: modules, slots and the host (the experiment's side panel row)
  */
-export function ResourcesView({ hrefFor, summary, catalog, basePath, search = "", onNavigate, counts, notesCount = 0, sheetsHref, showCompare, signedIn = false, moderator = false, lang, findingsCount, assetsCount }: ResourcesViewProps) {
+export function ResourcesView({ hrefFor, summary, catalog, basePath, search = "", onNavigate, counts, notesCount = 0, sheetsHref, showCompare, signedIn = false, moderator = false, lang, findingsCount, assetsCount, experimentPanel }: ResourcesViewProps) {
   const href_ = (v: ConnectionsView) => (hrefFor ? hrefFor(v) : withHref(basePath ?? "", v, search));
   const [expanded, setExpanded] = useState(false);
   // section names in the interface's language, the old client's words
@@ -110,6 +113,7 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
     ...(assetsCount ? [{ key: "assets", label: { en: "Interactive Pages", he: "דפים אינטראקטיביים" }, icon: "layers" as const, view: mode("Assets"), count: assetsCount }] : []),
   ];
   const tools: ToolRow[] = [
+    ...(experimentPanel ? [{ key: "experiment", label: experimentPanel, icon: "flask" as const, view: mode("Experiment"), alwaysShow: true }] : []),
     { key: "add", label: { en: "Add to Sheet", he: "הוספה לדף מקורות" }, icon: "file-plus", view: mode("Add To Sheet") },
     { key: "dictionaries", label: { en: "Dictionaries", he: "מילונים" }, icon: "book", view: mode("Lexicon") },
     ...(showCompare ? [{ key: "compare", label: { en: "Compare Text", he: "טקסט להשוואה" }, icon: "columns" as const, view: mode("Add Connection") }] : []),

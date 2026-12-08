@@ -50,6 +50,15 @@ describe("kill switch (remote config feature.reader.next.disabled)", () => {
     expect(writes).toContain("reader_social=; max-age=0; path=/; samesite=lax");
   });
 
+  // @feature SHL-095
+  it("on, for a reader in an experiment (only reader_exp): clears that cookie and reloads", () => {
+    const { doc, writes } = fakeDoc("a=1; reader_exp=sample_reading_time");
+    const reload = vi.fn();
+    expect(applyKillSwitch({ "feature.reader.next.disabled": true }, { doc, hostname: "www.sefaria.org", reload, storage: memory() })).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(writes).toContain("reader_exp=; max-age=0; path=/; samesite=lax");
+  });
+
   it("off, or no cookie: nothing happens", () => {
     const reload = vi.fn();
     expect(applyKillSwitch({ "feature.reader.next.disabled": false }, { ...fakeDoc("reader_version=next"), hostname: "x.org", reload, storage: memory() })).toBe(false);
@@ -79,6 +88,16 @@ describe("reloading out of this client", () => {
     reloadWithoutFollow(loc);
     expect(loc.replace).toHaveBeenCalledWith("/Genesis.1?lang=en&with=Share#x");
     expect(loc.reload).not.toHaveBeenCalled();
+  });
+
+  // @feature SHL-095
+  it("drops an experiment try-link (`exp`, routed here by nginx) too", () => {
+    const loc = fakeLoc("?exp=sample_reading_time&lang=en");
+    reloadWithoutFollow(loc);
+    expect(loc.replace).toHaveBeenCalledWith("/Genesis.1?lang=en#x");
+    const only = fakeLoc("?exp=sample_reading_time");
+    reloadWithoutFollow(only);
+    expect(only.replace).toHaveBeenCalledWith("/Genesis.1#x");
   });
 });
 
