@@ -8,6 +8,12 @@ Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader ha
 
 - **SHL-093**: reader-next cauldron and loopback can host a persistent YouTube player above a linked asset. Its private media port reports the content clock, so a presentation follows playback and seeking while pauses hold its position. Manual ad hold supplements duration and player-state checks. The asset's sandbox and CSP remain unchanged. See [the experiment](../ASSET_VIDEO_EXPERIMENT.md).
 
+## 2026-12-01 — decorations beside segments for a surface
+
+### Built
+
+- **SHL-095** SurfaceHost 1.3 adds the optional `reader.segments`: a surface opens a decoration layer and names the segment refs it marks; the reader gives it an element in a slot beside each of those segments, in the gutter after the text, while they are on the page. The slot is fixed in width, never part of the text and never re-renders a verse (Sefaria Social: where each person in a room is reading).
+
 ## 2026-12-01 — a live room beside the social page
 
 ### Changed

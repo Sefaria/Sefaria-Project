@@ -3257,6 +3257,26 @@
   "refs": []
  },
  {
+  "id": "SHL-095",
+  "area": "reader-shell",
+  "group": "Surfaces",
+  "name": "SurfaceHost 1.3: decoration layers beside segments (rebuild)",
+  "summary": "SurfaceHost 1.3 adds the optional reader.segments: a surface opens a decoration layer (an id, a slot and a mount function) and sets which segment refs carry it; the reader puts an element for it in a slot beside each of those segments while they are on the page, and removes it (running the surface's cleanup) when they go. For Sefaria Social's marks of where each person in a room is reading.",
+  "details": [
+   "Each segment renders an empty slot (data-decorations) in the gutter after the text, between the text and the connections dot: 16px wide, clipped inline, out of the flow, hidden when empty and in print. React never fills it, so decorations cost the memoised segments no re-render and never move a line.",
+   "src/lib/surfaces/segments.ts fills the slots outside React: one MutationObserver while a layer is open (none otherwise), settled once per frame; the same ref in two panels gets two elements.",
+   "Nothing in a slot is text: it is data-no-select (never selected or copied), and a click in it does not select the verse.",
+   "Checked: layer ids are the surface's id, a dot and a name (64 characters at most); at most 500 refs of 1-200 characters without control characters; a bad call or a throwing mount is reported, never thrown.",
+   "Optional: a surface built for 1.0-1.2 ignores it; a 1.3 surface draws nothing beside segments on an older reader."
+  ],
+  "tier": "optional",
+  "src": "reader-next: contract/surface-host.v1.ts, src/lib/surfaces/segments.ts, src/lib/surfaces/host.ts, src/features/surfaces/SurfaceMount.tsx, src/ui/Segment/Segment.tsx",
+  "audience": "all",
+  "platform": "all",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
   "id": "SHL-090",
   "area": "reader-shell",
   "group": "Linked panels",
