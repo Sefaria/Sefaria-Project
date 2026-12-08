@@ -61,6 +61,10 @@
       "description": "Operations related to validating and analyzing text references"
     },
     {
+      "name": "AI",
+      "description": "Operations powered by AI models, such as semantic search"
+    },
+    {
       "name": "Misc",
       "description": "Miscellaneous API endpoints"
     }
@@ -13262,7 +13266,7 @@
         "summary": "Semantic Search",
         "description": "Search Sefaria's library by meaning rather than by exact wording. The `query` is converted to an embedding and compared against embeddings of chunks of library text (a k-nearest-neighbors search), so results can match a question or an idea even when they share no words with it. Results are returned in order of similarity, most similar first.\n\nThis endpoint requires an API key, sent in the `x-api-key` header. Requests without a valid key are rejected with a `401`.\n\nFor keyword search, use the Search endpoint (`/api/search-wrapper`) instead.",
         "tags": [
-          "Misc"
+          "AI"
         ],
         "security": [
           {
