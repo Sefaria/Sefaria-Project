@@ -109,6 +109,16 @@
 [data-language="bilingual"][data-bilayout="stacked"] .segment[data-sides="primary"]:has(> .body > .primary[dir="ltr"]) :is(.number, .dot) { direction: ltr; --_start: var(--_left); --_end: var(--_right); }
 .dotInner { display: inline-block; width: var(--sefaria-link-dot-size); height: var(--sefaria-link-dot-size); border-radius: var(--sefaria-radius-round); background: var(--sefaria-color-text-muted); vertical-align: middle; }
 
+/* SurfaceHost 1.3 decorations (lib/surfaces/segments.ts): a 16px column in the gutter after the text, between the text and the
+   connections dot, on the segment's first line. Its width is fixed and its overflow clipped inline, so nothing a surface puts in it
+   can cover the text, the dot or the number, or move a line; it grows down only, out of the flow. Empty, it takes no space. */
+.decorations { position: absolute; top: 0; inset-inline-end: calc(-1 * var(--_end) + 30px); width: 16px; display: flex; flex-direction: column; align-items: center; gap: 2px; overflow-x: clip; user-select: none; font-family: var(--sefaria-font-ui-en); font-size: 1em; line-height: inherit; }
+.decorations:empty { display: none; }
+[data-language="english"] .segment:has(> .body > .translation[dir="rtl"]) .decorations { direction: rtl; --_end: var(--_left); }
+[data-language="hebrew"] .segment:has(> .body > .primary[dir="ltr"]) .decorations { direction: ltr; --_end: var(--_right); }
+[data-layout="continuous"] .decorations { top: auto; inset-inline-end: calc(var(--_pad, 30px) - 48px + 34px); }
+@media print { .decorations { display: none; } }
+
 /* Print (legacy s2-print.css, linked media=print on every reader page): segment numbers stay, at the top of their segment; the
    connection dots do not. */
 @media print { .dot { display: none; } .number { top: 0; } }

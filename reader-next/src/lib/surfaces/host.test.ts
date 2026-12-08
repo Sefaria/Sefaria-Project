@@ -42,9 +42,9 @@ function hostWith(over: Partial<SurfaceHostDeps> = {}, initial?: string) {
 
 // @feature SHL-078
 describe("the SurfaceHost", () => {
-  it("is contract 1.2 and hands over the reader's own state API, and its commands seen as text panels only", () => {
+  it("is contract 1.3 and hands over the reader's own state API, and its commands seen as text panels only", () => {
     const { host, deps } = hostWith();
-    expect(host.contract).toEqual({ major: 1, minor: 2 });
+    expect(host.contract).toEqual({ major: 1, minor: 3 });
     expect(host.reader.state).toBe(deps.state);
     // asset panels are not part of contract 1.x (workspace-view.ts): the commands are a view of the reader's own
     expect(host.reader.commands.canonicalize).toBe(deps.commands.canonicalize);
@@ -287,7 +287,6 @@ describe("SurfaceHost 1.2 ui.chrome", () => {
     const subs = new Set<() => void>();
     const chrome = { get: () => insets, subscribe: (cb: () => void) => (subs.add(cb), () => void subs.delete(cb)) };
     const { host } = hostWith({ chrome });
-    expect(host.contract).toEqual({ major: 1, minor: 2 });
     expect(host.ui.chrome?.get()).toEqual({ top: 60, inlineStart: 0, inlineEnd: 420, bottom: 0 });
     const cb = vi.fn();
     const off = host.ui.chrome!.subscribe(cb);
@@ -297,5 +296,18 @@ describe("SurfaceHost 1.2 ui.chrome", () => {
     expect(host.ui.chrome?.get().inlineEnd).toBe(0);
     off();
     expect(hostWith().host.ui.chrome).toBeUndefined();
+  });
+});
+
+describe("SurfaceHost 1.3 reader.segments", () => {
+  // @feature SHL-095 SurfaceHost 1.3: decoration layers beside segments (rebuild)
+  it("passes the reader's decoration layers through, and is absent when the reader gives none", () => {
+    const layer = { set: vi.fn(), dispose: vi.fn() };
+    const segments = { layer: vi.fn(() => layer) };
+    const { host } = hostWith({ segments });
+    const mount = () => () => {};
+    expect(host.reader.segments?.layer("social.presence", { slot: "inline-end", mount })).toBe(layer);
+    expect(segments.layer).toHaveBeenCalledWith("social.presence", { slot: "inline-end", mount });
+    expect(hostWith().host.reader.segments).toBeUndefined();
   });
 });
