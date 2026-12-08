@@ -19,6 +19,7 @@ import {
   readState,
   requestNewLink,
   revealKey,
+  sessionGone,
   saveProfile,
   sendConfirmation,
   setKeyRestriction,
@@ -191,7 +192,9 @@ const HelpIcon = () => (
 
 /* icon: "info" (default) or "help". above: opens over the label instead of over the field.
    interactive: the tip holds a link, so it stays open while the pointer is on the icon or the tip (with a short
-   grace period to cross the gap), and the icon is a real button for keyboard users (Escape closes). */
+   grace period to cross the gap), and the icon is a real button for keyboard users.
+   Escape closes an open tip wherever focus is, including one opened by hovering (WCAG 1.4.13), and only the tip: focus
+   stays put and a dialog under it stays open. */
 const InfoTip = ({ fieldId, wide, icon = 'info', above = false, interactive = false, label, lead, children }) => {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef(null);
@@ -204,6 +207,21 @@ const InfoTip = ({ fieldId, wide, icon = 'info', above = false, interactive = fa
     closeTimer.current = setTimeout(() => setOpen(false), interactive ? 200 : 0);
   };
   useEffect(() => () => clearTimeout(closeTimer.current), []);
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        clearTimeout(closeTimer.current);
+        setOpen(false);
+      }
+    };
+    // Capture, so the tip closes before a dialog's own Escape handling sees the key.
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [open]);
   useEffect(() => {
     const field = document.getElementById(fieldId);
     if (!field) {
@@ -233,15 +251,6 @@ const InfoTip = ({ fieldId, wide, icon = 'info', above = false, interactive = fa
           ? (e) => {
               if (!e.currentTarget.contains(e.relatedTarget)) {
                 hideSoon();
-              }
-            }
-          : undefined
-      }
-      onKeyDown={
-        interactive
-          ? (e) => {
-              if (e.key === 'Escape') {
-                setOpen(false);
               }
             }
           : undefined
@@ -591,7 +600,6 @@ const emptyProfile = () => ({
   additionalEmail: '',
   termsAccepted: false,
   developerNews: false,
-  notADeveloper: false,
 });
 
 /* The server's messages never reach people word for word (Penina, 2026-11-14; design-notes/error-copy.md). Only the
@@ -608,6 +616,8 @@ const E_SERVER_COPY = [
   /* Same copy as the website field's own check. */
   [/^The website is not a valid web address/, eBi('developer.common.invalid_website.error')],
   [/^Your account has no email address/, eBi('developer.errors.no_account_email.error')],
+  [/^A key can't be restricted to .+ because other people's sites share it/, eBi('developer.errors.shared_host.error')],
+  [/^A key can't be restricted to .+ because it isn't a public domain/, eBi('developer.errors.not_a_domain.error')],
 ];
 const eMessage = (err, fallback = SAVE_FAILED) => {
   const raw = err && err.message;
@@ -671,8 +681,10 @@ const keyFailure = (err) => {
 
 const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 
-const cleanProfile = (fields) => ({
+/* The profile as saved: the form's "What best describes you?" (role) is stored as technicalLevel. */
+const cleanProfile = ({ role, ...fields }) => ({
   ...fields,
+  technicalLevel: role,
   developerName: accountName() || fields.developerName.trim(),
   description: fields.description.trim(),
   additionalEmail: fields.additionalEmail.trim(),
@@ -685,9 +697,9 @@ const cleanProfile = (fields) => ({
 /* "Tell us about yourself": 250 characters (the server allows up to 300). */
 const E_ABOUT_MAX = 250;
 const E_ROLES = [
-  { value: 'developer', key: 'developer.about_you.role.option_01' },
-  { value: 'ai', key: 'developer.about_you.role.option_02' },
-  { value: 'none', key: 'developer.about_you.role.option_03' },
+  { value: 'very', key: 'developer.about_you.role.option_01' },
+  { value: 'somewhat', key: 'developer.about_you.role.option_02' },
+  { value: 'not', key: 'developer.about_you.role.option_03' },
 ];
 
 const ECopyIcon = ({ size = 18 }) => (
@@ -1159,7 +1171,7 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
   const [fields, setFields] = useState({
     ...emptyProfile(),
     ...(initial || {}),
-    role: initial ? (initial.notADeveloper ? 'ai' : 'developer') : '',
+    role: (initial && initial.technicalLevel) || '',
   });
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState(null);
@@ -1191,7 +1203,6 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
         cleanProfile({
           ...fields,
           termsAccepted: true,
-          notADeveloper: fields.role === 'ai' || fields.role === 'none',
         })
       )
     ).catch((err) => {
@@ -2268,23 +2279,60 @@ const E_PB_CATEGORIES = [
 ];
 /* The tools list (Sarah, 2026-11-08): no "Sefaria" in front of each one, since the question already says so, and each
    tool links to its repo or its page on the developer portal. `value` keeps the live form's wording for the intake.
-   MCP links to the portal page because there are two public MCP repos. */
+   MCP links to the portal page because there are two public MCP repos. `key` is the label's Weblate key; most product
+   names stay in English in Hebrew too. */
 const E_PB_TOOLS = [
-  { value: 'Sefaria API', label: 'API', url: 'https://developers.sefaria.org/reference' },
-  { value: 'Sefaria MCP', label: 'MCP', url: 'https://developers.sefaria.org/docs/the-sefaria-mcp' },
-  { value: 'Sefaria-Export', label: 'Export', url: 'https://github.com/Sefaria/Sefaria-Export' },
-  { value: 'Sefaria-Project code', label: 'Project code', url: 'https://github.com/Sefaria/Sefaria-Project' },
-  { value: 'Sefaria ai-chatbot code', label: 'ai-chatbot code', url: 'https://github.com/Sefaria/ai-chatbot' },
-  { value: 'Sefaria Embedded code', label: 'Embedded code', url: 'https://github.com/Sefaria/Sefaria-Embedded' },
+  {
+    value: 'Sefaria API',
+    key: 'developer.publish_form.sefaria_tools.option_01',
+    url: 'https://developers.sefaria.org/reference',
+  },
+  {
+    value: 'Sefaria MCP',
+    key: 'developer.publish_form.sefaria_tools.option_02',
+    url: 'https://developers.sefaria.org/docs/the-sefaria-mcp',
+  },
+  {
+    value: 'Sefaria-Export',
+    key: 'developer.publish_form.sefaria_tools.option_03',
+    url: 'https://github.com/Sefaria/Sefaria-Export',
+  },
+  {
+    value: 'Sefaria-Project code',
+    key: 'developer.publish_form.sefaria_tools.option_04',
+    url: 'https://github.com/Sefaria/Sefaria-Project',
+  },
+  {
+    value: 'Sefaria ai-chatbot code',
+    key: 'developer.publish_form.sefaria_tools.option_05',
+    url: 'https://github.com/Sefaria/ai-chatbot',
+  },
+  {
+    value: 'Sefaria Embedded code',
+    key: 'developer.publish_form.sefaria_tools.option_06',
+    url: 'https://github.com/Sefaria/Sefaria-Embedded',
+  },
   {
     value: 'Sefaria ML models on HuggingFace',
-    label: 'ML models on HuggingFace',
+    key: 'developer.publish_form.sefaria_tools.option_07',
     url: 'https://huggingface.co/Sefaria',
   },
-  { value: 'Tutorials', label: 'Tutorials', url: 'https://developers.sefaria.org/reference/tutorials' },
-  { value: 'Documentation', label: 'Documentation', url: 'https://developers.sefaria.org/docs/welcome' },
-  { value: 'Sefaria Patot', label: 'Patot', url: 'https://developers.sefaria.org/docs/patot' },
-  { value: 'Other', label: 'Other' },
+  {
+    value: 'Tutorials',
+    key: 'developer.publish_form.sefaria_tools.option_08',
+    url: 'https://developers.sefaria.org/reference/tutorials',
+  },
+  {
+    value: 'Documentation',
+    key: 'developer.publish_form.sefaria_tools.option_09',
+    url: 'https://developers.sefaria.org/docs/welcome',
+  },
+  {
+    value: 'Sefaria Patot',
+    key: 'developer.publish_form.sefaria_tools.option_10',
+    url: 'https://developers.sefaria.org/docs/patot',
+  },
+  { value: 'Other', key: 'developer.publish_form.sefaria_tools.option_11' },
 ];
 
 const E_PB_USERS = [
@@ -2478,7 +2526,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
   const [person, setPerson] = useState({
     ...emptyProfile(),
     ...(profile || {}),
-    role: profile ? (profile.notADeveloper ? 'ai' : 'developer') : '',
+    role: (profile && profile.technicalLevel) || '',
   });
   /* Starts from what the project was last submitted with; Show my name starts unchecked (2026-11-08). */
   const [answers, setAnswers] = useState(() => ePbAnswers(project));
@@ -2579,14 +2627,14 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     setBanner(null);
     Promise.resolve(
       onSubmit(
-        cleanProfile({ ...person, termsAccepted: true, notADeveloper: person.role === 'ai' || person.role === 'none' }),
+        cleanProfile({ ...person, termsAccepted: true }),
         form.projectBody({
           aiAssisted: builtWithAi ? builtWithAi === 'yes' : !!p.aiAssisted,
           visibility: 'public',
           poweredBy: {
             showName,
             currentRole: currentRole.trim(),
-            isDeveloper: person.role === 'developer',
+            technicalLevel: person.role,
             categories: cats,
             sourceCode: parseWebsite(sourceUrl).url,
             tools,
@@ -2825,8 +2873,10 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                       checked={tools.includes(t.value)}
                       onChange={() => toggle(tools, setTools, t.value)}
                       label={
-                        <span dir="ltr">
-                          {t.label}
+                        /* Only the name is isolated, so an English name keeps its own order in Hebrew while the
+                           icon follows it in reading order (to its left in RTL). */
+                        <React.Fragment>
+                          <bdi>{tK(t.key)}</bdi>
                           {t.url ? (
                             <React.Fragment>
                               {' '}
@@ -2836,13 +2886,13 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={(e) => e.stopPropagation()}
-                                aria-label={t.label + ' (opens in a new tab)'}
+                                aria-label={vK(t.key) + ' ' + vK('developer.common.opens_in_new_tab.aria')}
                               >
                                 <ExternalIcon />
                               </a>
                             </React.Fragment>
                           ) : null}
-                        </span>
+                        </React.Fragment>
                       }
                     />
                   ))}
@@ -3065,7 +3115,7 @@ const EHome = ({
   const valueOf = (id, keep) =>
     keyValues[id]
       ? Promise.resolve(keyValues[id])
-      : revealKey(id).then((v) => {
+      : run(revealKey(id), { quiet: true, keepState: true }).then((v) => {
           if (keep) {
             setKeyValues((m) => ({ ...m, [id]: v }));
           }
@@ -5136,7 +5186,11 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
           setDeveloperState(server);
         }
       },
-      () => {}
+      (err) => {
+        if (sessionGone(err)) {
+          endSession();
+        }
+      }
     );
   }, [tab]);
   /* Restored with nothing remembered, the page can't know the current settings, so it reloads them. */
@@ -5190,19 +5244,23 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
     };
   }, []);
 
-  /* Every API call answers with the whole developer state, which replaces the page's copy. A
-     failure leaves a notice, unless the caller shows the error itself ({quiet: true}); either
-     way the promise rejects, so callers can tell. With {refresh: true} a failure also reloads
-     the state, for answers to something the server may no longer offer. */
-  const run = (request, { quiet, refresh } = {}) =>
+  /* Every API call answers with the whole developer state, which replaces the page's copy, except a key's value
+     ({keepState: true}). A failure leaves a notice, unless the caller shows the error itself ({quiet: true}); either
+     way the promise rejects, so callers can tell. A failure because the session is gone sends the visitor to log in.
+     With {refresh: true} a failure also reloads the state, for answers to something the server may no longer offer. */
+  const run = (request, { quiet, refresh, keepState } = {}) =>
     request.then(
       (data) => {
-        if (pageMounted.current) {
+        if (pageMounted.current && !keepState) {
           setDeveloperState(data);
         }
         return data;
       },
       (err) => {
+        if (sessionGone(err)) {
+          endSession();
+          throw err;
+        }
         if (!quiet && pageMounted.current) {
           setNotice(eMessage(err));
         }

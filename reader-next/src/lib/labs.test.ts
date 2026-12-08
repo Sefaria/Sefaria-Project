@@ -48,4 +48,13 @@ describe("labs", () => {
     expect(labEnabled("findings", { "feature.reader.labs.findings": true }, [])).toBe(true);
     expect(labEnabled("findings", { "feature.reader.labs.findings": false }, ["findings"])).toBe(false);
   });
+
+  // @feature SHL-076
+  it("a browser's own opt-in turns a lab on where the default is off, and remote config's false still wins", () => {
+    expect(labEnabled("social", {}, [], ["social"])).toBe(true);
+    expect(labEnabled("social", undefined, undefined, ["social"])).toBe(true);
+    expect(labEnabled("follow_me", {}, [], ["social"])).toBe(false);
+    expect(labEnabled("social", { "feature.reader.labs.social": false }, ["social"], ["social"])).toBe(false);
+    expect(labEnabled("social", { "feature.reader.labs.social": true }, [], [])).toBe(true);
+  });
 });

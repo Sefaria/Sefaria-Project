@@ -30,7 +30,7 @@ import { getSurface, resetSurfaceLoader } from "~/lib/surfaces/load";
 import { createChromeInsets } from "~/lib/surfaces/chrome";
 import { SOCIAL_VERSION_PARAM, socialEnvForPage, socialVersionCookie, socialVersionFromCookie } from "~/lib/surfaces/version";
 import { Button } from "~/ui/Button/Button";
-import { setSocialCookie } from "~/features/shell/social-optin";
+import { optInToSocialLab, setSocialCookie } from "~/features/shell/social-optin";
 import { optInThroughSocial } from "~/features/shell/reader-choice";
 import { ErrorState } from "~/ui/Feedback/Feedback";
 import { InterfaceText } from "~/ui/InterfaceText/InterfaceText";
@@ -387,10 +387,13 @@ function PersistentMount() {
 /** The page mount: an empty, sized element (no layout shift when the surface fills it) under /social/*. */
 export function SurfacePage() {
   // a Social page opts its reader in to the new reader: this browser by Social's routing cookie (shell/social-optin.ts), a signed-in
-  // reader's account for good (shell/reader-choice.ts optInThroughSocial)
+  // reader's account for good (shell/reader-choice.ts optInThroughSocial). The cookie also keeps the `social` lab on for this browser.
   const qc = useQueryClient();
   const viewerId = useSyncedViewerId(qc);
-  useEffect(() => setSocialCookie(), []);
+  useEffect(() => {
+    setSocialCookie();
+    optInToSocialLab(qc);
+  }, [qc]);
   useEffect(() => {
     void optInThroughSocial(viewerId).catch((e: unknown) => reportError("error", e));
   }, [viewerId]);

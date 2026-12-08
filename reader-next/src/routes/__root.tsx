@@ -32,7 +32,8 @@ import { RouteError } from "~/features/shared/RouteError";
 import { openAssistantFromHeader, useAssistantShown } from "~/features/shell/assistant-pill";
 import { LibraryAssistant } from "~/features/assistant/LibraryAssistant";
 import { SurfacePersistentSlot } from "~/features/surfaces/SurfacePersistentSlot";
-import { SurfaceBesideClose, SurfaceBesidePane, SurfaceBesideToggle, useBeside, useBesideCollapsed } from "~/features/surfaces/SurfaceBeside";
+import { labOptIns, storeLabOptIns } from "~/features/shell/social-optin";
+import { SurfaceBesideClose, SurfaceBesidePane, SurfaceBesideToggle, useBeside, useBesideCollapsed, useBesidePhonePage } from "~/features/surfaces/SurfaceBeside";
 import { installLegacyEvents } from "~/lib/integration/legacy-events";
 import { remoteConfigQueryOptions } from "~/lib/shell/remote-config";
 import { useViewer, viewerQuery } from "~/features/auth/viewer";
@@ -65,6 +66,8 @@ const prefsFromCookies = (header: string, diaspora: boolean, host?: string) => {
     diaspora,
     /** The host the page was asked for (links to Library pages stay on the Library host from a Voices page: lib/routing/library-href.ts). */
     host,
+    /** The labs this browser opted in to (a Social link opts it in to `social`: features/shell/social-optin.ts). */
+    labOptIns: labOptIns(header),
   };
 };
 type RootPrefs = ReturnType<typeof prefsFromCookies>;
@@ -95,6 +98,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // scroll-driven address updates included)
   beforeLoad: async (opts): Promise<RootPrefs> => {
     const prefs = typeof document === "undefined" ? await getRequestPrefs() : prefsFromCookies(document.cookie, pageDiaspora(), window.location.host);
+    // the labs this browser opted in to, where useLab reads them (src/features/reader-state/labs.ts)
+    storeLabOptIns(opts.context.queryClient, prefs.labOptIns);
     // Neither this client nor Django has a page here: the server asks for the reader's own 404 page (src/lib/routing/not-found.ts).
     // Thrown from beforeLoad so no page loader runs (none can fetch, or redirect instead of the 404); the reader's language rides on
     // the not-found's data and the signed-in reader is loaded first, so the 404 page is drawn in their language with their header.
@@ -262,6 +267,8 @@ function Shell() {
   // a text open beside the social page (src/lib/surfaces/beside.ts)
   const beside = useBeside();
   const besideCollapsed = useBesideCollapsed();
+  // on a phone beside a live room's text, Social's page shown over the text (Sefaria Social spec 066)
+  const besidePhonePage = useBesidePhonePage();
   return (
     <div ref={appRef} className={appCss.app} data-reading={reading ? "true" : undefined} data-menu={menuOpen ? "open" : undefined}>
       <SkipLink />
@@ -270,7 +277,7 @@ function Shell() {
       </div>
       {/* the page and the Library Assistant side by side: docked, the widget is a full-height column in this row and the page narrows
           beside it (sefaria.org's #main, a flex row of .panelContainer and <lc-chatbot>) */}
-      <div className={appCss.body} data-beside={beside ? (besideCollapsed ? "collapsed" : "") : undefined}>
+      <div className={appCss.body} data-beside={beside ? (besideCollapsed ? "collapsed" : "") : undefined} data-beside-page={beside && besidePhonePage ? "social" : undefined}>
         {/* a text opened beside the social page: the page's column first (src/features/surfaces/SurfaceBeside.tsx) */}
         {beside && <SurfaceBesidePane />}
         <main id="main" className={appCss.main} tabIndex={-1} data-scroll-restoration-id="main">
