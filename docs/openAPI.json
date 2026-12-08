@@ -62,7 +62,7 @@
     },
     {
       "name": "AI",
-      "description": "Operations powered by AI models, such as semantic search"
+      "description": "Operations powered by AI models, such as semantic search. These endpoints require an API key."
     },
     {
       "name": "Misc",
@@ -13263,8 +13263,8 @@
     "/api/knn-search": {
       "post": {
         "operationId": "post-knn-search",
-        "summary": "Semantic Search",
-        "description": "Search Sefaria's library by meaning rather than by exact wording. The `query` is converted to an embedding and compared against embeddings of chunks of library text (a k-nearest-neighbors search), so results can match a question or an idea even when they share no words with it. Results are returned in order of similarity, most similar first.\n\nThis endpoint requires an API key, sent in the `x-api-key` header. Requests without a valid key are rejected with a `401`.\n\nFor keyword search, use the Search endpoint (`/api/search-wrapper`) instead.",
+        "summary": "Semantic Search (API key required)",
+        "description": "**An API key is required.** Send your Sefaria API key in the `x-api-key` header of every request; you can create a key in Developer Settings on your Sefaria account. Requests without a valid key are rejected with a `401` error.\n\nSearch Sefaria's library by meaning rather than by exact wording. The `query` is converted to an embedding and compared against embeddings of chunks of library text (a k-nearest-neighbors search), so results can match a question or an idea even when they share no words with it. Results are returned in order of similarity, most similar first.\n\nFor keyword search, use the Search endpoint (`/api/search-wrapper`) instead.",
         "tags": [
           "AI"
         ],
