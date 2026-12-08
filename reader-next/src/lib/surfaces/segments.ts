@@ -11,10 +11,13 @@
  *
  * @feature SHL-095 SurfaceHost 1.3: decoration layers beside segments (rebuild)
  */
-import type { SegmentDecorations, SegmentLayer, SegmentLayerOptions, Unmount } from "../../../contract/surface-host.v1";
+import type { SegmentDecorations, SegmentLayer, SegmentLayerOptions, SegmentSlot, Unmount } from "../../../contract/surface-host.v1";
 
-/** The slot each segment renders for decorations. */
+/** The slots each segment renders for decorations: the attribute's value names the slot ("" is `inline-end`, as in 1.3). */
 export const DECORATIONS_ATTR = "data-decorations";
+/** The slots this reader offers (SurfaceHost 1.4 `reader.segments.slots`), and each one's value of {@link DECORATIONS_ATTR}. */
+export const SEGMENT_SLOTS: readonly SegmentSlot[] = ["inline-end", "inline-start"];
+const SLOT_VALUE: Record<SegmentSlot, string> = { "inline-end": "", "inline-start": "inline-start" };
 /** Set on each element a layer gets, to the layer's id. */
 export const DECORATION_ATTR = "data-decoration";
 export const MAX_LAYER_REFS = 500;
@@ -44,6 +47,7 @@ interface Placed {
 
 interface Layer {
   id: string;
+  slot: SegmentSlot;
   mount: SegmentLayerOptions["mount"];
   refs: Set<string>;
   placed: Placed[];
@@ -84,7 +88,7 @@ export function createSegmentDecorations(d: SegmentDecorationsDeps): SegmentDeco
       for (const ref of layer.refs) {
         for (const segment of d.doc.querySelectorAll(`[role="group"][data-ref="${CSS.escape(ref)}"]`)) {
           if (layer.placed.some((p) => p.segment === segment)) continue;
-          const slot = [...segment.children].find((c) => c.hasAttribute(DECORATIONS_ATTR));
+          const slot = [...segment.children].find((c) => c.getAttribute(DECORATIONS_ATTR) === SLOT_VALUE[layer.slot]);
           if (!slot) continue;
           const el = d.doc.createElement("span");
           el.setAttribute(DECORATION_ATTR, layer.id);
@@ -128,18 +132,19 @@ export function createSegmentDecorations(d: SegmentDecorationsDeps): SegmentDeco
   }
 
   return {
+    slots: SEGMENT_SLOTS,
     layer(id, opts) {
       if (typeof id !== "string" || id.length > MAX_LAYER_ID || !LAYER_ID.test(id) || !id.startsWith(`${d.surfaceId}.`)) {
         report("segments-layer-refused", "a layer id is the surface's id, a dot and a name");
         return NOOP_LAYER;
       }
-      if (!opts || opts.slot !== "inline-end" || typeof opts.mount !== "function") {
-        report("segments-layer-refused", "a layer needs slot inline-end and a mount function");
+      if (!opts || !SEGMENT_SLOTS.includes(opts.slot) || typeof opts.mount !== "function") {
+        report("segments-layer-refused", "a layer needs a slot this reader offers and a mount function");
         return NOOP_LAYER;
       }
       const before = layers.get(id);
       if (before) close(before);
-      const layer: Layer = { id, mount: opts.mount, refs: new Set(), placed: [] };
+      const layer: Layer = { id, slot: opts.slot, mount: opts.mount, refs: new Set(), placed: [] };
       layers.set(id, layer);
       watch();
       let disposed = false;

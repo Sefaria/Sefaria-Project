@@ -4,6 +4,12 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-09 — a decoration slot where a segment's text starts
+
+### Built
+
+- **SHL-096** SurfaceHost 1.4 adds the `inline-start` slot for a surface's decoration layers and `reader.segments.slots`: a 28px slot where the segment's own text starts, level with its first line, for Sefaria Social's circles of who is reading there (initials need more room than the 16px slot after the text). It takes the number's place in a panel narrower than 860px, and sits beyond the number in a wider one.
+
 ## 2026-12-04 — cauldron asset video experiment
 
 - **SHL-093**: reader-next cauldron and loopback can host a persistent YouTube player above a linked asset. Its private media port reports the content clock, so a presentation follows playback and seeking while pauses hold its position. Manual ad hold supplements duration and player-state checks. The asset's sandbox and CSP remain unchanged. See [the experiment](../ASSET_VIDEO_EXPERIMENT.md).

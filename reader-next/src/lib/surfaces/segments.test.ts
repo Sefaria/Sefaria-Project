@@ -16,7 +16,7 @@ function segment(ref: string, parent: Element = document.body) {
   const el = document.createElement("div");
   el.setAttribute("role", "group");
   el.setAttribute("data-ref", ref);
-  el.innerHTML = `<p>text of ${ref}</p><span data-decorations="" data-no-select="true"></span>`;
+  el.innerHTML = `<p>text of ${ref}</p><span data-decorations="" data-no-select="true"></span><span data-decorations="inline-start" data-no-select="true"></span>`;
   parent.append(el);
   made.push(el);
   return el;
@@ -173,5 +173,25 @@ describe("segment decoration layers", () => {
     expect(disconnect).toHaveBeenCalledTimes(1);
     observe.mockRestore();
     disconnect.mockRestore();
+  });
+
+  // @feature SHL-096 SurfaceHost 1.4: a decoration slot where a segment's text starts (rebuild)
+  it("offers inline-end and inline-start, and puts each layer's elements in the slot it asked for", async () => {
+    const { deco, report, flush } = setup();
+    expect(deco.slots).toEqual(["inline-end", "inline-start"]);
+    const seg = segment("Genesis 12:3");
+    const [end, start] = [...seg.querySelectorAll("[data-decorations]")];
+    const mount = (el: HTMLElement) => {
+      el.textContent = "mark";
+      return () => {};
+    };
+    deco.layer("social.presence", { slot: "inline-start", mount }).set(["Genesis 12:3"]);
+    deco.layer("social.notes", { slot: "inline-end", mount }).set(["Genesis 12:3"]);
+    await flush();
+    expect(start!.querySelector(`[${DECORATION_ATTR}="social.presence"]`)).not.toBeNull();
+    expect(start!.querySelector(`[${DECORATION_ATTR}="social.notes"]`)).toBeNull();
+    expect(end!.querySelector(`[${DECORATION_ATTR}="social.notes"]`)).not.toBeNull();
+    expect(end!.querySelector(`[${DECORATION_ATTR}="social.presence"]`)).toBeNull();
+    expect(report).not.toHaveBeenCalled();
   });
 });

@@ -3257,6 +3257,25 @@
   "refs": []
  },
  {
+  "id": "SHL-096",
+  "area": "reader-shell",
+  "group": "Surfaces",
+  "name": "SurfaceHost 1.4: a decoration slot where a segment's text starts (rebuild)",
+  "summary": "SurfaceHost 1.4 adds a second slot for a surface's decoration layers, inline-start, and reader.segments.slots listing the slots the reader offers. The slot is where the segment's own text starts (right for a right-to-left segment, left for a left-to-right one), level with its first line, 28px wide and not clipped, for Sefaria Social's 24px circles of who is reading there.",
+  "details": [
+   "Each segment renders a second empty slot (data-decorations=\"inline-start\"); a layer's elements go in the slot it asked for, and a slot the reader does not offer is refused and reported.",
+   "It takes the number's place in the gutter and the number is hidden while something is in it; a panel 860px or wider keeps the number and puts the slot beyond it; side by side the number is between the texts and stays.",
+   "Out of the flow, hidden when empty and in print, never selected or copied; a click in it does not select the verse.",
+   "Optional: a 1.3 surface keeps using inline-end; a 1.4 surface checks slots before asking for inline-start."
+  ],
+  "tier": "optional",
+  "src": "reader-next: contract/surface-host.v1.ts, src/lib/surfaces/segments.ts, src/ui/Segment/Segment.tsx, src/ui/Segment/Segment.module.css",
+  "audience": "all",
+  "platform": "all",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
   "id": "SHL-095",
   "area": "reader-shell",
   "group": "Surfaces",
@@ -3340,7 +3359,7 @@
    "The frame is sandbox=\"allow-scripts\" only (opaque origin: no cookies, storage, forms, popups or top navigation). A previewed file gets a Content-Security-Policy meta tag at the top of its head: no network beyond the trusted script CDNs. A stored asset is framed by URL so its server's CSP applies.",
    "Address: a<n> in the panel's slot of sefaria.org's numbering; the loader loads only p<n> texts. Closing the text closes the assets linked to it.",
    "Surfaces (SurfaceHost 1.x) see text panels only (src/lib/surfaces/workspace-view.ts); a surface's navigation keeps the assets beside their texts.",
-      "On reader-next.cauldron.sefaria.org and loopback only, an asset can request a host-owned YouTube player above its sandboxed frame. Loading requires a viewer click; the player persists across source changes. A private media port reports the actual playback clock, with pause, buffering and manual ad holds (docs/ASSET_VIDEO_EXPERIMENT.md)."
+   "On reader-next.cauldron.sefaria.org and loopback only, an asset can request a host-owned YouTube player above its sandboxed frame. Loading requires a viewer click; the player persists across source changes. A private media port reports the actual playback clock, with pause, buffering and manual ad holds (docs/ASSET_VIDEO_EXPERIMENT.md)."
   ],
   "src": "reader-next: src/features/assets/AssetPanel.tsx, src/features/assets/source.ts, src/lib/workspace/types.ts, src/lib/workspace/url.ts, src/lib/surfaces/workspace-view.ts, public/assets/samples/seven-days.html",
   "audience": "all",
