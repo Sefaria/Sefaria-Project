@@ -16,7 +16,7 @@
  * the entry module and reads its default export, which must be a {@link Surface}.
  */
 
-export const SURFACE_HOST_CONTRACT = { major: 1, minor: 3 } as const;
+export const SURFACE_HOST_CONTRACT = { major: 1, minor: 4 } as const;
 
 export type Unmount = () => void;
 export type Unsubscribe = () => void;
@@ -124,12 +124,27 @@ export interface SegmentDecorations {
    * or options give a layer that does nothing, and a report.
    */
   layer(id: string, opts: SegmentLayerOptions): SegmentLayer;
+  /**
+   * Since 1.4 (optional): the slots this reader offers. A reader without it (1.3) offers `inline-end` only; check that a slot is
+   * listed before opening a layer in it.
+   */
+  slots?: readonly SegmentSlot[];
 }
+
+/**
+ * Where beside the segment a layer's elements go.
+ * - `inline-end` (1.3): the gutter after the text, between it and the connections dot. 16px wide and clipped: a mark, no more.
+ * - `inline-start` (since 1.4): where the segment's own text starts (the right of a right-to-left segment, the left of a
+ *   left-to-right one), level with its first line. 28px wide and not clipped, for something the size of a 24px avatar; several
+ *   stack downwards. Where the panel has room it is beyond the segment's number; in a narrower panel it takes the number's place
+ *   and the number is hidden while the slot has something in it.
+ */
+export type SegmentSlot = "inline-end" | "inline-start";
 
 /** Since 1.3. */
 export interface SegmentLayerOptions {
-  /** Where beside the segment: `inline-end`, the gutter after the text, between it and the connections dot. */
-  slot: "inline-end";
+  /** Where beside the segment: see {@link SegmentSlot}. `inline-start` only on a reader whose `slots` lists it. */
+  slot: SegmentSlot;
   /**
    * Called for each rendering of a decorated segment while it is on the page (the same ref in two panels is two calls). `el` is an
    * empty element the reader made, in the slot; render into it and return a cleanup. The cleanup runs before `el` is removed: when

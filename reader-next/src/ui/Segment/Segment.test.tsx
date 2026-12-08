@@ -95,6 +95,16 @@ describe("selecting a segment", () => {
     await userEvent.click(screen.getByText("When God began to create"));
     expect(onSelect).toHaveBeenCalledWith("Genesis 1:1");
   });
+  // @feature SHL-096
+  it("has a second empty slot where the verse's text starts, outside the text too", () => {
+    const { container } = render(<Segment {...base} />);
+    const slots = [...container.querySelectorAll("[data-decorations]")];
+    expect(slots.map((s) => s.getAttribute("data-decorations"))).toEqual(["", "inline-start"]);
+    const start = slots[1]!;
+    expect(start.parentElement).toBe(screen.getByRole("group"));
+    expect(start).toBeEmptyDOMElement();
+    expect(start).toHaveAttribute("data-no-select", "true");
+  });
   // @feature SHL-095
   it("has an empty slot for a surface's decorations, outside the text, where a click does not select the verse", async () => {
     const onSelect = vi.fn();

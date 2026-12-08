@@ -275,7 +275,9 @@ export function createSurfaceHost(d: SurfaceHostDeps): SurfaceHost {
           });
         },
       },
-      ...(d.segments ? { segments: { layer: (id: string, opts: SegmentLayerOptions) => d.segments!.layer(id, opts) } } : {}),
+      ...(d.segments
+        ? { segments: { layer: (id: string, opts: SegmentLayerOptions) => d.segments!.layer(id, opts), ...(d.segments.slots ? { slots: d.segments.slots } : {}) } }
+        : {}),
     },
     viewer: {
       get: () => {

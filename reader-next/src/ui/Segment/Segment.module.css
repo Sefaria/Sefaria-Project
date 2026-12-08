@@ -117,7 +117,37 @@
 [data-language="english"] .segment:has(> .body > .translation[dir="rtl"]) .decorations { direction: rtl; --_end: var(--_left); }
 [data-language="hebrew"] .segment:has(> .body > .primary[dir="ltr"]) .decorations { direction: ltr; --_end: var(--_right); }
 [data-layout="continuous"] .decorations { top: auto; inset-inline-end: calc(var(--_pad, 30px) - 48px + 34px); }
-@media print { .decorations { display: none; } }
+@media print { .decorations, .decorationsStart { display: none; } }
+
+/* SurfaceHost 1.4 `inline-start`: a surface's slot where the segment's own text starts, level with its first line. 28px wide (a 24px
+   avatar and its ring), not clipped, stacking downwards; never in the flow, so it cannot move a line. It takes the number's place
+   in the gutter, and the number is hidden while something is in it; a panel with room beside the column (860px: the 760px measure
+   and a slot's width beyond the number on each side) keeps the number and puts the slot beyond it. Side by side, the number is
+   between the two texts, so the gutter is free and the number stays. */
+.decorationsStart { position: absolute; top: 0; inset-inline-start: calc(-1 * var(--_start) + 1px); width: 28px; padding-block-start: max(0px, calc((1lh - 24px) / 2)); display: flex; flex-direction: column; align-items: center; user-select: none; font-family: var(--sefaria-font-ui-en); font-size: 1em; line-height: inherit; }
+.decorationsStart:empty { display: none; }
+/* The side is the segment's own: where its first text starts, whatever the panel's language (an English source in a Hebrew panel
+   has its slot on the left). On the panel's own start side the slot shares the gutter with the number; on the other side, with
+   the connections dot. Whichever is there is hidden while the slot has something in it. */
+.segment:has(> .body > :first-child[dir="rtl"]) .decorationsStart, .segment:has(> .body > .side:first-child > :first-child[dir="rtl"]) .decorationsStart { direction: rtl; --_start: var(--_right); }
+.segment:has(> .body > :first-child[dir="ltr"]) .decorationsStart, .segment:has(> .body > .side:first-child > :first-child[dir="ltr"]) .decorationsStart { direction: ltr; --_start: var(--_left); }
+.segment:has(> .decorationsStart:not(:empty)) > .number { visibility: hidden; }
+[data-language="english"] .segment:has(> .body > :first-child[dir="rtl"]):has(> .decorationsStart:not(:empty)) > .number,
+:is([data-language="hebrew"], [data-language="bilingual"]) .segment:has(> .body > :first-child[dir="ltr"]):has(> .decorationsStart:not(:empty)) > .number { visibility: visible; }
+[data-language="english"] .segment:has(> .body > :first-child[dir="rtl"]):has(> .decorationsStart:not(:empty)) > .dot,
+:is([data-language="hebrew"], [data-language="bilingual"]) .segment:has(> .body > :first-child[dir="ltr"]):has(> .decorationsStart:not(:empty)) > .dot { visibility: hidden; }
+[data-bilayout="heLeft"] .segment:has(> .decorationsStart:not(:empty)) > .number, [data-bilayout="heRight"] .segment:has(> .decorationsStart:not(:empty)) > .number { visibility: visible; }
+[data-layout="continuous"] .decorationsStart { top: auto; inset-inline-start: calc(var(--_pad, 30px) - 48px + 1px); }
+@media (max-width: 842px) and (pointer: coarse) {
+  [data-layout="continuous"] .decorationsStart { inset-inline-start: 5px; }
+}
+/* A narrow column's gutter is 30px, the number's own width: the slot sits 4px further out, so a circle has air before the text. */
+@container reader (max-width: 560px) { .decorationsStart { inset-inline-start: calc(-1 * var(--_start) - 3px); } }
+@container panel (min-width: 860px) {
+  .decorationsStart { inset-inline-start: calc(-1 * var(--_start) - 30px); }
+  [data-layout="continuous"] .decorationsStart { inset-inline-start: calc(var(--_pad, 30px) - 48px - 30px); }
+  .segment:has(> .decorationsStart:not(:empty)) > :is(.number, .dot) { visibility: visible; }
+}
 
 /* Print (legacy s2-print.css, linked media=print on every reader page): segment numbers stay, at the top of their segment; the
    connection dots do not. */

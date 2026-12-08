@@ -150,6 +150,8 @@ function SegmentImpl({
       {/* SurfaceHost 1.3: an empty slot in the gutter after the text for a surface's decorations (lib/surfaces/segments.ts fills it,
           outside React; React renders it with no children and never touches what is put in it). Not text: never selected or copied. */}
       <span className={styles.decorations} data-decorations="" data-no-select="true" />
+      {/* SurfaceHost 1.4: a second empty slot, where the segment's own text starts (`inline-start`). Same rules. */}
+      <span className={styles.decorationsStart} data-decorations="inline-start" data-no-select="true" />
     </div>
   );
 }

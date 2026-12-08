@@ -42,9 +42,9 @@ function hostWith(over: Partial<SurfaceHostDeps> = {}, initial?: string) {
 
 // @feature SHL-078
 describe("the SurfaceHost", () => {
-  it("is contract 1.3 and hands over the reader's own state API, and its commands seen as text panels only", () => {
+  it("is contract 1.4 and hands over the reader's own state API, and its commands seen as text panels only", () => {
     const { host, deps } = hostWith();
-    expect(host.contract).toEqual({ major: 1, minor: 3 });
+    expect(host.contract).toEqual({ major: 1, minor: 4 });
     expect(host.reader.state).toBe(deps.state);
     // asset panels are not part of contract 1.x (workspace-view.ts): the commands are a view of the reader's own
     expect(host.reader.commands.canonicalize).toBe(deps.commands.canonicalize);
@@ -309,5 +309,13 @@ describe("SurfaceHost 1.3 reader.segments", () => {
     expect(host.reader.segments?.layer("social.presence", { slot: "inline-end", mount })).toBe(layer);
     expect(segments.layer).toHaveBeenCalledWith("social.presence", { slot: "inline-end", mount });
     expect(hostWith().host.reader.segments).toBeUndefined();
+  });
+
+  // @feature SHL-096 SurfaceHost 1.4: a decoration slot where a segment's text starts (rebuild)
+  it("says which slots the reader offers (1.4), and nothing when the reader's layers do not", () => {
+    const layer = { set: vi.fn(), dispose: vi.fn() };
+    const slots = ["inline-end", "inline-start"] as const;
+    expect(hostWith({ segments: { layer: () => layer, slots } }).host.reader.segments?.slots).toEqual(["inline-end", "inline-start"]);
+    expect(hostWith({ segments: { layer: () => layer } }).host.reader.segments?.slots).toBeUndefined();
   });
 });
