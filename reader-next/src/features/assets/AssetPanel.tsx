@@ -23,6 +23,7 @@ import { useWorkspaceNav } from "../workspace/navigation";
 import { PanelLinkToggle } from "../workspace/PanelLinkToggle";
 import { loadAssetSource, withPolicy } from "./source";
 import { useAssetChannel } from "./use-asset-channel";
+import { AssetVideo } from "./AssetVideo";
 import styles from "./AssetPanel.module.css";
 
 export function AssetPanel({ panel }: { panel: AssetPanelState }) {
@@ -37,6 +38,7 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
   const page = source.data;
   const manifest = useMemo(() => (page?.kind === "html" ? readManifest(page.html) : null), [page]);
   const title = (manifest?.ok ? manifest.manifest.title : undefined) ?? (page?.kind === "html" ? htmlTitle(page.html) : page?.title) ?? (he ? "דף אינטראקטיבי" : "Interactive page");
+  const allowedRefs = useMemo(() => (manifest?.ok ? manifest.manifest : page?.kind === "url" ? page.manifest : undefined)?.refs.map((r) => r.ref) ?? [], [manifest, page]);
   const srcDoc = useMemo(() => (page?.kind === "html" ? withPolicy(page.html) : undefined), [page]);
 
   /** The text panel this asset follows. */
@@ -93,6 +95,7 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
         start={<CloseTextButton label={label} onClick={closePanel} />}
       />
       <div className={styles.body}>
+        <AssetVideo key={panel.asset} frame={frame} targetPanelId={leader()} allowedRefs={allowedRefs} />
         {source.isPending ? (
           <LoadingState />
         ) : source.isError ? (

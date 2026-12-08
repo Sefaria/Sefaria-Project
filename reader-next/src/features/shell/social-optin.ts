@@ -8,8 +8,15 @@
  * audience, and leaves this one alone. Host-only (no Domain), a year. The kill switch and "back to the classic reader" clear it
  * (./reader-choice.ts); like the other routing cookies it is routing, not access.
  *
+ * The same cookie turns the `social` lab on for this browser (src/lib/labs.ts): whoever opened a Social link gets the Social pages and
+ * the social surface beside the reader from then on, wherever the deployment's default has the lab off. Remote config's
+ * `feature.reader.labs.social` false still turns it off for everyone.
+ *
  * @feature SHL-076 Social lab and /social routes
  */
+import type { QueryClient } from "@tanstack/react-query";
+import { LAB_OPTINS_KEY, type LabName } from "~/lib/labs";
+
 export const SOCIAL_COOKIE = "reader_social";
 export const SOCIAL_COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60;
 
@@ -19,6 +26,24 @@ function maybeDocument(): Document | null {
 
 export function hasSocialCookie(cookie: string): boolean {
   return cookie.split(/;\s*/).includes(`${SOCIAL_COOKIE}=1`);
+}
+
+/** The labs a cookie string opts this browser in to: `social` while reader_social=1 is set. */
+export function labOptIns(cookie: string): LabName[] {
+  return hasSocialCookie(cookie) ? ["social"] : [];
+}
+
+/** Put this browser's lab opt-ins in the query cache, where useLab reads them; left alone when unchanged (no needless re-render). */
+export function storeLabOptIns(qc: QueryClient, labs: readonly LabName[]): void {
+  const prev = qc.getQueryData<readonly LabName[]>(LAB_OPTINS_KEY);
+  if (prev && prev.length === labs.length && prev.every((l, i) => l === labs[i])) return;
+  qc.setQueryData(LAB_OPTINS_KEY, [...labs]);
+}
+
+/** Opening a Social page opts this browser in to the `social` lab, at once (the cookie carries it to later pages and visits). */
+export function optInToSocialLab(qc: QueryClient): void {
+  const prev = qc.getQueryData<readonly LabName[]>(LAB_OPTINS_KEY) ?? [];
+  if (!prev.includes("social")) storeLabOptIns(qc, [...prev, "social"]);
 }
 
 function cookieTail(doc: Document): string {

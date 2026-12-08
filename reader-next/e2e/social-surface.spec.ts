@@ -288,12 +288,78 @@ test.describe("a text beside the social page on a phone", () => {
   });
 });
 
+test.describe("a live room beside the social page (Sefaria Social spec 066)", () => {
+  const ROOM_PAGE = "/social/r/reference1";
+
+  // @feature SHL-079
+  test("the room's text stays beside Social: its pages open in the column, reader links and Back stay in the room, Escape does nothing, Leave leaves", async ({ page }) => {
+    await serveSurface(page);
+    await open(page, surfaceUrl(`/Genesis.1?lang=bi&ctx=${CTX}`));
+    const pane = page.locator('[data-social-beside="pane"]');
+    await expect(pane).toBeVisible();
+    await expect(pane.getByTestId("surface-where")).toHaveText(`at ${ROOM_PAGE}`);
+    await expect(page.locator('[role="group"][data-ref="Genesis 1:1"]')).toBeVisible();
+    // Escape is not a way out of a room
+    await page.locator("main").click({ position: { x: 5, y: 5 } }).catch(() => undefined);
+    await page.keyboard.press("Escape");
+    expect(ctxOfPage(page)).toBe(CTX);
+    await expect(pane).toBeVisible();
+    // another of Social's pages opens in the column: the reader stays on the room's text, in the room
+    await pane.getByTestId("surface-open-profile").click();
+    await expect(pane.getByTestId("surface-where")).toHaveText("at /social/u/reference");
+    await expect(page).toHaveURL(/\/Genesis\.1\?/);
+    expect(ctxOfPage(page)).toBe(CTX);
+    // a reader link keeps the room
+    await page.locator("header").getByRole("link", { name: "Texts", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/texts\?/);
+    expect(ctxOfPage(page)).toBe(CTX);
+    await expect(pane.getByTestId("surface-where")).toHaveText("at /social/u/reference");
+    // Back steps through the reader's move and Social's page, still in the room
+    await page.goBack();
+    await expect(page).toHaveURL(/\/Genesis\.1\?/);
+    await page.goBack();
+    await expect(pane.getByTestId("surface-where")).toHaveText(`at ${ROOM_PAGE}`);
+    expect(ctxOfPage(page)).toBe(CTX);
+    // leaving is the surface's: the context comes off, then its page
+    await page.getByTestId("surface-leave").click();
+    await expect(page).toHaveURL(/\/social$/);
+    await expect(pane).toHaveCount(0);
+  });
+
+});
+
+test.describe("a live room beside the social page on a phone (Sefaria Social spec 066)", () => {
+  const ROOM_PAGE = "/social/r/reference1";
+  test.beforeEach(({ browserName }, info) => {
+    test.skip(info.project.name !== "mobile" || browserName !== "chromium", "the phone layout");
+  });
+
+  // @feature SHL-079
+  test("on a phone, Return to room shows Social over the room's text and Back to the text returns, in the room @mobile", async ({ page }) => {
+    await serveSurface(page);
+    await open(page, surfaceUrl(`/Genesis.1?lang=bi&ctx=${CTX}`));
+    const pane = page.locator('[data-social-beside="pane"]');
+    await expect(pane).toBeHidden();
+    await page.getByRole("button", { name: "Return to room" }).click();
+    await expect(pane).toBeVisible();
+    await expect(pane.getByTestId("surface-where")).toHaveText(`at ${ROOM_PAGE}`);
+    await expect(page.locator("main")).toBeHidden();
+    await page.getByRole("button", { name: "Back to the text" }).click();
+    await expect(page.locator('[role="group"][data-ref="Genesis 1:1"]')).toBeVisible();
+    expect(ctxOfPage(page)).toBe(CTX);
+  });
+});
+
 // @feature SHL-076
-test("with the lab off, /social is the reader's not-found page", async ({ page, request }) => {
+test("with the lab off by default, a /social link still opens and turns the lab on for that browser", async ({ page, context, request }) => {
   const res = await request.get("/social");
-  expect(res.status()).toBe(404);
-  expect(await (await request.get("/social/r/abcdefgh")).text()).not.toContain("data-surface-mount");
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toContain('data-surface-mount="page"');
+  expect(await (await request.get("/social/r/abcdefgh")).text()).toContain('data-surface-mount="page"');
   await open(page, "/social");
-  await expect(page.locator('[data-surface-mount]')).toHaveCount(0);
-  await expect(page).toHaveTitle("Page Not Found | Sefaria");
+  await expect(page.locator('[data-surface-mount="page"]')).toHaveCount(1);
+  // the Social cookie keeps the lab on for this browser on every later page (src/features/shell/social-optin.ts)
+  await expect.poll(async () => (await context.cookies()).find((c) => c.name === "reader_social")?.value).toBe("1");
+  await open(page, "/Genesis.1");
+  await expect(page.locator('[data-surface-mount="persistent"]')).toHaveCount(1);
 });
