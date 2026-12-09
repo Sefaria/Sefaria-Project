@@ -866,7 +866,7 @@
     "developer.banners.reconfirm.region.aria": "אישור כתובת הדוא״ל החדשה",
     "developer.banners.reconfirm.sent.body": "שלחנו קישור אישור לכתובת {email}.",
     "developer.banners.reconfirm.header": "אשרו את כתובת הדוא״ל",
-    "developer.banners.reconfirm.body": "כדי ליצור פרויקטים ומפתחות חדשים, קודם צריך לאשר את כתובת הדוא״ל.",
+    "developer.banners.reconfirm.body": "כדי ליצור פרויקטים ומפתחות חדשים או לפרסם פרויקט, קודם צריך לאשר את כתובת הדוא״ל.",
     "developer.home.email_confirmed.note": "כתובת הדוא״ל אושרה.",
     "developer.edit_project.header": "הפרויקט שלך",
     "developer.edit_project.intro": "עריכת {project_name}",
