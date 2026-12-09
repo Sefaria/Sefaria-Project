@@ -1663,9 +1663,9 @@ msgstr "אישור כתובת הדוא״ל להגדרות המפתחים בספ�
 #: templates/developer/email_confirmation_message.html
 #: templates/developer/email_confirmation_message.txt
 msgid ""
-"A request has been made to turn on Developer Settings on the Sefaria account "
-"that uses this address."
-msgstr "התקבלה בקשה להפעיל את הגדרות המפתחים בחשבון ספריא שמשתמש בכתובת הזו."
+"A request has been made to confirm this address for Developer Settings on "
+"your Sefaria account."
+msgstr "התקבלה בקשה לאשר את הכתובת הזו עבור הגדרות המפתחים בחשבון ספריא שלכם."
 
 #: templates/developer/email_confirmation_message.html
 msgid "Confirm your email address"

@@ -1454,7 +1454,15 @@ const EProjectFields = ({ fields, set, errors, check, showcase }) => (
       inputDir="ltr"
       required={showcase}
       label={tK('developer.project_form.website.label')}
-      labelAddon={showcase ? null : ESecRec}
+      labelAddon={
+        /* Blind-pass N18 (Penina, 2026-12-09): Website is optional here, so it says so like the other optional fields. */
+        showcase ? null : (
+          <React.Fragment>
+            {EOpt}
+            {ESecRec}
+          </React.Fragment>
+        )
+      }
       placeholder="example.com"
       hint={showcase ? <InterfaceText text={E_DOMAIN_HINT} /> : <ESiteSecurityHint />}
       value={fields.websiteUrl}
