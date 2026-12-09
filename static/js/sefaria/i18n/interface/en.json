@@ -866,7 +866,7 @@
     "developer.banners.reconfirm.region.aria": "Confirm your new email address",
     "developer.banners.reconfirm.sent.body": "We sent a confirmation link to {email}.",
     "developer.banners.reconfirm.header": "Confirm your email address",
-    "developer.banners.reconfirm.body": "To create new projects and keys, first confirm your email.",
+    "developer.banners.reconfirm.body": "To create new projects and keys, or publish a project, first confirm your email.",
     "developer.home.email_confirmed.note": "Your email is confirmed.",
     "developer.edit_project.header": "Your project",
     "developer.edit_project.intro": "Edit {project_name}",
