@@ -1027,5 +1027,9 @@
     "assistant_settings.errors.unreachable.error": "לא הצלחנו להתחבר לעוזר הספרייה. נסו שוב.",
     "assistant_settings.errors.try_again.button": "נסו שוב",
     "assistant_settings.personalized.learn_more.url": "https://help.sefaria.org/hc/he",
-    "developer.common.confirm_email_to_publish": "אשרו את כתובת הדוא״ל בבאנר למעלה כדי לפרסם פרויקטים."
+    "developer.common.confirm_email_to_publish": "אשרו את כתובת הדוא״ל בבאנר למעלה כדי לפרסם פרויקטים.",
+    "developer.change_site_dialog.header": "לשנות את האתר?",
+    "developer.change_site_dialog.consequence.body": "שינוי האתר יגביל את המפתחות האלה ל־{new_host}.",
+    "developer.change_site_dialog.confirm.button": "שינוי האתר",
+    "developer.project_form.website.domain_only.hint": "נשמור רק את הדומיין: {host}."
 }
