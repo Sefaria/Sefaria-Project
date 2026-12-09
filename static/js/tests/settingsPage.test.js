@@ -282,9 +282,15 @@ describe('About you', () => {
   it('counts the characters about yourself, up to 250', async () => {
     await startSso();
     const about = field(/Tell us about yourself/);
-    expect(about.getAttribute('maxLength')).toBe('250');
     type(about, 'Hello');
     expect(screen.getByText('5/250')).toBeTruthy();
+    // An emoji is one character, as the server counts it.
+    type(about, 'Hello 👋');
+    expect(screen.getByText('7/250')).toBeTruthy();
+    // Stops at 250 characters.
+    type(about, 'x'.repeat(260));
+    expect(about.value.length).toBe(250);
+    expect(screen.getByText('250/250')).toBeTruthy();
   });
 
   it('turns developer settings on and saves the profile, then asks for the project', async () => {

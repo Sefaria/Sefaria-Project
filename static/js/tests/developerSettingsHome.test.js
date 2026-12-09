@@ -159,9 +159,13 @@ describe('a new project', () => {
     openHome();
     await click(button('Create a project'));
     const description = field(/Short description/);
-    expect(description.getAttribute('maxLength')).toBe('150');
     type(description, 'Twelve chars');
     expect(screen.getByText('12/150')).toBeTruthy();
+    // Counted and capped by character, as the server does: an emoji is one.
+    type(description, 'x'.repeat(160));
+    expect(description.value.length).toBe(150);
+    type(description, '🙂🙂');
+    expect(screen.getByText('2/150')).toBeTruthy();
   });
 
   it('cleans a website down to its domain, and rejects one that is not an address', async () => {
@@ -816,7 +820,9 @@ describe('publishing a project', () => {
     expect(screen.getByText('Very technical')).toBeTruthy();
     expect(screen.getByText('I teach Talmud')).toBeTruthy();
     expect(screen.getByText('What project 1 does')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Edit' }).length).toBe(2);
+    // Blind-pass N21 (2026-12-09): the two Edit buttons have distinct accessible names.
+    expect(screen.getByRole('button', { name: 'Edit profile' }).textContent).toBe('Edit');
+    expect(screen.getByRole('button', { name: 'Edit project details' }).textContent).toBe('Edit');
     expect(screen.getByRole('button', { name: /Which project do you want to publish\?/ }).textContent).toContain(
       'Project 1'
     );
@@ -856,7 +862,8 @@ describe('publishing a project', () => {
     expect(screen.getByRole('link', { name: 'Powered by Sefaria site' })).toBeTruthy();
     await click(button('Back to Developer Settings'));
     const section = projectSection('Project 1');
-    expect(within(section).getByText('Submitted for review')).toBeTruthy();
+    // The desktop chip, and the same line under the description for phones (each hidden by CSS on the other).
+    expect(within(section).getAllByText('Submitted for review')).toHaveLength(2);
     expect(within(section).queryByRole('button', { name: 'Publish project' })).toBeNull();
   });
 
