@@ -4026,7 +4026,11 @@ const EReconfirmBanner = ({ sentAt, run }) => {
    show "Check your email". A reload clears it; the server's sent time then keeps "Check your email" while the link
    is live. */
 let eSentThisVisit = false;
-let eStarted = E_CONTINUE;
+/* Blind-pass 11 (Penina, 2026-12-09): ?continue is applied after the first render, not in it. The server can't see the
+   query, so it renders the welcome screen; starting the browser's first render on About you made React keep the
+   server's markup, and the step's number lost its circle ("2About you"). */
+let eStarted = false;
+let eContinuePending = E_CONTINUE;
 /* The step a reload or a return to the page left off on, read before the reader app replaces the history entry. */
 let eReloadedStep = (() => {
   try {
@@ -4102,10 +4106,17 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       hist.current.popped = histKey(restoredView, restoredStarted) !== histKey(view, started);
       setViewRaw(restoredView);
       setStarted(restoredStarted);
+    } else if (eContinuePending) {
+      /* From the email-confirmed page: setup picks up at About you, in this same history entry. */
+      hist.current.keys = [histKey(view, true)];
+      writeHistory('replaceState', 0, view, true);
+      hist.current.popped = true;
+      setStarted(true);
     } else {
       hist.current.keys = [histKey(view, started)];
       writeHistory('replaceState', 0, view, started);
     }
+    eContinuePending = false;
     const onPop = (e) => {
       const st = e.state || {};
       if (typeof st.devIdx !== 'number') {
