@@ -1399,82 +1399,117 @@ const E_PURPOSES = [
 ];
 /* Project fields shared by the setup step and the single screens. No public/private choice:
    featuring on Powered by Sefaria is a separate, optional step. */
-const EProjectFields = ({ fields, set, errors, check, showcase }) => (
-  <React.Fragment>
-    <Input
-      id="devEProjName"
-      maxLength={E_TEXT_MAX}
-      required
-      dir={eTextDir(fields.name)}
-      label={tK('developer.project_form.name.label')}
-      value={fields.name}
-      onChange={(e) => set('name', e.target.value)}
-      error={errors.name}
-      onBlur={() => check('name')}
-    />
-    <Input
-      id="devEProjOrg"
-      maxLength={E_TEXT_MAX}
-      dir={eTextDir(fields.organization)}
-      label={tK('developer.project_form.org.label')}
-      labelAddon={EOpt}
-      value={fields.organization}
-      onChange={(e) => set('organization', e.target.value)}
-      error={errors.organization}
-    />
-    <Select
-      id="devEProjPurpose"
-      value={fields.purpose}
-      onChange={(v) => set('purpose', v)}
-      error={errors.purpose}
-      label={tK('developer.project_form.purpose.label')}
-      placeholder={eBi('developer.common.choose_one.placeholder')}
-      options={E_PURPOSES.map((o) => ({ value: o.value, label: eBi(o.key) }))}
-    />
-    <Input
-      id="devEProjDesc"
-      required
-      multiline
-      rows={3}
-      dir={eTextDir(fields.description)}
-      label={tK('developer.project_form.description.label')}
-      value={fields.description}
-      onChange={(e) => set('description', eClamp(e.target.value, MAX_DESCRIPTION_LENGTH))}
-      error={errors.description}
-      onBlur={() => check('description')}
-      aria-describedby="devEProjDescCount"
-      fieldAddon={
-        <span id="devEProjDescCount" dir="ltr">
-          {eLen(fields.description)}/{MAX_DESCRIPTION_LENGTH}
-        </span>
-      }
-    />
-    <Input
-      id="devEProjSite"
-      inputDir="ltr"
-      required={showcase}
-      label={tK('developer.project_form.website.label')}
-      labelAddon={
-        /* Blind-pass N18 (Penina, 2026-12-09): Website is optional here, so it says so like the other optional fields. */
-        showcase ? null : (
+/* Blind-pass 29a (Penina, 2026-12-09): when cleaning a website drops more than the scheme and "www." (a path, a query or
+   a port), say what will be saved. */
+const eDroppedPath = (raw, domain) => {
+  const text = (raw || '')
+    .trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/+$/, '')
+    .toLowerCase();
+  return !!domain && domain !== raw && text !== domain;
+};
+const EProjectFields = ({ fields, set, errors, check, showcase }) => {
+  const [domainNote, setDomainNote] = useState(null);
+  return (
+    <React.Fragment>
+      <Input
+        id="devEProjName"
+        maxLength={E_TEXT_MAX}
+        required
+        dir={eTextDir(fields.name)}
+        label={tK('developer.project_form.name.label')}
+        value={fields.name}
+        onChange={(e) => set('name', e.target.value)}
+        error={errors.name}
+        onBlur={() => check('name')}
+      />
+      <Input
+        id="devEProjOrg"
+        maxLength={E_TEXT_MAX}
+        dir={eTextDir(fields.organization)}
+        label={tK('developer.project_form.org.label')}
+        labelAddon={EOpt}
+        value={fields.organization}
+        onChange={(e) => set('organization', e.target.value)}
+        error={errors.organization}
+      />
+      <Select
+        id="devEProjPurpose"
+        value={fields.purpose}
+        onChange={(v) => set('purpose', v)}
+        error={errors.purpose}
+        label={tK('developer.project_form.purpose.label')}
+        placeholder={eBi('developer.common.choose_one.placeholder')}
+        options={E_PURPOSES.map((o) => ({ value: o.value, label: eBi(o.key) }))}
+      />
+      <Input
+        id="devEProjDesc"
+        required
+        multiline
+        rows={3}
+        dir={eTextDir(fields.description)}
+        label={tK('developer.project_form.description.label')}
+        value={fields.description}
+        onChange={(e) => set('description', eClamp(e.target.value, MAX_DESCRIPTION_LENGTH))}
+        error={errors.description}
+        onBlur={() => check('description')}
+        aria-describedby="devEProjDescCount"
+        fieldAddon={
+          <span id="devEProjDescCount" dir="ltr">
+            {eLen(fields.description)}/{MAX_DESCRIPTION_LENGTH}
+          </span>
+        }
+      />
+      <Input
+        id="devEProjSite"
+        inputDir="ltr"
+        required={showcase}
+        label={tK('developer.project_form.website.label')}
+        labelAddon={
+          /* Blind-pass N18 (Penina, 2026-12-09): Website is optional here, so it says so like the other optional fields. */
+          showcase ? null : (
+            <React.Fragment>
+              {EOpt}
+              {ESecRec}
+            </React.Fragment>
+          )
+        }
+        placeholder="example.com"
+        hint={
           <React.Fragment>
-            {EOpt}
-            {ESecRec}
+            {/* Always on the page, so screen readers announce the note when it appears. */}
+            <span className="devE-domainNote" role="status">
+              {domainNote
+                ? sK('developer.project_form.website.domain_only.hint', {
+                    host: (
+                      <strong>
+                        <bdi dir="ltr">{domainNote}</bdi>
+                      </strong>
+                    ),
+                  })
+                : null}
+            </span>
+            {showcase ? <InterfaceText text={E_DOMAIN_HINT} /> : <ESiteSecurityHint />}
           </React.Fragment>
-        )
-      }
-      placeholder="example.com"
-      hint={showcase ? <InterfaceText text={E_DOMAIN_HINT} /> : <ESiteSecurityHint />}
-      value={fields.websiteUrl}
-      onChange={(e) => set('websiteUrl', e.target.value)}
-      error={errors.websiteUrl}
-      onBlur={() => {
-        set('websiteUrl', toDomain(fields.websiteUrl));
-        check('websiteUrl');
-      }}
-    />
-  </React.Fragment>
-);
+        }
+        value={fields.websiteUrl}
+        onChange={(e) => {
+          setDomainNote(null);
+          set('websiteUrl', e.target.value);
+        }}
+        error={errors.websiteUrl}
+        onBlur={() => {
+          const domain = toDomain(fields.websiteUrl);
+          setDomainNote(eDroppedPath(fields.websiteUrl, domain) ? domain : null);
+          set('websiteUrl', domain);
+          check('websiteUrl');
+        }}
+      />
+    </React.Fragment>
+  );
+};
 
 /* One message for a website that isn't a real address (no domain ending like .com), shown on blur under every
    website field (Penina, 2026-11-05). https:// and www. are cleaned up, not errors. */
@@ -1881,7 +1916,10 @@ const EWaiting = ({ dots }) => (
 
 /* Removing a project's website turns off "Limit to website" on its keys (product spec, 2026-09-16), so say so before
    saving. Keeping the website is the main action, since removing it can open those keys to any site. */
-const ERemoveSiteDialog = ({ host, keys, onKeep, onSave }) => {
+/* Blind-pass 25+31 (Penina, 2026-12-09): changing the website of a project with limited keys asks first, like removing
+   it. Same window; change names the new site, and Cancel only closes it, back to the form. */
+const ERemoveSiteDialog = ({ host, keys, onKeep, onSave, newHost }) => {
+  const change = !!newHost;
   const keepRef = useRef(null);
   useDialogKeys(keepRef, onKeep);
   return (
@@ -1898,7 +1936,9 @@ const ERemoveSiteDialog = ({ host, keys, onKeep, onSave }) => {
       }}
     >
       <section className="devE-deleteModal">
-        <h3 id="devERmSiteTitle">{tK('developer.remove_site_dialog.header')}</h3>
+        <h3 id="devERmSiteTitle">
+          {change ? tK('developer.change_site_dialog.header') : tK('developer.remove_site_dialog.header')}
+        </h3>
         {/* Copy 2026-11-05: which keys are limited to the site (bolded), then what removing it does. Keep the website is
             the safe choice and takes focus; Remove the website is the action, at the end like the other windows. */}
         <div id="devERmSiteText">
@@ -1921,14 +1961,26 @@ const ERemoveSiteDialog = ({ host, keys, onKeep, onSave }) => {
             ))}
           </ul>
           {/* The same plural copy for one key or several (2026-11-05). */}
-          <p>{tK('developer.remove_site_dialog.consequence.body')}</p>
+          <p>
+            {change
+              ? sK('developer.change_site_dialog.consequence.body', {
+                  new_host: (
+                    <strong>
+                      <bdi dir="ltr">{newHost}</bdi>
+                    </strong>
+                  ),
+                })
+              : tK('developer.remove_site_dialog.consequence.body')}
+          </p>
         </div>
         <div className="devE-deleteActions">
           <button type="button" className="devE-deleteBtn devE-deleteBtnDanger" onClick={onSave}>
-            {tK('developer.remove_site_dialog.confirm.button')}
+            {change
+              ? tK('developer.change_site_dialog.confirm.button')
+              : tK('developer.remove_site_dialog.confirm.button')}
           </button>
           <button type="button" className="devE-deleteBtn" ref={keepRef} onClick={onKeep}>
-            {tK('developer.remove_site_dialog.cancel.button')}
+            {change ? tK('developer.common.cancel.button') : tK('developer.remove_site_dialog.cancel.button')}
           </button>
         </div>
       </section>
@@ -2012,7 +2064,7 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
   });
   const [banner, setBanner] = useState(null);
   const [asking, setAsking] = useState(false);
-  const [siteWarn, setSiteWarn] = useState(null); // the limited keys, while asking about removing the website
+  const [siteWarn, setSiteWarn] = useState(null); // { keys, newHost }: asking about removing or changing the website
   const save = (override) => {
     setBanner(null);
     Promise.resolve(
@@ -2034,10 +2086,11 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
     if (!form.validate(false, 'project_updated', { itemType: 'project', itemId: project.id })) {
       return;
     }
-    const limited =
-      project.websiteUrl && !form.fields.websiteUrl.trim() ? project.keys.filter((k) => k.restrictToWebsite) : [];
+    const oldSite = toDomain(project.websiteUrl || '');
+    const newSite = toDomain(form.fields.websiteUrl.trim());
+    const limited = oldSite && newSite !== oldSite ? project.keys.filter((k) => k.restrictToWebsite) : [];
     if (limited.length) {
-      setSiteWarn(limited);
+      setSiteWarn({ keys: limited, newHost: newSite ? websiteHost(newSite) : null });
       return;
     }
     save();
@@ -2064,8 +2117,9 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
       {siteWarn ? (
         <ERemoveSiteDialog
           host={websiteHost(project.websiteUrl)}
-          keys={siteWarn}
-          onKeep={keepSite}
+          keys={siteWarn.keys}
+          newHost={siteWarn.newHost}
+          onKeep={siteWarn.newHost ? () => setSiteWarn(null) : keepSite}
           onSave={() => {
             setSiteWarn(null);
             save();

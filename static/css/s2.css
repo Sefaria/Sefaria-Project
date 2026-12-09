@@ -19408,3 +19408,6 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 /* Blind-pass N9 (Penina, 2026-12-09): in Hebrew the email and website lines of a publish summary card sit on the
    right like the rest of the card. They stay LTR inside. */
 .interface-hebrew .devPocPage .devE-summaryMeta[dir="ltr"] { text-align: right; }
+/* Blind-pass 29a (Penina, 2026-12-09): "We'll save just the domain" sits on its own line above the website hint, in the
+   field's text colour. The empty live region takes no space. */
+.devPocPage .devE-domainNote:not(:empty) { display: block; margin-bottom: 4px; /* spacing-xs */ color: var(--darkest-grey, #000); }

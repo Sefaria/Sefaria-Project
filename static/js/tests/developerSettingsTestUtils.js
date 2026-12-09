@@ -12,6 +12,15 @@ import { fireEvent, screen, within } from '@testing-library/dom';
 /* ---- jest.mock factories (each test file calls jest.mock with these) ---- */
 
 export const sefariaMock = () => {
+  /* Strings uploaded to Weblate (Sefaria/Sefaria-Project#4251) that aren't in en.json until that PR merges. Used only
+     while a key is missing, so this can go once master's locale files are pulled in. */
+  const WEBLATE_PENDING = {
+    'developer.change_site_dialog.header': 'Change the website?',
+    'developer.change_site_dialog.consequence.body':
+      'Changing the website will limit these keys to {new_host} instead.',
+    'developer.change_site_dialog.confirm.button': 'Change the website',
+    'developer.project_form.website.domain_only.hint': "We'll save just the domain: {host}.",
+  };
   const sefaria = {
     interfaceLang: 'english',
     full_name: 'Tova Levi',
@@ -25,7 +34,7 @@ export const sefariaMock = () => {
         en: require('../sefaria/i18n/interface/en.json'),
         he: require('../sefaria/i18n/interface/he.json'),
       };
-      return (lang === 'he' && maps.he[id]) || maps.en[id] || id;
+      return (lang === 'he' && maps.he[id]) || maps.en[id] || WEBLATE_PENDING[id] || id;
     },
     track: { event: () => {}, setInterfaceLanguage: () => {} },
   };
