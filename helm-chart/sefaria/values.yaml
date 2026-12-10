@@ -668,6 +668,19 @@ cronJobs:
     enabled: false
   rambiWebpagesWeekly:
     enabled: false
+  # Copies the API key registry and the developer answers to BigQuery (manage.py sync_registry_to_bigquery): ids and
+  # fixed choices only, never key values or personal data. Production only: cauldrons share the dev database.
+  registryBigquerySync:
+    enabled: false
+    schedule: "30 3 * * *"
+    project: ""
+    dataset: ""
+    location: "US"
+    # A Secret holding a service account key with BigQuery Data Editor on the dataset and Job User on the project.
+    # Empty: the pod's own identity (Workload Identity through serviceAccountName).
+    credentialsSecret: ""
+    credentialsSecretKey: "key.json"
+    serviceAccountName: ""
   reindexElasticSearch:
     enabled: false
     # Set true only for prod/preprod cronjobs that intentionally swap the shared "text"/"sheet"
