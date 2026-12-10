@@ -7,7 +7,7 @@ from functools import wraps
 
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.http import Http404
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
@@ -173,16 +173,21 @@ def confirmation_url(request, key):
 
 def send_confirmation_email(request, user):
     context = {"activate_url": confirmation_url(request, developer.confirmation_for(user).key)}
-    send_mail(
+    message = EmailMultiAlternatives(
         render_to_string("developer/email_confirmation_subject.txt", context).strip(),
         render_to_string("developer/email_confirmation_message.txt", context),
         None,
         [user.email],
-        html_message=render_to_string(
+    )
+    message.attach_alternative(
+        render_to_string(
             "developer/email_confirmation_message.html",
             {**context, "request": request},  # for its lang attribute
         ),
+        "text/html",
     )
+    message.track_clicks = False  # the link must point at Sefaria, not at Mandrill's click redirect
+    message.send()
 
 
 LINK_PAGE_TITLES = {
@@ -251,7 +256,20 @@ def project_api(request, project_id):
     if request.method == "DELETE":
         developer.delete_project(request.user, project_id)
     else:
-        developer.update_project(request.user, project_id, request.json.get("project"))
+        project = request.json.get("project")
+        if isinstance(project, dict) and (
+            "poweredBy" in project
+            or (
+                project.get("visibility") == "public"
+                and developer.get_owned_project(request.user, project_id).profile.request_not_to_publish
+            )
+        ):
+            # Submitting to Powered by (the publish form's poweredBy, or making a private project public) needs a
+            # confirmed email. Saves that keep a public project public pass.
+            developer.require_verified_developer(
+                request, "Confirm your email address to submit a project to Powered by."
+            )
+        developer.update_project(request.user, project_id, project)
     return state_response(request)
 
 

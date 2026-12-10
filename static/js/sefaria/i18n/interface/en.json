@@ -874,7 +874,7 @@
     "developer.banners.reconfirm.region.aria": "Confirm your new email address",
     "developer.banners.reconfirm.sent.body": "We sent a confirmation link to {email}.",
     "developer.banners.reconfirm.header": "Confirm your email address",
-    "developer.banners.reconfirm.body": "To create new projects and keys, first confirm your email.",
+    "developer.banners.reconfirm.body": "To create new projects and keys, or publish a project, first confirm your email.",
     "developer.home.email_confirmed.note": "Your email is confirmed.",
     "developer.edit_project.header": "Your project",
     "developer.edit_project.intro": "Edit {project_name}",
@@ -972,7 +972,7 @@
     "developer.errors.daily_link_limit.error": "You've asked for {count} links today. Try again tomorrow, or contact hello@sefaria.org.",
     "developer.common.api_docs.url": "https://developers.sefaria.org/reference/getting-started",
     "developer.common.library_export.url": "https://github.com/Sefaria/Sefaria-Export",
-    "developer.common.site_security_learn_more.url": "https://developers.sefaria.org/reference/getting-started",
+    "developer.common.site_security_learn_more.url": "https://help.sefaria.org/hc/en-us/articles/32471321056412-How-to-Create-Use-a-Sefaria-API-Key",
     "developer.common.powered_by_gallery.url": "https://powered-by.sefaria.org/",
     "developer.common.discord_signup.url": "https://sefaria.formstack.com/forms/sefaria_developer_discord_community",
     "developer.common.name_and_logo_usage.url": "https://developers.sefaria.org/docs/usage-of-our-name-and-logo",
@@ -1035,5 +1035,9 @@
     "assistant_settings.errors.unreachable.error": "Could not reach the Library Assistant. Try again.",
     "assistant_settings.errors.try_again.button": "Try again",
     "assistant_settings.personalized.learn_more.url": "https://help.sefaria.org/hc/en-us",
-    "developer.common.confirm_email_to_publish": "Confirm your email in the banner above to publish projects."
+    "developer.common.confirm_email_to_publish": "Confirm your email in the banner above to publish projects.",
+    "developer.change_site_dialog.header": "Change the website?",
+    "developer.change_site_dialog.consequence.body": "Changing the website will limit these keys to {new_host} instead.",
+    "developer.change_site_dialog.confirm.button": "Change the website",
+    "developer.project_form.website.domain_only.hint": "We'll save just the domain: {host}."
 }

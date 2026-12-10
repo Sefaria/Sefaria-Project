@@ -1,5 +1,5 @@
 {% load i18n %}{% comment %}If "Developer Settings" is renamed (D79), change the wording here, in the HTML version and in the subject too.{% endcomment %}
-{% trans "A request has been made to turn on Developer Settings on the Sefaria account that uses this address." %}
+{% trans "A request has been made to confirm this address for Developer Settings on your Sefaria account." %}
 
 {% trans "Confirm your email address:" %}
 

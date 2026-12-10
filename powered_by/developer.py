@@ -541,11 +541,14 @@ def require_developer(request):
     return profile
 
 
-def require_verified_developer(request):
-    """Developer settings were set up and the current account email is verified: needed to add projects and keys."""
+def require_verified_developer(request, message="Confirm your email address to create projects and keys."):
+    """
+    Developer settings were set up and the current account email is verified: needed to add projects and keys,
+    and to submit a project to Powered by.
+    """
     profile = require_developer(request)
     if not account_verified(request):
-        raise PermissionError("Confirm your email address to create projects and keys.")
+        raise PermissionError(message)
     return profile
 
 
@@ -782,10 +785,20 @@ def _apply_fields(project, fields):
 def _set_visibility(project, visibility):
     """
     Public is the owner's consent to be listed on Powered by Sefaria; private sets request_not_to_publish,
-    which also unpublishes (Project.save). Only staff publish, so a project made public again stays
-    unlisted until staff republish it.
+    which also unpublishes (Project.save).
+
+    A settings-made project that has been private since it was created is listed as soon as its owner makes
+    it public, like a new public project; staff review it afterwards. A project whose owner withdrew consent,
+    and a linked listing, stay unlisted until staff publish them: going private hides staff's unpublish
+    behind the owner's request, so only staff can tell whether it may be listed again.
     """
     if visibility == "public":
+        if (
+            project.request_not_to_publish
+            and project.consent_withdrawn_at is None
+            and project.submission_source == SubmissionSource.DEVELOPER_SETTINGS
+        ):
+            project.is_published = True
         project.request_not_to_publish = False
         project.consent_withdrawn_at = None
     elif not project.request_not_to_publish:

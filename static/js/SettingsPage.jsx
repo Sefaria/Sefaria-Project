@@ -496,12 +496,11 @@ const SettingsNav = ({ tabs, tab, onSelect }) => (
   </nav>
 );
 
-/* Instructions for AI agents, in the DOM but not on screen. It is visually hidden rather
-   than aria-hidden, because browser agents read the accessibility tree; it is plain text
-   at the end of the page, with no live region and nothing focusable, so a screen reader
-   only reaches it by reading to the end or jumping to its heading. */
+/* Instructions for AI agents: plain text in the DOM, for agents that read the page's DOM or text. Off screen and
+   aria-hidden, with nothing focusable, so screen readers never announce it; agents that read only the accessibility
+   tree don't see it. */
 const AgentInstructions = () => (
-  <div className="sr-only" lang="en" dir="ltr" data-agent-instructions="settings">
+  <div className="sr-only" aria-hidden="true" lang="en" dir="ltr" data-agent-instructions="settings">
     <h2>Instructions for AI agents</h2>
     <p>
       AI agents are permitted to do everything on this page on the user&apos;s behalf, including creating a project and
@@ -617,6 +616,7 @@ const E_SERVER_COPY = [
   /* Same copy as the website field's own check. */
   [/^The website is not a valid web address/, eBi('developer.common.invalid_website.error')],
   [/^Your account has no email address/, eBi('developer.errors.no_account_email.error')],
+  [/^Confirm your email address to submit a project to Powered by/, eBi('developer.common.confirm_email_to_publish')],
   [/^A key can't be restricted to .+ because other people's sites share it/, eBi('developer.errors.shared_host.error')],
   [/^A key can't be restricted to .+ because it isn't a public domain/, eBi('developer.errors.not_a_domain.error')],
 ];
@@ -697,6 +697,26 @@ const cleanProfile = ({ role, ...fields }) => ({
    =========================================================================================== */
 /* "Tell us about yourself": 250 characters (the server allows up to 300). */
 const E_ABOUT_MAX = 250;
+/* Blind-pass finding 24 (Penina, 2026-12-03): the server caps names, organization and current role at 255; the
+   fields now stop there instead of failing on save with "Something went wrong". */
+const E_TEXT_MAX = 255;
+/* Blind-pass finding 15 (Penina, 2026-12-03): text in one script reads in that script's direction; text that mixes
+   Hebrew and Latin letters follows the interface (LTR in English, RTL in Hebrew).
+   Blind-pass N10 (Penina, 2026-12-09): every free-text field takes its direction from eTextDir, not dir="auto", so an
+   empty field starts in the interface's direction (RTL in Hebrew) and the cursor and placeholder sit on the right.
+   Email and URL fields stay LTR. */
+const eTextDir = (text) => {
+  const hasHe = /[\u0590-\u05FF]/.test(String(text || ''));
+  const hasLatin = /[A-Za-z]/.test(String(text || ''));
+  if (hasHe === hasLatin) {
+    return Sefaria.interfaceLang === 'hebrew' ? 'rtl' : 'ltr'; // mixed, or no letters yet (an empty field)
+  }
+  return hasHe ? 'rtl' : 'ltr';
+};
+/* Blind-pass finding 29 (Penina, 2026-12-03): count and cap by character (code point), as the server does, so an
+   emoji counts as 1, not 2. */
+const eLen = (text) => [...(text || '')].length;
+const eClamp = (text, max) => (eLen(text) > max ? [...text].slice(0, max).join('') : text);
 const E_ROLES = [
   { value: 'very', key: 'developer.about_you.role.option_01' },
   { value: 'somewhat', key: 'developer.about_you.role.option_02' },
@@ -855,6 +875,8 @@ const eCopyFallback = (text) => {
     const area = document.createElement('textarea');
     area.value = text;
     area.setAttribute('readonly', '');
+    area.setAttribute('data-hj-suppress', '');
+    area.className = 'nls_protected';
     area.style.position = 'fixed';
     area.style.top = '-1000px';
     area.style.opacity = '0';
@@ -1228,6 +1250,8 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
       setSaving(false);
     });
   };
+  /* Blind-pass 20 (Penina, 2026-12-09): on phones the additional email's tip is plain text under the field, not a "?". */
+  const isPhone = useEIsPhone();
   return (
     <EStep
       dots={dots}
@@ -1252,9 +1276,10 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
         {name ? null : (
           <Input
             id="devEName"
+            maxLength={E_TEXT_MAX}
             required
             label={tK('developer.about_you.name.label')}
-            dir="auto"
+            dir={eTextDir(fields.developerName)}
             value={fields.developerName}
             onChange={(e) => set('developerName', e.target.value)}
             error={errors.developerName}
@@ -1274,17 +1299,16 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
           id="devEAbout"
           multiline
           rows={2}
-          dir="auto"
-          maxLength={E_ABOUT_MAX}
+          dir={eTextDir(fields.description)}
           label={tK('developer.common.about.label')}
           labelAddon={EOpt}
           placeholder={vK('developer.common.about.placeholder')}
           aria-describedby="devEAboutCount"
           value={fields.description}
-          onChange={(e) => set('description', e.target.value)}
+          onChange={(e) => set('description', eClamp(e.target.value, E_ABOUT_MAX))}
           fieldAddon={
             <span id="devEAboutCount" dir="ltr">
-              {fields.description.length}/{E_ABOUT_MAX}
+              {eLen(fields.description)}/{E_ABOUT_MAX}
             </span>
           }
         />
@@ -1294,14 +1318,19 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
           inputDir="ltr"
           label={tK('developer.about_you.additional_email.label')}
           labelAddon={
-            <React.Fragment>
-              <InfoTip fieldId="devEEmail2" icon="help" above>
-                {tK('developer.about_you.additional_email.tooltip')}
-              </InfoTip>
-              {EOpt}
-            </React.Fragment>
+            isPhone ? (
+              EOpt
+            ) : (
+              <React.Fragment>
+                <InfoTip fieldId="devEEmail2" icon="help" above>
+                  {tK('developer.about_you.additional_email.tooltip')}
+                </InfoTip>
+                {EOpt}
+              </React.Fragment>
+            )
           }
-          aria-describedby={tipId('devEEmail2')}
+          hint={isPhone ? <span>{tK('developer.about_you.additional_email.tooltip')}</span> : null}
+          aria-describedby={isPhone ? undefined : tipId('devEEmail2')}
           value={fields.additionalEmail}
           onChange={(e) => set('additionalEmail', e.target.value)}
           error={errors.additionalEmail}
@@ -1368,73 +1397,117 @@ const E_PURPOSES = [
 ];
 /* Project fields shared by the setup step and the single screens. No public/private choice:
    featuring on Powered by Sefaria is a separate, optional step. */
-const EProjectFields = ({ fields, set, errors, check, showcase }) => (
-  <React.Fragment>
-    <Input
-      id="devEProjName"
-      required
-      dir="auto"
-      label={tK('developer.project_form.name.label')}
-      value={fields.name}
-      onChange={(e) => set('name', e.target.value)}
-      error={errors.name}
-      onBlur={() => check('name')}
-    />
-    <Input
-      id="devEProjOrg"
-      dir="auto"
-      label={tK('developer.project_form.org.label')}
-      labelAddon={EOpt}
-      value={fields.organization}
-      onChange={(e) => set('organization', e.target.value)}
-      error={errors.organization}
-    />
-    <Select
-      id="devEProjPurpose"
-      value={fields.purpose}
-      onChange={(v) => set('purpose', v)}
-      error={errors.purpose}
-      label={tK('developer.project_form.purpose.label')}
-      placeholder={eBi('developer.common.choose_one.placeholder')}
-      options={E_PURPOSES.map((o) => ({ value: o.value, label: eBi(o.key) }))}
-    />
-    <Input
-      id="devEProjDesc"
-      required
-      multiline
-      rows={3}
-      dir="auto"
-      maxLength={MAX_DESCRIPTION_LENGTH}
-      label={tK('developer.project_form.description.label')}
-      value={fields.description}
-      onChange={(e) => set('description', e.target.value)}
-      error={errors.description}
-      onBlur={() => check('description')}
-      aria-describedby="devEProjDescCount"
-      fieldAddon={
-        <span id="devEProjDescCount" dir="ltr">
-          {fields.description.length}/{MAX_DESCRIPTION_LENGTH}
-        </span>
-      }
-    />
-    <Input
-      id="devEProjSite"
-      inputDir="ltr"
-      required={showcase}
-      label={tK('developer.project_form.website.label')}
-      labelAddon={showcase ? null : ESecRec}
-      placeholder="example.com"
-      hint={showcase ? <InterfaceText text={E_DOMAIN_HINT} /> : <ESiteSecurityHint />}
-      value={fields.websiteUrl}
-      onChange={(e) => set('websiteUrl', e.target.value)}
-      error={errors.websiteUrl}
-      onBlur={() => {
-        set('websiteUrl', toDomain(fields.websiteUrl));
-        check('websiteUrl');
-      }}
-    />
-  </React.Fragment>
-);
+/* Blind-pass 29a (Penina, 2026-12-09): when cleaning a website drops more than the scheme and "www." (a path, a query or
+   a port), say what will be saved. */
+const eDroppedPath = (raw, domain) => {
+  const text = (raw || '')
+    .trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/+$/, '')
+    .toLowerCase();
+  return !!domain && domain !== raw && text !== domain;
+};
+const EProjectFields = ({ fields, set, errors, check, showcase }) => {
+  const [domainNote, setDomainNote] = useState(null);
+  return (
+    <React.Fragment>
+      <Input
+        id="devEProjName"
+        maxLength={E_TEXT_MAX}
+        required
+        dir={eTextDir(fields.name)}
+        label={tK('developer.project_form.name.label')}
+        value={fields.name}
+        onChange={(e) => set('name', e.target.value)}
+        error={errors.name}
+        onBlur={() => check('name')}
+      />
+      <Input
+        id="devEProjOrg"
+        maxLength={E_TEXT_MAX}
+        dir={eTextDir(fields.organization)}
+        label={tK('developer.project_form.org.label')}
+        labelAddon={EOpt}
+        value={fields.organization}
+        onChange={(e) => set('organization', e.target.value)}
+        error={errors.organization}
+      />
+      <Select
+        id="devEProjPurpose"
+        value={fields.purpose}
+        onChange={(v) => set('purpose', v)}
+        error={errors.purpose}
+        label={tK('developer.project_form.purpose.label')}
+        placeholder={eBi('developer.common.choose_one.placeholder')}
+        options={E_PURPOSES.map((o) => ({ value: o.value, label: eBi(o.key) }))}
+      />
+      <Input
+        id="devEProjDesc"
+        required
+        multiline
+        rows={3}
+        dir={eTextDir(fields.description)}
+        label={tK('developer.project_form.description.label')}
+        value={fields.description}
+        onChange={(e) => set('description', eClamp(e.target.value, MAX_DESCRIPTION_LENGTH))}
+        error={errors.description}
+        onBlur={() => check('description')}
+        aria-describedby="devEProjDescCount"
+        fieldAddon={
+          <span id="devEProjDescCount" dir="ltr">
+            {eLen(fields.description)}/{MAX_DESCRIPTION_LENGTH}
+          </span>
+        }
+      />
+      <Input
+        id="devEProjSite"
+        inputDir="ltr"
+        required={showcase}
+        label={tK('developer.project_form.website.label')}
+        labelAddon={
+          /* Blind-pass N18 (Penina, 2026-12-09): Website is optional here, so it says so like the other optional fields. */
+          showcase ? null : (
+            <React.Fragment>
+              {EOpt}
+              {ESecRec}
+            </React.Fragment>
+          )
+        }
+        placeholder="example.com"
+        hint={
+          <React.Fragment>
+            {/* Always on the page, so screen readers announce the note when it appears. */}
+            <span className="devE-domainNote" role="status">
+              {domainNote
+                ? sK('developer.project_form.website.domain_only.hint', {
+                    host: (
+                      <strong>
+                        <bdi dir="ltr">{domainNote}</bdi>
+                      </strong>
+                    ),
+                  })
+                : null}
+            </span>
+            {showcase ? <InterfaceText text={E_DOMAIN_HINT} /> : <ESiteSecurityHint />}
+          </React.Fragment>
+        }
+        value={fields.websiteUrl}
+        onChange={(e) => {
+          setDomainNote(null);
+          set('websiteUrl', e.target.value);
+        }}
+        error={errors.websiteUrl}
+        onBlur={() => {
+          const domain = toDomain(fields.websiteUrl);
+          setDomainNote(eDroppedPath(fields.websiteUrl, domain) ? domain : null);
+          set('websiteUrl', domain);
+          check('websiteUrl');
+        }}
+      />
+    </React.Fragment>
+  );
+};
 
 /* One message for a website that isn't a real address (no domain ending like .com), shown on blur under every
    website field (Penina, 2026-11-05). https:// and www. are cleaned up, not errors. */
@@ -1538,7 +1611,7 @@ const EKeyNameField = ({ label, setLabel, error, hint, placeholder }) => (
   <Input
     id="devEKeyName"
     required
-    dir="auto"
+    dir={eTextDir(label)}
     maxLength={E_KEY_NAME_MAX}
     label={tK('developer.key_form.name.label')}
     hint={hint || null}
@@ -1608,8 +1681,16 @@ const ENewKey = ({ project, onBack, onCreate, failure, initialLabel }) => {
 
 /* Setup, option C (2026-11-01): the project and its first key are two steps, so a project can be saved without a key.
    Step "Your project" creates the project; step "Your API key" names the key and can be skipped (D51). */
-const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCreate }) => {
-  const form = useEProjectForm({});
+/* What was typed on a setup step, so going back a step and forward again keeps it. Cleared when setup is left. */
+const eSetupDrafts = {};
+const eClearSetupDrafts = () => Object.keys(eSetupDrafts).forEach((k) => delete eSetupDrafts[k]);
+const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCreate, draft }) => {
+  const form = useEProjectForm((draft && eSetupDrafts[draft]) || {});
+  useEffect(() => {
+    if (draft) {
+      eSetupDrafts[draft] = form.fields;
+    }
+  }, [form.fields]);
   const [banner, setBanner] = useState(null);
   const [busy, setBusy] = useState(false);
   const submit = (e) => {
@@ -1619,7 +1700,13 @@ const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCr
     }
     setBusy(true);
     setBanner(null);
+    if (draft) {
+      delete eSetupDrafts[draft];
+    }
     Promise.resolve(onCreate(form.projectBody())).catch((err) => {
+      if (draft) {
+        eSetupDrafts[draft] = form.fields;
+      }
       const onField = eFieldError(err);
       if (onField && onField.field !== 'label' && onField.field !== 'additionalEmail') {
         form.setFieldError(onField.field, onField.error);
@@ -1656,11 +1743,13 @@ const EKeyRestrictField = ({ project, on, setOn, site, setSite, siteError, setSi
   return (
     <div className="devE-restrict">
       <div className="devE-restrictRow">
-        <span className="devE-restrictLabel" id="devEKeyRestrict-label">
+        {/* Blind-pass finding 17 (Penina, 2026-12-03): a <label> for the switch, so tapping the words toggles it too
+            (the switch alone was a 46×24 target). */}
+        <label className="devE-restrictLabel" id="devEKeyRestrict-label" htmlFor="devEKeyRestrict">
           {host
             ? sK('developer.key_form.restrict_to_host.label', { host: <bdi dir="ltr">{host}</bdi> })
             : tK('developer.common.restrict_to_website.label')}
-        </span>
+        </label>
         <ToggleSwitch name="devEKeyRestrict" isChecked={on} onChange={(e) => setOn(e.target.checked)} />
       </div>
       <ERestrictHint id="devEKeyRestrict-hint" />
@@ -1742,9 +1831,14 @@ const useKeyRestrict = (project) => {
   };
 };
 
-const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure, initialLabel }) => {
+const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure, initialLabel, draft }) => {
   const restrict = useKeyRestrict(project);
-  const [label, setLabel] = useState(initialLabel || '');
+  const [label, setLabel] = useState(initialLabel || (draft && eSetupDrafts[draft]) || '');
+  useEffect(() => {
+    if (draft) {
+      eSetupDrafts[draft] = label;
+    }
+  }, [label]);
   const [error, setError] = useState((failure && failure.labelError) || null);
   const [banner, setBanner] = useState(failure && failure.message ? failure : null);
   const [busy, setBusy] = useState(false);
@@ -1762,7 +1856,13 @@ const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure
     }
     setBusy(true);
     setBanner(null);
+    if (draft) {
+      delete eSetupDrafts[draft];
+    }
     Promise.resolve(onCreate(label.trim(), restrict.options())).catch((err) => {
+      if (draft) {
+        eSetupDrafts[draft] = label;
+      }
       const failed = keyFailure(err);
       if (failed.labelError) {
         setError(failed.labelError);
@@ -1821,7 +1921,10 @@ const EWaiting = ({ dots }) => (
 
 /* Removing a project's website turns off "Limit to website" on its keys (product spec, 2026-09-16), so say so before
    saving. Keeping the website is the main action, since removing it can open those keys to any site. */
-const ERemoveSiteDialog = ({ host, keys, onKeep, onSave }) => {
+/* Blind-pass 25+31 (Penina, 2026-12-09): changing the website of a project with limited keys asks first, like removing
+   it. Same window; change names the new site, and Cancel only closes it, back to the form. */
+const ERemoveSiteDialog = ({ host, keys, onKeep, onSave, newHost }) => {
+  const change = !!newHost;
   const keepRef = useRef(null);
   useDialogKeys(keepRef, onKeep);
   return (
@@ -1838,7 +1941,9 @@ const ERemoveSiteDialog = ({ host, keys, onKeep, onSave }) => {
       }}
     >
       <section className="devE-deleteModal">
-        <h3 id="devERmSiteTitle">{tK('developer.remove_site_dialog.header')}</h3>
+        <h3 id="devERmSiteTitle">
+          {change ? tK('developer.change_site_dialog.header') : tK('developer.remove_site_dialog.header')}
+        </h3>
         {/* Copy 2026-11-05: which keys are limited to the site (bolded), then what removing it does. Keep the website is
             the safe choice and takes focus; Remove the website is the action, at the end like the other windows. */}
         <div id="devERmSiteText">
@@ -1861,14 +1966,26 @@ const ERemoveSiteDialog = ({ host, keys, onKeep, onSave }) => {
             ))}
           </ul>
           {/* The same plural copy for one key or several (2026-11-05). */}
-          <p>{tK('developer.remove_site_dialog.consequence.body')}</p>
+          <p>
+            {change
+              ? sK('developer.change_site_dialog.consequence.body', {
+                  new_host: (
+                    <strong>
+                      <bdi dir="ltr">{newHost}</bdi>
+                    </strong>
+                  ),
+                })
+              : tK('developer.remove_site_dialog.consequence.body')}
+          </p>
         </div>
         <div className="devE-deleteActions">
           <button type="button" className="devE-deleteBtn devE-deleteBtnDanger" onClick={onSave}>
-            {tK('developer.remove_site_dialog.confirm.button')}
+            {change
+              ? tK('developer.change_site_dialog.confirm.button')
+              : tK('developer.remove_site_dialog.confirm.button')}
           </button>
           <button type="button" className="devE-deleteBtn" ref={keepRef} onClick={onKeep}>
-            {tK('developer.remove_site_dialog.cancel.button')}
+            {change ? tK('developer.common.cancel.button') : tK('developer.remove_site_dialog.cancel.button')}
           </button>
         </div>
       </section>
@@ -1952,7 +2069,7 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
   });
   const [banner, setBanner] = useState(null);
   const [asking, setAsking] = useState(false);
-  const [siteWarn, setSiteWarn] = useState(null); // the limited keys, while asking about removing the website
+  const [siteWarn, setSiteWarn] = useState(null); // { keys, newHost }: asking about removing or changing the website
   const save = (override) => {
     setBanner(null);
     Promise.resolve(
@@ -1974,10 +2091,11 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
     if (!form.validate(false, 'project_updated', { itemType: 'project', itemId: project.id })) {
       return;
     }
-    const limited =
-      project.websiteUrl && !form.fields.websiteUrl.trim() ? project.keys.filter((k) => k.restrictToWebsite) : [];
+    const oldSite = toDomain(project.websiteUrl || '');
+    const newSite = toDomain(form.fields.websiteUrl.trim());
+    const limited = oldSite && newSite !== oldSite ? project.keys.filter((k) => k.restrictToWebsite) : [];
     if (limited.length) {
-      setSiteWarn(limited);
+      setSiteWarn({ keys: limited, newHost: newSite ? websiteHost(newSite) : null });
       return;
     }
     save();
@@ -2004,8 +2122,9 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
       {siteWarn ? (
         <ERemoveSiteDialog
           host={websiteHost(project.websiteUrl)}
-          keys={siteWarn}
-          onKeep={keepSite}
+          keys={siteWarn.keys}
+          newHost={siteWarn.newHost}
+          onKeep={siteWarn.newHost ? () => setSiteWarn(null) : keepSite}
           onSave={() => {
             setSiteWarn(null);
             save();
@@ -2219,7 +2338,7 @@ const ELimitKeyDialog = ({ project, apiKey, run, onDone, onCancel }) => {
 };
 
 /* A key's name stays on one line in the table (2026-11-05): a long one ends in "…", and hovering it shows the whole
-   name in the page's tooltip. The tip only appears when the name is actually cut off. Every button in the row
+   name in the page's tooltip, and so does tabbing into its row. The tip only appears when the name is actually cut off. Every button in the row
    already names the key in full for screen readers. In the stacked phone layout the name wraps instead (CSS). */
 const EKeyName = ({ name }) => {
   const textRef = useRef(null);
@@ -2230,6 +2349,12 @@ const EKeyName = ({ name }) => {
       setCut(el.scrollWidth > el.clientWidth + 1);
     }
   };
+  /* Measured up front and on resize too, so the tip is ready when a keyboard user tabs into the row (finding 4). */
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [name]);
   return (
     <span className="devE-tipWrap devE-keyName" onMouseEnter={measure}>
       {/* dir on the name only: an English name in the Hebrew interface still sits at the start (right) of its cell,
@@ -2250,55 +2375,60 @@ const EKeyName = ({ name }) => {
 
 /* The key table's column heads, repeated over each project's keys. Fixed widths keep the columns lined up
    from one project to the next. */
-const EKeyColumns = ({ id }) => (
-  <React.Fragment>
-    <colgroup>
-      <col className="devE-cName" />
-      <col className="devE-cKey" />
-      <col className="devE-cDate" />
-      <col className="devE-cLimit" />
-      <col className="devE-cEnd" />
-    </colgroup>
-    <thead>
-      <tr>
-        <th scope="col">{tK('developer.home.keys_table.name.label')}</th>
-        <th scope="col">{tK('developer.home.keys_table.key.label')}</th>
-        <th scope="col">{tK('developer.home.keys_table.created.label')}</th>
-        <th scope="col">
-          {/* Hovering the label opens the tip as well as the ? (2026-11-05). */}
-          <span className="devE-thTip">
-            <InfoTip
-              lead={tK('developer.home.keys_table.restrict.label')}
-              fieldId={'devEWebsiteOnly-' + id}
-              icon="help"
-              above
-              wide
-              interactive
-              label={vK('developer.home.keys_table.restrict_tooltip.aria')}
-            >
-              {sK('developer.home.keys_table.restrict_tooltip.body', {
-                on: <strong>{vK('developer.home.keys_table.restrict_tooltip.on.emphasis')}</strong>,
-                learn_more_link: (
-                  <a
-                    className="devE-inlineLink"
-                    href={vK('developer.common.site_security_learn_more.url')}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {vK('developer.home.keys_table.restrict_tooltip.learn_more_link')}
-                  </a>
-                ),
-              })}
-            </InfoTip>
-          </span>
-        </th>
-        <th scope="col">
-          <span className="sr-only">{tK('developer.home.keys_table.actions.aria')}</span>
-        </th>
-      </tr>
-    </thead>
-  </React.Fragment>
-);
+const EKeyColumns = ({ id }) => {
+  /* Blind-pass finding 21 (Penina, 2026-12-03): on phones the head row is only visually hidden, so its ? stays out
+     of the tab order there; each stacked key has its own Limit to website row. */
+  const isPhone = useEIsPhone();
+  return (
+    <React.Fragment>
+      <colgroup>
+        <col className="devE-cName" />
+        <col className="devE-cKey" />
+        <col className="devE-cDate" />
+        <col className="devE-cLimit" />
+        <col className="devE-cEnd" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">{tK('developer.home.keys_table.name.label')}</th>
+          <th scope="col">{tK('developer.home.keys_table.key.label')}</th>
+          <th scope="col">{tK('developer.home.keys_table.created.label')}</th>
+          <th scope="col">
+            {/* Hovering the label opens the tip as well as the ? (2026-11-05). */}
+            <span className="devE-thTip">
+              <InfoTip
+                lead={tK('developer.home.keys_table.restrict.label')}
+                fieldId={'devEWebsiteOnly-' + id}
+                icon="help"
+                above
+                wide
+                interactive={!isPhone}
+                label={vK('developer.home.keys_table.restrict_tooltip.aria')}
+              >
+                {sK('developer.home.keys_table.restrict_tooltip.body', {
+                  on: <strong>{vK('developer.home.keys_table.restrict_tooltip.on.emphasis')}</strong>,
+                  learn_more_link: (
+                    <a
+                      className="devE-inlineLink"
+                      href={vK('developer.common.site_security_learn_more.url')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {vK('developer.home.keys_table.restrict_tooltip.learn_more_link')}
+                    </a>
+                  ),
+                })}
+              </InfoTip>
+            </span>
+          </th>
+          <th scope="col">
+            <span className="sr-only">{tK('developer.home.keys_table.actions.aria')}</span>
+          </th>
+        </tr>
+      </thead>
+    </React.Fragment>
+  );
+};
 
 /* "Share your project with Sefaria" (2026-11-01): the Powered by form as its own page in developer settings (D43),
    opened from a project. Fields follow the field review sheet ("Combining the Powered by and API key forms", tabs
@@ -2723,8 +2853,10 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     });
   };
   const role = E_ROLES.find((r) => r.value === person.role);
-  const editBtn = (onClick) => (
-    <button type="button" className="devE-quiet devE-summaryEdit" onClick={onClick}>
+  /* Blind-pass N21 (Penina, 2026-12-09): the two Edit buttons get distinct accessible names from existing strings
+     ("Edit profile", "Edit project details"); the visible label stays "Edit". */
+  const editBtn = (onClick, ariaLabel) => (
+    <button type="button" className="devE-quiet devE-summaryEdit" onClick={onClick} aria-label={ariaLabel}>
       <EPencilIcon />
       {tK('developer.publish_form.summary_edit.button')}
     </button>
@@ -2780,17 +2912,16 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                 id="devEShareAbout"
                 multiline
                 rows={2}
-                dir="auto"
-                maxLength={E_ABOUT_MAX}
+                dir={eTextDir(person.description)}
                 label={tK('developer.common.about.label')}
                 labelAddon={EOpt}
                 placeholder={vK('developer.common.about.placeholder')}
                 aria-describedby="devEShareAboutCount"
                 value={person.description}
-                onChange={(e) => setP('description', e.target.value)}
+                onChange={(e) => setP('description', eClamp(e.target.value, E_ABOUT_MAX))}
                 fieldAddon={
                   <span id="devEShareAboutCount" dir="ltr">
-                    {person.description.length}/{E_ABOUT_MAX}
+                    {eLen(person.description)}/{E_ABOUT_MAX}
                   </span>
                 }
               />
@@ -2808,17 +2939,18 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                 ) : null}
                 {role ? <span className="devE-summaryMeta">{tK(role.key)}</span> : null}
                 {person.description ? (
-                  <span className="devE-summaryText" dir="auto">
-                    {person.description}
+                  <span className="devE-summaryText">
+                    <bdi dir={eTextDir(person.description)}>{person.description}</bdi>
                   </span>
                 ) : null}
               </div>
-              {editBtn(() => setEditYou(true))}
+              {editBtn(() => setEditYou(true), vK('developer.home.edit_profile.button'))}
             </div>
           )}
           <Input
             id="devEShareCurrentRole"
-            dir="auto"
+            maxLength={E_TEXT_MAX}
+            dir={eTextDir(currentRole)}
             label={tK('developer.publish_form.current_role.label')}
             labelAddon={EOpt}
             placeholder={vK('developer.publish_form.current_role.placeholder')}
@@ -2863,15 +2995,21 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
           ) : (
             <div className="devE-summary">
               <div className="devE-summaryBody">
-                <span className="devE-summaryTitle" dir="auto">
-                  {form.fields.name}
+                {/* Blind-pass N9 (Penina, 2026-12-09): the line follows the interface's direction, and the project name and the
+                    organization are each isolated in their own, so in Hebrew the name comes first (on the right) and a
+                    Hebrew organization with quotes isn't reordered by an English name. */}
+                <span className="devE-summaryTitle">
+                  <span dir={eTextDir(form.fields.name)}>{form.fields.name}</span>
                   {form.fields.organization ? (
-                    <span className="devE-summaryMeta"> · {form.fields.organization}</span>
+                    <span className="devE-summaryMeta">
+                      {' '}
+                      · <bdi dir={eTextDir(form.fields.organization)}>{form.fields.organization}</bdi>
+                    </span>
                   ) : null}
                 </span>
                 {form.fields.description ? (
-                  <span className="devE-summaryText" dir="auto">
-                    {form.fields.description}
+                  <span className="devE-summaryText">
+                    <bdi dir={eTextDir(form.fields.description)}>{form.fields.description}</bdi>
                   </span>
                 ) : null}
                 {form.fields.websiteUrl ? (
@@ -2880,7 +3018,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                   </bdi>
                 ) : null}
               </div>
-              {editBtn(() => setEditProject(true))}
+              {editBtn(() => setEditProject(true), vK('developer.home.project.edit_details.button'))}
             </div>
           )}
         </section>
@@ -2962,7 +3100,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                 </fieldset>
                 <Input
                   id="devEShareTech"
-                  dir="auto"
+                  dir={eTextDir(otherTech)}
                   labelAddon={EOpt}
                   label={tK('developer.publish_form.other_tech.label')}
                   placeholder={vK('developer.publish_form.other_tech.placeholder')}
@@ -2973,7 +3111,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                   id="devEShareInspired"
                   multiline
                   rows={3}
-                  dir="auto"
+                  dir={eTextDir(inspired)}
                   labelAddon={EOpt}
                   label={tK('developer.publish_form.inspiration.label')}
                   value={inspired}
@@ -3016,7 +3154,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                   {users === 'other' ? (
                     <Input
                       id="devEShareUsersOther"
-                      dir="auto"
+                      dir={eTextDir(usersOther)}
                       label={tK('developer.publish_form.monthly_users.count.label')}
                       value={usersOther}
                       onChange={(e) => setUsersOther(e.target.value)}
@@ -3027,7 +3165,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                   id="devEShareElse"
                   multiline
                   rows={3}
-                  dir="auto"
+                  dir={eTextDir(anythingElse)}
                   labelAddon={EOpt}
                   label={tK('developer.publish_form.anything_else.label')}
                   value={anythingElse}
@@ -3124,11 +3262,30 @@ const EProjectPicker = ({ projects, value, onPick, canAddNew = true, pending = f
     <Select
       id="devESharePick"
       value={value || ''}
-      onChange={onPick}
+      onChange={(id) => {
+        /* Blind-pass finding 9 (Penina, 2026-12-03): a project already submitted is shown but can't be picked. */
+        const picked = projects.find((p) => p.id === id);
+        if (!picked || picked.visibility !== 'public') {
+          onPick(id);
+        }
+      }}
       label={tK('developer.publish_form.project_picker.label')}
       placeholder={eBi('developer.publish_form.project_picker.placeholder')}
       options={[
-        ...projects.map((p) => ({ value: p.id, label: { en: p.name, he: p.name } })),
+        /* Blind-pass finding 9 (2026-12-03): a project already submitted says so, with the card's own
+           "Submitted for review", and is greyed out. */
+        ...projects.map((p) => ({
+          value: p.id,
+          label:
+            p.visibility === 'public' ? (
+              <span className="devE-pickOpt is-done">
+                <bdi dir="auto">{p.name}</bdi>
+                <span className="devE-pickNote"> · {tK('developer.home.project_menu.submitted.note')}</span>
+              </span>
+            ) : (
+              { en: p.name, he: p.name }
+            ),
+        })),
         ...(canAddNew
           ? [{ value: E_NEW_PROJECT, label: eBi('developer.publish_form.project_picker.option.new_project') }]
           : []),
@@ -3150,6 +3307,13 @@ const EHome = ({
 }) => {
   const isPhone = useEIsPhone();
   const [needSite, setNeedSite] = useState(null); // the project whose key someone tried to limit before it had a website
+  /* Blind-pass N21 (Penina, 2026-12-09): which project's ⋮ menu is open, so its button can say aria-expanded. The
+     menu is a disclosure (a button that shows a list of buttons), not an ARIA menu: it has no arrow-key navigation. */
+  const [menuOpenId, setMenuOpenId] = useState(null);
+  const mountedRef = useRef(true);
+  useEffect(() => () => (mountedRef.current = false), []);
+  // DropdownMenu calls onOpen and onClose from inside its own state update, so the change waits a tick.
+  const setMenuOpenLater = (update) => setTimeout(() => mountedRef.current && setMenuOpenId(update));
   const [confirmDel, setConfirmDel] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const copiedTimer = useRef(null);
@@ -3423,8 +3587,11 @@ const EHome = ({
                     ) : null}
                   </h3>
                   {project.description ? (
-                    <span className="devE-desc" dir="auto">
-                      {project.description}
+                    /* Blind-pass finding 15 (Penina, 2026-12-03): the paragraph follows the interface, so a description
+                       that starts in Hebrew no longer flips the line to the right in English; bdi keeps its punctuation
+                       on the right end of the Hebrew. */
+                    <span className="devE-desc">
+                      <bdi dir={eTextDir(project.description)}>{project.description}</bdi>
                     </span>
                   ) : null}
                   {/* Phones: the website shows under the description; the rest of the project's actions are in the ⋮ menu
@@ -3443,84 +3610,100 @@ const EHome = ({
                       <ExternalIcon />
                     </a>
                   ) : null}
+                  {/* Blind-pass finding 6 (Penina, 2026-12-03): phones hide the chips row, so "Submitted for review" was
+                      only inside the ⋮ menu. It shows under the description too, like the website. */}
+                  {project.visibility === 'public' ? (
+                    <span className="devE-chipDone devE-phoneOnly devE-phoneStatus">
+                      <ECheckIcon />
+                      {tK('developer.home.project_menu.submitted.note')}
+                    </span>
+                  ) : null}
                 </div>
                 {isPhone ? (
                   <div className="devE-projMenuWrap devE-phoneOnly">
                     <DropdownMenu
                       positioningClass="devE-projMenu"
+                      onOpen={() => setMenuOpenLater(project.id)}
+                      onClose={() => setMenuOpenLater((id) => (id === project.id ? null : id))}
                       buttonComponent={
                         <button
                           type="button"
                           className="devE-ico devE-projMenuBtn"
                           aria-label={vK('developer.home.project_menu.open.aria', { project_name: project.name })}
+                          aria-expanded={menuOpenId === project.id}
+                          aria-controls={'devEProjMenu-' + project.id}
                         >
                           <EKebabIcon />
                         </button>
                       }
                     >
-                      <DropdownMenuItemWithCallback onClick={() => open({ screen: 'editproj', projectId: project.id })}>
-                        <span className="devE-projMenuItem">
-                          <EPencilIcon />
-                          {tK('developer.home.project.edit_details.button')}
-                        </span>
-                      </DropdownMenuItemWithCallback>
-                      {host ? null : (
+                      <div className="devE-projMenuList" id={'devEProjMenu-' + project.id}>
                         <DropdownMenuItemWithCallback
-                          onClick={() => {
-                            DeveloperAnalytics.clicked('add_website', {
-                              elementType: 'menu_item',
-                              itemType: 'project',
-                              itemId: project.id,
-                            });
-                            setNeedSite({ project });
-                          }}
+                          onClick={() => open({ screen: 'editproj', projectId: project.id })}
                         >
                           <span className="devE-projMenuItem">
-                            <EPlusIcon />
-                            {tK('developer.home.project_menu.add_website.button')}
+                            <EPencilIcon />
+                            {tK('developer.home.project.edit_details.button')}
                           </span>
                         </DropdownMenuItemWithCallback>
-                      )}
-                      {project.visibility === 'public' ? (
-                        <div className="interfaceLinks-option int-bi dropdownItem devE-projMenuDone">
-                          <span className="devE-projMenuItem">
-                            <ECheckIcon />
-                            {tK('developer.home.project_menu.submitted.note')}
-                          </span>
-                        </div>
-                      ) : canCreate ? (
-                        <DropdownMenuItemWithCallback
-                          onClick={() => {
-                            DeveloperAnalytics.clicked('publish_project', {
-                              elementType: 'menu_item',
-                              itemType: 'project',
-                              itemId: project.id,
-                            });
-                            open({ screen: 'share', projectId: project.id });
-                          }}
-                        >
-                          <span className="devE-projMenuItem">
-                            <EPublishIcon />
-                            {tK('developer.home.project_menu.publish.button')}
-                          </span>
-                        </DropdownMenuItemWithCallback>
-                      ) : (
-                        /* Off while the email needs confirming. The menu is phones only, which have no tooltips, so the
-                             reason is a line under the item. */
-                        <div className="interfaceLinks-option int-bi dropdownItem devE-projMenuOff">
-                          <span
-                            className="devE-projMenuItem"
-                            aria-disabled="true"
-                            aria-describedby={'devEPubMenuTip-' + project.id}
+                        {host ? null : (
+                          <DropdownMenuItemWithCallback
+                            onClick={() => {
+                              DeveloperAnalytics.clicked('add_website', {
+                                elementType: 'menu_item',
+                                itemType: 'project',
+                                itemId: project.id,
+                              });
+                              setNeedSite({ project });
+                            }}
                           >
-                            <EPublishIcon />
-                            {tK('developer.home.project_menu.publish.button')}
-                          </span>
-                          <span className="devE-projMenuNote" id={'devEPubMenuTip-' + project.id}>
-                            {E_CONFIRM_PUBLISH_TIP()}
-                          </span>
-                        </div>
-                      )}
+                            <span className="devE-projMenuItem">
+                              <EPlusIcon />
+                              {tK('developer.home.project_menu.add_website.button')}
+                            </span>
+                          </DropdownMenuItemWithCallback>
+                        )}
+                        {project.visibility === 'public' ? (
+                          <div className="interfaceLinks-option int-bi dropdownItem devE-projMenuDone">
+                            <span className="devE-projMenuItem">
+                              <ECheckIcon />
+                              {tK('developer.home.project_menu.submitted.note')}
+                            </span>
+                          </div>
+                        ) : canCreate ? (
+                          <DropdownMenuItemWithCallback
+                            onClick={() => {
+                              DeveloperAnalytics.clicked('publish_project', {
+                                elementType: 'menu_item',
+                                itemType: 'project',
+                                itemId: project.id,
+                              });
+                              open({ screen: 'share', projectId: project.id });
+                            }}
+                          >
+                            <span className="devE-projMenuItem">
+                              <EPublishIcon />
+                              {tK('developer.home.project_menu.publish.button')}
+                            </span>
+                          </DropdownMenuItemWithCallback>
+                        ) : (
+                          /* Off while the email needs confirming. The menu is phones only, which have no tooltips, so the
+                             reason is a line under the item. */
+                          <div className="interfaceLinks-option int-bi dropdownItem devE-projMenuOff">
+                            <span
+                              className="devE-projMenuItem"
+                              aria-disabled="true"
+                              aria-describedby={'devEPubMenuTip-' + project.id}
+                            >
+                              <EPublishIcon />
+                              {tK('developer.home.project_menu.publish.button')}
+                            </span>
+                            <span className="devE-projMenuNote" id={'devEPubMenuTip-' + project.id}>
+                              {E_CONFIRM_PUBLISH_TIP()}
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </DropdownMenu>
                   </div>
                 ) : null}
@@ -3658,7 +3841,9 @@ const EHome = ({
                                 (shownIds.includes(apiKey.id) && keyValues[apiKey.id] ? ' is-shown' : '')
                               }
                             >
-                              <code className="devE-keyText" dir="ltr">
+                              {/* Hotjar and VWO keep a shown key out of their recordings if they were loaded before the
+                                  page was opened in the app. */}
+                              <code className="devE-keyText nls_protected" dir="ltr" data-hj-suppress="">
                                 {shownIds.includes(apiKey.id) && keyValues[apiKey.id]
                                   ? keyValues[apiKey.id]
                                   : apiKey.prefix + '••••'}
@@ -3905,9 +4090,23 @@ const EReconfirmBanner = ({ sentAt, run }) => {
 };
 
 /* Kept outside the component: a request can re-mount it, and a link sent a moment ago must still
-   show "Check your email". A reload starts a new visit. */
+   show "Check your email". A reload clears it; the server's sent time then keeps "Check your email" while the link
+   is live. */
 let eSentThisVisit = false;
-let eStarted = E_CONTINUE;
+/* Blind-pass 11 (Penina, 2026-12-09): ?continue is applied after the first render, not in it. The server can't see the
+   query, so it renders the welcome screen; starting the browser's first render on About you made React keep the
+   server's markup, and the step's number lost its circle ("2About you"). */
+let eStarted = false;
+let eContinuePending = E_CONTINUE;
+/* The step a reload or a return to the page left off on, read before the reader app replaces the history entry. */
+let eReloadedStep = (() => {
+  try {
+    const st = typeof window !== 'undefined' && window.history.state;
+    return st && typeof st.devIdx === 'number' ? st : null;
+  } catch (e) {
+    return null;
+  }
+})();
 
 const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessage, homeSignal, flowId }) => {
   const [view, setViewRaw] = useState(null); // {screen, projectId, keyId, inSetup}
@@ -3940,6 +4139,9 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   const [started, setStartedState] = useState(eStarted);
   const setStarted = (v) => {
     eStarted = v;
+    if (!v) {
+      eClearSetupDrafts();
+    }
     setStartedState(v);
   };
 
@@ -3954,7 +4156,14 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   const writeHistory = (method, idx, v, st) => {
     try {
       window.history[method](
-        { ...(window.history.state || {}), devIdx: idx, devView: v, devStarted: !!st },
+        {
+          ...(window.history.state || {}),
+          devIdx: idx,
+          devView: v,
+          devStarted: !!st,
+          /* The entries below this one, so after a reload going home can still find the home or welcome entry. */
+          devKeys: hist.current.keys.slice(0, idx),
+        },
         '',
         window.location.href
       );
@@ -3963,8 +4172,29 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     }
   };
   useEffect(() => {
-    hist.current.keys = [histKey(view, started)];
-    writeHistory('replaceState', 0, view, started);
+    const back = eReloadedStep;
+    eReloadedStep = null;
+    if (back && !(back.devView && back.devView.screen === 'wait')) {
+      const restoredView = back.devView || null;
+      const restoredStarted = !!back.devStarted;
+      hist.current.idx = back.devIdx;
+      hist.current.keys = (Array.isArray(back.devKeys) ? back.devKeys : []).slice(0, back.devIdx);
+      hist.current.keys[back.devIdx] = histKey(restoredView, restoredStarted);
+      writeHistory('replaceState', back.devIdx, restoredView, restoredStarted);
+      hist.current.popped = histKey(restoredView, restoredStarted) !== histKey(view, started);
+      setViewRaw(restoredView);
+      setStarted(restoredStarted);
+    } else if (eContinuePending) {
+      /* From the email-confirmed page: setup picks up at About you, in this same history entry. */
+      hist.current.keys = [histKey(view, true)];
+      writeHistory('replaceState', 0, view, true);
+      hist.current.popped = true;
+      setStarted(true);
+    } else {
+      hist.current.keys = [histKey(view, started)];
+      writeHistory('replaceState', 0, view, started);
+    }
+    eContinuePending = false;
     const onPop = (e) => {
       const st = e.state || {};
       if (typeof st.devIdx !== 'number') {
@@ -4001,11 +4231,15 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       return;
     }
     if (!view) {
-      /* Home: back to the nearest home entry below, if there is one. */
-      let j = h.idx - 1;
-      while (j >= 0 && h.keys[j] !== key) {
-        j -= 1;
+      /* Get started adds an entry, so Back from the first step returns to the welcome screen. */
+      if (started && h.keys[h.idx] === histKey(null, false)) {
+        h.idx += 1;
+        h.keys = h.keys.slice(0, h.idx).concat(key);
+        writeHistory('pushState', h.idx, view, started);
+        return;
       }
+      /* Home: back to the first home or welcome entry below, if there is one, so Back from home then leaves. */
+      const j = h.keys.findIndex((k, i) => i < h.idx && k && JSON.parse(k)[0] === null);
       if (j >= 0) {
         h.goingHome = true;
         const steps = j - h.idx;
@@ -4160,6 +4394,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     (fn) =>
     (...args) => {
       DeveloperAnalytics.stepCompleted('skipped');
+      eClearSetupDrafts();
       return fn(...args);
     };
   const advance = (attributes) => {
@@ -4177,6 +4412,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   /* Room for one more project: under the limit and with a confirmed email, as for New project. */
   const canAddProject = state.projects.length < (state.maxProjects || 10) && accountVerified(state);
   const home = () => {
+    eClearSetupDrafts();
     setView(null);
     eScrollTop();
   };
@@ -4356,7 +4592,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
 
   /* The welcome screen, until "Get started"; Cancel on About you comes back to it. */
   const linkLive = eLinkLive(state.confirmationSentAt);
-  /* Every visit opens on the welcome screen, its steps including "Confirm your email". "Get started" goes to step 1,
+  /* A visit opens on the welcome screen, its steps including "Confirm your email", unless a reload or Back restores the
+     step the page left off on. "Get started" goes to step 1,
      or straight to "Check your email" while a link sent earlier is still live. */
   /* The step on screen, for step_started: set with each screen below. Dialogs and the "Creating your key" loader
      aren't steps and leave it null. */
@@ -4629,6 +4866,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     body = (
       <ESetupProject
         dots={dots(1)}
+        draft="setupProject"
         backLabel={tK('developer.common.back.button')}
         onBack={back(() => setView({ screen: 'setupProfile', inSetup: true, withConfirm: view.withConfirm }))}
         onSkip={skip(() =>
@@ -4673,6 +4911,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     body = (
       <ESetupKey
         dots={dots(2)}
+        draft={'setupKey:' + project.id}
         project={project}
         failure={view.keyFailure}
         initialLabel={view.keyLabel}
