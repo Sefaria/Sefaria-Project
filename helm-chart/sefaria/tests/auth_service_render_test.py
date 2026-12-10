@@ -128,6 +128,24 @@ PUBLIC_DEVELOPER_SETTINGS = (
     "localSettings.DEVELOPER_SETTINGS_ENABLED=True",
     "localSettings.DEVELOPER_SETTINGS_STAFF_ONLY=False",
 )
+# Django reads both flags case-insensitively, so the gate must too.
+PUBLIC_DEVELOPER_SETTINGS_LOWERCASE = (
+    "localSettings.DEVELOPER_SETTINGS_ENABLED=true",
+    "localSettings.DEVELOPER_SETTINGS_STAFF_ONLY=false",
+)
+STAFF_ONLY_DEVELOPER_SETTINGS_LOWERCASE = (
+    "localSettings.DEVELOPER_SETTINGS_ENABLED=true",
+    "localSettings.DEVELOPER_SETTINGS_STAFF_ONLY=true",
+)
+
+
+def is_true(value):
+    return str(value).lower() == "true"
+
+
+def developer_settings_url(release):
+    """The environment's own Developer Settings page: www. on its first root domain."""
+    return f"https://www.{release['spec']['values']['domains']['root'][0]['url']}/settings/developer"
 
 
 def nginx_conf(objects):
@@ -135,18 +153,23 @@ def nginx_conf(objects):
     return configmap["data"]["nginx.template.conf"]
 
 
-def check_agent_note(where, objects, public):
+def check_agent_note(where, objects, public, url=None):
     """The note links to Developer Settings, so it renders only when they are open to everyone (the go-live flag)."""
     conf = nginx_conf(objects)
     if not public:
         check("agent_note" not in conf, f"{where}: no x-sefaria-agent-note while Developer Settings are not public")
         return
+    # The auth result, unlike the tier, is "anonymous" only for a request with no credential at all.
+    check(
+        'map "$http_x_sefaria_auth_result:$request_uri" $agent_note' in conf,
+        f"{where}: the agent note keys on the auth result, not the tier",
+    )
     note = re.search(r'"~\^anonymous:/api/"\s+"([^"]*)";', conf)
     check(bool(note), f"{where}: the agent note is mapped for anonymous /api/ requests only")
     text = note.group(1) if note else ""
     check(
-        text.isascii() and "https://www.sefaria.org/settings/developer" in text,
-        f"{where}: the agent note is plain ASCII and links to Developer Settings ({text!r})",
+        text.isascii() and f" {url} " in text,
+        f"{where}: the agent note is plain ASCII and links to this environment's Developer Settings ({text!r})",
     )
     # add_header is not inherited into a location that sets its own, so each /api/search/ location repeats it.
     http_level = conf.split("upstream varnishupstream", 1)[0]
@@ -326,12 +349,23 @@ def main():
         rendered_on = render(release, enabled=True)
         check_on(env, rendered_on)
         settings = release["spec"]["values"].get("localSettings", {})
-        shipped_public = (
-            str(settings.get("DEVELOPER_SETTINGS_ENABLED")) == "True"
-            and str(settings.get("DEVELOPER_SETTINGS_STAFF_ONLY")) != "True"
+        shipped_public = is_true(settings.get("DEVELOPER_SETTINGS_ENABLED")) and not is_true(
+            settings.get("DEVELOPER_SETTINGS_STAFF_ONLY")
         )
-        check_agent_note(f"{env} on, as shipped", rendered_on, public=shipped_public)
-        check_agent_note(f"{env} on, public", render(release, True, PUBLIC_DEVELOPER_SETTINGS), public=True)
+        url = developer_settings_url(release)
+        check_agent_note(f"{env} on, as shipped", rendered_on, public=shipped_public, url=url)
+        check_agent_note(f"{env} on, public", render(release, True, PUBLIC_DEVELOPER_SETTINGS), public=True, url=url)
+        check_agent_note(
+            f"{env} on, public (lowercase flags)",
+            render(release, True, PUBLIC_DEVELOPER_SETTINGS_LOWERCASE),
+            public=True,
+            url=url,
+        )
+        check_agent_note(
+            f"{env} on, staff only (lowercase flags)",
+            render(release, True, STAFF_ONLY_DEVELOPER_SETTINGS_LOWERCASE),
+            public=False,
+        )
         check_release_rules(env, release, rendered_on)
     self_test_policy_check()
     if failures:

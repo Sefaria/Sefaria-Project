@@ -1,4 +1,5 @@
-{{- $agentNote := and .Values.authService.enabled .Values.gateway.enabled (eq (toString .Values.localSettings.DEVELOPER_SETTINGS_ENABLED) "True") (ne (toString .Values.localSettings.DEVELOPER_SETTINGS_STAFF_ONLY) "True") }}
+{{- $agentNote := and .Values.authService.enabled .Values.gateway.enabled (eq (lower (toString .Values.localSettings.DEVELOPER_SETTINGS_ENABLED)) "true") (ne (lower (toString .Values.localSettings.DEVELOPER_SETTINGS_STAFF_ONLY)) "true") }}
+{{- $developerSettingsURL := printf "https://www.%s/settings/developer" (tpl (index .Values.domains.root 0).url $) }}
 {{- if .Values.instrumentation.enabled }}
 load_module /etc/nginx/modules/ngx_http_opentracing_module.so;
 {{- end }}
@@ -175,10 +176,11 @@ http {
   add_header x-sefaria-key-status $key_status always;
   add_header Access-Control-Expose-Headers 'x-sefaria-key-status' always;
 {{ end }}
-{{ if $agentNote }}  # agentNote: tells anonymous /api/ callers (no key and no Origin, as ext_authz classifies them) where to get a key.
-  # Rendered only while Developer Settings are open to everyone, so the link never points at a page the caller cannot open.
-  map "$http_x_sefaria_tier:$request_uri" $agent_note {
-    "~^anonymous:/api/"  "Get a free Sefaria API key at https://www.sefaria.org/settings/developer and send it in the x-api-key header.";
+{{ if $agentNote }}  # agentNote: tells /api/ callers that send no credential and no Origin (auth result "anonymous") where to get a key.
+  # Rendered only while this environment's Developer Settings are open to everyone, and links to this environment's own
+  # page, so the link never points at a page the caller cannot open.
+  map "$http_x_sefaria_auth_result:$request_uri" $agent_note {
+    "~^anonymous:/api/"  "Get a free Sefaria API key at {{ $developerSettingsURL }} and send it in the x-api-key header.";
     default              "";
   }
   add_header x-sefaria-agent-note $agent_note always;
