@@ -55,6 +55,8 @@ RULES = [
      rf"({BLANK}|\s*#.*|\s*try:|\s*except Exception:|\s*pass|\s*if os\.path\.exists\(.*\):|\s*logger_class = .*)"),
     ("DEVELOPER_SETTINGS_* entries", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*DEVELOPER_SETTINGS_(ENABLED|STAFF_ONLY)\b.*)"),
+    ("TEST_MAILBOX_ENABLED entry", ENVS, "ConfigMap", r"^local-settings-",
+     rf"({BLANK}|\s*TEST_MAILBOX_ENABLED: \"False\")"),
     ("nginx log_format and scrub maps", ENVS, "ConfigMap", r"^nginx-conf-",
      rf"({BLANK}|\s*#.*|\s*map \$\S+ \$(uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d|request_uri_scrubbed|referer_scrubbed) \{{"
      r"|\s*\"~\*.*\" .*;|\s*default \$(request_uri|http_referer|uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d);|\s*\}|\s*log_format structured .*)"),

@@ -750,6 +750,8 @@ localSettings:
   DEVELOPER_SETTINGS_ENABLED: "False"
   # With DEVELOPER_SETTINGS_ENABLED on, limits the developer tab and its routes to staff.
   DEVELOPER_SETTINGS_STAFF_ONLY: "False"
+  # The e2e test mailbox (powered_by/e2e_mailbox.py); it also needs TEST_MAILBOX_TOKEN from a secret.
+  TEST_MAILBOX_ENABLED: "False"
   SESSION_COOKIE_SECURE: true
   SESSION_COOKIE_HTTPONLY: true
   SESSION_COOKIE_SAMESITE: "Lax"
