@@ -297,6 +297,7 @@ spec:
       SITE_PACKAGE: "sites.sefaria"
       DEFAULT_FROM_EMAIL: "Sefaria <hello@sefaria.org>"
       SERVER_EMAIL: "dev@sefaria.org"
+      POWERED_BY_SUBMISSION_EMAIL: "developers@sefaria.org"
       CRM_TYPE: "SALESFORCE"
       FAIL_GRACEFULLY: "True"
       SESSION_COOKIE_DOMAIN: ".sefaria.org"

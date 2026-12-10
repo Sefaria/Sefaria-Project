@@ -276,9 +276,7 @@ def project_api(request, project_id):
             developer.require_verified_developer(
                 request, "Confirm your email address to submit a project to Powered by."
             )
-        developer.update_project(
-            request.user, project_id, project, on_submitted=submission_notifier(request)
-        )
+        developer.update_project(request.user, project_id, project, on_submitted=submission_notifier(request))
     return state_response(request)
 
 

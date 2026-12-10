@@ -371,8 +371,9 @@ DEVELOPER_SETTINGS_ENABLED = False
 # gets what they would with it off.
 DEVELOPER_SETTINGS_STAFF_ONLY = False
 
-# Who is told by email about each new Powered by Sefaria submission from developer settings. Empty sends nothing.
-POWERED_BY_SUBMISSION_EMAIL = os.getenv("POWERED_BY_SUBMISSION_EMAIL", "developers@sefaria.org")
+# Who is told by email about each new Powered by Sefaria submission from developer settings. Empty sends nothing;
+# only prod sets it (envs/prod/helmrelease.yaml).
+POWERED_BY_SUBMISSION_EMAIL = os.getenv("POWERED_BY_SUBMISSION_EMAIL", "")
 
 # Elasticsearch index names, defaulted here (before local_settings is imported) so that a
 # deployment whose local_settings.py predates one of these constants still boots. Without a
