@@ -91,6 +91,12 @@ class SefariaAccountAdapter(DefaultAccountAdapter):
             return False
         return super().confirm_email(request, email_address)
 
+    def render_mail(self, template_prefix, email, context, headers=None):
+        # Account mail carries one-time links: Mandrill click tracking would rewrite them to its own redirect.
+        message = super().render_mail(template_prefix, email, context, headers=headers)
+        message.track_clicks = False
+        return message
+
     def is_safe_url(self, url):
         # DefaultAccountAdapter.is_safe_url falls back to settings.ALLOWED_HOSTS, which
         # we run as ["*"] in production for multi-domain routing (see DOMAIN_MODULES).
