@@ -45,6 +45,7 @@ from tqdm import tqdm
 
 from sefaria.model import *
 from sefaria.search import setup_logging
+from sefaria.system.exceptions import InputError
 from semantic_search.embedder import GeminiEmbedder
 from semantic_search.models import (
     DEFAULT_CHUNKING_SCHEME_ID,
@@ -212,12 +213,23 @@ def collect_segment_records_by_section(version) -> dict:
 
     This replaces issuing a separate `section_ref.text(lang=lang, vtitle=vtitle)` lookup
     per section, which is very expensive when repeated across every section of a version.
+
+    Segments whose ref doesn't parse (e.g. stray content stored past the index's declared
+    `lengths`, which makes Ref() raise "X ends at Chapter N") are logged and skipped, so one
+    bad segment doesn't fail the whole index.
     """
     segment_records_by_section: dict = {}
     section_counters: dict = {}
 
     def collect(segment_str, tref, _he_tref, _version):
-        oref = Ref(tref)
+        try:
+            oref = Ref(tref)
+        except InputError as e:
+            logger.warning(
+                f"Skipping unparseable segment ref {tref!r} in {version.title} "
+                f"({version.language}/{version.versionTitle}): {e}"
+            )
+            return
         section_normal = oref.section_ref().normal()
         segment_index = section_counters.get(section_normal, 0)
         section_counters[section_normal] = segment_index + 1

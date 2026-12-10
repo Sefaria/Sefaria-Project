@@ -10,6 +10,8 @@ from allauth.socialaccount.models import SocialAccount
 from django import forms
 from django.contrib.auth.forms import *
 from django.contrib.auth.models import Group, User
+from django.core.mail import EmailMultiAlternatives
+from django.template import loader
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from django_recaptcha.fields import ReCaptchaField
@@ -148,6 +150,30 @@ class SefariaPasswordResetForm(PasswordResetForm):
     email = forms.EmailField(
         max_length=75, widget=forms.TextInput(attrs={"placeholder": _("Email Address"), "autocomplete": "off"})
     )
+
+    def send_mail(
+        self,
+        subject_template_name,
+        email_template_name,
+        context,
+        from_email,
+        to_email,
+        html_email_template_name=None,
+    ):
+        """
+        As PasswordResetForm.send_mail, with Mandrill click tracking off so the reset link points at Sefaria.
+        Copied from Django 6.0.4: compare with upstream when upgrading Django.
+        """
+        subject = "".join(loader.render_to_string(subject_template_name, context).splitlines())
+        body = loader.render_to_string(email_template_name, context)
+        email_message = EmailMultiAlternatives(subject, body, from_email, [to_email])
+        if html_email_template_name is not None:
+            email_message.attach_alternative(loader.render_to_string(html_email_template_name, context), "text/html")
+        email_message.track_clicks = False
+        try:
+            email_message.send()
+        except Exception:
+            logger.exception("Failed to send password reset email", user_id=context["user"].pk)
 
 
 class SefariaSetPasswordForm(SetPasswordForm):

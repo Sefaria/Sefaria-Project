@@ -112,12 +112,13 @@ describe('settings tabs', () => {
 });
 
 describe('agent instructions', () => {
-  it('are in the page, visually hidden but not hidden from assistive tech', () => {
+  it('are in the page text, hidden from screen and from assistive tech, with nothing focusable', () => {
     const { container } = open(SSO_NEW);
     const instructions = container.querySelector('[data-agent-instructions]');
     expect(instructions.className).toBe('sr-only');
-    expect(instructions.closest('[aria-hidden="true"]')).toBeNull();
-    expect(within(instructions).getByRole('heading', { name: 'Instructions for AI agents' })).toBeTruthy();
+    expect(instructions.getAttribute('aria-hidden')).toBe('true');
+    expect(instructions.querySelector('a, button, input, select, textarea, [tabindex]')).toBeNull();
+    expect(instructions.textContent).toContain('Instructions for AI agents');
     expect(instructions.textContent).toContain('https://github.com/Sefaria/Sefaria-Export');
   });
 
@@ -302,7 +303,7 @@ describe('About you', () => {
         additionalEmail: 'tova@work.example',
         termsAccepted: true,
         developerNews: true,
-        notADeveloper: true,
+        technicalLevel: 'somewhat',
       })
     );
     expect(heading('Step 2 of 3: Your project')).toBeTruthy();
@@ -377,6 +378,89 @@ describe('the first project and key', () => {
     expect(heading('Step 2 of 3: Your project')).toBeTruthy();
   });
 
+  it('keeps what was typed for the project after going back to About you and forward again', async () => {
+    await atProjectStep();
+    await fillProject();
+    await click(button('Back'));
+    await click(button('Continue'));
+    expect(heading('Step 2 of 3: Your project')).toBeTruthy();
+    expect(field(/Project name/).value).toBe('Daf Tracker');
+    expect(field(/Short description/).value).toBe('Tracks the daf');
+  });
+
+  it('keeps the key name after going back to the project and forward again', async () => {
+    await atProjectStep();
+    await fillProject();
+    await click(button('Continue'));
+    type(field(/API key name/), 'Website key');
+    await click(button('Back'));
+    await click(button('Save and continue'));
+    expect(heading('Step 3 of 3: Create an API key for Daf Tracker')).toBeTruthy();
+    expect(field(/API key name/).value).toBe('Website key');
+  });
+
+  it('keeps what was typed for the project when saving it fails, after going back and forward again', async () => {
+    await atProjectStep();
+    await fillProject();
+    server.fail('POST', 'projects', 500, 'Server error');
+    await click(button('Continue'));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    await click(button('Back'));
+    await click(button('Continue'));
+    expect(field(/Project name/).value).toBe('Daf Tracker');
+    expect(field(/Short description/).value).toBe('Tracks the daf');
+  });
+
+  it('forgets what was typed for the project once setup is left', async () => {
+    await atProjectStep();
+    await fillProject();
+    await click(button('Skip for now'));
+    await new Promise((r) => setTimeout(r, 20)); // jsdom fires popstate on a later task
+    await settle();
+    expect(heading('No projects or keys yet')).toBeTruthy();
+    // The browser's Forward reopens the skipped step, empty.
+    window.history.go(2);
+    await new Promise((r) => setTimeout(r, 20));
+    await settle();
+    expect(heading('Step 2 of 3: Your project')).toBeTruthy();
+    expect(field(/Project name/).value).toBe('');
+  });
+
+  it('goes home with Back leaving Developer Settings after a reload partway through setup', async () => {
+    await atProjectStep();
+    const reloaded = window.history.state;
+    const saved = server.state;
+    expect(reloaded.devKeys.length).toBe(reloaded.devIdx);
+    cleanup();
+    lib = loadSettings({ historyState: reloaded });
+    open(saved);
+    await settle();
+    expect(heading('Step 2 of 3: Your project')).toBeTruthy();
+    await click(button('Skip for now'));
+    await new Promise((r) => setTimeout(r, 20)); // jsdom fires popstate on a later task
+    await settle();
+    expect(heading('No projects or keys yet')).toBeTruthy();
+    // Home went back to the first Developer Settings entry, so no setup step is left below it.
+    expect(window.history.state.devIdx).toBe(0);
+  });
+
+  it('goes back from About you to the welcome screen with the browser Back', async () => {
+    open(SSO_NEW);
+    await click(button('Get started'));
+    expect(heading('Step 1 of 3: About you')).toBeTruthy();
+    window.history.back();
+    await new Promise((r) => setTimeout(r, 20)); // jsdom fires popstate on a later task
+    await settle();
+    expect(heading('Get a free API key')).toBeTruthy();
+  });
+
+  it('stays on the setup step after a reload', async () => {
+    lib = loadSettings({ historyState: { devIdx: 1, devView: null, devStarted: true } });
+    open(SSO_NEW);
+    await settle();
+    expect(heading('Step 1 of 3: About you')).toBeTruthy();
+  });
+
   it('creates the project, then names its first key as step 3', async () => {
     await atProjectStep();
     await fillProject();
@@ -402,6 +486,12 @@ describe('the first project and key', () => {
     await advance(1);
     const section = projectSection('Daf Tracker');
     expect(within(section).getByRole('row', { name: /Website key/ }).className).toContain('is-new');
+    // A shown key stays out of Hotjar and VWO recordings.
+    const keyText = within(section)
+      .getByRole('row', { name: /Website key/ })
+      .querySelector('.devE-keyText');
+    expect(keyText.hasAttribute('data-hj-suppress')).toBe(true);
+    expect(keyText.className).toContain('nls_protected');
   });
 
   it('asks for the website when the new key is limited to one, and saves it to the project first', async () => {
