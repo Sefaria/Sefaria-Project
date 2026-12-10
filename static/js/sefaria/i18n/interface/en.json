@@ -1026,7 +1026,7 @@
     "assistant_settings.errors.too_many_changes.error": "Too many changes. Try again later.",
     "assistant_settings.errors.unreachable.error": "Could not reach the Library Assistant. Try again.",
     "assistant_settings.errors.try_again.button": "Try again",
-    "assistant_settings.personalized.learn_more.url": "https://help.sefaria.org/hc/en-us/articles/32471321056412-How-to-Create-Use-a-Sefaria-API-Key",
+    "assistant_settings.personalized.learn_more.url": "https://help.sefaria.org/hc/en-us",
     "developer.common.confirm_email_to_publish": "Confirm your email in the banner above to publish projects.",
     "developer.change_site_dialog.header": "Change the website?",
     "developer.change_site_dialog.consequence.body": "Changing the website will limit these keys to {new_host} instead.",
