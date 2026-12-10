@@ -32,7 +32,7 @@ import django
 django.setup()
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import match_key, read_reviewed_rows  # noqa: E402
+from common import linker_key, read_reviewed_rows  # noqa: E402
 
 from sefaria.helper.linker_editor import _normalize_non_unique_term_title  # noqa: E402
 from sefaria.model import Ref, library  # noqa: E402
@@ -86,12 +86,12 @@ def add_titles_in_memory(mapping_path: str) -> int:
     count = 0
     for slug, abbreviations in read_reviewed_rows(mapping_path).items():
         term = NonUniqueTerm.init(slug)
-        existing = {match_key(t) for t in term.get_titles(LANG) or []}
+        existing = {linker_key(t) for t in term.get_titles(LANG) or []}
         for abbreviation in abbreviations:
             title = _normalize_non_unique_term_title(abbreviation, LANG)
-            if title and match_key(title) not in existing:
+            if title and linker_key(title) not in existing:
                 term.add_title(title, LANG)
-                existing.add(match_key(title))
+                existing.add(linker_key(title))
                 count += 1
     library.rebuild_linker_resolvers([LANG])
     return count

@@ -16,6 +16,15 @@ def match_key(text: str) -> str:
     return text.rstrip(".")
 
 
+def linker_key(title: str) -> str:
+    """
+    The key the linker actually looks a title up by (match_template.normalize_title_key).
+    Use it to decide whether a term "already has" a title: stored titles are NOT run through the text
+    normalizer, so a stored "Ḥull." never matches input text, which the normalizer turns into "Hull.".
+    """
+    return (title or "").casefold()
+
+
 def read_reviewed_rows(path: str) -> dict[str, list[str]]:
     """slug -> abbreviations, from rows of the mapping CSV marked include=y."""
     by_slug: dict[str, list[str]] = {}

@@ -27,7 +27,7 @@ import django
 django.setup()
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import match_key  # noqa: E402
+from common import linker_key, match_key  # noqa: E402
 
 from sefaria.helper.linker_editor import _normalize_non_unique_term_title  # noqa: E402
 from sefaria.model.schema import NonUniqueTermSet  # noqa: E402
@@ -83,14 +83,14 @@ def main():
 
     used = slugs_used_in_match_templates()
     title_index: dict[str, set[str]] = {}  # match key -> slugs
-    term_titles: dict[str, set[str]] = {}  # slug -> normalized en titles
+    term_titles: dict[str, set[str]] = {}  # slug -> en titles as the linker keys them
     primary: dict[str, str] = {}
     for term in NonUniqueTermSet():
         if term.slug not in used:  # e.g. number words and topic-like terms that name no book
             continue
         titles = term.get_titles("en") or []
         primary[term.slug] = term.get_primary_title("en") or ""
-        term_titles[term.slug] = {match_key(t) for t in titles}
+        term_titles[term.slug] = {linker_key(t) for t in titles}
         for title in titles:
             title_index.setdefault(match_key(title), set()).add(term.slug)
 
@@ -105,7 +105,7 @@ def main():
             slugs |= title_index.get(variant, set())
         slugs = sorted(slugs)
         collision = sorted(title_index.get(abbr_key, set()) - set(slugs))
-        already = [s for s in slugs if abbr_key in term_titles[s]]
+        already = [s for s in slugs if linker_key(normalized) in term_titles[s]]
         if already:
             status = "already"
         elif len(slugs) == 1:

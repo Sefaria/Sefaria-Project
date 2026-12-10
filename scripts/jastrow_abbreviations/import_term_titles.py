@@ -24,7 +24,7 @@ import django
 django.setup()
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import match_key, read_reviewed_rows  # noqa: E402
+from common import linker_key, read_reviewed_rows  # noqa: E402
 
 from sefaria.helper.linker_editor import (  # noqa: E402
     _normalize_non_unique_term_title,
@@ -40,12 +40,12 @@ def plan_additions(by_slug: dict[str, list[str]]) -> dict[str, list[str]]:
         term = NonUniqueTerm.init(slug)
         if term is None:
             raise ValueError(f"No NonUniqueTerm with slug {slug!r}")
-        existing = {match_key(t) for t in term.get_titles("en") or []}
+        existing = {linker_key(t) for t in term.get_titles("en") or []}
         new_titles = []
         for abbreviation in abbreviations:
             title = _normalize_non_unique_term_title(abbreviation, "en")
-            if title and match_key(title) not in existing:
-                existing.add(match_key(title))
+            if title and linker_key(title) not in existing:
+                existing.add(linker_key(title))
                 new_titles.append(title)
         if new_titles:
             plan[slug] = new_titles
