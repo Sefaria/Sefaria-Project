@@ -1,4 +1,19 @@
-FROM us-east1-docker.pkg.dev/production-deployment/containers/base-node:v22.0.0
+# Passed in by the build from .nvmrc (no default on purpose).
+ARG NODE_VERSION
+FROM node:${NODE_VERSION}-bookworm
+
+# These environment variables can be overwritten at run-time
+ENV DJANGO_HOST web
+ENV DJANGO_PORT 80
+ENV NODEJS_PORT 3000
+ENV DEBUG       false
+
+RUN npm install forever -g
+
+RUN mkdir -p /app/log \
+ && mkdir -p /app/log/forever \
+ && touch /app/log/forever/forever.log
+
 ARG TYPE=build-prod
 
 WORKDIR /app/

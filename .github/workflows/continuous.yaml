@@ -81,6 +81,9 @@ jobs:
             type=sha
           flavor: |
             latest=true
+      - name: Read Node version
+        id: node
+        run: echo "version=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
       - name: build and push
         uses: docker/build-push-action@v6
         with:
@@ -90,6 +93,7 @@ jobs:
           push: true
           build-args: |
             TYPE=build
+            NODE_VERSION=${{ steps.node.outputs.version }}
           file: ./build/${{ matrix.app }}/Dockerfile
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -176,6 +180,9 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
       - name: Install dependencies
         run: |
           npm install
@@ -548,7 +555,7 @@ jobs:
           cache-dependency-path: requirements.txt
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version-file: .nvmrc
           cache: 'npm'
       - name: Install dependencies
         timeout-minutes: 12
@@ -642,9 +649,9 @@ jobs:
       - e2e-job
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v2
+      - uses: actions/setup-node@v4
         with:
-          node-version: '14'
+          node-version-file: .nvmrc
       - run: npm ci
         working-directory: ./build/notify
       - run: node notifyEnd.js

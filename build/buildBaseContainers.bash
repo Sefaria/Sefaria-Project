@@ -10,6 +10,7 @@ docker build . \
 -f ./build/base-web/Dockerfile &
 
 docker build . \
+--build-arg NODE_VERSION="$(cat .nvmrc)" \
 -t  gcr.io/${GCP_PROJECT_PROD}/base-node:$dateTag \
 -t  gcr.io/${GCP_PROJECT_PROD}/base-node:latest \
 -t  gcr.io/${GCP_PROJECT_DEV}/base-node:$dateTag \

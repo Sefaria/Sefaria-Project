@@ -1,4 +1,6 @@
-FROM node:20.19.0-bullseye
+# Passed in by the build from .nvmrc (no default on purpose).
+ARG NODE_VERSION
+FROM node:${NODE_VERSION}-bookworm
 
 WORKDIR /app
 

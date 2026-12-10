@@ -1,4 +1,6 @@
-FROM node:22
+# Passed in by the build from .nvmrc (no default on purpose).
+ARG NODE_VERSION
+FROM node:${NODE_VERSION}
 
 # These environment variables can be overwritten at run-time
 ENV DJANGO_HOST web
