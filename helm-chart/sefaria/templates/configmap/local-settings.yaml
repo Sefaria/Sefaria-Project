@@ -34,6 +34,7 @@ data:
   DEVELOPER_SETTINGS_ENABLED: "{{ .Values.localSettings.DEVELOPER_SETTINGS_ENABLED }}"
   DEVELOPER_SETTINGS_STAFF_ONLY: "{{ .Values.localSettings.DEVELOPER_SETTINGS_STAFF_ONLY }}"
   TEST_MAILBOX_ENABLED: {{ .Values.localSettings.TEST_MAILBOX_ENABLED | quote }}
+  POWERED_BY_SUBMISSION_EMAIL: {{ .Values.localSettings.POWERED_BY_SUBMISSION_EMAIL | quote }}
   SEARCH_HOST: {{ .Values.nginx.SEARCH_HOST | quote }}
   SEARCH_PORT: {{ .Values.nginx.SEARCH_PORT | quote }}
   SEARCH_PATH: {{ .Values.nginx.SEARCH_PATH | quote }}

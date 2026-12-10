@@ -381,6 +381,10 @@ TEST_MAILBOX_TOKEN = os.getenv("TEST_MAILBOX_TOKEN") or None
 TEST_MAILBOX_ADDRESS_REGEX = os.getenv("TEST_MAILBOX_ADDRESS_REGEX") or r"[^@\s]+@sefaria-e2e\.test"
 TEST_MAILBOX_TTL_SECONDS = 60 * 60
 
+# Who is told by email about each new Powered by Sefaria submission from developer settings, and each existing
+# project made public there. Empty sends nothing; only prod sets it (envs/prod/helmrelease.yaml).
+POWERED_BY_SUBMISSION_EMAIL = os.getenv("POWERED_BY_SUBMISSION_EMAIL", "")
+
 # Elasticsearch index names, defaulted here (before local_settings is imported) so that a
 # deployment whose local_settings.py predates one of these constants still boots. Without a
 # default, an omitted name is simply undefined, and `global_settings`
