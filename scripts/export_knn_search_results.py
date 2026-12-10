@@ -3,7 +3,7 @@
 Export Sefaria KNN search results for a CSV of natural-language queries.
 
 Example:
-    SEFARIA_KNN_AUTH_TOKEN=... python scripts/export_knn_search_results.py
+    SEFARIA_API_KEY=sfr_... python scripts/export_knn_search_results.py
 """
 
 import argparse
@@ -48,9 +48,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help=f"Output CSV. Default: {DEFAULT_OUTPUT}")
     parser.add_argument("--api-url", default=DEFAULT_API_URL, help=f"KNN search endpoint. Default: {DEFAULT_API_URL}")
     parser.add_argument(
-        "--auth-token",
-        default=os.environ.get("SEFARIA_KNN_AUTH_TOKEN"),
-        help="Bearer token for /api/knn-search. Defaults to SEFARIA_KNN_AUTH_TOKEN.",
+        "--api-key",
+        default=os.environ.get("SEFARIA_API_KEY"),
+        help="Sefaria API key (sfr_...), sent as x-api-key. Defaults to SEFARIA_API_KEY.",
     )
     parser.add_argument(
         "--query-column",
@@ -87,8 +87,8 @@ def require_valid_args(args: argparse.Namespace) -> None:
         raise SystemExit(f"Input CSV not found: {args.input}")
     if args.output.exists() and not args.overwrite:
         raise SystemExit(f"Output CSV already exists: {args.output}. Pass --overwrite to replace it.")
-    if not args.auth_token:
-        raise SystemExit("Missing auth token. Set SEFARIA_KNN_AUTH_TOKEN or pass --auth-token.")
+    if not args.api_key:
+        raise SystemExit("Missing API key. Set SEFARIA_API_KEY or pass --api-key.")
     if args.limit < 1:
         raise SystemExit("--limit must be at least 1")
     if args.linked_ref_limit < 1:
@@ -254,7 +254,7 @@ def main() -> None:
     session = requests.Session()
     session.headers.update(
         {
-            "Authorization": f"Bearer {args.auth_token}",
+            "x-api-key": args.api_key,
             "Content-Type": "application/json",
             # Inlined so the script runs without the repo on sys.path; keep in sync with sefaria/constants/http.py.
             "User-Agent": "Sefaria/scripts",
