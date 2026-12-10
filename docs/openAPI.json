@@ -13264,7 +13264,7 @@
       "post": {
         "operationId": "post-knn-search",
         "summary": "Semantic Search (API key required)",
-        "description": "**An API key is required.** Send your Sefaria API key in the `x-api-key` header of every request; you can create a key in Developer Settings on your Sefaria account. Requests without a valid key are rejected with a `401` error.\n\nSearch Sefaria's library by meaning rather than by exact wording. The `query` is converted to an embedding and compared against embeddings of chunks of library text (a k-nearest-neighbors search), so results can match a question or an idea even when they share no words with it. Results are returned in order of similarity, most similar first.\n\nFor keyword search, use the Search endpoint (`/api/search-wrapper`) instead.",
+        "description": "**An API key is required.** Send your Sefaria API key in the `x-api-key` header of every request; you can create a key in Developer Settings on your Sefaria account. Requests without a valid key are rejected with a `401` error.\n\nSearch Sefaria's library by meaning rather than by exact wording. The `query` is converted to an embedding and compared against embeddings of chunks of library text (a k-nearest-neighbors search), so results can match a question or an idea even when they share no words with it. Results are returned in order of similarity, most similar first.\n\nSemantic search alone can miss the most authoritative source on a topic, if that source isn't worded like the query. Set `include_linked_refs` to also surface texts that the top results themselves commonly link to, which is often the authoritative source behind them.\n\nFor keyword search, use the Search endpoint (`/api/search-wrapper`) instead.",
         "tags": [
           "AI"
         ],
@@ -13294,6 +13294,15 @@
                       "language": "en"
                     },
                     "result_limit": 5
+                  }
+                },
+                "Linked refs surface the authoritative source": {
+                  "summary": "Why include_linked_refs exists",
+                  "description": "A query about giving someone the benefit of the doubt mostly retrieves commentaries, not the primary source (Pirkei Avot 1:6) they're all commenting on. include_linked_refs surfaces that source, since the commentaries themselves link to it.",
+                  "value": {
+                    "query": "giving someone the benefit of the doubt",
+                    "include_linked_refs": true,
+                    "linked_ref_limit": 5
                   }
                 },
                 "With linked refs, without text": {
@@ -23148,7 +23157,7 @@
           },
           "include_linked_refs": {
             "type": "boolean",
-            "description": "Whether to also return `linked_refs`: texts that are not themselves top results but that many of the top results link to.",
+            "description": "Whether to also return `linked_refs`: texts the top results commonly link to. Useful because semantic search can return many seemingly relevant passages while missing the most authoritative source on the topic, if that source isn't worded like the query. This surfaces it by looking at what the top results themselves link to.",
             "default": false
           },
           "linked_ref_limit": {
