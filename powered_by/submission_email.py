@@ -2,12 +2,14 @@
 
 import logging
 
+import sentry_sdk
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
 
 from powered_by.models import ApiProject
+from sefaria.settings_utils import ALWAYS_REPORT_TAG
 
 logger = logging.getLogger(__name__)
 
@@ -66,4 +68,7 @@ def send_submission_email(request, api_project_id, submitted_at, made_public=Fal
         message.track_clicks = False  # the admin and project links must not go through Mandrill's click redirect
         message.send()
     except Exception:
-        logger.exception("Powered by submission email failed for API project %s", api_project_id)
+        # Sentry samples errors; this one must always arrive, or a submission waits unseen.
+        with sentry_sdk.new_scope() as scope:
+            scope.set_tag(ALWAYS_REPORT_TAG, "true")
+            logger.exception("Powered by submission email failed for API project %s", api_project_id)

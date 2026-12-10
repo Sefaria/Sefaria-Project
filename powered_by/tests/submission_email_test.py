@@ -1,14 +1,17 @@
 """The email to the Powered by Sefaria team on each new submission, or project made public, from developer settings."""
 
+import logging
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+import sentry_sdk
 from django.core import mail
 from django.test import override_settings
 
 from powered_by.models import ApiProject
 from powered_by.submission_email import admin_change_path
 from powered_by.tests.developer_api_test import PROJECT, PUBLISH_ANSWERS, DeveloperApiTestCase
+from powered_by.tests.developer_security_test import CapturingTransport
 
 
 @override_settings(POWERED_BY_SUBMISSION_EMAIL="pb-team@example.org")
@@ -184,3 +187,56 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.submit()
 
         self.assertEqual(mail.outbox, [])
+
+
+@override_settings(POWERED_BY_SUBMISSION_EMAIL="pb-team@example.org")
+class SubmissionEmailSentryTest(DeveloperApiTestCase):
+    """With Sentry sampling no errors at all, a failed submission email still reaches Sentry."""
+
+    def setUp(self):
+        super().setUp()
+        self.set_up_developer()
+        self.transport = CapturingTransport()
+        real_init = sentry_sdk.init
+
+        def init_with_capture(*args, **kwargs):
+            return real_init(*args, **{**kwargs, "transport": self.transport})
+
+        remote_config = MagicMock()
+        remote_config.get.return_value = {"sample_rate": 0.0}
+        with (
+            patch("sefaria.settings_utils.remoteConfigCache", remote_config),
+            patch("sefaria.settings_utils.sentry_sdk.init", side_effect=init_with_capture),
+        ):
+            from sefaria.settings_utils import init_sentry
+
+            init_sentry("https://public@sentry.example.invalid/1", "test", "test")
+
+    def tearDown(self):
+        sentry_sdk.get_client().close()
+        sentry_sdk.get_global_scope().set_client(None)
+        super().tearDown()
+
+    def events(self):
+        sentry_sdk.flush()
+        return "\n".join(self.transport.payloads)
+
+    def test_a_failed_send_reaches_sentry_at_a_zero_sample_rate(self):
+        with (
+            patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("SMTP down")),
+            self.assertLogs("powered_by.submission_email", level="ERROR"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.call(
+                "post", "projects", {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+            )
+
+        self.assertIn("Powered by submission email failed", self.events())
+
+    def test_other_errors_keep_the_configured_sample_rate(self):
+        try:
+            raise RuntimeError("an ordinary failure")
+        except RuntimeError:
+            logging.getLogger("powered_by.views").exception("an ordinary failure")
+
+        self.assertNotIn("an ordinary failure", self.events())
