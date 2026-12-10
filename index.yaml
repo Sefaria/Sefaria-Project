@@ -168,6 +168,21 @@ entries:
     version: 0.96.4-fixblock-allauth-stock-pages-bbdbf25.1
   - apiVersion: v2
     appVersion: v7.23.13
+    created: "2026-12-10T08:04:15.397270262Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: a963968338c6709ed21903fa061db037649f74a27f34d6351e3405c04adc921b
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.96.4-feattest-mailbox-25ea037.1.tgz
+    version: 0.96.4-feattest-mailbox-25ea037.1
+  - apiVersion: v2
+    appVersion: v7.23.13
     created: "2026-12-10T07:57:21.80059225Z"
     description: Chart to deploy complete Sefaria environment
     digest: 313e2261d64b5b146c618205af61a18a6c0ff8f9dc3254195993c37390ff2b8b
@@ -27120,4 +27135,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-10T07:59:54.18649624Z"
+generated: "2026-12-10T08:04:15.394142116Z"
