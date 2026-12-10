@@ -700,13 +700,11 @@ const E_ABOUT_MAX = 250;
 /* Blind-pass finding 24 (Penina, 2026-12-03): the server caps names, organization and current role at 255; the
    fields now stop there instead of failing on save with "Something went wrong". */
 const E_TEXT_MAX = 255;
-/* Blind-pass finding 29 (Penina, 2026-12-03): count and cap by character (code point), as the server does, so an
-   emoji counts as 1, not 2. */
-/* Blind-pass finding 15 (Penina, 2026-12-03): the direction of free text people type (descriptions) follows the
-   script most of its letters are in, not just the first letter, so "פרשת השבוע: builds a weekly sheet." reads as
-   English with its period at the end. */
 /* Blind-pass finding 15 (Penina, 2026-12-03): text in one script reads in that script's direction; text that mixes
-   Hebrew and Latin letters follows the interface (LTR in English, RTL in Hebrew). */
+   Hebrew and Latin letters follows the interface (LTR in English, RTL in Hebrew).
+   Blind-pass N10 (Penina, 2026-12-09): every free-text field takes its direction from eTextDir, not dir="auto", so an
+   empty field starts in the interface's direction (RTL in Hebrew) and the cursor and placeholder sit on the right.
+   Email and URL fields stay LTR. */
 const eTextDir = (text) => {
   const hasHe = /[\u0590-\u05FF]/.test(String(text || ''));
   const hasLatin = /[A-Za-z]/.test(String(text || ''));
@@ -715,9 +713,8 @@ const eTextDir = (text) => {
   }
   return hasHe ? 'rtl' : 'ltr';
 };
-/* Blind-pass N10 (Penina, 2026-12-09): every free-text field takes its direction from eTextDir, not dir="auto", so an
-   empty field starts in the interface's direction (RTL in Hebrew) and the cursor and placeholder sit on the right.
-   Email and URL fields stay LTR. */
+/* Blind-pass finding 29 (Penina, 2026-12-03): count and cap by character (code point), as the server does, so an
+   emoji counts as 1, not 2. */
 const eLen = (text) => [...(text || '')].length;
 const eClamp = (text, max) => (eLen(text) > max ? [...text].slice(0, max).join('') : text);
 const E_ROLES = [
