@@ -63,6 +63,9 @@ RULES = [
     ("staging sync-postgres CronJob", ("staging",), "CronJob", r"sync-postgres", r".*"),
     # Not in the plan's list: one comment line in the ClientTrafficPolicy, a no-op for Kubernetes.
     ("ClientTrafficPolicy comment", ENVS, "ClientTrafficPolicy", r".*", rf"({BLANK}|\s*# Port 80 still serves the site here.*)"),
+    # Only where nginx.disableScraping is on; not prod, so the header showing up there still fails.
+    ("non-prod X-Robots-Tag noindex", ("staging", "preprod"), "ConfigMap", r"^nginx-conf-",
+     rf"({BLANK}|\s*#.*|\s*add_header X-Robots-Tag \"noindex, nofollow\" always;)"),
 ]
 
 

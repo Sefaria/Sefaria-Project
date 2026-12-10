@@ -265,6 +265,18 @@ def _address_id_of_link(key):
         return None
 
 
+def account_of_link(key):
+    """
+    The id of the account an emailed link was sent to, or None if we didn't sign it or its address is gone. Only for
+    analytics: the link pages need no login, and this ties a visit to them to the account (the id GA already gets as
+    user_id for signed-in users).
+    """
+    pk = _address_id_of_link(key)
+    if pk is None:
+        return None
+    return EmailAddress.objects.filter(pk=pk).values_list("user_id", flat=True).first()
+
+
 def address_of_link(key):
     """The address an emailed link was sent for, or None if we didn't sign it or the address is gone."""
     pk = _address_id_of_link(key)
@@ -529,11 +541,14 @@ def require_developer(request):
     return profile
 
 
-def require_verified_developer(request):
-    """Developer settings were set up and the current account email is verified: needed to add projects and keys."""
+def require_verified_developer(request, message="Confirm your email address to create projects and keys."):
+    """
+    Developer settings were set up and the current account email is verified: needed to add projects and keys,
+    and to submit a project to Powered by.
+    """
     profile = require_developer(request)
     if not account_verified(request):
-        raise PermissionError("Confirm your email address to create projects and keys.")
+        raise PermissionError(message)
     return profile
 
 
