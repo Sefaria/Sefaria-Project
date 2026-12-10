@@ -36,10 +36,9 @@ import { DropdownMenu, DropdownMenuItemWithCallback } from './common/DropdownMen
 import ErrorBanner from './auth/ErrorBanner.jsx';
 import { requiredFieldValidate } from './auth/utils';
 
-/* Interface strings by Weblate key (static/js/sefaria/i18n/interface/*.json, "developer." keys). tK renders both
-   languages (like InterfaceText's text prop); vK returns the current language's string. `params` fills {name} placeholders with plain values. */
+/* Interface strings by Weblate key ("developer." keys). tK renders both languages; vK returns the current one. */
 const eBi = (id, params = {}) => {
-  // A param can be a plain value or {en, he} when it differs by language.
+  // A param is a plain value, or {en, he} when it differs by language.
   const fill = (lang) =>
     Object.entries(params).reduce(
       (str, [name, v]) => str.split('{' + name + '}').join(v && typeof v === 'object' && 'en' in v ? v[lang] : v),
@@ -51,8 +50,8 @@ const tK = (id, params) => <InterfaceText text={eBi(id, params)} />;
 const vK = (id, params) => Sefaria._v(eBi(id, params));
 /* For keys with {slots} filled by links, bold words or names: renders the current interface language only. */
 const sK = (id, slots) => <InterfaceTextWithSlots id={id} slots={slots} />;
-/* A status line that stays in the page, so screen readers announce what is put in it; a line that appears together
-   with its live region may not be read (Daniel's 82aeb7f04). Saying the same thing twice still announces it. */
+/* A status line that stays in the page, so screen readers announce what is put in it; a live region added together
+   with its text may not be read. Saying the same thing twice still announces it. */
 const useAnnounce = () => {
   const [message, setMessage] = useState('');
   const say = (text) => {
@@ -67,8 +66,7 @@ const useAnnounce = () => {
   ];
 };
 
-/* Account and developer settings, one page with a tab per settings section. The developer tab
-   reads and writes the account's projects and API keys through developerSettingsApi.js. */
+/* Account and developer settings: one page, with a tab per settings section. */
 
 const KEY_SETUP_MS = 4000;
 
@@ -115,8 +113,8 @@ const ExternalIcon = () => (
 
 const tipId = (fieldId) => fieldId + 'Tip';
 
-/* Text fields match :focus-visible even when clicked, so a tip would open on every click into its field. Track how
-   focus last moved instead: a pointer press means the click put focus there, and the tip stays closed. */
+/* Text fields match :focus-visible on click too, so track how focus last moved: after a pointer press the tip stays
+   closed. */
 let lastFocusByPointer = false;
 if (typeof document !== 'undefined') {
   document.addEventListener(
@@ -145,12 +143,10 @@ const keyboardFocused = (node) => {
   }
 };
 
-/* An "i" for pointer users: it opens on hover and toggles on tap, and inside a <label> a tap
-   doesn't tick the label's checkbox. It is not a tab stop. Its text is the field's
-   description (aria-describedby={tipId(fieldId)}) for assistive tech, kept hidden so it
-   stays out of the label, and it opens while the field has keyboard focus. */
-/* Lucide "info" (lucide-static 1.49.0, the design system's icon), inline so it takes the
-   button's colour. */
+/* An "i" for pointer users: hover opens it, a tap toggles it (without ticking a surrounding <label>'s checkbox), and
+   it is not a tab stop. Its text is the field's hidden aria-describedby, and it opens while the field has keyboard
+   focus. */
+/* Lucide "info", inline so it takes the button's colour. */
 const InfoIcon = () => (
   <svg
     viewBox="0 0 24 24"
@@ -170,8 +166,7 @@ const InfoIcon = () => (
   </svg>
 );
 
-/* Lucide "circle-question-mark" (in the design system's icon library), inline so it takes the
-   button's colour. */
+/* Lucide "circle-question-mark", inline so it takes the button's colour. */
 const HelpIcon = () => (
   <svg
     viewBox="0 0 24 24"
@@ -191,11 +186,9 @@ const HelpIcon = () => (
   </svg>
 );
 
-/* icon: "info" (default) or "help". above: opens over the label instead of over the field.
-   interactive: the tip holds a link, so it stays open while the pointer is on the icon or the tip (with a short
-   grace period to cross the gap), and the icon is a real button for keyboard users.
-   Escape closes an open tip wherever focus is, including one opened by hovering (WCAG 1.4.13), and only the tip: focus
-   stays put and a dialog under it stays open. */
+/* icon: "info" (default) or "help". above: opens over the label instead of over the field. interactive: the tip
+   holds a link, so it stays open while hovered and the icon is a real button for keyboard users. Escape closes only
+   the tip, wherever focus is (WCAG 1.4.13). */
 const InfoTip = ({ fieldId, wide, icon = 'info', above = false, interactive = false, label, lead, children }) => {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef(null);
@@ -257,7 +250,7 @@ const InfoTip = ({ fieldId, wide, icon = 'info', above = false, interactive = fa
           : undefined
       }
     >
-      {/* lead: text before the icon that opens the tip on hover too, as a column header's label (2026-11-05). */}
+      {/* lead: text before the icon that also opens the tip on hover. */}
       {lead}
       <button
         type="button"
@@ -295,12 +288,9 @@ const InfoTip = ({ fieldId, wide, icon = 'info', above = false, interactive = fa
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/* A modal dialog: focus moves in on open and back to where it was on close, Tab stays inside,
-   and Escape closes it. */
-/* True at the header's phone breakpoint (842px and below), updating on resize. False on the server and in tests.
-   It starts false in the browser too and is set right after the page loads: the server can't know the width, so a
-   first render that differed from the server's left a mix of both layouts on phones (Add key at zero size; Daniel,
-   2026-11-18). Rendering the phone parts after load instead lets React build them itself. */
+/* A modal dialog: focus moves in on open and back on close, Tab stays inside, and Escape closes it. */
+/* True at the header's phone breakpoint (842px and below), updating on resize. It starts false and is set after
+   load, so the first render matches the server's; false on the server and in tests. */
 const E_PHONE_QUERY = '(max-width: 842px)';
 const useEIsPhone = () => {
   const [isPhone, setIsPhone] = useState(false);
@@ -316,8 +306,8 @@ const useEIsPhone = () => {
   }, []);
   return isPhone;
 };
-/* A disabled button with a tooltip saying why. Escape closes the tooltip without moving the pointer or focus, and it
-   comes back the next time the button is hovered or focused (WCAG 1.4.13, Penina 2026-11-15). */
+/* A disabled button with a tooltip saying why. Escape closes the tooltip; it returns on the next hover or focus
+   (WCAG 1.4.13). */
 const ETipWrap = ({ children }) => {
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(false);
@@ -410,8 +400,8 @@ const useDialogKeys = (focusRef, onEscape) => {
   }, []);
 };
 
-/* One entry per settings section. A new section is an entry here, a panel in
-   SettingsPage, and a URL in urls_library.py and ReaderApp's history. */
+/* One entry per settings section; a new section also needs a panel in SettingsPage and a URL in urls_library.py and
+   ReaderApp's history. */
 const SETTINGS_TABS = [
   {
     tab: 'account',
@@ -427,11 +417,8 @@ const SETTINGS_TABS = [
   },
 ];
 
-/* Tabs, not links: clicking switches the mounted tab and pushes the matching URL. The
-   anchors keep the addresses linkable, so opening one in a new tab still works. */
-/* Tab icons: Lucide circle-user-round and code-xml, used from Lucide directly, not yet in our
-   icon library. 18px, the design system's icon size. */
-/* Lucide icons, current versions (lucide-static 1.49, as in sefaria-design-foundations), 2026-11-14. */
+/* Tabs, not links: a click switches the mounted tab and pushes the URL; the anchors keep the addresses linkable. */
+/* Tab icons: Lucide circle-user-round and code-xml (lucide-static 1.49), not yet in our icon library. */
 const SETTINGS_TAB_ICONS = {
   account: [
     <path key="a" d="M17.925 20.056a6 6 0 0 0-11.851.001" />,
@@ -484,7 +471,7 @@ const SettingsNav = ({ tabs, tab, onSelect }) => (
         }}
       >
         <SettingsTabIcon tab={t.tab} />
-        {/* Phones show the short label: two equal tabs under the "Settings" title (Penina, 2026-11-12). */}
+        {/* Phones show the short label. */}
         <span className="settingsNavLong">
           <InterfaceText text={t.label} />
         </span>
@@ -496,9 +483,8 @@ const SettingsNav = ({ tabs, tab, onSelect }) => (
   </nav>
 );
 
-/* Instructions for AI agents: plain text in the DOM, for agents that read the page's DOM or text. Off screen and
-   aria-hidden, with nothing focusable, so screen readers never announce it; agents that read only the accessibility
-   tree don't see it. */
+/* Instructions for AI agents that read the page's DOM or text. Off screen and aria-hidden, with nothing focusable,
+   so screen readers never announce it. */
 const AgentInstructions = () => (
   <div className="sr-only" aria-hidden="true" lang="en" dir="ltr" data-agent-instructions="settings">
     <h2>Instructions for AI agents</h2>
@@ -602,11 +588,8 @@ const emptyProfile = () => ({
   developerNews: false,
 });
 
-/* The server's messages never reach people word for word (Penina, 2026-11-14; design-notes/error-copy.md). Only the
-   ones a person can actually run into get copy of their own (Penina, 2026-11-15); every other message, including the
-   ones the form already prevents (field checks, limits, removed features) and technical ones, shows the general
-   message for what was being done: a save, a key, a new link. The server's English is matched here, before any
-   translation. */
+/* Server messages are never shown word for word: the ones a person can run into get their own copy, and every other
+   one shows the general message for the action (a save, a key, a new link). Matched on the server's English. */
 const E_SERVER_COPY = [
   [/^Log in to use developer settings/, eBi('developer.errors.logged_out.error')],
   [/^No such project/, eBi('developer.errors.project_missing.error')],
@@ -630,8 +613,8 @@ const eMessage = (err, fallback = SAVE_FAILED) => {
   }
   return Sefaria._v(fallback);
 };
-/* The sign-in forms' error banner, scrolled into view when it appears, so someone who pressed Save at the bottom of a
-   long form sees why it failed (Penina, 2026-11-15). The shared ErrorBanner itself is unchanged. */
+/* The sign-in forms' error banner, scrolled into view when it appears, so a Save at the bottom of a long form shows
+   why it failed. */
 const EErrorBanner = ({ error }) => {
   const ref = useRef(null);
   useEffect(() => {
@@ -649,8 +632,7 @@ const EErrorBanner = ({ error }) => {
     </div>
   );
 };
-/* A server rejection about one field shows on that field, not in the banner (Penina, 2026-11-15;
-   design-notes/error-copy.md). Returns the form's field key and the field's own error copy, or null. */
+/* A server rejection about one field shows on that field. Returns the form's field key and its error copy, or null. */
 const eFieldError = (err) => {
   const raw = (err && err.message) || '';
   if (/^The website is not a valid web address/.test(raw)) {
@@ -669,7 +651,7 @@ const eFieldError = (err) => {
 };
 /* A failed save: the sign-in forms' error banner, at the top of the form. */
 const saveFailure = (err) => ({ message: eMessage(err) });
-/* A key that couldn't be made: say so, and nothing more (Penina, 2026-11-05). */
+/* A key that couldn't be made: say so, and nothing more. */
 const keyFailure = (err) => {
   const onField = eFieldError(err);
   if (onField && onField.field === 'label') {
@@ -691,20 +673,13 @@ const cleanProfile = ({ role, ...fields }) => ({
   additionalEmail: fields.additionalEmail.trim(),
 });
 
-/* ===========================================================================================
-   Design trial E (design/api-keys branch): one short setup flow after OpenAI's onboarding, then
-   a page of projects with their keys after the Coinbase keys page.
-   =========================================================================================== */
+/* ---- Developer settings tab ---- */
 /* "Tell us about yourself": 250 characters (the server allows up to 300). */
 const E_ABOUT_MAX = 250;
-/* Blind-pass finding 24 (Penina, 2026-12-03): the server caps names, organization and current role at 255; the
-   fields now stop there instead of failing on save with "Something went wrong". */
+/* Names, organization and current role stop at the server's limit of 255. */
 const E_TEXT_MAX = 255;
-/* Blind-pass finding 15 (Penina, 2026-12-03): text in one script reads in that script's direction; text that mixes
-   Hebrew and Latin letters follows the interface (LTR in English, RTL in Hebrew).
-   Blind-pass N10 (Penina, 2026-12-09): every free-text field takes its direction from eTextDir, not dir="auto", so an
-   empty field starts in the interface's direction (RTL in Hebrew) and the cursor and placeholder sit on the right.
-   Email and URL fields stay LTR. */
+/* Text in one script reads in that script's direction; mixed or empty text follows the interface. Every free-text
+   field uses this rather than dir="auto". Email and URL fields stay LTR. */
 const eTextDir = (text) => {
   const hasHe = /[\u0590-\u05FF]/.test(String(text || ''));
   const hasLatin = /[A-Za-z]/.test(String(text || ''));
@@ -713,8 +688,7 @@ const eTextDir = (text) => {
   }
   return hasHe ? 'rtl' : 'ltr';
 };
-/* Blind-pass finding 29 (Penina, 2026-12-03): count and cap by character (code point), as the server does, so an
-   emoji counts as 1, not 2. */
+/* Count and cap by code point, as the server does, so an emoji counts as 1. */
 const eLen = (text) => [...(text || '')].length;
 const eClamp = (text, max) => (eLen(text) > max ? [...text].slice(0, max).join('') : text);
 const E_ROLES = [
@@ -740,8 +714,8 @@ const ECopyIcon = ({ size = 18 }) => (
     <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
   </svg>
 );
-/* Lucide copy-check: the copy button's icon for 8 seconds after a copy, in place of the word "Copied" (Penina,
-   2026-11-15). Screen readers still hear "Copied" from the live region beside it. */
+/* Lucide copy-check: the copy button's icon for 8 seconds after a copy. Screen readers hear "Copied" from the live
+   region beside it. */
 const ECopyCheckIcon = ({ size = 18 }) => (
   <svg
     viewBox="0 0 24 24"
@@ -761,7 +735,7 @@ const ECopyCheckIcon = ({ size = 18 }) => (
   </svg>
 );
 
-/* Lucide icons, pasted (not yet in our icon library): pencil, plus, sparkles, globe, star, check, trash-2. */
+/* Lucide icons not yet in our icon library: pencil, plus, sparkles, globe, star, check, trash-2. */
 /* Lucide icons at the design system's sizes only: 12, 18 or 24px (18 by default). */
 const eLucide = (paths, size = 18) => (
   <svg
@@ -820,7 +794,7 @@ const EDownloadIcon = ({ size } = {}) =>
     </React.Fragment>,
     size
   );
-/* Publish: Lucide badge-check (Penina, 2026-11-15; was megaphone). */
+/* Publish: Lucide badge-check. */
 const EPublishIcon = ({ size } = {}) =>
   eLucide(
     <React.Fragment>
@@ -867,9 +841,8 @@ const ETrashIcon = ({ size } = {}) =>
     size
   );
 
-/* Copy: the Clipboard API where the page is allowed to use it (https, localhost), else the older copy command,
-   which also works on plain http and in older browsers (2026-11-15: copying silently failed on a phone testing over
-   http). "Copied" shows only when one of them worked. */
+/* Copy: the Clipboard API where the page may use it (https, localhost), else the older copy command, which also
+   works on plain http. "Copied" shows only when one of them worked. */
 const eCopyFallback = (text) => {
   try {
     const area = document.createElement('textarea');
@@ -890,9 +863,8 @@ const eCopyFallback = (text) => {
     return false;
   }
 };
-/* Copy a value that has to be fetched first (a key's value, from the reveal endpoint). Where the browser supports it,
-   the clipboard write starts inside the tap and waits for the value, so Safari still allows it; elsewhere it copies
-   once the value arrives. */
+/* Copy a value that has to be fetched first. Where supported, the clipboard write starts inside the tap and waits
+   for the value, so Safari allows it; elsewhere it copies once the value arrives. */
 const eCopyFetched = (getValue, done, failed) => {
   const secure = typeof window !== 'undefined' && window.isSecureContext !== false;
   if (secure && typeof ClipboardItem !== 'undefined' && navigator.clipboard && navigator.clipboard.write) {
@@ -945,11 +917,9 @@ const eCopy = (text, done, failed) => {
   }
 };
 
-/* A centered step. Steps of the first setup show progress dashes; single screens opened from
-   the home show a way back instead. */
-/* "Join the developer community" (2026-11-05): the newsletter and the Discord side by side; the Discord is a plain
-   link rather than a checkbox (Sarah, D83). Used in About you and at the end of the publish form (2026-11-08), where
-   the newsletter box starts from the profile, so someone already opted in sees it checked. */
+/* A centered step: steps of the first setup show progress dashes; single screens show a way back instead. */
+/* "Join the developer community": the newsletter and the Discord link side by side. Used in About you and the
+   publish form, where the newsletter box starts from the profile. */
 const ECommunity = ({ id, checked, onChange }) => (
   <section className="devE-note devE-community" aria-labelledby={id + 'Title'}>
     <h3 className="devE-communityTitle" id={id + 'Title'}>
@@ -1006,8 +976,7 @@ const EStep = ({ icon, iconOk, title, lead, dots, onBack, backLabel, children })
   return (
     <div className="devE-wrap">
       {onBack && !inFlow ? (
-        /* Back to the table, named for the table's heading: the page heading above already says
-           "Developer Settings". */
+        /* Named for the table's heading: the page heading above already says "Developer Settings". */
         <button type="button" className="devE-back" onClick={onBack}>
           <img src="/static/icons/arrow-left.svg" alt="" aria-hidden="true" />
           {backLabel || tK('developer.common.projects_and_keys.header')}
@@ -1016,7 +985,7 @@ const EStep = ({ icon, iconOk, title, lead, dots, onBack, backLabel, children })
       <section className="devE-card" aria-labelledby="devEStepTitle">
         <div className="devE-head">
           {inFlow ? (
-            /* the sign-in card's back arrow (AuthCard), in the same place: top-left of the step */
+            /* the sign-in card's back arrow (AuthCard), top-left of the step */
             <button
               type="button"
               className="devE-stepBack"
@@ -1031,8 +1000,7 @@ const EStep = ({ icon, iconOk, title, lead, dots, onBack, backLabel, children })
               {icon}
             </span>
           ) : null}
-          {/* Two or three steps is too few for a stepper: the step's number, in the same circle the
-              welcome screen's list uses, sits beside the title. */}
+          {/* Too few steps for a stepper: the step's number sits beside the title, in the welcome screen's circle. */}
           <h2 className="devE-title" id="devEStepTitle" tabIndex={-1} ref={titleRef}>
             {dots ? (
               <span className="devE-n devE-stepN">
@@ -1079,7 +1047,6 @@ const ENote = ({ children }) => (
   </p>
 );
 
-/* The step's main button. */
 const EPrimary = ({ children, type = 'submit', ...rest }) => (
   <button type={type} className="sefaria-common-button auth-primary fullwidth" {...rest}>
     {children}
@@ -1088,8 +1055,8 @@ const EPrimary = ({ children, type = 'submit', ...rest }) => (
 
 /* The way in: what this is for, and one button that starts the steps. */
 /* withConfirm: an email sign-in still has to confirm the address, which comes first. */
-/* confirmDone: an email sign-in that already confirmed keeps the step, gray with a green check, so About you still reads
-   "Step 2 of 4" (Penina, 2026-11-19). */
+/* confirmDone: a confirmed email sign-in keeps the step, gray with a green check, so About you still reads "Step 2
+   of 4". */
 const EEntry = ({ onStart, withConfirm, confirmDone, share }) => {
   const [shareNote, setShareNote] = useState(!!share);
   const items = [
@@ -1100,8 +1067,8 @@ const EEntry = ({ onStart, withConfirm, confirmDone, share }) => {
   ];
   return (
     <React.Fragment>
-      {/* Arriving from the Powered by link (share) without a developer profile: a window over the welcome screen says
-      why setup comes first. The page itself is unchanged. */}
+      {/* From the Powered by link without a developer profile: a window over the welcome screen says why setup
+          comes first. */}
       {shareNote ? <EShareFirstDialog onClose={() => setShareNote(false)} /> : null}
       <EStep title={tK('developer.welcome.header')} lead={<p className="devE-lead">{tK('developer.welcome.intro')}</p>}>
         <div className="devE-form">
@@ -1129,7 +1096,7 @@ const EEntry = ({ onStart, withConfirm, confirmDone, share }) => {
             {tK('developer.welcome.get_started.button')}
           </button>
           <p className="devE-links">
-            {/* Leading icon only, like the home's header links (rule, Penina 2026-11-08). */}
+            {/* Leading icon only, like the home's header links. */}
             <a
               className="devE-docs"
               href={vK('developer.common.api_docs.url')}
@@ -1192,9 +1159,8 @@ const EShareFirstDialog = ({ onClose }) => {
   );
 };
 
-/* Step 1: the profile on one screen. The terms are accepted by continuing. */
-/* The setup's first step, and the same form again from "Edit profile" (edit: a way back, Save,
-   no terms line since they were accepted at setup). */
+/* Setup step 1, and the same form from "Edit profile" (edit: a way back and Save, no terms line). In setup,
+   continuing accepts the terms. */
 const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
   const name = accountName();
   const email = accountEmail();
@@ -1250,7 +1216,7 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
       setSaving(false);
     });
   };
-  /* Blind-pass 20 (Penina, 2026-12-09): on phones the additional email's tip is plain text under the field, not a "?". */
+  /* On phones the additional email's tip is plain text under the field, not a "?". */
   const isPhone = useEIsPhone();
   return (
     <EStep
@@ -1352,9 +1318,8 @@ const EWelcome = ({ dots, onSave, initial, onCancel, edit }) => {
   );
 };
 
-/* A website as the domain it's matched on (Daniel, #api-keys-squad, 2026-11-02): no scheme, path, port or leading
-   "www.". https://www.example.com/app becomes example.com. Anything that isn't a web address is left as typed, so
-   its error still shows. Cleaned on blur, so typing isn't interrupted. */
+/* A website as the domain it's matched on: no scheme, path, port or leading "www.". Anything that isn't a web
+   address is left as typed, so its error still shows. Cleaned on blur, so typing isn't interrupted. */
 const toDomain = (raw) => {
   const text = (raw || '').trim();
   if (!text || /\s/.test(text)) {
@@ -1368,8 +1333,8 @@ const toDomain = (raw) => {
   }
 };
 const E_DOMAIN_HINT = eBi('developer.project_form.website.hint');
-/* Security recommendation (PBS check-in, 2026-11-02): the badge says why the website matters, the hint explains it. */
-/* "Learn more" points at the API docs until a Help Center article on website restriction exists (D64). */
+/* The badge says why the website matters; the hint explains it. */
+/* "Learn more" points at the API docs until a Help Center article on website restriction exists. */
 const ESiteSecurityHint = () =>
   sK('developer.project_form.website.security.note', {
     learn_more_link: (
@@ -1384,9 +1349,7 @@ const ESiteSecurityHint = () =>
     ),
   });
 
-/* "What are you building?" Shortlist from Penina's DM to Sarah (2026-11-16), pending Sarah's final OK: ordered from
-   one person to an organization, "Something else" last. "Just exploring the API" was dropped. Options draft:
-   design-notes/what-are-you-building-options.md. */
+/* "What are you building?" options, from one person to an organization, "Something else" last. */
 const E_PURPOSES = [
   { value: 'personal', key: 'developer.project_form.purpose.option_01' },
   { value: 'school', key: 'developer.project_form.purpose.option_02' },
@@ -1395,10 +1358,9 @@ const E_PURPOSES = [
   { value: 'commercial', key: 'developer.project_form.purpose.option_05' },
   { value: 'other', key: 'developer.project_form.purpose.option_06' },
 ];
-/* Project fields shared by the setup step and the single screens. No public/private choice:
-   featuring on Powered by Sefaria is a separate, optional step. */
-/* Blind-pass 29a (Penina, 2026-12-09): when cleaning a website drops more than the scheme and "www." (a path, a query or
-   a port), say what will be saved. */
+/* Project fields shared by the setup step and the single screens. Featuring on Powered by Sefaria is a separate
+   step. */
+/* When cleaning a website drops more than the scheme and "www." (a path, a query or a port), say what will be saved. */
 const eDroppedPath = (raw, domain) => {
   const text = (raw || '')
     .trim()
@@ -1466,7 +1428,6 @@ const EProjectFields = ({ fields, set, errors, check, showcase }) => {
         required={showcase}
         label={tK('developer.project_form.website.label')}
         labelAddon={
-          /* Blind-pass N18 (Penina, 2026-12-09): Website is optional here, so it says so like the other optional fields. */
           showcase ? null : (
             <React.Fragment>
               {EOpt}
@@ -1509,15 +1470,15 @@ const EProjectFields = ({ fields, set, errors, check, showcase }) => {
   );
 };
 
-/* One message for a website that isn't a real address (no domain ending like .com), shown on blur under every
-   website field (Penina, 2026-11-05). https:// and www. are cleaned up, not errors. */
+/* One message for a website that isn't a real address, shown on blur under every website field. https:// and www.
+   are cleaned up, not errors. */
 const E_SITE_INVALID = <InterfaceText text={eBi('developer.common.invalid_website.error')} />;
 const E_LINK_INVALID = <InterfaceText text={eBi('developer.publish_form.source_code.invalid.error')} />;
 const eSiteError = (value, required) =>
   !(value || '').trim() ? (required ? 'auth.required_field' : null) : parseWebsite(value).valid ? null : E_SITE_INVALID;
 const E_PROJECT_RULES = {
   name: (f) => requiredFieldValidate(f.name),
-  /* Required for every project (Penina, 2026-11-19); saved as the project's purpose since 5ed3be4d6. */
+  /* Required for every project; saved as the project's purpose. */
   purpose: (f) => requiredFieldValidate(f.purpose),
   description: (f) => requiredFieldValidate(f.description),
   websiteUrl: (f) => eSiteError(f.websiteUrl, false),
@@ -1548,7 +1509,7 @@ const useEProjectForm = (initial, withKey, initialLabel) => {
     setFields((f) => ({ ...f, [key]: value }));
     if (errors[key]) {
       setErrors((e) => ({ ...e, [key]: null }));
-    } // any change clears the error; blur checks again (2026-11-05)
+    } // any change clears the error; blur checks again
   };
   const check = (key) => setErrors((e) => ({ ...e, [key]: E_PROJECT_RULES[key](fields) }));
   const setKeyLabel = (value) => {
@@ -1604,8 +1565,7 @@ const useEProjectForm = (initial, withKey, initialLabel) => {
   return { fields, set, check, errors, label, setKeyLabel, validate, projectBody, setFieldError };
 };
 
-/* Key names stop at 100 characters, the server's limit (powered_by ApiKey.label), so a long name can't fail on save
-   with a generic error (N-C12) (2026-11-08). */
+/* Key names stop at the server's 100-character limit (powered_by ApiKey.label). */
 const E_KEY_NAME_MAX = 100;
 const EKeyNameField = ({ label, setLabel, error, hint, placeholder }) => (
   <Input
@@ -1624,7 +1584,7 @@ const EKeyNameField = ({ label, setLabel, error, hint, placeholder }) => (
 
 const ENewKey = ({ project, onBack, onCreate, failure, initialLabel }) => {
   const restrict = useKeyRestrict(project);
-  const [label, setLabel] = useState(initialLabel || ''); // empty, with the "My key" placeholder (2026-11-05)
+  const [label, setLabel] = useState(initialLabel || ''); // empty, with the "My key" placeholder
   const [error, setError] = useState((failure && failure.labelError) || null);
   const [banner, setBanner] = useState(failure && failure.message ? failure : null);
   const [busy, setBusy] = useState(false);
@@ -1653,7 +1613,7 @@ const ENewKey = ({ project, onBack, onCreate, failure, initialLabel }) => {
     });
   };
   return (
-    /* Same one-line heading as the setup key step; a long project name wraps (Penina, 2026-11-05). */
+    /* Same one-line heading as the setup key step; a long project name wraps. */
     <EStep
       onBack={onBack}
       title={sK('developer.key_form.intro', { project_name: <bdi dir="auto">{project.name}</bdi> })}
@@ -1679,8 +1639,8 @@ const ENewKey = ({ project, onBack, onCreate, failure, initialLabel }) => {
   );
 };
 
-/* Setup, option C (2026-11-01): the project and its first key are two steps, so a project can be saved without a key.
-   Step "Your project" creates the project; step "Your API key" names the key and can be skipped (D51). */
+/* The project and its first key are separate steps, so a project can be saved without a key; the key step can be
+   skipped. */
 /* What was typed on a setup step, so going back a step and forward again keeps it. Cleared when setup is left. */
 const eSetupDrafts = {};
 const eClearSetupDrafts = () => Object.keys(eSetupDrafts).forEach((k) => delete eSetupDrafts[k]);
@@ -1735,16 +1695,14 @@ const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCr
   );
 };
 
-/* "Limit to website" while creating a key (2026-11-01): the moment people pay most attention. Off by default, since
-   a key used from a server or an AI tool must stay unlimited. Without a website on the project, turning it on asks
-   for one right here; it's saved to the project. The switch stays on the key's row afterwards, to change either way. */
+/* "Limit to website" while creating a key: off by default, since a key used from a server or an AI tool must stay
+   unlimited. Without a project website, turning it on asks for one here and saves it to the project. */
 const EKeyRestrictField = ({ project, on, setOn, site, setSite, siteError, setSiteError }) => {
   const host = websiteHost(project.websiteUrl);
   return (
     <div className="devE-restrict">
       <div className="devE-restrictRow">
-        {/* Blind-pass finding 17 (Penina, 2026-12-03): a <label> for the switch, so tapping the words toggles it too
-            (the switch alone was a 46×24 target). */}
+        {/* A <label> for the switch, so tapping the words toggles it too. */}
         <label className="devE-restrictLabel" id="devEKeyRestrict-label" htmlFor="devEKeyRestrict">
           {host
             ? sK('developer.key_form.restrict_to_host.label', { host: <bdi dir="ltr">{host}</bdi> })
@@ -1775,9 +1733,7 @@ const EKeyRestrictField = ({ project, on, setOn, site, setSite, siteError, setSi
   );
 };
 
-/* When to limit a key: one paragraph with on and off in bold (Penina, 2026-11-05; one paragraph, "Leave this off" and
-   "on a server or in an AI tool", 2026-11-19). Used in the key forms and in the window that asks for a website from the
-   key table. */
+/* When to limit a key. Used in the key forms and in the window that asks for a website from the key table. */
 const ERestrictHint = ({ id }) => (
   <div className="devE-hint devE-restrictHint" id={id}>
     {sK('developer.key_form.restrict.help', {
@@ -1919,10 +1875,10 @@ const EWaiting = ({ dots }) => (
   />
 );
 
-/* Removing a project's website turns off "Limit to website" on its keys (product spec, 2026-09-16), so say so before
-   saving. Keeping the website is the main action, since removing it can open those keys to any site. */
-/* Blind-pass 25+31 (Penina, 2026-12-09): changing the website of a project with limited keys asks first, like removing
-   it. Same window; change names the new site, and Cancel only closes it, back to the form. */
+/* Removing a project's website turns off "Limit to website" on its keys, so say so before saving. Keeping the
+   website is the main action, since removing it can open those keys to any site. */
+/* Changing the website of a project with limited keys asks first too: change names the new site, and Cancel only
+   closes the window. */
 const ERemoveSiteDialog = ({ host, keys, onKeep, onSave, newHost }) => {
   const change = !!newHost;
   const keepRef = useRef(null);
@@ -1944,8 +1900,8 @@ const ERemoveSiteDialog = ({ host, keys, onKeep, onSave, newHost }) => {
         <h3 id="devERmSiteTitle">
           {change ? tK('developer.change_site_dialog.header') : tK('developer.remove_site_dialog.header')}
         </h3>
-        {/* Copy 2026-11-05: which keys are limited to the site (bolded), then what removing it does. Keep the website is
-            the safe choice and takes focus; Remove the website is the action, at the end like the other windows. */}
+        {/* Keep the website is the safe choice and takes focus; Remove the website comes last, like the other
+            windows. */}
         <div id="devERmSiteText">
           <p>
             {sK('developer.remove_site_dialog.key_list.body', {
@@ -1965,7 +1921,7 @@ const ERemoveSiteDialog = ({ host, keys, onKeep, onSave, newHost }) => {
               </li>
             ))}
           </ul>
-          {/* The same plural copy for one key or several (2026-11-05). */}
+          {/* The same plural copy for one key or several. */}
           <p>
             {change
               ? sK('developer.change_site_dialog.consequence.body', {
@@ -1993,8 +1949,7 @@ const ERemoveSiteDialog = ({ host, keys, onKeep, onSave, newHost }) => {
   );
 };
 
-/* Deleting a project (2026-11-01): a window like the delete-key one, naming the keys that will stop working, each on
-   its own line. Focus starts on Cancel. */
+/* Deleting a project: names the keys that will stop working, each on its own line. Focus starts on Cancel. */
 const EDeleteProjectDialog = ({ project, onDelete, onCancel }) => {
   const cancelRef = useRef(null);
   useDialogKeys(cancelRef, onCancel);
@@ -2100,8 +2055,7 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
     }
     save();
   };
-  /* Keep the website (2026-11-05): saves the form's other changes with the website left as it was, like any save.
-     It used to only close the window and refill the field, so other edits stayed unsaved. */
+  /* Keep the website: saves the form's other changes with the website left as it was. */
   const keepSite = () => {
     setSiteWarn(null);
     form.set('websiteUrl', project.websiteUrl);
@@ -2172,9 +2126,8 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
   );
 };
 
-/* Deleting a key: the AI chatbot's "Delete chat?" modal (LCChatbot.svelte .delete-modal),
-   brought over as is: small card, title, one line, Delete in red beside Cancel. Focus starts on
-   Cancel, the safe choice. */
+/* Deleting a key: the AI chatbot's "Delete chat?" modal (LCChatbot.svelte .delete-modal). Focus starts on Cancel,
+   the safe choice. */
 const EDeleteKeyDialog = ({ apiKey, onDelete, onCancel }) => {
   const cancelRef = useRef(null);
   useDialogKeys(cancelRef, onCancel);
@@ -2209,10 +2162,8 @@ const EDeleteKeyDialog = ({ apiKey, onDelete, onCancel }) => {
   );
 };
 
-/* Turning on "Limit to website" before the project has one: say why, and go add it. Same small
-   card as the delete modal. */
-/* Turning on "Limit to website" from the key table when the project has no website: the same explanation as the key
-   forms, and the website asked for right here, saved to the project, then the key limited (Penina, 2026-11-05). */
+/* Turning on "Limit to website" when the project has no website: say why, ask for the website here, save it to the
+   project, then limit the key. */
 const ELimitKeyDialog = ({ project, apiKey, run, onDone, onCancel }) => {
   /* Without a key it's the plain "Add your website" window, opened from the project row's Add website. */
   const formRef = useRef(null); // traps Tab inside the window
@@ -2226,8 +2177,7 @@ const ELimitKeyDialog = ({ project, apiKey, run, onDone, onCancel }) => {
       el.focus();
     }
   };
-  /* Focus starts on the window's title, not the website field, so a phone's keyboard doesn't open on its own
-     (Penina, 2026-11-15). Screen readers still read the title first; Tab goes to the field. */
+  /* Focus starts on the window's title, not the website field, so a phone's keyboard doesn't open on its own. */
   useEffect(() => {
     const title = document.getElementById('devELimitTitle');
     if (title) {
@@ -2305,7 +2255,6 @@ const ELimitKeyDialog = ({ project, apiKey, run, onDone, onCancel }) => {
           inputDir="ltr"
           label={tK('developer.common.your_website.label')}
           placeholder="example.com"
-          /* Only the domain hint: "We'll add it to the project's details." was dropped (Penina, 2026-11-19). */
           hint={<InterfaceText text={E_DOMAIN_HINT} />}
           value={site}
           onChange={(e) => {
@@ -2337,9 +2286,8 @@ const ELimitKeyDialog = ({ project, apiKey, run, onDone, onCancel }) => {
   );
 };
 
-/* A key's name stays on one line in the table (2026-11-05): a long one ends in "…", and hovering it shows the whole
-   name in the page's tooltip, and so does tabbing into its row. The tip only appears when the name is actually cut off. Every button in the row
-   already names the key in full for screen readers. In the stacked phone layout the name wraps instead (CSS). */
+/* A key's name stays on one line in the table, ending in "…"; when it's cut off, hovering it or tabbing into its row
+   shows the whole name in a tooltip. The phone layout wraps it instead (CSS). */
 const EKeyName = ({ name }) => {
   const textRef = useRef(null);
   const [cut, setCut] = useState(false);
@@ -2349,7 +2297,7 @@ const EKeyName = ({ name }) => {
       setCut(el.scrollWidth > el.clientWidth + 1);
     }
   };
-  /* Measured up front and on resize too, so the tip is ready when a keyboard user tabs into the row (finding 4). */
+  /* Measured up front and on resize, so the tip is ready when a keyboard user tabs into the row. */
   useEffect(() => {
     measure();
     window.addEventListener('resize', measure);
@@ -2357,8 +2305,7 @@ const EKeyName = ({ name }) => {
   }, [name]);
   return (
     <span className="devE-tipWrap devE-keyName" onMouseEnter={measure}>
-      {/* dir on the name only: an English name in the Hebrew interface still sits at the start (right) of its cell,
-          and the Created line under it stays Hebrew (Penina, 2026-12-01). */}
+      {/* dir on the name only, so the Created line under it keeps the interface's direction. */}
       <span className="devE-keyNameText" ref={textRef} dir="auto">
         {name}
       </span>
@@ -2373,11 +2320,9 @@ const EKeyName = ({ name }) => {
 
 /* The home: a page header, then each project as a section with its keys in a plain table. */
 
-/* The key table's column heads, repeated over each project's keys. Fixed widths keep the columns lined up
-   from one project to the next. */
+/* The key table's column heads, repeated over each project's keys; fixed widths keep the columns lined up. */
 const EKeyColumns = ({ id }) => {
-  /* Blind-pass finding 21 (Penina, 2026-12-03): on phones the head row is only visually hidden, so its ? stays out
-     of the tab order there; each stacked key has its own Limit to website row. */
+  /* On phones the head row is only visually hidden, so its ? stays out of the tab order there. */
   const isPhone = useEIsPhone();
   return (
     <React.Fragment>
@@ -2394,7 +2339,7 @@ const EKeyColumns = ({ id }) => {
           <th scope="col">{tK('developer.home.keys_table.key.label')}</th>
           <th scope="col">{tK('developer.home.keys_table.created.label')}</th>
           <th scope="col">
-            {/* Hovering the label opens the tip as well as the ? (2026-11-05). */}
+            {/* Hovering the label opens the tip as well as the ?. */}
             <span className="devE-thTip">
               <InfoTip
                 lead={tK('developer.home.keys_table.restrict.label')}
@@ -2430,16 +2375,10 @@ const EKeyColumns = ({ id }) => {
   );
 };
 
-/* "Share your project with Sefaria" (2026-11-01): the Powered by form as its own page in developer settings (D43),
-   opened from a project. Fields follow the field review sheet ("Combining the Powered by and API key forms", tabs
-   "Fields" and "Final draft (2026-10-25)"), with its "Let's add" and "Let's remove" notes applied. Every field also in
-   the developer-settings forms is the same field, prefilled from the project or profile and saved back (D40), and is
-   required here even where it's optional there (Penina, 2026-11-01), except Organization, which stays optional. The account's name and email stay locked.
-   Not repeated here, since they live on the profile: the additional email and the developer newsletter opt-in.
-   Removed: how did you hear, years of experience (merged into the developer-status question), endpoint categories
-   and specific endpoints, the public/private question (submitting is the request to be shown).
-   The Powered by-only answers go with the project as `poweredBy` and come back on the project, so the form reopens
-   with them. */
+/* "Share your project with Sefaria": the Powered by form as a page in developer settings, opened from a project.
+   Fields shared with the other developer-settings forms are prefilled and saved back, and required here except
+   Organization; the account's name and email stay locked. The Powered by-only answers are saved on the project as
+   `poweredBy`, so the form reopens with them. */
 /* `id` is what's stored (powered_by.developer.PUBLISH_CATEGORIES). */
 const E_PB_CATEGORIES = [
   { id: 'learning', text: eBi('developer.publish_form.category.option_01') },
@@ -2449,10 +2388,8 @@ const E_PB_CATEGORIES = [
   { id: 'extensions', text: eBi('developer.publish_form.category.option_05') },
   { id: 'other', text: eBi('developer.publish_form.category.option_06') },
 ];
-/* The tools list (Sarah, 2026-11-08): no "Sefaria" in front of each one, since the question already says so, and each
-   tool links to its repo or its page on the developer portal. `value` keeps the live form's wording for the intake.
-   MCP links to the portal page because there are two public MCP repos. `key` is the label's Weblate key; most product
-   names stay in English in Hebrew too. */
+/* Tools: each links to its repo or its developer portal page. `value` keeps the live form's wording for the intake;
+   `key` is the label's Weblate key. */
 const E_PB_TOOLS = [
   {
     value: 'Sefaria API',
@@ -2555,20 +2492,18 @@ const EFieldError = ({ id, error }) =>
     </div>
   ) : null;
 
-/* Gallery of featured projects (PBS check-in, 2026-11-02). Points at today's Powered by page until the new gallery is live. */
-/* A confirmation link works for 3 days (the server's EMAIL_CONFIRMATION_EXPIRE_DAYS). While one is out, setup waits on
-   "Check your email"; once it has expired, setup starts over from the welcome screen, since a new link is needed anyway. */
+/* Gallery of featured projects: today's Powered by page until the new gallery is live. */
+/* A confirmation link works for 3 days (EMAIL_CONFIRMATION_EXPIRE_DAYS). Once it has expired, setup starts over from
+   the welcome screen. */
 const E_LINK_DAYS = 3;
 const eLinkLive = (sentAt) => !!sentAt && Date.now() - new Date(sentAt).getTime() < E_LINK_DAYS * 24 * 60 * 60 * 1000;
 const E_CONFIRM_TIP = () => tK('developer.common.confirm_email_first');
-/* Publishing waits on the same confirmation (Penina, 2026-12-02): a changed email has to be confirmed again. */
+/* Publishing waits on the same confirmation: a changed email has to be confirmed again. */
 const E_CONFIRM_PUBLISH_TIP = () => tK('developer.common.confirm_email_to_publish');
-/* Intro rewritten for "Publish project" (2026-11-08): says what happens (our team reviews it) and where an approved
-   project appears, without promising it will be published. Replaces the Formstack form's wording. */
 const EShareLead = () => (
   <div className="devE-shareLead">
-    {/* Written for both ways in (2026-11-08): from a project in Developer Settings, and from a link (an email, the
-        Powered by site) by someone who has never opened Developer Settings. No promise that it will be published. */}
+    {/* Written for both ways in: from a project in Developer Settings, and from a link by someone who has never
+        opened it. */}
     <p className="devE-lead">
       {sK('developer.publish_form.lead.intro', {
         love_to_hear: <strong>{vK('developer.publish_form.lead.love_to_hear.emphasis')}</strong>,
@@ -2600,8 +2535,7 @@ const EShareLead = () => (
   </div>
 );
 
-/* After "Submit for review" (2026-11-08): no promise that it will be published. The project goes to our team, and
-   only an approved one appears on the Powered by Sefaria site. */
+/* After "Submit for review": no promise that it will be published. */
 const ESubmitted = ({ project, onDone }) => (
   <EStep
     iconOk
@@ -2633,10 +2567,8 @@ const ESubmitted = ({ project, onDone }) => (
   </EStep>
 );
 
-/* With no project chosen yet (opened from the Powered by page's link), the page already shows About you, then "Your
-   project" with only the project choice; the project's summary and the rest of the form appear under it once one is
-   chosen, so nothing moves in above the choice (Penina, 2026-11-15). About you keeps what was typed when the project
-   changes. */
+/* With no project chosen yet, the page shows About you and the project choice; the rest of the form appears under
+   the choice, so nothing moves in above it. About you keeps what was typed when the project changes. */
 const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, dots, onBack, onCancel, onSubmit }) => {
   const name = accountName();
   const email = accountEmail();
@@ -2648,9 +2580,8 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     organization: p.organization || '',
     websiteUrl: p.websiteUrl || '',
   });
-  /* "+ Create a new project" (Penina, 2026-11-15): empty project fields open right here, and Submit creates the
-     project and sends it for review together. No detour through the new-project steps, and no key step; a key can be
-     added later from the projects page. With no projects yet, the form starts this way. */
+  /* "+ Create a new project": empty project fields open here, and Submit creates the project and sends it for review
+     together. With no projects yet, the form starts this way. */
   const [creating, setCreating] = useState(() => !project && !(projects || []).length && !!canAddNew);
   const picked = !!project || creating;
   const emptyProject = () => {
@@ -2660,8 +2591,8 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     form.set('organization', '');
     form.set('websiteUrl', '');
   };
-  /* The chosen project's name in the dropdown follows its Project name field 2 seconds after typing stops, with the
-     key loader's spinner (small) after the Project name label meanwhile (Penina, prod pass 2026-12-01). */
+  /* The dropdown's project name follows the Project name field 2 seconds after typing stops, with a small spinner
+     meanwhile. */
   const pickedId = project ? project.id : null;
   const [pickerName, setPickerName] = useState({ id: pickedId, name: form.fields.name });
   useEffect(() => {
@@ -2715,7 +2646,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     ...(profile || {}),
     role: (profile && profile.technicalLevel) || '',
   });
-  /* Starts from what the project was last submitted with; Show my name starts unchecked (2026-11-08). */
+  /* Starts from the project's last submission; Show my name starts unchecked. */
   const [answers, setAnswers] = useState(() => ePbAnswers(project));
   const answer = (key) => (value) => setAnswers((a) => ({ ...a, [key]: value }));
   const { showName, currentRole, builtWithAi, cats, sourceUrl, tools, otherTech, inspired, users, usersOther } =
@@ -2734,8 +2665,8 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
   const setAnythingElse = answer('anythingElse');
   const setLogo = answer('logo');
   const setDonateLink = answer('donateLink');
-  /* About you and the project start as filled-in summaries with an Edit link; a summary opens by itself when
-     something in it is missing or wrong (2026-11-08). */
+  /* About you and the project start as summaries with an Edit link; a summary opens by itself when something in it
+     is missing or wrong. */
   const [editYou, setEditYou] = useState(!person.role);
   const [editProject, setEditProject] = useState(
     (!project && !(projects || []).length && !!canAddNew) ||
@@ -2764,7 +2695,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     const next = {
       websiteUrl: required(form.fields.websiteUrl),
       cats: cats.length ? null : <InterfaceText text={eBi('developer.publish_form.category.error')} />,
-      // A source-code link isn't a website, so it gets its own message (Penina, 2026-11-19).
+      // A source-code link isn't a website, so it gets its own message.
       sourceUrl: eSiteError(sourceUrl, false) ? E_LINK_INVALID : null,
       role: person.role ? null : 'auth.required_field',
     };
@@ -2800,8 +2731,8 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
       return;
     }
     if (first) {
-      /* After the sections above open, focus the first field with a problem and scroll its question into view (the
-         category checkboxes are visually hidden inputs, so focusing them alone doesn't scroll; Penina, 2026-11-15). */
+      /* Focus the first field with a problem and scroll it into view: the category checkboxes are visually hidden,
+         so focusing them alone doesn't scroll. */
       setTimeout(() => {
         const el = document.getElementById(first[1]);
         if (!el) {
@@ -2853,8 +2784,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
     });
   };
   const role = E_ROLES.find((r) => r.value === person.role);
-  /* Blind-pass N21 (Penina, 2026-12-09): the two Edit buttons get distinct accessible names from existing strings
-     ("Edit profile", "Edit project details"); the visible label stays "Edit". */
+  /* Distinct accessible names for the two Edit buttons; the visible label stays "Edit". */
   const editBtn = (onClick, ariaLabel) => (
     <button type="button" className="devE-quiet devE-summaryEdit" onClick={onClick} aria-label={ariaLabel}>
       <EPencilIcon />
@@ -2878,7 +2808,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
       <form className="devE-form devE-shareForm" onSubmit={submit} noValidate>
         <EErrorBanner error={banner} />
 
-        {/* 1. About you first: already filled in from the profile, so it's a summary to check, not questions. */}
+        {/* 1. About you: filled in from the profile, so a summary to check. */}
         <section className="devE-shareSection" aria-labelledby="devEShareYou">
           <h3 id="devEShareYou">{tK('developer.publish_form.about_you.header')}</h3>
           <p className="devE-shareNote">
@@ -2965,7 +2895,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
           />
         </section>
 
-        {/* 2. The project: chosen (preselected when opened from a project), shown as a summary, plus its category. */}
+        {/* 2. The project: preselected when opened from a project, shown as a summary, plus its category. */}
         <section className="devE-shareSection" aria-labelledby="devEShareProj">
           <h3 id="devEShareProj">{tK('developer.publish_form.project.header')}</h3>
           <p className="devE-shareNote">
@@ -2995,9 +2925,8 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
           ) : (
             <div className="devE-summary">
               <div className="devE-summaryBody">
-                {/* Blind-pass N9 (Penina, 2026-12-09): the line follows the interface's direction, and the project name and the
-                    organization are each isolated in their own, so in Hebrew the name comes first (on the right) and a
-                    Hebrew organization with quotes isn't reordered by an English name. */}
+                {/* The project name and the organization are each isolated, so in Hebrew the name comes first and a
+                    Hebrew organization with quotes isn't reordered. */}
                 <span className="devE-summaryTitle">
                   <span dir={eTextDir(form.fields.name)}>{form.fields.name}</span>
                   {form.fields.organization ? (
@@ -3025,12 +2954,11 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
 
         {picked ? (
           <React.Fragment>
-            {/* 3. More about the project (2026-11-08): the required category first, then every optional question, each
-            marked Optional. Always open, since it holds a required field. */}
+            {/* 3. More about the project: the required category first, then the optional questions. Always open,
+                since it holds a required field. */}
             <section className="devE-shareSection devE-shareMore" aria-labelledby="devEShareMore">
               <h3 id="devEShareMore">{tK('developer.publish_form.more.header')}</h3>
-              {/* Order and wording follow the live Powered by form (wiki: Powered by Sefaria Submission Form, Project
-              Information), with the one required question first (2026-11-08). */}
+              {/* Order and wording follow the live Powered by form, with the one required question first. */}
               <div className="devE-shareMoreBody">
                 <fieldset className="devE-choices" aria-describedby={errors.cats ? 'devEShareCats-error' : null}>
                   <legend>
@@ -3074,8 +3002,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
                       checked={tools.includes(t.value)}
                       onChange={() => toggle(tools, setTools, t.value)}
                       label={
-                        /* Only the name is isolated, so an English name keeps its own order in Hebrew while the
-                           icon follows it in reading order (to its left in RTL). */
+                        /* Only the name is isolated, so the icon follows it in reading order in RTL. */
                         <React.Fragment>
                           <bdi>{tK(t.key)}</bdi>
                           {t.url ? (
@@ -3174,8 +3101,7 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
               </div>
             </section>
 
-            {/* Support Sefaria (Sarah, 2026-11-08): the logo is encouraged, not required, so nothing here blocks submitting.
-            Points to the name-and-logo guidelines and asks for a donation link. Copy is a first draft for Sarah. */}
+            {/* Support Sefaria: the logo is encouraged, not required, so nothing here blocks submitting. */}
             <section className="devE-shareSection" aria-labelledby="devEShareLogo">
               <h3 id="devEShareLogo">
                 {tK('developer.publish_form.support.header')} {EOpt}
@@ -3221,8 +3147,8 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
               </fieldset>
             </section>
 
-            {/* The developer community panel right before submitting (2026-11-08), as in About you. The newsletter box
-            starts from the profile and saves back to it (field review sheet: Elise and Genevieve want it here). */}
+            {/* The developer community panel, as in About you. The newsletter box starts from the profile and saves
+                back to it. */}
             <ECommunity
               id="devEShareNews"
               checked={!!person.developerNews}
@@ -3248,22 +3174,21 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
   );
 };
 
-/* The Powered by page reached from its own link (D43, D58): a project has to exist first, so the page starts with a
-   choice of project, including "Create a new project", which runs the new-project steps and comes back here. */
+/* The Powered by page reached from its own link: it starts with a choice of project, including "Create a new
+   project", which runs the new-project steps and comes back here. */
 const E_NEW_PROJECT = '__new__';
 /* Read when the script loads: the app rewrites the address without the query once it starts. */
 const E_SHARE_LINK = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('share');
-/* "Continue to Developer Settings" on the email-confirmed page adds ?continue, so setup picks up at About you
-   instead of the welcome screen. */
+/* "Continue to Developer Settings" on the email-confirmed page adds ?continue, so setup picks up at About you. */
 const E_CONTINUE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('continue');
-/* "+ Create a new project" only shows while the account can add one: under the project limit (2026-11-08). */
+/* "+ Create a new project" only shows while the account is under the project limit. */
 const EProjectPicker = ({ projects, value, onPick, canAddNew = true, pending = false }) => (
   <div className={'devE-pickWrap' + (pending ? ' is-pending' : '')}>
     <Select
       id="devESharePick"
       value={value || ''}
       onChange={(id) => {
-        /* Blind-pass finding 9 (Penina, 2026-12-03): a project already submitted is shown but can't be picked. */
+        /* A project already submitted is shown but can't be picked. */
         const picked = projects.find((p) => p.id === id);
         if (!picked || picked.visibility !== 'public') {
           onPick(id);
@@ -3272,8 +3197,7 @@ const EProjectPicker = ({ projects, value, onPick, canAddNew = true, pending = f
       label={tK('developer.publish_form.project_picker.label')}
       placeholder={eBi('developer.publish_form.project_picker.placeholder')}
       options={[
-        /* Blind-pass finding 9 (2026-12-03): a project already submitted says so, with the card's own
-           "Submitted for review", and is greyed out. */
+        /* A project already submitted says "Submitted for review" and is greyed out. */
         ...projects.map((p) => ({
           value: p.id,
           label:
@@ -3307,8 +3231,7 @@ const EHome = ({
 }) => {
   const isPhone = useEIsPhone();
   const [needSite, setNeedSite] = useState(null); // the project whose key someone tried to limit before it had a website
-  /* Blind-pass N21 (Penina, 2026-12-09): which project's ⋮ menu is open, so its button can say aria-expanded. The
-     menu is a disclosure (a button that shows a list of buttons), not an ARIA menu: it has no arrow-key navigation. */
+  /* Which project's ⋮ menu is open, for aria-expanded. The menu is a disclosure, not an ARIA menu: no arrow keys. */
   const [menuOpenId, setMenuOpenId] = useState(null);
   const mountedRef = useRef(true);
   useEffect(() => () => (mountedRef.current = false), []);
@@ -3319,11 +3242,9 @@ const EHome = ({
   const copiedTimer = useRef(null);
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
   const [shownIds, setShownIds] = useState([]); // keys shown in full; every key starts hidden
-  /* Key values live only here, in memory, and only once asked for: the page loads with each key's display prefix,
-     and Show or Copy fetches that one key's value (Daniel's key reveal, #4003; kept 2026-11-15). Hiding a key forgets
-     its value, and Copy keeps nothing. A key just created arrives with its value, so its first Show or Copy needs no
-     request. */
-  /* A key just added scrolls into view (Penina, 2026-11-15), smoothly unless the visitor asks for reduced motion. */
+  /* Key values live only here, in memory, fetched one key at a time on Show or Copy. Hiding a key forgets its value,
+     and Copy keeps nothing. A new key arrives with its value. */
+  /* A key just added scrolls into view, smoothly unless the visitor asks for reduced motion. */
   useEffect(() => {
     if (!freshKeyId) {
       return;
@@ -3363,7 +3284,7 @@ const EHome = ({
       });
       return;
     }
-    // No error copy if the fetch fails: the key just stays hidden (Daniel, 2026-11-15).
+    // No error copy if the fetch fails: the key just stays hidden.
     valueOf(id, true).then(
       () => setShownIds((ids) => (ids.includes(id) ? ids : [...ids, id])),
       () => {}
@@ -3374,9 +3295,8 @@ const EHome = ({
   const canCreate = accountVerified(state);
   const maxProjects = state.maxProjects || 10;
   const atProjectLimit = state.projects.length >= maxProjects;
-  /* At the limit: a tooltip on the New project button on desktop, a line under the section's header row on phones,
-     which have no tooltips (Penina, 2026-11-15); the confirm-your-email reason shows the same way. It goes away once a
-     project is deleted. */
+  /* At the limit: a tooltip on New project on desktop, a line under the header row on phones, which have no
+     tooltips. The confirm-your-email reason shows the same way. */
   const projectLimitText = sK('developer.home.project_limit_reached.tooltip', {
     max_projects: maxProjects,
     developers_sefaria_org_link: (
@@ -3389,14 +3309,14 @@ const EHome = ({
   const removeKey = (apiKey) =>
     run(DeveloperAnalytics.track(deleteKey(apiKey.id), 'key_deleted', { itemType: 'key', itemId: apiKey.id })).then(
       () => {
-        /* No confirmation message: the row disappearing is the confirmation (Penina, 2026-11-15). */
+        /* No confirmation message: the row disappearing is the confirmation. */
         setConfirmDel(null);
       },
       () => {}
     );
   return (
     <div className="devE-home">
-      {/* Always in the page, so the message is announced when it arrives (Daniel's 82aeb7f04). */}
+      {/* Always in the page, so the message is announced when it arrives. */}
       <div className={connectedMessage ? 'devPocSuccess' : 'sr-only'} role="status">
         {connectedMessage ? <p>{connectedMessage}</p> : null}
       </div>
@@ -3436,10 +3356,9 @@ const EHome = ({
           onDone={() => setNeedSite(null)}
         />
       ) : null}{' '}
-      {/* no message: the switch turning on says it (Penina, 2026-11-05) */}
+      {/* no message: the switch turning on says it */}
       {!canCreate ? <EReconfirmBanner sentAt={state.confirmationSentAt} run={run} /> : null}
-      {/* The profile as a card (option B, Penina 2026-11-05): the site's ProfilePic (photo, else initials), name over
-          email(s), and Edit profile, which opens the setup's About you step on its own. */}
+      {/* The profile as a card: ProfilePic, name over email(s), and Edit profile, which opens the About you step. */}
       <div className="devE-note devE-profileCard">
         <ProfilePic url={Sefaria.profile_pic_url} name={accountName() || profile.developerName} len={32} />
         <span className="devE-profileWho">
@@ -3466,14 +3385,13 @@ const EHome = ({
           <span className="devE-profileEditLabel">{tK('developer.home.edit_profile.button')}</span>
         </button>
       </div>
-      {/* The section header, then one block per project. */}
       <div className="devE-sectionHead">
         <div>
           <h2 className="devE-h">{tK('developer.common.projects_and_keys.header')}</h2>
         </div>
         {state.projects.length ? (
-          /* At the project limit (10 per account, raisable by staff) the button stays, disabled, and its tooltip
-             says why. aria-disabled rather than disabled, so it can still be hovered and focused to read that. */
+          /* At the project limit the button stays, aria-disabled rather than disabled, so it can still be hovered
+             and focused to read its tooltip. */
           <ETipWrap>
             <button
               type="button"
@@ -3553,8 +3471,7 @@ const EHome = ({
           </table>
         </div>
       ) : null}
-      {/* Each project: its details and actions above, then a table of only its keys, so every column
-          head describes what's under it (2026-11-01). */}
+      {/* Each project: its details and actions, then a table of only its keys. */}
       <div className="devE-projects">
         {state.projects.map((project, index) => {
           const host = websiteHost(project.websiteUrl);
@@ -3587,17 +3504,16 @@ const EHome = ({
                     ) : null}
                   </h3>
                   {project.description ? (
-                    /* Blind-pass finding 15 (Penina, 2026-12-03): the paragraph follows the interface, so a description
-                       that starts in Hebrew no longer flips the line to the right in English; bdi keeps its punctuation
-                       on the right end of the Hebrew. */
+                    /* The paragraph follows the interface's direction; bdi keeps a Hebrew description's punctuation
+                       at its end. */
                     <span className="devE-desc">
                       <bdi dir={eTextDir(project.description)}>{project.description}</bdi>
                     </span>
                   ) : null}
-                  {/* Phones: the website shows under the description; the rest of the project's actions are in the ⋮ menu
-                      (Penina, 2026-11-15, option B). */}
-                  {/* Always rendered and hidden by CSS on desktop, so Add key doesn't jump down when the phone
-                      layout kicks in after load (Daniel, 2026-11-19). */}
+                  {/* Phones: the website shows under the description; the project's other actions are in the ⋮
+                      menu. */}
+                  {/* Always rendered and hidden by CSS on desktop, so Add key doesn't jump when the phone layout
+                      applies after load. */}
                   {host ? (
                     <a
                       className="devE-siteLink devE-phoneOnly"
@@ -3610,8 +3526,7 @@ const EHome = ({
                       <ExternalIcon />
                     </a>
                   ) : null}
-                  {/* Blind-pass finding 6 (Penina, 2026-12-03): phones hide the chips row, so "Submitted for review" was
-                      only inside the ⋮ menu. It shows under the description too, like the website. */}
+                  {/* Phones hide the chips row, so "Submitted for review" also shows here. */}
                   {project.visibility === 'public' ? (
                     <span className="devE-chipDone devE-phoneOnly devE-phoneStatus">
                       <ECheckIcon />
@@ -3687,8 +3602,8 @@ const EHome = ({
                             </span>
                           </DropdownMenuItemWithCallback>
                         ) : (
-                          /* Off while the email needs confirming. The menu is phones only, which have no tooltips, so the
-                             reason is a line under the item. */
+                          /* Off while the email needs confirming. The menu is phones only, which have no tooltips,
+                             so the reason is a line under the item. */
                           <div className="interfaceLinks-option int-bi dropdownItem devE-projMenuOff">
                             <span
                               className="devE-projMenuItem"
@@ -3719,8 +3634,8 @@ const EHome = ({
                       {tK('developer.home.project.edit_details.button')}
                     </button>
                     <ETipWrap>
-                      {/* Disabled at the key limit or while the email needs confirming, with a tooltip saying which, the same
-                        way as New project at the project limit (2026-11-05). aria-disabled so it can be hovered and focused. */}
+                      {/* Disabled at the key limit or while the email needs confirming, with a tooltip saying
+                          which. aria-disabled so it can be hovered and focused. */}
                       <button
                         type="button"
                         className="devE-pill"
@@ -3750,13 +3665,11 @@ const EHome = ({
                     ) : null}
                   </div>
                 </div>
-                {/* Website and Share chips on the left, the usage line all the way on the right, in one row
-                    under the name and buttons (2026-11-08). */}
+                {/* Website and Share chips on the left, the usage line on the right, in one row. */}
                 <div className="devE-projExtras">
                   {/* The project's two optional extras, as chips: a button until done, then a quiet fact. */}
                   <span className="devE-chips">
-                    {/* Idea G (2026-11-08): once added, the website is a link that opens the site, styled as a link (underline,
-                        external icon), so it reads as "go to your site", not as another button beside Publish project. */}
+                    {/* Once added, the website is a link to the site, styled as a link rather than another button. */}
                     {host ? (
                       <a
                         className="devE-siteLink"
@@ -3789,8 +3702,8 @@ const EHome = ({
                       </span>
                     ) : (
                       <ETipWrap>
-                        {/* Off while the email needs confirming, with the same tooltip style as Add key. The chips show on
-                            wider screens only, so phones get no tooltip (the ⋮ menu item carries the note). */}
+                        {/* Off while the email needs confirming. The chips show on wider screens only; on phones
+                            the ⋮ menu item carries the note. */}
                         <button
                           type="button"
                           className="devE-chip"
@@ -3818,7 +3731,7 @@ const EHome = ({
                   </span>
                 </div>
               </div>
-              {/* A project with no keys shows only its header, no empty table (2026-11-05). */}
+              {/* A project with no keys shows only its header, no empty table. */}
               {project.keys.length ? (
                 <div className="devE-board">
                   <table className="devE-table" aria-labelledby={'devEProj-' + project.id}>
@@ -3841,17 +3754,16 @@ const EHome = ({
                                 (shownIds.includes(apiKey.id) && keyValues[apiKey.id] ? ' is-shown' : '')
                               }
                             >
-                              {/* Hotjar and VWO keep a shown key out of their recordings if they were loaded before the
-                                  page was opened in the app. */}
+                              {/* Hotjar and VWO keep a shown key out of their recordings if loaded before the page
+                                  was opened in the app. */}
                               <code className="devE-keyText nls_protected" dir="ltr" data-hj-suppress="">
                                 {shownIds.includes(apiKey.id) && keyValues[apiKey.id]
                                   ? keyValues[apiKey.id]
                                   : apiKey.prefix + '••••'}
                               </code>
                               {/* Show or hide the whole key: the eye from the sign-in password field. */}
-                              {/* ARIA labels "Show key, [name]" / "Hide key, [name]" / "Copy key, [name]" (action first, then which key; Penina,
-                                2026-11-09), no tooltips. The label changes
-                                with the state, so the button has no aria-pressed. */}
+                              {/* The label names the action and the key and changes with the state, so the button
+                                  has no aria-pressed. */}
                               <button
                                 type="button"
                                 className="devE-ico"
@@ -3875,15 +3787,15 @@ const EHome = ({
                                 aria-label={vK('developer.home.key.copy.aria', { key_name: apiKey.label })}
                                 onClick={() => {
                                   DeveloperAnalytics.clicked('copy_key', { itemType: 'key', itemId: apiKey.id });
-                                  /* A key already shown is on the page: copy it inside the tap (needed on http, e.g. a
-                                     phone on the local network). Otherwise fetch it first. */
+                                  /* A key already shown is copied inside the tap (needed on http); otherwise it's
+                                     fetched first. */
                                   (keyValues[apiKey.id]
                                     ? (fn, done, failed) => eCopy(keyValues[apiKey.id], done, failed)
                                     : eCopyFetched)(
                                     () => valueOf(apiKey.id),
                                     () => {
                                       setCopiedId(apiKey.id);
-                                      // The copy-check icon stays 8 seconds (Penina, 2026-11-15); a new copy restarts it.
+                                      // The copy-check icon stays 8 seconds; a new copy restarts it.
                                       clearTimeout(copiedTimer.current);
                                       copiedTimer.current = setTimeout(() => setCopiedId(null), 8000);
                                     },
@@ -3908,7 +3820,7 @@ const EHome = ({
                             {/* Without a website the switch stays off; turning it on asks for the website first. */}
                             <span className="devE-tog">
                               <span className="sr-only" id={'devERes-' + apiKey.id + '-label'}>
-                                {/* One label with or without a website (Penina, 2026-11-15). */}
+                                {/* One label with or without a website. */}
                                 {vK('developer.home.key.restrict.aria', { key_name: apiKey.label })}
                               </span>
                               <ToggleSwitch
@@ -3932,8 +3844,8 @@ const EHome = ({
                                 }
                               />
                             </span>
-                            {/* Phone cards have no column header, so no ? beside "Limit to website": Learn more sits
-                                directly under it instead (Penina, 2026-11-15). Hidden at desktop widths (s2.css). */}
+                            {/* Phone cards have no column header, so Learn more sits under "Limit to website".
+                                Hidden at desktop widths (s2.css). */}
                             <a
                               className="devE-inlineLink devE-limitLearn"
                               href={vK('developer.common.site_security_learn_more.url')}
@@ -3972,8 +3884,7 @@ const EHome = ({
   );
 };
 
-/* Developer Settings, trial E: decides which step or screen shows from the server state plus
-   where this visit is in the flow. */
+/* Developer Settings: picks the step or screen from the server state and where this visit is in the flow. */
 /* The settings page scrolls inside its own panel, not the window. */
 /* Kept outside the component: going back can remount Developer Settings (the reader app handles Back too). */
 const eHomeReturn = { opener: null, pending: false };
@@ -3989,8 +3900,8 @@ const eScrollTop = () => {
   window.scrollTo(0, 0);
 };
 
-/* Rule 14: the account email changed (or lost confirmation) after setup. Everything stays and keeps working; only
-   creating projects and keys waits. The whole confirmation happens in this banner, so the projects stay in view. */
+/* The account email changed or lost confirmation after setup: everything keeps working, and only creating projects
+   and keys waits. The whole confirmation happens in this banner. */
 
 const EReconfirmBanner = ({ sentAt, run }) => {
   const [sentHere, setSentHere] = useState(false);
@@ -4035,11 +3946,11 @@ const EReconfirmBanner = ({ sentAt, run }) => {
       <strong>{accountEmail()}</strong>
     </bdi>
   );
-  /* Mirrors setup: a link older than 3 days has expired, so the banner goes back to asking for one. */
+  /* A link older than 3 days has expired, so the banner asks for a new one. */
   const sent = sentHere || eLinkLive(sentAt);
   return (
-    /* The design system's AnnouncementBanner, Warning variant (Figma Components library), without its close button:
-       this notice goes away only once the email is confirmed. */
+    /* The design system's AnnouncementBanner, Warning variant, without its close button: it goes away only once the
+       email is confirmed. */
     <div className="devE-banner" role="region" aria-label={vK('developer.banners.reconfirm.region.aria')}>
       <div className="devE-bannerContent">
         <span className="devE-bannerIcon" aria-hidden="true">
@@ -4089,13 +4000,11 @@ const EReconfirmBanner = ({ sentAt, run }) => {
   );
 };
 
-/* Kept outside the component: a request can re-mount it, and a link sent a moment ago must still
-   show "Check your email". A reload clears it; the server's sent time then keeps "Check your email" while the link
-   is live. */
+/* Kept outside the component: a re-mount must still show "Check your email" for a link just sent. After a reload,
+   the server's sent time does that. */
 let eSentThisVisit = false;
-/* Blind-pass 11 (Penina, 2026-12-09): ?continue is applied after the first render, not in it. The server can't see the
-   query, so it renders the welcome screen; starting the browser's first render on About you made React keep the
-   server's markup, and the step's number lost its circle ("2About you"). */
+/* ?continue is applied after the first render, not in it: the server can't see the query, so a first render on About
+   you wouldn't match the server's markup. */
 let eStarted = false;
 let eContinuePending = E_CONTINUE;
 /* The step a reload or a return to the page left off on, read before the reader app replaces the history entry. */
@@ -4114,8 +4023,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   const setView = setViewRaw;
   const [freshKeyId, setFreshKeyId] = useState(null);
   const [freshKeyValue, setFreshKeyValue] = useState(null); // a new key's value, from its creation answer only
-  /* A project made during this visit gets a short highlight when the projects page shows it, in place of a
-     "saved" message (Penina, 2026-11-05). */
+  /* A project made during this visit is briefly highlighted on the projects page, in place of a "saved" message. */
   const [freshProjectId, setFreshProjectId] = useState(null);
   const [sent, setSent] = useState(false);
   /* A link sent during this visit shows "Check your email" at once, before the state's sent time arrives. */
@@ -4134,8 +4042,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     const t = setTimeout(() => setResendWait((w) => Math.max(0, w - 1)), 1000);
     return () => clearTimeout(t);
   }, [resendWait]);
-  /* Kept outside the component, like the sent flag: confirming the email re-mounts it, and setup should carry on
-     to About you rather than show the welcome screen again. */
+  /* Kept outside the component, like the sent flag: confirming the email re-mounts it, and setup should carry on to
+     About you. */
   const [started, setStartedState] = useState(eStarted);
   const setStarted = (v) => {
     eStarted = v;
@@ -4145,10 +4053,9 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     setStartedState(v);
   };
 
-  /* Browser history (Penina, 2026-11-15): every full-screen step adds a history entry, so Back (the browser's, or a
-     phone's back gesture) steps back through Developer Settings the way the steps' own back links do, on desktop and
-     phones alike. The address stays the same. The loader, a sent form's result and a failed key's retry replace their
-     entry instead, and going home goes back to the home entry, so Back from home then leaves the page. */
+  /* Every full-screen step adds a history entry, so Back steps through Developer Settings like the steps' own back
+     links. The loader, a sent form's result and a failed key's retry replace their entry, and going home goes back
+     to the home entry, so Back from home leaves the page. */
   const hist = useRef({ idx: 0, keys: [], popped: false, goingHome: false });
   const live = useRef({ view, started });
   live.current = { view, started };
@@ -4168,7 +4075,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         window.location.href
       );
     } catch (e) {
-      /* history unavailable (e.g. in some embedded views): steps still work, Back just leaves the page */
+      /* history unavailable (some embedded views): steps still work, Back just leaves the page */
     }
   };
   useEffect(() => {
@@ -4276,9 +4183,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     hist.current = { idx: 0, keys: [histKey(null, false)], popped: false, goingHome: false };
     writeHistory('replaceState', 0, null, false);
   }, [homeSignal]);
-  /* Back on the main page after a step (Back, Cancel, Save), focus returns to the control that opened the step: the
-     same button in the same project, else that project's menu button, else New project. Without this, focus fell to
-     the top of the page (WCAG 2.4.3). Daniel's 6e75b2b33 did this for the old new-project form. */
+  /* Back on the main page after a step, focus returns to the control that opened it, else that project's menu
+     button, else New project (WCAG 2.4.3). */
   useEffect(() => {
     const remember = (e) => {
       if (live.current.view) {
@@ -4342,8 +4248,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     }, 300);
   }, [view]);
   const [cancelled, setCancelled] = useState(false);
-  /* The Developer Settings tab always leads to the main page (Penina, 2026-11-12): out of any step or screen, back to
-     the home, or to the welcome screen while About you isn't saved yet. Unsaved answers are dropped. */
+  /* The Developer Settings tab always leads to the home, or to the welcome screen while About you isn't saved yet.
+     Unsaved answers are dropped. */
 
   const mounted = useRef(true);
   useEffect(
@@ -4352,9 +4258,9 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     },
     []
   );
-  /* The Powered by page's own link (D43): /settings/developer?share. Once there's a profile, it opens the page with
-     a project picker; before that, the usual setup runs first and ends on this page instead of the table. Logged
-     out, the login page sends people back to this link. */
+  /* The Powered by page's own link: /settings/developer?share. With a profile it opens the page with a project
+     picker; before that, setup runs first and ends on this page. Logged out, the login page sends people back to
+     this link. */
   useEffect(() => {
     if (E_SHARE_LINK && developerOn && state.profile) {
       setView({ screen: 'share', fromLink: true });
@@ -4362,8 +4268,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   }, []);
   const verified = accountVerified(state);
   const needConfirm = !developerOn && !verified;
-  /* Email sign-ups keep "Confirm your email" counted as step 1 after confirming, so About you reads "Step 2 of 4"
-     (Penina, 2026-11-05). Google and Apple sign-ups skip it. */
+  /* Email sign-ups keep "Confirm your email" as step 1 after confirming, so About you reads "Step 2 of 4". Google
+     and Apple sign-ups skip it. */
   const confirmStep = !!(needConfirm || (view && view.withConfirm) || !state.ssoConnected);
   const stepLabels = [
     ...(confirmStep ? [eBi('developer.setup_progress.confirm_email.label')] : []),
@@ -4375,9 +4281,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   ];
   const dotsOf = stepLabels.length;
   const dots = (step) => ({ at: step + (confirmStep ? 1 : 0), of: dotsOf, labels: stepLabels });
-  /* Analytics (developerSettingsAnalytics.js). `back` and `skip` wrap a step's own handlers; `advance` goes in a
-     save's promise chain, after the server calls and before the next screen opens, so step_completed always comes
-     before the next step_started. It names the step on screen when the user pressed the button. */
+  /* Analytics (developerSettingsAnalytics.js). `back` and `skip` wrap a step's handlers; `advance` goes in a save's
+     promise chain before the next screen opens, so step_completed always comes before the next step_started. */
   const back =
     (fn) =>
     (...args) => {
@@ -4418,8 +4323,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   };
   const projectById = (id) => state.projects.find((p) => p.id === id);
 
-  /* Create a project (when given) and a key, keep the loader up long enough, then go to the table
-     with the new key marked. */
+  /* Create a project (when given) and a key, keep the loader up long enough, then go to the table with the new key
+     marked. */
   const createWithKey = (projectBody, label, inSetup, existingProjectId, keyOptions, afterKey) => {
     const keyView = view;
     const keyStepDone = advance(); // once the key comes back, not when the loader ends
@@ -4493,8 +4398,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
           home(); // no message: the new key's row shows it, tinted for a moment
         },
         (err) => {
-          /* Back to the key form that was open, with the name typed and the reason it failed: the form itself was
-             replaced by the waiting screen, so it can't show the error. */
+          /* Back to the open key form with the name typed and the error: the form itself was replaced by the waiting
+             screen. */
           if (mounted.current) {
             setView({ ...keyView, keyFailure: keyFailure(err), keyLabel: label });
           }
@@ -4503,12 +4408,10 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     });
   };
 
-  /* The developer links. Beside the title on wider screens; on phones they move to a "Resources" list at the bottom of
-     the home, so the page starts with the banners and projects (Penina, 2026-11-08). */
-  /* Publish a project first; every link has only a leading icon, no external arrow after it (Penina, 2026-11-08).
-     The two that open another site say so to screen readers. */
-  /* Off while the email needs confirming, like Publish on the project cards: a tooltip beside the title, a line under
-     it in the phones' Resources list. */
+  /* The developer links: beside the title on wider screens, in a "Resources" list at the bottom of the home on
+     phones. */
+  /* The two links that open another site say so to screen readers. */
+  /* Off while the email needs confirming: a tooltip beside the title, a line under it in the phones' Resources list. */
   const publishOff = !accountVerified(state);
   /* Rendered in the header and again in the Resources list, so each copy gets its own tooltip id. */
   const resourceLinksFor = (where) => {
@@ -4584,7 +4487,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       <h1>
         <InterfaceText text={eBi('developer.frame.developer_tab.label')} />
       </h1>
-      {/* D57 (2026-10-26): the library download is only a small link beside the API docs, never a callout. */}
+      {/* The library download is only a small link beside the API docs, never a callout. */}
       {developerOn && state.profile && !view ? <p className="devE-headLinks">{resourceLinksFor('head')}</p> : null}
     </header>
   );
@@ -4592,11 +4495,9 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
 
   /* The welcome screen, until "Get started"; Cancel on About you comes back to it. */
   const linkLive = eLinkLive(state.confirmationSentAt);
-  /* A visit opens on the welcome screen, its steps including "Confirm your email", unless a reload or Back restores the
-     step the page left off on. "Get started" goes to step 1,
-     or straight to "Check your email" while a link sent earlier is still live. */
-  /* The step on screen, for step_started: set with each screen below. Dialogs and the "Creating your key" loader
-     aren't steps and leave it null. */
+  /* A visit opens on the welcome screen unless a reload or Back restores a step. "Get started" goes to step 1, or to
+     "Check your email" while a link sent earlier is still live. */
+  /* The step on screen, for step_started. Dialogs and the "Creating your key" loader aren't steps and leave it null. */
   let stepName = null;
   if ((!developerOn || !state.profile) && !started) {
     stepName = 'welcome';
@@ -4614,10 +4515,10 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       />
     );
   } else if (needConfirm) {
-    /* Modelled on common sign-up flows (Clerk, Notion, Linear, GitLab): once a link is out, the step
-       number gives way to an inbox screen; resend is a quiet link with a short cooldown. */
-    /* The server allows one email a minute. If a link went out moments ago (another tab, or a
-       return visit), it refuses; that link is still good, so show "Check your email" anyway. */
+    /* Once a link is out, the step number gives way to an inbox screen; resend is a quiet link with a short
+       cooldown. */
+    /* The server allows one email a minute. If it refuses because a link went out moments ago, that link is still
+       good, so show "Check your email" anyway. */
     const onCheckEmail = linkLive || (state.confirmationSentAt && sentThisVisit);
     const sendLink = () => {
       /* From "Confirm your email" the send moves the user on to "Check your email"; from there it's a resend. */
@@ -4634,8 +4535,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
           announce(vK('developer.confirm_email.sent.body', { email: accountEmail() }));
         },
         (err) => {
-          /* The one-a-minute limit while a link is out: that link still works. Anything else (such as
-         the five-a-day limit) is said right here, under the button. */
+          /* Any refusal but the one-a-minute limit (such as the five-a-day limit) shows under the button. */
           if (state.confirmationSentAt && !/today/.test(err.message || '')) {
             sendDone();
             setSendError('');
@@ -4667,8 +4567,6 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         })}
       </p>
     );
-    /* Laid out like common "Check your email" screens: icon, title, the address on its own line, one
-       action, then quiet links, with the way back last. */
     const emailLine = (
       <React.Fragment>
         <br />
@@ -4677,8 +4575,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         </bdi>
       </React.Fragment>
     );
-    /* Hebrew: "…קישור אישור לכתובת" ends the first line and the address sits on its own line (Daniel's
-       preposition fix, taken by Penina 2026-11-16; replaces "לאישור ל־", which doubled the ל). */
+    /* Hebrew: "…קישור אישור לכתובת" ends the first line and the address sits on its own line. */
     const emailLineHe = (
       <React.Fragment>
         <br />
@@ -4723,8 +4620,8 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
           }
         >
           <div className="devE-form devE-formCenter">
-            {/* Disabled with a countdown right after a send, then enabled (Clerk, Slack). Not a live region, or the
-                countdown would be read every second; a send is announced from the page's status line. */}
+            {/* Disabled with a countdown after a send. Not a live region, or the countdown would be read every
+                second. */}
             <p className="devE-hint devE-hintCenter">
               {tK('developer.common.no_email.note')}{' '}
               <button
@@ -4872,7 +4769,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         onSkip={skip(() =>
           E_SHARE_LINK
             ? open({ screen: 'share', fromLink: true })
-            : /* No message: the home's empty state already asks for a first project (Penina, 2026-11-12). */
+            : /* No message: the home's empty state already asks for a first project. */
               home()
         )}
         onCreate={(projectBody) =>
@@ -4933,8 +4830,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       />
     );
   } else if ((view && view.screen === 'firstkey') || (view && view.screen === 'newproj')) {
-    /* A new project from the table: the same two steps as setup (project, then a key that can be skipped),
-       without step numbers. */
+    /* A new project from the table: the same two steps as setup, without step numbers. */
     stepName = 'new_project';
     body = (
       <ESetupProject
@@ -5009,8 +4905,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         dots={view.inSetup ? dots(2) : null}
         onBack={back(leaveShare)}
         onCancel={cancel(leaveShare)}
-        /* One action per server call: a project new to this form is created and submitted in the same call, so it
-           reports project_submitted, like an existing one. */
+        /* A project new to this form is created and submitted in the same call, so it reports project_submitted. */
         onSubmit={(profile, fields, isNew) => {
           const done = advance();
           return run(track(saveProfile(profile), 'profile_saved', { itemType: 'profile' }), { quiet: true })
@@ -5089,12 +4984,9 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     );
   }
 
-  /* step_started: once per step shown, again when the user comes back to it from another step, and again for the
-     step on screen when a new flow starts. A screen that isn't a step (the key loader) leaves the last step standing,
-     so a failed key returning to its form doesn't count as a new visit to it.
-     Sent a tick after the screen renders, and only if it's still the screen then: between a save's answer and the
-     next step opening, the page renders the home for one frame (the new state arrives before the new view), and
-     that frame isn't a visit to the home. */
+  /* step_started: once per step shown, again on returning to it, and for the step on screen when a new flow starts.
+     The key loader isn't a step, so a failed key returning to its form isn't a new visit. Sent a tick after render,
+     and only if the screen is still shown: between a save's answer and the next step the home renders for one frame. */
   const stepSent = useRef({ flowId: null, step: null });
   useEffect(() => {
     const last = stepSent.current;
@@ -5126,19 +5018,17 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   );
 };
 
-/* The confirmation email as the user would get it, in the interface language, for copy
-   review. Its button is the emailed link, and opens in a new tab as a mail client would. */
+/* The confirmation email as the user would get it, for copy review. Its button is the emailed link. */
 /* ---- Account settings tab ---- */
 
-/* The settings this page last showed or saved. ReaderApp leaves them out of browser history, so
-   a page that Back or Forward brings back renders these, and API keys never reach history. */
+/* The settings this page last showed or saved. ReaderApp keeps them out of browser history, so API keys never reach
+   it. */
 const latestSettings = { account: undefined, developer: undefined };
 const rememberAccountSettings = (changes) => {
   latestSettings.account = { ...latestSettings.account, ...changes };
 };
 
-/* Switching tabs or opening a project adds history entries, so Cancel steps back until it
-   leaves settings. */
+/* Switching tabs or opening a project adds history entries, so Cancel steps back until it leaves settings. */
 const SETTINGS_PATH = /^\/settings(\/|$)/;
 const navigateBack = () => {
   if (window.history.length <= 2) {
@@ -5228,9 +5118,8 @@ const loginMethod = (socialProviders) => {
   return { en: 'Apple Sign-In with', he: 'התחברות דרך אפל עם' };
 };
 
-/* The account endpoints answer JSON. A logged-out call to one that needs login is redirected by Django to the
-   login page, which jQuery hands over as an HTML string with status 200: anything that is not a JSON object means
-   the session ended. */
+/* A logged-out call is redirected to the login page, which jQuery returns as HTML with status 200: anything that is
+   not a JSON object means the session ended. */
 const isJsonAnswer = (data) => typeof data === 'object' && data !== null;
 
 const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded }) => {
@@ -5653,8 +5542,8 @@ const SETUP_MS = 1200;
 
 const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTab, setProjectId }) => {
   const [developerHome, setDeveloperHome] = useState(0);
-  /* Restored from the browser's back/forward cache, the page has no fresh props: it reuses the settings it last
-     remembered, or reloads when it remembers nothing (from the API keys branch, b7468aae8). */
+  /* Restored from the back/forward cache, the page has no fresh props: it reuses the settings it last remembered, or
+     reloads when it remembers nothing. */
   const [restored] = useState(() => !accountSettings);
   const [settings, setSettings] = useState(() => (restored ? latestSettings.account : accountSettings));
   const [hasDeveloper] = useState(() => !!(restored ? latestSettings.developer : initialDeveloper));
@@ -5664,8 +5553,7 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
     ...emptyState(),
     ...((restored ? latestSettings.developer : initialDeveloper) || {}),
   }));
-  /* Cached developer state, API keys included, is only shown once the server has confirmed the
-     session: until then a restored page shows no developer content (from the API keys branch). */
+  /* Cached developer state, API keys included, shows only once the server has confirmed the session. */
   const [verified, setVerified] = useState(() => !(restored && hasDeveloper));
   const [verifyFailed, setVerifyFailed] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
@@ -5714,8 +5602,8 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
     setPaused(false);
   };
 
-  /* Asks the server whether the session is still the one the cached state belongs to. Developer
-     content appears only after an answer; a refusal clears everything. */
+  /* Asks the server whether the session still matches the cached state. Developer content appears only after an
+     answer; a refusal clears everything. */
   const revalidate = () => {
     setVerifyFailed(false);
     readState().then(
@@ -5738,8 +5626,8 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
     );
   };
 
-  /* N-C8: an email change on the Account tab resets confirmation (rule 14). Opening the Developer tab reads the
-     state again, so its banner and disabled create buttons show without a reload. */
+  /* An email change on the Account tab resets confirmation. Opening the Developer tab reads the state again, so its
+     banner and disabled create buttons show without a reload. */
   const firstTab = useRef(true);
   useEffect(() => {
     if (firstTab.current) {
@@ -5779,11 +5667,8 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
     latestSettings.developer = hasDeveloper ? developerState : null;
   }, [developerState]);
 
-  /* Analytics: one flow per visit to the Developer tab (developerSettingsAnalytics.js). The tab's content stays
-     mounted, hidden, while another tab shows, so the flow follows the tab rather than DeveloperE's mount. A click on
-     the tab (even while on it, which goes back to the home) starts a new flow; so does the page coming back from
-     the back/forward cache. Each flow ends with flow_ended: 'account_tab' for the Account tab, 'developer_tab' for a
-     fresh start from the Developer tab, 'navigated' for leaving the settings page in the app, 'page_closed' (flowAnalytics.js) for the page going. */
+  /* Analytics: one flow per visit to the Developer tab (developerSettingsAnalytics.js). The tab stays mounted while
+     hidden, so the flow follows the tab: a click on it, or a restore from the back/forward cache, starts a new flow. */
   const [flowId, setFlowId] = useState(null);
   const liveTab = useRef(tab);
   liveTab.current = tab;
@@ -5800,10 +5685,8 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
   }, [developerShown, developerHome]);
   useEffect(() => () => DeveloperAnalytics.endFlow('navigated'), []);
 
-  /* The back/forward cache keeps the page as it was, keys and all, however long ago and whoever
-     is logged in by then. Leaving clears the account and developer content from the snapshot, and a page
-     brought back from the cache asks the server again before showing it: the developer state endpoint where
-     there is a developer tab, and a reload (the settings page itself needs a login) where there is not. */
+  /* The back/forward cache keeps the page as it was, keys and all, so leaving clears the account and developer
+     content, and a restored page checks with the server before showing it again. */
   useEffect(() => {
     const hide = () => {
       pausedSettings.current = latestSettings.account || pausedSettings.current;
@@ -5838,9 +5721,8 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
   }, []);
 
   /* Every API call answers with the whole developer state, which replaces the page's copy, except a key's value
-     ({keepState: true}). A failure leaves a notice, unless the caller shows the error itself ({quiet: true}); either
-     way the promise rejects, so callers can tell. A failure because the session is gone sends the visitor to log in.
-     With {refresh: true} a failure also reloads the state, for answers to something the server may no longer offer. */
+     ({keepState}). On failure the promise rejects and a notice shows unless {quiet}; {refresh} also reloads the
+     state. A lost session sends the visitor to log in. */
   const run = (request, { quiet, refresh, keepState } = {}) =>
     request.then(
       (data) => {
@@ -5871,8 +5753,8 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
       }
     );
 
-  /* Set up once, developer settings stay open: an account whose email changed since keeps its
-     projects and keys, and confirms the new address before creating more. */
+  /* Once set up, developer settings stay open: after an email change the projects and keys stay, and new ones wait
+     for the new address to be confirmed. */
   const developerOn =
     !!developerState.developerEnabled && (accountVerified(developerState) || !!developerState.profile);
 
@@ -5890,10 +5772,9 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
     }, SETUP_MS);
   };
 
-  /* The confirmation link may be opened anywhere, and opening it turns developer settings on,
-     so a page waiting for it checks every few seconds for the first minute and less often after
-     that, and at once when a tab in this browser signals it. It pauses while the tab is hidden,
-     and stops when the session ends or the link has expired. */
+  /* The confirmation link may be opened anywhere, so a waiting page checks every few seconds for the first minute,
+     less often after, and at once on a signal from another tab. It pauses while hidden and stops when the session
+     ends or the link expires. */
   const awaitingConfirmation = !accountVerified(developerState) && !!developerState.confirmationSentAt;
   const confirmationSentAt = awaitingConfirmation ? developerState.confirmationSentAt : null;
   useEffect(() => {
@@ -5991,8 +5872,7 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
     });
   };
 
-  /* A new account email is unverified, so the developer tab stops offering new projects and keys
-     at once, then shows what the server says. */
+  /* A new account email is unverified, so new projects and keys stop at once; then the server's state shows. */
   const developerEmailChanged = () => {
     setDeveloperState((state) => ({ ...state, ssoConnected: false, emailVerified: false, confirmationSentAt: null }));
     readState().then(
@@ -6082,8 +5962,8 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
   );
 };
 
-/* Where the emailed confirmation link lands. It needs no login: confirming is a fact about
-   the account, and the settings page carries on by itself wherever it is open. */
+/* Where the emailed confirmation link lands. No login needed: the settings page carries on by itself wherever it is
+   open. */
 export const EmailConfirmedPage = ({ link }) => {
   useEffect(() => {
     try {
@@ -6092,9 +5972,8 @@ export const EmailConfirmedPage = ({ link }) => {
       /* ignore */
     }
   }, []);
-  /* Analytics: opened from the email, often in a new tab or on another device, so it's a flow of its own. It needs
-     no login, so the server names the link's account (attributes.account_id), which joins it to the user in BigQuery
-     even when nobody is signed in. Its Continue button opens /settings/developer?continue, a new flow again. */
+  /* Analytics: a flow of its own. With no login, the server names the link's account (attributes.account_id), which
+     joins it to the user in BigQuery. */
   useEffect(() => {
     DeveloperAnalytics.startFlow('confirm_email_link', { account_id: link && link.account });
     DeveloperAnalytics.stepStarted('link_confirmed');
@@ -6141,16 +6020,15 @@ const E_LINK_STEPS = {
   'not-account-email': 'link_wrong_address',
   'address-in-use': 'link_address_in_use',
 };
-/* Where an emailed confirmation link lands when it can't confirm: it expired, was already
-   used, or was sent to an address that is no longer the account email. Needs no login. */
+/* Where an emailed confirmation link lands when it can't confirm: expired, already used, or sent to a former
+   address. Needs no login. */
 export const EmailLinkPage = ({ link }) => {
   const { status, key, account } = link || {};
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [wait, setWait] = useState(0);
   const [announcer, announce] = useAnnounce();
-  /* Analytics: a link that didn't confirm, as a step of its own (E_LINK_STEPS), in a flow tied to the link's account
-     like the confirmed page's. Sending a new link is confirmation_resent, after which the page is Check your email (new_link_sent). */
+  /* Analytics: a step of its own (E_LINK_STEPS), in a flow tied to the link's account like the confirmed page's. */
   useEffect(() => {
     DeveloperAnalytics.startFlow('confirm_email_link', { account_id: account });
     return () => DeveloperAnalytics.endFlow('navigated');
@@ -6184,9 +6062,8 @@ export const EmailLinkPage = ({ link }) => {
       <InterfaceText text={Sefaria._bilingual('developer.link_pages.confirmed.continue.button')} />
     </a>
   );
-  /* Expired and old-address links share one screen and one button. The server sends a fresh link for an expired
-     one without a login; a link to a former address can't be renewed from here (it must be for the account email),
-     so its button opens developer settings, where the banner sends one to the current address. */
+  /* Expired and old-address links share one screen. An expired link is renewed here without a login; for a former
+     address the button opens developer settings, where the banner sends a link to the current address. */
   const newLinkButton =
     status === 'expired' ? (
       <button
@@ -6211,8 +6088,7 @@ export const EmailLinkPage = ({ link }) => {
     body: Sefaria._bilingual('developer.link_pages.expired.body'),
     action: newLinkButton,
   };
-  /* Once a new link is sent, the page turns into the setup's "Check your email" screen. It has no login, so it
-     can't name the address; the link goes to the account email. */
+  /* After a new link is sent, the page shows "Check your email". With no login it can't name the address. */
   const checkEmail = {
     title: Sefaria._bilingual('developer.common.check_email.header'),
     body: Sefaria._bilingual('developer.link_pages.resent.body'),
@@ -6242,7 +6118,7 @@ export const EmailLinkPage = ({ link }) => {
         },
         expired: deadLink,
         'not-account-email': deadLink,
-        /* An address another account uses gets the same page as any link that won't work (Penina, 2026-11-15). */
+        /* An address another account uses gets the same page as any link that won't work. */
         'address-in-use': deadLink,
       }[status];
   if (!content) {
