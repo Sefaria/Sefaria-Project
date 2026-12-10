@@ -915,6 +915,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -1260,6 +1263,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -1433,6 +1439,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -1513,6 +1522,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -1560,6 +1572,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -1682,6 +1697,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -1748,6 +1766,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -1818,6 +1839,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -1871,6 +1895,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -2386,6 +2413,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -2447,6 +2477,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -2846,6 +2879,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -3540,6 +3576,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -3588,6 +3627,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -4592,6 +4634,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -5596,6 +5641,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -6124,6 +6172,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -6244,6 +6295,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -6327,6 +6381,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -6799,6 +6856,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -6897,6 +6957,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -6985,6 +7048,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -7069,6 +7135,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -7175,6 +7244,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -7252,6 +7324,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -7355,6 +7430,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -7445,6 +7523,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -7523,6 +7604,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -7759,6 +7843,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -7843,6 +7930,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -7896,6 +7986,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -8038,6 +8131,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -8213,6 +8309,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -8404,6 +8503,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -8857,6 +8959,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -9029,6 +9134,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -9113,6 +9221,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -9211,6 +9322,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -9280,6 +9394,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -9348,6 +9465,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -9677,6 +9797,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -9825,6 +9948,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -10139,6 +10265,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -11183,6 +11312,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -11438,6 +11570,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -11496,6 +11631,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -11614,6 +11752,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -11750,6 +11891,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -12212,6 +12356,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -12581,6 +12728,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -12903,6 +13053,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -12974,6 +13127,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -13436,6 +13592,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -13581,6 +13740,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -13636,6 +13798,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -13651,6 +13816,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -13702,6 +13870,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -14021,6 +14192,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -14095,6 +14269,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -14215,6 +14392,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -14321,6 +14501,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -14369,6 +14552,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -14418,6 +14604,9 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -23910,6 +24099,13 @@
       }
     },
     "headers": {
+      "XSefariaAgentNote": {
+        "description": "Sent on API responses to requests without an API key. A plain-text note telling AI agents and other clients where to get a free API key.",
+        "schema": {
+          "type": "string",
+          "example": "Get a free Sefaria API key at https://www.sefaria.org/settings/developer and send it in the x-api-key header."
+        }
+      },
       "XSefariaKeyStatus": {
         "description": "Present only when the request sent an `sfr_` key in `x-api-key` that was not accepted (unknown or revoked, or the header was sent more than once). The request was answered as if no key had been sent. Check the key in your developer settings.",
         "schema": {
