@@ -3,7 +3,7 @@
   "info": {
     "title": "Sefaria API",
     "version": "1.0.0",
-    "description": "The Sefaria API endpoints grant live access to Sefaria's structured database of Jewish texts and their interconnections.",
+    "description": "The Sefaria API endpoints grant live access to Sefaria's structured database of Jewish texts and their interconnections.\n\n## API keys\n\nMost endpoints need no key. A free API key, created in your [developer settings](https://www.sefaria.org/settings/developer), identifies your project. An endpoint that requires a key says so; today that is only `POST /api/knn-search`.\n\nSend the key in the `x-api-key` header. Keys start with `sfr_`. On an endpoint that requires a key, a value without that prefix gets `401` with code `api_key_invalid`; elsewhere it counts as no key. Don't send the key in `Authorization`: only `x-api-key` is read, and an endpoint that requires a key answers `401` with code `api_key_required`. Send the header once; a repeated `x-api-key` header is not accepted. Never put the key in the URL: an `api_key` or `apikey` query parameter is not read as a key. It is removed from the request, which is then treated as having no key.\n\n- **Key not accepted:** an unknown or revoked `sfr_` key (or a repeated `x-api-key` header) sent to an endpoint that doesn't require a key is answered as if no key had been sent, and the response carries `x-sefaria-key-status: not_accepted`. On an endpoint that requires a key, it gets `401` with code `api_key_invalid`.\n- **Keys limited to a website:** such a key is accepted only from browser requests whose `Origin` header is on the project's website domain or one of its subdomains. Any other request, including one with no `Origin` header, gets `403` with code `origin_not_allowed`. Leave the limit off for keys used from a server, script, app or agent.\n\nErrors from the key check are JSON objects with `error` (a message), `code` and `help` (a link to the developer docs).",
     "contact": {
       "url": "https://www.sefaria.org",
       "email": "developers@sefaria.org"
@@ -59,6 +59,10 @@
     {
       "name": "Ref",
       "description": "Operations related to validating and analyzing text references"
+    },
+    {
+      "name": "AI",
+      "description": "Operations powered by AI models, such as semantic search. These endpoints require an API key."
     },
     {
       "name": "Misc",
@@ -907,7 +911,18 @@
                 }
               }
             },
-            "description": "Successful retrieval of the desired texts."
+            "description": "Successful retrieval of the desired texts.",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Texts (v3)",
@@ -1244,7 +1259,18 @@
                 }
               }
             },
-            "description": "Successful response"
+            "description": "Successful response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "deprecated": true,
@@ -1409,7 +1435,18 @@
                 }
               }
             },
-            "description": "Returns a list containing the JSON Objects for each version available for the given `index` title. Each JSON Object contains all of the metadata for a given version. "
+            "description": "Returns a list containing the JSON Objects for each version available for the given `index` title. Each JSON Object contains all of the metadata for a given version. ",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Versions",
@@ -1481,7 +1518,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Languages",
@@ -1520,7 +1568,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Translations",
@@ -1634,7 +1693,18 @@
                 }
               }
             },
-            "description": "Successful response"
+            "description": "Successful response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Manuscripts",
@@ -1692,7 +1762,18 @@
                 }
               }
             },
-            "description": "Successful response"
+            "description": "Successful response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Random Text",
@@ -1754,7 +1835,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -1799,7 +1891,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -2306,7 +2409,18 @@
                 }
               }
             },
-            "description": "Successful Request"
+            "description": "Successful Request",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Index (v2)",
@@ -2359,7 +2473,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Table of Contents",
@@ -2750,7 +2875,18 @@
                 }
               }
             },
-            "description": "Retrieve basic statistics and information about the \"shape\" of an `Index` on Sefaria. "
+            "description": "Retrieve basic statistics and information about the \"shape\" of an `Index` on Sefaria. ",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Shape",
@@ -3436,7 +3572,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "description": "Returns the list of indexes (works) attributed to a given Sefaria author."
@@ -3476,7 +3623,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -4472,7 +4630,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -5468,7 +5637,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -5988,7 +6168,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -6100,7 +6291,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -6175,7 +6377,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -6639,7 +6852,18 @@
                 }
               }
             },
-            "description": "All content related to the queried `Ref`. "
+            "description": "All content related to the queried `Ref`. ",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Related",
@@ -6729,7 +6953,18 @@
                 }
               }
             },
-            "description": "Webpages related to the queried `Ref`. "
+            "description": "Webpages related to the queried `Ref`. ",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Related Web Pages",
@@ -6809,7 +7044,18 @@
                 }
               }
             },
-            "description": "Successful response"
+            "description": "Successful response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Links",
@@ -6885,7 +7131,18 @@
                 }
               }
             },
-            "description": "Successful response"
+            "description": "Successful response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Ref-Topic-Links",
@@ -6983,7 +7240,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -7052,7 +7320,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Calendars",
@@ -7147,7 +7426,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Next Read",
@@ -7229,7 +7519,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -7299,7 +7600,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -7527,7 +7839,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -7603,7 +7926,18 @@
                 }
               }
             },
-            "description": "An array of matching words."
+            "description": "An array of matching words.",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Lexicon",
@@ -7648,7 +7982,15 @@
                 }
               }
             },
-            "description": "The matching lexicon entry."
+            "description": "The matching lexicon entry.",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
           },
           "404": {
             "content": {
@@ -7679,6 +8021,9 @@
               }
             },
             "description": "More than one entry currently matches this headword (a pre-existing data duplicate) -- resolve the duplicate before continuing."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Get a lexicon entry",
@@ -7782,7 +8127,18 @@
                 }
               }
             },
-            "description": "Successful response"
+            "description": "Successful response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Word Completion",
@@ -7949,7 +8305,18 @@
                 }
               }
             },
-            "description": "v2 Specific Topic API"
+            "description": "v2 Specific Topic API",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Topic (v2)",
@@ -8132,7 +8499,18 @@
                 }
               }
             },
-            "description": "When this endpoint is called with a specific `topic_slug`, it returns a JSON object containing the metadata for the topic. \n"
+            "description": "When this endpoint is called with a specific `topic_slug`, it returns a JSON object containing the metadata for the topic. \n",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "deprecated": true,
@@ -8577,7 +8955,18 @@
                 }
               }
             },
-            "description": "A list of JSON objects, each object representing a topic in the Sefaria database. Please note, since this list is over 30,000 topics long, in the example we only presented the first several topics that are returned in the array. When `minify=0` is specified, the full topic data is returned including images and all other fields."
+            "description": "A list of JSON objects, each object representing a topic in the Sefaria database. Please note, since this list is over 30,000 topics long, in the example we only presented the first several topics that are returned in the array. When `minify=0` is specified, the full topic data is returned including images and all other fields.",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "All Topics",
@@ -8741,7 +9130,18 @@
                 }
               }
             },
-            "description": "A list of topics connected to the `topic_slug` as well as a list of links. "
+            "description": "A list of topics connected to the `topic_slug` as well as a list of links. ",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Topic Graph",
@@ -8817,7 +9217,18 @@
                 }
               }
             },
-            "description": "Successful response"
+            "description": "Successful response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Recommended Topics",
@@ -8907,7 +9318,18 @@
                 }
               }
             },
-            "description": "Successful response"
+            "description": "Successful response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Random By Topic",
@@ -8968,7 +9390,18 @@
                 }
               }
             },
-            "description": "The response to a query for a specific Term in the Terms API. "
+            "description": "The response to a query for a specific Term in the Terms API. ",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Terms",
@@ -9028,7 +9461,18 @@
                 }
               }
             },
-            "description": "Successful response"
+            "description": "Successful response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Name",
@@ -9349,7 +9793,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "description": "Retrieves the full content and metadata of a single Sefaria source sheet."
@@ -9489,7 +9944,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "description": "Returns the most-used sheet tags from recent activity."
@@ -9795,7 +10261,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -10831,7 +11308,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -11078,7 +11566,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -11128,7 +11627,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -11238,7 +11748,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -11366,7 +11887,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -11820,7 +12352,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -12181,7 +12724,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -12495,7 +13049,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -12558,7 +13123,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -13012,7 +13588,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -13149,7 +13736,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -13196,7 +13794,15 @@
                 }
               }
             },
-            "description": "Task enqueued. Poll `GET /api/async/{task_id}` to retrieve results. When the task completes successfully, the result will have the shape described by `FindRefsAPIResponse`."
+            "description": "Task enqueued. Poll `GET /api/async/{task_id}` to retrieve results. When the task completes successfully, the result will have the shape described by `FindRefsAPIResponse`.",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
           },
           "200": {
             "content": {
@@ -13206,7 +13812,18 @@
                 }
               }
             },
-            "description": "Shape of the `result` field returned by `GET /api/async/{task_id}` on successful completion."
+            "description": "Shape of the `result` field returned by `GET /api/async/{task_id}` on successful completion.",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Find Refs",
@@ -13249,11 +13866,269 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Search",
         "description": "An [elastic search](https://www.elastic.co/guide/en/elasticsearch/reference/current/) endpoint for Sefaria's data. Given a properly formated POST request this endpoint will return search results for appropriate Sefaria records."
+      }
+    },
+    "/api/knn-search": {
+      "post": {
+        "operationId": "post-knn-search",
+        "summary": "Semantic Search (API key required)",
+        "description": "**An API key is required.** Send your Sefaria API key in the `x-api-key` header of every request; you can create a key in Developer Settings on your Sefaria account. Requests without a valid key are rejected with a `401` error.\n\nSearch Sefaria's library by meaning rather than by exact wording. The `query` is converted to an embedding and compared against embeddings of chunks of library text (a k-nearest-neighbors search), so results can match a question or an idea even when they share no words with it. Results are returned in order of similarity, most similar first.\n\nFor keyword search, use the Search endpoint (`/api/search-wrapper`) instead.",
+        "tags": [
+          "AI"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemanticSearchPOSTData"
+              },
+              "examples": {
+                "Basic query": {
+                  "value": {
+                    "query": "Why do we rest on the seventh day?"
+                  }
+                },
+                "Filtered query": {
+                  "value": {
+                    "query": "Why do we rest on the seventh day?",
+                    "filters": {
+                      "primary_category": "Talmud",
+                      "language": "en"
+                    },
+                    "result_limit": 5
+                  }
+                },
+                "With linked refs, without text": {
+                  "value": {
+                    "query": "Why do we rest on the seventh day?",
+                    "include_text": false,
+                    "include_linked_refs": true,
+                    "linked_ref_limit": 5
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              },
+              "X-Sefaria-Semantic-Backend": {
+                "description": "The search index that answered the request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "new",
+                    "legacy"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is not a JSON object, `query` is missing or empty, or a parameter has the wrong type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Human-readable description of the problem."
+                    }
+                  }
+                },
+                "example": {
+                  "error": "Missing or empty 'query'"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The `x-api-key` header is missing, or the key is not valid.",
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWWAuthenticate"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Human-readable description of the problem."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable error code.",
+                      "enum": [
+                        "api_key_required",
+                        "api_key_invalid"
+                      ]
+                    },
+                    "help": {
+                      "type": "string",
+                      "description": "Link to the developer documentation for this error code."
+                    }
+                  }
+                },
+                "example": {
+                  "error": "This route requires an x-api-key header.",
+                  "code": "api_key_required",
+                  "help": "https://developers.sefaria.org/#api_key_required"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key is valid, but the request's `Origin` is not one the key allows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Human-readable description of the problem."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable error code.",
+                      "enum": [
+                        "origin_not_allowed"
+                      ]
+                    },
+                    "help": {
+                      "type": "string",
+                      "description": "Link to the developer documentation for this error code."
+                    }
+                  }
+                },
+                "example": {
+                  "error": "This key only accepts requests from its registered domain and its subdomains, and https://example.com is not one. Turn the restriction off for keys used from a server, script, app or agent.",
+                  "code": "origin_not_allowed",
+                  "help": "https://developers.sefaria.org/#origin_not_allowed"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The key's project has made too many requests in the current window, or has used up its monthly quota for semantic search.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Human-readable description of the problem."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable error code.",
+                      "enum": [
+                        "rate_limited"
+                      ]
+                    },
+                    "help": {
+                      "type": "string",
+                      "description": "Link to the developer documentation for this error code."
+                    }
+                  }
+                },
+                "example": {
+                  "error": "Too many requests for this project in the current window, or its monthly quota for this product is used up.",
+                  "code": "rate_limited",
+                  "help": "https://developers.sefaria.org/#rate_limited"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Number of seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The query could not be converted to an embedding because the upstream embedding service failed. The request can be retried.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Human-readable description of the problem."
+                    }
+                  }
+                },
+                "example": {
+                  "error": "Embedding request failed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Semantic search is not configured on this server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Human-readable description of the problem."
+                    }
+                  }
+                },
+                "example": {
+                  "error": "Semantic search is not configured"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/img-gen/{tref}": {
@@ -13313,7 +14188,18 @@
             "content": {
               "image/png": {}
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Social Media Image",
@@ -13379,7 +14265,18 @@
                 }
               }
             },
-            "description": "GET requests take a full category path in the request, e.g. `/api/category/Tanakh/Torah/Genesis`, and return the full category object found. \n\nIf the category is not found, the returned object will have an error attribute. If any element of the path is found, the API will return the closest parent in an attribute called `closest_parent`. This is useful for proactively looking up a category before posting an `Index` to it."
+            "description": "GET requests take a full category path in the request, e.g. `/api/category/Tanakh/Torah/Genesis`, and return the full category object found. \n\nIf the category is not found, the returned object will have an error attribute. If any element of the path is found, the API will return the closest parent in an attribute called `closest_parent`. This is useful for proactively looking up a category before posting an `Index` to it.",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Category",
@@ -13491,7 +14388,15 @@
                 }
               }
             },
-            "description": "Returns reference metadata. If the reference string is invalid, returns `{\"is_ref\": false}` with HTTP 200."
+            "description": "Returns reference metadata. If the reference string is invalid, returns `{\"is_ref\": false}` with HTTP 200.",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
           },
           "404": {
             "content": {
@@ -13507,6 +14412,9 @@
               }
             },
             "description": "Returned when the reference string causes a parsing error."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         },
         "summary": "Ref",
@@ -13589,7 +14497,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -13628,6 +14547,14 @@
                     }
                   }
                 }
+              }
+            },
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
               }
             }
           },
@@ -13673,6 +14600,14 @@
                   }
                 }
               }
+            },
+            "headers": {
+              "x-sefaria-key-status": {
+                "$ref": "#/components/headers/XSefariaKeyStatus"
+              },
+              "x-sefaria-agent-note": {
+                "$ref": "#/components/headers/XSefariaAgentNote"
+              }
             }
           },
           "500": {
@@ -13694,6 +14629,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiKeyOriginNotAllowed"
           }
         }
       }
@@ -22821,7 +23759,396 @@
             "description": "Human-readable description of the error that caused the task to fail."
           }
         }
+      },
+      "ApiKeyError": {
+        "type": "object",
+        "description": "Error returned by the API key check, before the request reaches the endpoint.",
+        "required": [
+          "error",
+          "code",
+          "help"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "A readable explanation of the error."
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "api_key_required",
+              "api_key_invalid",
+              "origin_not_allowed"
+            ],
+            "description": "`api_key_required`: the endpoint requires a key and no `x-api-key` header was sent. `api_key_invalid`: the `sfr_` key is unknown or revoked, `x-api-key` was sent more than once, or, on an endpoint that requires a key, the value doesn't start with `sfr_`. `origin_not_allowed`: the key is limited to a website and the request's `Origin` isn't it."
+          },
+          "help": {
+            "type": "string",
+            "format": "uri",
+            "description": "Link to the developer docs for this error."
+          }
+        }
+      },
+      "SemanticSearchPOSTData": {
+        "title": "SemanticSearchPOSTData",
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The natural-language text to search for. Must not be empty.",
+            "example": "Why do we rest on the seventh day?"
+          },
+          "filters": {
+            "type": "object",
+            "description": "Restrict the search to chunks whose metadata exactly matches every given field. Fields not listed here are ignored.",
+            "properties": {
+              "index_title": {
+                "type": "string",
+                "description": "Only search within the text with this title.",
+                "example": "Shabbat"
+              },
+              "primary_category": {
+                "type": "string",
+                "description": "Only search texts in this primary category.",
+                "example": "Talmud"
+              },
+              "language": {
+                "type": "string",
+                "description": "Only search versions in this language.",
+                "example": "en"
+              },
+              "version_title": {
+                "type": "string",
+                "description": "Only search the version with this title.",
+                "example": "William Davidson Edition - English"
+              },
+              "ref": {
+                "type": "string",
+                "description": "Only return chunks with exactly this `Ref`.",
+                "example": "Shabbat 10b:4"
+              },
+              "ref__in": {
+                "type": "array",
+                "description": "Only return chunks whose `Ref` is one of these.",
+                "items": {
+                  "type": "string"
+                },
+                "example": [
+                  "Shabbat 10b:4",
+                  "Shabbat 10b:5"
+                ]
+              },
+              "chunked_from_ref": {
+                "type": "string",
+                "description": "Only return chunks that were cut from this `Ref`.",
+                "example": "Shabbat 10b"
+              },
+              "is_primary": {
+                "type": "boolean",
+                "description": "Only search primary versions (`true`) or non-primary versions (`false`)."
+              },
+              "is_source": {
+                "type": "boolean",
+                "description": "Only search versions in the text's source language (`true`) or translations (`false`)."
+              },
+              "era_name": {
+                "type": "string",
+                "description": "Only search texts composed in the era with this English name.",
+                "example": "Amoraim"
+              },
+              "direction": {
+                "type": "string",
+                "description": "Only search versions with this text direction.",
+                "example": "ltr"
+              }
+            }
+          },
+          "result_limit": {
+            "type": "integer",
+            "description": "Maximum number of results to return. Values outside the allowed range are clamped to it.",
+            "default": 10,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Older name for `result_limit`, used only when `result_limit` is not given.",
+            "deprecated": true,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "include_text": {
+            "type": "boolean",
+            "description": "Whether to include the `text` of each result and linked ref. Set to `false` to get refs and metadata only.",
+            "default": true
+          },
+          "include_linked_refs": {
+            "type": "boolean",
+            "description": "Whether to also return `linked_refs`: texts that are not themselves top results but that many of the top results link to.",
+            "default": false
+          },
+          "linked_ref_limit": {
+            "type": "integer",
+            "description": "Maximum number of linked refs to return when `include_linked_refs` is `true`. Values outside the allowed range are clamped to it. A long linked ref can be returned as more than one entry (see `linked_refs` in the response), so the list can be longer than this number.",
+            "default": 10,
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "SemanticSearchResult": {
+        "title": "SemanticSearchResult",
+        "type": "object",
+        "description": "A chunk of library text that matched the query.",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "The Sefaria `Ref` of the matched chunk of text.",
+            "example": "Shabbat 10b:4"
+          },
+          "url": {
+            "type": "string",
+            "description": "The `Ref` in URL form, as used in `https://www.sefaria.org/{url}`.",
+            "example": "Shabbat.10b.4"
+          },
+          "index_title": {
+            "type": "string",
+            "description": "Title of the text (index) the chunk belongs to.",
+            "example": "Shabbat"
+          },
+          "language": {
+            "type": "string",
+            "description": "Language code of the matched version.",
+            "example": "en"
+          },
+          "version_title": {
+            "type": "string",
+            "description": "Title of the version of the text that the chunk was taken from.",
+            "example": "William Davidson Edition - English"
+          },
+          "primary_category": {
+            "type": "string",
+            "description": "The primary category of the text.",
+            "example": "Talmud",
+            "nullable": true
+          },
+          "all_categories": {
+            "type": "array",
+            "description": "The full category path of the text.",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "Talmud",
+              "Bavli",
+              "Seder Moed"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The text of the matched chunk. Omitted when `include_text` is `false`."
+          }
+        }
+      },
+      "SemanticSearchLinkedRef": {
+        "title": "SemanticSearchLinkedRef",
+        "type": "object",
+        "required": [
+          "ref"
+        ],
+        "description": "A text that many of the top results link to. When `include_text` is `true` and the linked text is long, it is replaced by its chunks that are most similar to the query: each chunk is its own entry, with the fields of a search result plus `linked_ref_parent` and the other chunk fields below.",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "The `Ref` of the linked text, or of the chunk when the entry is a chunk of a long linked text.",
+            "example": "Exodus 20:8"
+          },
+          "url": {
+            "type": "string",
+            "description": "The `Ref` in URL form, as used in `https://www.sefaria.org/{url}`.",
+            "example": "Shabbat.10b.4"
+          },
+          "index_title": {
+            "type": "string",
+            "description": "Title of the text (index) the chunk belongs to.",
+            "example": "Shabbat"
+          },
+          "language": {
+            "type": "string",
+            "description": "Language code of the matched version.",
+            "example": "en"
+          },
+          "version_title": {
+            "type": "string",
+            "description": "Title of the version of the text that the chunk was taken from.",
+            "example": "William Davidson Edition - English"
+          },
+          "primary_category": {
+            "type": "string",
+            "description": "The primary category of the text.",
+            "example": "Talmud",
+            "nullable": true
+          },
+          "all_categories": {
+            "type": "array",
+            "description": "The full category path of the text.",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "Talmud",
+              "Bavli",
+              "Seder Moed"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The text of the linked ref (English when available, otherwise Hebrew) or of the chunk. Omitted when `include_text` is `false`; empty when the text was left out (see `text_source`)."
+          },
+          "text_source": {
+            "type": "string",
+            "description": "Present when `text` is not the full text of the linked ref. `linked_ref_semantic_chunk`: this entry is a chunk of a long linked ref. `omitted_oversized_linked_ref`: the linked text was too long and no chunks were found for it. `omitted_unsupported_linked_ref`: the linked ref is broader than a single section, so its text is not returned.",
+            "enum": [
+              "linked_ref_semantic_chunk",
+              "omitted_oversized_linked_ref",
+              "omitted_unsupported_linked_ref"
+            ]
+          },
+          "linked_ref_parent": {
+            "type": "string",
+            "description": "Chunk entries only: the linked ref that this chunk was taken from.",
+            "example": "Exodus 20"
+          },
+          "linked_ref_chunk_number": {
+            "type": "integer",
+            "description": "Chunk entries only: position of this chunk among the chunks returned for the same linked ref, starting at 1."
+          },
+          "linked_ref_chunk_count": {
+            "type": "integer",
+            "description": "Chunk entries only: number of chunks returned for the same linked ref."
+          },
+          "original_text_char_count": {
+            "type": "integer",
+            "description": "Length in characters of the full text of the linked ref, when it was too long to return whole."
+          },
+          "semantic_chunk_limit": {
+            "type": "integer",
+            "description": "Maximum number of chunks returned in place of one long linked ref."
+          },
+          "semantic_chunk_filter_field": {
+            "type": "string",
+            "description": "Chunk entries only: the filter field that was used to find the chunks of the linked ref.",
+            "enum": [
+              "ref",
+              "ref__in"
+            ]
+          }
+        }
+      },
+      "SemanticSearchResponse": {
+        "title": "SemanticSearchResponse",
+        "type": "object",
+        "required": [
+          "results"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "description": "The matching chunks, most similar first.",
+            "items": {
+              "$ref": "#/components/schemas/SemanticSearchResult"
+            }
+          },
+          "linked_refs": {
+            "type": "array",
+            "description": "Only present when `include_linked_refs` is `true`. Texts that the top results link to unusually often, most-linked first.",
+            "items": {
+              "$ref": "#/components/schemas/SemanticSearchLinkedRef"
+            }
+          }
+        },
+        "example": {
+          "results": [
+            {
+              "ref": "Shabbat 10b:4",
+              "url": "Shabbat.10b.4",
+              "index_title": "Shabbat",
+              "language": "en",
+              "version_title": "William Davidson Edition - English",
+              "primary_category": "Talmud",
+              "all_categories": [
+                "Talmud",
+                "Bavli",
+                "Seder Moed"
+              ],
+              "text": "..."
+            }
+          ]
+        }
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key",
+        "description": "Your project's API key (starts with `sfr_`), from your [developer settings](https://www.sefaria.org/settings/developer). Optional, except on endpoints that require it. Send it only in this header: an `api_key` or `apikey` query parameter is ignored and removed from the request."
+      }
+    },
+    "headers": {
+      "XSefariaAgentNote": {
+        "description": "Sent on API responses to requests without an API key. A plain-text note telling AI agents and other clients where to get a free API key.",
+        "schema": {
+          "type": "string",
+          "example": "Get a free Sefaria API key at https://www.sefaria.org/settings/developer and send it in the x-api-key header."
+        }
+      },
+      "XSefariaKeyStatus": {
+        "description": "Present only when the request sent an `sfr_` key in `x-api-key` that was not accepted (unknown or revoked, or the header was sent more than once). The request was answered as if no key had been sent. Check the key in your developer settings.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "not_accepted"
+          ]
+        }
+      },
+      "WWWAuthenticate": {
+        "description": "Sent with a `401` from the key check.",
+        "schema": {
+          "type": "string",
+          "example": "ApiKey realm=\"sefaria\""
+        }
+      }
+    },
+    "responses": {
+      "ApiKeyOriginNotAllowed": {
+        "description": "The `x-api-key` is limited to its project's website, and the request's `Origin` header is missing or not on that website's domain or its subdomains. Only returned when a key limited to a website is sent.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiKeyError"
+            },
+            "examples": {
+              "origin_not_allowed": {
+                "value": {
+                  "error": "This key only accepts requests from its registered domain and its subdomains, and a request without an Origin header is not one. Turn the restriction off for keys used from a server, script, app or agent.",
+                  "code": "origin_not_allowed",
+                  "help": "https://developers.sefaria.org/#origin_not_allowed"
+                }
+              }
+            }
+          }
+        }
       }
     }
-  }
+  },
+  "security": [
+    {},
+    {
+      "ApiKeyAuth": []
+    }
+  ]
 }
