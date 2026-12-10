@@ -183,3 +183,8 @@ scripts/debug_cache/
 /playwright-report-bdd/
 # Mongo-usage recorder artifacts (pytest/Mongo decoupling investigation)
 .artifacts/
+
+# Developer portal (devportal/, devportal-ui/)
+/.devportal-run/
+/devportal-ui/dist/
+/devportal-ui/node_modules/
