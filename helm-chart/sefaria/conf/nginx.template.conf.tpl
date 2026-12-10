@@ -1,3 +1,4 @@
+{{- $agentNote := and .Values.authService.enabled .Values.gateway.enabled (eq (toString .Values.localSettings.DEVELOPER_SETTINGS_ENABLED) "True") (ne (toString .Values.localSettings.DEVELOPER_SETTINGS_STAFF_ONLY) "True") }}
 {{- if .Values.instrumentation.enabled }}
 load_module /etc/nginx/modules/ngx_http_opentracing_module.so;
 {{- end }}
@@ -174,6 +175,14 @@ http {
   add_header x-sefaria-key-status $key_status always;
   add_header Access-Control-Expose-Headers 'x-sefaria-key-status' always;
 {{ end }}
+{{ if $agentNote }}  # agentNote: tells anonymous /api/ callers (no key and no Origin, as ext_authz classifies them) where to get a key.
+  # Rendered only while Developer Settings are open to everyone, so the link never points at a page the caller cannot open.
+  map "$http_x_sefaria_tier:$request_uri" $agent_note {
+    "~^anonymous:/api/"  "Get a free Sefaria API key at https://www.sefaria.org/settings/developer and send it in the x-api-key header.";
+    default              "";
+  }
+  add_header x-sefaria-agent-note $agent_note always;
+{{ end }}
   upstream varnishupstream {
     server ${VARNISH_HOST}:8040;
     keepalive 32;
@@ -261,6 +270,7 @@ http {
       add_header 'Access-Control-Allow-Origin' '';
 {{ if and $.Values.authService.enabled $.Values.gateway.enabled }}      add_header x-sefaria-key-status $key_status always;
       add_header Access-Control-Expose-Headers 'x-sefaria-key-status' always;
+{{ end }}{{ if $agentNote }}      add_header x-sefaria-agent-note $agent_note always;
 {{ end }}      proxy_pass http://elasticsearch_upstream/;
     }
 
@@ -353,6 +363,7 @@ http {
       add_header 'Access-Control-Allow-Origin' '';
 {{ if and $.Values.authService.enabled $.Values.gateway.enabled }}      add_header x-sefaria-key-status $key_status always;
       add_header Access-Control-Expose-Headers 'x-sefaria-key-status' always;
+{{ end }}{{ if $agentNote }}      add_header x-sefaria-agent-note $agent_note always;
 {{ end }}      proxy_pass http://elasticsearch_upstream/;
     }
 
