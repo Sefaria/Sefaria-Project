@@ -72,6 +72,13 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.assertEqual(message.subject, "New Powered by Sefaria submission: <b>Daf</b> & Co")
         self.assertIn("&lt;b&gt;Daf&lt;/b&gt; &amp; Co", message.alternatives[0][0])
 
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_a_project_name_with_newlines_still_sends_with_a_one_line_subject(self):
+        self.submit(name="Daf\r\nPortal\n")
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "New Powered by Sefaria submission: Daf Portal")
+
     def test_the_email_turns_off_mandrill_click_tracking(self):
         self.submit()
 

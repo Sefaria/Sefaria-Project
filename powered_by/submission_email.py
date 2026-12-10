@@ -49,8 +49,10 @@ def send_submission_email(request, api_project_id, submitted_at):
     try:
         api_project = ApiProject.objects.select_related("profile").get(pk=api_project_id)
         context = submission_context(request, api_project, submitted_at)
+        # Header values must be one line; a project name can carry newlines.
+        subject = " ".join(render_to_string("developer/powered_by_submission_subject.txt", context).split())
         message = EmailMultiAlternatives(
-            render_to_string("developer/powered_by_submission_subject.txt", context).strip(),
+            subject,
             render_to_string("developer/powered_by_submission_message.txt", context),
             None,
             [recipient],
