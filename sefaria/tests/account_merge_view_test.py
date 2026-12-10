@@ -10,6 +10,7 @@ If you're testing what the merge itself does to the data, write the test in
 sefaria/utils/tests/user_integration_test.py. For a pure helper used by the
 merge, use sefaria/utils/tests/user_test.py.
 """
+
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,10 +29,10 @@ from sefaria.system.exceptions import InputError
 from sefaria.utils import user as user_utils
 from sefaria.utils.user import MergeNotStartedError
 
-
 # ============================================================================
 # Fixtures and helpers
 # ============================================================================
+
 
 @pytest.fixture
 def merge_form_env(db, monkeypatch):
@@ -45,11 +46,13 @@ def merge_form_env(db, monkeypatch):
         - render_template returns a plain response instead of rendering React
     `data` is a complete, valid POST; tests change one field to test one rule.
     """
-    operator = User.objects.create_user(username="merge-admin", email="admin@example.com",
-                                        password="admin-password", is_staff=True)
+    operator = User.objects.create_user(
+        username="merge-admin", email="admin@example.com", password="admin-password", is_staff=True
+    )
     source = User.objects.create_user(username="merge-source", email="source@example.com", first_name="Source")
-    destination = User.objects.create_user(username="merge-destination", email="personal@example.com",
-                                           first_name="Personal")
+    destination = User.objects.create_user(
+        username="merge-destination", email="personal@example.com", first_name="Personal"
+    )
     merge = Mock(return_value={"from_uid": source.id, "into_uid": destination.id, "warnings": []})
     monkeypatch.setattr(user_utils, "merge_user_accounts", merge)
     profiles = Mock()
@@ -57,10 +60,24 @@ def merge_form_env(db, monkeypatch):
     monkeypatch.setattr(views, "db", SimpleNamespace(profiles=profiles))
     render = Mock(return_value=HttpResponse("form page"))
     monkeypatch.setattr(views, "render_template", render)
-    data = {"source": source.email, "destination": destination.email, "profile_mode": "fill",
-            "password": "admin-password", "accounts_quiet": "on", "confirmation": "MERGE", "action": "merge"}
-    return SimpleNamespace(operator=operator, source=source, destination=destination, merge=merge,
-                           profiles=profiles, render=render, data=data)
+    data = {
+        "source": source.email,
+        "destination": destination.email,
+        "profile_mode": "fill",
+        "password": "admin-password",
+        "accounts_quiet": "on",
+        "confirmation": "MERGE",
+        "action": "merge",
+    }
+    return SimpleNamespace(
+        operator=operator,
+        source=source,
+        destination=destination,
+        merge=merge,
+        profiles=profiles,
+        render=render,
+        data=data,
+    )
 
 
 def request(env, data=None, method="post", user=None, enforce_csrf=False):
@@ -79,6 +96,7 @@ def payload(response):
 # ============================================================================
 # Who can use the form
 # ============================================================================
+
 
 class TestAccess:
     """Only an active staff member, with a CSRF token and a GET or POST, reaches the form."""
@@ -128,14 +146,23 @@ class TestAccess:
 # Checking the submission
 # ============================================================================
 
+
 class TestFormChecks:
     """A submission with any problem returns 400 and never starts a merge."""
 
-    @pytest.mark.parametrize("field,value", [
-        ("password", "wrong"), ("accounts_quiet", ""), ("confirmation", "merge"),
-        ("profile_mode", "unknown"), ("source", ""), ("source", "not-an-email"),
-        ("destination", ""), ("action", "delete"),
-    ])
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("password", "wrong"),
+            ("accounts_quiet", ""),
+            ("confirmation", "merge"),
+            ("profile_mode", "unknown"),
+            ("source", ""),
+            ("source", "not-an-email"),
+            ("destination", ""),
+            ("action", "delete"),
+        ],
+    )
     def test_invalid_submission_never_starts_merge(self, merge_form_env, field, value):
         """Each invalid field is rejected, and the page is told it is safe to fix and resend"""
         env = merge_form_env
@@ -219,20 +246,29 @@ class TestAccountLookup:
 # Running the merge
 # ============================================================================
 
+
 class TestMergeResult:
     """The view calls the same merge as the command line and reports the outcome."""
 
-    @pytest.mark.parametrize("mode,fill,override", [
-        ("fill", True, False), ("override", False, True), ("none", False, False),
-    ])
+    @pytest.mark.parametrize(
+        "mode,fill,override",
+        [
+            ("fill", True, False),
+            ("override", False, True),
+            ("none", False, False),
+        ],
+    )
     def test_submit_calls_existing_merge_without_console_input(self, merge_form_env, mode, fill, override):
         """Each profile mode maps to the merge's two booleans, with the console prompt turned off"""
         env = merge_form_env
-        response = request(env, {**env.data, "profile_mode": mode,
-                                 "source": str(env.source.id), "destination": str(env.destination.id)})
+        response = request(
+            env,
+            {**env.data, "profile_mode": mode, "source": str(env.source.id), "destination": str(env.destination.id)},
+        )
         assert response.status_code == 200
-        env.merge.assert_called_once_with(env.source.id, env.destination.id,
-                                         fill_in_profile_data=fill, override_profile_data=override, confirm=False)
+        env.merge.assert_called_once_with(
+            env.source.id, env.destination.id, fill_in_profile_data=fill, override_profile_data=override, confirm=False
+        )
         assert "Source account %s was deleted" % env.source.id in payload(response)["success"]
 
     def test_merge_warnings_are_visible_in_success_response(self, merge_form_env):
@@ -272,6 +308,7 @@ class TestMergeResult:
 # URL and template
 # ============================================================================
 
+
 class TestUrlAndTemplate:
     """The URL is wired up and the template loads the plain JavaScript form script."""
 
@@ -283,14 +320,25 @@ class TestUrlAndTemplate:
         # Render the real form template against a tiny base so this test does not
         # require React SSR, application profiles, analytics, or remote resources.
         template = Path(__file__).resolve().parents[2] / "templates" / "merge-accounts.html"
-        templates = {"base.html": "{% block content %}{% endblock %}{% block js %}{% endblock %}",
-                     "merge-accounts.html": template.read_text()}
-        engine = Engine(loaders=[("django.template.loaders.locmem.Loader", templates)], libraries={
-            "i18n": "django.templatetags.i18n", "static": "django.templatetags.static",
-        })
-        html = engine.get_template("merge-accounts.html").render(Context({
-            "form": SefariaMergeAccountsForm(), "csrf_token": "test-csrf-token",
-        }))
+        templates = {
+            "base.html": "{% block content %}{% endblock %}{% block js %}{% endblock %}",
+            "merge-accounts.html": template.read_text(),
+        }
+        engine = Engine(
+            loaders=[("django.template.loaders.locmem.Loader", templates)],
+            libraries={
+                "i18n": "django.templatetags.i18n",
+                "static": "django.templatetags.static",
+            },
+        )
+        html = engine.get_template("merge-accounts.html").render(
+            Context(
+                {
+                    "form": SefariaMergeAccountsForm(),
+                    "csrf_token": "test-csrf-token",
+                }
+            )
+        )
         assert 'action="/admin/merge/accounts"' in html
         assert 'name="csrfmiddlewaretoken"' in html
         assert 'id="merge-accounts-status"' in html
@@ -300,6 +348,7 @@ class TestUrlAndTemplate:
 # ============================================================================
 # Links from the Django admin
 # ============================================================================
+
 
 class TestAdminLinks:
     """Staff can reach the merge page from the Django admin without knowing its URL."""
