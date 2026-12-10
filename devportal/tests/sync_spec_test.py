@@ -43,10 +43,10 @@ def _children(group):
     return list(group.children.order_by("position", "id").values_list("slug", flat=True))
 
 
-def test_empty_database_gets_all_61_endpoints_grouped_by_tag():
+def test_empty_database_gets_all_62_endpoints_grouped_by_tag():
     report = sync_spec()
-    assert len(report.created) == 61
-    assert Page.objects.filter(kind=PageKind.ENDPOINT).count() == 61
+    assert len(report.created) == 62
+    assert Page.objects.filter(kind=PageKind.ENDPOINT).count() == 62
     groups = Page.objects.filter(kind=PageKind.TAG_GROUP).order_by("position")
     first_use = list(dict.fromkeys(op.tag for op in load_spec().operations()))  # groups appear as tags are met
     assert [g.published_revision.title for g in groups] == first_use
@@ -70,7 +70,7 @@ def test_empty_database_gets_all_61_endpoints_grouped_by_tag():
 
 def test_an_added_and_a_removed_operation():
     tree = build_reference_tree()
-    sync_spec()  # the fixture tree holds 15 of the 61; the rest are created
+    sync_spec()  # the fixture tree holds 15 of the 62; the rest are created
     generation = PortalState.load().generation
 
     def changes(doc):
@@ -164,10 +164,10 @@ def test_command_dry_run_and_spec_option(tmp_path):
     out = StringIO()
     call_command("devportal_sync_spec", "--spec", str(spec_file), "--dry-run", stdout=out)
     assert "dry run" in out.getvalue()
-    assert "created endpoint pages (62)" in out.getvalue()
+    assert "created endpoint pages (63)" in out.getvalue()
     assert not Page.objects.filter(section=Section.REFERENCE).exists()
 
     out = StringIO()
     call_command("devportal_sync_spec", "--spec", str(spec_file), stdout=out)
-    assert "created tag groups (12)" in out.getvalue()
+    assert "created tag groups (13)" in out.getvalue()
     assert _endpoint("get-widgets").parent.slug == "widgets"

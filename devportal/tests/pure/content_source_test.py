@@ -21,9 +21,9 @@ def test_number_normalization():
     assert spec_adapter.normalized_sha256({"a": 1.5}) != spec_adapter.normalized_sha256({"a": 1})
 
 
-def test_operation_index_has_61_operations():
+def test_operation_index_has_62_operations():
     ops = spec_adapter.operation_index()
-    assert len(ops) == 61
+    assert len(ops) == 62
     assert ops["get-v3-texts"]["method"] == "get"
     assert ops["get-bulktext"]["summary"] == "Bulk Text"  # from the path item, as ReadMe shows it
     assert ops["get-v1-texts"]["deprecated"] is True

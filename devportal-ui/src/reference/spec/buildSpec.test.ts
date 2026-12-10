@@ -28,8 +28,8 @@ for (const file of readdirSync(join(CONTRACTS, 'schemas'))) {
 const PREFIX = 'https://developers.sefaria.org/_contracts/';
 
 describe('buildSpec', () => {
-  it('writes all 61 operations, each valid against operation-spec.schema.json', () => {
-    expect(built.operations).toHaveLength(61);
+  it('writes all 62 operations, each valid against operation-spec.schema.json', () => {
+    expect(built.operations).toHaveLength(62);
     const validate = ajv.getSchema(`${PREFIX}operation-spec.schema.json`)!;
     for (const op of built.operations) {
       expect(validate(op), `${op.operationId}: ${JSON.stringify(validate.errors)}`).toBe(true);
@@ -44,7 +44,7 @@ describe('buildSpec', () => {
     expect(built.index.specSha).toBe(sha);
   });
 
-  it('takes the title from operation.summary, else the path item summary (33 + 28)', () => {
+  it('takes the title from operation.summary, else the path item summary (34 + 28)', () => {
     let fromOperation = 0;
     let fromPath = 0;
     for (const [, item] of Object.entries<Record<string, Record<string, unknown>>>(raw.paths)) {
@@ -62,7 +62,7 @@ describe('buildSpec', () => {
         expect(spec.description).toBe(typeof op.description === 'string' ? op.description : '');
       }
     }
-    expect([fromOperation, fromPath]).toEqual([33, 28]);
+    expect([fromOperation, fromPath]).toEqual([34, 28]);
     expect(byId.get('get-v3-texts')!.title).toBe('Texts (v3)');
     expect(byId.get('post-find-refs')!.title).toBe('Find Refs');
   });
@@ -156,7 +156,7 @@ describe('buildSpec', () => {
       string,
       unknown
     >[];
-    expect(entries).toHaveLength(61);
+    expect(entries).toHaveLength(62);
     for (const entry of entries) {
       const op = byId.get(entry.operationId as string);
       expect(op, String(entry.operationId)).toBeDefined();

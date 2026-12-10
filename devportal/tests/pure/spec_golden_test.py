@@ -24,7 +24,7 @@ def test_golden_file_is_exactly_what_regenerate_writes():
 
 def test_golden_content():
     ops = json.loads(GOLDEN.read_text(encoding="utf-8"))["operations"]
-    assert len(ops) == 61
+    assert len(ops) == 62
     assert all(set(o) == {"operationId", "method", "path", "tag", "deprecated", "title", "description"} for o in ops)
     assert sorted(o["operationId"] for o in ops if o["deprecated"]) == ["get-topic-slug", "get-v1-texts"]
     by_id = {o["operationId"]: o for o in ops}

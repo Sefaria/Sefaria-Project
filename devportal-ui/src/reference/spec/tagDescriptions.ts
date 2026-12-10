@@ -11,5 +11,6 @@ export const TAG_DESCRIPTIONS: Readonly<Record<string, string>> = {
   Sheets: 'Operations related to Sefaria source sheets',
   Collections: 'Operations related to Sefaria collections \u2014 curated groups of source sheets',
   Ref: 'Operations related to validating and analyzing text references',
+  AI: 'Operations powered by AI models, such as semantic search. These endpoints require an API key.',
   Misc: 'Miscellaneous API endpoints',
 };

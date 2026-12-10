@@ -240,7 +240,9 @@ def test_tag_group_and_api_config_and_link_pages():
         "# OpenAPI definition\n\nThis is the part of the API’s OpenAPI definition that covers servers and "
         "authentication. Each endpoint page has its own operation.\n\n```json\n{\n"
     )
-    assert auth.endswith("  ]\n}\n```")
+    # The spec's security schemes close the definition (ApiKeyAuth, which the AI endpoints require).
+    assert '"ApiKeyAuth"' in auth
+    assert auth.endswith("}\n```")
     assert body("/reference/my-requests.md") == (
         "\n# My Requests\n\nSet up the welcome page for your API to help users make their first call.\n\n"
     )

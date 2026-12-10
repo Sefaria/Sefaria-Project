@@ -1,4 +1,4 @@
-"""The operation index of devportal.spec (PLAN.md §2.7): 61 operations, title and description rules,
+"""The operation index of devportal.spec (PLAN.md §2.7): 62 operations, title and description rules,
 merged parameters, and the overlay's precedence."""
 
 import json
@@ -29,13 +29,13 @@ def test_loaded_once_per_process(spec):
     assert len(spec.sha) == 64
 
 
-def test_sixty_one_operations_in_spec_order(spec):
+def test_sixty_two_operations_in_spec_order(spec):
     ops = spec.operations()
-    assert len(ops) == 61
+    assert len(ops) == 62
     assert [(op.path, op.method, op.operation_id) for op in ops] == [
         (path, method, op["operationId"]) for path, method, op, _ in _raw_operations()
     ]
-    assert len(set(spec.operation_ids())) == 61
+    assert len(set(spec.operation_ids())) == 62
     assert spec.operation("get-v3-texts").path == "/api/v3/texts/{tref}"
     assert spec.operation("nope") is None
 
@@ -81,6 +81,7 @@ def test_tags_and_deprecation(spec):
         "Sheets",
         "Collections",
         "Ref",
+        "AI",
         "Misc",
     ]
     assert spec.tag_description("Text") == "Operations related to retrieving texts"

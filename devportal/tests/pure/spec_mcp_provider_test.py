@@ -21,9 +21,9 @@ def _call(tools, name, arguments):
     return json.loads(result["content"][0]["text"])
 
 
-def test_lists_the_same_61_operations_as_the_spec(provider):
+def test_lists_the_same_62_operations_as_the_spec(provider):
     ops = provider.operations()
-    assert len(ops) == 61
+    assert len(ops) == 62
     assert [(o.operation_id, o.method, o.path) for o in ops] == [
         (o.operation_id, o.method.upper(), o.path) for o in load_spec().operations()
     ]
@@ -42,7 +42,7 @@ def test_list_endpoints_tool_lists_every_operation(provider):
     data = _call(Tools(provider), "list-endpoints", {})
     listed = {e["operationId"] for entries in data["paths"].values() for e in entries}
     assert listed == set(load_spec().operation_ids())
-    assert len(listed) == 61
+    assert len(listed) == 62
 
 
 def test_overlay_reaches_the_tools():

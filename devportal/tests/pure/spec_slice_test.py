@@ -69,8 +69,10 @@ def test_every_slice_is_closed_and_minimal(spec):
         for ref in _refs(sl):
             section, name = ref.split("/")[2:4]
             assert name in components.get(section, {}), (op.operation_id, ref)
-        # Minimal: every component is referenced from the slice.
+        # Minimal: every component is referenced from the slice, or is a security scheme the operation requires.
         referenced = {tuple(ref.split("/")[2:4]) for ref in _refs(sl)}
+        for requirement in sl["paths"][op.path][op.method.lower()].get("security") or sl.get("security") or []:
+            referenced.update(("securitySchemes", name) for name in requirement)
         for section, entries in components.items():
             for name in entries:
                 assert (section, name) in referenced, (op.operation_id, section, name)

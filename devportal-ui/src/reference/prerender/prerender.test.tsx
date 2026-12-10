@@ -53,8 +53,8 @@ beforeEach(() => window.localStorage.clear());
 describe('prerendered endpoint HTML equals the client render', () => {
   const ops = allOperations();
 
-  it('covers all 61 operations', () => {
-    expect(ops).toHaveLength(61);
+  it('covers all 62 operations', () => {
+    expect(ops).toHaveLength(62);
   });
 
   it.each(ops.map((op) => [op.operationId, op] as const))('%s', (_id, op) => {

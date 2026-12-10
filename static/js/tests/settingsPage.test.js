@@ -6,6 +6,7 @@
  * confirmation poll in developerSettingsRefusals.test.js.
  */
 import {
+  ACCOUNT_SETTINGS,
   EMAIL_NEW,
   READY,
   SSO_NEW,
@@ -19,6 +20,7 @@ import {
   field,
   heading,
   key,
+  listed,
   loadSettings,
   project,
   projectSection,
@@ -282,9 +284,15 @@ describe('About you', () => {
   it('counts the characters about yourself, up to 250', async () => {
     await startSso();
     const about = field(/Tell us about yourself/);
-    expect(about.getAttribute('maxLength')).toBe('250');
     type(about, 'Hello');
     expect(screen.getByText('5/250')).toBeTruthy();
+    // An emoji is one character, as the server counts it.
+    type(about, 'Hello 👋');
+    expect(screen.getByText('7/250')).toBeTruthy();
+    // Stops at 250 characters.
+    type(about, 'x'.repeat(260));
+    expect(about.value.length).toBe(250);
+    expect(screen.getByText('250/250')).toBeTruthy();
   });
 
   it('turns developer settings on and saves the profile, then asks for the project', async () => {
@@ -332,6 +340,25 @@ describe('About you', () => {
     lib = loadSettings({ search: '?continue' });
     open({ developerEnabled: true, ssoConnected: false, emailVerified: true });
     expect(heading('Step 2 of 4: About you')).toBeTruthy();
+  });
+
+  it('renders the welcome screen first with ?continue, as the server does, so the page hydrates cleanly', () => {
+    // Blind-pass 11: the server can't see ?continue. A first render on About you kept the server's welcome markup on
+    // staging, and the step number lost its circle ("2About you").
+    lib = loadSettings({ search: '?continue' });
+    const ReactDOMServer = require('react-dom/server');
+    const html = ReactDOMServer.renderToString(
+      lib.React.createElement(lib.SettingsPage, {
+        tab: 'developer',
+        projectId: null,
+        accountSettings: ACCOUNT_SETTINGS,
+        initialDeveloper: listed({ developerEnabled: true, ssoConnected: false, emailVerified: true }),
+        setTab: jest.fn(),
+        setProjectId: jest.fn(),
+      })
+    );
+    expect(html).toContain('Get a free API key');
+    expect(html).not.toContain('devE-stepN');
   });
 });
 

@@ -41,6 +41,7 @@ data:
   DEVPORTAL_AUTO_SEED: "{{ .Values.localSettings.DEVPORTAL_AUTO_SEED }}"
   DEVPORTAL_CUTOVER_DONE: "{{ .Values.localSettings.DEVPORTAL_CUTOVER_DONE }}"
   DEVPORTAL_TRUST_GATEWAY_CLIENT_IP: "{{ .Values.gateway.enabled }}"
+  POWERED_BY_SUBMISSION_EMAIL: {{ .Values.localSettings.POWERED_BY_SUBMISSION_EMAIL | quote }}
   SEARCH_HOST: {{ .Values.nginx.SEARCH_HOST | quote }}
   SEARCH_PORT: {{ .Values.nginx.SEARCH_PORT | quote }}
   SEARCH_PATH: {{ .Values.nginx.SEARCH_PATH | quote }}

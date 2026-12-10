@@ -161,7 +161,7 @@ def test_links_categories_and_config_stubs_have_no_document(snapshot):
 
 def test_one_document_per_operation(snapshot, spec):
     ops = [d for d in snapshot.documents if d["kind"] == "endpoint"]
-    assert len(spec.operations()) == 61
+    assert len(spec.operations()) == 62
     assert [d["id"] for d in ops] == [f"op:{op.operation_id}" for op in spec.operations()]
     for doc, op in zip(ops, spec.operations(), strict=True):
         assert doc["method"] == op.method

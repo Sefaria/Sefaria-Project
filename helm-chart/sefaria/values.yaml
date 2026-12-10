@@ -774,6 +774,8 @@ localSettings:
   # Main-site links point at the new portal gallery. False until the production DNS cutover (PLAN.md §8.2);
   # review cauldrons set it true.
   DEVPORTAL_CUTOVER_DONE: false
+  # Who is told by email about each new Powered by Sefaria submission; empty sends nothing. Only prod sets it.
+  POWERED_BY_SUBMISSION_EMAIL: ""
   SESSION_COOKIE_SECURE: true
   SESSION_COOKIE_HTTPONLY: true
   SESSION_COOKIE_SAMESITE: "Lax"

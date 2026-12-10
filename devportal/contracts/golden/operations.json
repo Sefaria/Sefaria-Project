@@ -506,6 +506,15 @@
       "description": "An [elastic search](https://www.elastic.co/guide/en/elasticsearch/reference/current/) endpoint for Sefaria's data. Given a properly formated POST request this endpoint will return search results for appropriate Sefaria records."
     },
     {
+      "operationId": "post-knn-search",
+      "method": "post",
+      "path": "/api/knn-search",
+      "tag": "AI",
+      "deprecated": false,
+      "title": "Semantic Search (API key required)",
+      "description": "**An API key is required.** Send your Sefaria API key in the `x-api-key` header of every request; you can create a key in Developer Settings on your Sefaria account. Requests without a valid key are rejected with a `401` error.\n\nSearch Sefaria's library by meaning rather than by exact wording. The `query` is converted to an embedding and compared against embeddings of chunks of library text (a k-nearest-neighbors search), so results can match a question or an idea even when they share no words with it. Results are returned in order of similarity, most similar first.\n\nSemantic search alone can miss the most authoritative source on a topic, if that source isn't worded like the query. Set `include_linked_refs` to also surface texts that the top results themselves commonly link to, which is often the authoritative source behind them.\n\nFor keyword search, use the Search endpoint (`/api/search-wrapper`) instead."
+    },
+    {
       "operationId": "get-img-gen",
       "method": "get",
       "path": "/api/img-gen/{tref}",

@@ -35,7 +35,7 @@ def test_every_spec_operation_is_listed(tools):
     listed = {(path, e["method"], e["operationId"]) for path, entries in data["paths"].items() for e in entries}
     expected = {(path, method, op["operationId"]) for path, method, op, _ in _spec_operations()}
     assert expected == listed
-    assert len(expected) == 61
+    assert len(expected) == 62
     assert data["servers"] == ["https://www.sefaria.org"]
     assert list(data["paths"]) == list(SPEC["paths"])  # spec order
 

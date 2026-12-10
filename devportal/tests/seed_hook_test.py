@@ -45,7 +45,7 @@ def test_hook_seeds_when_enabled(source):
         mock.patch.object(seed, "SOURCE_DIR", source),
     ):
         devportal_apps.seed_after_migrate(sender=None, using="default")
-    assert Page.objects.count() == 160
+    assert Page.objects.count() == 162  # the snapshot's 160, plus the AI tag group and post-knn-search
     state = PortalState.load()
     assert state.snapshot_sha == seed.snapshot_sha(source)
     assert state.spec_sha == spec_adapter.spec_sha()
