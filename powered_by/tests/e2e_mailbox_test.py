@@ -4,6 +4,7 @@ The end-to-end test mailbox: which emails it keeps, and who may read them.
 
 import json
 import re
+from unittest.mock import patch
 
 from django.conf import settings
 from django.core import mail
@@ -89,8 +90,51 @@ class MailboxTest(SimpleTestCase):
     def test_only_get_is_allowed(self):
         self.assertEqual(fetch(TEST_ADDRESS, method="post").status_code, 405)
 
+    def test_only_a_full_match_counts_as_a_test_address(self):
+        for address in (
+            "someone@sefaria-e2e.test.example.com",
+            "someone@sefaria-e2e.test@example.com",
+            "some one@sefaria-e2e.test",
+            "@sefaria-e2e.test",
+        ):
+            with self.subTest(address=address):
+                self.assertFalse(e2e_mailbox.is_test_address(address))
+        self.assertTrue(e2e_mailbox.is_test_address(TEST_ADDRESS))
+
+    def test_an_overlong_or_odd_address_is_404_not_an_error(self):
+        for address in ("x" * 5000 + "@sefaria-e2e.test", "a b\n@sefaria-e2e.test", "\x00"):
+            with self.subTest(address=address[:20]):
+                self.assertEqual(fetch(address).status_code, 404)
+
+    def test_the_cache_key_does_not_contain_the_address(self):
+        key = e2e_mailbox._key(" " + TEST_ADDRESS.upper())
+
+        self.assertEqual(key, e2e_mailbox._key(TEST_ADDRESS))
+        self.assertNotIn("@", key)
+        self.assertNotIn(" ", key)
+
     def test_the_endpoint_is_routed(self):
         self.assertIs(resolve("/api/test-mailbox/latest", urlconf="sefaria.urls_library").func, e2e_mailbox.latest_api)
+
+
+@override_settings(CACHES=LOCMEM)
+class DefaultSettingsMailboxTest(SimpleTestCase):
+    def test_the_mailbox_is_off_by_default(self):
+        self.assertFalse(e2e_mailbox.enabled())
+
+
+@override_settings(**ON, TEST_MAILBOX_ADDRESS_REGEX="[unclosed")
+class InvalidRegexMailboxTest(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_an_invalid_regex_turns_the_mailbox_off(self):
+        with self.assertLogs("powered_by.e2e_mailbox", "ERROR"):
+            self.assertFalse(e2e_mailbox.enabled())
+        e2e_mailbox.record([TEST_ADDRESS], "Confirm", "https://example.org/x")
+
+        self.assertIsNone(cache.get(e2e_mailbox._key(TEST_ADDRESS)))
+        self.assertEqual(fetch(TEST_ADDRESS).status_code, 404)
 
 
 @override_settings(TEST_MAILBOX_ENABLED=False, TEST_MAILBOX_TOKEN=TOKEN, CACHES=LOCMEM)
@@ -132,6 +176,30 @@ class ConfirmationEmailTest(DeveloperApiTestCase):
         message = json.loads(fetch(TEST_ADDRESS).content)
         self.assertIn(sent_link, message["links"])
         self.assertEqual(message["subject"], mail.outbox[0].subject)
+
+    def test_the_confirmation_email_turns_off_mandrill_click_tracking(self):
+        self.use_address(TEST_ADDRESS)
+
+        self.call("post", "confirmation")
+
+        self.assertIs(mail.outbox[0].track_clicks, False)
+
+    def test_a_failed_send_keeps_no_copy(self):
+        self.use_address(TEST_ADDRESS)
+
+        self.client.raise_request_exception = False
+
+        with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("smtp down")):
+            response = self.client.post("/api/developer/confirmation", "", content_type="application/json")
+
+        self.assertEqual(response.status_code, 500)
+        self.assertIsNone(cache.get(e2e_mailbox._key(TEST_ADDRESS)))
+
+    @override_settings(TEST_MAILBOX_ENABLED=False)
+    def test_a_request_through_the_urlconf_is_404_when_off(self):
+        response = self.client.get("/api/test-mailbox/latest", {"to": TEST_ADDRESS}, HTTP_X_TEST_MAILBOX_TOKEN=TOKEN)
+
+        self.assertEqual(response.status_code, 404)
 
     def test_a_real_users_confirmation_email_is_sent_but_not_kept(self):
         status, _ = self.call("post", "confirmation")

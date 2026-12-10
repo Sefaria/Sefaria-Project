@@ -66,6 +66,7 @@ urlpatterns = [
     path("api/developer/profile", developer_views.profile_api),
     path("api/developer/confirmation", developer_views.confirmation_api),
     path("api/developer/confirmation/new-link", developer_views.new_link_api),
+    # Not behind requires_developer_settings: the view 404s unless the test mailbox is on and the token matches.
     path("api/test-mailbox/latest", e2e_mailbox.latest_api),
     path("api/developer/projects", developer_views.projects_api),
     path("api/developer/projects/<str:project_id>", developer_views.project_api),
