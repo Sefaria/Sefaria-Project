@@ -20,6 +20,19 @@ import EditCollectionPage from './EditCollectionPage';
 import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
+import MySiddurSheet, { MySiddurButton } from './MySiddurSheet';
+import {
+  hasChoice,
+  isPickerSeen,
+  isSiddurPersonalizationOn,
+  markPickerSeen,
+  nusachOfBook,
+  saveChoicePath,
+  setChoice,
+  switchRef,
+  switchUrl,
+} from './sefaria/siddur';
+import { withNext } from './auth/utils';
 import UserStats from './UserStats';
 import SettingsPage, { EmailConfirmedPage, EmailLinkPage } from './SettingsPage';
 import ModeratorToolsPanel from './ModeratorToolsPanel';
@@ -57,6 +70,8 @@ class ReaderPanel extends Component {
       backButtonSettings: null,
       data: null,
       forceGuideOverlay: false,
+      mySiddurOpener: null, // My Siddur is open: 'auto' (by itself) or 'button'; null when closed
+      mySiddurDismissed: false, // the reader closed or answered My Siddur in this panel
     };
     this.sheetRef = React.createRef();
     this.readerContentRef = React.createRef();
@@ -81,6 +96,9 @@ class ReaderPanel extends Component {
   }
   componentDidMount() {
     this.conditionalSetTextData();
+    if (this.shouldAutoOpenMySiddur()) {
+      this.setState({ mySiddurOpener: 'auto' });
+    }
     window.addEventListener('resize', this.setWidth);
     this.setWidth();
     if (this.props.panelPosition) {
@@ -91,6 +109,9 @@ class ReaderPanel extends Component {
   }
   componentWillUnmount() {
     window.removeEventListener('resize', this.setWidth);
+    if (this.state.mySiddurOpener) {
+      this.props.onMySiddurChange?.(false);
+    }
   }
   componentWillReceiveProps(nextProps) {
     if (nextProps.searchQuery && this.state.menuOpen !== 'search') {
@@ -123,6 +144,12 @@ class ReaderPanel extends Component {
     if (this.shouldLayoutUpdate(prevState)) {
       const newLayout = this.state.data.primaryDirection === 'rtl' ? 'heRight' : 'heLeft';
       this.setOption('biLayout', newLayout);
+    }
+    if (!!prevState.mySiddurOpener !== !!this.state.mySiddurOpener) {
+      this.props.onMySiddurChange?.(!!this.state.mySiddurOpener);
+    }
+    if (this.shouldAutoOpenMySiddur()) {
+      this.setState({ mySiddurOpener: 'auto' });
     }
   }
   shouldLayoutUpdate(prevState) {
@@ -423,6 +450,85 @@ class ReaderPanel extends Component {
       navigationTopicTitle: null,
       topicTitle: null,
     });
+  }
+  isSiddurText() {
+    // A siddur text is showing (not a table of contents): flag on, a text open, and its book
+    // tagged with a nusach. Nothing is tagged until the tagging script runs in an environment.
+    return (
+      isSiddurPersonalizationOn() &&
+      ['Text', 'TextAndConnections'].includes(this.state.mode) &&
+      !this.state.menuOpen &&
+      !!nusachOfBook(this.currentBook())
+    );
+  }
+  shouldAutoOpenMySiddur() {
+    // My Siddur opens by itself the first time a reader with no choice views a siddur text, once
+    // nothing else covers the page. `pageCovered` is null until ReaderApp mounts, so this never
+    // happens in the server render.
+    return (
+      !this.state.mySiddurOpener &&
+      !this.state.mySiddurDismissed &&
+      this.props.pageCovered === false &&
+      this.isSiddurText() &&
+      !hasChoice() &&
+      !isPickerSeen()
+    );
+  }
+  openMySiddur(opener) {
+    this.setState({ mySiddurOpener: opener });
+  }
+  mySiddurButtonNusach() {
+    // The header button shows on every siddur text page, with or without a saved choice, labelled
+    // with the open book's nusach; null hides it (flag off, a table of contents, any other book).
+    return this.isSiddurText() ? nusachOfBook(this.currentBook()) : null;
+  }
+  openMySiddurFromButton() {
+    this.openMySiddur('button');
+  }
+  closeMySiddur() {
+    this.setState({ mySiddurOpener: null, mySiddurDismissed: true });
+  }
+  handleMySiddurClose() {
+    // ×, Escape or the overlay: the reader keeps the page, and it does not open by itself again this visit.
+    markPickerSeen();
+    this.closeMySiddur();
+  }
+  mySiddurRef() {
+    // The ref the reader is actually looking at.
+    return this.state.currentlyVisibleRef || this.currentRef();
+  }
+  applyMySiddurChoice(nusach, book) {
+    // Save (logged in) or keep for the visit (logged out), then open the chosen siddur at the
+    // reader's place if it is not the one open, through the app's own navigation.
+    setChoice(nusach, book);
+    this.closeMySiddur();
+    if (book === this.currentBook()) {
+      return;
+    }
+    switchRef(this.mySiddurRef(), book).then((result) => {
+      if (!result || result.error || !this.props.openURL) {
+        return;
+      }
+      this.props.onMySiddurSwitched?.(result.how, book);
+      this.props.openURL(switchUrl(result, book), true);
+    });
+  }
+  loginWithMySiddurChoice(nusach, book) {
+    // Login or registration with the choice chained: login's `next` is the save-on-login view,
+    // whose own `next` is where the reader lands (the switched place when the siddur changes).
+    setChoice(nusach, book);
+    this.closeMySiddur();
+    const goToLogin = (landing) =>
+      this.props.onAuthNavigate?.(withNext('/login', saveChoicePath(nusach, book, landing)), 'my_siddur');
+    const here = Sefaria.util.currentPath();
+    if (book === this.currentBook()) {
+      goToLogin(here);
+      return;
+    }
+    switchRef(this.mySiddurRef(), book).then(
+      (result) => goToLogin(result && !result.error ? switchUrl(result, book) : here),
+      () => goToLogin(here)
+    );
   }
   setNavigationCategories(categories) {
     this.conditionalSetState({ navigationCategories: categories });
@@ -1310,6 +1416,8 @@ class ReaderPanel extends Component {
               closePanel={this.props.closePanel}
               toggleLanguage={this.toggleLanguage}
               interfaceLang={this.props.interfaceLang}
+              mySiddurNusach={this.mySiddurButtonNusach()}
+              openMySiddur={this.openMySiddurFromButton}
               toggleSignUpModal={this.props.toggleSignUpModal}
               historyObject={this.props.getHistoryObject(this.state, this.props.hasSidebar)}
               connectionData={this.state.connectionData}
@@ -1328,6 +1436,18 @@ class ReaderPanel extends Component {
           ) : null}
 
           {menu}
+          {this.state.mySiddurOpener ? (
+            <MySiddurSheet
+              currentBook={this.currentBook()}
+              opener={this.state.mySiddurOpener}
+              hasChoice={hasChoice()}
+              loggedIn={!!Sefaria._uid}
+              onSave={this.applyMySiddurChoice}
+              onContinue={this.applyMySiddurChoice}
+              onLogin={this.loginWithMySiddurChoice}
+              onClose={this.handleMySiddurClose}
+            />
+          ) : null}
           {/* Guide overlay - currently only shows on the sheets editor but can be extended for other guide types */}
           {(() => {
             const guideType = this.getGuideType();
@@ -1347,6 +1467,10 @@ class ReaderPanel extends Component {
   }
 }
 ReaderPanel.propTypes = {
+  onAuthNavigate: PropTypes.func, // ReaderApp.handleAuthNavigate, for login links inside the panel
+  pageCovered: PropTypes.bool, // something (promo modal, cookie notice) covers the page; null while unknown
+  onMySiddurChange: PropTypes.func, // (open): My Siddur opened or closed, so ReaderApp holds the promo back
+  onMySiddurSwitched: PropTypes.func, // (how, book): My Siddur switched siddur, for analytics
   initialState: PropTypes.object,
   interfaceLang: PropTypes.string,
   setCentralState: PropTypes.func,
@@ -1591,6 +1715,9 @@ class ReaderControls extends Component {
       hideHeader || connectionsHeader ? null : (
         <div className="rightButtons">
           {this.props.showGuide && <GuideButton onShowGuide={this.props.showGuide} tooltip={true} />}
+          {this.props.mySiddurNusach ? (
+            <MySiddurButton nusach={this.props.mySiddurNusach} onClick={this.props.openMySiddur} />
+          ) : null}
           <SaveButton
             historyObject={this.props.historyObject}
             tooltip={true}
@@ -1663,6 +1790,8 @@ ReaderControls.propTypes = {
   setTranslationLanguagePreference: PropTypes.func.isRequired,
   backButtonSettings: PropTypes.object,
   showTips: PropTypes.func,
+  mySiddurNusach: PropTypes.string, // set on siddur text pages: the open book's nusach, for the My Siddur button
+  openMySiddur: PropTypes.func,
 };
 
 export default ReaderPanel;

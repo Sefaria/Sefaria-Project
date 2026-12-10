@@ -55,7 +55,9 @@ helper/
 ├── texts/
 │   └── tasks.py                     # Text Celery tasks
 ├── file.py                          # Image resize/scrape
-└── webpages.py                      # URL normalization
+├── webpages.py                      # URL normalization
+├── siddur.py                        # My Siddur: siddurim offered, reader's choice (utilities.md)
+└── siddur_map.py                    # My Siddur: section map, resolve_switch (utilities.md)
 ```
 
 ## Common Patterns

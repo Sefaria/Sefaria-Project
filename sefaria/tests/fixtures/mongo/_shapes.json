@@ -179,6 +179,7 @@
     "hidden",
     "is_cited",
     "lexiconName",
+    "nusach",
     "order",
     "pubDate",
     "pubPlace",

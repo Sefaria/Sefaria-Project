@@ -246,6 +246,7 @@ jobs:
                 - 'build/ci/prepare-pytest-runner.sh'
                 - 'build/ci/restore-test-mongo.sh'
                 - 'sefaria/tests/fixtures/mongo/**'
+                - 'data/siddur/**'
                 - '.github/workflows/continuous.yaml'
 
   # Every pytest job runs on a GitHub-hosted runner; none touches a cluster.
@@ -330,6 +331,10 @@ jobs:
           scripts/test_impact scripts/pytest_minimal_dataset
       - name: Check the Mongo fixtures against the collected tests
         run: python scripts/pytest_minimal_dataset/check_fixtures.py
+      - name: Check the siddur section map
+        # Offline: structure and paragraph counts only, no network. My Siddur's switch reads this
+        # file through sefaria/helper/siddur_map.py.
+        run: python -I data/siddur/check_section_map.py data/siddur/siddur-section-map.json
       - name: Check CI parity with master's pytest selection
         # Fails if any test master's baseline selects is collected by none of the
         # pytest jobs in this workflow, pytest-corpus-job included.
