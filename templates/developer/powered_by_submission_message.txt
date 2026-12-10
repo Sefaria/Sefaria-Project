@@ -1,4 +1,4 @@
-{% load tz %}{% autoescape off %}{% if made_public %}An existing project in Developer Settings went from private to public and is waiting for review for the Powered by Sefaria gallery.{% else %}A project was submitted to Powered by Sefaria from Developer Settings and is waiting for review.{% endif %}
+{% load tz %}{% autoescape off %}{% if made_public %}An existing project in Developer Settings went from private to public. Review it for the Powered by Sefaria gallery.{% else %}A project was submitted to Powered by Sefaria from Developer Settings and is waiting for review.{% endif %}
 
 Project: {{ project_name }}
 Submitted by: {{ submitter_name|default:"(no name)" }} <{{ submitter_email }}>{% if contact_email %}
