@@ -7,9 +7,9 @@
  * the domain support/throwaway-user.js registers with). The Playwright run needs the same
  * token in TEST_MAILBOX_TOKEN.
  *
- *   const since = new Date();
+ *   // A fresh throwaway address per test, so the latest email is always this test's own.
  *   // ...click "Send confirmation email"...
- *   const link = await waitForConfirmationLink(request, baseURL, email, { since });
+ *   const link = await waitForConfirmationLink(request, baseURL, email);
  *   await page.goto(link);
  */
 
@@ -30,9 +30,9 @@ export function testMailboxPrerequisitesMissing(): string | null {
 }
 
 /**
- * Poll until a message for `address` arrives (sent at or after `since`, when given), and return it.
- * `since` compares the server's clock with this machine's; a fresh throwaway address per test
- * avoids needing it at all.
+ * Poll until a message for `address` arrives, and return it.
+ * Prefer a fresh throwaway address per test over `since`: `since` (optional, discouraged) compares
+ * the server's clock with this machine's, so clock skew can skip the right email or accept an old one.
  * Fails after `timeout` ms, so a disabled mailbox or a wrong token (both 404) shows up as a
  * clear failure rather than a silent skip.
  */
