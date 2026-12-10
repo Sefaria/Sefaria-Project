@@ -1,1 +1,1 @@
-{% autoescape off %}New Powered by Sefaria submission: {{ project_name }}{% endautoescape %}
+{% autoescape off %}{% if made_public %}Powered by Sefaria project made public: {% else %}New Powered by Sefaria submission: {% endif %}{{ project_name }}{% endautoescape %}

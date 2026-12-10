@@ -1,4 +1,4 @@
-"""The email that tells the Powered by Sefaria team a project is waiting for review."""
+"""The email that tells the Powered by Sefaria team a project is waiting for review: new, or made public."""
 
 import logging
 
@@ -23,7 +23,7 @@ def admin_change_path(request, profile_id):
     return index.rstrip("/") + "/" + change[len(index) :].lstrip("/")
 
 
-def submission_context(request, api_project, submitted_at):
+def submission_context(request, api_project, submitted_at, made_public=False):
     profile = api_project.profile
     contact_email = api_project.contact_email
     return {
@@ -35,20 +35,22 @@ def submission_context(request, api_project, submitted_at):
         "project_link": profile.project_link,
         "admin_url": request.build_absolute_uri(admin_change_path(request, profile.pk)),
         "submitted_at": submitted_at,
+        "made_public": made_public,
     }
 
 
-def send_submission_email(request, api_project_id, submitted_at):
+def send_submission_email(request, api_project_id, submitted_at, made_public=False):
     """
-    Sends one email to settings.POWERED_BY_SUBMISSION_EMAIL. Runs after the submission is saved, so a failure is
-    logged and never reaches the submitter.
+    Sends one email to settings.POWERED_BY_SUBMISSION_EMAIL. made_public: an existing project went from private
+    to public, rather than a new project being submitted. Runs after the save commits, so a failure is logged and
+    never reaches the submitter.
     """
     recipient = getattr(settings, "POWERED_BY_SUBMISSION_EMAIL", "")
     if not recipient:
         return
     try:
         api_project = ApiProject.objects.select_related("profile").get(pk=api_project_id)
-        context = submission_context(request, api_project, submitted_at)
+        context = submission_context(request, api_project, submitted_at, made_public)
         # Header values must be one line; a project name can carry newlines.
         subject = " ".join(render_to_string("developer/powered_by_submission_subject.txt", context).split())
         message = EmailMultiAlternatives(

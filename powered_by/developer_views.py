@@ -241,7 +241,9 @@ def email_confirmed_page(request):
 
 
 def submission_notifier(request):
-    return lambda api_project_id, submitted_at: send_submission_email(request, api_project_id, submitted_at)
+    return lambda api_project_id, submitted_at, made_public: send_submission_email(
+        request, api_project_id, submitted_at, made_public
+    )
 
 
 @requires_developer_settings

@@ -842,16 +842,19 @@ def _unpublish(profile):
 
 
 def _is_submission(fields, was_public):
-    """The publish form (the only save that sends Powered by answers) turning a project public: one submission."""
+    """The publish form (the only save that sends Powered by answers) turning a new project public: one submission."""
     return fields["poweredBy"] is not None and fields["visibility"] == "public" and not was_public
 
 
-def _after_submission(on_submitted, api_project):
-    """Calls on_submitted(api_project_id, submitted_at) once the transaction commits."""
+def _after_submission(on_submitted, api_project, made_public=False):
+    """
+    Calls on_submitted(api_project_id, submitted_at, made_public) once the transaction commits. made_public marks
+    an existing project going from private to public.
+    """
     if on_submitted is None:
         return
     api_project_id, submitted_at = api_project.id, timezone.now()
-    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at))
+    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at, made_public))
 
 
 @transaction.atomic
@@ -882,7 +885,8 @@ def update_project(user, project_id, data, on_submitted=None):
     """
     Restricted keys follow the website to a new address. Removing the website turns the website
     limit off on every key that had it, in the same save: the settings page warns first and names
-    those keys (Penina, 2026-11-09). on_submitted runs after commit when the save is a Powered by submission.
+    those keys (Penina, 2026-11-09). on_submitted runs after commit when the save makes a private project public,
+    with or without the publish form's answers.
     """
     api_project = _lock_owned_project(user, project_id)
     profile = api_project.profile
@@ -903,8 +907,8 @@ def update_project(user, project_id, data, on_submitted=None):
         for api_key in restricted_keys:
             api_key.allowed_origins = new_origins
             api_key.save(update_fields=["allowed_origins"])
-    if _is_submission(fields, was_public):
-        _after_submission(on_submitted, api_project)
+    if fields["visibility"] == "public" and not was_public:
+        _after_submission(on_submitted, api_project, made_public=True)
     return get_owned_project(user, project_id)
 
 
