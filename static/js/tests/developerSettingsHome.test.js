@@ -1068,6 +1068,17 @@ describe('publishing a project', () => {
     expect(button('Submit for review').disabled).toBe(false);
   });
 
+  it('asks to confirm the email when the server refuses an unconfirmed submission', async () => {
+    await openPublish();
+    server.fail('POST', 'projects/p1', 403, 'Confirm your email address to submit a project to Powered by.');
+    await click(field('Learning & Study Tools'));
+    await click(button('Submit for review'));
+    expect(screen.getAllByRole('alert')[0].textContent).toContain(
+      'Confirm your email in the banner above to publish projects.'
+    );
+    expect(heading('Publish your project')).toBeTruthy();
+  });
+
   it('cancels back to the projects', async () => {
     await openPublish();
     await click(button('Cancel'));

@@ -426,6 +426,51 @@ describe('the first project and key', () => {
     expect(field(/API key name/).value).toBe('Website key');
   });
 
+  it('keeps what was typed for the project when saving it fails, after going back and forward again', async () => {
+    await atProjectStep();
+    await fillProject();
+    server.fail('POST', 'projects', 500, 'Server error');
+    await click(button('Continue'));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    await click(button('Back'));
+    await click(button('Continue'));
+    expect(field(/Project name/).value).toBe('Daf Tracker');
+    expect(field(/Short description/).value).toBe('Tracks the daf');
+  });
+
+  it('forgets what was typed for the project once setup is left', async () => {
+    await atProjectStep();
+    await fillProject();
+    await click(button('Skip for now'));
+    await new Promise((r) => setTimeout(r, 20)); // jsdom fires popstate on a later task
+    await settle();
+    expect(heading('No projects or keys yet')).toBeTruthy();
+    // The browser's Forward reopens the skipped step, empty.
+    window.history.go(2);
+    await new Promise((r) => setTimeout(r, 20));
+    await settle();
+    expect(heading('Step 2 of 3: Your project')).toBeTruthy();
+    expect(field(/Project name/).value).toBe('');
+  });
+
+  it('goes home with Back leaving Developer Settings after a reload partway through setup', async () => {
+    await atProjectStep();
+    const reloaded = window.history.state;
+    const saved = server.state;
+    expect(reloaded.devKeys.length).toBe(reloaded.devIdx);
+    cleanup();
+    lib = loadSettings({ historyState: reloaded });
+    open(saved);
+    await settle();
+    expect(heading('Step 2 of 3: Your project')).toBeTruthy();
+    await click(button('Skip for now'));
+    await new Promise((r) => setTimeout(r, 20)); // jsdom fires popstate on a later task
+    await settle();
+    expect(heading('No projects or keys yet')).toBeTruthy();
+    // Home went back to the first Developer Settings entry, so no setup step is left below it.
+    expect(window.history.state.devIdx).toBe(0);
+  });
+
   it('goes back from About you to the welcome screen with the browser Back', async () => {
     open(SSO_NEW);
     await click(button('Get started'));

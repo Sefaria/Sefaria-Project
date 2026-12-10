@@ -616,6 +616,7 @@ const E_SERVER_COPY = [
   /* Same copy as the website field's own check. */
   [/^The website is not a valid web address/, eBi('developer.common.invalid_website.error')],
   [/^Your account has no email address/, eBi('developer.errors.no_account_email.error')],
+  [/^Confirm your email address to submit a project to Powered by/, eBi('developer.common.confirm_email_to_publish')],
   [/^A key can't be restricted to .+ because other people's sites share it/, eBi('developer.errors.shared_host.error')],
   [/^A key can't be restricted to .+ because it isn't a public domain/, eBi('developer.errors.not_a_domain.error')],
 ];
@@ -1683,8 +1684,9 @@ const ENewKey = ({ project, onBack, onCreate, failure, initialLabel }) => {
 
 /* Setup, option C (2026-11-01): the project and its first key are two steps, so a project can be saved without a key.
    Step "Your project" creates the project; step "Your API key" names the key and can be skipped (D51). */
-/* What was typed on a setup step, so going back a step and forward again keeps it. */
+/* What was typed on a setup step, so going back a step and forward again keeps it. Cleared when setup is left. */
 const eSetupDrafts = {};
+const eClearSetupDrafts = () => Object.keys(eSetupDrafts).forEach((k) => delete eSetupDrafts[k]);
 const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCreate, draft }) => {
   const form = useEProjectForm((draft && eSetupDrafts[draft]) || {});
   useEffect(() => {
@@ -1705,6 +1707,9 @@ const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCr
       delete eSetupDrafts[draft];
     }
     Promise.resolve(onCreate(form.projectBody())).catch((err) => {
+      if (draft) {
+        eSetupDrafts[draft] = form.fields;
+      }
       const onField = eFieldError(err);
       if (onField && onField.field !== 'label' && onField.field !== 'additionalEmail') {
         form.setFieldError(onField.field, onField.error);
@@ -1858,6 +1863,9 @@ const ESetupKey = ({ dots, project, onBack, backLabel, onSkip, onCreate, failure
       delete eSetupDrafts[draft];
     }
     Promise.resolve(onCreate(label.trim(), restrict.options())).catch((err) => {
+      if (draft) {
+        eSetupDrafts[draft] = label;
+      }
       const failed = keyFailure(err);
       if (failed.labelError) {
         setError(failed.labelError);
@@ -4134,6 +4142,9 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   const [started, setStartedState] = useState(eStarted);
   const setStarted = (v) => {
     eStarted = v;
+    if (!v) {
+      eClearSetupDrafts();
+    }
     setStartedState(v);
   };
 
@@ -4148,7 +4159,14 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   const writeHistory = (method, idx, v, st) => {
     try {
       window.history[method](
-        { ...(window.history.state || {}), devIdx: idx, devView: v, devStarted: !!st },
+        {
+          ...(window.history.state || {}),
+          devIdx: idx,
+          devView: v,
+          devStarted: !!st,
+          /* The entries below this one, so after a reload going home can still find the home or welcome entry. */
+          devKeys: hist.current.keys.slice(0, idx),
+        },
         '',
         window.location.href
       );
@@ -4163,6 +4181,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       const restoredView = back.devView || null;
       const restoredStarted = !!back.devStarted;
       hist.current.idx = back.devIdx;
+      hist.current.keys = (Array.isArray(back.devKeys) ? back.devKeys : []).slice(0, back.devIdx);
       hist.current.keys[back.devIdx] = histKey(restoredView, restoredStarted);
       writeHistory('replaceState', back.devIdx, restoredView, restoredStarted);
       hist.current.popped = histKey(restoredView, restoredStarted) !== histKey(view, started);
@@ -4378,6 +4397,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
     (fn) =>
     (...args) => {
       DeveloperAnalytics.stepCompleted('skipped');
+      eClearSetupDrafts();
       return fn(...args);
     };
   const advance = (attributes) => {
@@ -4395,6 +4415,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
   /* Room for one more project: under the limit and with a confirmed email, as for New project. */
   const canAddProject = state.projects.length < (state.maxProjects || 10) && accountVerified(state);
   const home = () => {
+    eClearSetupDrafts();
     setView(null);
     eScrollTop();
   };
