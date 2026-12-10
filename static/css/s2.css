@@ -19397,7 +19397,8 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 
 /* Blind-pass N6 (Penina, 2026-12-09): the "Limit to website" switch mirrors in Hebrew: off is on the right, on slides
    to the left. The common ToggleSwitch is physical (left/right), so it is flipped here. It holds no text. */
-.interface-hebrew .devPocPage .devE-tog .toggle-switch { transform: scaleX(-1); }
+.interface-hebrew .devPocPage .devE-tog .toggle-switch,
+.interface-hebrew .devPocPage .devE-restrictRow .toggle-switch { transform: scaleX(-1); }
 
 /* Blind-pass N2 (Penina, 2026-12-09): a hidden key (prefix and dots) stays on one line at 320px. */
 @media (max-width: 842px) {
