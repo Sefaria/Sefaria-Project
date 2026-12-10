@@ -9,7 +9,7 @@ spec:
   chart:
     spec:
       chart: sefaria
-      version: "0.92.5-preprod.1"
+      version: "0.96.0-preprod.2"
       sourceRef:
         kind: HelmRepository
         name: sefaria-project
@@ -45,7 +45,7 @@ spec:
     web:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-web
-        tag: "v7.11.8-preprod.1"
+        tag: "v7.19.0-preprod.1"
       replicaCount: 2
       resources:
         web:
@@ -75,7 +75,7 @@ spec:
     nodejs:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-node
-        tag: "v7.11.8-preprod.1"
+        tag: "v7.19.0-preprod.1"
       replicaCount: 1
       resources:
         requests:
@@ -88,6 +88,9 @@ spec:
     varnish:
       logging: {}
       replicaCount: 1
+      # Store JSON gzipped (~5-10x smaller), so the same storage holds more objects
+      # (see the gzipJson comment in helm-chart/sefaria/values.yaml).
+      gzipJson: true
       resources:
         requests:
           memory: "17Gi"
@@ -173,15 +176,15 @@ spec:
       #  1. A release has run first: deploy-static.yaml writes authService.image.tag, and that tag must exist in the registry.
       #     Flipping enabled alone fails rendering (image.tag is empty and required).
       #  2. The Secret auth-service-registry (key AUTH_PG_DSN) exists in this environment's namespace (preprod), provisioned via the
-      #     infrastructure repo. It does not exist yet.
-      enabled: false
-      # observe: never denies; records what would be rejected in x-sefaria-auth-result. enforce only after the preprod pass.
-      mode: observe
+      #     infrastructure repo. Provisioned 2026-11-23 (infrastructure #727).
+      enabled: true
+      # enforce: denies requests the auth service rejects. Shipped with the Django Bearer check removal (#4160). Rollback: mode: observe never denies, and with the Bearer check gone it leaves /api/knn-search open; revert #4160 too to close it.
+      mode: enforce
       replicaCount: 1
       image:
         # Release image, built by scripts/release-prepare.sh; deploy-static.yaml writes the tag on each release.
         repository: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-auth-service
-        tag: ""
+        tag: "v7.19.0-preprod.1"
       extAuth:
         # Fail open: if the auth service is down or slower than the timeout, the request goes through as the anonymous tier.
         failOpen: true
@@ -202,12 +205,13 @@ spec:
     nginx:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-asset
-        tag: "v7.11.8-preprod.1"
+        tag: "v7.19.0-preprod.1"
       SEARCH_HOST: "elasticsearch-1b-es-http.elasticsearch.svc"
       SEARCH_PORT: "9200"
       SEARCH_PATH: ""
       SEARCH_SSL_ENABLE: false
-      disableScraping: false
+      # robots.txt Disallow: / and an X-Robots-Tag: noindex header, so preprod stays out of search indexes
+      disableScraping: true
       replicaCount: 1
       resources:
         requests:
@@ -268,7 +272,7 @@ spec:
       SERVER_EMAIL: "dev@sefaria.org"
       CRM_TYPE: "SALESFORCE"
       FAIL_GRACEFULLY: "True"
-      # The chart default is also "False". Pinned here on purpose: preprod shares prod's database, and
-      # the release preflight (preflight.sh, on branch tooling/api-keys-phase1-testing) requires this explicit "False"
-      # until prod runs the release.
-      DEVELOPER_SETTINGS_ENABLED: "False"
+      # Developer settings for staff (is_staff) only. Preprod shares prod's database, so this is on only now that prod
+      # runs the same release (promoted 2026-11-23).
+      DEVELOPER_SETTINGS_ENABLED: "True"
+      DEVELOPER_SETTINGS_STAFF_ONLY: "True"

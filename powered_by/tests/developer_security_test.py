@@ -155,6 +155,7 @@ class ProjectCapTest(DeveloperApiTestCase):
 
         self.assertEqual(status, 400)
         self.assertIn(f"at most {developer.MAX_PROJECTS_PER_ACCOUNT} projects", body["error"])
+        self.assertIn("developers@sefaria.org", body["error"])
         self.assertEqual(ApiProject.objects.filter(owner=self.user).count(), developer.MAX_PROJECTS_PER_ACCOUNT)
 
     def test_N_CR7_a_deleted_project_frees_a_slot(self):
@@ -373,6 +374,26 @@ class NoStoreTest(DeveloperApiTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assert_no_store(response)
+
+    def test_developer_settings_pages_load_no_session_recording_tools(self):
+        from django.test import RequestFactory
+
+        from sefaria.system.context_processors import global_settings
+
+        self.set_up_developer()
+        page = self.client.get("/settings/developer").content.decode()
+
+        self.assertNotIn("vwoCode", page)
+        self.assertNotIn("static.hotjar.com", page)
+        factory = RequestFactory()
+        self.assertTrue(global_settings(factory.get("/settings/developer/projects/p1"))["SESSION_RECORDING_OFF"])
+        # The Developer tab can be opened from Account settings without a page load.
+        self.assertTrue(global_settings(factory.get("/settings/account"))["SESSION_RECORDING_OFF"])
+        account = self.client.get("/settings/account").content.decode()
+        self.assertNotIn("vwoCode", account)
+        self.assertNotIn("static.hotjar.com", account)
+        self.assertIn("sessionRecordingOff", account)
+        self.assertFalse(global_settings(factory.get("/texts"))["SESSION_RECORDING_OFF"])
 
     def test_the_account_settings_page_embeds_the_developer_state_and_is_no_store_too(self):
         response = self.client.get("/settings/account")

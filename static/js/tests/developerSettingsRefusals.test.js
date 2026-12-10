@@ -24,6 +24,7 @@ import {
   type,
   within,
 } from './developerSettingsTestUtils';
+import Sefaria from '../sefaria/sefaria';
 
 jest.mock('../sefaria/sefaria', () => require('./developerSettingsTestUtils').sefariaMock());
 jest.mock('../sefaria/sefariaJquery', () => require('./developerSettingsTestUtils').jqueryMock());
@@ -170,6 +171,89 @@ describe('refused saves', () => {
     expect(server.calls()).toEqual(['POST projects/p1']);
     expect(screen.getByText('Invalid website')).toBeTruthy();
   });
+
+  it('explains why a key cannot be limited to a shared host, instead of asking to try again', async () => {
+    open({ ...READY, projects: [project(1, { websiteUrl: 'https://sites.google.com/view/daf', keys: [key(1)] })] });
+    server.fail(
+      'POST',
+      'keys/k1',
+      400,
+      "A key can't be restricted to sites.google.com, because other people's sites share it. Use your site's own " +
+        'address, such as yourapp.sites.google.com, or leave the key unrestricted.'
+    );
+    await click(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }));
+    // The copy lives in Weblate, so look it up by key rather than pinning its wording here.
+    expect(screen.getByText(Sefaria._keyedString('developer.errors.shared_host.error', 'en'))).toBeTruthy();
+    expect(screen.queryByText("Something went wrong and your change wasn't saved. Please try again.")).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }).checked).toBe(false);
+  });
+
+  it('explains that a local address is not a public domain, not that it is a shared host', async () => {
+    open({ ...READY, projects: [project(1, { websiteUrl: 'http://localhost:3000', keys: [key(1)] })] });
+    server.fail(
+      'POST',
+      'keys/k1',
+      400,
+      "A key can't be restricted to localhost, because it isn't a public domain. Leave keys you use for local " +
+        'development unrestricted.'
+    );
+    await click(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }));
+    expect(screen.getByText(Sefaria._keyedString('developer.errors.not_a_domain.error', 'en'))).toBeTruthy();
+    expect(screen.queryByText(Sefaria._keyedString('developer.errors.shared_host.error', 'en'))).toBeNull();
+  });
+});
+
+describe('a stale tab, after the session ended', () => {
+  const LOGIN = '/login?next=%2Fsettings%2Fdeveloper';
+  let originalLocation = null;
+
+  beforeEach(() => {
+    originalLocation = window.location;
+    delete window.location;
+    window.location = {
+      reload: jest.fn(),
+      href: 'http://localhost/settings/developer',
+      pathname: '/settings/developer',
+    };
+  });
+
+  afterEach(() => {
+    window.location = originalLocation;
+  });
+
+  it('sends the visitor to log in when a save is refused for no login (401)', async () => {
+    open({ ...READY, projects: [] });
+    server.fail('POST', 'profile', 401, 'Log in to use developer settings.');
+    await click(button('Edit profile'));
+    await click(button('Save'));
+    expect(window.location.href).toBe(LOGIN);
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+  });
+
+  it("sends the visitor to log in when the CSRF check fails after a logout (Django's 403 page)", async () => {
+    open({ ...READY, projects: [project(1, { keys: [key(1)] })] });
+    server.fail('DELETE', 'keys/k1', 403, undefined, { html: true });
+    await click(button('Delete key, Key 1'));
+    await click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+    expect(window.location.href).toBe(LOGIN);
+  });
+
+  it('sends the visitor to log in when showing a key is refused for no login', async () => {
+    open({ ...READY, projects: [project(1, { keys: [key(1)] })] });
+    server.fail('POST', 'keys/k1/value', 401, 'Log in to use developer settings.');
+    await click(button('Show key, Key 1'));
+    expect(window.location.href).toBe(LOGIN);
+  });
+
+  it("keeps the visitor on the page for the API's own 403, a refusal with a reason", async () => {
+    open({ ...READY, projects: [project(1)] });
+    server.fail('POST', 'projects/p1/keys', 403, 'Confirm your email first.');
+    await click(within(projectSection('Project 1')).getByRole('button', { name: 'Add key' }));
+    type(field(/API key name/), 'Key');
+    await click(button('Create API key'));
+    expect(window.location.href).toBe('http://localhost/settings/developer');
+    expect(heading('Create an API key for Project 1')).toBeTruthy();
+  });
 });
 
 describe('after the account email changes', () => {
@@ -198,7 +282,9 @@ describe('after the account email changes', () => {
 
   it('keeps projects and keys on show, but offers no new ones until the address is confirmed', async () => {
     open({ ...RECONFIRM, projects: [project(1, { keys: [key(1)] })] });
-    expect(screen.getByText('To create new projects and keys, first confirm your email.')).toBeTruthy();
+    expect(
+      screen.getByText('To create new projects and keys, or publish a project, first confirm your email.')
+    ).toBeTruthy();
     const newProject = button('New project');
     const addKey = within(projectSection('Project 1')).getByRole('button', { name: 'Add key' });
     [newProject, addKey].forEach((b) => {
