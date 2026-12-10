@@ -244,6 +244,10 @@ http {
     # Look into security cost of simply serving every host
     resolver 8.8.8.8 8.8.4.4;
 
+    # Content source for the mobile app's message files: "sefaria" serves them from Django, anything else
+    # redirects to Strapi. Set from the SITE_CONTENT_SOURCE env var, the same setting Django reads.
+    set $site_content_source "${SITE_CONTENT_SOURCE}";
+
     # Return error on forbidden methods
     if ( $request_method !~ ^(GET|POST|HEAD|PUT|PATCH|DELETE|OPTIONS)$ ) {
       return 405;
@@ -292,10 +296,16 @@ http {
     }
 
     location /static/mobile/message-en.json {
+      if ($site_content_source = "sefaria") {
+        rewrite ^ /api/site-content/mobile-message/en last;
+      }
       return 301 ${STRAPI_LOCATION}/api/mobile-message;
     }
 
     location /static/mobile/message-he.json {
+      if ($site_content_source = "sefaria") {
+        rewrite ^ /api/site-content/mobile-message/he last;
+      }
       return 301 ${STRAPI_LOCATION}/api/mobile-message-he;
     }
 
@@ -335,6 +345,10 @@ http {
     # parameterize line below
     # Look into security cost of simply serving every host
     resolver 8.8.8.8 8.8.4.4;
+
+    # Content source for the mobile app's message files: "sefaria" serves them from Django, anything else
+    # redirects to Strapi. Set from the SITE_CONTENT_SOURCE env var, the same setting Django reads.
+    set $site_content_source "${SITE_CONTENT_SOURCE}";
 
     # Return error on forbidden methods
     if ( $request_method !~ ^(GET|POST|HEAD|PUT|PATCH|DELETE|OPTIONS)$ ) {
@@ -402,10 +416,16 @@ http {
     }
 
     location /static/mobile/message-en.json {
+      if ($site_content_source = "sefaria") {
+        rewrite ^ /api/site-content/mobile-message/en last;
+      }
       return 301 ${STRAPI_LOCATION}/api/mobile-message;
     }
 
     location /static/mobile/message-he.json {
+      if ($site_content_source = "sefaria") {
+        rewrite ^ /api/site-content/mobile-message/he last;
+      }
       return 301 ${STRAPI_LOCATION}/api/mobile-message-he;
     }
 

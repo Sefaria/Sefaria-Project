@@ -120,6 +120,8 @@ spec:
               secretKeyRef:
                 name: {{ .Values.secrets.localSettings.ref }}
                 key: STRAPI_LOCATION
+          - name: SITE_CONTENT_SOURCE
+            value: {{ .Values.localSettings.SITE_CONTENT_SOURCE | default "strapi" | quote }}
           {{- if .Values.mongo.enabled }}
           - name: MONGO_HOST
             value: {{ .Values.deployEnv }}-mongo
