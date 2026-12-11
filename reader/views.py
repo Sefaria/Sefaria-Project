@@ -2415,7 +2415,7 @@ def complete_version_api(request):
         count_after = int(request.POST.get("count_after", 0))
         version_change = VersionChange(
             raw_version=data,
-            uid=request.user.id,
+            uid=uid,
             method=method,
             patch=patch,
             count_after=count_after,
@@ -2448,15 +2448,17 @@ def complete_version_api(request):
         return jsonResponse({"error": f"No index named: {title}"})
 
     if not request.user.is_authenticated:
-        key = body_data.get("apikey")[0]
+        key = (body_data.get("apikey") or [None])[0]
         if not key:
             return jsonResponse({"error": "You must be logged in or use an API key to save texts."})
         apikey = db.apikeys.find_one({"key": key})
         method = "API"
         if not apikey:
             return jsonResponse({"error": "Unrecognized API key."})
+        uid = apikey["uid"]
     else:
         method = None
+        uid = request.user.id
         internal_do_post = staff_member_required(csrf_protect(internal_do_post))
 
     return internal_do_post(request)
@@ -3426,7 +3428,9 @@ def category_api(request, path=None):
         else:
             return jsonResponse({"error": "Only Sefaria Moderators can add or delete categories."})
 
-        j = request.body
+        # The admin UI sends a JSON body; API-key clients (e.g. scripts/move_draft_text.py) send it
+        # form-encoded as json=...&apikey=..., since the key is read from request.POST above.
+        j = request.POST.get("json") or request.body
         if not j:
             return jsonResponse({"error": "Missing data in POST request."})
         j = json.loads(j)

@@ -5540,7 +5540,12 @@ class Library:
         :param old_ref:
         :return:
         """
-        self.get_toc_tree().update_title(indx, old_ref=old_ref, recount=False)
+        if self.get_toc_tree().update_title(indx, old_ref=old_ref, recount=False) is False:
+            # This process's tree is missing the index's category: rebuild the tree from Mongo
+            # (which picks up the category and this index) and publish it, instead of crashing
+            # after the index was already saved.
+            self.rebuild_toc()
+            return
         gen_cache.mark_fresh("toc_tree")
 
         self.rebuild_toc(skip_toc_tree=True)
@@ -6709,16 +6714,16 @@ def process_index_title_change_in_core_cache(indx, **kwargs):
 def process_index_change_in_core_cache(indx, **kwargs):
     if kwargs.get("is_new"):
         library.add_index_record_to_cache(indx)
-        library.reset_text_titles_cache()
-
     else:
         library.refresh_index_record_in_cache(indx)
-        library.reset_text_titles_cache()
+    library.reset_text_titles_cache()
 
-        if USE_VARNISH:
-            from sefaria.system.varnish.wrapper import invalidate_title
+    if USE_VARNISH:
+        # Also for a new index: any request for the title before it existed (a reader, or a
+        # script checking whether it exists) cached a "No book named ..." answer, served as 200.
+        from sefaria.system.varnish.wrapper import invalidate_title
 
-            invalidate_title(indx.title)
+        invalidate_title(indx.title)
 
 
 def process_index_change_in_toc(indx, **kwargs):
