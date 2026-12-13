@@ -1722,7 +1722,8 @@ def get_user_history_props(request):
 @login_required
 def user_history_content(request):
     """
-    Unified user history view that works for both library and sheets modules
+    Unified user history view that works for both library and sheets modules.
+    Logged-in only: logged out there's only one book kept, so there's no history to show (Penina, 2026-12-13).
     """
     # The library's history page opens on the Books view, which loads its own data; the activity list loads when
     # it's chosen, so rendering it here would be wasted.
