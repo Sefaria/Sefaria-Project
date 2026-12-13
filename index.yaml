@@ -2,6 +2,21 @@ apiVersion: v1
 entries:
   sefaria:
   - apiVersion: v2
+    appVersion: v7.26.0
+    created: "2026-12-13T10:52:36.305773595Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 163f65167e0314bb8265a4be3a5304a02fe36fa85b0f52782f076116f1c1c0b6
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.1-fixknn-search-upstream-timeouts-96264a8.1.tgz
+    version: 0.98.1-fixknn-search-upstream-timeouts-96264a8.1
+  - apiVersion: v2
     appVersion: v7.24.1
     created: "2026-12-13T10:38:15.430020716Z"
     description: Chart to deploy complete Sefaria environment
@@ -27435,4 +27450,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-13T10:38:15.4262885Z"
+generated: "2026-12-13T10:52:36.300564952Z"
