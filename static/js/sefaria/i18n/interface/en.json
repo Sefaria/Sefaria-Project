@@ -1031,5 +1031,6 @@
     "developer.change_site_dialog.header": "Change the website?",
     "developer.change_site_dialog.consequence.body": "Changing the website will limit these keys to {new_host} instead.",
     "developer.change_site_dialog.confirm.button": "Change the website",
-    "developer.project_form.website.domain_only.hint": "We'll save just the domain: {host}."
+    "developer.project_form.website.domain_only.hint": "We'll save just the domain: {host}.",
+    "book_page.versions_and_licenses": "Versions & Licenses"
 }
