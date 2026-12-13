@@ -185,17 +185,19 @@ class LinkerEntityRecognizer:
         span: NESpan,
         part_span: NESpan,
     ) -> NESpan | None:
+        # Part spans are relative to the citation's own text (see `_deserialize_raw_ref`), not to the doc.
+        _, part_span_end = part_span.range
         if ipart == len(part_span_list) - 1:
             curr_doc = span.doc
-            _, part_span_end = part_span.range
+            span_start, _ = span.range
+            cont_start = span_start + part_span_end
             if ispan == len(named_entities) - 1:
-                dh_cont = curr_doc.subspan(slice(part_span_end, None))
+                dh_cont = curr_doc.subspan(slice(cont_start, None))
             else:
                 next_span_start, _ = named_entities[ispan + 1].span.range
-                dh_cont = curr_doc.subspan(slice(part_span_end, next_span_start))
+                dh_cont = curr_doc.subspan(slice(cont_start, max(cont_start, next_span_start)))
         else:
-            _, part_span_end = part_span.range
             next_part_span_start, _ = part_span_list[ipart + 1].range
-            dh_cont = part_span.subspan(slice(part_span_end, next_part_span_start))
+            dh_cont = part_span.doc.subspan(slice(part_span_end, next_part_span_start))
 
         return dh_cont

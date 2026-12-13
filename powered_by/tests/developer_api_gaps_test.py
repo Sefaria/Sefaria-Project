@@ -281,7 +281,7 @@ class AddressTakenTest(DeveloperApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             page_props(response.content.decode("utf-8"))["initialDeveloperEmailLink"],
-            {"status": "address-in-use", "key": key},
+            {"status": "address-in-use", "key": key, "account": self.user.id},
         )
         self.assertFalse(EmailAddress.objects.get(user=self.user).verified)
         self.assertFalse(UserProfile(id=self.user.id).settings.get(developer.ENABLED_SETTING))
