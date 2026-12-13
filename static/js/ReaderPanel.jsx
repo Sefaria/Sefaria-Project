@@ -42,7 +42,11 @@ import { ElasticSearchQuerier } from './ElasticSearchQuerier';
 import { SheetsHomePage } from './sheets/SheetsHomePage';
 import { TopicsLandingPage } from './TopicLandingPage/TopicsLandingPage';
 import ReaderDisplayOptionsMenu from './ReaderDisplayOptionsMenu';
-import { CurrentlyLearningMobileButton } from './CurrentlyLearning';
+import {
+  CurrentlyLearningMobileButton,
+  CurrentlyLearningWelcomeBack,
+  CurrentlyLearningFirstRead,
+} from './CurrentlyLearning';
 import GuideOverlay from './GuideOverlay';
 import { shouldUseEditor } from './sefaria/sheetsUtils';
 import { DropdownMenu } from './common/DropdownMenu';
@@ -1577,16 +1581,17 @@ class ReaderControls extends Component {
       </div>
     );
 
-    // On mobile the reader's controls stand in for the site header, which has the currently learning button.
+    // On phones the reader's bar replaces the site header, so it carries the Currently Learning button. Elsewhere (desktop
+    // windows of any width) the site header is visible and has it, so showing it here too would duplicate it.
     const showCurrentlyLearning = !this.props.multiPanel && Sefaria.activeModule === Sefaria.LIBRARY_MODULE;
     let leftControls =
       hideHeader || connectionsHeader ? null : (
         <div className="leftButtons">
           {this.props.multiPanel ? <CloseButton onClick={this.props.closePanel} /> : null}
           {this.props.multiPanel ? null : <MenuButton onClick={this.props.openMobileNavMenu} />}
-          <SaveButton placeholder={true} />
-          {/* Balances the currently learning button on the right, so the title stays centered. */}
-          {showCurrentlyLearning && <SaveButton placeholder={true} />}
+          {/* Desktop: balances the bookmark on the right. On phones the two sides are equal widths in CSS instead, which
+              keeps the title centered whatever the right side holds. */}
+          {this.props.multiPanel ? <SaveButton placeholder={true} /> : null}
         </div>
       );
 
@@ -1597,11 +1602,14 @@ class ReaderControls extends Component {
         <div className="rightButtons">
           {this.props.showGuide && <GuideButton onShowGuide={this.props.showGuide} tooltip={true} />}
           {showCurrentlyLearning && <CurrentlyLearningMobileButton />}
-          <SaveButton
-            historyObject={this.props.historyObject}
-            tooltip={true}
-            toggleSignUpModal={this.props.toggleSignUpModal}
-          />
+          {/* On phones, saving moved to the resources panel ("Save to Favorites"). */}
+          {this.props.multiPanel ? (
+            <SaveButton
+              historyObject={this.props.historyObject}
+              tooltip={true}
+              toggleSignUpModal={this.props.toggleSignUpModal}
+            />
+          ) : null}
           <DropdownMenu positioningClass="readerDropdownMenu" buttonComponent={displaySettingsButton}>
             {displaySettingsMenu}
           </DropdownMenu>
@@ -1631,12 +1639,21 @@ class ReaderControls extends Component {
           {centerContent}
           {rightControls}
         </div>
+        {/* Welcome back mockup, shape B: hangs from the history icon */}
+        {showCurrentlyLearning && !connectionsHeader && (
+          <CurrentlyLearningWelcomeBack book={this.props.currentBook()} variant="b" />
+        )}
+        {showCurrentlyLearning && !connectionsHeader && <CurrentlyLearningFirstRead />}
       </header>
     );
     return (
       <div className="readerControlsOuter">
         {connectionsHeader ? null : <CategoryColorLine category={this.props.currentCategory()} />}
         {readerControls}
+        {/* Welcome back mockup, shape A: a strip in the banner's place */}
+        {showCurrentlyLearning && !connectionsHeader && !hideHeader && (
+          <CurrentlyLearningWelcomeBack book={this.props.currentBook()} variant="a" />
+        )}
         {banner}
       </div>
     );

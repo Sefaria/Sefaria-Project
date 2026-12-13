@@ -3271,7 +3271,8 @@ Sefaria = extend(Sefaria, {
   },
   mergeAnonHistory: function () {
     // Called in the browser for a logged-in reader: moves what they read before logging in (or signing up) into
-    // their account.
+    // their account, all of it, automatically. (Penina, 2026-12-13: a modal to choose which texts, for shared
+    // computers, was tried and dropped: it collided with logging in from in-page prompts and other pop-ups.)
     if (!$.cookie('user_history')) {
       return;
     }

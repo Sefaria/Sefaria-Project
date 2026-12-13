@@ -2,14 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import Sefaria from './sefaria/sefaria';
-import {
-  GlobalWarningMessage,
-  InterfaceLanguageMenu,
-  InterfaceText,
-  LanguageToggleButton,
-  DonateLink,
-  useOnceFullyVisible,
-} from './Misc';
+import { GlobalWarningMessage, InterfaceLanguageMenu, InterfaceText, DonateLink, useOnceFullyVisible } from './Misc';
 import { ProfilePic } from './ProfilePic';
 import { HeaderAutocomplete } from './HeaderAutocomplete';
 import {
@@ -307,7 +300,7 @@ const Header = (props) => {
   const librarySavedIcon = (
     <Button
       variant="icon-only"
-      icon="bookmarkset_outline_mdl"
+      icon="lucide_star"
       ariaLabel={Sefaria._('Saved items')}
       href="/saved"
       targetModule={Sefaria.LIBRARY_MODULE}
@@ -378,7 +371,9 @@ const Header = (props) => {
 
           {Sefaria._uid && (props.module === Sefaria.LIBRARY_MODULE ? librarySavedIcon : voicesNotificationIcon)}
 
-          {props.module === Sefaria.LIBRARY_MODULE && <CurrentlyLearningHeaderDropdown />}
+          {props.module === Sefaria.LIBRARY_MODULE && (
+            <CurrentlyLearningHeaderDropdown inReader={props.firstPanel?.mode === 'Text'} />
+          )}
 
           <ModuleSwitcher />
 
@@ -392,11 +387,6 @@ const Header = (props) => {
     </>
   );
 
-  // Language toggle logic - show on mobile for specific menu pages
-  const languageToggleMenus = ['navigation', 'saved', 'history', 'notes'];
-  const hasLanguageToggle =
-    Sefaria.interfaceLang !== 'hebrew' && languageToggleMenus.includes(props?.firstPanel?.menuOpen);
-
   const mobileHeaderContent = (
     <>
       <div>
@@ -407,12 +397,9 @@ const Header = (props) => {
 
       <div className="mobileHeaderCenter">{Sefaria._siteSettings.TORAH_SPECIFIC && logo}</div>
 
+      {/* The language toggle that was here now sits beside the page title, as on desktop. */}
+      {/* The language toggle that was here now sits beside the page title, as on desktop. */}
       <div className="mobileHeaderRight">
-        {hasLanguageToggle && (
-          <div className={props.firstPanel?.settings?.language + ' mobileHeaderLanguageToggle'}>
-            <LanguageToggleButton toggleLanguage={props.toggleLanguage} />
-          </div>
-        )}
         {props.module === Sefaria.LIBRARY_MODULE && <CurrentlyLearningMobileButton />}
       </div>
     </>
@@ -584,7 +571,7 @@ const MobileNavMenu = ({
               <>
                 <Button
                   variant="secondary"
-                  icon="bookmarkset_outline_mdl"
+                  icon="lucide_star"
                   alt={Sefaria._('header.bookmarks')}
                   href="/saved"
                   onClick={close}
@@ -604,7 +591,7 @@ const MobileNavMenu = ({
                 </a>
                 <Button
                   variant="secondary"
-                  icon="bookmarkset_outline_mdl"
+                  icon="lucide_star"
                   alt={Sefaria._('header.bookmarks')}
                   href="/saved"
                   onClick={close}

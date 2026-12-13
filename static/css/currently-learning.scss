@@ -58,6 +58,18 @@ $icon-button-radius: 6px; // NO TOKEN: radius
     display: inline-flex;
     align-items: center;
     gap: var(--spacing-xsmall);
+
+    // The row's gap is the space between the words and the count: one space in either language, with nothing after
+    // the closing parenthesis (a space character inside the count landed after it in Hebrew) (Penina, 2026-12-13)
+    .clMoreCount {
+      white-space: nowrap;
+    }
+
+    .clArrow {
+      width: var(--icon-medium);
+      height: var(--icon-medium);
+      flex-shrink: 0;
+    }
   }
 
   // Rows: the header's list and the history page
@@ -80,7 +92,7 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 
   .clStripe {
-    width: var(--spacing-xsmall);
+    width: var(--global-border-width-400); // TODO(design system): core token, no semantic border width above 2px yet
     align-self: stretch;
     flex-shrink: 0;
   }
@@ -220,57 +232,186 @@ $icon-button-radius: 6px; // NO TOKEN: radius
     }
   }
 
+  // Each card spans four rows of the row's grid (title, place, day, button), so they line up across the row whatever
+  // the titles' lengths
   .clCard {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    justify-items: start;
+    align-content: start;
     min-width: 0;
     padding: var(--spacing-medium) var(--spacing-large) var(--spacing-large);
     border: var(--border-width-thin) solid var(--border-default);
-    border-top: var(--spacing-xsmall) solid var(--border-default); // the book's category color, set inline
+    border-top: var(--global-border-width-400) solid var(--border-default); // 4px; TODO(design system): core token, no semantic border width above 2px yet. the book's category color, set inline
     background: var(--surface-page);
 
+    // At most 2 lines; the full title is in a tooltip
     .clBook {
-      font-size: var(--serif-h3-font-size);
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      font-size: var(--serif-body-font-size); // 18px, so most long titles fit in 2 lines
       line-height: 1.25; // NO TOKEN: typography
       padding-top: var(--spacing-xsmall);
       overflow-wrap: anywhere;
     }
 
+    // "Left off at …" on one line, cut with "…" (a few complex texts give very long places)
     .clPlace {
+      justify-self: stretch; // the card's width, not the text's (the card lines items up at the start)
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
       margin: var(--spacing-xsmall) 0 0;
+      font-size: var(--sans-serif-small-font-size);
       color: var(--text-secondary);
     }
 
-    .clContinue {
-      margin-top: auto;
+    .clPin {
+      flex-shrink: 0;
+      width: var(--icon-small);
+      height: var(--icon-small);
+      color: var(--icon-muted);
     }
 
-    .clCardWhen + .clContinue {
+    .clCardWhen {
+      margin: var(--spacing-2xsmall) 0 0;
+      font-size: var(--sans-serif-small-font-size);
+      color: var(--text-muted);
+    }
+
+    .clContinue {
+      align-self: end;
       margin-top: var(--spacing-large);
+    }
+
+    // The arrow at the card's end; its link covers the whole card
+    position: relative;
+
+    &:has(.clCardContinue:focus-visible) {
+      outline: var(--border-width-thick) solid var(--action-primary);
+      outline-offset: var(--spacing-2xsmall);
+    }
+
+    // Ghost button: no fill or border until hovered (anywhere on the card)
+    .clCardContinue {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--spacing-xsmall);
+      align-self: end;
+      min-height: var(--spacing-5xlarge); // a 44px target
+      padding: 0 var(--spacing-medium);
+      margin-top: var(--spacing-medium);
+      margin-inline-start: calc(-1 * var(--spacing-medium)); // the text lines up with the card's other text
+      // The 44px target reaches into the card's bottom padding, so the words sit about as close to the bottom edge as
+      // the title does to the top
+      margin-bottom: calc(-1 * var(--spacing-medium));
+      border-radius: 6px; // NO TOKEN: matches the shared Button's corner
+      font-size: var(--sans-serif-small-font-size);
+      font-weight: 600; // NO TOKEN: typography
+      color: var(--action-primary);
+      white-space: nowrap;
+
+      // The whole card is the link, the 4px color bar on top included (Penina, 2026-12-13)
+      &::after {
+        content: '';
+        position: absolute;
+        inset: calc(-1 * var(--global-border-width-400)) 0 0;
+      }
+
+      &:focus-visible {
+        outline: none; // the card shows the focus ring
+      }
+
+      .clArrow {
+        width: var(--icon-medium);
+        height: var(--icon-medium);
+      }
+    }
+
+    // No underline at rest; on hover (anywhere on the card) the words are underlined
+    .clCardContinue,
+    .clCardContinue * {
+      text-decoration: none;
+    }
+
+    &:hover .clCardContinue span {
+      text-decoration: underline;
+    }
+
+    &:hover .clCardContinue {
+      color: var(--action-primary-hover);
     }
   }
 
-  .clCardWhen {
-    margin: var(--spacing-2xsmall) 0 0;
+  // The space for books still to come, as wide as the empty columns: the sign-up card's quiet dashed look, with one
+  // muted line
+  .clEmptySlot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-subtle);
+    border: var(--border-width-thin) dashed var(--border-default);
+    border-top: var(--global-border-width-400) solid var(--border-default); // TODO(design system): core token, no semantic border width above 2px yet
+  }
+
+  .clEmptySlotText {
+    margin: 0;
+    padding-inline: var(--spacing-large);
     font-size: var(--sans-serif-small-font-size);
+    line-height: 1.45; // NO TOKEN: typography
+    text-align: center;
     color: var(--text-muted);
   }
 
+  // Logged out: the sign-up pitch in the wide space beside their one book, as the empty slot logged in: the same quiet
+  // dashed look, centered. Its own layout (not the cards' shared rows), so it doesn't stretch the book card.
   .clSignUpCard {
-    justify-content: flex-start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
     background: var(--surface-subtle);
     border: var(--border-width-thin) dashed var(--border-default);
-    border-top: var(--spacing-xsmall) solid var(--border-default);
+    border-top: var(--global-border-width-400) solid var(--border-default); // TODO(design system): core token, no semantic border width above 2px yet
 
     .clEmptyTitle {
-      padding-top: var(--spacing-xsmall);
-      font-size: var(--serif-h3-font-size);
+      font-size: var(--serif-body-font-size); // 18px, as the book titles
       line-height: 1.25; // NO TOKEN: typography
+      color: var(--text-primary);
     }
 
-    .clEmptyBody {
+    .clSignIn {
       margin-top: var(--spacing-small);
+    }
+
+    // The Library Assistant wall's desktop size, as the welcome back card
+    .clSignInOptions {
+      gap: var(--spacing-2xlarge);
+      margin-top: var(--spacing-large);
+    }
+
+    .clSignInOption,
+    .clSignInCircle {
+      width: var(--spacing-4xlarge);
+      height: var(--spacing-4xlarge);
+    }
+
+    .clSignInOption {
+      width: var(--spacing-5xlarge);
+      height: var(--spacing-5xlarge);
+    }
+
+    .clSignInCircle img,
+    .clSignInCircle svg {
+      width: var(--icon-medium);
+      height: var(--icon-medium);
     }
   }
 
@@ -278,6 +419,15 @@ $icon-button-radius: 6px; // NO TOKEN: radius
     margin-top: var(--spacing-large);
     display: flex;
     justify-content: center;
+  }
+
+  // History page Texts view: the header list's rows (same truncation), with more room (Penina, 2026-12-13)
+  &.clHistory .clCompactRow > a {
+    padding-block: var(--spacing-medium);
+  }
+
+  &.clHistory .clCompactText {
+    gap: var(--spacing-2xsmall);
   }
 }
 
@@ -293,6 +443,11 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   padding: 0 var(--spacing-large);
   font-size: var(--sans-serif-small-font-size);
   white-space: nowrap;
+
+  // A deeper navy on hover: the design system's hover token (navy-800)
+  &:hover {
+    background-color: var(--action-primary-hover);
+  }
 
   &:focus-visible {
     @include focus-ring;
@@ -434,13 +589,209 @@ $icon-button-radius: 6px; // NO TOKEN: radius
 
 .clMobileButton.clIconButton {
   @include icon-button;
+
+  &.open {
+    color: var(--icon-default); // open: the design system's default (dark) icon color
+  }
 }
 
 .readerControls .rightButtons .clMobileButton {
   margin: 0;
 }
 
-// Mobile sheet: from the trailing edge, 85% wide
+// Size and color from design-system tokens. In the site header it matches the menu button (24px, the same gray);
+// in the reader's bar it matches its neighbors (18px).
+.clMobileButton.clIconButton {
+  color: var(--icon-muted);
+
+  .clMobileIcon {
+    width: var(--icon-large);
+    height: var(--icon-large);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.readerControls .clMobileButton.clIconButton .clMobileIcon {
+  width: var(--icon-medium);
+  height: var(--icon-medium);
+}
+
+// The display-settings "A" beside it sits on a text baseline, 1.5px below the bar's middle; match its center.
+.readerControls .clMobileButton.clIconButton {
+  padding-top: 3px; // NO TOKEN: optical alignment with the A icon
+}
+
+// Logged out: a line of text over the Library Assistant's round Google / Apple / email buttons
+.clSignIn {
+  text-align: center;
+
+  &.clSignInStart {
+    text-align: start;
+  }
+}
+
+.clSignInText {
+  margin: 0;
+  font-size: var(--sans-serif-small-font-size);
+  line-height: 1.5; // NO TOKEN: typography
+  color: var(--text-secondary);
+}
+
+.clSignInOptions {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--spacing-2xsmall);
+
+  .clSignInStart & {
+    justify-content: flex-start;
+    margin-inline-start: calc(-1 * var(--spacing-small)); // lines the first circle up with the text
+  }
+}
+
+// A 44px tap target around a 30px circle
+.mobileNavMenu a.clSignInOption,
+.clSignInOption {
+  width: var(--spacing-5xlarge);
+  height: var(--spacing-5xlarge);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+
+  &:focus-visible {
+    @include focus-ring;
+
+    border-radius: 50%;
+  }
+
+  &:hover .clSignInCircle {
+    background: var(--surface-hover-accent); // blue-100 #F0F7FF, the LA wall's hover
+  }
+}
+
+.clSignInCircle {
+  width: 30px; // NO TOKEN: size
+  height: 30px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  // TODO(design system): known exception. Products shouldn't use core tokens directly, but there's no semantic
+  // token for a light blue border yet. When that design-system work happens, swap this for the semantic token
+  // and hook the Library Assistant wall's circles (#B8D3F0, left as is until then) to it too, so they match.
+  border: var(--border-width-thin) solid var(--core-navy-300);
+  border-radius: 50%;
+  background: var(--surface-page);
+  color: var(--action-primary); // navy-700, Sefaria blue: the email icon
+
+  img {
+    width: 15px; // NO TOKEN: size
+    height: 15px;
+    margin: 0;
+    position: static;
+  }
+}
+
+// Compact list: the mobile menu and the reader's sheet. Each book is one link.
+.currentlyLearning .clCompactList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.clCompactRow {
+  border-bottom: var(--border-width-thin) solid var(--border-default);
+
+  .mobileNavMenu & > a,
+  & > a {
+    display: flex;
+    align-items: stretch;
+    gap: var(--spacing-medium);
+    min-height: var(--spacing-5xlarge);
+    padding: var(--spacing-small) 0;
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+
+  .clStripe {
+    width: var(--spacing-2xsmall);
+    flex-shrink: 0;
+  }
+}
+
+.clCompactText {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+// At most 2 lines, as the homepage cards
+.clCompactTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--serif-body-font-size);
+  color: var(--text-primary);
+}
+
+.clCompactPlace {
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-muted);
+}
+
+// Book rows: "Left off at … · day" on one line. The place is cut with "…" when it's too long; the day comes after it
+// only when both fit, otherwise it wraps onto a second line that's hidden (a few complex texts give very long places).
+.clCompactPlace {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1lh;
+  overflow: hidden;
+  line-height: 1.4; // NO TOKEN: typography
+
+  .clCompactPlaceText {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .clWhen {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+.clCardWhen {
+  white-space: nowrap;
+}
+
+.mobileNavMenu a.clCompactAll,
+.clCompactAll {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xsmall);
+  min-height: var(--spacing-5xlarge);
+  padding: 0;
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-link);
+}
+
+.currentlyLearning .clCompactMessage {
+  margin: var(--spacing-small) 0;
+}
+
+// Mobile: a sheet from the trailing edge, 85% wide
 .clSheetBox {
   position: fixed;
   inset: 0;
@@ -454,17 +805,18 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   animation: cl-fade-in 0.2s ease-out;
 }
 
-.clSheet {
+.currentlyLearning.clSheet {
   position: absolute;
   top: 0;
   bottom: 0;
   right: 0;
   width: 85%;
   max-width: 420px;
-  background: var(--surface-page);
+  margin: 0;
   overflow-y: auto;
   padding: var(--spacing-small) var(--spacing-large) var(--spacing-2xlarge);
   box-sizing: border-box;
+  background: var(--surface-page);
   box-shadow: 0 1px 3px rgb(0 0 0 / 25%); // NO TOKEN: shadow
   animation: cl-slide-from-right 0.25s ease-out;
 
@@ -474,37 +826,33 @@ $icon-button-radius: 6px; // NO TOKEN: radius
     animation-name: cl-slide-from-left;
   }
 
-  .clSheetHeader .clHeading {
-    margin: 0;
-  }
-
-  .clIconButton {
-    @include icon-button;
+  .clSheetHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-small);
+    margin-bottom: var(--spacing-xsmall);
+    border-bottom: var(--border-width-thin) solid var(--border-default);
   }
 
   .clSheetClose {
+    @include icon-button;
+
     margin-inline-end: calc(-1 * var(--spacing-medium));
   }
 
-  // The sheet is narrow at every size, so rows always stack their actions under the title.
-  .currentlyLearning {
-    .clRowMain {
-      flex-wrap: wrap;
-    }
+  .clCompactList + .clSignIn,
+  .clCompactMessage + .clSignIn {
+    padding-top: var(--spacing-small);
+    border-top: var(--border-width-thin) solid var(--border-default);
+  }
 
-    .clRowText {
-      flex-basis: calc(100% - var(--spacing-large));
-    }
+  .clCompactRow:last-child {
+    border-bottom: none;
+  }
 
-    .clActions {
-      width: 100%;
-      padding-inline-start: var(--spacing-large);
-      box-sizing: border-box;
-
-      .clContinue {
-        flex: 1;
-      }
-    }
+  .clCompactAll {
+    margin-top: var(--spacing-xsmall);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -513,14 +861,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
       animation: cl-fade-in 0.2s ease-out;
     }
   }
-}
-
-.clSheetHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-small);
-  margin-bottom: var(--spacing-xsmall);
 }
 
 @keyframes cl-slide-from-right {
@@ -543,6 +883,51 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
+// History page, logged out
+.clViewToggleButton.locked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xsmall);
+  cursor: default;
+
+  .clLockIcon {
+    width: 13px; // NO TOKEN: size
+    height: 13px;
+  }
+}
+
+.currentlyLearning .clGhostRow {
+  border-bottom-style: dashed;
+
+  .clBook {
+    color: var(--text-muted);
+  }
+
+  .clStripe {
+    background: var(--border-default);
+  }
+}
+
+.clPitch {
+  margin-top: var(--spacing-2xlarge);
+  text-align: center;
+
+  .clSignInText {
+    max-width: 420px; // NO TOKEN: size
+    margin-inline: auto;
+  }
+}
+
+.currentlyLearning .clPitchTitle {
+  margin: 0 0 var(--spacing-xsmall);
+  text-align: center;
+  font-size: var(--sans-serif-body-font-size);
+  font-weight: 500; // NO TOKEN: typography
+  color: var(--text-primary);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 @keyframes cl-fade-in {
   from {
     opacity: 0;
@@ -551,4 +936,1422 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   to {
     opacity: 1;
   }
+}
+
+// Homepage, logged out: the card beside their one book
+// Homepage on phones: compact rows instead of cards
+.currentlyLearning .clHomeCompact {
+  display: none;
+  border-top: var(--border-width-thin) solid var(--border-default);
+
+  .clCompactRow:last-child {
+    border-bottom: none;
+  }
+
+  .clSignIn {
+    padding-top: var(--spacing-small);
+    border-top: var(--border-width-thin) solid var(--border-default);
+  }
+}
+
+// Phone rows (homepage and the side sheet): book title 18px serif, "Left off at … · Today" 14px (tried 16px with an
+// 18px and a 24px title; the 14px line keeps the title leading)
+// The side sheet takes focus when it opens; no outline on the sheet itself
+.currentlyLearning.clSheet:focus {
+  outline: none;
+}
+
+// Homepage rows on phones: a ghost arrow button at the trailing edge, the phone's "Continue learning"
+.clCompactRow .clCompactText {
+  flex: 1 1 auto;
+}
+
+.clCompactContinue {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: var(--spacing-5xlarge); // a 44px target
+  height: var(--spacing-5xlarge);
+  margin-inline-end: calc(-1 * var(--spacing-small)); // the arrow's edge meets the page gutter
+  color: var(--action-primary);
+
+  .clArrow {
+    width: var(--icon-large);
+    height: var(--icon-large);
+  }
+}
+
+// MOCKUP ?cl_rows=: lighter ways to set the phone homepage rows apart than the plain list
+// card: each book a small card (border, category color bar on top)
+.currentlyLearning.clRows-card .clHomeCompact {
+  border-top: none;
+
+  .clCompactList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+  }
+
+  .clCompactRow {
+    border: var(--border-width-thin) solid var(--border-default);
+    border-top: var(--global-border-width-400) solid var(--cl-category-color, var(--border-default)); // TODO(design system): core token, no semantic border width above 2px yet
+    background: var(--surface-page);
+
+    & > a {
+      padding: var(--spacing-small) var(--spacing-small) var(--spacing-small) var(--spacing-medium);
+    }
+
+    .clStripe {
+      display: none;
+    }
+  }
+
+  .clCompactRow:last-child {
+    border-bottom: var(--border-width-thin) solid var(--border-default);
+  }
+}
+
+// tint (the design): each row on a pale gray, no borders, the color stripe kept, a little space between. The side
+// sheet's rows match.
+.currentlyLearning.clRows-tint .clHomeCompact,
+.currentlyLearning.clSheet {
+  border-top: none;
+
+  .clCompactList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small); // 8px between the rows (tried 12px)
+  }
+
+  .clCompactRow {
+    border: none;
+    background: var(--surface-subtle);
+
+    // The color stripe runs the row's full height, edge to edge: the space goes inside the text, not around the row
+    & > a {
+      padding: 0 var(--spacing-small) 0 0;
+    }
+
+    .clCompactText {
+      padding-block: var(--spacing-small);
+    }
+  }
+}
+
+// Phone rows: the category color stripe 4px wide, as the desktop cards' top bar
+.currentlyLearning .clCompactRow .clStripe {
+  width: var(--global-border-width-400); // TODO(design system): core token, no semantic border width above 2px yet
+}
+
+// tint: no lines under the rows (the tint sets them apart); the sign-up line gets a little space instead
+@include breakpoint(mobile) {
+  .currentlyLearning.clRows-tint .clHomeCompact {
+    border-bottom: none;
+
+    .clCompactSignUpLine {
+      margin-top: var(--spacing-xsmall);
+      border-top: none;
+    }
+  }
+}
+
+// outline: one rounded outline around the list, rows split by hairlines, the color stripe kept
+.currentlyLearning.clRows-outline .clHomeCompact {
+  border-top: none;
+
+  .clCompactList {
+    border: var(--border-width-thin) solid var(--border-default);
+    border-radius: var(--global-dimension-100); // core token (no radius tokens yet; see the revisit list)
+    overflow: hidden;
+  }
+
+  .clCompactRow > a {
+    padding: var(--spacing-small) var(--spacing-small) var(--spacing-small) 0;
+  }
+
+  .clCompactRow:last-child {
+    border-bottom: none;
+  }
+}
+
+// Tablet widths (843–1086px): one row of 2, never wrapping onto a second row (Penina, 2026-12-09; tried 3 narrower
+// cards and the phone rows). The third book, or the empty slot beside 2 books, is hidden; the slot or sign-up box
+// beside 1 book takes one column.
+@include breakpoint(tablet) {
+  .currentlyLearning .clCards > li {
+    grid-column: auto !important; // the inline span is for 3 columns
+  }
+
+  .currentlyLearning .clCards > li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+// Phones, stacked: the dashed row for books to come, and the logged-out sign-up box (as on desktop)
+// Logged in with one book: a plain note under the row, no box (a box read as an empty book)
+.currentlyLearning .clHomeCompact .clCompactRow.clCompactEmpty,
+.currentlyLearning[class*='clSep-'] .clHomeCompact .clCompactRow.clCompactEmpty {
+  display: block;
+  min-height: 0;
+  margin: var(--spacing-small) 0 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-muted);
+}
+
+.currentlyLearning .clHomeCompact .clCompactSignUp {
+  margin: var(--spacing-small) 0 var(--spacing-medium);
+  padding: var(--spacing-large);
+  border: var(--border-width-thin) dashed var(--border-default);
+  background: var(--surface-subtle);
+  text-align: center;
+
+  .clEmptyTitle {
+    margin: 0;
+    font-size: var(--serif-body-font-size);
+    line-height: 1.25; // NO TOKEN: typography
+    color: var(--text-primary);
+  }
+
+  .clSignIn {
+    margin-top: var(--spacing-small);
+    padding-top: 0;
+    border-top: none;
+  }
+
+  // The Library Assistant wall's phone size, as the welcome back card
+  .clSignInOptions {
+    justify-content: center;
+    gap: var(--spacing-2xlarge);
+    margin-top: var(--spacing-large);
+  }
+
+  .clSignInOption,
+  .clSignInCircle {
+    width: var(--spacing-6xlarge);
+    height: var(--spacing-6xlarge);
+  }
+
+  .clSignInCircle img,
+  .clSignInCircle svg {
+    width: 22px; // NO TOKEN: the LA wall's phone icon size
+    height: 22px;
+  }
+}
+
+// MOCKUP ?cl_lo_phone=notitle: the stacked box without its title
+.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpNoTitle {
+  padding-block: var(--spacing-medium);
+
+  .clSignIn {
+    margin-top: 0;
+  }
+
+  .clSignInOptions {
+    margin-top: var(--spacing-small);
+  }
+}
+
+// MOCKUP ?cl_lo_phone=inline: the line beside the buttons
+.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpInline {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-small);
+  padding: var(--spacing-small) var(--spacing-small) var(--spacing-small) var(--spacing-medium);
+  text-align: start;
+
+  .clSignInText {
+    flex: 1 1 auto;
+    margin: 0;
+    font-size: var(--sans-serif-small-font-size);
+    line-height: 1.4; // NO TOKEN: typography
+    color: var(--text-secondary);
+  }
+
+  .clSignInOptions {
+    flex-shrink: 0;
+    margin: 0;
+    gap: 0;
+  }
+
+  .clSignInOption {
+    width: var(--spacing-5xlarge);
+    height: var(--spacing-5xlarge);
+  }
+
+  .clSignInCircle {
+    width: var(--spacing-4xlarge);
+    height: var(--spacing-4xlarge);
+
+    img,
+    svg {
+      width: var(--icon-medium);
+      height: var(--icon-medium);
+    }
+  }
+}
+
+// MOCKUP ?cl_hp_buttons=off, desktop: the sign-up card's line with a link, no buttons
+.currentlyLearning .clSignUpCard .clSignUpLine {
+  margin: var(--spacing-small) 0 0;
+  font-size: var(--sans-serif-small-font-size);
+  line-height: 1.45; // NO TOKEN: typography
+  color: var(--text-secondary);
+
+  a {
+    color: var(--text-link);
+    text-decoration: underline;
+  }
+}
+
+// The "Sign up or log in" link in a line of text: padding on the inline link grows its tap area to 44px
+// (line ≈ 20px + 12px above and below) without moving the line
+.currentlyLearning .clSignUpLink {
+  padding-block: var(--spacing-medium);
+}
+
+// MOCKUP ?cl_lo_phone=line: one line, no buttons
+.currentlyLearning .clCompactSignUpLine {
+  margin: 0;
+  padding: var(--spacing-small) 0;
+  border-top: var(--border-width-thin) solid var(--border-default);
+  font-size: var(--sans-serif-small-font-size);
+  line-height: 1.45; // NO TOKEN: typography
+  color: var(--text-secondary);
+
+  a {
+    color: var(--text-link);
+    text-decoration: underline;
+  }
+}
+
+@include breakpoint(mobile) {
+  .currentlyLearning .clHomeCompact {
+    display: block;
+    border-bottom: var(--border-width-thin) solid var(--border-default);
+  }
+
+  .currentlyLearning .clCards {
+    display: none;
+  }
+
+  // MOCKUP ?cl_mobile=row: one row of cards you swipe through, the next one peeking in
+  .currentlyLearning.clMobile-row {
+    .clHomeCompact {
+      display: none;
+    }
+
+    .clCards {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-columns: none;
+      grid-template-rows: repeat(4, auto);
+      grid-auto-columns: 72%;
+      gap: 0 var(--spacing-medium);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      margin-inline: calc(-1 * var(--spacing-large));
+      padding: 0 var(--spacing-large) var(--spacing-small);
+      scroll-padding-inline: var(--spacing-large);
+      scrollbar-width: none;
+    }
+
+    .clCard {
+      scroll-snap-align: start;
+      grid-column: auto !important; // one card wide here, whatever the desktop span
+    }
+  }
+
+  .currentlyLearning:has(.clHomeCompact) {
+    margin-bottom: var(--spacing-3xlarge); // 32px before "Browse the Library"
+  }
+
+  // As much space under the heading as "Browse the Library" has under its own (15px; 16px is the nearest token)
+  .currentlyLearning .clHeader {
+    margin-bottom: var(--spacing-large);
+  }
+
+  // "See all" keeps its 44px tap area but overhangs the heading's line instead of making the header taller, so the
+  // gap under the heading stays 16px when logged in too
+  .currentlyLearning .clHeader .clShowMore {
+    margin-block: calc((1lh - var(--spacing-5xlarge)) / 2);
+  }
+
+  // Shorter on phones (Mickey: the section took a third of the screen; 276px → about 190px with 3 books).
+  // A smaller heading with 8px under it
+  .currentlyLearning:has(.clHomeCompact) {
+    .clHeader {
+      margin-bottom: var(--spacing-small);
+    }
+  }
+
+  // One line per book: "Genesis 6:3". "Left off at" and the day are hidden from sight but still read by screen
+  // readers. Truncation: the title shrinks first (cut with "…" at its end) but always keeps about 8 characters; the
+  // place takes all the room it needs. Only when a long title meets a very long place (a few complex texts) is the
+  // place cut too, at its end (Penina: never cut the start of a place, even though the
+  // segment is then hidden for those few books).
+  .currentlyLearning .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
+    .clCompactText {
+      padding-block: var(--spacing-medium); // 12px: 48px rows (Penina, 2026-12-13; was 8px / 44px, 16px felt too tall)
+      flex-direction: row;
+      justify-content: flex-start;
+      align-items: baseline;
+      align-self: center;
+      text-align: start;
+      gap: var(--spacing-small);
+    }
+
+    .clCompactTitle {
+      display: block;
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .clCompactPlace {
+      flex: none;
+
+      // Leaves room for the title's first characters (all of it up to 8, set per row as --cl-title-keep), at about
+      // 10px each in 18px serif, plus a 10px "…" and the gap
+      max-width: calc(100% - var(--cl-title-keep, 8) * 10px - 10px - var(--spacing-small)); // NO TOKEN: glyph widths
+      height: auto;
+    }
+
+    .clPlaceLabel,
+    .clWhen {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
+
+// MOCKUP ?cl_sep=: setting the phone homepage section apart from "Browse the Library"
+@include breakpoint(mobile) {
+  // line: a hairline under the section, halfway down the gap
+  .currentlyLearning.clSep-line:has(.clHomeCompact) {
+    margin-bottom: 0;
+    padding-bottom: var(--spacing-large);
+    border-bottom: var(--border-width-thin) solid var(--border-default);
+
+    & + * {
+      margin-top: var(--spacing-large);
+    }
+  }
+
+  // card: the whole section in a pale gray card within the page gutters; the rows turn white on it
+  .currentlyLearning.clSep-card:has(.clHomeCompact) {
+    padding: var(--spacing-large);
+    background: var(--surface-subtle);
+
+    .clCompactRow {
+      background: var(--surface-page);
+    }
+  }
+
+  // band: the whole section on the pale gray, edge to edge; the rows turn white on it
+  .currentlyLearning.clSep-band:has(.clHomeCompact) {
+    margin-inline: calc(-1 * var(--spacing-large));
+
+    // A white strip stays between the header and the band (tried running it up to the header)
+    padding: var(--spacing-medium) var(--spacing-large); // 12px top and bottom (was 16px) to keep the section short
+    // 4px under the last book: 16px under its title, 12px under its stripe (Penina, 2026-12-13; was 24px; 12px with no
+    // padding pressed the stripe against the band's edge)
+    padding-bottom: var(--spacing-xsmall);
+    background: var(--surface-subtle);
+
+    .clCompactRow {
+      background: var(--surface-page);
+    }
+  }
+}
+
+// Library homepage on phones: less space between the "Sefaria is home to…" paragraph and the language toggle (was 34px),
+// so more of the library shows
+.navSidebarModule:has(+ .categoriesLanguageToggle) {
+  margin-bottom: var(--spacing-medium); // 12px
+}
+
+// Library homepage on phones: the language toggle right above the categories, at the trailing edge
+.categoriesLanguageToggle.navTitle {
+  justify-content: flex-end;
+  margin: 0 0 var(--spacing-small);
+}
+
+// Mobile site header: equal-width sides keep the logo centered now that the right side holds a 44px button, and the
+// button's icon lines up with the header's edge padding, mirroring the menu button on the left.
+.header .headerInner.mobile {
+  > :first-child,
+  > .mobileHeaderRight {
+    flex: 1 1 0;
+  }
+
+  .mobileHeaderRight .clMobileButton {
+    margin-inline-end: calc((var(--icon-large) - var(--spacing-5xlarge)) / 2);
+  }
+}
+
+// Phone reader bar: equal-width sides keep the title centered (menu on the left; history and display settings on the
+// right).
+.readerApp.singlePanel .readerControls {
+  .leftButtons,
+  .rightButtons {
+    flex: 1 1 0;
+
+    // Never narrower than their icons: a long title shrinks and ends in "…" instead of running under them, as on prod
+    min-width: max-content;
+  }
+
+  .rightButtons {
+    justify-content: flex-end;
+  }
+}
+
+// Resources panel: "Save to Favorites". Saved: the star fills, the label says so, and a check follows it.
+.toolsButtonContainer.saveToFavorites {
+  .saveToFavoritesCheck {
+    width: 12px; // NO TOKEN: size (the check icon's own size)
+    height: 10px;
+    margin-inline-start: var(--spacing-small);
+  }
+
+  &.saved .toolsButtonText {
+    color: var(--text-primary);
+  }
+}
+
+// Welcome back interceptor (mockup; see CurrentlyLearningWelcomeBack).
+// One inner padding all round (--spacing-large, 16px) and two text sizes: the title at body size, everything else at
+// small size. The button is the homepage's "Continue learning" button (common Button + .clContinue).
+.clWelcome {
+  position: relative;
+  box-sizing: border-box;
+  padding: var(--spacing-large);
+  color: var(--text-primary);
+  text-align: start;
+
+  p {
+    margin: 0;
+  }
+}
+
+.clWelcomeHead {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--spacing-xlarge); // room for the close button
+}
+
+.clWelcomeTitle {
+  font-size: var(--sans-serif-h3-font-size); // 22px, as the homepage's "Currently Learning" heading
+  font-weight: 500; // NO TOKEN: typography
+  line-height: 1.25; // NO TOKEN: typography
+}
+
+// The 44px close target sits in the corner. Phones: an 18px icon (--icon-medium) whose X is 12px across, about the
+// height of the 22px title's capitals; the X's edge lines up with the card's 16px padding.
+.clWelcomeClose {
+  position: absolute;
+  top: calc(var(--spacing-large) + 14px - var(--spacing-5xlarge) / 2); // 14px: half the title's line, so centered on it
+  inset-inline-end: calc(var(--spacing-large) - (var(--spacing-5xlarge) - var(--spacing-medium)) / 2);
+
+  svg {
+    width: var(--icon-medium);
+    height: var(--icon-medium);
+  }
+
+  path {
+    stroke-width: 2px; // 2px at 18px
+  }
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-5xlarge);
+  height: var(--spacing-5xlarge);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--icon-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--action-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--action-primary);
+    outline-offset: -4px;
+  }
+}
+
+.clWelcomeBody {
+  margin-top: var(--spacing-small) !important;
+  font-size: var(--serif-body-font-size); // 18px: the reader's own text size, so it doesn't read small beside it
+  line-height: 1.4; // NO TOKEN: typography
+  color: var(--text-primary);
+}
+
+.clWelcomeRef {
+  font-weight: 500; // NO TOKEN: typography
+}
+
+.clWelcomeSub {
+  margin-top: var(--spacing-small) !important;
+  text-align: start; // left, like the rest of the card
+  font-size: var(--sans-serif-body-font-size); // 16px
+  line-height: 1.45; // NO TOKEN: typography
+  color: var(--text-secondary);
+
+  a {
+    color: var(--text-link);
+    text-decoration: underline;
+    text-underline-offset: var(--spacing-2xsmall);
+  }
+}
+
+// One full-width primary button, 16px text, with a 44px tap area around it.
+.clWelcome a.clWelcomeButton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--spacing-large);
+  height: var(--spacing-4xlarge); // 40px
+  padding: 0 var(--spacing-large);
+  border-radius: 6px; // NO TOKEN: radius
+  background: var(--action-primary);
+  color: var(--text-inverse, #fff);
+  font-size: var(--sans-serif-body-font-size);
+  font-weight: 500; // NO TOKEN: typography
+  text-decoration: none;
+  white-space: nowrap;
+
+  &::before {
+    // 44px tap target
+    content: '';
+    position: absolute;
+    inset: calc((var(--spacing-4xlarge) - var(--spacing-5xlarge)) / 2) 0;
+  }
+
+  &:hover {
+    background: var(--action-primary-hover); // navy-800, as Continue learning
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--action-primary);
+    outline-offset: 2px;
+  }
+}
+
+// A: full width under the reader's bar, where the translation banner goes
+.clWelcome-a {
+  background: var(--surface-page);
+  border-bottom: var(--border-width-thin) solid var(--border-default);
+}
+
+// B: a card hanging from the history icon
+.readerApp.singlePanel .readerControls {
+  position: relative;
+}
+
+.clWelcome-b {
+  // Full width within the page's 16px gutters, as a card
+  position: absolute;
+  top: calc(100% + var(--spacing-large)); // leaves room for the caret's full height above the card
+  inset-inline: var(--spacing-large);
+  background: var(--surface-page);
+  border: var(--border-width-thin) solid var(--border-focus); // gray-300: visible against the page
+  border-radius: var(--global-dimension-150);
+
+  // A drop-shadow filter (not box-shadow) so the caret gets the shadow too and stands out from the page
+  filter: drop-shadow(0 2px 8px rgb(0 0 0 / 14%)); // NO TOKEN: shadow
+  // Above the translation banner below the bar (also z-index 2, later in the page), which covered its top (2026-12-13)
+  z-index: 3;
+}
+
+// Points up at the history icon: large enough to read as an arrow, and tall enough that its tip touches the bar
+.clWelcomeCaret {
+  position: absolute;
+  top: -10px;
+  inset-inline-end: 53px; // NO TOKEN: centers the caret under the history icon
+  width: 18px;
+  height: 18px;
+  background: var(--surface-page);
+  border-top: var(--border-width-thin) solid var(--border-focus);
+  border-left: var(--border-width-thin) solid var(--border-focus);
+  border-top-left-radius: 2px;
+  transform: rotate(45deg);
+}
+
+// While the welcome back card is showing, the history icon it points at is in its active state: the default
+// (dark) icon color on a soft circle, so the card and the icon read as one.
+.readerControls:has(.clWelcome-b) .clMobileButton.clIconButton {
+  color: var(--icon-default);
+
+  &::before {
+    content: '';
+    position: absolute;
+    width: var(--spacing-3xlarge); // 32px, as on desktop
+    height: var(--spacing-3xlarge);
+    border-radius: 50%;
+    background: var(--surface-highlighted); // navy-200
+    z-index: -1;
+  }
+}
+
+.readerControls .clMobileButton.clIconButton {
+  position: relative;
+  isolation: isolate;
+}
+
+// The history icon inline in the welcome card's text, matching the button it refers to
+.clWelcomeInlineIcon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+  color: var(--icon-default);
+}
+
+// Desktop: the welcome back card hangs from the header's history icon
+.clHeaderDropdownWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.clWelcome-b.clWelcome-desktop {
+  top: calc(100% + 26px); // the caret's tip just reaches the header's bottom edge
+  inset-inline: auto calc(-1 * var(--spacing-2xlarge)); // lines the caret up under the icon
+  z-index: 1001;
+
+  .clWelcomeCaret {
+    inset-inline-end: var(--spacing-2xlarge); // the icon's center, minus half the caret
+  }
+}
+
+// While the card shows, the header icon is in its active state, as on mobile
+.clHeaderDropdownWrap:has(.clWelcome-desktop) .clHeaderButton {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    width: var(--spacing-3xlarge); // 32px
+    height: var(--spacing-3xlarge);
+    border-radius: 50%;
+    background: var(--surface-highlighted); // navy-200
+    z-index: -1;
+  }
+
+  img.button-icon {
+    filter: brightness(0.25); // NO TOKEN: the image's baked-in gray, darkened toward --icon-default
+  }
+}
+
+// Desktop: the header's scale, not the phone's (the phone sizes match the reader's text; here the card sits by the
+// header's 14-16px controls)
+.clWelcome-desktop {
+  .clWelcomeTitle {
+    font-size: var(--sans-serif-body-font-size); // 16px
+  }
+
+  // Desktop's X stays 8px across (a 12px icon), beside the 16px title
+  .clWelcomeClose {
+    top: calc(var(--spacing-large) + 10px - var(--spacing-5xlarge) / 2); // 10px: half the title's line
+    inset-inline-end: calc(var(--spacing-large) - (var(--spacing-5xlarge) - var(--spacing-large)) / 2);
+
+    svg {
+      width: var(--icon-small);
+      height: var(--icon-small);
+    }
+
+    path {
+      stroke-width: 2.4px; // 1.6px at 12px, as before
+    }
+  }
+
+  .clWelcomeBody,
+  .clWelcomeSub {
+    font-size: var(--sans-serif-small-font-size); // 14px
+  }
+
+  .clWelcomeBody {
+    margin-top: var(--spacing-xsmall) !important;
+  }
+
+  a.clWelcomeButton {
+    height: var(--spacing-3xlarge); // 32px
+    margin-top: var(--spacing-medium);
+    font-size: var(--sans-serif-small-font-size);
+  }
+}
+
+// Desktop: the card fits its content; long lines (a long ref, Hebrew) wrap at the max width
+.clWelcome-b.clWelcome-desktop {
+  width: max-content;
+  max-width: 400px; // NO TOKEN: where long lines wrap
+}
+
+// "Something for you here": a small dot on the history icon's top trailing corner, ringed in the bar's color so it
+// reads cleanly against the icon
+.clHeaderButton.clHasDot {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 11px);
+    inset-inline-end: calc(50% - 11px);
+    width: 8px; // NO TOKEN: size
+    height: 8px;
+    border-radius: 50%;
+    background: var(--feedback-error-text); // the design system's red (validation-red-700)
+    box-shadow: 0 0 0 2px var(--surface-page);
+  }
+}
+
+// First real read toast: the welcome card's container, as one line of text and a close button
+.clWelcome.clToast {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-small);
+  padding-block: var(--spacing-small);
+  padding-inline: var(--spacing-large) var(--spacing-xsmall);
+
+  .clToastText {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--sans-serif-body-font-size); // 16px
+    line-height: 1.4; // NO TOKEN: typography
+    color: var(--text-primary);
+  }
+
+  // The ✕ centered on the first line ("Saving your place…"), as on the welcome back card: the body's top padding plus
+  // half the line, minus half the 44px button
+  .clWelcomeClose {
+    position: static;
+    flex-shrink: 0;
+    margin-top: calc(var(--spacing-xsmall) + 16px * 1.4 / 2 - var(--spacing-5xlarge) / 2); // 16px × 1.4: the line
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: cl-fade-in 0.2s ease-out;
+  }
+}
+
+.clWelcome-desktop.clToast .clToastText {
+  font-size: var(--sans-serif-small-font-size); // 14px
+}
+
+.clWelcome-desktop.clToast .clWelcomeClose {
+  margin-top: calc(var(--spacing-xsmall) + 14px * 1.4 / 2 - var(--spacing-5xlarge) / 2); // 14px × 1.4: the line
+}
+
+// Toast: the main line, and a second line on how to get back
+.clWelcome.clToast {
+  align-items: flex-start;
+
+  .clToastBody {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-top: var(--spacing-xsmall);
+  }
+
+  .clToastSub {
+    margin-top: var(--spacing-2xsmall) !important;
+    font-size: var(--sans-serif-small-font-size); // 14px
+    line-height: 1.45; // NO TOKEN: typography
+    color: var(--text-secondary);
+  }
+}
+
+// The toast hugs its text and sits under the history icon at the trailing edge, instead of spanning the gutters
+.clWelcome-b.clWelcome-mobile.clToast {
+  inset-inline-start: auto;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--spacing-large));
+}
+
+// The toast's timed close: a slow fade with a slight lift. Reduced motion: a plain, quicker fade.
+.clWelcome.clToast.clFading {
+  animation: cl-fade-out 0.3s ease-in forwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 0.2s;
+  }
+}
+
+@keyframes cl-fade-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes cl-fade-out {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+// The history icon's blue circle fades in and out everywhere, rather than snapping. The circle is always there, hidden;
+// the active states above show it.
+.readerControls .clMobileButton.clIconButton,
+.clHeaderDropdownWrap .clHeaderButton {
+  position: relative;
+  isolation: isolate;
+  transition: color 0.3s ease;
+
+  &::before {
+    content: '';
+    position: absolute;
+    width: var(--spacing-3xlarge); // 32px, as on desktop
+    height: var(--spacing-3xlarge);
+    border-radius: 50%;
+    background: var(--surface-highlighted); // navy-200
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &::before {
+      transition: none;
+    }
+  }
+}
+
+.clHeaderDropdownWrap .clHeaderButton::before {
+  width: 32px;
+  height: 32px;
+}
+
+.readerControls:has(.clWelcome-b) .clMobileButton.clIconButton::before,
+.clHeaderDropdownWrap:has(.clWelcome-desktop) .clHeaderButton::before {
+  opacity: 1;
+}
+
+.clHeaderDropdownWrap .clHeaderButton img.button-icon {
+  transition: filter 0.3s ease;
+}
+
+// Welcome back, logged out: the pitch centered over the Library Assistant wall's round sign-in buttons, at its sizes:
+// 48px circles on phones, 40px on desktop, 24px apart (ai-chatbot .anon-sign-in-option)
+.clWelcomeSub:has(.clWelcomeSignIn) {
+  text-align: center;
+}
+
+.clWelcomeSignIn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-small);
+
+  .clSignInOptions {
+    display: flex;
+    justify-content: center;
+    gap: var(--spacing-2xlarge); // 24px, as the LA wall
+    margin: 0;
+  }
+
+  .clSignInOption {
+    width: var(--spacing-6xlarge); // 48px, the LA wall's size
+    height: var(--spacing-6xlarge);
+  }
+
+  .clSignInCircle {
+    width: var(--spacing-6xlarge);
+    height: var(--spacing-6xlarge);
+    border-radius: 50%;
+
+    img,
+    svg {
+      width: 22px; // NO TOKEN: the LA wall's phone icon size
+      height: 22px;
+    }
+  }
+}
+
+.clWelcome-desktop .clWelcomeSignIn {
+  .clSignInOption,
+  .clSignInCircle {
+    width: var(--spacing-4xlarge); // 40px, as the LA wall on desktop
+    height: var(--spacing-4xlarge);
+  }
+
+  .clSignInOption {
+    // keep a 44px tap target around the 40px circle
+    width: var(--spacing-5xlarge);
+    height: var(--spacing-5xlarge);
+  }
+
+  .clSignInCircle img,
+  .clSignInCircle svg {
+    width: var(--icon-medium); // 18px, as the LA wall on desktop
+    height: var(--icon-medium);
+  }
+}
+
+.clWelcomeSignInText {
+  min-width: 0;
+}
+
+// Step 2 (logged out): the text on the start edge like step 1; the round sign-in buttons centered under it
+.clWelcomeSignUpStep {
+  .clWelcomeSignIn {
+    margin-top: var(--spacing-medium);
+  }
+}
+
+// The sign-up step fades in after its pause
+.clWelcome.clWelcomeSignUpStep {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: cl-fade-in 0.3s ease-out;
+  }
+}
+
+// Reading history turned off in settings: the history icon looks as usual and opens a note on turning it back on
+.clMessage.clHistoryOff {
+  font-size: var(--sans-serif-small-font-size);
+  line-height: 1.45; // NO TOKEN: typography
+  color: var(--text-secondary);
+
+  a {
+    color: var(--text-link);
+    text-decoration: underline;
+  }
+}
+
+// Logged out, inside the entry point: the pitch on the rows' pale gray, centered, with the Library Assistant wall's
+// sign-in buttons (48px on phones, 40px on desktop, 24px apart)
+.currentlyLearning .clEntryPitch {
+  margin-top: var(--spacing-large);
+  padding: var(--spacing-xlarge) var(--spacing-large);
+  background: var(--surface-subtle);
+
+  // A gray bar on the leading side, like the book rows' color stripe (and the desktop sign-up card's top bar)
+  // 4px, as the rows' stripes (Penina, 2026-12-13; was 2px)
+  border-inline-start: var(--global-border-width-400) solid var(--border-focus);
+  text-align: center;
+
+  .clEntryPitchTitle {
+    margin: 0;
+    font-size: var(--serif-body-font-size); // 18px, as the book titles
+    line-height: 1.25; // NO TOKEN: typography
+    color: var(--text-primary);
+  }
+
+  .clSignIn {
+    margin-top: var(--spacing-xsmall);
+    padding-top: 0;
+    border-top: none;
+  }
+
+  .clSignInText {
+    font-size: var(--sans-serif-small-font-size);
+    color: var(--text-secondary);
+    max-width: 34ch; // NO TOKEN: about as wide as the title above it (Penina, 2026-12-13: full width was too wide)
+    margin-inline: auto;
+    text-wrap: pretty; // no single word alone on the last line (balance stacked two equal lines: hard to read)
+  }
+
+  .clSignInOptions {
+    justify-content: center;
+    gap: var(--spacing-2xlarge);
+    margin: var(--spacing-large) 0 0;
+  }
+
+  .clSignInOption,
+  .clSignInCircle {
+    width: var(--spacing-6xlarge);
+    height: var(--spacing-6xlarge);
+  }
+
+  .clSignInCircle img,
+  .clSignInCircle svg {
+    width: 22px; // NO TOKEN: the LA wall's phone icon size
+    height: 22px;
+  }
+}
+
+// Desktop dropdown: the wall's desktop size
+.clDropdownPanel .currentlyLearning .clEntryPitch {
+  padding: var(--spacing-large);
+
+  .clSignInOption {
+    width: var(--spacing-5xlarge);
+    height: var(--spacing-5xlarge);
+  }
+
+  .clSignInCircle {
+    width: var(--spacing-4xlarge);
+    height: var(--spacing-4xlarge);
+  }
+
+  .clSignInCircle img,
+  .clSignInCircle svg {
+    width: var(--icon-medium);
+    height: var(--icon-medium);
+  }
+}
+
+// "See all" / "See all history" (homepage, desktop dropdown, phone sheet): a plain underlined link, no arrow; darker on
+// hover
+.currentlyLearning .clShowMore,
+.mobileNavMenu a.clCompactAll,
+.clCompactAll {
+  text-decoration: underline;
+  text-underline-offset: var(--spacing-2xsmall);
+
+  &:hover {
+    color: var(--text-link-hovered);
+  }
+}
+
+// Saved / History / Notes tabs: one icon family (Lucide: star, history, square-pen) at one design-system size, so they
+// match (the old 14px mixed icons filled their boxes differently)
+.readerNavMenu h1 .navTitleTab img {
+  width: var(--icon-medium);
+  height: var(--icon-medium);
+  vertical-align: -0.15em; // NO TOKEN: optical alignment with the tab label
+}
+
+// Phone rows on the gray band: a very light border around the rest of the card (the color stripe stays on the left)
+@include breakpoint(mobile) {
+  .currentlyLearning.clSep-band .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
+    border: var(--border-width-thin) solid var(--border-subtle);
+    border-inline-start: none;
+  }
+}
+
+// MOCKUP ?cl_edge=: more contrast for the white rows on the gray band (white on --surface-subtle is ~1.04:1)
+@include breakpoint(mobile) {
+  // border: a hairline around each white row
+  .currentlyLearning.clSep-band.clEdge-border .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
+    border: var(--border-width-thin) solid var(--border-default);
+    border-inline-start: none;
+  }
+
+  // color: a thin outline all around in the book's category color, instead of the thick left bar
+  .currentlyLearning.clSep-band.clEdge-color .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
+    border: var(--border-width-thin) solid var(--cl-category-color, var(--border-default));
+
+    .clStripe {
+      display: none;
+    }
+
+    & > a {
+      padding-inline-start: var(--spacing-medium);
+    }
+  }
+
+  // shadow: the white rows lifted off the band with the design system's small shadow
+  .currentlyLearning.clSep-band.clEdge-shadow .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
+    box-shadow: var(--shadow-small);
+  }
+
+  // list: no white fill, no border; the rows sit on the band, divided by hairlines
+  .currentlyLearning.clSep-band.clEdge-list .clHomeCompact {
+    .clCompactList {
+      gap: 0;
+    }
+
+    .clCompactRow:not(.clCompactEmpty) {
+      background: none;
+      border: none;
+      border-bottom: var(--border-width-thin) solid var(--border-default);
+    }
+
+    .clCompactRow:not(.clCompactEmpty):last-of-type {
+      border-bottom: none;
+    }
+  }
+
+  // inset: the plain list, but each book's color stripe stops short of the hairlines, so the stripes don't join into
+  // one bar and each book reads on its own
+  .currentlyLearning.clSep-band.clEdge-inset .clHomeCompact {
+    .clCompactList {
+      gap: 0;
+    }
+
+    .clCompactRow:not(.clCompactEmpty) {
+      background: none;
+      border: none;
+      border-bottom: var(--border-width-thin) solid var(--border-default);
+
+      // 8px short of the lines above and below: 32px stripe on a 48px row (Penina, 2026-12-13; was 4px / 40px)
+      .clStripe {
+        margin-block: var(--spacing-small);
+      }
+    }
+
+    .clCompactRow:not(.clCompactEmpty):last-of-type {
+      border-bottom: none;
+    }
+  }
+
+  // split: no fill, no lines; the books sit on the band with real space between them, each marked by its own stripe
+  .currentlyLearning.clSep-band.clEdge-split .clHomeCompact {
+    .clCompactList {
+      gap: var(--spacing-2xlarge); // 24px
+    }
+
+    .clCompactRow:not(.clCompactEmpty) {
+      background: none;
+      border: none;
+
+      .clCompactText {
+        padding-block: 0;
+      }
+    }
+  }
+
+  // darker: the band one gray step darker (gray-100)
+  .currentlyLearning.clSep-band.clEdge-darker:has(.clHomeCompact) {
+    background: var(
+      --border-subtle
+    ); // NO TOKEN as a surface: gray-100, only a border token has it (--surface-hover is gray-100 too but means hover)
+  }
+}
+
+// MOCKUP ?cl_gap=12|16: more gray between the phone rows
+@include breakpoint(mobile) {
+  .currentlyLearning.clGap-12 .clHomeCompact .clCompactList {
+    gap: var(--spacing-medium);
+  }
+
+  .currentlyLearning.clGap-16 .clHomeCompact .clCompactList {
+    gap: var(--spacing-large);
+  }
+}
+
+// Hebrew interface: the "continue" arrow points the way the reader goes (left)
+.interface-hebrew .currentlyLearning .clArrow {
+  transform: scaleX(-1);
+}
+
+// The entry point's body (desktop dropdown and phone sheet), built from the homepage section (Penina, 2026-12-13):
+// the phone homepage's list (no fill, a hairline between books, each color stripe stopping short of the lines), its
+// dashed box for what's to come and its sign-up box
+.currentlyLearning.clPanelBody {
+  .clCompactList {
+    display: block;
+  }
+
+  .clCompactRow {
+    border: none;
+    border-bottom: var(--border-width-thin) solid var(--border-default);
+    background: none;
+
+    & > a {
+      padding: 0;
+    }
+
+    .clStripe {
+      margin-block: var(--spacing-medium);
+    }
+
+    .clCompactText {
+      padding-block: var(--spacing-medium);
+    }
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  // The bar on the start side, like the book rows' stripe: an empty book in the list (Penina, 2026-12-13; the homepage
+  // cards keep it on top)
+  .clPanelBox {
+    border-top: var(--border-width-thin) dashed var(--border-default);
+    border-inline-start: var(--global-border-width-400) solid var(--border-default); // TODO(design system): core token, no semantic border width above 2px yet
+    margin-top: var(--spacing-small);
+    padding: var(--spacing-large);
+    gap: var(--spacing-xsmall);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  // No books yet: the box is the whole body
+  .clPanelBox:first-child {
+    margin-top: var(--spacing-xsmall);
+  }
+
+  .clEmptySlot.clPanelBox {
+    min-height: calc(2 * var(--spacing-5xlarge)); // as tall as two rows
+  }
+
+  .clPanelFooter {
+    border-top: var(--border-width-thin) solid var(--border-default);
+  }
+}
+
+// The header's link colors would otherwise override these
+.header .clDropdownPanel .currentlyLearning.clPanelBody {
+  .clCompactRow > a {
+    color: var(--text-primary);
+  }
+
+  .clSignUpLink,
+  .clShowMore {
+    color: var(--text-link);
+  }
+}
+
+// Phone sheet: more room per book, as many books as fit (Penina, 2026-12-13)
+.currentlyLearning.clPanelBody.clPanelFill .clCompactRow {
+  .clCompactText {
+    padding-block: var(--spacing-large);
+  }
+
+  .clStripe {
+    margin-block: var(--spacing-large);
+  }
+}
+
+// Logged out: the pitch with the sign-in buttons, under their one book or alone
+.currentlyLearning.clPanelBody .clEntryPitch {
+  margin-top: var(--spacing-small);
+}
+
+// Logged in with nothing yet: today's learning
+.currentlyLearning.clPanelBody .clJump {
+  margin-top: var(--spacing-2xlarge);
+
+  .clJumpHead {
+    margin: 0 0 var(--spacing-xsmall);
+    font-size: var(--sans-serif-body-font-size);
+    font-weight: 600; // NO TOKEN: typography
+    color: var(--text-primary);
+  }
+
+  .clJumpLabel {
+    display: block;
+    font-size: var(--sans-serif-small-font-size);
+    color: var(--text-muted);
+  }
+}
+
+// Nothing read yet (logged in or out): plain text, no box (Penina, 2026-12-13)
+.currentlyLearning.clPanelBody .clEmptyPlain {
+  padding-block: var(--spacing-large);
+
+  p {
+    margin: 0;
+  }
+
+  .clEmptyLead {
+    font-size: var(--sans-serif-body-font-size);
+    color: var(--text-primary);
+  }
+
+  .clEmptyNote {
+    margin-top: var(--spacing-small);
+    font-size: var(--sans-serif-small-font-size);
+    color: var(--text-muted);
+  }
+
+  .clSignUpLink {
+    color: var(--text-primary);
+    text-decoration: underline;
+  }
+}
+
+.header .clDropdownPanel .currentlyLearning.clPanelBody .clEmptyPlain .clSignUpLink {
+  color: var(--text-primary); // the header's own link color otherwise wins in the desktop dropdown
+}
+
+// Empty states (Penina 2026-12-13): line, sample rows (logged out: one, then sign-up line and buttons; logged in: three)
+.currentlyLearning.clPanelBody .clLoggedOutEmpty,
+.currentlyLearning.clPanelBody .clLoggedInEmpty {
+  padding-top: var(--spacing-large);
+
+  .clEmptyLead {
+    margin: 0 0 var(--spacing-xsmall);
+    font-size: var(--sans-serif-body-font-size);
+    color: var(--text-primary);
+  }
+
+  // Sample rows: a real row's shape, all equally pale (Penina, 2026-12-13)
+  .clSampleRow {
+    opacity: 0.55; // NO TOKEN: placeholder paleness
+  }
+
+  // Same box as a real row's link, so the spacing matches the real rows wherever they show
+  .clSampleInner {
+    display: flex;
+    align-items: stretch;
+    gap: var(--spacing-medium);
+    min-height: var(--spacing-5xlarge);
+  }
+
+  .clSampleRow .clStripe {
+    width: var(--global-border-width-400); // as the real rows
+    flex-shrink: 0;
+    align-self: stretch;
+    margin-block: var(--spacing-large); // as the real rows
+  }
+
+  .clSampleRow .clCompactTitle {
+    color: var(--text-muted);
+  }
+
+  .clSamplePlace {
+    font-size: var(--sans-serif-small-font-size);
+    color: var(--text-muted);
+  }
+
+  .clEntryPitchBare {
+    background: none;
+    border: none;
+    padding: 0;
+    margin-top: var(--spacing-large);
+
+    // Small size: tried the body size, too large on desktop, and with a text there's no line above to compete with
+    // (Penina, 2026-12-13)
+    .clSignInText {
+      color: var(--text-primary);
+    }
+  }
+}
+
+// Desktop dropdown, logged out with a text: the pitch keeps its gray box (centered with no box looked awkward there).
+// With nothing yet there's nothing to set it against, so no box (Penina, 2026-12-13). The phone sheet stays boxless.
+.header .clDropdownPanel .currentlyLearning.clPanelBody .clHasItem .clEntryPitch.clEntryPitchBare {
+  margin-top: var(--spacing-large);
+  padding: var(--spacing-large);
+  background: var(--surface-subtle);
+  border-inline-start: var(--global-border-width-400) solid var(--border-focus);
+}
+
+// History page "All activity": the same "Show more" as the Texts view (Penina, 2026-12-13)
+.savedHistoryList .clLoadMore {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--spacing-large);
 }
