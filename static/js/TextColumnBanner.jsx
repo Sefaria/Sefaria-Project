@@ -6,11 +6,7 @@ import { CloseButton, InterfaceText, EnglishText, HebrewText } from './Misc';
 const cookie = Sefaria._inBrowser ? $.cookie : Sefaria.util.cookie;
 const { translation_language_preference_suggestion } = Sefaria;
 
-export const TextColumnBannerChooser = ({
-  setTranslationLanguagePreference,
-  openTranslations,
-  openTransBannerApplies,
-}) => {
+export const TextColumnBannerChooser = ({ setTranslationLanguagePreference }) => {
   const [transLangPrefAccepted, setTransLangPrefAccepted] = useState(false);
   const shouldTransPrefBannerRender = () => {
     // we haven't suggested yet and we have a suggestion
@@ -18,9 +14,6 @@ export const TextColumnBannerChooser = ({
       transLangPrefAccepted ||
       (!cookie('translation_language_preference_suggested') && translation_language_preference_suggestion)
     );
-  };
-  const shouldOpenTransBannerRender = () => {
-    return openTransBannerApplies() && !cookie('open_trans_banner_shown'); // && textMode in (bilingual, english) && category in (Tanakh, Mishnah, Bavli)
   };
 
   if (shouldTransPrefBannerRender()) {
@@ -31,8 +24,6 @@ export const TextColumnBannerChooser = ({
         setTranslationLanguagePreference={setTranslationLanguagePreference}
       />
     );
-  } else if (shouldOpenTransBannerRender()) {
-    return <OpenTransBanner openTranslations={openTranslations} />;
   }
   return null;
 };
@@ -93,39 +84,6 @@ const TransLangPrefAskBanner = ({ setAccepted, setTranslationLanguagePreference 
           <span className="bold">{Sefaria.translateISOLanguageName(translation_language_preference_suggestion)}</span>{' '}
           כאשר הם זמינים?
         </HebrewText>
-      </InterfaceText>
-    </TextColumnBanner>
-  );
-};
-
-/**
- *
- * @param openTranslations: function with no parameters that opens translations in the resources panel
- * @returns {JSX.Element}
- * @constructor
- */
-const OpenTransBanner = ({ openTranslations }) => {
-  const buttons = [
-    {
-      text: 'Go to translations',
-      textId: 'text_column_banner.go_to_translations',
-      onClick: () => {
-        openTranslations();
-      },
-      sideEffect: 'close',
-    },
-  ];
-  const onClose = () => {
-    cookie('open_trans_banner_shown', JSON.stringify(1), { path: '/' });
-  };
-  return (
-    <TextColumnBanner buttons={buttons} onClose={onClose}>
-      <InterfaceText>
-        <EnglishText>
-          {' '}
-          Want to <span className="bold">change</span> the translation?
-        </EnglishText>
-        <HebrewText> מעוניינים בתרגום אחר?</HebrewText>
       </InterfaceText>
     </TextColumnBanner>
   );

@@ -1563,15 +1563,43 @@ class ReaderControls extends Component {
                 </h1>
               )}
             </div>
-            <div className="readerTextVersion">
+          </a>
+          <div className="readerTextVersionRow">
+            <a href={url} tabIndex={-1} className="readerTextVersion" dir="auto">
               {categoryAttribution ? <CategoryAttribution categories={data.categories} linked={false} /> : null}
               {this.shouldShowVersion() && displayVersionTitle ? (
                 <span className="readerTextVersion">
                   <span className="en">{displayVersionTitle}</span>
                 </span>
               ) : null}
-            </div>
-          </a>
+            </a>
+            {this.shouldShowVersion() && displayVersionTitle ? (
+              <>
+                {/* Replaces the "Want to change the translation?" banner. Hard-coded copy until it goes through Weblate. */}
+                <button
+                  type="button"
+                  className="changeTranslationLink"
+                  data-anl-event="change_translation_click:click"
+                  data-anl-feature_name="change translation link"
+                  data-anl-text="change_translation"
+                  data-anl-from={displayVersionTitle}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.openTranslations();
+                  }}
+                >
+                  {/* Phones show the short label; the full one stays as the accessible name. */}
+                  <span className="changeTranslationLong">
+                    {Sefaria.interfaceLang === 'hebrew' ? 'החלפת תרגום' : 'Change translation'}
+                  </span>
+                  <span className="changeTranslationShort" aria-hidden="true">
+                    {Sefaria.interfaceLang === 'hebrew' ? 'החלפה' : 'Change'}
+                  </span>
+                </button>
+              </>
+            ) : null}
+          </div>
         </div>
       </div>
     );
@@ -1601,15 +1629,9 @@ class ReaderControls extends Component {
           </DropdownMenu>
         </div>
       );
-    const openTransBannerApplies = () =>
-      Sefaria.openTransBannerApplies(this.props.currentBook(), this.props.settings.language);
     let banner =
       hideHeader || connectionsHeader ? null : (
-        <TextColumnBannerChooser
-          setTranslationLanguagePreference={this.props.setTranslationLanguagePreference}
-          openTranslations={this.openTranslations}
-          openTransBannerApplies={openTransBannerApplies}
-        />
+        <TextColumnBannerChooser setTranslationLanguagePreference={this.props.setTranslationLanguagePreference} />
       );
     const classes = classNames({
       readerControls: 1,

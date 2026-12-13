@@ -6681,6 +6681,110 @@ big {
   font-size: 15px;
   color: var(--medium-grey);
 }
+/* "Change translation" link beside the version title (replaces the "Want to change the translation?" banner).
+   The version title truncates; the link never does. */
+.readerControls .readerTextToc .readerTextVersionRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px; /* DS spacing-small */
+  max-width: 100%;
+}
+.readerControls .readerTextToc .readerTextVersionRow > a {
+  display: block; /* not the title link's flex column, so attribution + version stay on one line */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.readerControls .readerTextToc .changeTranslationLink {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  /* System font, plain underlined link like "Forgot password?" (.sefaria-input-trailingLink). */
+  font-family: var(--english-sans-serif-font-family); /* DS font-en-system */
+  font-size: 14px; /* DS en-system-small-compact: 400 14/18 */
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--sefaria-blue); /* DS text-link (navy-700 #18345d) */
+  text-decoration: underline;
+  white-space: nowrap;
+}
+/* Invisible hit area: 24px tall (WCAG 2.5.8), 44px on phones, without moving the header or the focus ring. */
+.readerControls .readerTextToc .changeTranslationLink::after {
+  content: "";
+  position: absolute;
+  inset: -3px -2px;
+}
+.interface-hebrew .readerControls .readerTextToc .changeTranslationLink {
+  font-family: var(--hebrew-sans-serif-font-family); /* DS font-he-system, he-system-small-regular */
+}
+.readerControls .readerTextToc .changeTranslationLink:hover {
+  color: #132b4c; /* DS text-link-hovered (navy-800): NO TOKEN in color-palette.css */
+}
+.readerControls .readerTextToc .changeTranslationLink:focus-visible {
+  outline: 2px solid var(--focus-blue); /* DS functional-focus-blue */
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+/* Keep the focus ring and the enlarged hit area from being clipped. */
+.readerControls .readerTextToc .readerTextTocBox {
+  overflow: visible;
+}
+.readerControls .readerTextToc .changeTranslationLink span {
+  font: inherit; /* not the reader's text font */
+}
+.readerControls .readerTextToc .changeTranslationShort {
+  display: none;
+}
+/* Mobile: the DS mobile breakpoint ($bp-mobile-max, 842px, breakpoints.scss) and the reader's phone layout (.singlePanel),
+   which Django picks from the device, not the window width. */
+.singlePanel .readerControls .readerTextToc .changeTranslationShort {
+  display: inline;
+}
+.singlePanel .readerControls .readerTextToc .changeTranslationLong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Keep 4px (DS spacing-xsmall) between the link's tap area and the header icons: 4px tap-area overhang + 4px gap. */
+.singlePanel .readerControls .readerTextToc .readerTextVersionRow {
+  box-sizing: border-box;
+  padding-inline: 8px;
+}
+/* 44px-tall tap area (house rule) */
+.singlePanel .readerControls .readerTextToc .changeTranslationLink::after {
+  inset: -13px -4px;
+}
+@media (max-width: 842px) {
+  /* "Change" on screen, "Change translation" for screen readers */
+  .readerControls .readerTextToc .changeTranslationShort {
+    display: inline;
+  }
+  .readerControls .readerTextToc .changeTranslationLong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .readerControls .readerTextToc .readerTextVersionRow {
+    box-sizing: border-box;
+    padding-inline: 8px;
+  }
+  .readerControls .readerTextToc .changeTranslationLink::after {
+    inset: -13px -4px;
+  }
+}
 .readerControls .readerTextToc .fa {
   color: var(--medium-grey);
   font-weight: bold;
