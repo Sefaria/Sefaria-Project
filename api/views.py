@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 
 import structlog
 from django.conf import settings
@@ -240,6 +241,10 @@ class KnnSearch(View):
     LINKED_REF_ENHANCEMENT_MIN_COUNT = 3
     LINKED_REF_FULL_TEXT_CHAR_LIMIT = 1300
     LINKED_REF_SEMANTIC_CHUNK_LIMIT = 2
+    # Each oversized linked ref runs its own vector search, up to linked_ref_limit of them. Past
+    # this many seconds into the request, the rest are omitted instead of searched, so one request
+    # cannot add up many statement timeouts and outlast the gunicorn timeout.
+    LINKED_REF_SEARCH_BUDGET_SECONDS = 15
 
     @method_decorator(csrf_exempt)
     def dispatch(self, *args, **kwargs):
@@ -322,7 +327,7 @@ class KnnSearch(View):
         return [], None
 
     @classmethod
-    def _serialize_linked_ref(cls, ref, include_text, query_embedding=None, filters=None):
+    def _serialize_linked_ref(cls, ref, include_text, query_embedding=None, filters=None, deadline=None):
         serialized = {"ref": ref}
         if include_text:
             if not cls._is_supported_linked_ref(ref):
@@ -334,6 +339,19 @@ class KnnSearch(View):
                 )
                 return serialized
             text = cls._ref_text(ref)
+            if (
+                len(text) > cls.LINKED_REF_FULL_TEXT_CHAR_LIMIT
+                and deadline is not None
+                and time.monotonic() >= deadline
+            ):
+                serialized.update(
+                    {
+                        "text": "",
+                        "text_source": "omitted_search_time_budget",
+                        "original_text_char_count": len(text),
+                    }
+                )
+                return serialized
             if len(text) > cls.LINKED_REF_FULL_TEXT_CHAR_LIMIT and query_embedding is not None:
                 chunks, ref_field = cls._semantic_chunks_for_linked_ref(ref, query_embedding, filters)
                 if chunks:
@@ -379,10 +397,10 @@ class KnnSearch(View):
         return serialized
 
     @classmethod
-    def _serialize_linked_refs(cls, refs, include_text, query_embedding=None, filters=None):
+    def _serialize_linked_refs(cls, refs, include_text, query_embedding=None, filters=None, deadline=None):
         serialized_refs = []
         for ref in refs:
-            serialized = cls._serialize_linked_ref(ref, include_text, query_embedding, filters)
+            serialized = cls._serialize_linked_ref(ref, include_text, query_embedding, filters, deadline)
             if isinstance(serialized, list):
                 serialized_refs.extend(serialized)
             else:
@@ -400,6 +418,7 @@ class KnnSearch(View):
         ]
 
     def post(self, request):
+        started = time.monotonic()
         body, err = _load_json_body(request)
         if err:
             return err
@@ -465,7 +484,11 @@ class KnnSearch(View):
                 response.update(
                     {
                         "linked_refs": self._serialize_linked_refs(
-                            top_linked_refs, include_text, query_embedding, filters
+                            top_linked_refs,
+                            include_text,
+                            query_embedding,
+                            filters,
+                            deadline=started + self.LINKED_REF_SEARCH_BUDGET_SECONDS,
                         ),
                     }
                 )

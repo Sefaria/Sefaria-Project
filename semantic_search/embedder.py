@@ -13,9 +13,10 @@ _RETRYABLE_EXCEPTIONS = (
     requests.exceptions.Timeout,
 )
 
-# A web request waits on the query embedding, so it gets a short budget: two tries of at most
-# 3s to connect and 5s between bytes, about 17s in the worst case. The defaults below (60s, five
-# tries, about five minutes) are for the batch embedding jobs, where waiting is fine.
+# A web request waits on the query embedding, so it gets a short budget: two tries, each with 3s to
+# connect and 5s between received bytes, about 17s when the host does not answer. (The read timeout
+# is not a total deadline, and DNS is not covered.) The defaults below (60s, five tries, about five
+# minutes) are for the batch embedding jobs, where waiting is fine.
 QUERY_TIMEOUT_SECONDS = (3, 5)
 QUERY_MAX_RETRIES = 2
 QUERY_INITIAL_BACKOFF_SECONDS = 0.25
