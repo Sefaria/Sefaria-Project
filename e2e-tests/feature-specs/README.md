@@ -101,10 +101,12 @@ for each to `steps/<area>/<name>.steps.ts`, appending if the file exists. The co
   behind; delete them by hand.
 - **CI on the stub commit:** if the repo has the `STUBS_APP_ID` variable and `STUBS_APP_PRIVATE_KEY`
   secret (a GitHub App with Contents: write), the stub commit is pushed as that app and triggers CI.
-  Without them it is pushed with `GITHUB_TOKEN`, which triggers no workflows, so if a PR is already
-  open its CI runs again on your next push.
-- **Branches:** stubs are only generated on `feature/sc-*/**`, `chore/sc-*/**` and `bug/sc-*/**`
-  branches (Shortcut's suggested names).
+  Without them, or if the App token cannot be minted (a run warning says so), it is pushed with
+  `GITHUB_TOKEN`, which triggers no workflows, so if a PR is already open its CI runs again on
+  your next push.
+- **Branches:** stubs are only generated on Shortcut story branches: `feature/`, `feat/`,
+  `chore/`, `bug/`, `fix/` or `hotfix/`, then `sc-` and the story number (a `/<slug>` after it
+  is optional). Never on long-lived branches (the default branch, preprod, prod).
 - **If the workflow fails,** the spec most likely has a Gherkin syntax error; the run log says
   where. Ask the spec editor to fix it.
 - **Locally:** `npm run bdd:stubs` does the same, and `npm run bdd:stubs -- --check` lists what it
