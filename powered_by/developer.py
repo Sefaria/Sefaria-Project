@@ -851,9 +851,28 @@ def _unpublish(profile):
     profile.save()
 
 
+def _is_submission(fields, was_public):
+    """The publish form (the only save that sends Powered by answers) turning a new project public: one submission."""
+    return fields["poweredBy"] is not None and fields["visibility"] == "public" and not was_public
+
+
+def _after_submission(on_submitted, api_project, made_public=False):
+    """
+    Calls on_submitted(api_project_id, submitted_at, made_public) once the transaction commits. made_public marks
+    an existing project going from private to public.
+    """
+    if on_submitted is None:
+        return
+    api_project_id, submitted_at = api_project.id, timezone.now()
+    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at, made_public))
+
+
 @transaction.atomic
-def create_project(user, data):
-    """Creates the profile of a settings-made project and its API project. Returns the API project."""
+def create_project(user, data, on_submitted=None):
+    """
+    Creates the profile of a settings-made project and its API project. Returns the API project.
+    on_submitted runs after commit when the save is a Powered by submission.
+    """
     fields = clean_project_fields(data)
     _check_project_limit(user)
     profile = Project(
@@ -865,20 +884,25 @@ def create_project(user, data):
     )
     _apply_fields(profile, fields)
     profile.save()
-    return ApiProject.objects.create(profile=profile, owner=user, contact_email=fields["contactEmail"] or "")
+    api_project = ApiProject.objects.create(profile=profile, owner=user, contact_email=fields["contactEmail"] or "")
+    if _is_submission(fields, was_public=False):
+        _after_submission(on_submitted, api_project)
+    return api_project
 
 
 @transaction.atomic
-def update_project(user, project_id, data):
+def update_project(user, project_id, data, on_submitted=None):
     """
     Restricted keys follow the website to a new address. Removing the website turns the website
     limit off on every key that had it, in the same save: the settings page warns first and names
-    those keys (Penina, 2026-11-09).
+    those keys (Penina, 2026-11-09). on_submitted runs after commit when the save makes a private project public,
+    with or without the publish form's answers.
     """
     api_project = _lock_owned_project(user, project_id)
     profile = api_project.profile
     fields = clean_project_fields(data)
     old_link = profile.project_link
+    was_public = not profile.request_not_to_publish
     restricted_keys = list(api_project.api_keys.filter(revoked_at__isnull=True).exclude(allowed_origins=[]))
     if fields["websiteUrl"] != old_link and fields["websiteUrl"] and restricted_keys:
         check_restrictable(domain_of(fields["websiteUrl"]))
@@ -893,6 +917,8 @@ def update_project(user, project_id, data):
         for api_key in restricted_keys:
             api_key.allowed_origins = new_origins
             api_key.save(update_fields=["allowed_origins"])
+    if fields["visibility"] == "public" and not was_public:
+        _after_submission(on_submitted, api_project, made_public=True)
     return get_owned_project(user, project_id)
 
 
