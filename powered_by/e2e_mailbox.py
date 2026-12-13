@@ -18,10 +18,9 @@ import re
 
 from django.conf import settings
 from django.core.cache import cache
-from django.http import Http404
+from django.http import Http404, HttpResponseNotAllowed
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
 
 from sefaria.client.util import jsonResponse
 
@@ -104,16 +103,18 @@ def _authorized(request):
 
 
 @never_cache
-@require_GET
 def latest_api(request):
     """
     The latest email kept for ?to=<address>. A mailbox that is off, a wrong token or a non-test address
     all get the site's plain 404, so the endpoint does not reveal that it exists; only an authorized
     request for an empty mailbox gets the JSON 404. A caller polling with a wrong token therefore waits
-    out its whole timeout.
+    out its whole timeout. The method is checked after the token, so a mailbox that is off is a 404 to
+    every method.
     """
     if not enabled() or not _authorized(request):
         raise Http404
+    if request.method != "GET":
+        return HttpResponseNotAllowed(["GET"])
     address = request.GET.get("to", "")
     if not is_test_address(address):
         raise Http404

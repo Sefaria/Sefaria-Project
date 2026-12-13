@@ -91,6 +91,9 @@ class MailboxTest(SimpleTestCase):
     def test_only_get_is_allowed(self):
         self.assertEqual(fetch(TEST_ADDRESS, method="post").status_code, 405)
 
+    def test_a_post_without_the_token_is_404(self):
+        self.assertEqual(fetch(TEST_ADDRESS, token=None, method="post").status_code, 404)
+
     def test_a_cache_error_is_logged_not_raised(self):
         with patch.object(cache, "set", side_effect=ConnectionError("cache down")):
             with self.assertLogs("powered_by.e2e_mailbox", "ERROR"):
@@ -156,6 +159,9 @@ class DisabledMailboxTest(SimpleTestCase):
 
         self.assertIsNone(cache.get(e2e_mailbox._key(TEST_ADDRESS)))
         self.assertEqual(fetch(TEST_ADDRESS).status_code, 404)
+
+    def test_a_post_is_404_not_405(self):
+        self.assertEqual(fetch(TEST_ADDRESS, method="post").status_code, 404)
 
     @override_settings(TEST_MAILBOX_ENABLED=True, TEST_MAILBOX_TOKEN=None)
     def test_enabled_without_a_token_is_off(self):
