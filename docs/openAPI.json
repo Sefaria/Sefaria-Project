@@ -13782,10 +13782,7 @@
                 "description": "The search index that answered the request.",
                 "schema": {
                   "type": "string",
-                  "enum": [
-                    "new",
-                    "legacy"
-                  ]
+                  "enum": ["new", "legacy"]
                 }
               }
             },
@@ -23599,11 +23596,7 @@
       "ApiKeyError": {
         "type": "object",
         "description": "Error returned by the API key check, before the request reaches the endpoint.",
-        "required": [
-          "error",
-          "code",
-          "help"
-        ],
+        "required": ["error", "code", "help"],
         "properties": {
           "error": {
             "type": "string",
@@ -23611,11 +23604,7 @@
           },
           "code": {
             "type": "string",
-            "enum": [
-              "api_key_required",
-              "api_key_invalid",
-              "origin_not_allowed"
-            ],
+            "enum": ["api_key_required", "api_key_invalid", "origin_not_allowed"],
             "description": "`api_key_required`: the endpoint requires a key and no `x-api-key` header was sent (a key sent in `Authorization` instead gets this code, with a hint in `error`). `api_key_invalid`: the `sfr_` key is unknown or revoked, `x-api-key` was sent more than once, or, on an endpoint that requires a key, the value doesn't start with `sfr_`. `origin_not_allowed`: the key is limited to a website and the request's `Origin` isn't it."
           },
           "help": {
@@ -23916,9 +23905,7 @@
         "description": "Present only when the request sent an `sfr_` key in `x-api-key` that was not accepted (unknown or revoked, or the header was sent more than once). The request was answered as if no key had been sent. Check the key in your developer settings.",
         "schema": {
           "type": "string",
-          "enum": [
-            "not_accepted"
-          ]
+          "enum": ["not_accepted"]
         }
       },
       "WWWAuthenticate": {

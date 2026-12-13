@@ -14,7 +14,7 @@ from semantic_search.models import (
 VECTOR_DB_ALIAS = "vector_db"
 
 # Postgres cancels a vector query that runs longer than this, so a slow query cannot hold a web
-# thread. (Connecting is not covered: vector_db has no connect_timeout.) SET LOCAL scopes it to the search's own transaction; the embedding jobs that write
+# thread. (Connecting is bounded separately: vector_db sets connect_timeout 3 in the helm local settings.) SET LOCAL scopes it to the search's own transaction; the embedding jobs that write
 # through the same connection settings are not affected.
 VECTOR_QUERY_TIMEOUT_MS = 5000
 
