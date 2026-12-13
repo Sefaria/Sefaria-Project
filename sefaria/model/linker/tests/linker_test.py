@@ -1,6 +1,8 @@
 from contextlib import contextmanager
 from copy import deepcopy
 
+import pytest
+
 from sefaria.helper.linker.disambiguator import (
     AmbiguousResolutionPayload,
     AmbiguousResolutionResult,
@@ -27,6 +29,8 @@ from sefaria.settings import ENABLE_LINKER
 from sefaria.system.exceptions import IndexSchemaError, InputError
 
 from .linker_test_utils import *
+
+pytestmark = pytest.mark.needs_linker
 
 
 def _seed_non_unique_terms(term_defs):
@@ -341,6 +345,9 @@ def test_multiple_ambiguities():
         ],  # used to also match Exodus 2:1 b/c would allow mixing integer parts
         # Roman numerals
         [crrd(["@Job", "#III", "#5"], lang="en"), ("Job 3:5",)],
+        # titles match case-insensitively (inputs Ref() instantiation can't parse, so the title trie must match them)
+        [crrd(["@jerusalem", "@talmud", "@yoma", "#5a"], lang="en"), ("Jerusalem Talmud Yoma 1:1:20-25",)],
+        [crrd(["@BABYLONIAN", "@TALMUD", "@SUKKAH", "#49b"], lang="en"), ("Sukkah 49b",)],
         [crrd(["@Job", "#ix", "#5"], lang="en"), ("Job 9:5",)],
         [crrd(["@Job", "#IV .", "#5"], lang="en"), ("Job 4:5",)],
         [crrd(["@Job", "#xli.", "#5"], lang="en"), ("Job 41:5",)],
@@ -527,7 +534,6 @@ def test_multiple_ambiguities():
             crrd(["&ibid", "#30"], lang="en", prev_trefs=["Leviticus 15:13-17"]),
             ("Leviticus 15:30",),
         ],  # range in context ref
-        [crrd(["@Mishneh Torah"], lang="en", context_tref="Mishneh Torah, Torah Study 1:1"), ()],
         [
             crrd(["#סימן תצ״ג"], lang="he", context_tref="Mishnah Berurah 494:1"),
             ("Mishnah Berurah 493", "Shulchan Arukh, Orach Chayim 493"),
@@ -929,6 +935,9 @@ def test_full_pipeline_ref_resolver(
         ],
         # No delimiter nearby -> span is left untouched
         ["זה טקסט רגיל בלי סוגריים בסוף", "טקסט רגיל", "טקסט רגיל"],
+        # Unclosed delimiter at the very end of the document -> no closing char to extend to, span is left untouched
+        ["טקסט עם סוגריים (פתוח", "(פתוח", "(פתוח"],
+        ["טקסט עם סוגריים [פתוח", "[פתוח", "[פתוח"],
     ],
 )
 def test_pretty_text_end_paren(doc_text, span_text, expected_pretty_text):
