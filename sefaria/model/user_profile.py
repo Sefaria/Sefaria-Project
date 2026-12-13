@@ -274,6 +274,10 @@ class UserHistory(abst.AbstractMongoRecord):
             if start != hist["ref"]:
                 hist["ref"] = start
                 hist.pop("he_ref", None)  # recomputed below for the new ref
+        # A he_ref with no Hebrew in it is a copy of the URL-form ref ("Esther.2.1"), e.g. from a logged-out place
+        # carried into the account: recompute it, or the Hebrew interface shows the raw ref.
+        if not re.search(r"[\u0590-\u05FF]", hist.get("he_ref") or ""):
+            hist.pop("he_ref", None)
         if "he_ref" not in hist or "book" not in hist:
             oref = Ref(hist["ref"])
             hist["he_ref"] = oref.he_normal()
