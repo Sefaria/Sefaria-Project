@@ -393,12 +393,8 @@ const CurrentlyLearning = () => {
           {shown.map((item) => (
             <CompactBookRow key={item.book} item={item} withContinue />
           ))}
-          {/* Logged in with one book: a row for what's to come (from 2 books the list speaks for itself) */}
-          {loggedIn && shown.length === 1 && (
-            <li className="clCompactRow clCompactEmpty">
-              <InterfaceText>currently_learning.empty_slot</InterfaceText>
-            </li>
-          )}
+          {/* No "What you learn next" row on phones: one row is already a whole list there (Penina, 2026-12-13). Desktop
+              keeps the empty slot, which fills the card row. */}
         </ul>
         {!loggedIn && (LO_PHONE === 'full' || LO_PHONE === 'notitle') && (
           <div className={'clCompactSignUp' + (LO_PHONE === 'notitle' ? ' clCompactSignUpNoTitle' : '')}>
@@ -794,7 +790,7 @@ const CurrentlyLearningHeaderDropdown = ({ inReader = false }) => {
   return (
     <span className="clHeaderDropdownWrap">
       {dropdown}
-      {inReader && !off && <CurrentlyLearningWelcomeBack variant="b" placement="desktop" />}
+      {inReader && !off && <CurrentlyLearningWelcomeBack placement="desktop" />}
       {inReader && !off && <CurrentlyLearningFirstRead placement="desktop" />}
     </span>
   );
@@ -908,15 +904,14 @@ const CurrentlyLearningMobileButton = () => {
   );
 };
 
-// Welcome back interceptor: a design mockup for comparing two shapes, on phones in the reader. Add ?cl_welcome=a (a strip
-// under the reader's bar, in the banner's place) or ?cl_welcome=b (a card hanging from the history icon) to the URL.
-// The real trigger (a return after 30+ minutes to a book with a saved place, landing away from it) isn't built yet.
+// Welcome back interceptor: a card hanging from the history icon (Penina, 2026-12-13, over a strip under the reader's
+// bar). Its real trigger (design-notes/currently-learning-welcome-back-rules.md) isn't built yet, so for now it shows
+// only with ?cl_welcome in the URL (any value).
 // Styled after the Library Assistant's personalization toast (ai-chatbot, design/la-chat-personalization).
 // Read once, when the bundle loads: the reader rewrites the URL right after, dropping the parameter.
-const WELCOME_BACK_VARIANT = (() => {
-  if (typeof window === 'undefined') return null;
-  const variant = new URLSearchParams(window.location.search).get('cl_welcome');
-  return ['a', 'b'].includes(variant) ? variant : null;
+const SHOW_WELCOME_BACK = (() => {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).has('cl_welcome');
 })();
 
 const closeIcon = (
@@ -928,7 +923,7 @@ const closeIcon = (
 // The places as they were before this visit saved the new one: logged out, the history cookie as the page loaded;
 // logged in, the recent books the server rendered the page with.
 const PLACES_BEFORE_VISIT = (() => {
-  if (!WELCOME_BACK_VARIANT || typeof document === 'undefined') return null;
+  if (!SHOW_WELCOME_BACK || typeof document === 'undefined') return null;
   try {
     const raw = document.cookie.split('; ').find((c) => c.startsWith('user_history='));
     return raw ? JSON.parse(decodeURIComponent(raw.slice('user_history='.length))) : null;
@@ -961,7 +956,7 @@ const signInButtons = (
   </span>
 );
 
-const CurrentlyLearningWelcomeBack = ({ book, variant, placement = 'mobile' }) => {
+const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
   const [dismissed, setDismissed] = useState(welcomeBackFlow.done);
   const [step, setStep] = useState(welcomeBackFlow.step);
   const [booksBeforeVisit] = useState(() =>
@@ -987,7 +982,7 @@ const CurrentlyLearningWelcomeBack = ({ book, variant, placement = 'mobile' }) =
     return () => clearTimeout(timer);
   }, [step]);
   const books = booksBeforeVisit && booksBeforeVisit.length ? booksBeforeVisit : loadedBooks;
-  if (WELCOME_BACK_VARIANT !== variant || dismissed || !books || step === 'pause') return null;
+  if (!SHOW_WELCOME_BACK || dismissed || !books || step === 'pause') return null;
   const found = books.find((b) => b.book === book) || books[0];
   if (!found) return null;
   // Mockup: always show a fixed place, so screenshots show a return to a different chapter
@@ -1012,11 +1007,11 @@ const CurrentlyLearningWelcomeBack = ({ book, variant, placement = 'mobile' }) =
   if (step === 'signup') {
     return (
       <div
-        className={`clWelcome clWelcome-${variant} clWelcome-${placement} clWelcomeSignUpStep sans-serif`}
+        className={`clWelcome clWelcome-b clWelcome-${placement} clWelcomeSignUpStep sans-serif`}
         role="status"
         dir={uiDir()}
       >
-        {variant === 'b' && <span className="clWelcomeCaret" aria-hidden="true" />}
+        <span className="clWelcomeCaret" aria-hidden="true" />
         <div className="clWelcomeHead">
           <p className="clWelcomeTitle">
             <InterfaceText>currently_learning.welcome.signup_step_place</InterfaceText> <PlaceInBook item={item} />
@@ -1033,8 +1028,8 @@ const CurrentlyLearningWelcomeBack = ({ book, variant, placement = 'mobile' }) =
 
   // Step 1: where they were, and the way back
   return (
-    <div className={`clWelcome clWelcome-${variant} clWelcome-${placement} sans-serif`} role="status" dir={uiDir()}>
-      {variant === 'b' && <span className="clWelcomeCaret" aria-hidden="true" />}
+    <div className={`clWelcome clWelcome-b clWelcome-${placement} sans-serif`} role="status" dir={uiDir()}>
+      <span className="clWelcomeCaret" aria-hidden="true" />
       <div className="clWelcomeHead">
         <p className="clWelcomeTitle">
           <InterfaceText>currently_learning.welcome.title</InterfaceText>
@@ -1089,7 +1084,6 @@ const CurrentlyLearningWelcomeBack = ({ book, variant, placement = 'mobile' }) =
 };
 CurrentlyLearningWelcomeBack.propTypes = {
   book: PropTypes.string,
-  variant: PropTypes.oneOf(['a', 'b']).isRequired,
   placement: PropTypes.oneOf(['mobile', 'desktop']),
 };
 

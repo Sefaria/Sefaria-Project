@@ -1639,9 +1639,9 @@ class ReaderControls extends Component {
           {centerContent}
           {rightControls}
         </div>
-        {/* Welcome back mockup, shape B: hangs from the history icon */}
+        {/* Welcome back card, hanging from the history icon */}
         {showCurrentlyLearning && !connectionsHeader && (
-          <CurrentlyLearningWelcomeBack book={this.props.currentBook()} variant="b" />
+          <CurrentlyLearningWelcomeBack book={this.props.currentBook()} />
         )}
         {showCurrentlyLearning && !connectionsHeader && <CurrentlyLearningFirstRead />}
       </header>
@@ -1650,10 +1650,6 @@ class ReaderControls extends Component {
       <div className="readerControlsOuter">
         {connectionsHeader ? null : <CategoryColorLine category={this.props.currentCategory()} />}
         {readerControls}
-        {/* Welcome back mockup, shape A: a strip in the banner's place */}
-        {showCurrentlyLearning && !connectionsHeader && !hideHeader && (
-          <CurrentlyLearningWelcomeBack book={this.props.currentBook()} variant="a" />
-        )}
         {banner}
       </div>
     );

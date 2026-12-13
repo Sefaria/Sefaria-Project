@@ -1552,13 +1552,7 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
-// A: full width under the reader's bar, where the translation banner goes
-.clWelcome-a {
-  background: var(--surface-page);
-  border-bottom: var(--border-width-thin) solid var(--border-default);
-}
-
-// B: a card hanging from the history icon
+// The welcome back card hangs from the history icon (.clWelcome-b; the strip shape A was dropped, Penina 2026-12-13)
 .readerApp.singlePanel .readerControls {
   position: relative;
 }

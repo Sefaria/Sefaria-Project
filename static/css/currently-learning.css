@@ -1282,11 +1282,6 @@
   outline-offset: 2px;
 }
 
-.clWelcome-a {
-  background: var(--surface-page);
-  border-bottom: var(--border-width-thin) solid var(--border-default);
-}
-
 .readerApp.singlePanel .readerControls {
   position: relative;
 }
