@@ -121,12 +121,12 @@ Target: every reader back on the legacy reader within two minutes, without remov
    code, on a page load that reads `/api/remote-config`, clears the cookie (on the host and its parent domains) and reloads, so nginx
    sends the reload to the legacy reader. It reloads at most once every 10 minutes per browser session. The reader's server does not
    act on the key: until the browser code runs, nginx keeps routing by the cookie. Saved profile choices are untouched, so turning
-   the key back off restores the opted-in readers at their next sign-in sync.
+   the key back off gives every signed-in reader the new reader again on their next Django response (except those who chose classic).
 
    **A save reaches only the process that served it.** `remoteConfigCache` (`remote_config/cache.py`) is a per-process copy, loaded
    when Django starts and reloaded only by the process that saves an entry (`RemoteConfigEntry.save()`); nothing tells the other
    gunicorn workers or the other web pods. Until they restart they answer with the old value, so the switch flickers from request to
-   request. Restart the web pods after every change to this key (and to `feature.reader.optin.audience`):
+   request. Restart the web pods after every change to this key:
 
    ```
    kubectl -n <namespace> argo rollouts restart <env>-web
@@ -152,13 +152,20 @@ Target: every reader back on the legacy reader within two minutes, without remov
    becomes `False` (the account switch is hidden), and the reader rollout keeps running (its `/assets/` still serve pages that are
    already open). A release rolls nginx and web blue/green, so this takes as long as a deploy, not two minutes.
 
-**The opt-in is a routing cookie, not an access boundary (accepted for the staff-only stage).** Anyone can set
+**Every signed-in reader gets the new reader** (since 2026-12, `sefaria/helper/reader_choice.py`). There is no audience and no staff
+check: `ReaderChoiceMiddleware` sets `reader_version=next` on the next Library response Django sends any signed-in reader who has not
+chosen the classic reader (their profile's `reader_version: "classic"`, from account settings or "Back to the classic reader"), and
+clears it for one who has. The profile is read once per session and kept in the session (`reader_version_choice`). Signed-out visitors
+are served as before: the middleware clears a signed-out `next` cookie, so a signed-out visitor gets the legacy reader unless follow me
+or Social routes them (below). The remote-config key `feature.reader.optin.audience` is no longer read (its admin entry is left in place).
+The first page a signed-in reader loads after this ships may still be legacy's (the cookie arrives on that response); every page after
+it is the new reader's.
+
+**The cookie is routing, not an access boundary.** Anyone can set
 `reader_version=next` in their own browser (devtools) and nginx routes on the cookie alone (`map $cookie_reader_version`). Django's
-`ReaderChoiceMiddleware` clears the cookie of someone outside the audience only on responses **Django** sends, and the reader itself
-never checks the audience: a signed-out visitor who sets the cookie gets the new reader on every page it renders (a signed-in non-staff
-visitor loses the cookie at their next Django response). This is not a data exposure (the reader serves only what the visitor could read
-anyway), but it means: (a) "staff only" limits who is invited, not who can reach the reader's pages and its `/_serverFn/…`
-endpoints; treat the reader server as public from the first opt-in on; (b) lever 1 (remote config) reaches only tabs whose client code runs and
+`ReaderChoiceMiddleware` clears a signed-out cookie only on responses **Django** sends, and the reader itself never checks it: a
+signed-out visitor who sets the cookie gets the new reader on every page it renders. This is not a data exposure (the reader serves only
+what the visitor could read anyway); treat the reader server as public. Lever 1 (remote config) reaches only tabs whose client code runs and
 responses Django sends. **The server-side kill switch is lever 3, `reader.optin.enabled: false`**: nginx stops reading the cookie, so
 no request reaches the reader whatever cookie it carries (lever 2 does the same at once, until the next release).
 
@@ -167,7 +174,7 @@ Restore: undo in reverse order (`reader.optin.enabled: true`; `kubectl … scale
 first opt-in anywhere shared.
 
 **Follow me reaches readers who never opted in.** A follow link can only be opened by the new reader, and the person opening it is often
-outside the opt-in (a student, a signed-in non-staff reader whose `reader_version` cookie `ReaderChoiceMiddleware` clears). So nginx
+signed out (a student following a teacher). So nginx
 also routes a page request to the reader when it carries `follow=<session id>` (exactly 43 base62 characters), or the cookie
 `reader_follow=1`, which the reader sets while the tab is in a follow session (`src/features/reader-state/follow/params.ts`: host-only,
 `Max-Age` 6 hours, cleared when the person leaves or the session ends or is lost) — the reader takes `follow` out of the address at
@@ -177,15 +184,22 @@ not access: anyone can add either to a request. The kill switch's client half an
 lever 3 (`reader.optin.enabled: false`) removes the map, so neither routes anywhere. `build/ci/reader-nginx-routing.py` asserts these
 routes in every mode.
 
-**Social opts in whoever comes through it.** Social's pages exist only in the new reader (legacy Django 404s `/social`), and its links
-(a room invite, a shiur) go to people outside the opt-in. So nginx routes `/social` and `/social/…` to the reader for everyone, and a
+**Social is open to everyone.** Social's pages exist only in the new reader (legacy Django 404s `/social`), and its links
+(a room invite, a shiur) go to signed-out visitors too. So nginx routes `/social` and `/social/…` to the reader for everyone, and a
 Social page sets the cookie `reader_social=1` (`src/features/shell/social-optin.ts`: host-only, `Max-Age` one year), which routes
-every later page request there too; Django tidying a stale `reader_version` leaves it. A **signed-in** reader on a Social page is opted
-in for good: the page posts `/api/reader-choice` `{"reader": "next", "via": "social"}`, Django saves `reader_version: "next"` and
-`reader_version_via: "social"` on their profile and sets the opt-in cookie, and from then on they count as part of the audience
-(`sefaria/helper/reader_choice.py` `in_audience`), staff or not — so it follows them to every browser at sign-in, and account
-settings shows the switch on. Someone who opened a Social link signed out is opted in the same way when they sign in (the middleware
-sees `reader_social=1`). Only the kill switch overrides a Social opt-in. The kill switch and "back to the classic reader" (here or in
+every later page request there too; Django tidying a stale `reader_version` leaves it. The `social` lab is on for every signed-in
+reader (`src/lib/labs.ts` `SIGNED_IN_LABS`), with no opt-in (and on every Social page by its own opt-in); only remote config's
+`feature.reader.labs.social: false` switches it off. A signed-in reader on a Social page is recorded as coming through Social
+(`/api/reader-choice` `{"reader": "next", "via": "social"}`: `reader_version: "next"`, `reader_version_via: "social"`), and someone who
+opened a Social link signed out is recorded the same way when they sign in (the middleware sees `reader_social=1`), even over an
+earlier "classic". Only the kill switch overrides it.
+
+**Test servers and production's cookie.** Production's `reader_version` lives on `.sefaria.org`, which every
+`*.cauldron.sefaria.org` host also receives. Django on a cauldron sets and clears the cookie on the cauldron's own domain only, so it
+cannot clear production's: a signed-out visitor who holds production's `next` cookie keeps getting the new reader on a cauldron, and
+one who chose classic on production but never on the cauldron is routed by whichever cookie the browser sends first. "Back to the
+classic reader" and the kill switch clear the host and every parent domain from the browser, which is the way out. Compare readers on a
+cauldron in a private window. The kill switch and "back to the classic reader" (here or in
 account settings) clear `reader_social`; lever 3 removes the map. `build/ci/reader-nginx-routing.py` asserts these routes in every mode.
 
 ## Hosts and the cookie (Library hosts only)

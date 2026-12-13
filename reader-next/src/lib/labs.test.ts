@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labEnabled, labKey, parseLabs } from "./labs";
+import { effectiveOptIns, labEnabled, labKey, parseLabs } from "./labs";
 
 describe("labs", () => {
   it("reads PUBLIC_LABS: known names only, blanks and spaces ignored", () => {
@@ -56,5 +56,16 @@ describe("labs", () => {
     expect(labEnabled("follow_me", {}, [], ["social"])).toBe(false);
     expect(labEnabled("social", { "feature.reader.labs.social": false }, ["social"], ["social"])).toBe(false);
     expect(labEnabled("social", { "feature.reader.labs.social": true }, [], [])).toBe(true);
+  });
+
+  // @feature SHL-076
+  it("turns Social on for every signed-in reader, with no opt-in, unless remote config switches it off", () => {
+    expect(labEnabled("social", {}, [], effectiveOptIns([], true))).toBe(true);
+    expect(labEnabled("social", {}, [], effectiveOptIns(undefined, true))).toBe(true);
+    expect(labEnabled("social", {}, [], effectiveOptIns([], false))).toBe(false);
+    expect(labEnabled("social", { "feature.reader.labs.social": false }, ["social"], effectiveOptIns(["social"], true))).toBe(false);
+    // only Social: being signed in turns no other lab on
+    expect(labEnabled("follow_me", {}, [], effectiveOptIns([], true))).toBe(false);
+    expect(effectiveOptIns(["social"], true)).toEqual(["social"]);
   });
 });

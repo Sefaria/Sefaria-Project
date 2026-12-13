@@ -2,9 +2,10 @@
 The reader choice from the server's side (sefaria/helper/reader_choice.py), end to end through Django:
 
 - /api/reader-choice (reader/views.py reader_choice_api): the new reader's own switch back to the classic reader, and
-  the switch to the new one for whom the remote-config audience includes;
-- /api/profile and /settings/account: the Account Settings switch, shown and honoured only for that audience;
-- ReaderChoiceMiddleware: a stale `reader_version=next` cookie of someone the audience no longer includes is cleared.
+  the switch to the new one, for every signed-in user;
+- /api/profile and /settings/account: the Account Settings switch, shown and honoured for every signed-in user;
+- ReaderChoiceMiddleware: every signed-in reader who did not choose the classic reader gets `reader_version=next`; an explicit
+  classic, a signed-out visitor and the kill switch clear it.
 
 Needs Postgres and the (empty) test Mongo for profiles; no library data.
 """
@@ -56,6 +57,7 @@ class ReaderChoiceTestCase(TestCase):
         remoteConfigCache.reload()
 
     def set_audience(self, value):
+        """The retired audience key, as an admin's old entry would leave it: set only to prove it no longer matters."""
         RemoteConfigEntry.objects.filter(key=READER_OPTIN_AUDIENCE).delete()
         if value is not None:
             RemoteConfigEntry.objects.create(
@@ -91,7 +93,9 @@ class ReaderChoiceApiTest(ReaderChoiceTestCase):
         self.assertIn("no-store", res["Cache-Control"])
 
     def test_a_browser_with_no_csrf_cookie_gets_one_from_the_get_and_can_switch_back(self):
-        self.set_audience("all")  # keep the signed-out cookie, so only the view could clear it
+        self.client.force_login(
+            self.member
+        )  # signed in and never chose: the middleware keeps next, so only the view clears it
         self.client.cookies["reader_version"] = "next"
         self.assertNotIn("csrftoken", self.client.cookies)
         got = self.client.get(URL)
@@ -110,7 +114,7 @@ class ReaderChoiceApiTest(ReaderChoiceTestCase):
         self.assertEqual(res.json(), {"reader": "classic", "saved": False})
 
     def test_a_write_without_the_csrf_token_is_refused(self):
-        self.set_audience("all")  # so the middleware keeps a signed-out cookie and only the view could clear it
+        self.client.force_login(self.member)  # so the middleware keeps the cookie and only the view could clear it
         self.client.cookies["reader_version"] = "next"
         res = self.post("classic", csrf=False)
         self.assertEqual(res.status_code, 403)
@@ -132,19 +136,15 @@ class ReaderChoiceApiTest(ReaderChoiceTestCase):
         self.assertEqual(res.cookies["reader_version"].value, "next")
         self.assertEqual(self.saved(self.staff), "next")
 
-    def test_a_member_may_opt_in_only_when_the_audience_is_all(self):
+    def test_a_member_may_opt_in_whatever_the_retired_audience_key_says(self):
+        self.set_audience("staff")
         self.client.force_login(self.member)
-        res = self.post("next")
-        self.assertEqual(res.status_code, 403)
-        self.assertNotIn("reader_version", res.cookies)
-        self.assertIsNone(self.saved(self.member))
-        self.set_audience("all")
         res = self.post("next")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.cookies["reader_version"].value, "next")
+        self.assertEqual(self.saved(self.member), "next")
 
     def test_signed_out_never_opts_in(self):
-        self.set_audience("all")
         self.assertEqual(self.post("next").status_code, 403)
 
     def test_an_unknown_value_is_a_400(self):
@@ -165,11 +165,17 @@ class ReaderChoiceApiTest(ReaderChoiceTestCase):
             {"available": True, "disabled": False, "canChooseNext": False, "reader": "classic", "saved": None},
         )
         self.assertIn("no-store", res["Cache-Control"])
-        self.client.force_login(self.staff)
-        self.post("next")
+        self.client.force_login(self.member)
+        # signed in and never chose: the GET itself hands this browser the cookie (the next GET sees it)
+        self.assertEqual(self.client.get(URL).cookies["reader_version"].value, "next")
         self.assertEqual(
             self.client.get(URL).json(),
-            {"available": True, "disabled": False, "canChooseNext": True, "reader": "next", "saved": "next"},
+            {"available": True, "disabled": False, "canChooseNext": True, "reader": "next", "saved": None},
+        )
+        self.post("classic")
+        self.assertEqual(
+            self.client.get(URL).json(),
+            {"available": True, "disabled": False, "canChooseNext": True, "reader": "classic", "saved": "classic"},
         )
 
     def test_other_methods_are_refused(self):
@@ -177,7 +183,7 @@ class ReaderChoiceApiTest(ReaderChoiceTestCase):
 
 
 class ProfileApiReaderChoiceTest(ReaderChoiceTestCase):
-    """Account Settings saves through /api/profile; a member under the "staff" audience cannot opt in that way either."""
+    """Account Settings saves through /api/profile, for every signed-in user."""
 
     def post_profile(self, value):
         return self.client.post(
@@ -192,12 +198,21 @@ class ProfileApiReaderChoiceTest(ReaderChoiceTestCase):
         self.assertEqual(res.cookies["reader_version"].value, "next")
         self.assertEqual(self.saved(self.staff), "next")
 
-    def test_member_opt_in_is_ignored_while_the_audience_is_staff(self):
+    def test_member_opt_in_through_the_profile(self):
+        self.set_audience("staff")  # retired: no effect
         self.client.force_login(self.member)
         res = self.post_profile("next")
         self.assertEqual(res.status_code, 200)
-        self.assertNotIn("reader_version", res.cookies)
-        self.assertIsNone(self.saved(self.member))
+        self.assertEqual(res.cookies["reader_version"].value, "next")
+        self.assertEqual(self.saved(self.member), "next")
+
+    def test_switching_back_through_the_profile_sticks_for_the_session(self):
+        self.client.force_login(self.member)
+        self.post_profile("classic")
+        # the middleware must not hand the cookie back on the next response of this session
+        self.assertNotIn("reader_version", self.client.get("/api/library-assistant").cookies)
+        self.client.cookies["reader_version"] = "next"
+        self.assertTrue(_cleared(self.client.get("/api/library-assistant")))
 
     def test_member_may_always_switch_back_through_the_profile(self):
         self.client.force_login(self.member)
@@ -206,34 +221,43 @@ class ProfileApiReaderChoiceTest(ReaderChoiceTestCase):
         self.assertEqual(self.saved(self.member), "classic")
 
 
-class StaleCookieTest(ReaderChoiceTestCase):
-    """The audience shrinks to staff: a member's old cookie goes on their next request to Django (here, any API call)."""
+class DefaultTest(ReaderChoiceTestCase):
+    """Every signed-in reader gets the new reader on their next response from Django (here, any API call)."""
 
-    def test_a_members_stale_cookie_is_cleared(self):
+    def test_a_member_who_never_chose_gets_the_cookie(self):
+        self.set_audience("staff")  # an admin's old value of the retired key changes nothing
         self.client.force_login(self.member)
-        self.client.cookies["reader_version"] = "next"
-        self.assertTrue(_cleared(self.client.get("/api/library-assistant")))
+        self.assertEqual(self.client.get("/api/library-assistant").cookies["reader_version"].value, "next")
 
-    def test_staff_keep_theirs(self):
+    def test_staff_who_never_chose_get_it_too(self):
         self.client.force_login(self.staff)
-        profile = UserProfile(id=self.staff.id)
-        profile.update({"settings": {"reader_version": "next"}})
-        profile.save()
+        self.assertEqual(self.client.get("/api/library-assistant").cookies["reader_version"].value, "next")
+
+    def test_a_cookie_already_in_place_is_left_alone(self):
+        self.client.force_login(self.member)
         self.client.cookies["reader_version"] = "next"
         self.assertNotIn("reader_version", self.client.get("/api/library-assistant").cookies)
 
-    def test_a_signed_out_cookie_is_cleared_unless_the_audience_is_all(self):
+    def test_an_explicit_classic_is_honoured(self):
+        profile = UserProfile(id=self.member.id)
+        profile.update({"settings": {"reader_version": "classic"}})
+        profile.save()
+        self.client.force_login(self.member)
+        self.assertNotIn("reader_version", self.client.get("/api/library-assistant").cookies)
         self.client.cookies["reader_version"] = "next"
         self.assertTrue(_cleared(self.client.get("/api/library-assistant")))
-        self.set_audience("all")
+
+    def test_a_signed_out_cookie_is_cleared_as_before(self):
         self.client.cookies["reader_version"] = "next"
+        self.assertTrue(_cleared(self.client.get("/api/library-assistant")))
+        self.client.cookies.pop("reader_version", None)
         self.assertNotIn("reader_version", self.client.get("/api/library-assistant").cookies)
 
 
 class AccountSettingsSwitchTest(ReaderChoiceTestCase):
     """
-    The switch on /settings/account is shown only to whom the audience includes. The page is React (static/js/SettingsPage.jsx, which
-    has its own tests of the switch), so this reads the props the view hands it.
+    The switch on /settings/account is shown to every signed-in user, on unless they chose classic. The page is React
+    (static/js/SettingsPage.jsx, which has its own tests of the switch), so this reads the props the view hands it.
     """
 
     def context(self, user):
@@ -246,12 +270,9 @@ class AccountSettingsSwitchTest(ReaderChoiceTestCase):
             self.assertEqual(self.client.get("/settings/account").status_code, 200)
         return render.call_args.kwargs["props"]["initialAccountSettings"]
 
-    def test_staff_see_the_switch_and_members_do_not(self):
+    def test_staff_and_members_see_the_switch(self):
+        self.set_audience("staff")  # retired: no effect
         self.assertTrue(self.context(self.staff)["readerChoiceAvailable"])
-        self.assertFalse(self.context(self.member)["readerChoiceAvailable"])
-
-    def test_members_see_it_when_the_audience_is_all(self):
-        self.set_audience("all")
         self.assertTrue(self.context(self.member)["readerChoiceAvailable"])
 
     @override_settings(READER_OPTIN=False)
@@ -334,8 +355,7 @@ class KillSwitchTest(ReaderChoiceTestCase):
             "reader_version", self.client.get("/api/library-assistant").cookies
         )  # the sync hands out nothing
 
-    def test_a_signed_out_next_cookie_is_cleared_even_with_the_audience_all(self):
-        self.set_audience("all")
+    def test_a_signed_out_next_cookie_is_cleared(self):
         self.set_disabled(True)
         self.client.cookies["reader_version"] = "next"
         self.assertTrue(_cleared(self.client.get("/api/library-assistant")))
@@ -369,23 +389,26 @@ class AccountSettingsKillSwitchTest(AccountSettingsSwitchTest):
         ctx = self.context(self.staff)
         self.assertFalse(ctx["readerChoiceAvailable"])
         self.assertTrue(ctx["newReaderPaused"])
-        self.assertFalse(self.context(self.member)["newReaderPaused"])  # never offered it: nothing to explain
+        self.assertTrue(self.context(self.member)["newReaderPaused"])  # every signed-in user was offered it
 
     def test_no_explanation_while_it_is_off(self):
         self.assertFalse(self.context(self.staff)["newReaderPaused"])
 
-    def test_the_saved_choice_is_shown(self):
+    def test_the_saved_choice_is_shown_and_on_is_the_default(self):
         from sefaria.model.user_profile import UserProfile
 
-        self.assertFalse(self.context(self.staff)["newReaderEnabled"])
+        self.assertTrue(self.context(self.staff)["newReaderEnabled"])  # never chose: on
         profile = UserProfile(id=self.staff.id)
+        profile.settings["reader_version"] = "classic"
+        profile.save()
+        self.assertFalse(self.context(self.staff)["newReaderEnabled"])
         profile.settings["reader_version"] = "next"
         profile.save()
         self.assertTrue(self.context(self.staff)["newReaderEnabled"])
 
 
 class SocialOptInTest(ReaderChoiceTestCase):
-    """Whoever comes through /social is opted in to the new reader for good (sefaria/helper/reader_choice.py)."""
+    """Whoever comes through /social is recorded as coming that way (sefaria/helper/reader_choice.py)."""
 
     def via(self, user):
         return (UserProfile(id=user.id).settings or {}).get("reader_version_via")
@@ -398,7 +421,7 @@ class SocialOptInTest(ReaderChoiceTestCase):
         self.assertEqual(res.cookies["reader_version"].value, "next")
         self.assertEqual(self.saved(self.member), "next")
         self.assertEqual(self.via(self.member), "social")
-        # the middleware keeps the cookie of a member the staff audience would otherwise exclude
+        # the middleware keeps the cookie
         self.client.cookies["reader_version"] = "next"
         self.assertNotIn("reader_version", self.client.get("/api/library-assistant").cookies)
         # and they may switch through the ordinary routes now

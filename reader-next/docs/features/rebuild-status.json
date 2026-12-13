@@ -4187,7 +4187,7 @@
  },
  "SHL-076": {
   "status": "done",
-  "note": "Built behind the social lab (off by default); the surface itself is the social repository's",
+  "note": "Built behind the social lab: on for every signed-in reader and for a browser that opened a Social link, off otherwise unless PUBLIC_LABS has it; remote config false switches it off. The surface itself is the social repository's",
   "by": "src/features/surfaces/, src/routes/social.*"
  },
  "SHL-077": {
