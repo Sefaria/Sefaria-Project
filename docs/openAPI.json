@@ -13990,7 +13990,7 @@
             }
           },
           "401": {
-            "description": "The `x-api-key` header is missing, or the key is not valid.",
+            "description": "No key was sent in `x-api-key` (`api_key_required`), or the value sent is not a valid key: it doesn't start with `sfr_`, the key is unknown or revoked, or the header was sent more than once (`api_key_invalid`).",
             "headers": {
               "WWW-Authenticate": {
                 "$ref": "#/components/headers/WWWAuthenticate"
@@ -14019,10 +14019,35 @@
                     }
                   }
                 },
-                "example": {
-                  "error": "This route requires an x-api-key header.",
-                  "code": "api_key_required",
-                  "help": "https://developers.sefaria.org/#api_key_required"
+                "examples": {
+                  "No key": {
+                    "value": {
+                      "error": "This route requires an x-api-key header.",
+                      "code": "api_key_required",
+                      "help": "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#api_key_required"
+                    }
+                  },
+                  "Key sent in Authorization": {
+                    "value": {
+                      "error": "This route requires an x-api-key header. Send your key in the x-api-key header, not Authorization.",
+                      "code": "api_key_required",
+                      "help": "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#api_key_required"
+                    }
+                  },
+                  "Value without the sfr_ prefix": {
+                    "value": {
+                      "error": "This API key is not valid. Sefaria API keys start with sfr_; create one in Developer Settings.",
+                      "code": "api_key_invalid",
+                      "help": "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#api_key_invalid"
+                    }
+                  },
+                  "Unknown or revoked key": {
+                    "value": {
+                      "error": "This API key is not valid. It may have been deleted; create a new one in Developer Settings.",
+                      "code": "api_key_invalid",
+                      "help": "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#api_key_invalid"
+                    }
+                  }
                 }
               }
             }
@@ -14054,7 +14079,7 @@
                 "example": {
                   "error": "This key only accepts requests from its registered domain and its subdomains, and https://example.com is not one. Turn the restriction off for keys used from a server, script, app or agent.",
                   "code": "origin_not_allowed",
-                  "help": "https://developers.sefaria.org/#origin_not_allowed"
+                  "help": "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#origin_not_allowed"
                 }
               }
             }
@@ -14086,7 +14111,7 @@
                 "example": {
                   "error": "Too many requests for this project in the current window, or its monthly quota for this product is used up.",
                   "code": "rate_limited",
-                  "help": "https://developers.sefaria.org/#rate_limited"
+                  "help": "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#rate_limited"
                 }
               }
             },
@@ -23789,7 +23814,7 @@
               "api_key_invalid",
               "origin_not_allowed"
             ],
-            "description": "`api_key_required`: the endpoint requires a key and no `x-api-key` header was sent. `api_key_invalid`: the `sfr_` key is unknown or revoked, `x-api-key` was sent more than once, or, on an endpoint that requires a key, the value doesn't start with `sfr_`. `origin_not_allowed`: the key is limited to a website and the request's `Origin` isn't it."
+            "description": "`api_key_required`: the endpoint requires a key and no `x-api-key` header was sent (a key sent in `Authorization` instead gets this code, with a hint in `error`). `api_key_invalid`: the `sfr_` key is unknown or revoked, `x-api-key` was sent more than once, or, on an endpoint that requires a key, the value doesn't start with `sfr_`. `origin_not_allowed`: the key is limited to a website and the request's `Origin` isn't it."
           },
           "help": {
             "type": "string",
@@ -24145,7 +24170,7 @@
                 "value": {
                   "error": "This key only accepts requests from its registered domain and its subdomains, and a request without an Origin header is not one. Turn the restriction off for keys used from a server, script, app or agent.",
                   "code": "origin_not_allowed",
-                  "help": "https://developers.sefaria.org/#origin_not_allowed"
+                  "help": "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#origin_not_allowed"
                 }
               }
             }
