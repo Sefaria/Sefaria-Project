@@ -95,9 +95,11 @@ class MailboxTest(SimpleTestCase):
         self.assertEqual(fetch(TEST_ADDRESS, token=None, method="post").status_code, 404)
 
     def test_a_cache_error_is_logged_not_raised(self):
-        with patch.object(cache, "set", side_effect=ConnectionError("cache down")):
-            with self.assertLogs("powered_by.e2e_mailbox", "ERROR"):
-                e2e_mailbox.record([TEST_ADDRESS], "Confirm", "https://example.org/x")
+        with (
+            patch.object(cache, "set", side_effect=ConnectionError("cache down")),
+            self.assertLogs("powered_by.e2e_mailbox", "ERROR"),
+        ):
+            e2e_mailbox.record([TEST_ADDRESS], "Confirm", "https://example.org/x")
 
     def test_the_token_header_is_scrubbed_from_sentry_events(self):
         self.assertIn(e2e_mailbox.TOKEN_HEADER.lower(), WEBHOOK_SECRET_HEADER_NAMES)
