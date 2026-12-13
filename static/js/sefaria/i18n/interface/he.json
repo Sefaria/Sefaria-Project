@@ -1031,5 +1031,6 @@
     "developer.change_site_dialog.header": "לשנות את האתר?",
     "developer.change_site_dialog.consequence.body": "שינוי האתר יגביל את המפתחות האלה ל־{new_host}.",
     "developer.change_site_dialog.confirm.button": "שינוי האתר",
-    "developer.project_form.website.domain_only.hint": "נשמור רק את הדומיין: {host}."
+    "developer.project_form.website.domain_only.hint": "נשמור רק את הדומיין: {host}.",
+    "book_page.versions_and_licenses": "מהדורות ורשיונות"
 }
