@@ -58,6 +58,9 @@ import { legacyVersions } from "~/lib/user/history";
 import { useReaderHistory, useSaved, type PanelPlace } from "./use-reader-history";
 import { dirFor } from "~/lib/i18n/direction";
 import { useRecordSessionEntry } from "~/features/reader-state/recording/entry";
+import { useLab } from "~/features/reader-state/labs";
+import { dafOf } from "~/lib/daf/regions";
+import { DafLayer } from "~/features/daf/DafLayer";
 
 export interface TextPanelProps {
   panel: TextPanelState;
@@ -318,6 +321,10 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
   const view: ConnectionsView | undefined = parseWith(aside?.view);
   connectionsOnScreenRef.current = Boolean(view);
   const section = current.passage;
+  // TXD-071: a page of the Bavli drawn in the Vilna shape, behind the tzurat_hadaf lab; "Running text" goes back for this panel
+  const dafLab = useLab("tzurat_hadaf");
+  // null until the reader picks: then a panel wide enough for three columns opens on the layout (DAF_MIN_WIDTH, below)
+  const [runningText, setRunningText] = useState<boolean | null>(null);
   const selectedRefs = useMemo(() => {
     if (selection) return selection;
     if (urlSegments.length) return urlSegments;
@@ -326,6 +333,8 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
   // Keep the sidebar from competing with scrolling: it catches up when the main thread is free. The verses and the section they
   // were chosen in are deferred together: deferring the verses alone looked the last chapter's verses up in the next chapter's
   // links at a chapter boundary, and the sidebar said "no connections" for a moment.
+  // the daf lights only what was chosen (a line, or the URL's segments), not the whole section a section-level URL "selects"
+  const dafSelected = useMemo(() => selection ?? urlSegments, [selection, urlSegments]);
   const sidebarInput = useMemo(() => ({ refs: selectedRefs, section }), [selectedRefs, section]);
   const deferredInput = useDeferredValue(sidebarInput);
   const deferredRefs = deferredInput.refs;
@@ -670,6 +679,7 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const showDaf = dafLab && !!dafOf(section) && (runningText === null ? (panelWidth ?? 0) >= DAF_MIN_WIDTH : !runningText);
   const availability = displayMenuAvailability({ settings, book: section.book, primaryCategory: section.primaryCategory, hebrewSample: sample, showsSource, panelWidth });
   const interfaceLang = useInterfaceLang();
   const he = interfaceLang === "hebrew";
@@ -860,6 +870,17 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
         </TextColumnBanner>
       ) : null}
       </div>
+      {showDaf ? (
+        <DafLayer passage={section} selected={dafSelected} onSelectSegment={onSelectSegment} onRunningText={() => setRunningText(true)} />
+      ) : (
+      <>
+      {dafLab && dafOf(section) ? (
+        <div className={styles.dafToggle}>
+          <button type="button" onClick={() => setRunningText(false)}>
+            <InterfaceText en="Page layout (tzurat hadaf)" he="צורת הדף" />
+          </button>
+        </div>
+      ) : null}
       <TextColumn
         key={entry.current.key}
         pinned={data.sectionRefs}
@@ -884,6 +905,8 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
         onRefClick={onCitationClick}
         onSelectWords={onSelectWords}
       />
+      </>
+      )}
     </div>
   );
 
@@ -969,6 +992,9 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
 const ANNOUNCE_SETTLE_MS = 700;
 
 /** The bookmark button's name: Save "Genesis 1" / Remove "Genesis 1", in Hebrew שמירת "בראשית א׳" / הסרת "בראשית א׳". */
+/** Narrower than this, a daf's three columns are too thin to read: the panel opens on the running text, the layout one tap away. */
+const DAF_MIN_WIDTH = 600;
+
 function saveLabel(saved: boolean, he: boolean, ref: string, heRef: string | undefined): string {
   if (he) return `${saved ? "הסרת" : "שמירת"} "${heRef ?? ref}"`;
   return `${saved ? "Remove" : "Save"} "${ref}"`;

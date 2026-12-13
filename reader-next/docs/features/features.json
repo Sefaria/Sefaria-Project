@@ -21926,6 +21926,28 @@
   "src": "static/js/ReaderApp.jsx (history from highlightedRefs), static/js/TextRange.jsx (highlight), static/js/ReaderPanel.jsx (showHighlight)"
  },
  {
+  "id": "TXD-071",
+  "area": "text-display",
+  "group": "Layout",
+  "name": "Tzurat hadaf: a daf in the Vilna page's shape (lab)",
+  "summary": "Behind the tzurat_hadaf lab (off by default), an amud of the Babylonian Talmud opens as the printed page's shape instead of running text: the gemara in the centre, Rashi toward the binding (right on amud a, left on amud b), Tosafot on the outer side, both across the top and then wrapping around the gemara. Every piece of text is a Sefaria segment with its ref; choosing one chooses its line of gemara. New in this reader: the old client has no equivalent.",
+  "details": [
+   "Lab `tzurat_hadaf` in src/lib/labs.ts: PUBLIC_LABS, or the remote-config bool feature.reader.labs.tzurat_hadaf (the kill switch). Applies to a section that is one amud of a Bavli tractate (categories Talmud and Bavli, section name Daf, address like 2a): src/lib/daf/regions.ts dafOf.",
+   "Data: the panel's own text (Hebrew, primary) and two more requests, Rashi on <daf> and Tosafot on <daf>, through the same /api/v3/texts query as any text. Each commentary segment ('Rashi on Berakhot 2a:3:1') names the gemara segment it comments on ('Berakhot 2a:3'): data-ref and data-base on every piece.",
+   "Shape: three layers on one another, each text wrapping around floated spacers; the spacers' heights come from measuring the rendered texts and repeating until nothing moves (src/lib/daf/layout.ts nextSpacers, at most 8 passes, spacers only shrink so texts never overlap). The approach daf-renderer describes (MIT, github.com/TalmudLab/daf-renderer); none of its code is copied. Its three cases (double-wrap, stairs, double-extend) fall out of the measurement: data-daf-case.",
+   "Choosing a piece (click, or Enter/Space: each is a button) chooses its gemara segment through the panel's onSelectSegment: the address, the sidebar, linked panels and a room's followers act as for a verse chosen in running text. The chosen line and its comments are highlighted (data-selected). A section-level address highlights nothing.",
+   "'Running text' returns to the reader's own column for this panel; 'Page layout (tzurat hadaf)' above the running text returns. A panel narrower than 600px opens on running text (three columns would be too thin) with the button there.",
+   "Not the printed page's line breaks, page fonts or the other commentaries (Rif, Ein Mishpat, marginal notes): Sefaria's data has no line-level layout of the Vilna edition. See docs/TZURAT_HADAF.md.",
+   "Tests: src/lib/daf/daf.test.ts, e2e/daf.spec.ts (the lab is on only on the E2E_SOCIAL_URL server; Rashi and Tosafot from e2e/fixtures/daf)."
+  ],
+  "tier": "optional",
+  "src": "reader-next: src/lib/daf/, src/features/daf/DafLayer.tsx, src/features/reader/TextPanel.tsx",
+  "audience": "all",
+  "platform": "all",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
   "id": "CON-073",
   "area": "connections",
   "group": "Findings",

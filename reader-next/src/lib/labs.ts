@@ -1,6 +1,6 @@
 /**
  * Labs: features that are built but not yet on for everyone (follow me, recording, the social surface, the Labs skin, the
- * Library Assistant's findings in the sidebar). Off unless switched on, two ways:
+ * Library Assistant's findings in the sidebar, the Talmud page layout). Off unless switched on, two ways:
  *  - PUBLIC_LABS on the server: the deployment's default, a comma-separated list of lab names ("follow_me,recording") — a cauldron or
  *    a local dev server turns its labs on here.
  *  - Remote config (Django admin, /admin/remote_config/remoteconfigentry/): a bool entry `feature.reader.labs.<name>`, active, overrides
@@ -9,7 +9,7 @@
  *    src/features/shell/social-optin.ts) is on for it even where the deployment's default is off. Remote config's false still wins.
  * Pure, so it can be tested; useLab (src/features/reader-state/labs.ts) reads it in components.
  */
-export const LABS = ["follow_me", "recording", "social", "labs_skin", "findings", "linked_panels"] as const;
+export const LABS = ["follow_me", "recording", "social", "labs_skin", "findings", "linked_panels", "tzurat_hadaf"] as const;
 export type LabName = (typeof LABS)[number];
 
 /** The remote-config key that switches a lab: "feature.reader.labs.follow_me". */

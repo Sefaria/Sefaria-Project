@@ -1,0 +1,22 @@
+/* Tzurat hadaf (TXD-071; lib/daf/layout.ts). Three layers on one another: the gemara, and a commentary in each half. Each text wraps
+   around floated spacers whose heights DafLayer.tsx sets from what it measures; the layers let clicks through except on text. */
+.wrap { padding-block: 16px 48px; padding-inline: 16px; }
+.tools { display: flex; justify-content: flex-end; gap: 8px; margin-block-end: 12px; font-family: var(--sefaria-font-ui-en); font-size: 13px; }
+.tools button { min-height: 32px; padding-inline: 12px; border: 1px solid var(--sefaria-color-border-light); border-radius: 6px; background: var(--sefaria-color-surface); color: var(--sefaria-color-text); cursor: pointer; }
+.status { font-family: var(--sefaria-font-ui-en); font-size: 13px; color: var(--sefaria-color-text-muted); margin-block-end: 8px; }
+.page { position: relative; max-width: 760px; margin-inline: auto; font-family: var(--sefaria-font-text-he); color: var(--sefaria-color-text); }
+.layer { position: absolute; top: 0; pointer-events: none; text-align: justify; }
+.main { left: 0; right: 0; font-size: 19px; line-height: 1.55; }
+.commentary { width: 49%; font-size: 13px; line-height: 1.45; }
+.left { left: 0; }
+.right { right: 0; }
+.spacer { display: block; }
+.floatLeft { float: left; }
+.floatRight { float: right; }
+.clearLeft { clear: left; }
+.clearRight { clear: right; }
+.piece { pointer-events: auto; cursor: pointer; border-radius: 2px; }
+.piece:hover { background: var(--sefaria-color-highlight-soft); }
+.piece:focus-visible { outline: 2px solid var(--sefaria-color-brand); outline-offset: 1px; }
+.piece[data-selected="true"] { background: var(--sefaria-color-highlight); }
+.label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
