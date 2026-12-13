@@ -86,6 +86,7 @@ const TextsPage = ({
     <ComparePanelHeader search={true} onBack={onCompareBack} openSearch={openSearch} />
   ) : null;
 
+  const showLanguageToggle = Sefaria.interfaceLang !== 'hebrew' && Sefaria._siteSettings.TORAH_SPECIFIC;
   const title = compare ? null : (
     <div className="navTitle tight sans-serif">
       <CategoryHeader type="cats" toggleButtonIDs={['subcategory', 'reorder']}>
@@ -93,11 +94,13 @@ const TextsPage = ({
           <InterfaceText>texts_page.browse_the_library</InterfaceText>
         </h1>
       </CategoryHeader>
-      {Sefaria.interfaceLang !== 'hebrew' && Sefaria._siteSettings.TORAH_SPECIFIC ? (
-        <LanguageToggleButton toggleLanguage={toggleLanguage} />
-      ) : null}
+      {showLanguageToggle ? <LanguageToggleButton toggleLanguage={toggleLanguage} /> : null}
     </div>
   );
+
+  // The toggle sits beside "Browse the Library" on phones too, like desktop. (Tried: right above the categories, under
+  // the about text; that cost a row of height.)
+  const categoriesLanguageToggle = null;
 
   const about = compare || multiPanel ? null : <SidebarModules type={'AboutSefaria'} props={{ hideTitle: true }} />;
 
@@ -128,6 +131,7 @@ const TextsPage = ({
             {about}
             {dedication}
             {libraryMessage}
+            {categoriesLanguageToggle}
             {categoryListings}
           </div>
           {!compare ? <NavSidebar sidebarModules={sidebarModules} /> : null}
