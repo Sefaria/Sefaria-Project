@@ -414,7 +414,7 @@ const CurrentlyLearning = () => {
             <p className="clSignInText">
               <InterfaceText>currently_learning.signup_slot.body</InterfaceText>
             </p>
-            {signInButtons}
+            {signInButtons()}
           </div>
         )}
         {/* Shortest: one line of text with the sign-up link, no buttons */}
@@ -944,7 +944,9 @@ const welcomeBackFlow = { step: 'welcome', done: false, signUpAt: 0 };
 // After "Take me there", the card steps aside so they see they've arrived, then the sign-up step fades in.
 const SIGN_UP_STEP_DELAY_MS = 1500;
 
-const signInButtons = (
+// A function, not a module-level element: Sefaria._() needs Sefaria.interfaceLang, which the server sets only after
+// this file loads (calling it at load crashed Node SSR).
+const signInButtons = () => (
   <span className="clSignInOptions">
     {SIGN_IN_OPTIONS.map(({ key, path, process, label, icon }) => (
       <a key={key} className="clSignInOption" href={path + signUpNext(process)} aria-label={Sefaria._(label)}>
@@ -1021,7 +1023,7 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
         <p className="clWelcomeBody">
           <InterfaceText>currently_learning.welcome.signup_step_title</InterfaceText>
         </p>
-        <div className="clWelcomeSignIn">{signInButtons}</div>
+        <div className="clWelcomeSignIn">{signInButtons()}</div>
       </div>
     );
   }
@@ -1060,7 +1062,7 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
             <span className="clWelcomeSignInText">
               <InterfaceText>currently_learning.welcome.signup_short</InterfaceText>
             </span>
-            {signInButtons}
+            {signInButtons()}
           </span>
         </p>
       )}
