@@ -263,13 +263,13 @@ def check_release_rules(env, release, rendered_on):
             f"{env} on: a PodDisruptionBudget keeps one auth-service pod up",
         )
     if env in ("preprod", "prod"):
-        # Developer settings are on in preprod and prod, for staff only.
+        # Developer settings are on in preprod and prod, for every logged-in user.
         local_settings = find(rendered_on, "ConfigMap", rf"^local-settings-{values['deployEnv']}$")
         data = local_settings[0]["data"] if len(local_settings) == 1 else {}
         check(
             str(data.get("DEVELOPER_SETTINGS_ENABLED")) == "True"
-            and str(data.get("DEVELOPER_SETTINGS_STAFF_ONLY")) == "True",
-            f"{env}: developer settings are on for staff only",
+            and str(data.get("DEVELOPER_SETTINGS_STAFF_ONLY")) == "False",
+            f"{env}: developer settings are on for everyone, not only staff",
         )
 
 
