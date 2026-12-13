@@ -15,6 +15,7 @@ from django.urls import resolve
 
 from powered_by import e2e_mailbox
 from powered_by.tests.developer_api_test import DeveloperApiTestCase
+from sefaria.settings_utils import WEBHOOK_SECRET_HEADER_NAMES
 
 TOKEN = "e2e-mailbox-test-token"
 TEST_ADDRESS = "playwright+devsettings-1@sefaria-e2e.test"
@@ -89,6 +90,9 @@ class MailboxTest(SimpleTestCase):
 
     def test_only_get_is_allowed(self):
         self.assertEqual(fetch(TEST_ADDRESS, method="post").status_code, 405)
+
+    def test_the_token_header_is_scrubbed_from_sentry_events(self):
+        self.assertIn(e2e_mailbox.TOKEN_HEADER.lower(), WEBHOOK_SECRET_HEADER_NAMES)
 
     def test_only_a_full_match_counts_as_a_test_address(self):
         for address in (
