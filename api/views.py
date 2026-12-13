@@ -429,11 +429,15 @@ class KnnSearch(View):
         except ValueError as e:
             return jsonResponse({"error": str(e)}, status=400)
 
+        from django.db import OperationalError
+
         from semantic_search.embedder import EmbeddingError
 
         if not getattr(settings, "GEMINI_API_KEY", ""):
             return jsonResponse({"error": "Semantic search is not configured"}, status=503)
 
+        # The upstream error text stays in the log: it can name hosts and URLs the client
+        # has no business seeing.
         try:
             from semantic_search.search import (
                 get_query_embedding,
@@ -444,27 +448,36 @@ class KnnSearch(View):
             search_limit = max(result_limit, self.LINKED_REF_ENHANCEMENT_LIMIT) if include_linked_refs else result_limit
             query_embedding = get_query_embedding(query)
             search_results = semantic_search_by_embedding(query_embedding, filters=filters, limit=search_limit)
-        except EmbeddingError as e:
-            return jsonResponse({"error": str(e)}, status=502)
-        results = search_results[:result_limit]
+            results = search_results[:result_limit]
 
-        response = {"results": [self._serialize_search_result(r, include_text) for r in results]}
+            response = {"results": [self._serialize_search_result(r, include_text) for r in results]}
 
-        if include_linked_refs:
-            from semantic_search.linked_refs import get_mean_std_linked_ref_enhancements
+            if include_linked_refs:
+                from semantic_search.linked_refs import get_mean_std_linked_ref_enhancements
 
-            enhancement = get_mean_std_linked_ref_enhancements(
-                search_results[: self.LINKED_REF_ENHANCEMENT_LIMIT],
-                link_depth=self.LINKED_REF_ENHANCEMENT_DEPTH,
-                std_threshold=self.LINKED_REF_ENHANCEMENT_STD_THRESHOLD,
-                min_count=self.LINKED_REF_ENHANCEMENT_MIN_COUNT,
-            )
-            top_linked_refs = self._top_linked_refs(enhancement, linked_ref_limit)
-            response.update(
-                {
-                    "linked_refs": self._serialize_linked_refs(top_linked_refs, include_text, query_embedding, filters),
-                }
-            )
+                enhancement = get_mean_std_linked_ref_enhancements(
+                    search_results[: self.LINKED_REF_ENHANCEMENT_LIMIT],
+                    link_depth=self.LINKED_REF_ENHANCEMENT_DEPTH,
+                    std_threshold=self.LINKED_REF_ENHANCEMENT_STD_THRESHOLD,
+                    min_count=self.LINKED_REF_ENHANCEMENT_MIN_COUNT,
+                )
+                top_linked_refs = self._top_linked_refs(enhancement, linked_ref_limit)
+                response.update(
+                    {
+                        "linked_refs": self._serialize_linked_refs(
+                            top_linked_refs, include_text, query_embedding, filters
+                        ),
+                    }
+                )
+        except EmbeddingError:
+            logger.warning("knn-search query embedding failed", exc_info=True)
+            return jsonResponse({"error": "The query could not be embedded. Try again shortly."}, status=502)
+        except OperationalError:
+            # Includes a query cancelled by the statement timeout in semantic_search.search.
+            logger.warning("knn-search vector query failed or timed out", exc_info=True)
+            busy = jsonResponse({"error": "Semantic search is busy. Try again shortly."}, status=503)
+            busy["Retry-After"] = "5"
+            return busy
 
         http_response = jsonResponse(response)
         # This is the same selection helper used by semantic_search_by_embedding.
