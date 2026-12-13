@@ -81,6 +81,8 @@ CLAUDE.md
 #####################
 /.pytest_cache
 /sefaria/tests/.pytest_cache
+# Parity snapshots depend on the local library dump; never commit them
+/sefaria/tests/parity/snapshots/
 
 
 # Sefaria Local Settings files #

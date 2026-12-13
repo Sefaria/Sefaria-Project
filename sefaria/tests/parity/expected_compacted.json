@@ -1,0 +1,4096 @@
+[
+  {
+    "path": ["structs", "Topic", "leaves"],
+    "recorded": {
+      "$digest": "60476c0906dbacdb470aa69b",
+      "bucket_size": 7,
+      "buckets": [
+        "c54be6625986",
+        "c19765d48a30",
+        "5843c25069ea",
+        "1551adec1aff",
+        "aa0cca4937d8",
+        "d160ebb2a564",
+        "36e3489830c7",
+        "2aaf7e758f17",
+        "2fb71b714561",
+        "990a61c6c6d6",
+        "340c3bcfaa61",
+        "dcf9e06617e5",
+        "8d88ff755155",
+        "729d37106637",
+        "09c15b8e7580",
+        "0e5d283db3e6",
+        "4108dbff69ad",
+        "b511b78668ab",
+        "bd4f4925f5f2",
+        "25f612bc5e3f",
+        "0ca0f32584c6",
+        "e15e07ee378c",
+        "f5364f563c80",
+        "74e68ddba14c",
+        "8362ebafc352",
+        "277e2c7149f5",
+        "6c9c00961c2f",
+        "6b4a00fec510",
+        "f561ab113108",
+        "c80be97f4a3b",
+        "c51d7914cd5e",
+        "3a38e18f0842"
+      ],
+      "head": [
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 1 Laws Upon Awakening in the Morning\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן א] דיני השכמת הבקר\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 1"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 2 Laws of Washing the Hands in the Morning\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ב] הלכות נטילת ידים שחרית\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 2"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 3 Laws of Dressing and Conduct\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ג] דין לבישת בגדיו והלוכו\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 3"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 4"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ה] נקיון המקום לדבר שבקדשה\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 5"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 217 The Law if One Neglected to Observe Mourning.\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ריז] דין מי שלא נהג אבלות\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 217"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 218 The Law of Testimony Relating to Mourning\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ריח] דין עדות לאבלות\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 218"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ריט] דין אבלות בשבת ויום טוב\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 219"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 220 The Mourning Period is Cancelled By a Festival\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 220"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 221 The Law of Fasting on the Day of Yahrzeit\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן רכא] דין תענית יארצייט\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 221"
+          },
+          "refs": [],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "actual": {
+      "$digest": "35057f4469fae2d312b5c8ed",
+      "bucket_size": 7,
+      "buckets": [
+        "9349d22bd9a5",
+        "c17efa39acb0",
+        "248beafd5980",
+        "22fab05de692",
+        "5b942506ade9",
+        "32c1f74005b2",
+        "39954df9603c",
+        "34130a5ec6f6",
+        "6a22b070e699",
+        "bbbf2c429e47",
+        "727f9d512948",
+        "a3d01e2219f9",
+        "8186704e9eef",
+        "eeb077301810",
+        "a90dfd214a4e",
+        "ad9f5a76a8eb",
+        "7f40852d6826",
+        "8dde10a16b2c",
+        "aee184f358c3",
+        "5e78c3ac67a5",
+        "40b860279226",
+        "7d284cee56b0",
+        "a80cfdb0c8fc",
+        "e8123ad9fdba",
+        "078172bbbe70",
+        "1b96c6844fa9",
+        "659d0f8b7cc7",
+        "93ac12eba8e6",
+        "edd37b542806",
+        "3432249d4c16",
+        "2096cc16119e",
+        "2c32c457c9de"
+      ],
+      "head": [
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 1 Laws Upon Awakening in the Morning\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן א] דיני השכמת הבקר\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 1"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 2 Laws of Washing the Hands in the Morning\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ב] הלכות נטילת ידים שחרית\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 2"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 3 Laws of Dressing and Conduct\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ג] דין לבישת בגדיו והלוכו\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 3"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 4"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ה] נקיון המקום לדבר שבקדשה\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 5"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 217 The Law if One Neglected to Observe Mourning.\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ריז] דין מי שלא נהג אבלות\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 217"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 218 The Law of Testimony Relating to Mourning\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ריח] דין עדות לאבלות\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 218"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן ריט] דין אבלות בשבת ויום טוב\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 219"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 220 The Mourning Period is Cancelled By a Festival\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 220"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Kitzur Shulchan Arukh, Chapter 221 The Law of Fasting on the Day of Yahrzeit\n",
+          "full_title_he": "קיצור שלחן ערוך, [סימן רכא] דין תענית יארצייט\n",
+          "ref": {
+            "$ref": "Kitzur Shulchan Arukh 221"
+          },
+          "refs": null,
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "case": "index.alt_structs",
+    "subject": "Kitzur Shulchan Arukh"
+  },
+  {
+    "path": ["structs", "Topic", "serialize", "nodes"],
+    "recorded": {
+      "$digest": "cfbdcba6869a4edefd188d09",
+      "bucket_size": 7,
+      "buckets": [
+        "b6e2d37c8a16",
+        "5a160d6128e1",
+        "1e3168adce3d",
+        "b6976dbeedf4",
+        "c7592b0ab6ab",
+        "2a35c17ced5d",
+        "6a504ced97bc",
+        "97c3c0444381",
+        "d0690db5c21a",
+        "f68367528558",
+        "41979060239e",
+        "1cc014d8cd20",
+        "d3447d64fc6f",
+        "c4d091581c74",
+        "0babf855242d",
+        "871340020426",
+        "42d6e08e3708",
+        "dd064a5c753b",
+        "e35e6f307bf0",
+        "9244bb5fec2b",
+        "0c6d740b1230",
+        "9af118f126de",
+        "4252210a081c",
+        "bba1dfa207c2",
+        "f2c6d0d127ed",
+        "294ace436dc2",
+        "4c15f287b328",
+        "023a31fb8fbd",
+        "0c48d236b1c9",
+        "a3c191c8e8f1",
+        "18dd7b166af4",
+        "46b54a40157a"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "actual": {
+      "$digest": "7d9eefdadede3ba5cc509f53",
+      "bucket_size": 7,
+      "buckets": [
+        "ce84d43cbd6a",
+        "98934ce3bbd3",
+        "9877e6cbac43",
+        "c0bf794ef03f",
+        "b5735660fca2",
+        "e70e7d972e7f",
+        "12ce3c5e3467",
+        "f0f63a7c712c",
+        "58b8f619bf50",
+        "228a374ad4ed",
+        "2a6ce3cd8a8d",
+        "f6f5277f007d",
+        "517329289115",
+        "87263d1ea5a9",
+        "34e02b7588b6",
+        "8cef7a141a18",
+        "43d4866ea516",
+        "e13e65619182",
+        "250bc944bf00",
+        "6d1bea65cf25",
+        "49cadc464890",
+        "aa190e178c74",
+        "c7ad83042f9d",
+        "7e9b9c884953",
+        "d1202914b19c",
+        "5995c507188d",
+        "dbccd5819e4f",
+        "77dd9a0a551f",
+        "47f2dde75f89",
+        "c521212391a3",
+        "117297bba6df",
+        "034c222d7512"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "case": "index.alt_structs",
+    "subject": "Kitzur Shulchan Arukh"
+  },
+  {
+    "path": ["structs", "Topic", "leaves"],
+    "recorded": {
+      "$digest": "eeb6854856993a9c44b37d5b",
+      "bucket_size": 12,
+      "buckets": [
+        "6b0c622e9e3a",
+        "b25b276386dc",
+        "821cda6e2bcf",
+        "ce10c7b11c65",
+        "14ab150fdbac",
+        "095054b3e7cc",
+        "886c32ba2331",
+        "03f613abf644",
+        "eb10e62c4c68",
+        "afca13c495ee",
+        "d00afc9c1897",
+        "5c9d7b7e267d",
+        "0c819722fced",
+        "dd4103440603",
+        "eb123ed522f4",
+        "f64e6ce662f0",
+        "64fc7d1e4d0f",
+        "5636882ba016",
+        "42ea76469aed",
+        "de0286cacdf8",
+        "a136678c41bd",
+        "9d36a72d3b78",
+        "e80e64466235",
+        "356076a086ca",
+        "42319693c341",
+        "ca34423d6168",
+        "4d40cbde7c5b",
+        "2b59e9ad34ff",
+        "6f51b3314bbe",
+        "d69d3435cb98",
+        "a9b02c883106",
+        "0607c71932e1"
+      ],
+      "head": [
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, Introduction",
+          "full_title_he": "פניני הלכה, שבת, הקדמה",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat, Introduction"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat, Introduction"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 1  Introduction, 1. Shabbat Rest : The Completion of Creation",
+          "full_title_he": "פניני הלכה, שבת, פרק א - פתיחה, א – שבת מנוחה – השלמת הבריאה",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 1:1"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat 1:1"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 1  Introduction, 2. Shabbat and the Jewish People",
+          "full_title_he": "פניני הלכה, שבת, פרק א - פתיחה, ב – שבת וישראל",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 1:2"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat 1:2"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 1  Introduction, 3. The Link Between the Exodus and Shabbat",
+          "full_title_he": "פניני הלכה, שבת, פרק א - פתיחה, ג – יציאת מצרים לחירות והשבת",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 1:3"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat 1:3"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 1  Introduction, 4. The Uniqueness of Israel and Shabbat",
+          "full_title_he": "פניני הלכה, שבת, פרק א - פתיחה, ד – סגולת ישראל והשבת",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 1:4"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat 1:4"
+        }
+      ],
+      "len": 373,
+      "tail": [
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 10. The Status of Large Cities",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, י – דין הערים הגדולות",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:10"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat 30:10"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 11. Traveling Beyond the Tehum and Items Arriving from Beyond the Tehum",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, יא – היוצא מתחום שבת ודברים הבאים מחוץ לתחום",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:11"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat 30:11"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 12. Eruv Tehumin",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, יב – עירוב תחומין",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:12"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat 30:12"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 13. Placing the Eruv Tehumin and Reciting the Berakha",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, יג – סדר הנחת 'עירוב תחומין' וברכתו",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:13"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat 30:13"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 14. Establishing a Conditional Eruv for All Local Residents",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, יד – הנחת עירוב על תנאי לכל תושבי המקום",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:14"
+          },
+          "refs": [],
+          "wholeRef": "Peninei Halakhah, Shabbat 30:14"
+        }
+      ]
+    },
+    "actual": {
+      "$digest": "caf990fe46e26d5ca5cbcbf4",
+      "bucket_size": 12,
+      "buckets": [
+        "5dd861370a75",
+        "c75769a7d5ee",
+        "f35815f877c5",
+        "4f1b85376b78",
+        "c1cd4033109f",
+        "6c1037581592",
+        "20b18fa3d778",
+        "3b49bf81c4d1",
+        "362f3b331647",
+        "b4d441178209",
+        "acafbed9799a",
+        "5a0fa973741f",
+        "a1677b12410d",
+        "354aba8410e2",
+        "ddbef01f2ddd",
+        "0d1ee148bfd4",
+        "51b8841b5a30",
+        "55271820e9eb",
+        "04e2a8d2233f",
+        "afe69fa1470f",
+        "358e27648213",
+        "d42cff360659",
+        "ecb5030f6b94",
+        "a49a335b28b1",
+        "08d3a9a3d325",
+        "78971605801d",
+        "5c7a4be95791",
+        "f290ac7f5cec",
+        "af3f6c687036",
+        "44e851f916f1",
+        "8f6005727015",
+        "75d90d14d02a"
+      ],
+      "head": [
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, Introduction",
+          "full_title_he": "פניני הלכה, שבת, הקדמה",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat, Introduction"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat, Introduction"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 1  Introduction, 1. Shabbat Rest : The Completion of Creation",
+          "full_title_he": "פניני הלכה, שבת, פרק א - פתיחה, א – שבת מנוחה – השלמת הבריאה",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 1:1"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat 1:1"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 1  Introduction, 2. Shabbat and the Jewish People",
+          "full_title_he": "פניני הלכה, שבת, פרק א - פתיחה, ב – שבת וישראל",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 1:2"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat 1:2"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 1  Introduction, 3. The Link Between the Exodus and Shabbat",
+          "full_title_he": "פניני הלכה, שבת, פרק א - פתיחה, ג – יציאת מצרים לחירות והשבת",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 1:3"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat 1:3"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 1  Introduction, 4. The Uniqueness of Israel and Shabbat",
+          "full_title_he": "פניני הלכה, שבת, פרק א - פתיחה, ד – סגולת ישראל והשבת",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 1:4"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat 1:4"
+        }
+      ],
+      "len": 373,
+      "tail": [
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 10. The Status of Large Cities",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, י – דין הערים הגדולות",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:10"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat 30:10"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 11. Traveling Beyond the Tehum and Items Arriving from Beyond the Tehum",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, יא – היוצא מתחום שבת ודברים הבאים מחוץ לתחום",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:11"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat 30:11"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 12. Eruv Tehumin",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, יב – עירוב תחומין",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:12"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat 30:12"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 13. Placing the Eruv Tehumin and Reciting the Berakha",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, יג – סדר הנחת 'עירוב תחומין' וברכתו",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:13"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat 30:13"
+        },
+        {
+          "class_": "ArrayMapNode",
+          "full_title_en": "Peninei Halakhah, Shabbat, 30  Tehum Shabbat, 14. Establishing a Conditional Eruv for All Local Residents",
+          "full_title_he": "פניני הלכה, שבת, פרק ל - תחומי שבת, יד – הנחת עירוב על תנאי לכל תושבי המקום",
+          "ref": {
+            "$ref": "Peninei Halakhah, Shabbat 30:14"
+          },
+          "refs": null,
+          "wholeRef": "Peninei Halakhah, Shabbat 30:14"
+        }
+      ]
+    },
+    "case": "index.alt_structs",
+    "subject": "Peninei Halakhah, Shabbat"
+  },
+  {
+    "path": ["abstract_contents_with_content_counts", "alts", "Topic", "nodes"],
+    "recorded": {
+      "$digest": "57671d6bf69b0f5617decbcc",
+      "bucket_size": 7,
+      "buckets": [
+        "4cdb63000677",
+        "4cc28ade361f",
+        "7a34bd420f0a",
+        "436e722491e9",
+        "51f3649cd031",
+        "6f062bb9faa9",
+        "0b57afafa261",
+        "60ae2fdb7587",
+        "87a0f1ed9002",
+        "a8b25d1263a5",
+        "2fc3aa7d3099",
+        "dee6b988837c",
+        "1d9cf912e444",
+        "985763a44b0c",
+        "bb2d030f4759",
+        "0dc705cc80ef",
+        "fd6b06f38eed",
+        "fe92515ab77a",
+        "8bb9d529e80d",
+        "bd68535b54b7",
+        "4ebe84b3b1cc",
+        "861f601510ff",
+        "fbe5ec82f383",
+        "39dbd0d9c1d0",
+        "8a87ff7613f3",
+        "b6e08d78b8ab",
+        "3ca9d3ceb715",
+        "8fbc751b5df6",
+        "f93fc5a99cc6",
+        "c7c5e2db7022",
+        "81669a5c6333",
+        "5dd5524ae25a"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן א] דיני השכמת הבקר\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 1 Laws Upon Awakening in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ב] הלכות נטילת ידים שחרית\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 2 Laws of Washing the Hands in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ג] דין לבישת בגדיו והלוכו\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 3 Laws of Dressing and Conduct\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ה] נקיון המקום לדבר שבקדשה\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריז] דין מי שלא נהג אבלות\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 217 The Law if One Neglected to Observe Mourning.\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריח] דין עדות לאבלות\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 218 The Law of Testimony Relating to Mourning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריט] דין אבלות בשבת ויום טוב\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 220 The Mourning Period is Cancelled By a Festival\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכא] דין תענית יארצייט\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "actual": {
+      "$digest": "78b4815c26a8ed3049f56180",
+      "bucket_size": 7,
+      "buckets": [
+        "2277976dab7f",
+        "6a68d44f2aee",
+        "45eb166fa361",
+        "1d86e2453b86",
+        "89f5a02c3df1",
+        "d9c413feb8b1",
+        "7f703203a42b",
+        "e73fb43c9ddf",
+        "8e5ebd903190",
+        "fb4ede6f1865",
+        "475c686ec938",
+        "88b89500cdb2",
+        "71cea0ecf31f",
+        "6a98c1a02826",
+        "18c4ec44af1d",
+        "5551ca69b732",
+        "be02112c0441",
+        "613f8ccd90b9",
+        "a1eb919f9d63",
+        "a97c98c572e3",
+        "3a604d9164d1",
+        "83563cf6b0c5",
+        "625fc774ea48",
+        "cf5071391d5a",
+        "7d6fab13636d",
+        "7a77b5df228d",
+        "bee03c812686",
+        "66b5429f65ac",
+        "ef8af14a3782",
+        "3cd0dda1bcea",
+        "d34e2debadf2",
+        "d058dabbadf3"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן א] דיני השכמת הבקר\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 1 Laws Upon Awakening in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ב] הלכות נטילת ידים שחרית\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 2 Laws of Washing the Hands in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ג] דין לבישת בגדיו והלוכו\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 3 Laws of Dressing and Conduct\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ה] נקיון המקום לדבר שבקדשה\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריז] דין מי שלא נהג אבלות\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 217 The Law if One Neglected to Observe Mourning.\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריח] דין עדות לאבלות\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 218 The Law of Testimony Relating to Mourning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריט] דין אבלות בשבת ויום טוב\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 220 The Mourning Period is Cancelled By a Festival\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכא] דין תענית יארצייט\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "case": "index.contents",
+    "subject": "Kitzur Shulchan Arukh"
+  },
+  {
+    "path": ["default", "alts", "Topic", "nodes"],
+    "recorded": {
+      "$digest": "57671d6bf69b0f5617decbcc",
+      "bucket_size": 7,
+      "buckets": [
+        "4cdb63000677",
+        "4cc28ade361f",
+        "7a34bd420f0a",
+        "436e722491e9",
+        "51f3649cd031",
+        "6f062bb9faa9",
+        "0b57afafa261",
+        "60ae2fdb7587",
+        "87a0f1ed9002",
+        "a8b25d1263a5",
+        "2fc3aa7d3099",
+        "dee6b988837c",
+        "1d9cf912e444",
+        "985763a44b0c",
+        "bb2d030f4759",
+        "0dc705cc80ef",
+        "fd6b06f38eed",
+        "fe92515ab77a",
+        "8bb9d529e80d",
+        "bd68535b54b7",
+        "4ebe84b3b1cc",
+        "861f601510ff",
+        "fbe5ec82f383",
+        "39dbd0d9c1d0",
+        "8a87ff7613f3",
+        "b6e08d78b8ab",
+        "3ca9d3ceb715",
+        "8fbc751b5df6",
+        "f93fc5a99cc6",
+        "c7c5e2db7022",
+        "81669a5c6333",
+        "5dd5524ae25a"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן א] דיני השכמת הבקר\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 1 Laws Upon Awakening in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ב] הלכות נטילת ידים שחרית\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 2 Laws of Washing the Hands in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ג] דין לבישת בגדיו והלוכו\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 3 Laws of Dressing and Conduct\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ה] נקיון המקום לדבר שבקדשה\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריז] דין מי שלא נהג אבלות\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 217 The Law if One Neglected to Observe Mourning.\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריח] דין עדות לאבלות\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 218 The Law of Testimony Relating to Mourning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריט] דין אבלות בשבת ויום טוב\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 220 The Mourning Period is Cancelled By a Festival\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכא] דין תענית יארצייט\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "actual": {
+      "$digest": "78b4815c26a8ed3049f56180",
+      "bucket_size": 7,
+      "buckets": [
+        "2277976dab7f",
+        "6a68d44f2aee",
+        "45eb166fa361",
+        "1d86e2453b86",
+        "89f5a02c3df1",
+        "d9c413feb8b1",
+        "7f703203a42b",
+        "e73fb43c9ddf",
+        "8e5ebd903190",
+        "fb4ede6f1865",
+        "475c686ec938",
+        "88b89500cdb2",
+        "71cea0ecf31f",
+        "6a98c1a02826",
+        "18c4ec44af1d",
+        "5551ca69b732",
+        "be02112c0441",
+        "613f8ccd90b9",
+        "a1eb919f9d63",
+        "a97c98c572e3",
+        "3a604d9164d1",
+        "83563cf6b0c5",
+        "625fc774ea48",
+        "cf5071391d5a",
+        "7d6fab13636d",
+        "7a77b5df228d",
+        "bee03c812686",
+        "66b5429f65ac",
+        "ef8af14a3782",
+        "3cd0dda1bcea",
+        "d34e2debadf2",
+        "d058dabbadf3"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן א] דיני השכמת הבקר\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 1 Laws Upon Awakening in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ב] הלכות נטילת ידים שחרית\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 2 Laws of Washing the Hands in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ג] דין לבישת בגדיו והלוכו\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 3 Laws of Dressing and Conduct\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ה] נקיון המקום לדבר שבקדשה\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריז] דין מי שלא נהג אבלות\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 217 The Law if One Neglected to Observe Mourning.\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריח] דין עדות לאבלות\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 218 The Law of Testimony Relating to Mourning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריט] דין אבלות בשבת ויום טוב\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 220 The Mourning Period is Cancelled By a Festival\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכא] דין תענית יארצייט\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "case": "index.contents",
+    "subject": "Kitzur Shulchan Arukh"
+  },
+  {
+    "path": ["raw", "alt_structs", "Topic", "nodes"],
+    "recorded": {
+      "$digest": "cfbdcba6869a4edefd188d09",
+      "bucket_size": 7,
+      "buckets": [
+        "b6e2d37c8a16",
+        "5a160d6128e1",
+        "1e3168adce3d",
+        "b6976dbeedf4",
+        "c7592b0ab6ab",
+        "2a35c17ced5d",
+        "6a504ced97bc",
+        "97c3c0444381",
+        "d0690db5c21a",
+        "f68367528558",
+        "41979060239e",
+        "1cc014d8cd20",
+        "d3447d64fc6f",
+        "c4d091581c74",
+        "0babf855242d",
+        "871340020426",
+        "42d6e08e3708",
+        "dd064a5c753b",
+        "e35e6f307bf0",
+        "9244bb5fec2b",
+        "0c6d740b1230",
+        "9af118f126de",
+        "4252210a081c",
+        "bba1dfa207c2",
+        "f2c6d0d127ed",
+        "294ace436dc2",
+        "4c15f287b328",
+        "023a31fb8fbd",
+        "0c48d236b1c9",
+        "a3c191c8e8f1",
+        "18dd7b166af4",
+        "46b54a40157a"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "actual": {
+      "$digest": "7d9eefdadede3ba5cc509f53",
+      "bucket_size": 7,
+      "buckets": [
+        "ce84d43cbd6a",
+        "98934ce3bbd3",
+        "9877e6cbac43",
+        "c0bf794ef03f",
+        "b5735660fca2",
+        "e70e7d972e7f",
+        "12ce3c5e3467",
+        "f0f63a7c712c",
+        "58b8f619bf50",
+        "228a374ad4ed",
+        "2a6ce3cd8a8d",
+        "f6f5277f007d",
+        "517329289115",
+        "87263d1ea5a9",
+        "34e02b7588b6",
+        "8cef7a141a18",
+        "43d4866ea516",
+        "e13e65619182",
+        "250bc944bf00",
+        "6d1bea65cf25",
+        "49cadc464890",
+        "aa190e178c74",
+        "c7ad83042f9d",
+        "7e9b9c884953",
+        "d1202914b19c",
+        "5995c507188d",
+        "dbccd5819e4f",
+        "77dd9a0a551f",
+        "47f2dde75f89",
+        "c521212391a3",
+        "117297bba6df",
+        "034c222d7512"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "nodeType": "ArrayMapNode",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "case": "index.contents",
+    "subject": "Kitzur Shulchan Arukh"
+  },
+  {
+    "path": ["with_content_counts", "alts", "Topic", "nodes"],
+    "recorded": {
+      "$digest": "57671d6bf69b0f5617decbcc",
+      "bucket_size": 7,
+      "buckets": [
+        "4cdb63000677",
+        "4cc28ade361f",
+        "7a34bd420f0a",
+        "436e722491e9",
+        "51f3649cd031",
+        "6f062bb9faa9",
+        "0b57afafa261",
+        "60ae2fdb7587",
+        "87a0f1ed9002",
+        "a8b25d1263a5",
+        "2fc3aa7d3099",
+        "dee6b988837c",
+        "1d9cf912e444",
+        "985763a44b0c",
+        "bb2d030f4759",
+        "0dc705cc80ef",
+        "fd6b06f38eed",
+        "fe92515ab77a",
+        "8bb9d529e80d",
+        "bd68535b54b7",
+        "4ebe84b3b1cc",
+        "861f601510ff",
+        "fbe5ec82f383",
+        "39dbd0d9c1d0",
+        "8a87ff7613f3",
+        "b6e08d78b8ab",
+        "3ca9d3ceb715",
+        "8fbc751b5df6",
+        "f93fc5a99cc6",
+        "c7c5e2db7022",
+        "81669a5c6333",
+        "5dd5524ae25a"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן א] דיני השכמת הבקר\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 1 Laws Upon Awakening in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ב] הלכות נטילת ידים שחרית\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 2 Laws of Washing the Hands in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ג] דין לבישת בגדיו והלוכו\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 3 Laws of Dressing and Conduct\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ה] נקיון המקום לדבר שבקדשה\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריז] דין מי שלא נהג אבלות\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 217 The Law if One Neglected to Observe Mourning.\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריח] דין עדות לאבלות\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 218 The Law of Testimony Relating to Mourning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריט] דין אבלות בשבת ויום טוב\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 220 The Mourning Period is Cancelled By a Festival\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכא] דין תענית יארצייט\n",
+          "nodeType": "ArrayMapNode",
+          "refs": [],
+          "title": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "actual": {
+      "$digest": "78b4815c26a8ed3049f56180",
+      "bucket_size": 7,
+      "buckets": [
+        "2277976dab7f",
+        "6a68d44f2aee",
+        "45eb166fa361",
+        "1d86e2453b86",
+        "89f5a02c3df1",
+        "d9c413feb8b1",
+        "7f703203a42b",
+        "e73fb43c9ddf",
+        "8e5ebd903190",
+        "fb4ede6f1865",
+        "475c686ec938",
+        "88b89500cdb2",
+        "71cea0ecf31f",
+        "6a98c1a02826",
+        "18c4ec44af1d",
+        "5551ca69b732",
+        "be02112c0441",
+        "613f8ccd90b9",
+        "a1eb919f9d63",
+        "a97c98c572e3",
+        "3a604d9164d1",
+        "83563cf6b0c5",
+        "625fc774ea48",
+        "cf5071391d5a",
+        "7d6fab13636d",
+        "7a77b5df228d",
+        "bee03c812686",
+        "66b5429f65ac",
+        "ef8af14a3782",
+        "3cd0dda1bcea",
+        "d34e2debadf2",
+        "d058dabbadf3"
+      ],
+      "head": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן א] דיני השכמת הבקר\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 1 Laws Upon Awakening in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 1 Laws Upon Awakening in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן א] דיני השכמת הבקר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 1"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ב] הלכות נטילת ידים שחרית\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 2 Laws of Washing the Hands in the Morning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 2 Laws of Washing the Hands in the Morning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ב] הלכות נטילת ידים שחרית\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 2"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ג] דין לבישת בגדיו והלוכו\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 3 Laws of Dressing and Conduct\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 3 Laws of Dressing and Conduct\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ג] דין לבישת בגדיו והלוכו\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 3"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 4 Proper Practices in the Lavatory and Laws of the Asher Yatsar Berachah\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ד] הנהגת בית הכסא ודיני ברכת אשר יצר\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 4"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ה] נקיון המקום לדבר שבקדשה\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 5 Cleanliness of the Place Used for a Sacred Purpose\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ה] נקיון המקום לדבר שבקדשה\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 5"
+        }
+      ],
+      "len": 221,
+      "tail": [
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריז] דין מי שלא נהג אבלות\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 217 The Law if One Neglected to Observe Mourning.\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 217 The Law if One Neglected to Observe Mourning.\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריז] דין מי שלא נהג אבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 217"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריח] דין עדות לאבלות\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 218 The Law of Testimony Relating to Mourning\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 218 The Law of Testimony Relating to Mourning\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריח] דין עדות לאבלות\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 218"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן ריט] דין אבלות בשבת ויום טוב\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 219 The Law of Mourning on a Shabbos or Yom Tov\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן ריט] דין אבלות בשבת ויום טוב\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 219"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 220 The Mourning Period is Cancelled By a Festival\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 220 The Mourning Period is Cancelled By a Festival\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכ] דין שהרגלים מבטלין גזרת שבעה ושלשים\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 220"
+        },
+        {
+          "depth": 0,
+          "heTitle": "[סימן רכא] דין תענית יארצייט\n",
+          "nodeType": "ArrayMapNode",
+          "title": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n",
+          "titles": [
+            {
+              "lang": "en",
+              "primary": true,
+              "text": "Chapter 221 The Law of Fasting on the Day of Yahrzeit\n"
+            },
+            {
+              "lang": "he",
+              "primary": true,
+              "text": "[סימן רכא] דין תענית יארצייט\n"
+            }
+          ],
+          "wholeRef": "Kitzur Shulchan Arukh 221"
+        }
+      ]
+    },
+    "case": "index.contents",
+    "subject": "Kitzur Shulchan Arukh"
+  },
+  {
+    "path": [],
+    "recorded": {
+      "$digest": "0e392f5a4d44264a93efbc89",
+      "bucket_size": 10,
+      "buckets": [
+        "fe90c357d03e",
+        "82ba72992a96",
+        "2a48a653546a",
+        "5f5c3df9d725",
+        "904d14fde712",
+        "a03a282a55d3",
+        "43448fca7cab",
+        "87eb750f1de0",
+        "334e0126acb8",
+        "d07cf5938aa6",
+        "c162ad78998e",
+        "88fd75d649db",
+        "18bb0591ae85",
+        "245f9697379c",
+        "987cc65a0bcc",
+        "7f8a0725832f",
+        "7d8820fb98ef",
+        "94eae6a727c5",
+        "cbdeb93c89fe",
+        "3055b2d1aca0",
+        "d21c1380104c",
+        "b2078fe50617",
+        "c47c0e070667",
+        "f934b1556ed6",
+        "773d57c1856a",
+        "532a1437b3e4",
+        "6e10487b5697",
+        "97e96f784535",
+        "05bf258cc48b",
+        "c25746619357"
+      ],
+      "head": [
+        {
+          "address": ["Sifra"],
+          "addressTypes": null,
+          "all_node_titles_en": ["Sifra, Lev.", "Sifra"],
+          "all_node_titles_he": ["ספרא", "סיפרא", "תורת כהנים", "תו\"כ", "ספרא דבי רב", "תו״כ"],
+          "class": "SchemaNode",
+          "depth": null,
+          "first_section_ref": {
+            "$ref": "Sifra"
+          },
+          "full_title_en": "Sifra",
+          "full_title_he": "ספרא",
+          "has_default_child": false,
+          "has_numeric_continuation": false,
+          "has_titled_continuation": true,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": false,
+          "is_virtual": false,
+          "key": "Sifra",
+          "last_section_ref": {
+            "$ref": "Sifra"
+          },
+          "lengths": null,
+          "primary_title_en": "Sifra",
+          "primary_title_he": "ספרא",
+          "ref": {
+            "$ref": "Sifra"
+          },
+          "sectionNames": null,
+          "sharedTitle": null,
+          "version_address": []
+        },
+        {
+          "address": ["Sifra", "Braita d'Rabbi Yishmael"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Baraita DeRabbi Yishmael"],
+          "all_node_titles_he": ["ברייתא דרבי ישמעאל"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Baraita DeRabbi Yishmael"
+          },
+          "full_title_en": "Sifra, Baraita DeRabbi Yishmael",
+          "full_title_he": "ספרא, ברייתא דרבי ישמעאל",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Braita d'Rabbi Yishmael",
+          "last_section_ref": {
+            "$ref": "Sifra, Baraita DeRabbi Yishmael"
+          },
+          "lengths": null,
+          "primary_title_en": "Baraita DeRabbi Yishmael",
+          "primary_title_he": "ברייתא דרבי ישמעאל",
+          "ref": {
+            "$ref": "Sifra, Baraita DeRabbi Yishmael"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Braita d'Rabbi Yishmael",
+            "match_templates": [
+              {
+                "term_slugs": ["braita-drabbi-yishmael"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "ברייתא דרבי ישמעאל"
+              },
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Baraita DeRabbi Yishmael"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Braita d'Rabbi Yishmael"]
+        },
+        {
+          "address": ["Sifra", "Vayikra Dibbura d'Nedavah"],
+          "addressTypes": null,
+          "all_node_titles_en": ["Vayikra Dibbura DeNedavah", "Vayikra Dibbura d'Nedavah"],
+          "all_node_titles_he": ["ויקרא דבורא דנדבה"],
+          "class": "SchemaNode",
+          "depth": null,
+          "first_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah"
+          },
+          "full_title_en": "Sifra, Vayikra Dibbura DeNedavah",
+          "full_title_he": "ספרא, ויקרא דבורא דנדבה",
+          "has_default_child": false,
+          "has_numeric_continuation": false,
+          "has_titled_continuation": true,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": false,
+          "is_virtual": false,
+          "key": "Vayikra Dibbura d'Nedavah",
+          "last_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah"
+          },
+          "lengths": null,
+          "primary_title_en": "Vayikra Dibbura DeNedavah",
+          "primary_title_he": "ויקרא דבורא דנדבה",
+          "ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah"
+          },
+          "sectionNames": null,
+          "sharedTitle": null,
+          "version_address": ["Vayikra Dibbura d'Nedavah"]
+        },
+        {
+          "address": ["Sifra", "Vayikra Dibbura d'Nedavah", "Chapter 1"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 1"],
+          "all_node_titles_he": ["פרק א"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 1"
+          },
+          "full_title_en": "Sifra, Vayikra Dibbura DeNedavah, Chapter 1",
+          "full_title_he": "ספרא, ויקרא דבורא דנדבה, פרק א",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 1",
+          "last_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 1"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 1",
+          "primary_title_he": "פרק א",
+          "ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 1"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 1",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "first"]
+              },
+              {
+                "term_slugs": ["first"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 1,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 1"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק א"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Vayikra Dibbura d'Nedavah", "Chapter 1"]
+        },
+        {
+          "address": ["Sifra", "Vayikra Dibbura d'Nedavah", "Chapter 2"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 2"],
+          "all_node_titles_he": ["פרק ב"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 2"
+          },
+          "full_title_en": "Sifra, Vayikra Dibbura DeNedavah, Chapter 2",
+          "full_title_he": "ספרא, ויקרא דבורא דנדבה, פרק ב",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 2",
+          "last_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 2"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 2",
+          "primary_title_he": "פרק ב",
+          "ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 2"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 2",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "second"]
+              },
+              {
+                "term_slugs": ["second"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 2,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 2"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק ב"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Vayikra Dibbura d'Nedavah", "Chapter 2"]
+        }
+      ],
+      "len": 292,
+      "tail": [
+        {
+          "address": ["Sifra", "Bechukotai", "Chapter 10"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 10"],
+          "all_node_titles_he": ["פרק י"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 10"
+          },
+          "full_title_en": "Sifra, Bechukotai, Chapter 10",
+          "full_title_he": "ספרא, בחוקתי, פרק י",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 10",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 10"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 10",
+          "primary_title_he": "פרק י",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 10"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 10",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "tenth"]
+              },
+              {
+                "term_slugs": ["tenth"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 10,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 10"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק י"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Chapter 10"]
+        },
+        {
+          "address": ["Sifra", "Bechukotai", "Chapter 11"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 11"],
+          "all_node_titles_he": ["פרק יא"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 11"
+          },
+          "full_title_en": "Sifra, Bechukotai, Chapter 11",
+          "full_title_he": "ספרא, בחוקתי, פרק יא",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 11",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 11"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 11",
+          "primary_title_he": "פרק יא",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 11"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 11",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "eleventh"]
+              },
+              {
+                "term_slugs": ["eleventh"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 11,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 11"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק יא"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Chapter 11"]
+        },
+        {
+          "address": ["Sifra", "Bechukotai", "Section 5"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Section 5"],
+          "all_node_titles_he": ["פרשה ה"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Section 5"
+          },
+          "full_title_en": "Sifra, Bechukotai, Section 5",
+          "full_title_he": "ספרא, בחוקתי, פרשה ה",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Section 5",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Section 5"
+          },
+          "lengths": null,
+          "primary_title_en": "Section 5",
+          "primary_title_he": "פרשה ה",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Section 5"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Section 5",
+            "match_templates": [
+              {
+                "term_slugs": ["parasha", "fifth"]
+              },
+              {
+                "term_slugs": ["fifth"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 5,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Section 5"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרשה ה"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Section 5"]
+        },
+        {
+          "address": ["Sifra", "Bechukotai", "Chapter 12"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 12"],
+          "all_node_titles_he": ["פרק יב"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 12"
+          },
+          "full_title_en": "Sifra, Bechukotai, Chapter 12",
+          "full_title_he": "ספרא, בחוקתי, פרק יב",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 12",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 12"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 12",
+          "primary_title_he": "פרק יב",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 12"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 12",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "twelfth"]
+              },
+              {
+                "term_slugs": ["twelfth"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 12,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 12"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק יב"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Chapter 12"]
+        },
+        {
+          "address": ["Sifra", "Bechukotai", "Chapter 13"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 13"],
+          "all_node_titles_he": ["פרק יג"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 13"
+          },
+          "full_title_en": "Sifra, Bechukotai, Chapter 13",
+          "full_title_he": "ספרא, בחוקתי, פרק יג",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 13",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 13"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 13",
+          "primary_title_he": "פרק יג",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 13"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 13",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "thirteenth"]
+              },
+              {
+                "term_slugs": ["thirteenth"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 13,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 13"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק יג"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Chapter 13"]
+        }
+      ]
+    },
+    "actual": {
+      "$digest": "0dbc2ecd70a78430806e4e88",
+      "bucket_size": 10,
+      "buckets": [
+        "fe90c357d03e",
+        "82ba72992a96",
+        "2a48a653546a",
+        "5f5c3df9d725",
+        "904d14fde712",
+        "a03a282a55d3",
+        "43448fca7cab",
+        "87eb750f1de0",
+        "334e0126acb8",
+        "d07cf5938aa6",
+        "c162ad78998e",
+        "88fd75d649db",
+        "18bb0591ae85",
+        "9d0c656c7b40",
+        "987cc65a0bcc",
+        "7f8a0725832f",
+        "7d8820fb98ef",
+        "94eae6a727c5",
+        "cbdeb93c89fe",
+        "3055b2d1aca0",
+        "d21c1380104c",
+        "b2078fe50617",
+        "c47c0e070667",
+        "f934b1556ed6",
+        "773d57c1856a",
+        "532a1437b3e4",
+        "6e10487b5697",
+        "97e96f784535",
+        "05bf258cc48b",
+        "c25746619357"
+      ],
+      "head": [
+        {
+          "address": ["Sifra"],
+          "addressTypes": null,
+          "all_node_titles_en": ["Sifra, Lev.", "Sifra"],
+          "all_node_titles_he": ["ספרא", "סיפרא", "תורת כהנים", "תו\"כ", "ספרא דבי רב", "תו״כ"],
+          "class": "SchemaNode",
+          "depth": null,
+          "first_section_ref": {
+            "$ref": "Sifra"
+          },
+          "full_title_en": "Sifra",
+          "full_title_he": "ספרא",
+          "has_default_child": false,
+          "has_numeric_continuation": false,
+          "has_titled_continuation": true,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": false,
+          "is_virtual": false,
+          "key": "Sifra",
+          "last_section_ref": {
+            "$ref": "Sifra"
+          },
+          "lengths": null,
+          "primary_title_en": "Sifra",
+          "primary_title_he": "ספרא",
+          "ref": {
+            "$ref": "Sifra"
+          },
+          "sectionNames": null,
+          "sharedTitle": null,
+          "version_address": []
+        },
+        {
+          "address": ["Sifra", "Braita d'Rabbi Yishmael"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Baraita DeRabbi Yishmael"],
+          "all_node_titles_he": ["ברייתא דרבי ישמעאל"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Baraita DeRabbi Yishmael"
+          },
+          "full_title_en": "Sifra, Baraita DeRabbi Yishmael",
+          "full_title_he": "ספרא, ברייתא דרבי ישמעאל",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Braita d'Rabbi Yishmael",
+          "last_section_ref": {
+            "$ref": "Sifra, Baraita DeRabbi Yishmael"
+          },
+          "lengths": null,
+          "primary_title_en": "Baraita DeRabbi Yishmael",
+          "primary_title_he": "ברייתא דרבי ישמעאל",
+          "ref": {
+            "$ref": "Sifra, Baraita DeRabbi Yishmael"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Braita d'Rabbi Yishmael",
+            "match_templates": [
+              {
+                "term_slugs": ["braita-drabbi-yishmael"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "ברייתא דרבי ישמעאל"
+              },
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Baraita DeRabbi Yishmael"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Braita d'Rabbi Yishmael"]
+        },
+        {
+          "address": ["Sifra", "Vayikra Dibbura d'Nedavah"],
+          "addressTypes": null,
+          "all_node_titles_en": ["Vayikra Dibbura DeNedavah", "Vayikra Dibbura d'Nedavah"],
+          "all_node_titles_he": ["ויקרא דבורא דנדבה"],
+          "class": "SchemaNode",
+          "depth": null,
+          "first_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah"
+          },
+          "full_title_en": "Sifra, Vayikra Dibbura DeNedavah",
+          "full_title_he": "ספרא, ויקרא דבורא דנדבה",
+          "has_default_child": false,
+          "has_numeric_continuation": false,
+          "has_titled_continuation": true,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": false,
+          "is_virtual": false,
+          "key": "Vayikra Dibbura d'Nedavah",
+          "last_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah"
+          },
+          "lengths": null,
+          "primary_title_en": "Vayikra Dibbura DeNedavah",
+          "primary_title_he": "ויקרא דבורא דנדבה",
+          "ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah"
+          },
+          "sectionNames": null,
+          "sharedTitle": null,
+          "version_address": ["Vayikra Dibbura d'Nedavah"]
+        },
+        {
+          "address": ["Sifra", "Vayikra Dibbura d'Nedavah", "Chapter 1"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 1"],
+          "all_node_titles_he": ["פרק א"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 1"
+          },
+          "full_title_en": "Sifra, Vayikra Dibbura DeNedavah, Chapter 1",
+          "full_title_he": "ספרא, ויקרא דבורא דנדבה, פרק א",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 1",
+          "last_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 1"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 1",
+          "primary_title_he": "פרק א",
+          "ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 1"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 1",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "first"]
+              },
+              {
+                "term_slugs": ["first"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 1,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 1"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק א"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Vayikra Dibbura d'Nedavah", "Chapter 1"]
+        },
+        {
+          "address": ["Sifra", "Vayikra Dibbura d'Nedavah", "Chapter 2"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 2"],
+          "all_node_titles_he": ["פרק ב"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 2"
+          },
+          "full_title_en": "Sifra, Vayikra Dibbura DeNedavah, Chapter 2",
+          "full_title_he": "ספרא, ויקרא דבורא דנדבה, פרק ב",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 2",
+          "last_section_ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 2"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 2",
+          "primary_title_he": "פרק ב",
+          "ref": {
+            "$ref": "Sifra, Vayikra Dibbura DeNedavah, Chapter 2"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 2",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "second"]
+              },
+              {
+                "term_slugs": ["second"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 2,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 2"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק ב"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Vayikra Dibbura d'Nedavah", "Chapter 2"]
+        }
+      ],
+      "len": 292,
+      "tail": [
+        {
+          "address": ["Sifra", "Bechukotai", "Chapter 10"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 10"],
+          "all_node_titles_he": ["פרק י"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 10"
+          },
+          "full_title_en": "Sifra, Bechukotai, Chapter 10",
+          "full_title_he": "ספרא, בחוקתי, פרק י",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 10",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 10"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 10",
+          "primary_title_he": "פרק י",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 10"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 10",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "tenth"]
+              },
+              {
+                "term_slugs": ["tenth"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 10,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 10"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק י"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Chapter 10"]
+        },
+        {
+          "address": ["Sifra", "Bechukotai", "Chapter 11"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 11"],
+          "all_node_titles_he": ["פרק יא"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 11"
+          },
+          "full_title_en": "Sifra, Bechukotai, Chapter 11",
+          "full_title_he": "ספרא, בחוקתי, פרק יא",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 11",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 11"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 11",
+          "primary_title_he": "פרק יא",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 11"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 11",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "eleventh"]
+              },
+              {
+                "term_slugs": ["eleventh"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 11,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 11"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק יא"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Chapter 11"]
+        },
+        {
+          "address": ["Sifra", "Bechukotai", "Section 5"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Section 5"],
+          "all_node_titles_he": ["פרשה ה"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Section 5"
+          },
+          "full_title_en": "Sifra, Bechukotai, Section 5",
+          "full_title_he": "ספרא, בחוקתי, פרשה ה",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Section 5",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Section 5"
+          },
+          "lengths": null,
+          "primary_title_en": "Section 5",
+          "primary_title_he": "פרשה ה",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Section 5"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Section 5",
+            "match_templates": [
+              {
+                "term_slugs": ["parasha", "fifth"]
+              },
+              {
+                "term_slugs": ["fifth"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 5,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Section 5"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרשה ה"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Section 5"]
+        },
+        {
+          "address": ["Sifra", "Bechukotai", "Chapter 12"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 12"],
+          "all_node_titles_he": ["פרק יב"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 12"
+          },
+          "full_title_en": "Sifra, Bechukotai, Chapter 12",
+          "full_title_he": "ספרא, בחוקתי, פרק יב",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 12",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 12"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 12",
+          "primary_title_he": "פרק יב",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 12"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 12",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "twelfth"]
+              },
+              {
+                "term_slugs": ["twelfth"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 12,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 12"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק יב"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Chapter 12"]
+        },
+        {
+          "address": ["Sifra", "Bechukotai", "Chapter 13"],
+          "addressTypes": ["Integer"],
+          "all_node_titles_en": ["Chapter 13"],
+          "all_node_titles_he": ["פרק יג"],
+          "class": "JaggedArrayNode",
+          "depth": 1,
+          "first_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 13"
+          },
+          "full_title_en": "Sifra, Bechukotai, Chapter 13",
+          "full_title_he": "ספרא, בחוקתי, פרק יג",
+          "has_default_child": false,
+          "has_numeric_continuation": true,
+          "has_titled_continuation": false,
+          "index_offsets_by_depth": null,
+          "is_default": false,
+          "is_leaf": true,
+          "is_virtual": false,
+          "key": "Chapter 13",
+          "last_section_ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 13"
+          },
+          "lengths": null,
+          "primary_title_en": "Chapter 13",
+          "primary_title_he": "פרק יג",
+          "ref": {
+            "$ref": "Sifra, Bechukotai, Chapter 13"
+          },
+          "sectionNames": ["Paragraph"],
+          "serialize": {
+            "addressTypes": ["Integer"],
+            "depth": 1,
+            "key": "Chapter 13",
+            "match_templates": [
+              {
+                "term_slugs": ["perek", "thirteenth"]
+              },
+              {
+                "term_slugs": ["thirteenth"]
+              }
+            ],
+            "nodeType": "JaggedArrayNode",
+            "numeric_equivalent": 13,
+            "sectionNames": ["Paragraph"],
+            "titles": [
+              {
+                "lang": "en",
+                "primary": true,
+                "text": "Chapter 13"
+              },
+              {
+                "lang": "he",
+                "primary": true,
+                "text": "פרק יג"
+              }
+            ]
+          },
+          "sharedTitle": null,
+          "version_address": ["Bechukotai", "Chapter 13"]
+        }
+      ]
+    },
+    "case": "index.nodes",
+    "subject": "Sifra"
+  }
+]
