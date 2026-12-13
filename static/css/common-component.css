@@ -191,7 +191,7 @@
   padding: 0 12px 0 16px;
   border: 1px solid #e6e6e6;
   border-radius: 4px;
-  background: #ffffff;
+  background: #fff;
   color: #121212;
   font: inherit;
   font-size: 16px;
@@ -212,7 +212,7 @@
 }
 .sefaria-select-control:disabled {
   background: #e6e6e6;
-  border-color: #999999;
+  border-color: #999;
   color: #707070;
   cursor: not-allowed;
 }
@@ -232,7 +232,7 @@
   transform: rotate(180deg);
 }
 .sefaria-select--disabled .sefaria-select-chevron {
-  color: #999999;
+  color: #999;
 }
 .sefaria-select--disabled .sefaria-select-label {
   color: #707070;
@@ -248,7 +248,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  background: #ffffff;
+  background: #fff;
   border-radius: 8px;
   box-shadow: 0 10px 20px 0 rgba(0, 0, 0, 0.08), 0 1px 2px 0 rgba(0, 0, 0, 0.08);
   overflow: hidden;
@@ -266,7 +266,7 @@
   cursor: pointer;
 }
 .sefaria-select-item.is-active {
-  background: #eeeeee;
+  background: #eee;
 }
 .sefaria-select-item.is-chosen {
   font-weight: 600;
@@ -314,7 +314,7 @@
   width: 18px;
   height: 18px;
   fill: none;
-  stroke: currentColor;
+  stroke: currentcolor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -340,7 +340,7 @@
   border-radius: 4px;
 }
 .sefaria-checkbox-input:disabled ~ .sefaria-checkbox-icon {
-  color: #999999;
+  color: #999;
 }
 .sefaria-checkbox-label {
   font-size: 14px;

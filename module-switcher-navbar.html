@@ -1,0 +1,193 @@
+<script>
+(function() {
+  'use strict';
+
+  console.log('[Sefaria] Script loaded!');
+
+  // CONFIG: Change position here
+  const CONFIG = {
+    // Fixed positioning: 'top-right', 'top-left', 'bottom-right', 'bottom-left', 'custom'
+    // DOM insertion: null (uses targetSelector instead)
+    position: 'top-right',  // TEMPORARILY USING FIXED - change back to null after testing
+    customCSS: {},
+
+    // DOM insertion options (used when position is null)
+    targetSelector: '.rm-Header-right',  // Insert after this element
+    insertMode: 'append',  // 'after', 'before', 'append', 'prepend'
+    maxRetries: 10,
+    retryDelay: 300
+  };
+
+  const LOGO = 'https://www.sefaria.org/static/img/logo.svg';
+  const ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1" fill="currentColor"/><rect x="3" y="13" width="7" height="7" rx="1" fill="currentColor"/><rect x="13" y="3" width="7" height="7" rx="1" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="1" fill="currentColor"/></svg>';
+
+  const MODULES = [
+    { name: 'Library', url: 'https://www.sefaria.org/', color: '#1E40AF' },
+    { name: 'Voices', url: 'https://www.sefaria.org/', color: '#16A34A' },
+    { name: 'Developers', url: 'https://developers.sefaria.org', color: '#7C3AED', newTab: true }
+  ];
+
+  let isOpen = false, container, retryCount = 0;
+
+  function init() {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', render);
+    } else {
+      render();
+    }
+  }
+
+  function render() {
+    // If position is null, use DOM insertion mode
+    if (CONFIG.position === null) {
+      const target = document.querySelector(CONFIG.targetSelector);
+      if (!target) {
+        if (retryCount < CONFIG.maxRetries) {
+          retryCount++;
+          console.log('[Sefaria] Retry', retryCount, '- waiting for', CONFIG.targetSelector);
+          setTimeout(render, CONFIG.retryDelay);
+          return;
+        }
+        console.error('[Sefaria] Could not find target:', CONFIG.targetSelector);
+        console.log('[Sefaria] Falling back to fixed position');
+        // Fallback to fixed positioning
+        injectCSS(false);
+        createHTML(null);
+        attachEvents();
+        return;
+      }
+      console.log('[Sefaria] Found target, injecting inline');
+      injectCSS(true);  // inline mode
+      createHTML(target);
+      attachEvents();
+    } else {
+      // Fixed positioning mode
+      console.log('[Sefaria] Using fixed positioning');
+      injectCSS(false);
+      createHTML(null);
+      attachEvents();
+    }
+  }
+
+  function injectCSS(inline) {
+    if (document.getElementById('sefaria-ms-css')) return;
+
+    const style = document.createElement('style');
+    style.id = 'sefaria-ms-css';
+
+    if (inline) {
+      // Inline mode: part of navbar
+      style.textContent = `
+        .sms{position:relative;display:inline-flex;align-items:center;margin-left:16px;font-family:system-ui,sans-serif}
+        .sms-btn{width:40px;height:40px;border:none;border-radius:6px;background:#1E40AF;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+        .sms-btn:hover{background:#1E3A8A}
+        .sms-btn svg{width:18px;height:18px}
+        .sms-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:240px;background:#fff;border-radius:8px;box-shadow:0 4px 24px rgba(0,0,0,.15);opacity:0;visibility:hidden;transform:translateY(-8px);transition:all .2s;padding:8px 0;z-index:10000}
+        .sms.open .sms-menu{opacity:1;visibility:visible;transform:translateY(0)}
+        .sms-item{display:flex;align-items:center;padding:12px 20px;text-decoration:none;color:#1F2937;transition:background .15s;font-size:14px;font-weight:500}
+        .sms-item:hover{background:#F3F4F6}
+        .sms-logo{justify-content:center;padding:16px 20px}
+        .sms-logo img{max-width:120px}
+        .sms-dot{width:10px;height:10px;border-radius:50%;margin-right:12px}
+        .sms-sep{height:1px;background:#E5E7EB;margin:4px 16px}
+        .sms-more{color:#6B7280}
+      `;
+    } else {
+      // Fixed mode: floating on page
+      const positions = {
+        'top-right': 'top:20px;right:20px',
+        'top-left': 'top:20px;left:20px',
+        'bottom-right': 'bottom:20px;right:20px',
+        'bottom-left': 'bottom:20px;left:20px'
+      };
+
+      let pos = CONFIG.position === 'custom'
+        ? Object.entries(CONFIG.customCSS).map(([k, v]) => `${k}:${v}`).join(';')
+        : positions[CONFIG.position] || positions['top-right'];
+
+      style.textContent = `
+        .sms{position:fixed;${pos};z-index:9999;font-family:system-ui,sans-serif}
+        .sms-btn{width:44px;height:44px;border:none;border-radius:8px;background:#1E40AF;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.15);transition:all .2s}
+        .sms-btn:hover{background:#1E3A8A;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+        .sms-btn svg{width:20px;height:20px}
+        .sms-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:240px;background:#fff;border-radius:8px;box-shadow:0 4px 24px rgba(0,0,0,.15);opacity:0;visibility:hidden;transform:translateY(-8px);transition:all .2s;padding:8px 0}
+        .sms.open .sms-menu{opacity:1;visibility:visible;transform:translateY(0)}
+        .sms-item{display:flex;align-items:center;padding:12px 20px;text-decoration:none;color:#1F2937;transition:background .15s;font-size:14px;font-weight:500}
+        .sms-item:hover{background:#F3F4F6}
+        .sms-logo{justify-content:center;padding:16px 20px}
+        .sms-logo img{max-width:120px}
+        .sms-dot{width:10px;height:10px;border-radius:50%;margin-right:12px}
+        .sms-sep{height:1px;background:#E5E7EB;margin:4px 16px}
+        .sms-more{color:#6B7280}
+      `;
+    }
+    document.head.appendChild(style);
+  }
+
+  function createHTML(target) {
+    container = document.createElement('div');
+    container.className = 'sms';
+    container.innerHTML = `
+      <button class="sms-btn" aria-label="Sefaria Modules">${ICON}</button>
+      <div class="sms-menu">
+        <a href="https://www.sefaria.org/about" class="sms-item sms-logo"><img src="${LOGO}" alt="Sefaria"></a>
+        <div class="sms-sep"></div>
+        ${MODULES.map(m => `
+          <a href="${m.url}" class="sms-item" ${m.newTab ? 'target="_blank" rel="noopener"' : ''}>
+            <span class="sms-dot" style="background:${m.color}"></span>${m.name}
+          </a>
+          <div class="sms-sep"></div>
+        `).join('')}
+        <a href="https://www.sefaria.org/products" class="sms-item sms-more">More from Sefaria ›</a>
+      </div>
+    `;
+
+    // Insert into DOM based on mode
+    if (target) {
+      switch(CONFIG.insertMode) {
+        case 'before':
+          target.parentNode.insertBefore(container, target);
+          break;
+        case 'after':
+          target.parentNode.insertBefore(container, target.nextSibling);
+          break;
+        case 'prepend':
+          target.insertBefore(container, target.firstChild);
+          break;
+        case 'append':
+        default:
+          target.appendChild(container);
+      }
+    } else {
+      document.body.appendChild(container);
+    }
+  }
+
+  function attachEvents() {
+    const btn = container.querySelector('.sms-btn');
+
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      isOpen = !isOpen;
+      container.classList.toggle('open', isOpen);
+    });
+
+    document.addEventListener('click', e => {
+      if (!container.contains(e.target) && isOpen) {
+        isOpen = false;
+        container.classList.remove('open');
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && isOpen) {
+        isOpen = false;
+        container.classList.remove('open');
+        btn.focus();
+      }
+    });
+  }
+
+  init();
+})();
+</script>
