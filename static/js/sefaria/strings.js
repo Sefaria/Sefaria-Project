@@ -10,11 +10,13 @@
 // text at runtime; he.json holds the Hebrew.
 import interfaceEn from './i18n/interface/en.json';
 import interfaceHe from './i18n/interface/he.json';
+// TEMPORARY until the Weblate PR (Sefaria/Sefaria-Project#4274) is merged: see pendingStrings.js
+import PendingStrings from './i18n/pendingStrings';
 
 const Strings = {
   _i18nInterfaceStrings: {
-    en: { ...interfaceEn },
-    he: { ...interfaceHe },
+    en: { ...PendingStrings.en, ...interfaceEn },
+    he: { ...PendingStrings.he, ...interfaceHe },
   },
 };
 
