@@ -1406,8 +1406,35 @@ class ReaderControls extends Component {
     super(props);
     this.state = {
       displayVersionTitle: {}, // lang codes as keys and version title to display in header as values. prefers shortVersionTitle when available but falls back on versionTitle
+      versionTooltip: null, // the full version line, while it is hovered and cut off with "…"
     };
+    this.versionRef = React.createRef();
   }
+  // A version name that doesn't fit ends in "…"; hovering it shows the whole name in the page's tooltip.
+  // Screen readers already get the whole name from the text. Escape hides the tooltip (WCAG 1.4.13).
+  showVersionTooltip = () => {
+    const el = this.versionRef.current;
+    if (el && el.scrollWidth > el.clientWidth + 1) {
+      // Category attribution and version title, as separate words
+      const text = [...el.children]
+        .map((child) => child.textContent.trim())
+        .filter(Boolean)
+        .join(' ');
+      this.setState({ versionTooltip: text });
+      document.addEventListener('keydown', this.hideVersionTooltipOnEscape);
+    }
+  };
+  hideVersionTooltip = () => {
+    document.removeEventListener('keydown', this.hideVersionTooltipOnEscape);
+    if (this.state.versionTooltip) {
+      this.setState({ versionTooltip: null });
+    }
+  };
+  hideVersionTooltipOnEscape = (e) => {
+    if (e.key === 'Escape') {
+      this.hideVersionTooltip();
+    }
+  };
   openTextConnectionsPanel(e) {
     e.preventDefault();
     if (!this.props.hasSidebar) {
@@ -1474,6 +1501,7 @@ class ReaderControls extends Component {
     if (this.state.runningQuery) {
       this.state.runningQuery.cancel();
     }
+    document.removeEventListener('keydown', this.hideVersionTooltipOnEscape);
   }
   stopPropagation(e) {
     e.stopPropagation();
@@ -1508,6 +1536,9 @@ class ReaderControls extends Component {
     if (categoryAttribution && displayVersionTitle) {
       displayVersionTitle = `(${displayVersionTitle})`;
     }
+    // Hard-coded until the Weblate keys reader_controls.change_translation(_short) reach master.
+    const changeTranslationLabel = Sefaria.interfaceLang === 'hebrew' ? 'החלפת תרגום' : 'Change translation';
+    const changeTranslationShortLabel = Sefaria.interfaceLang === 'hebrew' ? 'החלפה' : 'Change';
     const url = this.props.sheetID
       ? '/sheets/' + this.props.sheetID
       : data
@@ -1565,39 +1596,44 @@ class ReaderControls extends Component {
             </div>
           </a>
           <div className="readerTextVersionRow">
-            <a href={url} tabIndex={-1} className="readerTextVersion" dir="auto">
-              {categoryAttribution ? <CategoryAttribution categories={data.categories} linked={false} /> : null}
-              {this.shouldShowVersion() && displayVersionTitle ? (
-                <span className="readerTextVersion">
-                  <span className="en">{displayVersionTitle}</span>
-                </span>
-              ) : null}
-            </a>
+            <span
+              className={classNames('readerTextVersionTip', { 'tooltip-toggle': !!this.state.versionTooltip })}
+              data-tooltip={this.state.versionTooltip || undefined}
+              onMouseEnter={this.showVersionTooltip}
+              onMouseLeave={this.hideVersionTooltip}
+            >
+              <a href={url} tabIndex={-1} className="readerTextVersion" dir="auto" ref={this.versionRef}>
+                {categoryAttribution ? <CategoryAttribution categories={data.categories} linked={false} /> : null}
+                {this.shouldShowVersion() && displayVersionTitle ? (
+                  <span className="readerTextVersion">
+                    <span className="en">{displayVersionTitle}</span>
+                  </span>
+                ) : null}
+              </a>
+            </span>
             {this.shouldShowVersion() && displayVersionTitle ? (
-              <>
-                {/* Replaces the "Want to change the translation?" banner. Hard-coded copy until it goes through Weblate. */}
-                <button
-                  type="button"
-                  className="changeTranslationLink"
-                  data-anl-event="change_translation_click:click"
-                  data-anl-feature_name="change translation link"
-                  data-anl-text="change_translation"
-                  data-anl-from={displayVersionTitle}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    this.openTranslations();
-                  }}
-                >
-                  {/* Phones show the short label; the full one stays as the accessible name. */}
-                  <span className="changeTranslationLong">
-                    {Sefaria.interfaceLang === 'hebrew' ? 'החלפת תרגום' : 'Change translation'}
-                  </span>
-                  <span className="changeTranslationShort" aria-hidden="true">
-                    {Sefaria.interfaceLang === 'hebrew' ? 'החלפה' : 'Change'}
-                  </span>
-                </button>
-              </>
+              // Replaces the "Want to change the translation?" banner.
+              // Mobile shows the short label; the button's name is always the full one.
+              <button
+                type="button"
+                className="changeTranslationLink"
+                aria-label={changeTranslationLabel}
+                data-anl-event="change_translation_click:click"
+                data-anl-feature_name="change translation link"
+                data-anl-text="change_translation"
+                data-anl-from={displayVersionTitle}
+                onClick={(e) => {
+                  e.stopPropagation(); // don't also open the connections panel from the title area
+                  this.openTranslations();
+                }}
+              >
+                <span className="changeTranslationLong" aria-hidden="true">
+                  {changeTranslationLabel}
+                </span>
+                <span className="changeTranslationShort" aria-hidden="true">
+                  {changeTranslationShortLabel}
+                </span>
+              </button>
             ) : null}
           </div>
         </div>
@@ -1687,4 +1723,5 @@ ReaderControls.propTypes = {
   showTips: PropTypes.func,
 };
 
+export { ReaderControls };
 export default ReaderPanel;
