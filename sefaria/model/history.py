@@ -168,6 +168,11 @@ def next_revision_num():
 
 class History(abst.AbstractMongoRecord):
     collection = "history"
+    # Text history moves with the text (complete-model.md Decided 14, 29): on Postgres a text record is a
+    # CHUNK_EDITION_HISTORY row and any other record a CHANGE_LOG row (text_model/repository/write_history.py), and
+    # HistorySet reads both back as these documents.
+    storage_domain = "text"
+    postgres_writes = True
     required_attrs = ["rev_type", "user", "date"]
     optional_attrs = [
         "revision",  # do we need this at all? Could use _id
@@ -192,6 +197,28 @@ class History(abst.AbstractMongoRecord):
         # History should only ever be called internally with clean text. No need to sanitize
         pass
 
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.mongo_face import PostgresWriteNotImplemented
+        from text_model.repository.write_history import save_history_document
+
+        if not is_new_obj:
+            # history records are never rewritten on Postgres: renames follow by key (no ref strings are stored)
+            raise PostgresWriteNotImplemented("History: rewriting a history record is not supported on Postgres")
+        row_id = save_history_document(self._saveable_attrs())
+        if row_id is not None:
+            from bson import ObjectId
+
+            self._id = (
+                ObjectId(f"{row_id:024x}")
+                if self.rev_type.endswith(" text")
+                else ObjectId(f"{(1 << 63) + row_id:024x}")
+            )
+
+    def _delete_postgres(self):
+        from text_model.repository.mongo_face import PostgresWriteNotImplemented
+
+        raise PostgresWriteNotImplemented("History: deleting a history record is not supported on Postgres")
+
     def pretty_print(self):
         pass
 
@@ -210,6 +237,13 @@ def process_index_title_change_in_history(indx, **kwargs):
     """
     Update all history entries which reference 'old' to 'new'.
     """
+    if History._on_postgres():
+        # text rows name the chunk and the edition: the new title is what the ref is built from. Link and note
+        # records keep their refs as text: those are rewritten (text_model/repository/write_history.py)
+        from text_model.repository.write_history import rename_title_in_logged_refs
+
+        rename_title_in_logged_refs(kwargs["old"], kwargs["new"])
+        return
     from sefaria.model.text import prepare_index_regex_for_dependency_process
 
     queries = prepare_index_regex_for_dependency_process(indx, as_list=True)
@@ -246,6 +280,8 @@ def process_version_title_change_in_history(ver, **kwargs):
     Rename a text version title in history records
     'old' and 'new' are the version title names.
     """
+    if History._on_postgres():
+        return  # rows name the edition: its new title is what is read back
     query = {
         "ref": {"$regex": r"^%s(?= \d)" % ver.title},
         "version": kwargs["old"],

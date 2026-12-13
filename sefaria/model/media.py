@@ -20,6 +20,7 @@ class Media(abst.AbstractMongoRecord):
     """
 
     collection = "media"
+    storage_domain = "topics"  # external resources are part of slice 6 (text_model/repository/resources.py)
     required_attrs = [
         "media_url",
         "source_he",
@@ -31,6 +32,19 @@ class Media(abst.AbstractMongoRecord):
         "description",
         "description_he",
     ]
+
+    # Postgres (domain `topics`): EXTERNAL_RESOURCE, MEDIA, RESOURCE_TARGET (text_model/repository/write_resources.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_resources import save_media
+
+        self._id = save_media(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_resources import delete_resource
+
+        delete_resource(self._id, "media")
 
     def _normalize(self):  # what does this do?
         self.ref = Ref(self.ref).normal()
@@ -60,6 +74,11 @@ def get_media_for_ref(tref):
     regex_list = oref.regex(as_list=True)
     ref_clauses = [{"ref.sefaria_ref": {"$regex": r}} for r in regex_list]
     query = {"$or": ref_clauses}
+    if Media._on_postgres():
+        # Postgres finds the media through their targets (text_model/repository/resources.py)
+        from text_model.repository.resources import RefTargetQuery
+
+        query = RefTargetQuery(query, oref)
     results = MediaSet(query=query)
     client_results = []
     ref_re = "(" + "|".join(regex_list) + ")"

@@ -407,6 +407,29 @@ else:
 if os.getenv("COOLIFY"):
     from sefaria.local_settings_coolify import *
 
+# Relational text model (Mongo -> Postgres migration): adds the `text_model` database alias, app and router after the
+# local settings, from TEXT_MODEL_DB_* environment variables, so local_settings.py needs no change. Off under CI_RUN
+# and COOLIFY unless TEXT_MODEL_DB_ENABLED=1. See text_model/db_settings.py.
+from text_model.db_settings import add_text_model_database
+
+DATABASES, INSTALLED_APPS, DATABASE_ROUTERS = add_text_model_database(DATABASES, INSTALLED_APPS, DATABASE_ROUTERS)
+
+# Where the text model is stored: "mongo" (default) or "postgres" (the `text_model` database), set by the
+# TEXT_STORAGE_BACKEND environment variable. Under "postgres", a domain listed in TEXT_STORAGE_POSTGRES_DOMAINS reads and
+# writes Postgres only; the other domains stay on Mongo until their slice lands. See text_model/backend.py.
+TEXT_STORAGE_BACKEND = os.getenv("TEXT_STORAGE_BACKEND", "mongo")
+# Domains whose Postgres implementation exists (a code fact, not an environment choice). "index": library metadata
+# (Index, Term, TermScheme, NonUniqueTerm, Category), read-only (slice 1); "links": Link, LinkSet (slice 5), read-only.
+# "topics": Topic, TopicSet, IntraTopicLink, RefTopicLink, TopicLinkType, TopicDataSource and their sets (slice 6),
+# read-only, with the external resources (WebPage, WebSite, Manuscript(Page), Media, Guide, Passage); "lexicon":
+# Lexicon, LexiconEntry and their sets (slice 7), read-only (WordForm stays on MongoDB: its table is not loaded).
+TEXT_STORAGE_POSTGRES_DOMAINS = ("index", "version", "text", "availability", "links", "topics", "lexicon")
+# On Postgres, text reads serve the stored rendering of each chunk-edition (`chunk_edition_html`, derived data kept
+# by every text write and checked by `manage.py check_rendered_text`; complete-model.md Decided 65). Off
+# (TEXT_RENDERED_CACHE=0): every string is rendered from STRING and its markup rows on read. See
+# text_model/repository/text_plain.py.
+TEXT_RENDERED_CACHE = os.getenv("TEXT_RENDERED_CACHE", "1") not in ("0", "false", "no")
+
 # Listed after local settings are imported so CACHE can depend on DEBUG
 
 WEBPACK_LOADER = {

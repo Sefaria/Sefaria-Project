@@ -335,6 +335,11 @@ def _iter_topics_by_total_sources(query, batch_size=1000):
     Yields topics matching `query`, sorted by total sources (text + sheet) descending.
     Only ids are sorted in mongo; full topics are loaded in batches so callers that stop early don't load every topic.
     """
+    if Topic._on_postgres():
+        # the same order computed from the topic documents (no aggregation on the Postgres face)
+        found = sorted(TopicSet(query), key=lambda t: (-t.total_sources, t._id))
+        yield from found
+        return
     pipeline = [
         {"$match": query},
         {"$project": {"totalSources": Topic.TOTAL_SOURCES_EXPR}},
@@ -409,22 +414,32 @@ def get_random_topic(pool=None) -> Topic | None:
 
 
 def get_random_topic_source(topic: Topic) -> Ref | None:
-    random_source_dict = list(
-        db.topic_links.aggregate(
-            [
-                {
-                    "$match": {
-                        "toTopic": topic.slug,
-                        "linkType": "about",
-                        "class": "refTopic",
-                        "is_sheet": False,
-                        "order.pr": {"$gt": 0},
-                    }
-                },
-                {"$sample": {"size": 1}},
-            ]
+    if RefTopicLink._on_postgres():
+        import random
+
+        candidates = [
+            link.contents(for_db=True)
+            for link in RefTopicLinkSet({"toTopic": topic.slug, "linkType": "about", "is_sheet": False})
+            if getattr(link, "order", {}).get("pr", 0) > 0
+        ]
+        random_source_dict = [random.choice(candidates)] if candidates else []
+    else:
+        random_source_dict = list(
+            db.topic_links.aggregate(
+                [
+                    {
+                        "$match": {
+                            "toTopic": topic.slug,
+                            "linkType": "about",
+                            "class": "refTopic",
+                            "is_sheet": False,
+                            "order.pr": {"$gt": 0},
+                        }
+                    },
+                    {"$sample": {"size": 1}},
+                ]
+            )
         )
-    )
     if len(random_source_dict) == 0:
         return None
     try:
@@ -639,6 +654,7 @@ def get_topics_for_book(title: str, annotate=False, n=18) -> list:
 def generate_all_topic_links_from_sheets(topic=None):
     """
     Processes all public source sheets to create topic links.
+    Writes nothing: it reads the sheets (MongoDB on every backend) and returns the link objects.
     """
     import math
     from statistics import mean, stdev
@@ -1195,6 +1211,12 @@ def get_top_topic(sheet):
 
 
 def add_num_sources_to_topics():
+    if Topic._on_postgres():
+        # the counters are derived data on Postgres (TOPIC_STAT): the recount is their refresh, for every topic
+        from text_model.repository.write_topics import refresh_all_derived
+
+        refresh_all_derived(pools=False)
+        return
     updates = []
     for t in TopicSet():
         t.recount_sources()
@@ -1266,6 +1288,15 @@ def recalculate_secondary_topic_data():
     related_links = update_intra_topic_link_orders(IntraTopicLinkSet())
     all_ref_links = update_ref_topic_link_orders(source_links.array(), sheet_links)
 
+    if RefTopicLink._on_postgres():
+        # one unit of work: the sheet links replaced, every order rewritten, the counters and pools of every topic
+        # rewritten from the links (text_model/repository/write_topics.py; complete-model.md Decided 64)
+        from text_model.repository.write_topics import replace_secondary_topic_data
+
+        result = replace_secondary_topic_data(all_ref_links + related_links)
+        _sync_django_sheets_pool({l.toTopic for l in all_ref_links if l.is_sheet})
+        return result
+
     RefTopicLinkSet({"is_sheet": True}).delete()
 
     db.topic_links.bulk_write(
@@ -1276,6 +1307,26 @@ def recalculate_secondary_topic_data():
             for l in (all_ref_links + related_links)
         ]
     )
+
+
+def _sync_django_sheets_pool(slugs_with_sheet_links):
+    """The `django_topics` app's own `sheets` pool (the default database; what `Topic.get_pools` reads, still written
+    next to the text model's derived copy) after the sheet links were replaced in bulk: a topic is in the pool while
+    it has a link to a sheet. Only topics the app knows are touched."""
+    from django_topics.models import PoolType, TopicPool
+
+    try:
+        pool = TopicPool.objects.get(name=PoolType.SHEETS.value)
+    except TopicPool.DoesNotExist:
+        return
+    through = DjangoTopic.pools.through
+    members = set(through.objects.filter(topicpool=pool).values_list("topic_id", flat=True))
+    known = set(DjangoTopic.objects.filter(slug__in=list(slugs_with_sheet_links)).values_list("slug", flat=True))
+    leaving = members - known
+    if leaving:
+        through.objects.filter(topicpool=pool, topic_id__in=list(leaving)).delete()
+    through.objects.bulk_create([through(topic_id=slug, topicpool=pool) for slug in sorted(known - members)])
+    DjangoTopic.objects.build_slug_to_pools_cache(rebuild=True)
 
 
 def set_all_slugs_to_primary_title():

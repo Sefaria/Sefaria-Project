@@ -64,7 +64,6 @@ def update_authors_data():
     ...
     24 'Sex'"
     """
-
     eras = {"Gaonim": "GN", "Rishonim": "RI", "Achronim": "AH", "Contemporary": "CO"}
 
     url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSx60DLNs8Dp0l2xpsPjrxD3dBpIKASXSBiE-zjq74SvUIc-hD-mHwCxsuJpQYNVHIh7FDBwx7Pp9zR/pub?gid=0&single=true&output=csv"
@@ -114,9 +113,12 @@ def update_authors_data():
 
     response_texts.append("*** Deleting old authorTopic relationships ***")
     link_query = {"generatedBy": "update_authors_data"}
-    db.topic_links.delete_many(link_query)
+    # the collection of the links' class: MongoDB's `topic_links`, or the Postgres face, whose `delete_many` deletes
+    # the links the query finds in one unit of work (text_model/repository/topics.py; Decided 64)
+    topic_links = RefTopicLink._collection()
+    topic_links.delete_many(link_query)
     response_texts.append(
-        f"Links Deleted '{db.topic_links.count_documents(link_query)}'",
+        f"Links Deleted '{topic_links.count_documents(link_query)}'",
     )
 
     # Dependencies take too long here.  Getting rid of relationship dependencies above.  Assumption is that we'll import works right after to handle those dependencies.
@@ -233,7 +235,7 @@ def update_authors_data():
                             continue
 
     link_query = {"generatedBy": "update_authors_data"}
-    response_texts.append(f"links created '{db.topic_links.count_documents(link_query)}' ")
+    response_texts.append(f"links created '{topic_links.count_documents(link_query)}' ")
 
     return ["Errors:"] + error_texts + ["Updates:"] + response_texts
 

@@ -27,7 +27,8 @@ def get_activity(query=None, page_size=100, page=1, filter_type=None, initial_sk
     query.update(filter_type_to_query(filter_type))
     skip = initial_skip + (page - 1) * page_size
     projection = {"revert_patch": 0}
-    activity = list(db.history.find(query, projection).sort([["date", -1]]).skip(skip).limit(page_size))
+    # MongoDB's `history`, or on Postgres the same documents rebuilt from CHUNK_EDITION_HISTORY and CHANGE_LOG
+    activity = list(History._collection().find(query, projection).sort([["date", -1]]).skip(skip).limit(page_size))
 
     for i in range(len(activity)):
         a = activity[i]
@@ -195,6 +196,12 @@ def text_at_revision(tref, version, lang, revision):
     """
     Returns the state of a text (identified by ref/version/lang) at revision number 'revision'
     """
+    if History._on_postgres():
+        # `revision` is a CHUNK_EDITION_HISTORY row id (the `revision` of the history documents on Postgres): the
+        # text as that change left it (text_model/repository/write_history.py)
+        from text_model.repository.write_history import text_at_revision as postgres_text_at_revision
+
+        return postgres_text_at_revision(tref, version, lang, revision)
     changes = db.history.find({"ref": tref, "version": version, "language": lang}).sort([["revision", -1]])
     direction = get_direction_from_legacy_lang(lang)
     current = TextChunk(Ref(tref), direction=direction, vtitle=version)
@@ -220,6 +227,19 @@ def next_revision_num():
 '''
 
 
+def _insert_history(log):
+    """Insert a history document built here (not through `History.save`): a CHANGE_LOG row when history is stored in
+    Postgres (text_model/repository/write_history.py), a `history` document otherwise."""
+    from text_model.backend import uses_postgres
+
+    if uses_postgres("text"):
+        from text_model.repository.write_history import save_history_document
+
+        save_history_document(log)
+    else:
+        db.history.insert_one(log)
+
+
 def record_index_deletion(title, uid):
     """
     Records the deletion of an index record.
@@ -230,7 +250,7 @@ def record_index_deletion(title, uid):
         "date": datetime.now(),
         "rev_type": "delete index",
     }
-    db.history.insert_one(log)
+    _insert_history(log)
 
 
 def record_version_deletion(title, version, lang, uid):
@@ -245,7 +265,7 @@ def record_version_deletion(title, version, lang, uid):
         "date": datetime.now(),
         "rev_type": "delete text",
     }
-    db.history.insert_one(log)
+    _insert_history(log)
 
 
 def record_sheet_publication(sheet_id, uid):
@@ -258,7 +278,7 @@ def record_sheet_publication(sheet_id, uid):
         "date": datetime.now(),
         "rev_type": "publish sheet",
     }
-    db.history.insert_one(log)
+    _insert_history(log)
 
 
 def delete_sheet_publication(sheet_id, user_id):
@@ -266,6 +286,11 @@ def delete_sheet_publication(sheet_id, user_id):
     Deletes the activity feed item for a sheet publication
     (for when a user unpublishes a sheet)
     """
+    if History._on_postgres():
+        from text_model.repository.write_history import delete_sheet_publications
+
+        delete_sheet_publications(sheet_id, user_id)
+        return
     db.history.delete_many({"user": user_id, "sheet": sheet_id, "rev_type": "publish sheet"})
 
 
@@ -320,6 +345,12 @@ def make_leaderboard(condition):
 
     This function queries and calculates for all currently matching history.
     """
+    if History._on_postgres():
+        from text_model.repository.mongo_face import UnsupportedQuery
+
+        # `Collection.group` runs JavaScript inside MongoDB (and no longer exists in pymongo 4, so this function
+        # raises on MongoDB as well): there is nothing to port; a leaderboard would be a new SQL aggregate
+        raise UnsupportedQuery("make_leaderboard: MongoDB's server-side group() is not available on Postgres")
 
     reducer = Code(r"""
                     function(obj, prev) {

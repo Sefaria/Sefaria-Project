@@ -35,6 +35,7 @@ def toc_node_id(node):
 
 class Category(abstract.AbstractMongoRecord, schema.AbstractTitledOrTermedObject, MatchTemplateMixin):
     collection = "category"
+    storage_domain = "index"
     history_noun = "category"
 
     track_pkeys = True
@@ -54,6 +55,20 @@ class Category(abstract.AbstractMongoRecord, schema.AbstractTitledOrTermedObject
         "order",
         "match_templates",
     ]
+
+    # Postgres (domain `index`): CATEGORY, its TITLE and MATCH_TEMPLATE rows (text_model/repository/write_terms.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.library_docs import synthetic_id
+        from text_model.repository.write_terms import save_category
+
+        self._id = synthetic_id("category", save_category(self, is_new_obj))
+
+    def _delete_postgres(self):
+        from text_model.repository.write_terms import delete_category
+
+        delete_category(self)
 
     def __str__(self):
         return "Category: {}".format(", ".join(self.path))
@@ -250,6 +265,38 @@ def toc_serial_to_objects(toc):
     return root
 
 
+class _FirstCommentLookup:
+    """`TocTree._first_comment_lookup` when links are on Postgres: {frozenset([commentary, base]): first comment section
+    ref}, computed on first use for the pairs MongoDB's `is_first_comment` links were set for (a commentary on several
+    base texts; scripts/run_base_text_links.py), text_model.repository.links.first_comment_section_ref."""
+
+    def __init__(self, lib=None):
+        self._library = lib
+        self._cache = {}
+
+    def _index(self, title):
+        try:
+            return self._library.get_index(title) if self._library else text.library.get_index(title)
+        except BookNameError:
+            return None
+
+    def get(self, key, default=None):
+        if key not in self._cache:
+            value = None
+            titles = list(key)
+            if len(titles) == 2:
+                for commentary, base in (titles, titles[::-1]):
+                    index = self._index(commentary)
+                    bases = getattr(index, "base_text_titles", None) or []
+                    if index is not None and len(bases) > 1 and base in bases:
+                        from text_model.repository.links import first_comment_section_ref
+
+                        value = first_comment_section_ref(commentary, base)
+                        break
+            self._cache[key] = value
+        return default if self._cache[key] is None else self._cache[key]
+
+
 class TocTree:
     def __init__(self, lib=None, mobile=False):
         """
@@ -262,8 +309,17 @@ class TocTree:
         self._collections_in_library = []
 
         # Store first section ref. A single vstate doc missing "title" must not abort startup.
-        vss = db.vstate.find({}, {"title": 1, "first_section_ref": 1, "flags": 1})
-        self._vs_lookup = {}
+        from .version_state import VersionState
+
+        if VersionState._on_postgres():
+            # availability served by Postgres: first sections from the placements, flags from WORK
+            from text_model.repository.availability import toc_lookup
+
+            vss = []
+            self._vs_lookup = toc_lookup(self._library)
+        else:
+            vss = db.vstate.find({}, {"title": 1, "first_section_ref": 1, "flags": 1})
+            self._vs_lookup = {}
         for vs in vss:
             with skip_bad_record("reset_toc,startup", "TocTree vstate record", record=vs.get("_id")):
                 self._vs_lookup[vs["title"]] = {
@@ -283,8 +339,15 @@ class TocTree:
             self._add_category(c)
 
         # Get all of the first comment links. A single link missing either field must not abort startup.
-        ls = db.links.find({"is_first_comment": True}, {"first_comment_indexes": 1, "first_comment_section_ref": 1})
-        self._first_comment_lookup = {}
+        from .link import Link
+
+        if Link._on_postgres():
+            # links served by Postgres: the flags are not migrated; computed when the table of contents asks
+            ls = []
+            self._first_comment_lookup = _FirstCommentLookup(self._library)
+        else:
+            ls = db.links.find({"is_first_comment": True}, {"first_comment_indexes": 1, "first_comment_section_ref": 1})
+            self._first_comment_lookup = {}
         for l in ls:
             with skip_bad_record("reset_toc,startup", "TocTree first_comment link", record=l.get("_id")):
                 self._first_comment_lookup[frozenset(l["first_comment_indexes"])] = l["first_comment_section_ref"]

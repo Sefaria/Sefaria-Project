@@ -25,6 +25,29 @@ Todo: (still?)
 """
 
 
+def _on_postgres():
+    return Version._on_postgres()
+
+
+def _postgres_unit(label):
+    """One unit of work for a whole schema helper on Postgres (its index save and the text that moves with it are
+    one transaction: text_model/repository/write_unit.py); a no-op context on MongoDB."""
+    import contextlib
+
+    if not _on_postgres():
+        return contextlib.nullcontext()
+    from text_model.repository.write_unit import write_unit
+
+    return write_unit(label)
+
+
+def _structure_change(content_moves=None, readdress=None):
+    """On Postgres the index save of a helper moves the text with the nodes (write_library.structure_change)."""
+    from text_model.repository.write_library import structure_change
+
+    return structure_change(content_moves=content_moves, readdress=readdress)
+
+
 def handle_dependant_indices(title):
     """
     A generic method for handling dependant commentaries for methods in this package
@@ -68,19 +91,20 @@ def attach_branch(new_node, parent_node, place=0):
 
     index = parent_node.index
 
-    # Add node to versions & commentary versions
-    vs = list(index.versionSet())
-    for v in vs:
-        pc = v.content_node(parent_node)
-        pc[new_node.key] = new_node.create_skeleton()
-        v.save(override_dependencies=True)
+    with _postgres_unit(f"attach_branch:{index.title}"):
+        # Add node to versions & commentary versions (on Postgres an empty node holds no rows: nothing to write)
+        vs = [] if _on_postgres() else list(index.versionSet())
+        for v in vs:
+            pc = v.content_node(parent_node)
+            pc[new_node.key] = new_node.create_skeleton()
+            v.save(override_dependencies=True)
 
-    # Update Index schema and save
-    parent_node.children.insert(place, new_node)
-    new_node.parent = parent_node
-    new_node.index = parent_node.index
+        # Update Index schema and save
+        parent_node.children.insert(place, new_node)
+        new_node.parent = parent_node
+        new_node.index = parent_node.index
 
-    index.save(override_dependencies=True)
+        index.save(override_dependencies=True)
     library.rebuild()
     refresh_version_state(index.title)
 
@@ -106,16 +130,18 @@ def remove_branch(node, handle_dependencies=True):
     node.ref().linkset().delete()
     # TODO: commentary linkset
 
-    vs = list(index.versionSet())
-    for v in vs:
-        assert isinstance(v, Version)
-        pc = v.content_node(parent)
-        del pc[node.key]
-        v.save(override_dependencies=True)
+    with _postgres_unit(f"remove_branch:{index.title}"):
+        # on Postgres the index save deletes the text of the removed node with the node (write_library._move_text)
+        vs = [] if _on_postgres() else list(index.versionSet())
+        for v in vs:
+            assert isinstance(v, Version)
+            pc = v.content_node(parent)
+            del pc[node.key]
+            v.save(override_dependencies=True)
 
-    parent.children = [n for n in parent.children if n.key != node.key]
+        parent.children = [n for n in parent.children if n.key != node.key]
 
-    index.save(override_dependencies=True)
+        index.save(override_dependencies=True)
     library.rebuild()
     refresh_version_state(index.title)
 
@@ -158,9 +184,10 @@ def merge_default_into_parent(parent_node):
         is_root = False
         grandparent_node = parent_node.parent
     index = parent_node.index
+    parent_address = tuple(parent_node.version_address())
 
-    # Repair all versions
-    vs = list(index.versionSet())
+    # Repair all versions (on Postgres the text moves with the node at the index save below)
+    vs = [] if _on_postgres() else list(index.versionSet())
     for v in vs:
         assert isinstance(v, Version)
         if is_root:
@@ -183,7 +210,11 @@ def merge_default_into_parent(parent_node):
         grandparent_node.children = [c if c.key != parent_node.key else new_node for c in grandparent_node.children]
 
     # Save index and rebuild library
-    index.save(override_dependencies=True)
+    with (
+        _postgres_unit(f"merge_default_into_parent:{index.title}"),
+        _structure_change(content_moves={(*parent_address, "default"): parent_address}),
+    ):
+        index.save(override_dependencies=True)
     library.rebuild()
     refresh_version_state(index.title)
 
@@ -200,8 +231,9 @@ def convert_jagged_array_to_schema_with_default(ja_node):
     assert parent, "Use convert_simple_index_to_complex instead."
     assert isinstance(parent, SchemaNode)
     index = ja_node.index
+    ja_address = tuple(ja_node.version_address())
 
-    vs = list(index.versionSet())
+    vs = [] if _on_postgres() else list(index.versionSet())
     for v in vs:
         assert isinstance(v, Version)
         old_parent_content = v.content_node(parent)
@@ -225,7 +257,11 @@ def convert_jagged_array_to_schema_with_default(ja_node):
     parent.children[index_of_ja_node] = new_parent
     new_parent.parent = parent
 
-    index.save(override_dependencies=True)
+    with (
+        _postgres_unit(f"convert_jagged_array_to_schema_with_default:{index.title}"),
+        _structure_change(content_moves={ja_address: (*ja_address, "default")}),
+    ):
+        index.save(override_dependencies=True)
     library.rebuild()
     refresh_version_state(index.title)
     handle_dependant_indices(index.title)
@@ -245,8 +281,8 @@ def convert_simple_index_to_complex(index):
     ja_node = index.nodes
     assert isinstance(ja_node, JaggedArrayNode)
 
-    # Repair all version
-    vs = list(index.versionSet())
+    # Repair all version (on Postgres the text moves with the node at the index save below)
+    vs = [] if _on_postgres() else list(index.versionSet())
     for v in vs:
         assert isinstance(v, Version)
         v.chapter = {"default": v.chapter}
@@ -264,7 +300,11 @@ def convert_simple_index_to_complex(index):
     new_parent.append(ja_node)
     index.nodes = new_parent
 
-    index.save(override_dependencies=True)
+    with (
+        _postgres_unit(f"convert_simple_index_to_complex:{index.title}"),
+        _structure_change(content_moves={(): ("default",)}),
+    ):
+        index.save(override_dependencies=True)
     library.rebuild()
     refresh_version_state(index.title)
 
@@ -532,13 +572,19 @@ def change_node_structure(ja_node, section_names, address_types=None, upsize_in_
     ja_node._regexes = {}
     ja_node._init_address_classes()
     index = ja_node.index
-    index.save(override_dependencies=True)
+    # on Postgres the text is re-addressed (or, made shallower, joined) with the node at the index save, in the
+    # same unit (write_library._move_text): no version is read or rewritten below
+    with (
+        _postgres_unit(f"change_node_structure:{index.title}"),
+        _structure_change(readdress={tuple(ja_node.version_address()): (delta, upsize_in_place)}),
+    ):
+        index.save(override_dependencies=True)
     print("Index Saved")
     library.refresh_index_record_in_cache(index)
     # ensure the index on the ja_node object is updated with the library refresh
     ja_node.index = library.get_index(ja_node.index.title)
 
-    vs = list(index.versionSet())
+    vs = [] if _on_postgres() else list(index.versionSet())
     print("Updating Versions")
     for v in vs:
         assert isinstance(v, Version)
@@ -583,7 +629,9 @@ def change_node_structure(ja_node, section_names, address_types=None, upsize_in_
     handle_dependant_indices(index.title)
 
 
-def cascade(ref_identifier, rewriter=lambda x: x, needs_rewrite=lambda *args: True, skip_history=False):
+def cascade(
+    ref_identifier, rewriter=lambda x: x, needs_rewrite=lambda *args: True, skip_history=False, ref_patterns=None
+):
     """
     Changes to indexes requires updating any and all data that reference that index. This routine will take a rewriter
      function and run it on every location that references the updated index.
@@ -592,6 +640,8 @@ def cascade(ref_identifier, rewriter=lambda x: x, needs_rewrite=lambda *args: Tr
     :param needs_rewrite: f(String, Object)->Boolean. Criteria for which a save will be triggered. If not set, routine will trigger a save for
     every item within the set
     :param skip_history: Set to True to skip history updates
+    :param ref_patterns: The patterns the records are found by, when they are not those of `ref_identifier` as it is
+    now (a conversion that has already replaced the structure the stored refs were written in)
     """
 
     def generic_rewrite(
@@ -705,7 +755,7 @@ def cascade(ref_identifier, rewriter=lambda x: x, needs_rewrite=lambda *args: Tr
         ref_identifier = Ref(ref_identifier)
     assert isinstance(ref_identifier, Ref)
 
-    identifier = ref_identifier.regex(anchored=False, as_list=True)
+    identifier = ref_patterns or ref_identifier.regex(anchored=False, as_list=True)
 
     # titles = re.compile(identifier)
 
@@ -714,8 +764,12 @@ def cascade(ref_identifier, rewriter=lambda x: x, needs_rewrite=lambda *args: Tr
         query_list = [{attribute: {"$regex": "^" + query}} for query in queries]
         return {"$or": query_list}
 
+    # On Postgres the records of the text model point at chunks, anchors and nodes, not at ref strings: a title or
+    # structure change carries them along by key (complete-model.md Decided 58), so only the records that stay in
+    # MongoDB (notes, user history, ref data, garden stops, sheets, linker spans) are rewritten here.
     print("Updating Links")
-    generic_rewrite(LinkSet(construct_query("refs", identifier)), attr_name="refs")
+    if not Link._on_postgres():
+        generic_rewrite(LinkSet(construct_query("refs", identifier)), attr_name="refs")
     print("Updating Notes")
     generic_rewrite(NoteSet(construct_query("ref", identifier)))
     print("Updating User History")
@@ -727,8 +781,9 @@ def cascade(ref_identifier, rewriter=lambda x: x, needs_rewrite=lambda *args: Tr
     # default attr_name) — a second net for records the first query missed.  Rewriting
     # the primary ref is the point: RefTopicLink._normalize() regenerates expandedRefs
     # from it on every save, so writing the expansion directly would be overwritten.
-    generic_rewrite(RefTopicLinkSet(construct_query("ref", identifier)))
-    generic_rewrite(RefTopicLinkSet(construct_query("expandedRefs", identifier)))
+    if not RefTopicLink._on_postgres():
+        generic_rewrite(RefTopicLinkSet(construct_query("ref", identifier)))
+        generic_rewrite(RefTopicLinkSet(construct_query("expandedRefs", identifier)))
     print("Updating Garden Stops")
     generic_rewrite(GardenStopSet(construct_query("ref", identifier)))
     print("Updating Sheets")
@@ -738,8 +793,9 @@ def cascade(ref_identifier, rewriter=lambda x: x, needs_rewrite=lambda *args: Tr
     print("Updating Marked Up Text Chunks")
     generic_rewrite(MarkedUpTextChunkSet(construct_query("ref", identifier)))
     print("Updating Manuscripts")
-    generic_rewrite(ManuscriptPageSet(construct_query("contained_refs", identifier)), attr_name="contained_refs")
-    generic_rewrite(ManuscriptPageSet(construct_query("expanded_refs", identifier)), attr_name="expanded_refs")
+    if not ManuscriptPage._on_postgres():
+        generic_rewrite(ManuscriptPageSet(construct_query("contained_refs", identifier)), attr_name="contained_refs")
+        generic_rewrite(ManuscriptPageSet(construct_query("expanded_refs", identifier)), attr_name="expanded_refs")
     print("Updating WebPages")
     # Same shape as the Topic Links pair above: query on expandedRefs, but rewrite the
     # primary 'refs', because WebPage._normalize() recomputes expandedRefs from refs.
@@ -760,9 +816,10 @@ def cascade(ref_identifier, rewriter=lambda x: x, needs_rewrite=lambda *args: Tr
     #
     # ManuscriptPage above is the exception: nothing recomputes its expanded_refs on save,
     # so rewriting that field directly is both necessary and effective.
-    generic_rewrite(WebPageSet(construct_query("refs", identifier)), attr_name="refs")
-    generic_rewrite(WebPageSet(construct_query("expandedRefs", identifier)), attr_name="refs")
-    if not skip_history:
+    if not WebPage._on_postgres():
+        generic_rewrite(WebPageSet(construct_query("refs", identifier)), attr_name="refs")
+        generic_rewrite(WebPageSet(construct_query("expandedRefs", identifier)), attr_name="refs")
+    if not skip_history and not History._on_postgres():
         print("Updating History")
         generic_rewrite(HistorySet(construct_query("ref", identifier), sort=[("ref", 1)]))
         generic_rewrite(
@@ -882,6 +939,9 @@ def migrate_to_complex_structure(title, schema, mappings, validate_mapping=False
     :return:
     """
 
+    if _on_postgres():
+        return _migrate_to_complex_structure_postgres(title, schema, mappings)
+
     def needs_rewrite(ref, *args):
         try:
             return Ref(ref).index.title == title
@@ -955,6 +1015,169 @@ def migrate_to_complex_structure(title, schema, mappings, validate_mapping=False
     i.set_title(title)
     i.set_title(he_title, lang="he")
     i.save()
+
+
+def _migrate_to_complex_structure_postgres(title, schema, mappings):
+    """`migrate_to_complex_structure` on Postgres (complex-model.md Decided 64). MongoDB builds a second index, copies
+    the text into it section by section, rewrites every ref from the old index to the new one, deletes the old index
+    and renames the new one. Here the work stays the work it is: its index is saved with the new schema, and each
+    placement of the old node moves to the node and address its section is mapped to, in one unit of work. The
+    chunks keep their identity, so versions (with all their fields), text, text history, version-state flags, links,
+    topic links and resources follow by key; only the records that stay in MongoDB (notes, user history, sheets,
+    linker spans) have their ref strings rewritten, from the old ref of each chunk to its new one.
+
+    What differs from MongoDB:
+    * a mapped ref is a section or segment, or a range of segments inside one section (MongoDB also copies wider
+      ranges); a wider range is refused;
+    * an index with alternative structures is refused (their refs name the old structure; MongoDB leaves them
+      pointing at refs that no longer parse);
+    * text no mapping names is removed with its history archived by ref (MongoDB does not copy it either), and a
+      record in MongoDB pointing at it keeps its old ref (MongoDB writes a ref of the temporary index into it)."""
+    from sefaria.system.exceptions import BookNameError
+    from text_model.repository import write_history, write_library
+    from text_model.repository.addresses import AddressResolver
+    from text_model.repository.write_unit import clear_repository_caches
+
+    index = Index().load({"title": title})
+    if index is None:
+        raise BookNameError(f"No index titled {title}")
+    old_root = index.nodes
+    if not isinstance(old_root, JaggedArrayNode):
+        raise InputError(f"{title} is not a simple text: migrate_to_complex_structure converts a simple structure")
+    if index.has_alt_structures():
+        raise InputError(
+            f"{title} has alternative structures, whose refs name the structure that is being replaced: remove them "
+            "before the conversion and add them again with refs of the new structure"
+        )
+    if getattr(old_root, "index_offsets_by_depth", None):
+        raise InputError(f"{title} has index offsets: migrate_to_complex_structure does not convert them")
+
+    sources = []  # (address prefix, (first, last) of a range of segments or None, the mapped ref, the ref it maps to)
+    for orig, dest in mappings.items():
+        oref = Ref(orig)
+        if oref.index.title != title:
+            raise InputError(f"{orig} is not a ref of {title}")
+        if oref.is_range():
+            if oref.range_index() != len(oref.sections) - 1 or len(oref.sections) != old_root.depth:
+                raise InputError(f"{orig}: on Postgres a mapped range must be a range of segments inside one section")
+            sources.append((tuple(oref.sections[:-1]), (oref.sections[-1], oref.toSections[-1]), oref.normal(), dest))
+        else:
+            sources.append((tuple(oref.sections), None, oref.normal(), dest))
+
+    def ancestors(tref):
+        """The normal refs of a segment ref and of the sections above it, nearest first."""
+        oref = Ref(tref)
+        out = [oref.normal()]
+        d = oref._core_dict()
+        while len(d["sections"]) > 1:
+            d["sections"], d["toSections"] = d["sections"][:-1], d["toSections"][:-1]
+            out.append(Ref(_obj=dict(d)).normal())
+        return out
+
+    old_patterns = Ref(title).regex(anchored=False, as_list=True)  # how the stored refs of the old structure look
+    alias = _register_structure_alias(index)  # the old structure, to read the refs MongoDB's records still hold
+    try:
+        with _postgres_unit(f"migrate_to_complex_structure:{title}") as unit:
+            work_id = write_library.work_id_for(unit, title)
+            unit.lock_work(work_id)
+            chunk_ids = [r[0] for r in unit.execute(
+                "SELECT p.chunk_id FROM placement p JOIN chunk c USING (chunk_id) WHERE c.work_id = %s", (work_id,))]  # fmt: skip
+            old_refs = {c: ancestors(r) for c, r in AddressResolver(unit.conn).chunk_refs(chunk_ids).items() if r}
+            refs_before = write_history.history_chunk_refs(unit, work_id)
+
+            index.schema = schema
+            index._set_derived_attributes()  # the node tree of the new schema
+            with write_library.parked_text() as parked:
+                index.save(override_dependencies=True)
+            moves = []
+            for prefix, span, _orig, dest in sources:
+                dref = Ref(dest)
+                if dref.index.title != title or dref.is_range() or not isinstance(dref.index_node, JaggedArrayNode):
+                    raise InputError(f"{dest} is not a place for text in the new structure of {title}")
+                moves.append(((), prefix, span, tuple(dref.index_node.version_address()), tuple(dref.sections)))
+            placed = write_library.place_parked_text(title, parked, moves, refs_before)
+            clear_repository_caches()
+
+            # old ref -> new ref, by chunk: the segments, and the sections above them down to the mapped ref
+            segment_map = {}
+            new_refs = AddressResolver(unit.conn).chunk_refs(list(old_refs))
+            for chunk_id, old in old_refs.items():
+                if not new_refs.get(chunk_id):
+                    continue
+                new = ancestors(new_refs[chunk_id])
+                for old_ref, new_ref in zip(old, new):
+                    segment_map.setdefault(old_ref, new_ref)
+            for _prefix, _span, orig, dest in sources:
+                segment_map[orig] = Ref(dest).normal()
+
+            def old_ref_of(tref):
+                """`tref` read in the old structure (through its alias), or None when it is no ref of it."""
+                if not isinstance(tref, str) or not (tref == title or tref.startswith((title + " ", title + ","))):
+                    return None
+                try:
+                    return Ref(alias + tref[len(title) :])
+                except (InputError, IndexError, AssertionError, ValueError):
+                    return None
+
+            def key(oref):
+                return title + oref.normal()[len(alias) :]
+
+            def needs_rewrite(tref, *args):
+                oref = old_ref_of(tref)
+                if oref is None:
+                    return False
+                if oref.is_range():
+                    return key(oref.starting_ref()) in segment_map or key(oref.ending_ref()) in segment_map
+                return key(oref) in segment_map
+
+            def rewriter(tref):
+                oref = old_ref_of(tref)
+                if oref is None:
+                    return tref
+                if oref.is_range():
+                    start, end = segment_map.get(key(oref.starting_ref())), segment_map.get(key(oref.ending_ref()))
+                    if start and end:
+                        return Ref(start).to(Ref(end)).normal()
+                    return start or end or tref
+                return segment_map.get(key(oref), tref)
+
+            cascade(title, rewriter, needs_rewrite, ref_patterns=old_patterns)
+    finally:
+        _unregister_structure_alias(alias)
+
+    handle_dependant_indices(title)
+    library.rebuild()
+    return placed
+
+
+def _register_structure_alias(index):
+    """The structure `index` has now, known to the library under another title for the length of a conversion (in
+    this process only; nothing is stored): the refs that records in MongoDB hold are refs of it, and stop parsing
+    under the index's own title once the new structure is saved. Returns the alias title."""
+    import copy
+
+    doc = copy.deepcopy(index.contents(raw=True))
+    alias = f"Simple {index.title}"
+    he = next((t["text"] for t in doc["schema"].get("titles", []) if t.get("lang") == "he" and t.get("primary")), "")
+    doc["title"] = alias
+    doc["schema"]["key"] = alias
+    doc["schema"]["titles"] = [
+        {"lang": "en", "text": alias, "primary": True},
+        {"lang": "he", "text": f"{he} פשוט", "primary": True},
+    ]
+    for attr in ("alt_structs", "base_text_titles", "base_text_mapping", "dependence", "collective_title"):
+        doc.pop(attr, None)
+    doc.pop("_id", None)
+    library.add_index_record_to_cache(Index(doc), rebuild=False)
+    return alias
+
+
+def _unregister_structure_alias(alias):
+    try:
+        library.remove_index_record_from_cache(library.get_index(alias), rebuild=False)
+    except Exception:  # noqa: BLE001 -- the alias lives in this process only; a failed removal must not hide an error
+        pass
+    Ref.clear_cache()
 
 
 def migrate_versions_of_text(versions, mappings, orig_title, new_title, base_index):

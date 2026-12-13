@@ -29,6 +29,7 @@ from sefaria.utils.util import truncate_string
 
 class WebPage(abst.AbstractMongoRecord):
     collection = "webpages"
+    storage_domain = "topics"  # external resources are part of slice 6 (text_model/repository/resources.py)
 
     required_attrs = [
         "url",
@@ -54,6 +55,19 @@ class WebPage(abst.AbstractMongoRecord):
         # set before super().__init__, which calls _set_derived_attributes
         self._site_data_by_domain = {} if site_data_by_domain is None else site_data_by_domain
         super().__init__(attrs)
+
+    # Postgres (domain `topics`): EXTERNAL_RESOURCE, WEBPAGE, RESOURCE_TARGET (text_model/repository/write_resources.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_resources import save_webpage
+
+        self._id = save_webpage(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_resources import delete_resource
+
+        delete_resource(self._id, "webpage")
 
     def load(self, url_or_query):
         query = {"url": normalize_webpage_url(url_or_query)} if isinstance(url_or_query, str) else url_or_query
@@ -141,7 +155,9 @@ class WebPage(abst.AbstractMongoRecord):
         if len(self.refs) == 0:
             return True
         bleached_url = bleach.clean(self.url, tags=self.ALLOWED_TAGS, attributes=self.ALLOWED_ATTRS)
-        if len(bleached_url) > 1000:
+        # On Postgres there is no index key limit: a long URL is a webpage like any other (the loader merges
+        # `webpages_long_urls` into WEBPAGE), so it is neither excluded nor written to MongoDB.
+        if len(bleached_url) > 1000 and not self._on_postgres():
             # url field is indexed. Mongo doesn't allow indexing a field over 1000 bytes
             from sefaria.system.database import db
 
@@ -285,6 +301,7 @@ class WebPageSet(abst.AbstractMongoSet):
 
 class WebSite(abst.AbstractMongoRecord):
     collection = "websites"
+    storage_domain = "topics"  # external resources are part of slice 6 (text_model/repository/resources.py)
 
     required_attrs = ["name", "domains", "is_whitelisted"]
     optional_attrs = [
@@ -298,6 +315,19 @@ class WebSite(abst.AbstractMongoRecord):
         "whitelist_selectors",
         "lastUpdated",
     ]
+
+    # Postgres (domain `topics`): WEBSITE (text_model/repository/write_resources.py); `num_webpages` is not stored
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_resources import save_website
+
+        self._id = save_website(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_resources import delete_website
+
+        delete_website(self._id)
 
     def __key(self):
         return (self.name, self.domains[0])
@@ -480,6 +510,10 @@ def dedupe_webpages(webpages, test=True):
 
 
 def dedupe_identical_urls(test=True):
+    if WebPage._on_postgres():
+        # a URL is the key of a webpage on Postgres (unique): there is nothing to merge
+        print("\n0 pages with identical urls removed from 0 url groups.")
+        return
     dupes = db.webpages.aggregate(
         [
             {"$group": {"_id": "$url", "uniqueIds": {"$addToSet": "$_id"}, "count": {"$sum": 1}}},
@@ -530,6 +564,23 @@ def clean_webpages(test=True):
     )  # delete any page that matches the regex produced by excluded_pages_url_regex() or in IP form
 
     """ Delete webpages matching patterns deemed not worth including"""
+    if WebPage._on_postgres():
+        # the pages are found by the same patterns on (url, title) rows, without building every document, and
+        # deleted through the model; a URL longer than 1,000 characters is a webpage like any other (no
+        # `webpages_long_urls`; complete-model.md Decided 63, 64)
+        from text_model.repository.resources import webpage_ids_to_clean
+
+        ids = webpage_ids_to_clean(url_bad_regexes, WebPage.excluded_pages_title_regex())
+        if test:
+            for start in range(0, len(ids), 500):
+                for page in WebPageSet({"_id": {"$in": ids[start : start + 500]}}):
+                    print(page.url)
+            print(f"\n {len(ids)} pages would be deleted")
+        else:
+            for start in range(0, len(ids), 500):
+                WebPageSet({"_id": {"$in": ids[start : start + 500]}}).delete()
+            print(f"Deleted {len(ids)} pages.")
+        return
     pages = WebPageSet(
         {
             "$or": [
@@ -559,6 +610,13 @@ def clean_webpages(test=True):
 
 
 def webpages_stats():
+    if WebPage._on_postgres():
+        # counted in the database; a website's `num_webpages` is derived on Postgres and not stored, so there is
+        # nothing to write (complete-model.md Decided 63, 64)
+        from text_model.repository.resources import webpage_stats
+
+        total_pages, total_links, years = webpage_stats()
+        return (total_pages, total_links, Counter(years))
     webpages = WebPageSet(proj={"expandedRefs": False})
     total_pages = webpages.count()
     total_links = []

@@ -249,6 +249,7 @@ class Term(abst.AbstractMongoRecord, AbstractTitledObject):
     """
 
     collection = "term"
+    storage_domain = "index"
     track_pkeys = True
     pkeys = ["name"]
     title_group = None
@@ -256,6 +257,19 @@ class Term(abst.AbstractMongoRecord, AbstractTitledObject):
 
     required_attrs = ["name", "titles"]
     optional_attrs = ["scheme", "order", "ref", "good_to_promote", "category", "description"]
+
+    # Postgres (domain `index`): TERM / TERM_TRANSLATION / SECTION_NAME and TITLE (text_model/repository/write_terms.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_terms import save_term
+
+        self._id = save_term(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_terms import delete_term
+
+        delete_term(self)
 
     def load_by_title(self, title):
         query = {"titles.text": title}
@@ -300,11 +314,26 @@ class TermScheme(abst.AbstractMongoRecord):
     """
 
     collection = "term_scheme"
+    storage_domain = "index"
     track_pkeys = True
     pkeys = ["name"]
 
     required_attrs = ["name"]
     optional_attrs = []
+
+    # Postgres (domain `index`): TERM_SCHEME (text_model/repository/write_terms.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.library_docs import synthetic_id
+        from text_model.repository.write_terms import save_term_scheme
+
+        self._id = synthetic_id("term_scheme", save_term_scheme(self, is_new_obj))
+
+    def _delete_postgres(self):
+        from text_model.repository.write_terms import delete_term_scheme
+
+        delete_term_scheme(self)
 
     def get_terms(self):
         return TermSet({"scheme": self.name})
@@ -322,9 +351,25 @@ class NonUniqueTerm(abst.SluggedAbstractMongoRecord, AbstractTitledObject):
 
     cacheable = True
     collection = "non_unique_terms"
+    storage_domain = "index"
     required_attrs = ["slug", "titles"]
     slug_fields = ["slug"]
     title_group = None
+
+    # Postgres (domain `index`): LINKER_TERM and its TITLE rows (text_model/repository/write_terms.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.library_docs import synthetic_id
+        from text_model.repository.write_terms import save_linker_term
+
+        save_linker_term(self, is_new_obj)
+        self._id = synthetic_id("non_unique_terms", self.slug)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_terms import delete_linker_term
+
+        delete_linker_term(self.slug)
 
     def _normalize(self):
         super()._normalize()
