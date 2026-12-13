@@ -8,6 +8,12 @@ Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader ha
 
 - **SHL-093**: reader-next cauldron and loopback can host a persistent YouTube player above a linked asset. Its private media port reports the content clock, so a presentation follows playback and seeking while pauses hold its position. Manual ad hold supplements duration and player-state checks. The asset's sandbox and CSP remain unchanged. See [the experiment](../ASSET_VIDEO_EXPERIMENT.md).
 
+## 2026-12-01 — decorations beside segments for a surface
+
+### Built
+
+- **SHL-095** SurfaceHost 1.3 adds the optional `reader.segments`: a surface opens a decoration layer and names the segment refs it marks; the reader gives it an element in a slot beside each of those segments, in the gutter after the text, while they are on the page. The slot is fixed in width, never part of the text and never re-renders a verse (Sefaria Social: where each person in a room is reading).
+
 ## 2026-12-01 — a live room beside the social page
 
 ### Changed
@@ -30,6 +36,12 @@ Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader ha
   the answer. With the lab off nothing is requested and `with=Findings` shows Resources.
 - **CON-074** (new, `rebuild-only`) Each finding: title, conclusion (clamped, Show more), its label (the attribution, always shown),
   the other passages it cites as reader links, Open sheet and View finding (http(s) links only).
+
+## 2026-11-24 — the reader's chrome for a surface
+
+### Built
+
+- **SHL-081** SurfaceHost 1.2 adds the optional `ui.chrome`: the pixels at each edge of the viewport that the reader's own chrome occupies (site header and sticky panel headers at the top, an open connections panel at the inline end), live, so Sefaria Social's floating call window keeps clear of them (Sefaria Social spec 036).
 
 ## 2026-11-24 — a text beside the social page
 

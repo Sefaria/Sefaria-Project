@@ -36,7 +36,7 @@ import {
   withTransition,
   type PageLocation,
 } from "./beside";
-import type { SurfaceHost, Unsubscribe } from "../../../contract/surface-host.v1";
+import type { ChromeInsets, SegmentDecorations, SegmentLayerOptions, SurfaceHost, Unsubscribe } from "../../../contract/surface-host.v1";
 import { SURFACE_HOST_CONTRACT } from "../../../contract/surface-host.v1";
 
 /** The slice of TanStack's router the host uses. */
@@ -77,6 +77,10 @@ export interface SurfaceHostDeps {
   identityToken: () => Promise<string>;
   requestSignIn: () => void;
   ui: { get: () => UiState; subscribe: (cb: () => void) => Unsubscribe };
+  /** SurfaceHost 1.2 `ui.chrome`: the reader's chrome insets (./chrome.ts). Absent in tests that do not need it. */
+  chrome?: { get: () => ChromeInsets; subscribe: (cb: () => void) => Unsubscribe };
+  /** SurfaceHost 1.3 `reader.segments`: decoration layers beside segments (./segments.ts). Absent on the server and in tests that do not need it. */
+  segments?: SegmentDecorations;
   config: SocialEnv | undefined;
   /** The release, tagged on every report. */
   version: string;
@@ -271,6 +275,7 @@ export function createSurfaceHost(d: SurfaceHostDeps): SurfaceHost {
           });
         },
       },
+      ...(d.segments ? { segments: { layer: (id: string, opts: SegmentLayerOptions) => d.segments!.layer(id, opts) } } : {}),
     },
     viewer: {
       get: () => {
@@ -289,6 +294,7 @@ export function createSurfaceHost(d: SurfaceHostDeps): SurfaceHost {
         return d.ui.get().theme;
       },
       subscribe: (cb) => d.ui.subscribe(cb),
+      ...(d.chrome ? { chrome: { get: () => d.chrome!.get(), subscribe: (cb: () => void) => d.chrome!.subscribe(cb) } } : {}),
     },
     config: { apiOrigin: d.config?.apiOrigin ?? "", relayOrigin: d.config?.relayOrigin ?? "", environment: d.config?.environment ?? "local" },
     report,

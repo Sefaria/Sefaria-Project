@@ -51,7 +51,7 @@ export interface SegmentProps {
  *
  * Segments with no visible text render nothing. Replaces the old TextSegment / segment CSS cluster.
  *
- * @feature TXD-043 @feature TXD-045 @feature TXD-047 @feature TXD-049 @feature TXD-050
+ * @feature TXD-043 @feature TXD-045 @feature TXD-047 @feature TXD-049 @feature TXD-050 @feature SHL-095
  */
 function SegmentImpl({
   segmentRef, label, address, primary, translation, language, labelLang, vocalization, stripPunctuation, highlighted, isScrollTarget, linkCount, itagCommentator, terms,
@@ -85,7 +85,8 @@ function SegmentImpl({
   const oneImage = !!(showPrimary && showTranslation && isFullSegmentImage(primary.html) && isFullSegmentImage(translation.html));
 
   const activate = (e: MouseEvent | KeyboardEvent) => {
-    if ((e.target as Element).closest("a, [data-note]")) return;
+    // a surface's decoration beside the verse (SurfaceHost 1.3, lib/surfaces/segments.ts) is not the verse
+    if ((e.target as Element).closest("a, [data-note], [data-decorations]")) return;
     // The click that ends a drag-selection is part of selecting words, not of choosing the verse (old TextRange).
     if (typeof window !== "undefined" && window.getSelection()?.type === "Range") return;
     onSelect?.(segmentRef);
@@ -146,6 +147,9 @@ function SegmentImpl({
         ) : null}
         {" "}
       </p>
+      {/* SurfaceHost 1.3: an empty slot in the gutter after the text for a surface's decorations (lib/surfaces/segments.ts fills it,
+          outside React; React renders it with no children and never touches what is put in it). Not text: never selected or copied. */}
+      <span className={styles.decorations} data-decorations="" data-no-select="true" />
     </div>
   );
 }
