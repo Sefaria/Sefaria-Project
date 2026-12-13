@@ -203,7 +203,8 @@ authService:
   mode: enforce
   # Comma-separated path prefixes that require a key (401 api_key_required without one).
   gatedPaths: "/api/knn-search"
-  helpURL: https://developers.sefaria.org/#
+  # Error bodies append the error code to this, so it must end in "#".
+  helpURL: https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#
   # One is enough for a cauldron (failOpen covers the restart gap); production sets more. A PDB is
   # rendered only when this is > 1.
   replicaCount: 1
