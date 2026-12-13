@@ -16,7 +16,7 @@
  * the entry module and reads its default export, which must be a {@link Surface}.
  */
 
-export const SURFACE_HOST_CONTRACT = { major: 1, minor: 1 } as const;
+export const SURFACE_HOST_CONTRACT = { major: 1, minor: 3 } as const;
 
 export type Unmount = () => void;
 export type Unsubscribe = () => void;
@@ -77,6 +77,14 @@ export interface SurfaceHost {
       get(): string | null;
       subscribe(cb: () => void): Unsubscribe;
     };
+    /**
+     * Since 1.3 (optional: an older reader lacks it, and the surface draws nothing beside segments). Lets a surface draw small things
+     * beside the reader's segments — a mark for each person reading there, say. The reader owns where and when: it places a slot of
+     * its own beside each segment, sized so nothing in it can cover or move the text, and creates and removes the surface's element in
+     * it as segments come and go (a scroll, another section, a panel). The surface owns what goes inside. Nothing in a slot is part of
+     * the text: it is never selected or copied, and a click in it does not select the segment.
+     */
+    segments?: SegmentDecorations;
   };
   viewer: {
     get(): { id: number; name: string; imageUrl?: string } | null;
@@ -90,10 +98,65 @@ export interface SurfaceHost {
    * The interface language and colour theme, read at access time. The reader pins its theme to "light" today (dark mode is behind its
    * own flag, sepia was dropped at launch), so `theme` is "light" until that changes.
    */
-  ui: { interfaceLang: "english" | "hebrew"; theme: "light" | "dark" | "sepia"; subscribe(cb: () => void): Unsubscribe };
+  ui: {
+    interfaceLang: "english" | "hebrew";
+    theme: "light" | "dark" | "sepia";
+    subscribe(cb: () => void): Unsubscribe;
+    /**
+     * Since 1.2 (optional: an older reader lacks it, and the surface keeps clear of a fixed header instead). The CSS pixels at each
+     * edge of the viewport that the reader's own chrome occupies now — the site header and sticky panel headers at the top, an open
+     * side panel at the inline end — so a surface's floating UI (a call window) can stay clear of them. `inlineStart`/`inlineEnd`
+     * follow the interface's direction. `subscribe` fires when the values change (a panel opens or closes, the window resizes, the
+     * header scrolls away). Read-only; the surface never learns the reader's markup.
+     */
+    chrome?: { get(): ChromeInsets; subscribe(cb: () => void): Unsubscribe };
+  };
   config: { apiOrigin: string; relayOrigin: string; environment: "local" | "staging" | "production" };
   /** Errors go to the reader's browser error reporting, events to its analytics; both tagged with the surface's version. */
   report(event: { kind: "error" | "event"; name: string; data?: Record<string, unknown> }): void;
+}
+
+/** Since 1.3: see `SurfaceHost.reader.segments`. */
+export interface SegmentDecorations {
+  /**
+   * Opens a decoration layer. `id` names it: the surface's id, a dot, then a name (`social.presence`), at most 64 characters of
+   * lower-case letters, digits, `.`, `-` and `_`. Opening a layer with an id that is open already closes the old one first. A bad id
+   * or options give a layer that does nothing, and a report.
+   */
+  layer(id: string, opts: SegmentLayerOptions): SegmentLayer;
+}
+
+/** Since 1.3. */
+export interface SegmentLayerOptions {
+  /** Where beside the segment: `inline-end`, the gutter after the text, between it and the connections dot. */
+  slot: "inline-end";
+  /**
+   * Called for each rendering of a decorated segment while it is on the page (the same ref in two panels is two calls). `el` is an
+   * empty element the reader made, in the slot; render into it and return a cleanup. The cleanup runs before `el` is removed: when
+   * the segment leaves the page, when its ref leaves the layer's set, and when the layer is disposed. A `mount` that throws is
+   * reported and its element removed.
+   */
+  mount(el: HTMLElement, ref: string): Unmount;
+}
+
+/** Since 1.3. */
+export interface SegmentLayer {
+  /**
+   * The segment refs that carry this layer now ("Genesis 12:3", as the reader writes a segment's ref); replaces the set before. A
+   * ref the reader is not showing is kept and decorated when it comes on the page. At most 500 refs, each 1–200 characters without
+   * control characters; anything else is left out and reported.
+   */
+  set(refs: readonly string[]): void;
+  /** Removes the layer and every element it made (their cleanups run first). */
+  dispose(): void;
+}
+
+/** Since 1.2: see `SurfaceHost.ui.chrome`. */
+export interface ChromeInsets {
+  top: number;
+  inlineStart: number;
+  inlineEnd: number;
+  bottom: number;
 }
 
 // ── The reader state API (mirrors src/lib/reader-state/core/types.ts) ──────────────────────────────────────────────────────
