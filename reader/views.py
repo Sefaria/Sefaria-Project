@@ -4984,7 +4984,7 @@ def profile_api(request, slug=None):
             profileUpdate["settings"][reader_choice.SETTING_KEY] = reader_choice.normalize(
                 profileUpdate["settings"][reader_choice.SETTING_KEY]
             )
-            # the new reader only for whom the audience includes (remote config feature.reader.optin.audience)
+            # the new reader only while it may be used (signed in, both readers run, kill switch off)
             if profileUpdate["settings"][
                 reader_choice.SETTING_KEY
             ] == reader_choice.NEXT and not reader_choice.may_use_next(request.user, request):
@@ -5013,6 +5013,7 @@ def profile_api(request, slug=None):
         response = jsonResponse(profile.to_mongo_dict())
         # the choice of reader takes effect through its cookie, which nginx routes page requests by
         if reader_choice_posted and reader_choice.available():
+            reader_choice.remember_choice(request, profile.settings[reader_choice.SETTING_KEY])
             reader_choice.apply_cookie(response, request, profile.settings[reader_choice.SETTING_KEY])
         return response
 
@@ -5074,7 +5075,7 @@ def reader_choice_api(request):
     GET answers {"available", "canChooseNext", "reader", "saved"}:
       available      this deployment offers the choice (READER_OPTIN, chart nodejs.mode "optin")
       disabled       the kill switch (remote config feature.reader.next.disabled) is on: nobody gets the new reader
-      canChooseNext  this user may switch to the new reader (signed in, and staff unless the remote-config audience is "all")
+      canChooseNext  this user may switch to the new reader (signed in; every signed-in user gets it unless they chose classic)
       reader         what this browser gets now: "next" when it holds the routing cookie, else "classic"
       saved          the signed-in user's stored choice ("next" / "classic"), null when they never chose or are signed out
 
@@ -5085,9 +5086,9 @@ def reader_choice_api(request):
         profile records the choice so other browsers follow at their next sign-in;
       - "next" only when available and canChooseNext (else 403; while the kill switch is on the 403 says so and carries
         "disabled": true): the response sets the cookie and the profile records it.
-      - "next" with "via": "social" (a Social page opts its reader in): for any signed-in user while available and the kill switch
-        is off, audience or not; the profile records it with ``reader_version_via: "social"``, which puts them in the audience for
-        good (sefaria/helper/reader_choice.py). Signed out: 403 (Social's own cookie, reader_social, keeps them on the new reader).
+      - "next" with "via": "social" (a Social page records how its reader came): for any signed-in user while available and the
+        kill switch is off; the profile records it with ``reader_version_via: "social"`` (sefaria/helper/reader_choice.py).
+        Signed out: 403 (Social's own cookie, reader_social, keeps them on the new reader).
       Answers {"reader": <the choice>, "saved": <whether a profile recorded it>}; 400 for any other value.
 
     Never cached: the answer is this browser's.
@@ -5138,6 +5139,7 @@ def reader_choice_api(request):
                 profile = UserProfile(id=request.user.id)
                 profile.update({"settings": {reader_choice.SETTING_KEY: choice}})
                 profile.save()
+                reader_choice.remember_choice(request, choice)
                 saved = True
             response = jsonResponse({"reader": choice, "saved": saved})
             reader_choice.apply_cookie(response, request, choice)
@@ -5578,11 +5580,12 @@ def _account_settings_props(request, profile):
         "sheetsExport": {"gauthEmail": profile.gauth_email or None},
         "torahSpecific": SITE_SETTINGS["TORAH_SPECIFIC"],
         "diaspora": request.diaspora,
-        # nodejs.mode "optin": the choice between the legacy reader and the new one, for whom the audience includes
+        # nodejs.mode "optin": the choice between the legacy reader and the new one, for every signed-in user
         "readerChoiceAvailable": reader_choice.may_use_next(request.user, request),
         # the kill switch is on for someone who would otherwise see the switch: say why it is gone
         "newReaderPaused": reader_choice.in_audience(request.user, request) and reader_choice.next_disabled(),
-        "newReaderEnabled": reader_choice.chose_next(profile),
+        # on by default: only an explicit "classic" turns it off
+        "newReaderEnabled": reader_choice.uses_next(profile),
     }
 
 

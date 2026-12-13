@@ -22,9 +22,8 @@ CHATBOT_ANONYMOUS_ENABLED = "feature.chatbot.anonymous_enabled"
 # (ai-chatbot, chat/anon_access.py) from /api/remote-config; created by migration 0002.
 CHATBOT_ANONYMOUS_FREE_ANSWERS = "feature.chatbot.anonymous_free_answers"
 
-# Who may opt in to the new reader while the chart offers the choice (nodejs.mode "optin", READER_OPTIN):
-# "staff" (default: only is_staff users see the switch and get the cookie) or "all" (every signed-in user).
-# Read by sefaria/helper/reader_choice.py.
+# Retired: who could opt in to the new reader ("staff" or "all"). Every signed-in user gets the new reader now
+# (sefaria/helper/reader_choice.py), so nothing reads this key. Migration 0003 created the entry; it is left in place.
 READER_OPTIN_AUDIENCE = "feature.reader.optin.audience"
 
 # Kill switch for the new reader: when true, nobody is sent to it. The client (reader-next) clears reader_version and reloads

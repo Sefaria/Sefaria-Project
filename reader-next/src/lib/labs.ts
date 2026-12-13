@@ -7,6 +7,8 @@
  *    the deployment's default either way — on for staging or production without a deploy, or off at once (the kill switch).
  *  - This browser's own opt-in: a lab a browser opted in to (today only `social`, by opening a /social link:
  *    src/features/shell/social-optin.ts) is on for it even where the deployment's default is off. Remote config's false still wins.
+ *  - Being signed in: the labs in SIGNED_IN_LABS (today `social`) are on for every signed-in reader, with no opt-in, audience or
+ *    staff check. Remote config's false still wins (the kill switch).
  * Pure, so it can be tested; useLab (src/features/reader-state/labs.ts) reads it in components.
  */
 export const LABS = ["follow_me", "recording", "social", "labs_skin", "findings", "linked_panels"] as const;
@@ -23,6 +25,16 @@ export function parseLabs(raw: string | undefined): LabName[] {
 
 /** The query-cache key holding the labs this browser opted in to (set by the root route from the cookies; read by useLab). */
 export const LAB_OPTINS_KEY = ["lab-optins"] as const;
+
+/** Labs that are on for every signed-in reader (unless remote config switches them off). */
+export const SIGNED_IN_LABS: readonly LabName[] = ["social"];
+
+/** The labs a reader counts as opted in to: this browser's own opt-ins, plus SIGNED_IN_LABS while someone is signed in. */
+export function effectiveOptIns(optedIn: readonly LabName[] | undefined, signedIn: boolean): readonly LabName[] {
+  const own = optedIn ?? [];
+  if (!signedIn) return own;
+  return [...own, ...SIGNED_IN_LABS.filter((l) => !own.includes(l))];
+}
 
 /** Is this lab on? A remote-config bool wins (false is the kill switch, even for a browser that opted in); otherwise this browser's
  * opt-in, otherwise the deployment's default. */

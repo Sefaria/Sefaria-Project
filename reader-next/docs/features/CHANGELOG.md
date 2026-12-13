@@ -4,6 +4,10 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-13 — the new reader for every signed-in reader
+
+- **ACC-003** / **SHL-076**: every signed-in reader gets the new reader (Django sets `reader_version=next` unless they chose the classic reader; no audience or staff check) and the `social` lab is on for them with no opt-in. Before, the Social surface beside the reader showed only in browsers that had opened a Social link or on deployments listing `social` in `PUBLIC_LABS`, so it worked for some signed-in people and not others. Signed-out visitors are served as before.
+
 ## 2026-12-04 — cauldron asset video experiment
 
 - **SHL-093**: reader-next cauldron and loopback can host a persistent YouTube player above a linked asset. Its private media port reports the content clock, so a presentation follows playback and seeking while pauses hold its position. Manual ad hold supplements duration and player-state checks. The asset's sandbox and CSP remain unchanged. See [the experiment](../ASSET_VIDEO_EXPERIMENT.md).
