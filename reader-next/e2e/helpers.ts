@@ -82,3 +82,28 @@ export const covering = (page: Page, js: string) =>
       return at ? `${at.tagName.toLowerCase()}${at.getAttribute("aria-label") ? `[${at.getAttribute("aria-label")}]` : ""}` : "nothing";
     });
   }, js);
+
+/**
+ * Open a follow link in a page. A follow link is the leader's address, and the leader is on Share, so it always carries `with=Share`; the
+ * server renders Share's Facebook, X and email links from a relative address and the browser from an absolute one, a hydration mismatch
+ * that predates follow me (src/features/reader/ConnectionsPane.tsx, the Share view's url). Like open() above, this fails on a
+ * mismatch — every one but that known one, so the follow code itself is still held to a clean hydration.
+ */
+export async function openLink(page: Page, link: string) {
+  await page.context().addCookies([{ name: "cookiesNotificationAccepted", value: "1", domain: "localhost", path: "/" }]);
+  const seen: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" && /hydrat/i.test(m.text())) seen.push(m.text());
+  });
+  await page.goto(link);
+  await page.waitForSelector("html[data-hydrated='true']");
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // React prints each differing attribute as a "+ client" and a "- server" line (`+   href="…"`): known when every one of them is a Share
+  // target's href. (The message's own bullet list also starts with "- ", but has no attribute in it.)
+  const knownShareHrefs = (t: string) => {
+    const diffs = t.split("\n").filter((l) => /^\s*[+-]\s+[\w-]+=/.test(l));
+    return t.includes('<ConnectionsPanel label="Share"') && diffs.length > 0 && diffs.every((l) => /href=\{?"(https:\/\/www\.facebook\.com\/sharer|https:\/\/twitter\.com\/share|mailto:)/.test(l));
+  };
+  const unexpected = seen.filter((t) => !knownShareHrefs(t));
+  if (unexpected.length) throw new Error(`hydration mismatch on ${link}:\n${unexpected.map((t) => t.slice(0, 1500)).join("\n---\n")}`);
+}

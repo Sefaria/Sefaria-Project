@@ -7,6 +7,9 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import { ECHO_WINDOW_MS, fromAssetSchema, isReady, PROTOCOL_VERSION, rateLimiter, type InitMessage, type PlaceCause, type ToAsset } from "~/lib/assets/protocol";
 
+import { stateFromAssetSchema, type StateToAsset } from "~/lib/assets/protocol";
+import { cleanState, STATE_PROTOCOL_VERSION, type JsonValue } from "~/lib/assets/state";
+
 export interface AssetChannelOptions {
   frame: RefObject<HTMLIFrameElement | null>;
   /** The first message, built when the asset connects (its text's place at that moment). */
@@ -15,6 +18,10 @@ export interface AssetChannelOptions {
   onPlace: (ref: string) => void;
   /** The asset asks to take its text panel to this ref. */
   onOpen: (ref: string) => void;
+  /** The asset shared its own state (already checked: plain JSON, depth, size). Opt-in: an asset that never sends it shares nothing. */
+  onState?: (state: JsonValue) => void;
+  /** The asset asked for others' state (state-subscribe): from now on sendState reaches it. */
+  onSubscribe?: () => void;
   /** Is the reader being driven from outside (a replay, a followed leader)? The asset's own reports are ignored meanwhile. */
   driven: () => boolean;
 }
@@ -26,6 +33,8 @@ export function useAssetChannel(o: AssetChannelOptions) {
   const sentAt = useRef(0);
   /** The segment last sent, so the same place is not sent twice in a row. */
   const sent = useRef<string | undefined>(undefined);
+  /** Did the asset ask for others' state? Nothing is sent to an asset that did not. */
+  const subscribed = useRef(false);
 
   useEffect(() => {
     const allow = rateLimiter();
@@ -38,6 +47,20 @@ export function useAssetChannel(o: AssetChannelOptions) {
       port.current = channel.port1;
       channel.port1.onmessage = (m: MessageEvent) => {
         if (!allow()) return;
+        // shared state (SHL-097): its own messages, opt-in
+        const state = stateFromAssetSchema.safeParse(m.data);
+        if (state.success) {
+          if (state.data.type === "state-subscribe") {
+            if (subscribed.current) return;
+            subscribed.current = true;
+            opts.current.onSubscribe?.();
+          } else {
+            const value = cleanState(state.data.state);
+            if (value !== null) opts.current.onState?.(value);
+          }
+          return;
+        }
+
         const parsed = fromAssetSchema.safeParse(m.data);
         if (!parsed.success) return;
         if (parsed.data.type === "open") {
@@ -62,6 +85,7 @@ export function useAssetChannel(o: AssetChannelOptions) {
       window.removeEventListener("message", onWindow);
       port.current?.close();
       port.current = null;
+      subscribed.current = false;
     };
   }, []);
 
@@ -70,6 +94,7 @@ export function useAssetChannel(o: AssetChannelOptions) {
     port.current?.close();
     port.current = null;
     sent.current = undefined;
+    subscribed.current = false;
   }, []);
 
   /** Send the asset its text's place; false when it is not connected (yet). */
@@ -82,6 +107,13 @@ export function useAssetChannel(o: AssetChannelOptions) {
     return true;
   }, []);
 
+  /** Send the asset the followed person's (or a recording's) state; false when it is not connected or never subscribed. */
+  const sendState = useCallback((state: JsonValue, cause: "follow" | "replay") => {
+    if (!port.current || !subscribed.current) return false;
+    port.current.postMessage({ type: "state", v: STATE_PROTOCOL_VERSION, state, cause } satisfies StateToAsset);
+    return true;
+  }, []);
+
   // a stable object: the panel's effects depend on it
-  return useMemo(() => ({ sendPlace, reset, connected: () => !!port.current }), [sendPlace, reset]);
+  return useMemo(() => ({ sendPlace, sendState, reset, connected: () => !!port.current }), [sendPlace, sendState, reset]);
 }
