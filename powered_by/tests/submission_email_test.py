@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import sentry_sdk
+from anymail.exceptions import AnymailAPIError
 from django.core import mail
 from django.test import override_settings
 
@@ -224,6 +225,21 @@ class SubmissionEmailSentryTest(DeveloperApiTestCase):
     def test_a_failed_send_reaches_sentry_at_a_zero_sample_rate(self):
         with (
             patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("SMTP down")),
+            self.assertLogs("powered_by.submission_email", level="ERROR"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.call(
+                "post", "projects", {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+            )
+
+        self.assertIn("Powered by submission email failed", self.events())
+
+    def test_a_provider_4xx_still_reaches_sentry(self):
+        with (
+            patch(
+                "django.core.mail.EmailMultiAlternatives.send",
+                side_effect=AnymailAPIError("Invalid key", status_code=400),
+            ),
             self.assertLogs("powered_by.submission_email", level="ERROR"),
             self.captureOnCommitCallbacks(execute=True),
         ):
