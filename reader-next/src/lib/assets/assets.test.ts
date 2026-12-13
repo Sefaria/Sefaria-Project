@@ -49,8 +49,9 @@ describe("the asset's messages", () => {
     expect(Array.from({ length: 10 }, () => allow()).filter(Boolean).length).toBe(5);
   });
 
-  it("the sample inlines the reference shim, byte for byte", () => {
+  it("the samples inline the reference shim, byte for byte", () => {
     expect(SAMPLE).toContain(SHIM_SOURCE);
+    expect(readFileSync("public/assets/samples/steps.html", "utf8")).toContain(SHIM_SOURCE);
   });
 });
 

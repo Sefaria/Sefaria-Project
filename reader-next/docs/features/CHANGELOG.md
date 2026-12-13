@@ -4,6 +4,15 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-14 — an asset's own state in a room
+
+### Built
+
+- **SHL-097** An asset that opts in (shim v1.1: `SefariaLink.shareState`, `onState`, `syncMedia`) shares its own state with
+  everyone in a room through a new moment slice, `sefaria.assets`: followers see the leader's slide and hear its media at the same
+  point (with drift correction), and a late joiner lands on the current state from the room's keyframe. Contract in
+  [ASSET_STATE_SYNC.md](../ASSET_STATE_SYNC.md); sample `sample:steps`.
+
 ## 2026-12-04 — cauldron asset video experiment
 
 - **SHL-093**: reader-next cauldron and loopback can host a persistent YouTube player above a linked asset. Its private media port reports the content clock, so a presentation follows playback and seeking while pauses hold its position. Manual ad hold supplements duration and player-state checks. The asset's sandbox and CSP remain unchanged. See [the experiment](../ASSET_VIDEO_EXPERIMENT.md).

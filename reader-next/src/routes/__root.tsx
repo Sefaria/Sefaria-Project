@@ -10,6 +10,7 @@ import { LinkProvider } from "~/ui/Link/Link";
 import { RouterLink } from "~/features/shared/RouterLink";
 import { ReaderSettingsProvider } from "~/features/reader/settings-context";
 import { ReaderStateProvider } from "~/features/reader-state/ReaderStateProvider";
+import { AssetStateProvider } from "~/features/assets/asset-state";
 import { isReaderPath } from "~/lib/reader/paths";
 import { isStandalonePage } from "~/lib/routing/standalone";
 import { markLoadEntry } from "~/lib/routing/load-entry";
@@ -178,6 +179,7 @@ function RootComponent() {
       <InterfaceLangProvider lang={interfaceLang}>
         <LinkProvider value={RouterLink}>
           <ReaderStateProvider>
+            <AssetStateProvider>
             <ReaderSettingsProvider initial={settings}>
               {standalone ? <Outlet /> : (
                 // a render error outside a route's own boundary (the header, the shell) is reported and shows the error page
@@ -186,6 +188,7 @@ function RootComponent() {
                 </ReportingBoundary>
               )}
             </ReaderSettingsProvider>
+            </AssetStateProvider>
           </ReaderStateProvider>
         </LinkProvider>
       </InterfaceLangProvider>

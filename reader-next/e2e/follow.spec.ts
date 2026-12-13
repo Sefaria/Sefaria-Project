@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { open, segmentTop, wheel } from "./helpers";
+import { open, openLink, segmentTop, wheel } from "./helpers";
 
 /**
  * Follow me end to end (docs/READER_STATE_PLAN.md, task K; docs/READER_STATE_API.md, "Follow me"): pages in ONE browser context, so the
@@ -21,31 +21,6 @@ const path = (page: Page) => new URL(page.url()).pathname;
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 const fontSize = (page: Page) => page.locator("[data-language]").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 const verse = (page: Page, ref: string) => page.locator(`[role="group"][data-ref="${ref}"]`);
-
-/**
- * Open a follow link in a page. A follow link is the leader's address, and the leader is on Share, so it always carries `with=Share`; the
- * server renders Share's Facebook, X and email links from a relative address and the browser from an absolute one, a hydration mismatch
- * that predates follow me (src/features/reader/ConnectionsPane.tsx, the Share view's url). Like helpers.ts's open() this fails on a
- * mismatch — every one but that known one, so the follow code itself is still held to a clean hydration.
- */
-async function openLink(page: Page, link: string) {
-  await page.context().addCookies([{ name: "cookiesNotificationAccepted", value: "1", domain: "localhost", path: "/" }]);
-  const seen: string[] = [];
-  page.on("console", (m) => {
-    if (m.type() === "error" && /hydrat/i.test(m.text())) seen.push(m.text());
-  });
-  await page.goto(link);
-  await page.waitForSelector("html[data-hydrated='true']");
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  // React prints each differing attribute as a "+ client" and a "- server" line (`+   href="…"`): known when every one of them is a Share
-  // target's href. (The message's own bullet list also starts with "- ", but has no attribute in it.)
-  const knownShareHrefs = (t: string) => {
-    const diffs = t.split("\n").filter((l) => /^\s*[+-]\s+[\w-]+=/.test(l));
-    return t.includes('<ConnectionsPanel label="Share"') && diffs.length > 0 && diffs.every((l) => /href=\{?"(https:\/\/www\.facebook\.com\/sharer|https:\/\/twitter\.com\/share|mailto:)/.test(l));
-  };
-  const unexpected = seen.filter((t) => !knownShareHrefs(t));
-  if (unexpected.length) throw new Error(`hydration mismatch on ${link}:\n${unexpected.map((t) => t.slice(0, 1500)).join("\n---\n")}`);
-}
 
 /** Open a text and start sharing from its Share view; returns the follow link. */
 async function startSharing(page: Page): Promise<string> {

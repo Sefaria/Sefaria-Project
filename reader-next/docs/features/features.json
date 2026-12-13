@@ -3369,6 +3369,26 @@
   "refs": []
  },
  {
+  "id": "SHL-097",
+  "area": "reader-shell",
+  "group": "Linked panels",
+  "name": "Asset state in a room",
+  "summary": "An asset that opts in shares its own state (its slide, scroll, a video's play state and time, anything it declares) with everyone in a room: followers' copies show the leader's state and play its media at the same point, and a late joiner lands on the current state at once. Through the sefaria.assets reader-state slice, so it follows the same leader rule as the text.",
+  "details": [
+   "Contract (docs/ASSET_STATE_SYNC.md): on the asset's MessagePort, {type:\"state\", v:1, state} both ways and {type:\"state-subscribe\", v:1}; opt-in through the shim's SefariaLink.shareState / onState / syncMedia. The reader sends state only to an asset that subscribed.",
+   "Untrusted: plain JSON only, no prototype keys, 8 levels, 4 kB per asset; the slice at most 6 kB and 8 assets (most recent kept), under the room's 16 kB message; 10 messages a second per asset, the stream told at most every 250 ms.",
+   "The sefaria.assets moment slice (src/features/assets/asset-state.tsx) is registered at the root, so a keyframe applied before the asset loaded waits for it. The applied state becomes the follower's own (a new leader does not jump). Files opened in one tab (local:) are never shared.",
+   "Media: sent on play, pause, seek and rate changes and every 2 s while playing; followed by seeking when more than 1 s off, running 10% fast or slow when 0.15-1 s off, matching pause; onBlocked when the browser refuses to start playback.",
+   "No relay change: both the reader-next room and Sefaria Social's room carry every moment slice."
+  ],
+  "src": "reader-next: src/lib/assets/state.ts, src/lib/assets/protocol.ts, src/lib/assets/shim.ts, src/features/assets/asset-state.tsx, src/features/assets/use-asset-channel.ts, public/assets/samples/steps.html",
+  "audience": "all",
+  "platform": "all",
+  "tier": "optional",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
   "id": "TXD-001",
   "area": "text-display",
   "group": "Copy and paste",

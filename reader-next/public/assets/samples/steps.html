@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creation, step by step</title>
+<script type="application/json" id="sefaria-asset">
+{
+  "v": 1,
+  "title": "Creation, step by step",
+  "description": "Seven slides on Genesis 1:1–2:3 with a narration track. In a room, everyone following sees the same slide and hears the track at the same point.",
+  "lang": "en",
+  "refs": [
+    { "ref": "Genesis 1:1-5", "label": "Day one" },
+    { "ref": "Genesis 1:6-8", "label": "Day two" },
+    { "ref": "Genesis 1:9-13", "label": "Day three" },
+    { "ref": "Genesis 1:14-19", "label": "Day four" },
+    { "ref": "Genesis 1:20-23", "label": "Day five" },
+    { "ref": "Genesis 1:24-31", "label": "Day six" },
+    { "ref": "Genesis 2:1-3", "label": "The seventh day" }
+  ]
+}
+</script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: #1b1b1b; background: #f7f3ea; }
+  main { padding: 20px; max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  .slide { border: 1px solid #d8d0bd; border-radius: 10px; background: #fff; padding: 20px; min-height: 140px; }
+  .slide h2 { margin: 0 0 8px; font-size: 18px; }
+  .nav { display: flex; gap: 8px; margin: 12px 0; align-items: center; }
+  button { font: inherit; font-size: 14px; padding: 8px 14px; min-height: 44px; border-radius: 999px; border: 1px solid #8a7a52; background: #fff; cursor: pointer; }
+  .count { margin-inline-start: auto; font-size: 14px; color: #5c5446; }
+  audio { width: 100%; margin-top: 8px; }
+  .blocked { display: none; font-size: 14px; color: #7a2e0e; }
+  .blocked.on { display: block; }
+  .status { font-size: 12px; color: #5c5446; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Creation, step by step</h1>
+  <section class="slide" aria-live="polite"><h2></h2><p></p></section>
+  <div class="nav">
+    <button type="button" class="prev">← Back</button>
+    <button type="button" class="next">Next →</button>
+    <span class="count"></span>
+  </div>
+  <audio controls preload="auto"></audio>
+  <p class="blocked">The others are listening: press play to join them.</p>
+  <div class="status" role="status"></div>
+</main>
+<script>
+/* SefariaLink v1.1: links this page to the Sefaria reader. Paste it, unchanged, in a <script>
+   before your own code. Outside the reader it does nothing and the page works on its own. */
+(function (w) {
+  var port = null, handlers = [], quietUntil = 0, tries = 0, last = null;
+  var stateHandlers = [], subscribed = false, app, hasApp = false, media = {}, els = {}, nominal = {}, nudging = {}, blocked = {};
+  var stateQuiet = 0, lastSent = null, sendTimer = null, sentAt = 0, remote = null;
+  var parent = w.parent !== w ? w.parent : null;
+  function deliver(place) {
+    // Moves caused by the reader must not be sent back: quiet while handling, and for
+    // half a second after, so a smooth scroll the handler starts is not echoed.
+    quietUntil = Date.now() + 500;
+    for (var i = 0; i < handlers.length; i++) {
+      try { handlers[i](place); } catch (e) { console.error(e); }
+    }
+    quietUntil = Date.now() + 500;
+  }
+  function wire() {
+    var v = {}, k;
+    if (hasApp) v.app = app;
+    for (k in media) { v.media = media; break; }
+    return v;
+  }
+  function publish() {
+    if (!port || sendTimer || Date.now() < stateQuiet) return;
+    sendTimer = setTimeout(function () {
+      sendTimer = null;
+      if (!port || Date.now() < stateQuiet) return;
+      var v = wire(), t = JSON.stringify(v);
+      if (t === lastSent || t === "{}") return;
+      lastSent = t;
+      sentAt = Date.now();
+      port.postMessage({ type: "state", v: 1, state: v });
+    }, Math.max(0, sentAt + 250 - Date.now()));
+  }
+  function record(key) {
+    var el = els[key];
+    if (!el) return;
+    media[key] = { playing: !el.paused && !el.ended, time: Math.round(el.currentTime * 1000) / 1000, rate: nominal[key] || 1, at: Date.now() };
+  }
+  function follow(key, r, onBlocked) {
+    var el = els[key];
+    if (!el || !r || typeof r.time !== "number" || !isFinite(r.time)) return;
+    var rate = typeof r.rate === "number" && r.rate > 0 && r.rate <= 4 ? r.rate : 1;
+    var elapsed = r.playing && typeof r.at === "number" ? Math.min(30, Math.max(0, (Date.now() - r.at) / 1000)) : 0;
+    var expected = Math.max(0, r.time + elapsed * rate);
+    if (el.duration && isFinite(el.duration)) expected = Math.min(expected, el.duration);
+    var drift = el.currentTime - expected;
+    nominal[key] = rate;
+    clearTimeout(nudging[key]);
+    nudging[key] = null;
+    if (Math.abs(drift) > 1 || !r.playing) {
+      // far off, or paused: jump there
+      if (Math.abs(drift) > 0.05) el.currentTime = expected;
+      el.playbackRate = rate;
+    } else if (Math.abs(drift) > 0.15) {
+      // close: run 10% fast or slow until caught up, so the sound does not skip
+      el.playbackRate = rate * (drift > 0 ? 0.9 : 1.1);
+      nudging[key] = setTimeout(function () { nudging[key] = null; el.playbackRate = rate; }, Math.min(5000, (Math.abs(drift) / (0.1 * rate)) * 1000));
+    } else el.playbackRate = rate;
+    if (r.playing && el.paused) {
+      var p = el.play();
+      if (p && p.catch) p.catch(function () { if (onBlocked) { try { onBlocked(); } catch (e) { console.error(e); } } });
+    } else if (!r.playing && !el.paused) el.pause();
+  }
+  function receive(st, cause) {
+    st = st && typeof st === "object" ? st : {};
+    remote = { st: st, cause: cause };
+    stateQuiet = Date.now() + 500;
+    hasApp = "app" in st;
+    app = st.app;
+    var k, m = st.media && typeof st.media === "object" ? st.media : {};
+    for (k in m) if (els[k]) { follow(k, m[k], blocked[k]); media[k] = m[k]; }
+    lastSent = JSON.stringify(wire());
+    for (var i = 0; i < stateHandlers.length; i++) {
+      try { stateHandlers[i](st.app, cause); } catch (e) { console.error(e); }
+    }
+    stateQuiet = Date.now() + 500;
+  }
+  function onPort(e) {
+    var m = e.data || {};
+    if (m.type === "init") {
+      w.SefariaLink.info = m;
+      if (m.place && m.place.ref) deliver(m.place);
+    } else if (m.type === "place" && m.ref) {
+      last = m.ref;
+      deliver({ ref: m.ref, segments: m.segments || [], cause: m.cause });
+    } else if (m.type === "state" && m.v === 1) {
+      receive(m.state, m.cause);
+    }
+  }
+  function send(type, ref) {
+    if (port && typeof ref === "string" && ref) port.postMessage({ type: type, ref: ref });
+  }
+  function subscribe() {
+    if (subscribed) return;
+    subscribed = true;
+    if (port) port.postMessage({ type: "state-subscribe", v: 1 });
+  }
+  w.SefariaLink = {
+    info: null,
+    connected: function () { return !!port; },
+    onPlace: function (fn) { if (typeof fn === "function") handlers.push(fn); },
+    setPlace: function (ref) {
+      if (Date.now() < quietUntil || ref === last) return;
+      last = ref;
+      send("place", ref);
+    },
+    open: function (ref) { send("open", ref); },
+    shareState: function (value) {
+      hasApp = true;
+      app = value;
+      publish();
+    },
+    onState: function (fn) {
+      if (typeof fn !== "function") return;
+      stateHandlers.push(fn);
+      subscribe();
+      if (remote) { try { fn(remote.st.app, remote.cause); } catch (e) { console.error(e); } }
+    },
+    syncMedia: function (el, key, onBlocked) {
+      key = String(key || "main");
+      if (!el || els[key]) return;
+      els[key] = el;
+      blocked[key] = onBlocked;
+      nominal[key] = el.playbackRate || 1;
+      function changed(ev) {
+        if (ev && ev.type === "ratechange") { if (nudging[key]) return; nominal[key] = el.playbackRate; }
+        record(key);
+        publish();
+      }
+      ["play", "pause", "seeked", "ratechange", "ended"].forEach(function (t) { el.addEventListener(t, changed); });
+      setInterval(function () { if (!el.paused) changed(); }, 2000);
+      subscribe();
+      record(key);
+      publish();
+    }
+  };
+  if (!parent) return;
+  w.addEventListener("message", function (e) {
+    var m = e.data;
+    if (port || e.source !== parent || !m || m.type !== "sefaria:connect" || !e.ports || !e.ports[0]) return;
+    port = e.ports[0];
+    port.onmessage = onPort;
+    if (subscribed) port.postMessage({ type: "state-subscribe", v: 1 });
+    publish();
+  });
+  (function ready() {
+    if (port || tries++ > 3) return;
+    parent.postMessage({ type: "sefaria:ready", v: 1 }, "*");
+    setTimeout(ready, 400 * tries);
+  })();
+})(window);
+</script>
+<script>
+(function () {
+  var SLIDES = [
+    ["Day one", "Light, divided from darkness (Genesis 1:1–5)."],
+    ["Day two", "The firmament between the waters (1:6–8)."],
+    ["Day three", "Dry land, and plants (1:9–13)."],
+    ["Day four", "Sun, moon and stars (1:14–19)."],
+    ["Day five", "Fish and birds (1:20–23)."],
+    ["Day six", "Animals, and humankind (1:24–31)."],
+    ["The seventh day", "Rest (2:1–3)."]
+  ];
+  var step = 0;
+  var title = document.querySelector(".slide h2"), text = document.querySelector(".slide p"), count = document.querySelector(".count");
+  var status = document.querySelector(".status"), blocked = document.querySelector(".blocked"), audio = document.querySelector("audio");
+  function show(n) {
+    step = Math.max(0, Math.min(SLIDES.length - 1, n | 0));
+    title.textContent = SLIDES[step][0];
+    text.textContent = SLIDES[step][1];
+    count.textContent = (step + 1) + " / " + SLIDES.length;
+    status.textContent = "Step " + (step + 1);
+    document.body.dataset.step = String(step + 1);
+  }
+  function go(n) { show(n); SefariaLink.shareState({ step: step }); }
+  document.querySelector(".prev").addEventListener("click", function () { go(step - 1); });
+  document.querySelector(".next").addEventListener("click", function () { go(step + 1); });
+  SefariaLink.onState(function (state) {
+    if (state && typeof state.step === "number") show(state.step);
+  });
+
+  // A quiet 60-second tone stands in for a narration (no file to fetch: the page is self-contained)
+  var rate = 8000, seconds = 60, n = rate * seconds, bytes = new Uint8Array(44 + n), v = new DataView(bytes.buffer);
+  function str(o, s) { for (var i = 0; i < s.length; i++) bytes[o + i] = s.charCodeAt(i); }
+  str(0, "RIFF"); v.setUint32(4, 36 + n, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, "data"); v.setUint32(40, n, true);
+  for (var i = 0; i < n; i++) bytes[44 + i] = 128 + Math.round(6 * Math.sin((i / rate) * 2 * Math.PI * 220));
+  audio.src = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+  audio.addEventListener("play", function () { blocked.classList.remove("on"); });
+  SefariaLink.syncMedia(audio, "narration", function () { blocked.classList.add("on"); });
+
+  show(0);
+  SefariaLink.shareState({ step: 0 });
+})();
+</script>
+</body>
+</html>
