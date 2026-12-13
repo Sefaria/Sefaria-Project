@@ -4,6 +4,12 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-14 — tzurat hadaf (lab)
+
+### Built
+
+- **TXD-071** Behind the `tzurat_hadaf` lab, an amud of the Bavli opens in the Vilna page's shape: gemara in the centre, Rashi toward the binding, Tosafot outside, wrapping around it. Every piece is a segment ref and chooses its line of gemara. Measured, not estimated; not the printed line breaks (Sefaria has no such data). See [the design note](../TZURAT_HADAF.md).
+
 ## 2026-12-04 — cauldron asset video experiment
 
 - **SHL-093**: reader-next cauldron and loopback can host a persistent YouTube player above a linked asset. Its private media port reports the content clock, so a presentation follows playback and seeking while pauses hold its position. Manual ad hold supplements duration and player-state checks. The asset's sandbox and CSP remain unchanged. See [the experiment](../ASSET_VIDEO_EXPERIMENT.md).

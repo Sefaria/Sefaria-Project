@@ -77,7 +77,8 @@ export default defineConfig({
       env: {
         PORT: String(SOCIAL_PORT),
         ...API_ENV,
-        PUBLIC_LABS: `${API_ENV.PUBLIC_LABS},social,findings`,
+        // tzurat_hadaf here too (e2e/daf.spec.ts): on the main server it would replace the running text every other spec reads on a daf
+        PUBLIC_LABS: `${API_ENV.PUBLIC_LABS},social,findings,tzurat_hadaf`,
         CHATBOT_API_BASE_URL: `${process.env.E2E_SURFACE_ORIGIN}/assistant-api`,
         PUBLIC_SOCIAL_MANIFEST_URL: `${process.env.E2E_SURFACE_ORIGIN}/social-surface/manifest.json`,
         PUBLIC_SOCIAL_ORIGINS: process.env.E2E_SURFACE_ORIGIN,

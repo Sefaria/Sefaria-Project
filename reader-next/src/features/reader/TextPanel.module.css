@@ -46,3 +46,5 @@
 /* While the phone's menu is open the suggestion steps aside: over the menu it hid the menu's search box (on sefaria.org too). Hidden,
    not removed: its 60px stay, so the text does not move under the menu (and Back from the menu finds it where it was). */
 :global([data-menu="open"]) .bannerBox { visibility: hidden; }
+.dafToggle { display: flex; justify-content: flex-end; padding: 8px 16px 0; }
+.dafToggle button { min-height: 32px; padding-inline: 12px; border: 1px solid var(--sefaria-color-border-light); border-radius: 6px; background: var(--sefaria-color-surface); color: var(--sefaria-color-text); font-family: var(--sefaria-font-ui-en); font-size: 13px; cursor: pointer; }
