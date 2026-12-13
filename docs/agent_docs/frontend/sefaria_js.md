@@ -224,8 +224,10 @@ An immutable-style state class for search parameters:
 
 **Adding a new translatable UI string:**
 
+Keys and their text are added and edited only in Weblate, never by editing `static/js/sefaria/i18n/interface/*.json` (see AGENTS.md convention 11). Weblate keeps `en.json` and `he.json` in sync, which `static/js/sefaria/tests/strings.test.js` checks.
+
 1. Pick a keyed ID, `<namespace>.<slug>` — namespace is the component/file (snake_case) or `common` for shared strings (e.g. `header.log_in`)
-2. Add the ID with its English text to `static/js/sefaria/i18n/interface/en.json` and the Hebrew to `static/js/sefaria/i18n/interface/he.json` (both required; `static/js/sefaria/tests/strings.test.js` enforces parity). Ask the product team first: existing strings change only in Weblate (see AGENTS.md convention 11)
+2. Ask the product team to create the ID in Weblate with its English text and Hebrew translation; the code only references the ID
 3. Use `Sefaria._("your_namespace.your_slug")` or `<InterfaceText>your_namespace.your_slug</InterfaceText>` in component code
 4. Context-dependent Hebrew does not need a `context` argument — keyed IDs are globally unique, so just mint a separate ID per meaning
 5. For strings whose value is only known at runtime (language names, license names, connection modes), map the runtime value to an ID at the call site (see `Sefaria.translateISOLanguageName`, `Sefaria.translateLicense`, `CONNECTION_MODE_STRING_IDS` in `constants.js`); values with no ID fall back to the terms dictionary or pass through untranslated
