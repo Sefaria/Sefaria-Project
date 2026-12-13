@@ -964,7 +964,10 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
 }
 .sefariaModalBottomContent {
   font-size: 16px;
-  color: var(--medium-grey);
+  color: var(--text-inverse); /* was --medium-grey: ~2.5:1 on the navy, fails WCAG AA (Penina, 2026-12-13) */
+}
+.sefariaModalBottomContent a {
+  text-decoration: underline;
 }
 .sefariaModalContent .button {
   width: 100%;
@@ -977,6 +980,15 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
 .readerApp.interface-hebrew .sefariaModalInnerContent img {
   padding-right: 0;
   padding-left: 10px;
+}
+/* Icons sit on the first line of their bullet, not centered on a wrapped bullet (Penina, 2026-12-13). The
+   margin centers the 16px icon on the 24px first line (16px text x 1.5). */
+.sefariaModalInnerContent div {
+  align-items: flex-start;
+}
+.sefariaModalInnerContent img {
+  flex-shrink: 0;
+  margin-top: var(--spacing-xsmall);
 }
 #interruptingMessageContentBox {
   position: relative;
@@ -1438,15 +1450,15 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   align-items: center;
   justify-content: center;
 }
-/* Hide ToC language toggle on narrow screens where mobile header shows its own toggle */
-@media (max-width: 842px) {
-  .navTitle .languageToggle {
-    display: none;
-  }
-}
 .navTitleTab {
   margin-inline-end: 26px;
   color: var(--medium-grey-legacy);
+  white-space: nowrap; /* an icon and its word stay together */
+}
+/* No space after the last tab: it pushed Hebrew's three tabs (wider words at 22px) onto two lines on phones
+   (Penina, 2026-12-13) */
+.navTitleTab:last-child {
+  margin-inline-end: 0;
 }
 .navTitleTab:hover {
   color: inherit;
