@@ -636,6 +636,64 @@ class ProjectTest(DeveloperApiTestCase):
         self.assertNotIn(row.id, gallery_ids())
         self.assertIsNotNone(state["projects"][0]["consentWithdrawnAt"])
 
+    def publish(self, project_id):
+        body = {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+        status, state = self.call("post", "projects/" + project_id, body)
+        self.assertEqual(status, 200, state)
+        return ApiProject.objects.get(id=int(project_id)).profile
+
+    def set_visibility(self, project_id, visibility):
+        status, state = self.call("post", "projects/" + project_id, {"project": {**PROJECT, "visibility": visibility}})
+        self.assertEqual(status, 200, state)
+
+    def test_publishing_a_project_private_since_it_was_made_lists_it(self):
+        project = self.create_project(visibility="private")
+
+        row = self.publish(project["id"])
+
+        self.assertFalse(row.request_not_to_publish)
+        self.assertTrue(row.is_published)
+        self.assertIn(row.id, gallery_ids())
+
+    def test_a_project_whose_owner_withdrew_consent_stays_unlisted_when_public_again(self):
+        project = self.create_project(visibility="public")
+        self.set_visibility(project["id"], "private")
+
+        row = self.publish(project["id"])
+
+        self.assertFalse(row.request_not_to_publish)
+        self.assertFalse(row.is_published, "staff publish it again")
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_a_project_staff_took_down_stays_unlisted_however_its_owner_toggles_it(self):
+        project = self.create_project(visibility="public")
+        profile = ApiProject.objects.get(id=int(project["id"])).profile
+        profile.is_published = False
+        profile.save()
+
+        self.set_visibility(project["id"], "public")
+        self.assertFalse(Project.objects.get(id=profile.id).is_published)
+        self.set_visibility(project["id"], "private")
+        row = self.publish(project["id"])
+
+        self.assertFalse(row.is_published)
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_a_linked_listing_marked_not_to_publish_stays_unlisted_when_made_public(self):
+        listing = Project.objects.create(
+            submission_source=SubmissionSource.FORMSTACK,
+            project_name="Tehillim Circle",
+            project_link="https://tehillimcircle.org",
+            request_not_to_publish=True,
+        )
+        claimed = str(ApiProject.objects.create(profile=listing, owner=self.user).id)
+
+        row = self.publish(claimed)
+
+        self.assertFalse(row.request_not_to_publish)
+        self.assertFalse(row.is_published, "staff may have unpublished it; only they can tell")
+        self.assertNotIn(row.id, gallery_ids())
+
     def test_deleting_a_project_revokes_its_keys_and_keeps_the_rows(self):
         project = self.create_project()
         self.create_key(project["id"])

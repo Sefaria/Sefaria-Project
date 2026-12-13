@@ -249,10 +249,10 @@ class SentryKeyValueTest(DeveloperApiTestCase):
         real_init = sentry_sdk.init
 
         def init_with_capture(*args, **kwargs):
-            return real_init(*args, **{**kwargs, "transport": self.transport, "sample_rate": 1.0})
+            return real_init(*args, **{**kwargs, "transport": self.transport})
 
         remote_config = MagicMock()
-        remote_config.get.return_value = {}
+        remote_config.get.return_value = {"sample_rate": 1.0}
         with (
             patch("sefaria.settings_utils.remoteConfigCache", remote_config),
             patch("sefaria.settings_utils.sentry_sdk.init", side_effect=init_with_capture),
