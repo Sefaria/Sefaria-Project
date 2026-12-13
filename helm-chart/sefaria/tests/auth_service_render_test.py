@@ -262,8 +262,8 @@ def check_release_rules(env, release, rendered_on):
             len(budgets) == 1 and budgets[0]["spec"].get("minAvailable") == 1,
             f"{env} on: a PodDisruptionBudget keeps one auth-service pod up",
         )
-    if env in ("preprod", "prod"):
-        # Developer settings are on in preprod and prod, for every logged-in user.
+    if env in ("staging", "preprod", "prod"):
+        # Developer settings are on in every env, for every logged-in user.
         local_settings = find(rendered_on, "ConfigMap", rf"^local-settings-{values['deployEnv']}$")
         data = local_settings[0]["data"] if len(local_settings) == 1 else {}
         check(
