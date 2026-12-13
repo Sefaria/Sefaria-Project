@@ -7,6 +7,7 @@
  *
  * Reader → asset: `init` (once), then `place` whenever the linked text panel settles on a segment.
  * Asset → reader: `place` (the asset now shows this: move the text there) and `open` (take the text panel to another text).
+ * Optional highlight / clear-highlight messages select an exact phrase and word in a declared source segment.
  * The asset can only move the panel it is linked to: it gets no snapshot, no address, no viewer.
  *
  * @feature SHL-094 Asset protocol
@@ -35,8 +36,20 @@ export interface PlaceToAsset {
 }
 export type ToAsset = InitMessage | PlaceToAsset;
 
+/** Exact, occurrence-aware source text. No HTML or arbitrary DOM selectors cross the port. */
+export const mediaHighlight = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("clear-highlight") }),
+  z.object({
+    type: z.literal("highlight"), ref: z.string().min(1).max(500),
+    quote: z.string().min(1).max(700),
+    occurrence: z.number().int().min(0).max(100).default(0),
+    word: z.number().int().min(0).max(150).optional(),
+  }),
+]);
+export type MediaHighlight = z.infer<typeof mediaHighlight>;
+
 const ref = z.string().trim().min(1).max(300);
-export const fromAssetSchema = z.discriminatedUnion("type", [z.object({ type: z.literal("place"), ref }), z.object({ type: z.literal("open"), ref })]);
+export const fromAssetSchema = z.discriminatedUnion("type", [...mediaHighlight.options, z.object({ type: z.literal("place"), ref }), z.object({ type: z.literal("open"), ref })]);
 export type FromAsset = z.infer<typeof fromAssetSchema>;
 
 /** Is this window message the asset's hello? */

@@ -3354,12 +3354,13 @@
   "area": "reader-shell",
   "group": "Linked panels",
   "name": "Asset protocol",
-  "summary": "How an asset and the reader talk: the asset posts sefaria:ready to its parent; the reader answers sefaria:connect with a MessagePort; then init and place go to the asset, place and open come back. The asset inlines a ~1 kB shim (SefariaLink.onPlace / setPlace / open) that does nothing outside the reader.",
+  "summary": "How an asset and the reader talk: the asset posts sefaria:ready to its parent; the reader answers sefaria:connect with a MessagePort; then init and place go to the asset, place, open, highlight and clear-highlight come back. The asset inlines a SefariaLink shim that does nothing outside the reader.",
   "details": [
    "Manifest inside the file: <script type=\"application/json\" id=\"sefaria-asset\"> {v:1, title, description?, lang?, refs:[{ref,label?}]} (src/lib/assets/manifest.ts).",
    "Reader side (src/features/assets/use-asset-channel.ts): hello accepted only from its own frame's window; messages validated with zod, at most 10 a second; the asset's place reports are ignored for 400 ms after the reader sent it one and while a replay drives the reader.",
    "Linked text → asset: every focus change of the text (reading, a link, a replay: owner decision D9 needs no new slice). Asset → text: place scrolls the text (another book: sends it there, replaced); open takes it to another text with a history entry of its own.",
-   "The shim (src/lib/assets/shim.ts) is the reference copy; the MCP skill ships the same text."
+   "For any linked page, use SefariaLink.highlight(ref, quote, word?, occurrence?) on an exact segment listed in the manifest. The phrase is matched in the primary text, ignoring vowel points. Word and occurrence are zero-based. Omit word for phrase only. Call SefariaLink.clearHighlight() to remove the marks. These commands do not change the linked ref.",
+   "The shim (src/lib/assets/shim.ts) is the reference copy. Earlier shims remain compatible for navigation."
   ],
   "src": "reader-next: src/lib/assets/protocol.ts, src/lib/assets/shim.ts, src/lib/assets/manifest.ts, src/features/assets/use-asset-channel.ts, src/features/workspace/links.tsx",
   "audience": "all",

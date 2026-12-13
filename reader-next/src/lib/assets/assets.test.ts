@@ -31,13 +31,21 @@ describe("the asset manifest", () => {
 
 // @feature SHL-094 Asset protocol
 describe("the asset's messages", () => {
-  it("accepts only place and open with a ref, and a hello of this version", () => {
+  it("accepts place and open with a ref, and a hello of this version", () => {
     expect(fromAssetSchema.safeParse({ type: "place", ref: "Genesis 1:3" }).success).toBe(true);
     expect(fromAssetSchema.safeParse({ type: "open", ref: "Psalms 104:19" }).success).toBe(true);
     expect(fromAssetSchema.safeParse({ type: "navigate", url: "https://evil.example" }).success).toBe(false);
     expect(fromAssetSchema.safeParse({ type: "place", ref: "" }).success).toBe(false);
     expect(isReady({ type: "sefaria:ready", v: 1 })).toBe(true);
     expect(isReady({ type: "sefaria:ready", v: 2 })).toBe(false);
+  });
+
+  it("validates optional phrase and word commands on the ordinary asset channel", () => {
+    const command = { type: "highlight", ref: "Genesis 45:4", quote: "אני יוסף אחיכם" };
+    expect(fromAssetSchema.parse(command)).toEqual({ ...command, occurrence: 0 });
+    expect(fromAssetSchema.parse({ ...command, word: 2, occurrence: 1 })).toMatchObject({ word: 2, occurrence: 1 });
+    expect(fromAssetSchema.safeParse({ ...command, word: -1 }).success).toBe(false);
+    expect(fromAssetSchema.safeParse({ type: "clear-highlight" }).success).toBe(true);
   });
 
   it("drops an asset's messages beyond ten a second", () => {

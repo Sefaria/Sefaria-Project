@@ -23,6 +23,7 @@ import { useWorkspaceNav } from "../workspace/navigation";
 import { PanelLinkToggle } from "../workspace/PanelLinkToggle";
 import { loadAssetSource, withPolicy } from "./source";
 import { useAssetChannel } from "./use-asset-channel";
+import { createMediaHighlighter } from "./media-highlight";
 import { AssetVideo } from "./AssetVideo";
 import styles from "./AssetPanel.module.css";
 
@@ -48,7 +49,32 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
   };
   /** The last place the asset itself reported (as a segment): the text panel's echo of it is not sent back. */
   const reported = useRef<string | undefined>(undefined);
+
+  const highlighter = useMemo(createMediaHighlighter, []);
+  const targetId = links.enabled ? leader() : undefined;
+  const observer = useRef<MutationObserver | null>(null);
+  useEffect(() => () => {
+    observer.current?.disconnect();
+    highlighter.clear();
+  }, [highlighter, targetId, allowedRefs, panel.asset]);
   const channel = useAssetChannel({
+    onHighlight: (command) => {
+      observer.current?.disconnect();
+      if (command.type === "clear-highlight" || !targetId || !allowedRefs.includes(command.ref)) {
+        highlighter.clear();
+        return;
+      }
+      void import("./media-highlight.css");
+      highlighter.set(command);
+      const refresh = () => highlighter.refresh(targetId, allowedRefs);
+      // The selected passage may still be loading or virtualized.
+      const panelRoot = document.querySelector(`section[data-panel-id="${CSS.escape(targetId)}"]`);
+      if (panelRoot) {
+        observer.current = new MutationObserver(refresh);
+        observer.current.observe(panelRoot, { childList: true, subtree: true, characterData: true });
+      }
+      refresh();
+    },
     frame,
     init: () => {
       const to = leader();
