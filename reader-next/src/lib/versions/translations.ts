@@ -13,6 +13,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { text } from "@vendor/sefaria-toolkit/client/runtime";
 import { getSefariaClient, unwrap } from "~/lib/api/client";
+import { textModelApi, tmGet, tmRef } from "~/lib/api/tm";
 import { withPolicy } from "~/lib/cache/query-options";
 
 export interface TranslationVersion {
@@ -117,11 +118,21 @@ export function languageName(code: string, interfaceLang: "english" | "hebrew"):
   return n ? n[interfaceLang === "hebrew" ? "he" : "en"] : code;
 }
 
+/**
+ * Every translation of a passage from the text model's API (`/api/tm/versions/<ref>?role=translation&text=1`): each version's own
+ * segments there, in reading order, as a flat list (the old answer nests them by the book's depth; {@link previewHtml} joins either).
+ */
+export async function fetchTranslationsFromTextModel(ref: string, signal?: AbortSignal): Promise<TranslationVersion[]> {
+  const body = await tmGet<{ versions: (TranslationVersion & { key: string })[] }>(`versions/${tmRef(ref)}`, { role: "translation", text: true }, { signal });
+  return body.versions.map(({ key: _key, ...version }) => version);
+}
+
 export const allTranslationsQueryOptions = (ref: string) =>
   queryOptions<TranslationVersion[]>({
     ...withPolicy("text", {
       queryKey: ["translations", ref] as const,
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        if (textModelApi()) return fetchTranslationsFromTextModel(ref, signal);
         // As the old client asks: every translation, without filling gaps from other versions.
         const r = await text.getV3Texts({ client: getSefariaClient(), path: { tref: ref }, query: { version: ["translation|all"], fill_in_missing_segments: "0" }, signal });
         return ((unwrap(r, `Translations of ${ref}`) as unknown as { versions: TranslationVersion[] }).versions ?? []).filter((v) => !v.isSource);

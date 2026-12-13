@@ -10,10 +10,12 @@
 import { queryOptions } from "@tanstack/react-query";
 import { related } from "@vendor/sefaria-toolkit/client/runtime";
 import { getSefariaClient, unwrap } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
 import { withPolicy } from "~/lib/cache/query-options";
 import { POLICIES } from "~/lib/cache/policies";
 import { sameOrigin } from "~/lib/auth/http";
 import { refToUrl } from "~/lib/ref/url";
+import { fetchTmSectionResources } from "./tm-related";
 
 interface Anchored {
   anchorRef?: string;
@@ -103,12 +105,24 @@ interface RawRelated {
   guides?: RelatedItem[];
 }
 
-export async function fetchSectionResources(sectionRef: string, signal?: AbortSignal): Promise<SectionResources> {
+/** The old endpoint's answer for a section (`/api/related/<section>?with_links=0&sheets=count`; the URL is pinned, see related.test.ts). */
+async function fetchRelated(sectionRef: string, signal?: AbortSignal): Promise<RawRelated> {
   const result = await related.getRelated({ client: getSefariaClient(), path: { tref: sectionRef }, query: { with_links: "0", sheets: "count" } as never, signal });
-  const raw = unwrap(result, `Related to ${sectionRef}`) as unknown as RawRelated;
+  return unwrap(result, `Related to ${sectionRef}`) as unknown as RawRelated;
+}
+
+const sheetsByRef = (sheets: RelatedSheet[] | undefined): ByRef<RelatedSheet> => groupByRef(sheets?.map(({ id, anchorRef, anchorRefExpanded }) => ({ id, anchorRef, anchorRefExpanded })));
+
+/**
+ * A section's resources. With the text model on, the topics, manuscripts, audio and guides come from `/api/tm/related/<section>`
+ * (tm-related.ts) and `sheets` is empty: sheets did not move to the text model, see {@link sectionSheetsQueryOptions}.
+ */
+export async function fetchSectionResources(sectionRef: string, signal?: AbortSignal): Promise<SectionResources> {
+  if (textModelApi()) return fetchTmSectionResources(sectionRef, signal);
+  const raw = await fetchRelated(sectionRef, signal);
   // Links are not kept here (the links query has them); only what the Resources rows need is cached.
   return {
-    sheets: groupByRef(raw.sheets?.map(({ id, anchorRef, anchorRefExpanded }) => ({ id, anchorRef, anchorRefExpanded }))),
+    sheets: sheetsByRef(raw.sheets),
     topics: groupByRef(raw.topics),
     manuscripts: groupByRef(raw.manuscripts),
     media: groupByRef(raw.media),
@@ -148,3 +162,27 @@ export const resourcesQueryOptions = (sectionRef: string) =>
       queryFn: () => fetchSectionResources(sectionRef),
     }),
   });
+
+/**
+ * The public sheets on a section when the text model is on. Sheets live in MongoDB and are not in `/api/tm/related`; the old
+ * endpoint has no parameter that answers them alone, so this asks it as before (the same pinned URL, its topics and the rest
+ * unread) beside the text model's request, and the Resources row gets its Sheets count when this answers. Only for
+ * {@link sheetsAskedApart}: without the text model {@link resourcesQueryOptions} already has the sheets. Replaced by a small sheets endpoint when
+ * there is one (docs/text-data-model/new-apis.md, "Sheets, related, notes").
+ *
+ * Kept under the `resources` key of the section, so whatever forgets a section's resources forgets these too.
+ */
+export const sectionSheetsQueryOptions = (sectionRef: string) =>
+  queryOptions<ByRef<RelatedSheet>>({
+    ...withPolicy("connections", {
+      queryKey: ["resources", sectionRef, "sheets"] as const,
+      queryFn: async () => sheetsByRef((await fetchRelated(sectionRef)).sheets),
+    }),
+  });
+
+/** Whether a section's sheets are asked apart from its other resources (the text model flag); the features ask here, not the API layer. */
+export const sheetsAskedApart = (): boolean => textModelApi();
+
+/** A section's resources with its sheets put in, when they came apart ({@link sectionSheetsQueryOptions}); otherwise as they are. */
+export const withSheets = (res: SectionResources | undefined, sheets: ByRef<RelatedSheet> | undefined): SectionResources | undefined =>
+  res && sheets ? { ...res, sheets } : res;

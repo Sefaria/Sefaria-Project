@@ -9,6 +9,9 @@
  *  - The sources' texts (`GET /api/bulktext/<refs>?asSizedString=true&minChar=500&maxChar=600[&transLangPref=…]`, 70 refs at a
  *    time, split where the URL would pass 3800 characters), the parasha's next reading (`/api/calendars/next-read/<parasha>`) and a
  *    partner portal (`/api/portals/<slug>`) are read where the page is (server render, then the browser).
+ *  - With the text model's APIs on (lib/api/tm), the topic and the first texts are one request, `GET /api/tm/topic/<slug>` (tm-topics.ts:
+ *    it also carries the category, the subtopics, the listing and the books, so the TOC, the A–Z list and the catalogue are not
+ *    read), and the later texts come from `GET /api/tm/texts`. The moderators' reads before a write stay on the old endpoint.
  *  - The moderators' writes go through lib/auth/http (CSRF): Generate (`POST /api/topics/generate-prompts/<slug>`), Publish
  *    (`POST /api/ref-topic-links/bulk`), mark reviewed (`POST /api/ref-topic-links/<ref>`).
  *
@@ -19,18 +22,22 @@
  * @feature TOP-028 AI-generated topic text disclosure and admin prompt tools
  */
 import { createServerFn } from "@tanstack/react-start";
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { SEFARIA_API_ORIGIN, SefariaApiError, apiJson } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
 import { withPolicy } from "~/lib/cache/query-options";
-import { isSafeSegment, oneOf, record, segment } from "~/lib/server-fn/input";
+import { isSafeSegment, oneOf, record, segment, text } from "~/lib/server-fn/input";
 import { postJson } from "~/lib/auth/http";
 import { sanitizeHtml } from "~/lib/html/sanitize";
 import { isCategory, serverCatalogTree, type TocNode } from "~/lib/catalog/toc";
 import { categoryPathOf, serverListedTopicSlugs, serverTopicToc } from "./toc-source";
 import { topicTocCategoryPaths, topicTocPage, type TopicTocNode } from "./topic-toc";
 import type { AzLang } from "./topic-model";
+import { readVersionPrefs } from "~/lib/versions/prefs-source";
+import { deliveredText, fetchTmSourceTexts, fetchTmTopicPage, keepDeliveredTexts, topicPageFromTm } from "./tm-topics";
 import {
   LEARN_MORE_KEYS,
+  TOPIC_PAGE_SIZE,
   legacyNormRef,
   normalizeOrder,
   type IndexMeta,
@@ -227,10 +234,30 @@ async function inLibraryPool(slug: string, title: { en?: string; he?: string } |
 export const TOPIC_LANGS = ["en", "he"] as const satisfies readonly AzLang[];
 export const isTopicSlug = (slug: unknown): slug is string => isSafeSegment(slug, 200);
 
-/** readTopicPage's input, checked. */
-export function validateTopicPageInput(d: unknown): { slug: string; lang: AzLang } {
+/** readTopicPage's input, checked. `translation` (the reader's translation language) is given only on the text model's path. */
+export function validateTopicPageInput(d: unknown): { slug: string; lang: AzLang; translation?: string } {
   const o = record(d, "topic page");
-  return { slug: segment(o.slug, "slug", 200), lang: oneOf(o.lang, TOPIC_LANGS, "lang") };
+  return { slug: segment(o.slug, "slug", 200), lang: oneOf(o.lang, TOPIC_LANGS, "lang"), ...(o.translation !== undefined ? { translation: text(o.translation, "translation", 20) } : {}) };
+}
+
+/** What the server function answers: the page and, on the text model's path, the texts that came with it. */
+type ReadTopicPage = TopicPageResult & { texts?: Record<string, SourceText> };
+
+/**
+ * The page from the text model's API: one request (`GET /api/tm/topic/<slug>?lang=&text=70[&translation=]`) answers the topic, its
+ * category and the category's subtopics, whether it is listed, the books of its sources and the text of the first 70 sources of each
+ * list. A topic outside the Library's pool, or one that does not exist (404), is missing.
+ */
+async function readTmTopicPage(d: { slug: string; lang: AzLang; translation?: string }): Promise<ReadTopicPage> {
+  let t;
+  try {
+    t = await fetchTmTopicPage(d.slug, d.lang, d.translation, TOPIC_PAGE_SIZE, { deadlineMs: 30_000 } as RequestInit);
+  } catch (e) {
+    if (e instanceof SefariaApiError && e.status === 404) return { kind: "missing" };
+    throw e;
+  }
+  if (!t.pools.includes("library")) return { kind: "missing" };
+  return { kind: "page", ...topicPageFromTm(t) };
 }
 
 /**
@@ -241,7 +268,8 @@ export function validateTopicPageInput(d: unknown): { slug: string; lang: AzLang
  */
 const readTopicPage = createServerFn({ method: "GET" })
   .validator(validateTopicPageInput)
-  .handler(async ({ data }): Promise<TopicPageResult> => {
+  .handler(async ({ data }): Promise<ReadTopicPage> => {
+    if (textModelApi()) return readTmTopicPage(data);
     const [toc, listed, tree] = await Promise.all([serverTopicToc().catch(() => [] as TopicTocNode[]), serverListedTopicSlugs().catch(() => undefined), serverCatalogTree().catch(() => [] as TocNode[])]);
     const tocPaths = topicTocCategoryPaths(toc);
     const filters = refLinkTypeFilters(categoryPathOf(tocPaths, data.slug)?.at(-1)?.slug);
@@ -260,13 +288,29 @@ const readTopicPage = createServerFn({ method: "GET" })
     return { kind: "page", page: topicPageModel(t, { slug: t.slug, tocPaths, toc, books: indexLookup(tree).books, listed: inList }) };
   });
 
+/**
+ * The page on the text model's path: asked with the reader's translation language, so that the answer's texts are the ones the
+ * page's lists will ask for; those are kept beside the query client (tm-topics keepDeliveredTexts) and not in the page's data.
+ */
+async function tmTopicPage(client: QueryClient, slug: string, lang: AzLang): Promise<TopicPageResult> {
+  const translation = (await readVersionPrefs().catch(() => undefined))?.translationLanguage;
+  const r: ReadTopicPage = await readTopicPage({ data: { slug, lang, ...(translation ? { translation } : {}) } });
+  if (r.kind !== "page") return r;
+  if (r.texts) keepDeliveredTexts(client, translation, r.texts);
+  return { kind: "page", page: r.page };
+}
+
 /** The topic page in the interface language (the server's source order depends on it). Search class: memory only, five minutes. */
 export const topicPageQueryOptions = (slug: string, lang: AzLang) =>
   queryOptions<TopicPageResult>({
     ...withPolicy("search", {
       queryKey: ["topics", "page", slug, lang] as const,
       // a slug the server function refuses ("..", a slash) is no topic: Django's 404, without asking
-      queryFn: (): Promise<TopicPageResult> => (isTopicSlug(slug) ? readTopicPage({ data: { slug, lang } }) : Promise.resolve({ kind: "missing" })),
+      // the context is read only on the text model's path (the old path is called without one by tests)
+      queryFn: (ctx: { client: QueryClient }): Promise<TopicPageResult> => {
+        if (!isTopicSlug(slug)) return Promise.resolve({ kind: "missing" });
+        return textModelApi() ? tmTopicPage(ctx.client, slug, lang) : readTopicPage({ data: { slug, lang } });
+      },
     }),
     retry: false,
   });
@@ -323,7 +367,19 @@ export const sourceTextsQueryOptions = (refs: readonly string[], transLangPref?:
   queryOptions<Record<string, SourceText>>({
     ...withPolicy("text", {
       queryKey: ["topics", "bulktext", transLangPref ?? "", ...refs] as const,
-      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Record<string, SourceText>> => {
+      queryFn: async ({ signal, client }: { signal: AbortSignal; client?: QueryClient }): Promise<Record<string, SourceText>> => {
+        if (textModelApi()) {
+          // the texts that came with the topic answer, then one request for the others (`GET /api/tm/texts?ref=…`)
+          const out: Record<string, SourceText> = {};
+          const missing: string[] = [];
+          for (const ref of refs) {
+            const t = deliveredText(client, transLangPref, ref);
+            if (t) out[ref] = t;
+            else missing.push(ref);
+          }
+          if (missing.length) Object.assign(out, await fetchTmSourceTexts(missing, transLangPref, { signal }));
+          return out;
+        }
         const answers = await Promise.all(bulkTextPaths(refs, transLangPref).map(async (p) => apiJson<Record<string, ApiBulkText>>(await fetch(`${SEFARIA_API_ORIGIN}${p}`, { signal }), "Topic sources")));
         const out: Record<string, SourceText> = {};
         for (const a of answers) {
