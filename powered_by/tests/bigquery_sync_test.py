@@ -33,6 +33,8 @@ SECRETS = (
     "Staff note",
     "Other: about 12,345",
     "Typed tool",
+    "Secret Org Ltd",
+    "Chief Typist",
 )
 
 
@@ -94,6 +96,11 @@ def registry(db):
         purpose="research",
         vibe_coded=True,
         show_name=True,
+        has_donate_link=True,
+        technical_level="very",
+        is_developer=True,
+        organization="Secret Org Ltd",
+        job_title="Chief Typist",
     )
     api_project = ApiProject.objects.create(profile=profile, owner=owner, contact_email="contact@example.com")
     key = ApiKey.objects.create(project=api_project, label="My production key", allowed_origins=["secret.example.org"])
@@ -158,6 +165,9 @@ def test_projects_keep_fixed_choices_and_drop_typed_ones(registry):
     assert project["has_source_code"] is True
     assert project["built_with_ai"] is True
     assert project["show_name"] is True
+    assert project["added_donate_link"] is True
+    assert project["technical_level"] == "very"
+    assert project["is_developer"] is True
 
 
 def test_monthly_users_keeps_the_forms_choices():
