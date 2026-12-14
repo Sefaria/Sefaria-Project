@@ -1538,9 +1538,8 @@ class ReaderControls extends Component {
     }
     // No "Change translation" link in the Siddurim (Liturgy > Siddur), the same test TextCategoryPage uses
     const isSiddur = data?.categories?.slice(-1)[0] === 'Siddur';
-    // Hard-coded until the Weblate keys reader_controls.change_translation(_short) reach master.
-    const changeTranslationLabel = Sefaria.interfaceLang === 'hebrew' ? 'החלפת תרגום' : 'Change translation';
-    const changeTranslationShortLabel = Sefaria.interfaceLang === 'hebrew' ? 'החלפה' : 'Change';
+    const changeTranslationLabel = Sefaria._('reader_controls.change_translation');
+    const changeTranslationShortLabel = Sefaria._('reader_controls.change_translation_short');
     const url = this.props.sheetID
       ? '/sheets/' + this.props.sheetID
       : data

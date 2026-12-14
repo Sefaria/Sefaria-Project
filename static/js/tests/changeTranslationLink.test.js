@@ -127,7 +127,7 @@ describe('Change translation link', () => {
   });
 
   test('has the full label as its accessible name', () => {
-    expect(findLink(makeControls()).props['aria-label']).toBe('Change translation');
+    expect(findLink(makeControls()).props['aria-label']).toBe('reader_controls.change_translation');
   });
 
   test('opens the Translations panel and stops the click reaching the title area', () => {
