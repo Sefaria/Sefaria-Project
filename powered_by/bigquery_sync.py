@@ -24,7 +24,17 @@ from django.core.exceptions import ImproperlyConfigured
 from google.auth.exceptions import GoogleAuthError
 
 from .developer import ENABLED_SETTING, PROFILE_SETTING, PUBLISH_CATEGORIES
-from .models import ApiKey, ApiProject, ApiTier, ApiTierMeterLimit, Project, Purpose, Status, SubmissionSource
+from .models import (
+    ApiKey,
+    ApiProject,
+    ApiTier,
+    ApiTierMeterLimit,
+    Project,
+    Purpose,
+    Status,
+    SubmissionSource,
+    TechnicalLevel,
+)
 
 BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery"
 API_ROOT = "https://bigquery.googleapis.com/bigquery/v2"
@@ -45,7 +55,6 @@ RUN_DEADLINE = 1700
 
 # project_reach holds the publish form's choice, or the number typed under "Other".
 MONTHLY_USERS = ("poc", "10", "100", "1000")
-TECHNICAL_LEVELS = ("very", "somewhat", "not")
 
 
 def _ts(value):
@@ -134,6 +143,7 @@ def project_rows():
         "created_at",
         "updated_at",
         "purpose",
+        "technical_level",
         "is_developer",
         "vibe_coded",
         "project_category",
@@ -150,7 +160,6 @@ def project_rows():
         "request_not_to_publish",
         "consent_withdrawn_at",
         "deleted_at",
-        "technical_level",
     ]
     for p in Project.objects.order_by("id").values(*columns).iterator():
         yield {
@@ -161,7 +170,7 @@ def project_rows():
             "created_at": _ts(p["created_at"]),
             "updated_at": _ts(p["updated_at"]),
             "purpose": _one_of(p["purpose"], Purpose.values),
-            "technical_level": _one_of(p["technical_level"], TECHNICAL_LEVELS),
+            "technical_level": _one_of(p["technical_level"], TechnicalLevel.values),
             "is_developer": p["is_developer"],
             "built_with_ai": p["vibe_coded"],
             "categories": _categories(p["project_category"]),
@@ -209,7 +218,7 @@ def developer_profile_rows(profiles=None):
             "user_id": user_id,
             "developer_enabled": bool(user_settings.get(ENABLED_SETTING)),
             "has_profile": bool(answers),
-            "technical_level": _one_of(answers.get("technicalLevel"), TECHNICAL_LEVELS),
+            "technical_level": _one_of(answers.get("technicalLevel"), TechnicalLevel.values),
             "not_a_developer": not_a_developer if isinstance(not_a_developer, bool) else None,
             "developer_news": bool(answers.get("developerNews")) if answers else None,
             "terms_accepted": bool(answers.get("termsAccepted")) if answers else None,
