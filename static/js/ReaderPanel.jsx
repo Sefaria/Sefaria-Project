@@ -1536,6 +1536,8 @@ class ReaderControls extends Component {
     if (categoryAttribution && displayVersionTitle) {
       displayVersionTitle = `(${displayVersionTitle})`;
     }
+    // No "Change translation" link in the Siddurim (Liturgy > Siddur), the same test TextCategoryPage uses
+    const isSiddur = data?.categories?.slice(-1)[0] === 'Siddur';
     // Hard-coded until the Weblate keys reader_controls.change_translation(_short) reach master.
     const changeTranslationLabel = Sefaria.interfaceLang === 'hebrew' ? 'החלפת תרגום' : 'Change translation';
     const changeTranslationShortLabel = Sefaria.interfaceLang === 'hebrew' ? 'החלפה' : 'Change';
@@ -1611,7 +1613,7 @@ class ReaderControls extends Component {
                 ) : null}
               </a>
             </span>
-            {this.shouldShowVersion() && displayVersionTitle ? (
+            {this.shouldShowVersion() && displayVersionTitle && !isSiddur ? (
               // Replaces the "Want to change the translation?" banner.
               // Mobile shows the short label; the button's name is always the full one.
               <button

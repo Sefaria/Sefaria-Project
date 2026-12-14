@@ -57,7 +57,12 @@ jest.mock('../sefaria/sefaria', () => ({
 
 import { ReaderControls } from '../ReaderPanel';
 
-const makeControls = ({ language = 'english', versionTitle = 'Revised JPS, 2023', sheetID } = {}) => {
+const makeControls = ({
+  language = 'english',
+  versionTitle = 'Revised JPS, 2023',
+  sheetID,
+  categories = ['Tanakh', 'Torah'],
+} = {}) => {
   const props = {
     data: {
       ref: 'Genesis 1',
@@ -65,7 +70,7 @@ const makeControls = ({ language = 'english', versionTitle = 'Revised JPS, 2023'
       indexTitle: 'Genesis',
       heIndexTitle: 'בראשית',
       book: 'Genesis',
-      categories: ['Tanakh', 'Torah'],
+      categories,
     },
     sheetID,
     sheetTitle: sheetID ? 'My sheet' : undefined,
@@ -114,6 +119,11 @@ describe('Change translation link', () => {
     expect(findLink(makeControls({ language: 'hebrew' }))).toBeNull();
     expect(findLink(makeControls({ sheetID: 123 }))).toBeNull();
     expect(findLink(makeControls({ versionTitle: null }))).toBeNull();
+  });
+
+  test('is hidden in the Siddurim (Liturgy > Siddur), shown elsewhere in Liturgy', () => {
+    expect(findLink(makeControls({ categories: ['Liturgy', 'Siddur'] }))).toBeNull();
+    expect(findLink(makeControls({ categories: ['Liturgy', 'Haggadah'] }))).not.toBeNull();
   });
 
   test('has the full label as its accessible name', () => {
