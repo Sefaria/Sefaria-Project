@@ -7,6 +7,7 @@ import Sefaria from './sefaria/sefaria';
 import { InterfaceText } from './Misc';
 import Button from './common/Button';
 import { DropdownMenu } from './common/DropdownMenu';
+import { mountDemoPanel, readDemo, useDemoArm } from './CurrentlyLearningDemo';
 
 // The interface's direction, for pieces shown inside the reader, which takes the text's direction (an English text
 // made Hebrew cards read left to right) (Penina, 2026-12-13)
@@ -18,7 +19,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Mockup: ?cl_dot=1 shows the "something for you here" dot on the history icon.
 const SHOW_DOT_MOCKUP =
-  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cl_dot') === '1';
+  typeof window !== 'undefined' &&
+  (new URLSearchParams(window.location.search).get('cl_dot') === '1' || !!readDemo().dot);
 
 // Mockup: ?cl_firstread=1 shows the first-real-read toast ("We're keeping your place in this book").
 const FIRST_READ_MOCKUP =
@@ -229,7 +231,8 @@ AllHistoryLink.propTypes = { shownCount: PropTypes.number };
 
 // MOCKUP: ?cl_history=off shows the reader as if they'd turned reading history off in settings. Read once at load.
 const HISTORY_OFF_MOCKUP =
-  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cl_history') === 'off';
+  typeof window !== 'undefined' &&
+  (new URLSearchParams(window.location.search).get('cl_history') === 'off' || !!readDemo().historyOff);
 const historyEnabled = () => Sefaria.is_history_enabled && !HISTORY_OFF_MOCKUP;
 
 // What the history icon opens when reading history is off in settings; also the library's history page then
@@ -295,7 +298,9 @@ const ROW_GAP = (() => {
 // MOCKUP: ?cl_books=1|2 shows only that many of the reader's books on the homepage
 const BOOKS_CAP = (() => {
   if (typeof window === 'undefined') return 0;
-  const n = parseInt(new URLSearchParams(window.location.search).get('cl_books'), 10);
+  const param = new URLSearchParams(window.location.search).get('cl_books');
+  // Demo panel's "Texts in your history" when the URL doesn't say
+  const n = parseInt(param ?? readDemo().books, 10);
   return n > 0 ? n : n === 0 ? -1 : 0; // -1: none
 })();
 
@@ -904,6 +909,38 @@ const CurrentlyLearningMobileButton = () => {
   );
 };
 
+// Phone cards hang from the reader bar's history icon. The icon isn't always at the bar's end (a phone held sideways,
+// a tablet, a widened window), so measure where it is and set the card's and caret's offsets from it, again on resize.
+// Desktop cards sit inside the header icon's own wrapper, so they follow it without this.
+const useLayoutEffectOnClient = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+const CARET_HALF = 9; // half the caret's 18px
+const useIconAnchor = (active) => {
+  const ref = useRef(null);
+  useLayoutEffectOnClient(() => {
+    const card = ref.current;
+    if (!active || !card) return undefined;
+    const measure = () => {
+      const bar = card.offsetParent;
+      const icon = card.parentElement && card.parentElement.querySelector('.clMobileButton');
+      if (!bar || !icon) return;
+      const iconRect = icon.getBoundingClientRect();
+      const center = iconRect.left + iconRect.width / 2;
+      // The card's offset is in the bar's direction, the caret's in the card's own (they differ when the text's
+      // direction isn't the interface's)
+      const barRect = bar.getBoundingClientRect();
+      const fromBarEnd = getComputedStyle(bar).direction === 'rtl' ? center - barRect.left : barRect.right - center;
+      card.style.setProperty('--cl-icon-end', `${Math.round(fromBarEnd)}px`);
+      const cardRect = card.getBoundingClientRect();
+      const fromCardEnd = getComputedStyle(card).direction === 'rtl' ? center - cardRect.left : cardRect.right - center;
+      card.style.setProperty('--cl-caret-end', `${Math.round(fromCardEnd - CARET_HALF)}px`);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  });
+  return ref;
+};
+
 // Welcome back interceptor: a card hanging from the history icon (Penina, 2026-12-13, over a strip under the reader's
 // bar). Its real trigger (design-notes/currently-learning-welcome-back-rules.md) isn't built yet, so for now it shows
 // only with ?cl_welcome in the URL (any value).
@@ -959,6 +996,7 @@ const signInButtons = () => (
 );
 
 const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
+  const anchorRef = useIconAnchor(placement === 'mobile');
   const [dismissed, setDismissed] = useState(welcomeBackFlow.done);
   const [step, setStep] = useState(welcomeBackFlow.step);
   const [booksBeforeVisit] = useState(() =>
@@ -969,6 +1007,14 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
     welcomeBackFlow.done = true;
     setDismissed(true);
   }, []);
+  // Demo panel: shown when armed, from the first step, even after ✕
+  const [demoShown, setDemoShown] = useState(false);
+  useDemoArm('welcome', () => {
+    Object.assign(welcomeBackFlow, { step: 'welcome', done: false, signUpAt: 0 });
+    setStep('welcome');
+    setDismissed(false);
+    setDemoShown(true);
+  });
   useEffect(() => {
     // Tapping the icon it points at opens the list and closes this card (counts as interacting with it)
     document.addEventListener(ENTRY_OPENED_EVENT, dismiss);
@@ -984,12 +1030,13 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
     return () => clearTimeout(timer);
   }, [step]);
   const books = booksBeforeVisit && booksBeforeVisit.length ? booksBeforeVisit : loadedBooks;
-  if (!SHOW_WELCOME_BACK || dismissed || !books || step === 'pause') return null;
+  if (!(SHOW_WELCOME_BACK || demoShown) || dismissed || !books || step === 'pause') return null;
   const found = books.find((b) => b.book === book) || books[0];
   if (!found) return null;
   // Mockup: always show a fixed place, so screenshots show a return to a different chapter
   const item = { ...found, book: 'Genesis', ref: 'Genesis 6:3', he_ref: 'בראשית ו׳:ג׳' };
-  const loggedIn = !!Sefaria._uid;
+  // Demo panel: "Welcome back card as: Logged out" shows the logged-out card while logged in
+  const loggedIn = !!Sefaria._uid && !readDemo().welcomeLoggedOut;
   const takeMeThere = () => {
     if (loggedIn || LOGGED_OUT_STYLE !== 'twostep') {
       dismiss();
@@ -1009,6 +1056,7 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
   if (step === 'signup') {
     return (
       <div
+        ref={anchorRef}
         className={`clWelcome clWelcome-b clWelcome-${placement} clWelcomeSignUpStep sans-serif`}
         role="status"
         dir={uiDir()}
@@ -1030,7 +1078,12 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
 
   // Step 1: where they were, and the way back
   return (
-    <div className={`clWelcome clWelcome-b clWelcome-${placement} sans-serif`} role="status" dir={uiDir()}>
+    <div
+      ref={anchorRef}
+      className={`clWelcome clWelcome-b clWelcome-${placement} sans-serif`}
+      role="status"
+      dir={uiDir()}
+    >
       <span className="clWelcomeCaret" aria-hidden="true" />
       <div className="clWelcomeHead">
         <p className="clWelcomeTitle">
@@ -1094,11 +1147,17 @@ CurrentlyLearningWelcomeBack.propTypes = {
 // focused), with ✕, or when the icon is tapped.
 const FIRST_READ_SECONDS = 8;
 const CurrentlyLearningFirstRead = ({ placement = 'mobile' }) => {
+  const anchorRef = useIconAnchor(placement === 'mobile');
   const [visible, setVisible] = useState(FIRST_READ_MOCKUP);
   const [paused, setPaused] = useState(false);
   const [fading, setFading] = useState(false); // the timed close fades out; ✕ and the icon close at once
   // No dot afterwards: the toast is the one-time signal (shown once ever, in the real build)
   const close = useCallback(() => setVisible(false), []);
+  useDemoArm('firstread', () => {
+    setPaused(false);
+    setFading(false);
+    setVisible(true);
+  });
   useEffect(() => {
     if (!visible || paused) return undefined;
     const timer = setTimeout(() => setFading(true), FIRST_READ_SECONDS * 1000);
@@ -1114,6 +1173,7 @@ const CurrentlyLearningFirstRead = ({ placement = 'mobile' }) => {
   if (!visible) return null;
   return (
     <div
+      ref={anchorRef}
       className={`clWelcome clWelcome-b clWelcome-${placement} clToast sans-serif` + (fading ? ' clFading' : '')}
       onAnimationEnd={(e) => fading && e.animationName === 'cl-fade-out' && close()}
       role="status"
@@ -1232,3 +1292,6 @@ export {
   HistoryOffMessage,
   groupPlacesByBook,
 };
+
+// DEMO ONLY: the Demo button on Cauldrons and localhost (CurrentlyLearningDemo.jsx)
+if (typeof window !== 'undefined') mountDemoPanel();

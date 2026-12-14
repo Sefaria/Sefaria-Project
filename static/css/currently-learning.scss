@@ -1769,9 +1769,10 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
-// The toast hugs its text and sits under the history icon at the trailing edge, instead of spanning the gutters
+// The toast hugs its text and sits under the history icon at the trailing edge, instead of spanning the gutters.
+// --cl-icon-end (set by useIconAnchor) moves it under the icon when the icon isn't at the bar's end.
 .clWelcome-b.clWelcome-mobile.clToast {
-  inset-inline-start: auto;
+  inset-inline: auto max(var(--spacing-large), calc(var(--cl-icon-end, 78px) - 62px)); // 62px: the caret's center
   width: max-content;
   max-width: calc(100% - 2 * var(--spacing-large));
 }
@@ -2348,4 +2349,101 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   display: flex;
   justify-content: center;
   margin-top: var(--spacing-large);
+}
+
+// DEMO ONLY (CurrentlyLearningDemo.jsx): the Demo button and panel on Cauldrons and localhost. Remove before shipping.
+.clDemo {
+  position: fixed;
+  bottom: var(--spacing-large);
+  left: var(--spacing-large);
+  z-index: 10000; // NO TOKEN: z-index; above the reader and the header
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-small);
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-primary);
+}
+
+.clDemoToggle {
+  min-width: var(--spacing-5xlarge);
+  min-height: var(--spacing-5xlarge); // 44px tap target
+  padding: 0 var(--spacing-large);
+  border: var(--border-width-thin) solid var(--border-default);
+  border-radius: $icon-button-radius;
+  background: var(--surface-page);
+  box-shadow: var(--shadow-small);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.clDemoPanel {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 2 * var(--spacing-large))); // NO TOKEN: panel width
+  max-height: calc(100vh - 120px); // NO TOKEN: leaves room for the button
+  overflow-y: auto;
+  padding: var(--spacing-large);
+  border: var(--border-width-thin) solid var(--border-default);
+  border-radius: $icon-button-radius;
+  background: var(--surface-page);
+  box-shadow: var(--shadow-small);
+}
+
+.clDemoRow {
+  margin-bottom: var(--spacing-large);
+}
+
+.clDemoLabel {
+  display: block;
+  margin-bottom: var(--spacing-xsmall);
+  color: var(--text-secondary);
+}
+
+.clDemoChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xsmall);
+}
+
+.clDemoChoice {
+  min-height: var(--spacing-5xlarge);
+  padding: 0 var(--spacing-medium);
+  border: var(--border-width-thin) solid var(--border-default);
+  border-radius: $icon-button-radius;
+  background: var(--surface-page);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--action-primary);
+    background: var(--action-primary);
+    color: var(--text-inverse, #fff);
+  }
+}
+
+.clDemoNote {
+  margin: var(--spacing-xsmall) 0 0;
+  color: var(--text-muted);
+}
+
+.clDemoLink {
+  min-height: var(--spacing-5xlarge);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.clDemoReset {
+  display: block;
+}
+
+// Phone cards: the caret points at the history icon wherever it is (--cl-caret-end, set by useIconAnchor)
+.clWelcome-b.clWelcome-mobile .clWelcomeCaret {
+  inset-inline-end: var(--cl-caret-end, 53px);
 }
