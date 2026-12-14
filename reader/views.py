@@ -119,7 +119,7 @@ from sefaria.model.schema import SheetLibraryNode
 from sefaria.model.text import TocSerializationOptions
 from sefaria.model.text_request_adapter import TextRequestAdapter
 from sefaria.model.trend import site_stats_data, user_stats_data
-from sefaria.model.user_profile import UserProfile, UserWrapper, public_user_data, user_link
+from sefaria.model.user_profile import UserHistorySet, UserProfile, UserWrapper, public_user_data, user_link
 from sefaria.model.webpage import get_webpages_for_ref
 from sefaria.search import get_search_categories
 from sefaria.sefaria_tasks_interace.history_change import LinkChange, VersionChange
@@ -419,6 +419,8 @@ def base_props(request):
             "full_name": profile.full_name,
             "profile_pic_url": profile.profile_pic_url,
             "is_history_enabled": profile.settings.get("reading_history", True),
+            # Which Currently Learning prompts (welcome back card, first-read note) have shown and been answered
+            "currently_learning_prompts": profile.settings.get("currently_learning_prompts", {}),
             "translationLanguagePreference": request.translation_language_preference,
             "versionPrefsByCorpus": request.version_preferences_by_corpus,
             "following": profile.followees.uids,
@@ -5230,6 +5232,38 @@ def recent_books_api(request):
         return jsonResponse([])
     limit = min(_int_param(request, "limit", HOMEPAGE_RECENT_BOOKS), MAX_RECENT_BOOKS)
     return jsonResponse(UserProfile(user_obj=request.user).get_recent_books(limit))
+
+
+@catch_error_as_json
+def place_before_api(request):
+    """
+    GET the logged-in user's last place in `book` read before `before` (epoch seconds), and whether they read anything
+    before then: {"place": {...} or None, "read_before": bool}. For the welcome back card and the first-read note,
+    which ask after the visit has already saved its own place (the last place is overwritten by then).
+    """
+    if not request.user.is_authenticated or not UserProfile(user_obj=request.user).settings.get(
+        "reading_history", True
+    ):
+        return jsonResponse({"place": None, "read_before": False})
+    before = _int_param(request, "before", epoch_time())
+    earlier = {"uid": request.user.id, "time_stamp": {"$lt": before}}
+    read_before = len(UserHistorySet(earlier, limit=1)) > 0
+    place = None
+    book = request.GET.get("book")
+    if book and read_before:
+        found = UserHistorySet(
+            {**earlier, "book": book, "secondary": False, "is_sheet": False}, sort=[("time_stamp", -1)], limit=1
+        )
+        if len(found):
+            uh = found[0]
+            place = {
+                "book": uh.book,
+                "ref": uh.ref,
+                "he_ref": getattr(uh, "he_ref", None),
+                "versions": getattr(uh, "versions", {}),
+                "time_stamp": uh.time_stamp,
+            }
+    return jsonResponse({"place": place, "read_before": read_before})
 
 
 @catch_error_as_json

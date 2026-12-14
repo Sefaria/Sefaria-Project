@@ -1,6 +1,6 @@
 """
-/api/profile/recent_books and /api/profile/daily_places: the "currently learning" lists and the history
-page's Books view.
+/api/profile/recent_books, /api/profile/daily_places and /api/profile/place_before: the "currently learning" lists,
+the history page's Books view, and the welcome back card's and first-read note's look at earlier reading.
 """
 
 import json
@@ -51,3 +51,18 @@ class RecentBooksApiTest(TestCase):
         self.assertIn("error", self.get("/api/profile/daily_places"))
         self.client.force_login(self.user)
         self.assertIn("error", self.get("/api/profile/daily_places?before=soon"))
+
+    def test_place_before(self):
+        now = epoch_time()
+        self.read("Exodus 2:1", now - 7200)
+        self.read("Exodus 2:9", now)  # this visit's own save, which the card must look past
+        data = self.get(f"/api/profile/place_before?book=Exodus&before={now - 60}")
+        self.assertEqual(data["place"]["ref"], "Exodus 2:1")
+        self.assertTrue(data["read_before"])
+        self.assertIsNone(self.get(f"/api/profile/place_before?book=Genesis&before={now - 60}")["place"])
+
+    def test_place_before_nothing_read_yet(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.get("/api/profile/place_before"), {"place": None, "read_before": False})
+        self.client.logout()
+        self.assertEqual(self.get("/api/profile/place_before?book=Exodus"), {"place": None, "read_before": False})

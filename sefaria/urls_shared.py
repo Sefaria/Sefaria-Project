@@ -59,6 +59,7 @@ shared_patterns = [
     re_path(r"^people/?$", reader_views.person_index_redirect),
     path("api/profile/user_history", reader_views.user_history_api),
     path("api/profile/recent_books", reader_views.recent_books_api),
+    path("api/profile/place_before", reader_views.place_before_api),
     path("api/profile/daily_places", reader_views.daily_places_api),
     path("api/profile/sync", reader_views.profile_sync_api),
     path("api/profile/upload-photo", reader_views.profile_upload_photo),

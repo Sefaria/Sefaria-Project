@@ -17,28 +17,6 @@ const HOMEPAGE_LIMIT = 3; // matches HOMEPAGE_RECENT_BOOKS on the server, which 
 const PANEL_LIMIT = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Mockup: ?cl_dot=1 shows the "something for you here" dot on the history icon.
-const SHOW_DOT_MOCKUP =
-  typeof window !== 'undefined' &&
-  (new URLSearchParams(window.location.search).get('cl_dot') === '1' || !!readDemo().dot);
-
-// Mockup: ?cl_firstread=1 shows the first-real-read toast ("We're keeping your place in this book").
-const FIRST_READ_MOCKUP =
-  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cl_firstread') === '1';
-
-// The dot on the history icon: "there's something for you here". Shown by the mockup flag, or once the first-real-read
-// toast closes; cleared when the list is opened.
-const SHOW_DOT_EVENT = 'currentlyLearning:showDot';
-const useHistoryDot = () => {
-  const [dot, setDot] = useState(SHOW_DOT_MOCKUP);
-  useEffect(() => {
-    const show = () => setDot(true);
-    document.addEventListener(SHOW_DOT_EVENT, show);
-    return () => document.removeEventListener(SHOW_DOT_EVENT, show);
-  }, []);
-  return [dot, () => setDot(false)];
-};
-
 const locale = () => (Sefaria.interfaceLang === 'hebrew' ? 'he-IL' : 'en-US');
 const formatDate = (ts, opts = { month: 'short', day: 'numeric' }) =>
   new Date(ts * 1000).toLocaleDateString(locale(), opts);
@@ -76,23 +54,6 @@ const BookTitle = ({ title }) => (
   </h3>
 );
 BookTitle.propTypes = { title: PropTypes.object.isRequired };
-
-// The Library Assistant's location pin (Lucide map-pin), for "your place in this book"
-const pinIcon = (
-  <svg
-    className="clPin"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-    <circle cx="12" cy="10" r="3" />
-  </svg>
-);
 
 // The place without the book's name, e.g. "6:3" for "Genesis 6:3".
 const PlaceInBook = ({ item }) => {
@@ -134,21 +95,6 @@ const useRecentBooks = (limit, reloadKey = 0) => {
   return books;
 };
 
-// MOCKUP: how the card marks the place: ?cl_place=text (default, chosen) | pin | history. Read once, as the URL changes.
-const PLACE_MARKER =
-  typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('cl_place') || 'text' : 'text';
-const historyPlaceIcon = (
-  <svg className="clPin" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false">
-    <path
-      d="M2.25 9C2.25 10.335 2.64588 11.6401 3.38758 12.7501C4.12928 13.8601 5.18349 14.7253 6.41689 15.2362C7.65029 15.7471 9.00749 15.8808 10.3169 15.6203C11.6262 15.3599 12.829 14.717 13.773 13.773C14.717 12.829 15.3599 11.6262 15.6203 10.3169C15.8808 9.00749 15.7471 7.65029 15.2362 6.41689C14.7253 5.18349 13.8601 4.12928 12.7501 3.38758C11.6401 2.64588 10.335 2.25 9 2.25C7.11296 2.2571 5.30173 2.99342 3.945 4.305L2.25 6M6 6H2.25V2.25M9 5.25V9L12 10.5"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
 // Homepage card: the title (up to 2 lines, the rest on hover), the place in the book, the day, and Continue. Each is
 // one row of the row's grid, so they line up across the cards.
 const CurrentlyLearningCard = ({ item }) => {
@@ -160,9 +106,7 @@ const CurrentlyLearningCard = ({ item }) => {
     <li className="clCard" style={{ borderTopColor: Sefaria.palette.categoryColor(category) }}>
       <BookTitle title={title} />
       <p className="clPlace">
-        {PLACE_MARKER === 'pin' && pinIcon}
-        {PLACE_MARKER === 'history' && historyPlaceIcon}
-        <span className={PLACE_MARKER === 'text' ? 'clPlaceLabel' : 'sr-only'}>
+        <span className="clPlaceLabel">
           <InterfaceText>currently_learning.place_label</InterfaceText>{' '}
         </span>
         <span className="clRef">
@@ -210,7 +154,7 @@ const AllHistoryLink = ({ shownCount = null }) => {
   const all = useRecentBooks(shownCount === null ? 0 : RECENT_BOOKS_MAX);
   // The total number of books in their history, not only those beyond the homepage (Penina, 2026-12-09)
   let total = shownCount !== null && all ? all.length : 0;
-  // MOCKUP: ?cl_books=N stands for a history of N books, so the count matches
+  // DEMO ONLY: the demo panel's "Texts in your history" stands for a history of N texts, so the count matches
   if (BOOKS_CAP) total = BOOKS_CAP === -1 ? 0 : Math.min(total, BOOKS_CAP);
   const countLabel = `(${total}${total >= RECENT_BOOKS_MAX ? '+' : ''})`;
   return (
@@ -229,11 +173,9 @@ const AllHistoryLink = ({ shownCount = null }) => {
 };
 AllHistoryLink.propTypes = { shownCount: PropTypes.number };
 
-// MOCKUP: ?cl_history=off shows the reader as if they'd turned reading history off in settings. Read once at load.
-const HISTORY_OFF_MOCKUP =
-  typeof window !== 'undefined' &&
-  (new URLSearchParams(window.location.search).get('cl_history') === 'off' || !!readDemo().historyOff);
-const historyEnabled = () => Sefaria.is_history_enabled && !HISTORY_OFF_MOCKUP;
+// DEMO ONLY: the demo panel's "Reading history: Off" shows the reader as if they'd turned it off in settings
+const HISTORY_OFF_DEMO = typeof window !== 'undefined' && !!readDemo().historyOff;
+const historyEnabled = () => Sefaria.is_history_enabled && !HISTORY_OFF_DEMO;
 
 // What the history icon opens when reading history is off in settings; also the library's history page then
 const HistoryOffMessage = () => (
@@ -246,143 +188,25 @@ const HistoryOffMessage = () => (
   </p>
 );
 
-// MOCKUP: the homepage section on phones: ?cl_mobile=stack (default) | row (one swipeable row of cards). Read once.
-const MOBILE_LAYOUT =
-  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cl_mobile') === 'row'
-    ? 'row'
-    : 'stack';
-
-// Logged out, the homepage has no round sign-in buttons (phone or desktop), just a sign-up link; the buttons stay in
-// the welcome back card. MOCKUP: ?cl_hp_buttons=on brings them back for comparison.
-const HP_NO_BUTTONS =
-  typeof window === 'undefined' || new URLSearchParams(window.location.search).get('cl_hp_buttons') !== 'on';
-
-// MOCKUP: the logged-out sign-up under their one book on phones: ?cl_lo_phone=full (default) | notitle | inline | line
-const LO_PHONE = (() => {
-  if (typeof window === 'undefined') return 'full';
-  if (HP_NO_BUTTONS) return 'line';
-  const v = new URLSearchParams(window.location.search).get('cl_lo_phone');
-  return ['notitle', 'inline', 'line'].includes(v) ? v : 'full';
-})();
-
-// Phone homepage rows are tinted (chosen). MOCKUP: ?cl_rows=plain | outline | card shows the others for comparison.
-const PHONE_ROWS = (() => {
-  if (typeof window === 'undefined') return 'tint';
-  const v = new URLSearchParams(window.location.search).get('cl_rows');
-  return ['plain', 'outline', 'card'].includes(v) ? v : 'tint';
-})();
-
-// Phone homepage: the section sits on a pale gray band, edge to edge (chosen). MOCKUP: ?cl_sep=none | line | card
-// shows the others for comparison.
-const PHONE_SEP = (() => {
-  if (typeof window === 'undefined') return 'band';
-  const v = new URLSearchParams(window.location.search).get('cl_sep');
-  return ['none', 'line', 'card'].includes(v) ? v : 'band';
-})();
-
-// The rows on the gray band: inset (the design: hairlines between the books, each color stripe stopping short of them).
-// MOCKUP ?cl_edge=none (white rows, light border) | border | darker | color | shadow | list | split
-const ROW_EDGE = (() => {
-  if (typeof window === 'undefined') return 'inset';
-  const v = new URLSearchParams(window.location.search).get('cl_edge');
-  return ['none', 'border', 'darker', 'color', 'shadow', 'list', 'split'].includes(v) ? v : 'inset';
-})();
-
-// MOCKUP: ?cl_gap=12 | 16 spaces the phone rows further apart (default 8px)
-const ROW_GAP = (() => {
-  if (typeof window === 'undefined') return '';
-  const v = new URLSearchParams(window.location.search).get('cl_gap');
-  return ['12', '16'].includes(v) ? v : '';
-})();
-
-// MOCKUP: ?cl_books=1|2 shows only that many of the reader's books on the homepage
+// DEMO ONLY: the demo panel's "Texts in your history": shows only that many of the reader's texts (0: none)
 const BOOKS_CAP = (() => {
   if (typeof window === 'undefined') return 0;
-  const param = new URLSearchParams(window.location.search).get('cl_books');
-  // Demo panel's "Texts in your history" when the URL doesn't say
-  const n = parseInt(param ?? readDemo().books, 10);
+  const n = parseInt(readDemo().books, 10);
   return n > 0 ? n : n === 0 ? -1 : 0; // -1: none
-})();
-
-// MOCKUP ?cl_test=edge | edge2: worst-case books from design-notes/currently-learning-edge-cases.md in place of the
-// reader's own (titles, places and dates as the real data would give them)
-const EDGE_BOOKS = (() => {
-  if (typeof window === 'undefined') return null;
-  const v = new URLSearchParams(window.location.search).get('cl_test');
-  const now = Date.now() / 1000;
-  const lastYear = new Date(new Date().getFullYear() - 1, 11, 28).getTime() / 1000;
-  const sets = {
-    edge: [
-      {
-        book: 'Annotations of Minchat Chinukh on Mishneh Torah, First Fruits and other Gifts to Priests Outside the Sanctuary',
-        title: {
-          en: 'Annotations of Minchat Chinukh on Mishneh Torah, First Fruits and other Gifts to Priests Outside the Sanctuary',
-          he: 'חידושים ומקורים מבעל מנחת חינוך על משנה תורה, הלכות ביכורים ושאר מתנות כהונה שבגבולין',
-        },
-        category: 'Halakhah',
-        ref: 'Annotations of Minchat Chinukh on Mishneh Torah, First Fruits and other Gifts to Priests Outside the Sanctuary 1:1:1',
-        he_ref: 'חידושים ומקורים מבעל מנחת חינוך על משנה תורה, הלכות ביכורים ושאר מתנות כהונה שבגבולין א׳:א׳:א׳',
-        time_stamp: now,
-      },
-      {
-        book: 'Tosafot on Bava Batra',
-        title: { en: 'Tosafot on Bava Batra', he: 'תוספות על בבא בתרא' },
-        category: 'Talmud',
-        ref: 'Tosafot on Bava Batra 175b:20:3-176a:16:1',
-        he_ref: 'תוספות על בבא בתרא קע״ה ב:כ׳:ג׳-קע״ו א:ט״ז:א׳',
-        time_stamp: now - 86400 * 3,
-      },
-      {
-        book: 'Sefer HaMitzvot',
-        title: { en: 'Sefer HaMitzvot', he: 'ספר המצוות' },
-        category: 'Halakhah',
-        ref: 'Sefer HaMitzvot, Negative Commandments 365',
-        he_ref: 'ספר המצוות, מצוות לא תעשה שס״ה',
-        time_stamp: lastYear,
-      },
-    ],
-    edge2: [
-      {
-        book: 'Chafetz Chaim',
-        title: { en: 'Chafetz Chaim', he: 'חפץ חיים' },
-        category: 'Halakhah',
-        ref: 'Chafetz Chaim, Introduction to the Laws of the Prohibition of Lashon Hara and Rechilut, Negative Commandments 17',
-        he_ref: 'חפץ חיים, פתיחה להלכות לשון הרע ורכילות, לאוין י״ז',
-        time_stamp: now,
-      },
-      {
-        book: 'Job',
-        title: { en: 'Job', he: 'איוב' },
-        category: 'Tanakh',
-        ref: 'Job 1:1',
-        he_ref: 'איוב א׳:א׳',
-        time_stamp: now - 86400,
-      },
-      {
-        book: 'Zohar',
-        title: { en: 'Zohar', he: 'ספר הזהר' },
-        category: 'Kabbalah',
-        ref: 'Zohar, Bereshit 102:448',
-        he_ref: 'ספר הזהר, בראשית ק״ב:תמ״ח',
-        time_stamp: lastYear,
-      },
-    ],
-  };
-  return sets[v] || null;
 })();
 
 const CurrentlyLearning = () => {
   const realBooks = useRecentBooks(HOMEPAGE_LIMIT);
-  const allBooks = EDGE_BOOKS && realBooks ? EDGE_BOOKS : realBooks;
-  const books = allBooks && BOOKS_CAP ? (BOOKS_CAP === -1 ? [] : allBooks.slice(0, BOOKS_CAP)) : allBooks;
+  const books = realBooks && BOOKS_CAP ? (BOOKS_CAP === -1 ? [] : realBooks.slice(0, BOOKS_CAP)) : realBooks;
   if (!historyEnabled() || books === null) return null;
   const loggedIn = !!Sefaria._uid;
   // The section appears once there's a book to continue; before that, Currently Learning is only in the menus.
   if (!books.length) return null;
   const shown = loggedIn ? books : books.slice(0, 1);
+  // Phones: the look chosen from the comparisons: tinted rows on a gray band, hairlines between them (inset)
   return (
     <section
-      className={`currentlyLearning sans-serif clMobile-${MOBILE_LAYOUT} clRows-${PHONE_ROWS} clSep-${PHONE_SEP} clEdge-${ROW_EDGE}${ROW_GAP ? ' clGap-' + ROW_GAP : ''}`}
+      className="currentlyLearning sans-serif clRows-tint clSep-band clEdge-inset"
       aria-labelledby="currentlyLearningHeading"
     >
       <div className="clHeader">
@@ -401,29 +225,8 @@ const CurrentlyLearning = () => {
           {/* No "What you learn next" row on phones: one row is already a whole list there (Penina, 2026-12-13). Desktop
               keeps the empty slot, which fills the card row. */}
         </ul>
-        {!loggedIn && (LO_PHONE === 'full' || LO_PHONE === 'notitle') && (
-          <div className={'clCompactSignUp' + (LO_PHONE === 'notitle' ? ' clCompactSignUpNoTitle' : '')}>
-            {LO_PHONE === 'full' && (
-              <p className="clEmptyTitle serif">
-                <InterfaceText>currently_learning.signup_slot.title</InterfaceText>
-              </p>
-            )}
-            <CurrentlyLearningSignIn>
-              <InterfaceText>currently_learning.signup_slot.body</InterfaceText>
-            </CurrentlyLearningSignIn>
-          </div>
-        )}
-        {/* Shorter: the line beside the round buttons, in one dashed row */}
-        {!loggedIn && LO_PHONE === 'inline' && (
-          <div className="clCompactSignUp clCompactSignUpInline">
-            <p className="clSignInText">
-              <InterfaceText>currently_learning.signup_slot.body</InterfaceText>
-            </p>
-            {signInButtons()}
-          </div>
-        )}
-        {/* Shortest: one line of text with the sign-up link, no buttons */}
-        {!loggedIn && LO_PHONE === 'line' && (
+        {/* Logged out: one line of text with the sign-up link (the round buttons stay in the welcome back card) */}
+        {!loggedIn && (
           <p className="clCompactSignUpLine">
             <SignUpOrLogIn /> <InterfaceText>currently_learning.signup_slot.after_link</InterfaceText>
           </p>
@@ -447,15 +250,9 @@ const CurrentlyLearning = () => {
             <p className="clEmptyTitle serif">
               <InterfaceText>currently_learning.signup_slot.title</InterfaceText>
             </p>
-            {HP_NO_BUTTONS ? (
-              <p className="clSignUpLine">
-                <SignUpOrLogIn /> <InterfaceText>currently_learning.signup_slot.after_link</InterfaceText>
-              </p>
-            ) : (
-              <CurrentlyLearningSignIn>
-                <InterfaceText>currently_learning.signup_slot.body</InterfaceText>
-              </CurrentlyLearningSignIn>
-            )}
+            <p className="clSignUpLine">
+              <SignUpOrLogIn /> <InterfaceText>currently_learning.signup_slot.after_link</InterfaceText>
+            </p>
           </li>
         )}
       </ul>
@@ -696,7 +493,7 @@ const CurrentlyLearningPanelBody = ({ openCount, fill = false }) => {
     rows.forEach((r, i) => (r.hidden = i > 0 && r.getBoundingClientRect().bottom > bottom));
   });
   if (realBooks === null) return <LoadingText />;
-  // MOCKUP: ?cl_books=N shows N books (0 for none), to see each state
+  // DEMO ONLY: the demo panel's "Texts in your history" shows N texts (0 for none), to see each state
   const books = BOOKS_CAP === -1 ? [] : BOOKS_CAP ? realBooks.slice(0, BOOKS_CAP) : realBooks;
   const shown = loggedIn ? books : books.slice(0, 1);
   return (
@@ -759,17 +556,21 @@ const mobileIcon = (
 const ENTRY_OPENED_EVENT = 'currentlyLearning:entryOpened';
 const announceEntryOpened = () => document.dispatchEvent(new Event(ENTRY_OPENED_EVENT));
 
-const CurrentlyLearningHeaderDropdown = ({ inReader = false }) => {
+// The text a reader panel has open and the place in it: its reading line, else the place it was opened at
+const panelPlace = (panel) => {
+  const ref = (panel && ((panel.highlightedRefs && panel.highlightedRefs[0]) || (panel.refs && panel.refs[0]))) || null;
+  const parsed = ref ? Sefaria.parseRef(ref) : {};
+  return { book: parsed.index || parsed.book || null, ref };
+};
+
+// `firstPanel`: the main reader panel (left in English, right in Hebrew), whose text the welcome back card is about
+const CurrentlyLearningHeaderDropdown = ({ inReader = false, firstPanel = null }) => {
+  const mainPlace = panelPlace(firstPanel);
   const [openCount, setOpenCount] = useState(0);
-  const [dot, clearDot] = useHistoryDot();
   // Reading history off: the icon stays as usual and opens a note on turning it back on
   const off = !historyEnabled();
   const button = (
-    <button
-      type="button"
-      className={'icon-only clHeaderButton' + (dot ? ' clHasDot' : '')}
-      aria-label={Sefaria._('currently_learning.title')}
-    >
+    <button type="button" className="icon-only clHeaderButton" aria-label={Sefaria._('currently_learning.title')}>
       {headerIcon}
     </button>
   );
@@ -780,7 +581,6 @@ const CurrentlyLearningHeaderDropdown = ({ inReader = false }) => {
       onOpen={() => {
         setOpenCount((n) => n + 1);
         announceEntryOpened();
-        clearDot();
       }}
     >
       <div className="clDropdownPanel sans-serif" role="region" aria-labelledby="clDropdownTitle">
@@ -795,12 +595,14 @@ const CurrentlyLearningHeaderDropdown = ({ inReader = false }) => {
   return (
     <span className="clHeaderDropdownWrap">
       {dropdown}
-      {inReader && !off && <CurrentlyLearningWelcomeBack placement="desktop" />}
+      {inReader && !off && (
+        <CurrentlyLearningWelcomeBack placement="desktop" book={mainPlace.book} landedRef={mainPlace.ref} />
+      )}
       {inReader && !off && <CurrentlyLearningFirstRead placement="desktop" />}
     </span>
   );
 };
-CurrentlyLearningHeaderDropdown.propTypes = { inReader: PropTypes.bool };
+CurrentlyLearningHeaderDropdown.propTypes = { inReader: PropTypes.bool, firstPanel: PropTypes.object };
 
 // Mobile: a sheet from the trailing edge over a dimmed page, with the list.
 const CurrentlyLearningSheet = ({ onClose, off = false }) => {
@@ -882,7 +684,6 @@ CurrentlyLearningSheet.propTypes = { onClose: PropTypes.func.isRequired, off: Pr
 const CurrentlyLearningMobileButton = () => {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
-  const [dot, clearDot] = useHistoryDot();
   const close = useCallback(() => setOpen(false), []);
   const off = !historyEnabled();
   return (
@@ -890,14 +691,13 @@ const CurrentlyLearningMobileButton = () => {
       <button
         type="button"
         ref={buttonRef}
-        className={'clIconButton clHeaderButton clMobileButton' + (open ? ' open' : '') + (dot ? ' clHasDot' : '')}
+        className={'clIconButton clHeaderButton clMobileButton' + (open ? ' open' : '')}
         aria-label={Sefaria._('currently_learning.title')}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
           if (!open) {
             announceEntryOpened();
-            clearDot();
           }
           setOpen(!open);
         }}
@@ -942,14 +742,8 @@ const useIconAnchor = (active) => {
 };
 
 // Welcome back interceptor: a card hanging from the history icon (Penina, 2026-12-13, over a strip under the reader's
-// bar). Its real trigger (design-notes/currently-learning-welcome-back-rules.md) isn't built yet, so for now it shows
-// only with ?cl_welcome in the URL (any value).
-// Styled after the Library Assistant's personalization toast (ai-chatbot, design/la-chat-personalization).
-// Read once, when the bundle loads: the reader rewrites the URL right after, dropping the parameter.
-const SHOW_WELCOME_BACK = (() => {
-  if (typeof window === 'undefined') return false;
-  return new URLSearchParams(window.location.search).has('cl_welcome');
-})();
+// bar). Styled after the Library Assistant's personalization toast (ai-chatbot, design/la-chat-personalization).
+// DEMO ONLY: arming it in the demo panel shows it whatever the rules say.
 
 const closeIcon = (
   <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -957,29 +751,208 @@ const closeIcon = (
   </svg>
 );
 
-// The places as they were before this visit saved the new one: logged out, the history cookie as the page loaded;
-// logged in, the recent books the server rendered the page with.
-const PLACES_BEFORE_VISIT = (() => {
-  if (!SHOW_WELCOME_BACK || typeof document === 'undefined') return null;
+// ---- When the interceptors show (spec: Interceptors; design-notes/currently-learning-welcome-back-rules.md) ----
+const RETURN_AFTER_MS = 30 * 60 * 1000; // the saved place is 30+ minutes old
+const SEGMENTS_AWAY = 3; // and the reader landed 3+ segments from it
+const LOGGED_OUT_BOOKS = 5; // logged out, only the last 5 books kept in this browser count
+const WELCOME_MAX_IGNORED = 3; // logged in, it stops after 3 appearances without any interaction
+const FIRST_READ_AFTER_MS = 30 * 1000; // the first-read note: 30+ seconds in the reader
+
+// What's been shown and answered: on the account logged in (profile setting), in this browser logged out.
+//   welcomeDone: interacted with (logged in) or ✕ (logged out): never again, for any text
+//   welcomeShown: logged in, how many times it has shown
+//   welcomeShownOn: logged out, {book: local day} it last showed, for once per book per day
+//   firstReadShown: the first-read note has shown
+const PROMPTS_KEY = 'currently_learning_prompts';
+const readPrompts = () => {
+  if (Sefaria._uid) return { ...(Sefaria.currently_learning_prompts || {}) };
+  try {
+    return JSON.parse(window.localStorage.getItem(PROMPTS_KEY)) || {};
+  } catch (e) {
+    return {};
+  }
+};
+const writePrompts = (changes) => {
+  const next = { ...readPrompts(), ...changes };
+  if (Sefaria._uid) {
+    Sefaria.currently_learning_prompts = next;
+    Sefaria.editProfileAPI({ settings: { [PROMPTS_KEY]: changes } }).catch(() => {});
+  } else {
+    try {
+      window.localStorage.setItem(PROMPTS_KEY, JSON.stringify(next));
+    } catch (e) {
+      // Storage blocked: it may show again
+    }
+  }
+};
+const localDay = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
+
+// The reader's place in a text before this visit, and whether they'd read anything before it. The reader saves the
+// new place as soon as a text opens, so: logged out, the history cookie as the page loaded (read when the bundle loads,
+// before the first save); logged in, the server's history before the text was opened.
+const PAGE_LOADED_AT = Date.now();
+const ANON_PLACES_AT_LOAD = (() => {
+  if (typeof document === 'undefined') return [];
   try {
     const raw = document.cookie.split('; ').find((c) => c.startsWith('user_history='));
-    return raw ? JSON.parse(decodeURIComponent(raw.slice('user_history='.length))) : null;
+    return raw ? JSON.parse(decodeURIComponent(raw.slice('user_history='.length))) || [] : [];
   } catch (e) {
-    return null;
+    return [];
   }
 })();
+const placeBefore = (book, openedAt) => {
+  if (!Sefaria._uid) {
+    const place = book ? latestPlacePerBook(ANON_PLACES_AT_LOAD, LOGGED_OUT_BOOKS).find((p) => p.book === book) : null;
+    return Promise.resolve({
+      // The cookie keeps places in their URL form ("Exodus.3.1"): read as "Exodus 3:1"
+      place: place ? { ...place, ref: Sefaria.humanRef(place.ref) } : null,
+      read_before: ANON_PLACES_AT_LOAD.length > 0,
+    });
+  }
+  // A minute's margin: the save made as the text opened can carry a slightly earlier time
+  const params = new URLSearchParams({ before: Math.floor(openedAt / 1000) - 60 });
+  if (book) params.set('book', book);
+  // Wrapped: _ApiPromise's promise has no .catch
+  return Promise.resolve()
+    .then(() => Sefaria._ApiPromise(`${Sefaria.apiHost}/api/profile/place_before?${params.toString()}`))
+    .catch(() => ({ place: null, read_before: true })); // if it can't tell, it doesn't interrupt
+};
+const latestPlacePerBook = (places, limit) => {
+  const seen = new Map();
+  for (const place of places || []) {
+    if (place.book && place.book !== 'Sheet' && !place.secondary && !seen.has(place.book)) seen.set(place.book, place);
+  }
+  return Array.from(seen.values()).slice(0, limit);
+};
+
+// How far apart two places are: Infinity in different sections (chapters, dafs, named parts), else the number of
+// segments between them. A whole section counts as its first segment. Places that can't be read count as far apart.
+const segmentsApart = (a, b) => {
+  const pa = Sefaria.parseRef(Sefaria.humanRef(a));
+  const pb = Sefaria.parseRef(Sefaria.humanRef(b));
+  if (!pa?.sections?.length || !pb?.sections?.length || pa.book !== pb.book) return Infinity;
+  const depth = Math.max(pa.sections.length, pb.sections.length);
+  const pad = (s) => s.concat(Array(depth - s.length).fill('1'));
+  const sa = pad(pa.sections);
+  const sb = pad(pb.sections);
+  if (depth < 2 || sa.slice(0, -1).join(':') !== sb.slice(0, -1).join(':')) return Infinity;
+  return Math.abs(parseInt(sa[depth - 1], 10) - parseInt(sb[depth - 1], 10));
+};
+
+// A site-wide modal or banner (sign-up modal, fundraising message, campaign banner) up on this page load: the welcome
+// back card skips the whole page load, even after it's closed.
+let siteModalThisLoad = false;
+const checkSiteModal = () => {
+  if (!siteModalThisLoad && typeof document !== 'undefined') {
+    siteModalThisLoad = !!document.querySelector('#interruptingMessageBox:not(.hidden), #bannerMessage');
+  }
+  return siteModalThisLoad;
+};
+
+// The phone and desktop copies of each interceptor share one decision, made once per text per page load.
+const interceptorListeners = new Set();
+const interceptors = { welcome: null, firstRead: false }; // welcome: the place to offer, or null
+const setInterceptors = (changes) => {
+  Object.assign(interceptors, changes);
+  interceptorListeners.forEach((l) => l());
+};
+const useInterceptors = () => {
+  const [, rerender] = useState(0);
+  useEffect(() => {
+    const listener = () => rerender((n) => n + 1);
+    interceptorListeners.add(listener);
+    return () => interceptorListeners.delete(listener);
+  }, []);
+  return interceptors;
+};
+const openedBooks = new Set();
+let currentOpen = { book: null, decision: Promise.resolve(null) };
+const welcomeDecision = (book, landedRef) => {
+  // Both copies of the card ask as the same text opens: one answer. Opening a text again in this page load is never
+  // a return.
+  if (currentOpen.book !== book) {
+    const reopened = openedBooks.has(book);
+    openedBooks.add(book);
+    currentOpen = { book, decision: reopened ? Promise.resolve(null) : decideWelcome(book, landedRef) };
+  }
+  return currentOpen.decision;
+};
+
+const decideWelcome = async (book, landedRef) => {
+  const { place } = await placeBefore(book, Date.now());
+  const prompts = readPrompts();
+  const show =
+    historyEnabled() &&
+    !!place &&
+    !prompts.welcomeDone &&
+    (Sefaria._uid
+      ? (prompts.welcomeShown || 0) < WELCOME_MAX_IGNORED
+      : (prompts.welcomeShownOn || {})[book] !== localDay()) &&
+    Date.now() - (place.time_stamp || 0) * 1000 >= RETURN_AFTER_MS &&
+    (!landedRef || segmentsApart(place.ref, landedRef) >= SEGMENTS_AWAY) &&
+    !checkSiteModal();
+  if (!show) return null;
+  writePrompts(
+    Sefaria._uid
+      ? { welcomeShown: (prompts.welcomeShown || 0) + 1 }
+      : { welcomeShownOn: { ...(prompts.welcomeShownOn || {}), [book]: localDay() } }
+  );
+  return place;
+};
+
+// Runs the decision as the reader opens a text; called by whichever copy of the card is mounted.
+const useWelcomeTrigger = (book, landedRef) => {
+  useEffect(() => {
+    if (!book || !historyEnabled()) return undefined;
+    let cancelled = false;
+    welcomeDecision(book, landedRef).then((place) => {
+      if (!cancelled) setInterceptors({ welcome: place ? { book, place } : null });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [book]); // the place they landed on is read once, on opening
+};
+
+// The first-read note: once ever, for a reader with nothing saved yet, after 30+ seconds in the reader (by then their
+// place is saved).
+let readerSince = null;
+const useFirstReadTrigger = () => {
+  useEffect(() => {
+    if (!historyEnabled() || readPrompts().firstReadShown) return undefined;
+    readerSince = readerSince || Date.now();
+    let timer = null;
+    let cancelled = false;
+    placeBefore(null, PAGE_LOADED_AT).then(({ read_before: readBefore }) => {
+      if (cancelled || readBefore) return;
+      timer = setTimeout(
+        () => {
+          if (readPrompts().firstReadShown || interceptors.welcome) return;
+          writePrompts({ firstReadShown: true });
+          setInterceptors({ firstRead: true });
+        },
+        Math.max(0, readerSince + FIRST_READ_AFTER_MS - Date.now())
+      );
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, []);
+};
 
 // Logged out, value first: "Take me there" takes them to their place, and the card then turns into the sign-up pitch.
 // Kept outside the component so it survives the card remounting as the reader navigates (in-app, no reload).
-// Mockup: compare logged-out versions. ?cl_lo=link (one card, "Sign up" link line), ?cl_lo=circles (one card, pitch and
-// sign-in circles under the button). Default: two steps — the welcome card with the "Sign up" link line, then after
-// "Take me there" the sign-up step with the circles.
-const LOGGED_OUT_STYLE =
-  typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('cl_lo') || 'twostep' : 'twostep';
+// Two steps: the welcome card with the "Sign up" link line, then after "Take me there" the sign-up step with the
+// round sign-in buttons.
 
-const welcomeBackFlow = { step: 'welcome', done: false, signUpAt: 0 };
+const welcomeBackFlow = { step: 'welcome', done: false, signUpAt: 0, book: null };
 // After "Take me there", the card steps aside so they see they've arrived, then the sign-up step fades in.
 const SIGN_UP_STEP_DELAY_MS = 1500;
+const SIGN_UP_STEP_SECONDS = 8; // the sign-up step closes on its own, paused while hovered or focused
 
 // A function, not a module-level element: Sefaria._() needs Sefaria.interfaceLang, which the server sets only after
 // this file loads (calling it at load crashed Node SSR).
@@ -995,31 +968,65 @@ const signInButtons = () => (
   </span>
 );
 
-const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
+// A place to show when the demo forces the card for a text with none saved
+const DEMO_PLACE = { book: 'Genesis', ref: 'Genesis 6:3', he_ref: 'בראשית ו׳:ג׳', versions: {} };
+
+// `book` and `landedRef`: the text open in the reader (the main panel on desktop) and where the reader landed in it.
+const CurrentlyLearningWelcomeBack = ({ book, landedRef, placement = 'mobile' }) => {
   const anchorRef = useIconAnchor(placement === 'mobile');
+  useWelcomeTrigger(book, landedRef);
+  const { welcome } = useInterceptors();
   const [dismissed, setDismissed] = useState(welcomeBackFlow.done);
   const [step, setStep] = useState(welcomeBackFlow.step);
-  const [booksBeforeVisit] = useState(() =>
-    Sefaria._uid ? Sefaria.cachedRecentBooks(PANEL_LIMIT) : PLACES_BEFORE_VISIT
-  );
-  const loadedBooks = useRecentBooks(PANEL_LIMIT);
-  const dismiss = useCallback(() => {
-    welcomeBackFlow.done = true;
-    setDismissed(true);
-  }, []);
-  // Demo panel: shown when armed, from the first step, even after ✕
+  const [paused, setPaused] = useState(false);
+  const [fading, setFading] = useState(false);
+  const [modalUp, setModalUp] = useState(false);
+  // Demo panel: shown when armed, from the first step, even after ✕, whatever the rules say
   const [demoShown, setDemoShown] = useState(false);
+  const forced = demoShown;
+  // The demo shows this text's place from before this visit, or a sample place if there's none
+  const [demoPlace, setDemoPlace] = useState(null);
+  useEffect(() => {
+    if (!forced || !book) return undefined;
+    let cancelled = false;
+    placeBefore(book, PAGE_LOADED_AT).then(({ place }) => !cancelled && setDemoPlace(place));
+    return () => {
+      cancelled = true;
+    };
+  }, [forced, book]);
   useDemoArm('welcome', () => {
     Object.assign(welcomeBackFlow, { step: 'welcome', done: false, signUpAt: 0 });
     setStep('welcome');
     setDismissed(false);
+    setFading(false);
     setDemoShown(true);
   });
+  // A new card (another text) starts from its first step
+  const shownBook = welcome ? welcome.book : null;
+  useEffect(() => {
+    if (!shownBook || welcomeBackFlow.book === shownBook) return;
+    Object.assign(welcomeBackFlow, { step: 'welcome', done: false, signUpAt: 0, book: shownBook });
+    setStep('welcome');
+    setDismissed(false);
+    setFading(false);
+  }, [shownBook]);
+  // Demo panel: "Welcome back card as: Logged out" shows the logged-out card while logged in
+  const loggedIn = !!Sefaria._uid && !readDemo().welcomeLoggedOut;
+  const close = useCallback(
+    (silence) => {
+      welcomeBackFlow.done = true;
+      setDismissed(true);
+      // Logged in, any interaction ends it for good; logged out, only ✕ does. The demo changes nothing stored.
+      if (!forced && (loggedIn || silence)) writePrompts({ welcomeDone: true });
+    },
+    [forced, loggedIn]
+  );
   useEffect(() => {
     // Tapping the icon it points at opens the list and closes this card (counts as interacting with it)
-    document.addEventListener(ENTRY_OPENED_EVENT, dismiss);
-    return () => document.removeEventListener(ENTRY_OPENED_EVENT, dismiss);
-  }, [dismiss]);
+    const onOpen = () => close(false);
+    document.addEventListener(ENTRY_OPENED_EVENT, onOpen);
+    return () => document.removeEventListener(ENTRY_OPENED_EVENT, onOpen);
+  }, [close]);
   useEffect(() => {
     if (step !== 'pause') return undefined;
     const wait = Math.max(0, welcomeBackFlow.signUpAt - Date.now());
@@ -1029,25 +1036,33 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
     }, wait);
     return () => clearTimeout(timer);
   }, [step]);
-  const books = booksBeforeVisit && booksBeforeVisit.length ? booksBeforeVisit : loadedBooks;
+  useEffect(() => {
+    // The sign-up step closes on its own after a few seconds, with a short fade
+    if (step !== 'signup' || dismissed || paused) return undefined;
+    const timer = setTimeout(() => setFading(true), SIGN_UP_STEP_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [step, dismissed, paused]);
+  const showing = !dismissed && step !== 'pause' && (forced || !!welcome);
+  useEffect(() => {
+    // A site-wide modal or banner that comes up later in the page load closes it too (the rules skip that load)
+    if (!showing || forced) return undefined;
+    const timer = setInterval(() => checkSiteModal() && setModalUp(true), 1000);
+    return () => clearInterval(timer);
+  }, [showing, forced]);
   // Never with reading history off (the phone reader mounts this without checking; desktop checks too)
-  if (!historyEnabled() || !(SHOW_WELCOME_BACK || demoShown) || dismissed || !books || step === 'pause') return null;
-  const found = books.find((b) => b.book === book) || books[0];
-  if (!found) return null;
-  // Mockup: always show a fixed place, so screenshots show a return to a different chapter
-  const item = { ...found, book: 'Genesis', ref: 'Genesis 6:3', he_ref: 'בראשית ו׳:ג׳' };
-  // Demo panel: "Welcome back card as: Logged out" shows the logged-out card while logged in
-  const loggedIn = !!Sefaria._uid && !readDemo().welcomeLoggedOut;
+  if (!historyEnabled() || !showing || (modalUp && !forced)) return null;
+  const item = forced ? (welcome && welcome.place) || demoPlace || DEMO_PLACE : welcome.place;
+  const dismiss = () => close(true);
   const takeMeThere = () => {
-    if (loggedIn || LOGGED_OUT_STYLE !== 'twostep') {
-      dismiss();
+    if (loggedIn) {
+      close(false);
     } else {
       welcomeBackFlow.step = 'pause';
       welcomeBackFlow.signUpAt = Date.now() + SIGN_UP_STEP_DELAY_MS;
       setStep('pause');
     }
   };
-  const close = (
+  const closeButton = (
     <button type="button" className="clWelcomeClose" aria-label={Sefaria._('common.close')} onClick={dismiss}>
       {closeIcon}
     </button>
@@ -1058,16 +1073,26 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
     return (
       <div
         ref={anchorRef}
-        className={`clWelcome clWelcome-b clWelcome-${placement} clWelcomeSignUpStep sans-serif`}
+        className={
+          `clWelcome clWelcome-b clWelcome-${placement} clWelcomeSignUpStep sans-serif` + (fading ? ' clFading' : '')
+        }
+        onAnimationEnd={(e) => fading && e.animationName === 'cl-fade-out' && close(false)}
         role="status"
         dir={uiDir()}
+        onMouseEnter={() => {
+          setPaused(true);
+          setFading(false); // hovering during the fade brings it back
+        }}
+        onMouseLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={() => setPaused(false)}
       >
         <span className="clWelcomeCaret" aria-hidden="true" />
         <div className="clWelcomeHead">
           <p className="clWelcomeTitle">
             <InterfaceText>currently_learning.welcome.signup_step_place</InterfaceText> <PlaceInBook item={item} />
           </p>
-          {close}
+          {closeButton}
         </div>
         <p className="clWelcomeBody">
           <InterfaceText>currently_learning.welcome.signup_step_title</InterfaceText>
@@ -1090,7 +1115,7 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
         <p className="clWelcomeTitle">
           <InterfaceText>currently_learning.welcome.title</InterfaceText>
         </p>
-        {close}
+        {closeButton}
       </div>
       <p className="clWelcomeBody">
         <InterfaceText>currently_learning.welcome.book_lead</InterfaceText>{' '}
@@ -1102,22 +1127,12 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
       <a className="clWelcomeButton" href={placeUrl(item)} onClick={takeMeThere}>
         <InterfaceText>currently_learning.welcome.go_button</InterfaceText>
       </a>
-      {!loggedIn && (LOGGED_OUT_STYLE === 'link' || LOGGED_OUT_STYLE === 'twostep') && (
+      {!loggedIn && (
         <p className="clWelcomeSub">
           <a href={'/register' + signUpNext()}>
             <InterfaceText>currently_learning.welcome.signup_link</InterfaceText>
           </a>{' '}
           <InterfaceText>currently_learning.welcome.signup_after_link</InterfaceText>
-        </p>
-      )}
-      {!loggedIn && LOGGED_OUT_STYLE === 'circles' && (
-        <p className="clWelcomeSub">
-          <span className="clWelcomeSignIn">
-            <span className="clWelcomeSignInText">
-              <InterfaceText>currently_learning.welcome.signup_short</InterfaceText>
-            </span>
-            {signInButtons()}
-          </span>
         </p>
       )}
       {loggedIn && (
@@ -1140,20 +1155,28 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
 };
 CurrentlyLearningWelcomeBack.propTypes = {
   book: PropTypes.string,
+  landedRef: PropTypes.string,
   placement: PropTypes.oneOf(['mobile', 'desktop']),
 };
 
-// First real read (mockup): the first time ever that a place is saved (30+ seconds in a book), a short note from the
+// First real read: the first time ever that a place is saved (30+ seconds in the reader), a short note from the
 // history icon, whose navy circle shows meanwhile. It closes on its own after a few seconds (paused while hovered or
-// focused), with ✕, or when the icon is tapped.
+// focused), with ✕, or when the icon is tapped. DEMO ONLY: arming it in the demo panel shows it at once.
 const FIRST_READ_SECONDS = 8;
 const CurrentlyLearningFirstRead = ({ placement = 'mobile' }) => {
   const anchorRef = useIconAnchor(placement === 'mobile');
-  const [visible, setVisible] = useState(FIRST_READ_MOCKUP);
+  useFirstReadTrigger();
+  const { firstRead } = useInterceptors();
+  const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
   const [fading, setFading] = useState(false); // the timed close fades out; ✕ and the icon close at once
-  // No dot afterwards: the toast is the one-time signal (shown once ever, in the real build)
-  const close = useCallback(() => setVisible(false), []);
+  useEffect(() => {
+    if (firstRead) setVisible(true);
+  }, [firstRead]);
+  const close = useCallback(() => {
+    setVisible(false);
+    setInterceptors({ firstRead: false });
+  }, []);
   useDemoArm('firstread', () => {
     setPaused(false);
     setFading(false);
@@ -1167,10 +1190,10 @@ const CurrentlyLearningFirstRead = ({ placement = 'mobile' }) => {
   useEffect(() => {
     // Opening the list it points at closes it too
     if (!visible) return undefined;
-    const onOpen = () => setVisible(false);
+    const onOpen = close;
     document.addEventListener(ENTRY_OPENED_EVENT, onOpen);
     return () => document.removeEventListener(ENTRY_OPENED_EVENT, onOpen);
-  }, [visible]);
+  }, [visible, close]);
   if (!visible || !historyEnabled()) return null; // never with reading history off
   return (
     <div
@@ -1227,7 +1250,7 @@ const CurrentlyLearningHistory = () => {
     setLoading(true);
     Sefaria.loadDailyPlaces(before).then(
       (data) => {
-        // MOCKUP: ?cl_books=0 stands for no history here too
+        // DEMO ONLY: the demo panel's "Texts in your history: 0" stands for no history here too
         const none = BOOKS_CAP === -1;
         setPlaces((current) => (current || []).concat(none ? [] : data.places || []));
         setOlder(none ? null : (data.older ?? null));

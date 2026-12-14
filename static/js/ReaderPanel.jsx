@@ -1641,7 +1641,10 @@ class ReaderControls extends Component {
         </div>
         {/* Welcome back card, hanging from the history icon */}
         {showCurrentlyLearning && !connectionsHeader && (
-          <CurrentlyLearningWelcomeBack book={this.props.currentBook()} />
+          <CurrentlyLearningWelcomeBack
+            book={this.props.currentBook()}
+            landedRef={(this.props.highlightedRefs && this.props.highlightedRefs[0]) || this.props.currentRef}
+          />
         )}
         {showCurrentlyLearning && !connectionsHeader && <CurrentlyLearningFirstRead />}
       </header>

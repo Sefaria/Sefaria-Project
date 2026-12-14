@@ -40,29 +40,10 @@
   height: var(--icon-medium);
   flex-shrink: 0;
 }
-.currentlyLearning .clList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: var(--border-width-thin) solid var(--border-default);
-}
-.currentlyLearning .clRow {
-  border-bottom: var(--border-width-thin) solid var(--border-default);
-}
-.currentlyLearning .clRowMain {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-medium);
-  padding: var(--spacing-medium) 0;
-}
 .currentlyLearning .clStripe {
   width: var(--global-border-width-400);
   align-self: stretch;
   flex-shrink: 0;
-}
-.currentlyLearning .clRowText {
-  flex: 1;
-  min-width: 0;
 }
 .currentlyLearning .clBook {
   margin: 0;
@@ -76,12 +57,6 @@
   margin: var(--spacing-2xsmall) 0 0;
   font-size: var(--sans-serif-small-font-size);
   color: var(--text-muted);
-}
-.currentlyLearning .clActions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xsmall);
-  flex-shrink: 0;
 }
 .currentlyLearning .clIconButton {
   width: var(--spacing-5xlarge);
@@ -108,59 +83,10 @@
   width: var(--icon-medium);
   height: var(--icon-medium);
 }
-.currentlyLearning .clExpandButton img {
-  transition: transform 0.15s ease;
-}
-.currentlyLearning .clExpandButton.expanded img {
-  transform: rotate(180deg);
-}
-.currentlyLearning .clVisits {
-  list-style: none;
-  margin: 0;
-  padding-block: 0 var(--spacing-large);
-  padding-inline: var(--spacing-large) 0;
-  font-size: var(--sans-serif-small-font-size);
-}
-.currentlyLearning .clVisits li {
-  min-height: var(--spacing-3xlarge);
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-small);
-  color: var(--text-muted);
-}
-.currentlyLearning .clVisits a {
-  color: var(--text-link);
-  padding: var(--spacing-small) 0;
-}
-.currentlyLearning .clEmptyState {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-medium);
-  padding-block: var(--spacing-medium);
-  padding-inline: 0 var(--spacing-medium);
-  background: var(--surface-subtle);
-  border: var(--border-width-thin) dashed var(--border-default);
-  border-top: none;
-}
-.currentlyLearning .clEmptyState .clStripe {
-  background: var(--border-default);
-}
-.currentlyLearning .clHeader + .clEmptyState {
-  border-top: var(--border-width-thin) dashed var(--border-default);
-}
 .currentlyLearning .clEmptyTitle {
   margin: 0;
   font-size: var(--serif-body-font-size);
   color: var(--text-secondary);
-}
-.currentlyLearning .clEmptyBody {
-  margin: var(--spacing-2xsmall) 0 0;
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-secondary);
-}
-.currentlyLearning .clEmptyBody a {
-  color: var(--text-link);
-  text-decoration: underline;
 }
 .currentlyLearning .clCards {
   list-style: none;
@@ -214,12 +140,6 @@
   margin: var(--spacing-xsmall) 0 0;
   font-size: var(--sans-serif-small-font-size);
   color: var(--text-secondary);
-}
-.currentlyLearning .clCard .clPin {
-  flex-shrink: 0;
-  width: var(--icon-small);
-  height: var(--icon-small);
-  color: var(--icon-muted);
 }
 .currentlyLearning .clCard .clCardWhen {
   margin: var(--spacing-2xsmall) 0 0;
@@ -359,12 +279,6 @@
   outline-offset: var(--spacing-2xsmall);
 }
 
-.sefaria-common-button.clSecondary {
-  --theme-button-background: var(--surface-page);
-  --theme-button-text: var(--action-primary);
-  --theme-button-border: var(--border-default);
-}
-
 .clViewToggle {
   display: flex;
   gap: var(--spacing-2xlarge);
@@ -448,8 +362,6 @@
   color: var(--text-secondary);
 }
 
-.header .clDropdownPanel .clVisits a,
-.header .clDropdownPanel .clEmptyBody a,
 .header .clDropdownPanel .clPanelFooter a {
   color: var(--text-link);
 }
@@ -665,10 +577,6 @@
   color: var(--text-link);
 }
 
-.currentlyLearning .clCompactMessage {
-  margin: var(--spacing-small) 0;
-}
-
 .clSheetBox {
   position: fixed;
   inset: 0;
@@ -723,8 +631,7 @@
   color: var(--icon-muted);
   margin-inline-end: calc(-1 * var(--spacing-medium));
 }
-.currentlyLearning.clSheet .clCompactList + .clSignIn,
-.currentlyLearning.clSheet .clCompactMessage + .clSignIn {
+.currentlyLearning.clSheet .clCompactList + .clSignIn {
   padding-top: var(--spacing-small);
   border-top: var(--border-width-thin) solid var(--border-default);
 }
@@ -761,39 +668,6 @@
   align-items: center;
   gap: var(--spacing-xsmall);
   cursor: default;
-}
-.clViewToggleButton.locked .clLockIcon {
-  width: 13px;
-  height: 13px;
-}
-
-.currentlyLearning .clGhostRow {
-  border-bottom-style: dashed;
-}
-.currentlyLearning .clGhostRow .clBook {
-  color: var(--text-muted);
-}
-.currentlyLearning .clGhostRow .clStripe {
-  background: var(--border-default);
-}
-
-.clPitch {
-  margin-top: var(--spacing-2xlarge);
-  text-align: center;
-}
-.clPitch .clSignInText {
-  max-width: 420px;
-  margin-inline: auto;
-}
-
-.currentlyLearning .clPitchTitle {
-  margin: 0 0 var(--spacing-xsmall);
-  text-align: center;
-  font-size: var(--sans-serif-body-font-size);
-  font-weight: 500;
-  color: var(--text-primary);
-  text-transform: none;
-  letter-spacing: normal;
 }
 
 @keyframes cl-fade-in {
@@ -840,29 +714,6 @@
   height: var(--icon-large);
 }
 
-.currentlyLearning.clRows-card .clHomeCompact {
-  border-top: none;
-}
-.currentlyLearning.clRows-card .clHomeCompact .clCompactList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-small);
-}
-.currentlyLearning.clRows-card .clHomeCompact .clCompactRow {
-  border: var(--border-width-thin) solid var(--border-default);
-  border-top: var(--global-border-width-400) solid var(--cl-category-color, var(--border-default));
-  background: var(--surface-page);
-}
-.currentlyLearning.clRows-card .clHomeCompact .clCompactRow > a {
-  padding: var(--spacing-small) var(--spacing-small) var(--spacing-small) var(--spacing-medium);
-}
-.currentlyLearning.clRows-card .clHomeCompact .clCompactRow .clStripe {
-  display: none;
-}
-.currentlyLearning.clRows-card .clHomeCompact .clCompactRow:last-child {
-  border-bottom: var(--border-width-thin) solid var(--border-default);
-}
-
 .currentlyLearning.clRows-tint .clHomeCompact,
 .currentlyLearning.clSheet {
   border-top: none;
@@ -900,21 +751,6 @@
     border-top: none;
   }
 }
-.currentlyLearning.clRows-outline .clHomeCompact {
-  border-top: none;
-}
-.currentlyLearning.clRows-outline .clHomeCompact .clCompactList {
-  border: var(--border-width-thin) solid var(--border-default);
-  border-radius: var(--global-dimension-100);
-  overflow: hidden;
-}
-.currentlyLearning.clRows-outline .clHomeCompact .clCompactRow > a {
-  padding: var(--spacing-small) var(--spacing-small) var(--spacing-small) 0;
-}
-.currentlyLearning.clRows-outline .clHomeCompact .clCompactRow:last-child {
-  border-bottom: none;
-}
-
 @media (min-width: 843px) and (max-width: 1086px) {
   .currentlyLearning .clCards > li {
     grid-column: auto !important;
@@ -923,95 +759,6 @@
     display: none;
   }
 }
-.currentlyLearning .clHomeCompact .clCompactRow.clCompactEmpty,
-.currentlyLearning[class*=clSep-] .clHomeCompact .clCompactRow.clCompactEmpty {
-  display: block;
-  min-height: 0;
-  margin: var(--spacing-small) 0 0;
-  padding: 0;
-  border: none;
-  background: none;
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-muted);
-}
-
-.currentlyLearning .clHomeCompact .clCompactSignUp {
-  margin: var(--spacing-small) 0 var(--spacing-medium);
-  padding: var(--spacing-large);
-  border: var(--border-width-thin) dashed var(--border-default);
-  background: var(--surface-subtle);
-  text-align: center;
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp .clEmptyTitle {
-  margin: 0;
-  font-size: var(--serif-body-font-size);
-  line-height: 1.25;
-  color: var(--text-primary);
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp .clSignIn {
-  margin-top: var(--spacing-small);
-  padding-top: 0;
-  border-top: none;
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp .clSignInOptions {
-  justify-content: center;
-  gap: var(--spacing-2xlarge);
-  margin-top: var(--spacing-large);
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp .clSignInOption,
-.currentlyLearning .clHomeCompact .clCompactSignUp .clSignInCircle {
-  width: var(--spacing-6xlarge);
-  height: var(--spacing-6xlarge);
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp .clSignInCircle img,
-.currentlyLearning .clHomeCompact .clCompactSignUp .clSignInCircle svg {
-  width: 22px;
-  height: 22px;
-}
-
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpNoTitle {
-  padding-block: var(--spacing-medium);
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpNoTitle .clSignIn {
-  margin-top: 0;
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpNoTitle .clSignInOptions {
-  margin-top: var(--spacing-small);
-}
-
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpInline {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-small);
-  padding: var(--spacing-small) var(--spacing-small) var(--spacing-small) var(--spacing-medium);
-  text-align: start;
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpInline .clSignInText {
-  flex: 1 1 auto;
-  margin: 0;
-  font-size: var(--sans-serif-small-font-size);
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpInline .clSignInOptions {
-  flex-shrink: 0;
-  margin: 0;
-  gap: 0;
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpInline .clSignInOption {
-  width: var(--spacing-5xlarge);
-  height: var(--spacing-5xlarge);
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpInline .clSignInCircle {
-  width: var(--spacing-4xlarge);
-  height: var(--spacing-4xlarge);
-}
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpInline .clSignInCircle img,
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpInline .clSignInCircle svg {
-  width: var(--icon-medium);
-  height: var(--icon-medium);
-}
-
 .currentlyLearning .clSignUpCard .clSignUpLine {
   margin: var(--spacing-small) 0 0;
   font-size: var(--sans-serif-small-font-size);
@@ -1047,27 +794,6 @@
   }
   .currentlyLearning .clCards {
     display: none;
-  }
-  .currentlyLearning.clMobile-row .clHomeCompact {
-    display: none;
-  }
-  .currentlyLearning.clMobile-row .clCards {
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-template-rows: repeat(4, auto);
-    grid-auto-columns: 72%;
-    gap: 0 var(--spacing-medium);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin-inline: calc(-1 * var(--spacing-large));
-    padding: 0 var(--spacing-large) var(--spacing-small);
-    scroll-padding-inline: var(--spacing-large);
-    scrollbar-width: none;
-  }
-  .currentlyLearning.clMobile-row .clCard {
-    scroll-snap-align: start;
-    grid-column: auto !important;
   }
   .currentlyLearning:has(.clHomeCompact) {
     margin-bottom: var(--spacing-3xlarge);
@@ -1114,21 +840,6 @@
   }
 }
 @media (max-width: 842px) {
-  .currentlyLearning.clSep-line:has(.clHomeCompact) {
-    margin-bottom: 0;
-    padding-bottom: var(--spacing-large);
-    border-bottom: var(--border-width-thin) solid var(--border-default);
-  }
-  .currentlyLearning.clSep-line:has(.clHomeCompact) + * {
-    margin-top: var(--spacing-large);
-  }
-  .currentlyLearning.clSep-card:has(.clHomeCompact) {
-    padding: var(--spacing-large);
-    background: var(--surface-subtle);
-  }
-  .currentlyLearning.clSep-card:has(.clHomeCompact) .clCompactRow {
-    background: var(--surface-page);
-  }
   .currentlyLearning.clSep-band:has(.clHomeCompact) {
     margin-inline: calc(-1 * var(--spacing-large));
     padding: var(--spacing-medium) var(--spacing-large);
@@ -1399,21 +1110,6 @@
   max-width: 400px;
 }
 
-.clHeaderButton.clHasDot {
-  position: relative;
-}
-.clHeaderButton.clHasDot::after {
-  content: "";
-  position: absolute;
-  top: calc(50% - 11px);
-  inset-inline-end: calc(50% - 11px);
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--feedback-error-text);
-  box-shadow: 0 0 0 2px var(--surface-page);
-}
-
 .clWelcome.clToast {
   display: flex;
   align-items: center;
@@ -1468,11 +1164,13 @@
   max-width: calc(100% - 2 * var(--spacing-large));
 }
 
-.clWelcome.clToast.clFading {
+.clWelcome.clToast.clFading,
+.clWelcome.clWelcomeSignUpStep.clFading {
   animation: cl-fade-out 0.3s ease-in forwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .clWelcome.clToast.clFading {
+  .clWelcome.clToast.clFading,
+  .clWelcome.clWelcomeSignUpStep.clFading {
     animation-duration: 0.2s;
   }
 }
@@ -1586,10 +1284,6 @@
   height: var(--icon-medium);
 }
 
-.clWelcomeSignInText {
-  min-width: 0;
-}
-
 .clWelcomeSignUpStep .clWelcomeSignIn {
   margin-top: var(--spacing-medium);
 }
@@ -1693,33 +1387,6 @@
   }
 }
 @media (max-width: 842px) {
-  .currentlyLearning.clSep-band.clEdge-border .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
-    border: var(--border-width-thin) solid var(--border-default);
-    border-inline-start: none;
-  }
-  .currentlyLearning.clSep-band.clEdge-color .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
-    border: var(--border-width-thin) solid var(--cl-category-color, var(--border-default));
-  }
-  .currentlyLearning.clSep-band.clEdge-color .clHomeCompact .clCompactRow:not(.clCompactEmpty) .clStripe {
-    display: none;
-  }
-  .currentlyLearning.clSep-band.clEdge-color .clHomeCompact .clCompactRow:not(.clCompactEmpty) > a {
-    padding-inline-start: var(--spacing-medium);
-  }
-  .currentlyLearning.clSep-band.clEdge-shadow .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
-    box-shadow: var(--shadow-small);
-  }
-  .currentlyLearning.clSep-band.clEdge-list .clHomeCompact .clCompactList {
-    gap: 0;
-  }
-  .currentlyLearning.clSep-band.clEdge-list .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
-    background: none;
-    border: none;
-    border-bottom: var(--border-width-thin) solid var(--border-default);
-  }
-  .currentlyLearning.clSep-band.clEdge-list .clHomeCompact .clCompactRow:not(.clCompactEmpty):last-of-type {
-    border-bottom: none;
-  }
   .currentlyLearning.clSep-band.clEdge-inset .clHomeCompact .clCompactList {
     gap: 0;
   }
@@ -1733,27 +1400,6 @@
   }
   .currentlyLearning.clSep-band.clEdge-inset .clHomeCompact .clCompactRow:not(.clCompactEmpty):last-of-type {
     border-bottom: none;
-  }
-  .currentlyLearning.clSep-band.clEdge-split .clHomeCompact .clCompactList {
-    gap: var(--spacing-2xlarge);
-  }
-  .currentlyLearning.clSep-band.clEdge-split .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
-    background: none;
-    border: none;
-  }
-  .currentlyLearning.clSep-band.clEdge-split .clHomeCompact .clCompactRow:not(.clCompactEmpty) .clCompactText {
-    padding-block: 0;
-  }
-  .currentlyLearning.clSep-band.clEdge-darker:has(.clHomeCompact) {
-    background: var(--border-subtle);
-  }
-}
-@media (max-width: 842px) {
-  .currentlyLearning.clGap-12 .clHomeCompact .clCompactList {
-    gap: var(--spacing-medium);
-  }
-  .currentlyLearning.clGap-16 .clHomeCompact .clCompactList {
-    gap: var(--spacing-large);
   }
 }
 .interface-hebrew .currentlyLearning .clArrow {
@@ -1817,45 +1463,6 @@
 
 .currentlyLearning.clPanelBody .clEntryPitch {
   margin-top: var(--spacing-small);
-}
-
-.currentlyLearning.clPanelBody .clJump {
-  margin-top: var(--spacing-2xlarge);
-}
-.currentlyLearning.clPanelBody .clJump .clJumpHead {
-  margin: 0 0 var(--spacing-xsmall);
-  font-size: var(--sans-serif-body-font-size);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.currentlyLearning.clPanelBody .clJump .clJumpLabel {
-  display: block;
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-muted);
-}
-
-.currentlyLearning.clPanelBody .clEmptyPlain {
-  padding-block: var(--spacing-large);
-}
-.currentlyLearning.clPanelBody .clEmptyPlain p {
-  margin: 0;
-}
-.currentlyLearning.clPanelBody .clEmptyPlain .clEmptyLead {
-  font-size: var(--sans-serif-body-font-size);
-  color: var(--text-primary);
-}
-.currentlyLearning.clPanelBody .clEmptyPlain .clEmptyNote {
-  margin-top: var(--spacing-small);
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-muted);
-}
-.currentlyLearning.clPanelBody .clEmptyPlain .clSignUpLink {
-  color: var(--text-primary);
-  text-decoration: underline;
-}
-
-.header .clDropdownPanel .currentlyLearning.clPanelBody .clEmptyPlain .clSignUpLink {
-  color: var(--text-primary);
 }
 
 .currentlyLearning.clPanelBody .clLoggedOutEmpty,

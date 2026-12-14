@@ -372,7 +372,10 @@ const Header = (props) => {
           {Sefaria._uid && (props.module === Sefaria.LIBRARY_MODULE ? librarySavedIcon : voicesNotificationIcon)}
 
           {props.module === Sefaria.LIBRARY_MODULE && (
-            <CurrentlyLearningHeaderDropdown inReader={props.firstPanel?.mode === 'Text'} />
+            <CurrentlyLearningHeaderDropdown
+              inReader={props.firstPanel?.mode === 'Text'}
+              firstPanel={props.firstPanel}
+            />
           )}
 
           <ModuleSwitcher />

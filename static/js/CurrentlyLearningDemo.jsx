@@ -1,6 +1,6 @@
 // DEMO ONLY (design/currently-learning): a "Demo" button on Cauldrons and localhost that forces the Currently
 // Learning states, so they can be shown without editing URLs or opening a logged-out window. Never shown on
-// sefaria.org. Remove with the other cl_* mockup params before this ships.
+// sefaria.org. Remove before this ships.
 // Settings live in localStorage. Arming an interceptor shows it in the next text opened; the other settings reload
 // the page, since the code reads them once at load.
 // Nothing here calls Sefaria._() at load: the server hasn't set the interface language yet then.
@@ -159,21 +159,26 @@ const DemoPanel = () => {
             value={!!demo.historyOff}
             onPick={(v) => setAndReload({ historyOff: v })}
           />
-          <Choice
-            label="Dot on the history icon"
-            options={[
-              [false, 'Off'],
-              [true, 'On'],
-            ]}
-            value={!!demo.dot}
-            onPick={(v) => setAndReload({ dot: v })}
-          />
           <button
             type="button"
             className="clDemoLink clDemoReset"
             onClick={() => {
+              // Also forgets which interceptors showed and were answered (browser and account), so the real rules
+              // start over
               window.localStorage.removeItem(KEY);
-              window.location.reload();
+              window.localStorage.removeItem('currently_learning_prompts');
+              const reload = () => window.location.reload();
+              if (Sefaria._uid) {
+                Sefaria.editProfileAPI({
+                  settings: {
+                    currently_learning_prompts: {
+                      welcomeDone: false,
+                      welcomeShown: 0,
+                      firstReadShown: false,
+                    },
+                  },
+                }).then(reload, reload);
+              } else reload();
             }}
           >
             Reset everything

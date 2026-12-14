@@ -73,33 +73,11 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 
   // Rows: the header's list and the history page
-  .clList {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border-top: var(--border-width-thin) solid var(--border-default);
-  }
-
-  .clRow {
-    border-bottom: var(--border-width-thin) solid var(--border-default);
-  }
-
-  .clRowMain {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-medium);
-    padding: var(--spacing-medium) 0;
-  }
 
   .clStripe {
     width: var(--global-border-width-400); // TODO(design system): core token, no semantic border width above 2px yet
     align-self: stretch;
     flex-shrink: 0;
-  }
-
-  .clRowText {
-    flex: 1;
-    min-width: 0;
   }
 
   .clBook {
@@ -115,13 +93,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
     margin: var(--spacing-2xsmall) 0 0;
     font-size: var(--sans-serif-small-font-size);
     color: var(--text-muted);
-  }
-
-  .clActions {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-xsmall);
-    flex-shrink: 0;
   }
 
   .clIconButton {
@@ -144,73 +115,14 @@ $icon-button-radius: 6px; // NO TOKEN: radius
     }
   }
 
-  .clExpandButton {
-    img {
-      transition: transform 0.15s ease;
-    }
-
-    &.expanded img {
-      transform: rotate(180deg);
-    }
-  }
-
   // A book's places on each day (history page)
-  .clVisits {
-    list-style: none;
-    margin: 0;
-    padding-block: 0 var(--spacing-large);
-    padding-inline: var(--spacing-large) 0;
-    font-size: var(--sans-serif-small-font-size);
-
-    li {
-      min-height: var(--spacing-3xlarge);
-      display: flex;
-      align-items: center;
-      gap: var(--spacing-small);
-      color: var(--text-muted);
-    }
-
-    a {
-      color: var(--text-link);
-      padding: var(--spacing-small) 0;
-    }
-  }
 
   // The logged-out invitation to sign up
-  .clEmptyState {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-medium);
-    padding-block: var(--spacing-medium);
-    padding-inline: 0 var(--spacing-medium);
-    background: var(--surface-subtle);
-    border: var(--border-width-thin) dashed var(--border-default);
-    border-top: none;
-
-    .clStripe {
-      background: var(--border-default);
-    }
-  }
-
-  .clHeader + .clEmptyState {
-    border-top: var(--border-width-thin) dashed var(--border-default);
-  }
 
   .clEmptyTitle {
     margin: 0;
     font-size: var(--serif-body-font-size);
     color: var(--text-secondary);
-  }
-
-  .clEmptyBody {
-    margin: var(--spacing-2xsmall) 0 0;
-    font-size: var(--sans-serif-small-font-size);
-    color: var(--text-secondary);
-
-    a {
-      color: var(--text-link);
-      text-decoration: underline; // inline text links: WCAG 2.5.8's inline exception covers the small target
-    }
   }
 
   // Homepage cards, left to right
@@ -270,13 +182,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
       margin: var(--spacing-xsmall) 0 0;
       font-size: var(--sans-serif-small-font-size);
       color: var(--text-secondary);
-    }
-
-    .clPin {
-      flex-shrink: 0;
-      width: var(--icon-small);
-      height: var(--icon-small);
-      color: var(--icon-muted);
     }
 
     .clCardWhen {
@@ -454,13 +359,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
-.sefaria-common-button.clSecondary {
-  // The library theme has no working secondary variant (its .secondary rule targets voices only).
-  --theme-button-background: var(--surface-page);
-  --theme-button-text: var(--action-primary);
-  --theme-button-border: var(--border-default);
-}
-
 // History page: Books / All activity
 .clViewToggle {
   display: flex;
@@ -552,8 +450,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
 
 // The header's link colors would otherwise override these
 .header .clDropdownPanel {
-  .clVisits a,
-  .clEmptyBody a,
   .clPanelFooter a {
     color: var(--text-link);
   }
@@ -787,10 +683,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   color: var(--text-link);
 }
 
-.currentlyLearning .clCompactMessage {
-  margin: var(--spacing-small) 0;
-}
-
 // Mobile: a sheet from the trailing edge, 85% wide
 .clSheetBox {
   position: fixed;
@@ -841,8 +733,7 @@ $icon-button-radius: 6px; // NO TOKEN: radius
     margin-inline-end: calc(-1 * var(--spacing-medium));
   }
 
-  .clCompactList + .clSignIn,
-  .clCompactMessage + .clSignIn {
+  .clCompactList + .clSignIn {
     padding-top: var(--spacing-small);
     border-top: var(--border-width-thin) solid var(--border-default);
   }
@@ -889,43 +780,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   align-items: center;
   gap: var(--spacing-xsmall);
   cursor: default;
-
-  .clLockIcon {
-    width: 13px; // NO TOKEN: size
-    height: 13px;
-  }
-}
-
-.currentlyLearning .clGhostRow {
-  border-bottom-style: dashed;
-
-  .clBook {
-    color: var(--text-muted);
-  }
-
-  .clStripe {
-    background: var(--border-default);
-  }
-}
-
-.clPitch {
-  margin-top: var(--spacing-2xlarge);
-  text-align: center;
-
-  .clSignInText {
-    max-width: 420px; // NO TOKEN: size
-    margin-inline: auto;
-  }
-}
-
-.currentlyLearning .clPitchTitle {
-  margin: 0 0 var(--spacing-xsmall);
-  text-align: center;
-  font-size: var(--sans-serif-body-font-size);
-  font-weight: 500; // NO TOKEN: typography
-  color: var(--text-primary);
-  text-transform: none;
-  letter-spacing: normal;
 }
 
 @keyframes cl-fade-in {
@@ -983,37 +837,7 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
-// MOCKUP ?cl_rows=: lighter ways to set the phone homepage rows apart than the plain list
-// card: each book a small card (border, category color bar on top)
-.currentlyLearning.clRows-card .clHomeCompact {
-  border-top: none;
-
-  .clCompactList {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-small);
-  }
-
-  .clCompactRow {
-    border: var(--border-width-thin) solid var(--border-default);
-    border-top: var(--global-border-width-400) solid var(--cl-category-color, var(--border-default)); // TODO(design system): core token, no semantic border width above 2px yet
-    background: var(--surface-page);
-
-    & > a {
-      padding: var(--spacing-small) var(--spacing-small) var(--spacing-small) var(--spacing-medium);
-    }
-
-    .clStripe {
-      display: none;
-    }
-  }
-
-  .clCompactRow:last-child {
-    border-bottom: var(--border-width-thin) solid var(--border-default);
-  }
-}
-
-// tint (the design): each row on a pale gray, no borders, the color stripe kept, a little space between. The side
+// Phone homepage rows, tinted (the design): each row on a pale gray, no borders, the color stripe kept, a little space between. The side
 // sheet's rows match.
 .currentlyLearning.clRows-tint .clHomeCompact,
 .currentlyLearning.clSheet {
@@ -1057,25 +881,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
-// outline: one rounded outline around the list, rows split by hairlines, the color stripe kept
-.currentlyLearning.clRows-outline .clHomeCompact {
-  border-top: none;
-
-  .clCompactList {
-    border: var(--border-width-thin) solid var(--border-default);
-    border-radius: var(--global-dimension-100); // core token (no radius tokens yet; see the revisit list)
-    overflow: hidden;
-  }
-
-  .clCompactRow > a {
-    padding: var(--spacing-small) var(--spacing-small) var(--spacing-small) 0;
-  }
-
-  .clCompactRow:last-child {
-    border-bottom: none;
-  }
-}
-
 // Tablet widths (843–1086px): one row of 2, never wrapping onto a second row (Penina, 2026-12-09; tried 3 narrower
 // cards and the phone rows). The third book, or the empty slot beside 2 books, is hidden; the slot or sign-up box
 // beside 1 book takes one column.
@@ -1091,111 +896,8 @@ $icon-button-radius: 6px; // NO TOKEN: radius
 
 // Phones, stacked: the dashed row for books to come, and the logged-out sign-up box (as on desktop)
 // Logged in with one book: a plain note under the row, no box (a box read as an empty book)
-.currentlyLearning .clHomeCompact .clCompactRow.clCompactEmpty,
-.currentlyLearning[class*='clSep-'] .clHomeCompact .clCompactRow.clCompactEmpty {
-  display: block;
-  min-height: 0;
-  margin: var(--spacing-small) 0 0;
-  padding: 0;
-  border: none;
-  background: none;
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-muted);
-}
 
-.currentlyLearning .clHomeCompact .clCompactSignUp {
-  margin: var(--spacing-small) 0 var(--spacing-medium);
-  padding: var(--spacing-large);
-  border: var(--border-width-thin) dashed var(--border-default);
-  background: var(--surface-subtle);
-  text-align: center;
-
-  .clEmptyTitle {
-    margin: 0;
-    font-size: var(--serif-body-font-size);
-    line-height: 1.25; // NO TOKEN: typography
-    color: var(--text-primary);
-  }
-
-  .clSignIn {
-    margin-top: var(--spacing-small);
-    padding-top: 0;
-    border-top: none;
-  }
-
-  // The Library Assistant wall's phone size, as the welcome back card
-  .clSignInOptions {
-    justify-content: center;
-    gap: var(--spacing-2xlarge);
-    margin-top: var(--spacing-large);
-  }
-
-  .clSignInOption,
-  .clSignInCircle {
-    width: var(--spacing-6xlarge);
-    height: var(--spacing-6xlarge);
-  }
-
-  .clSignInCircle img,
-  .clSignInCircle svg {
-    width: 22px; // NO TOKEN: the LA wall's phone icon size
-    height: 22px;
-  }
-}
-
-// MOCKUP ?cl_lo_phone=notitle: the stacked box without its title
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpNoTitle {
-  padding-block: var(--spacing-medium);
-
-  .clSignIn {
-    margin-top: 0;
-  }
-
-  .clSignInOptions {
-    margin-top: var(--spacing-small);
-  }
-}
-
-// MOCKUP ?cl_lo_phone=inline: the line beside the buttons
-.currentlyLearning .clHomeCompact .clCompactSignUp.clCompactSignUpInline {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-small);
-  padding: var(--spacing-small) var(--spacing-small) var(--spacing-small) var(--spacing-medium);
-  text-align: start;
-
-  .clSignInText {
-    flex: 1 1 auto;
-    margin: 0;
-    font-size: var(--sans-serif-small-font-size);
-    line-height: 1.4; // NO TOKEN: typography
-    color: var(--text-secondary);
-  }
-
-  .clSignInOptions {
-    flex-shrink: 0;
-    margin: 0;
-    gap: 0;
-  }
-
-  .clSignInOption {
-    width: var(--spacing-5xlarge);
-    height: var(--spacing-5xlarge);
-  }
-
-  .clSignInCircle {
-    width: var(--spacing-4xlarge);
-    height: var(--spacing-4xlarge);
-
-    img,
-    svg {
-      width: var(--icon-medium);
-      height: var(--icon-medium);
-    }
-  }
-}
-
-// MOCKUP ?cl_hp_buttons=off, desktop: the sign-up card's line with a link, no buttons
+// Logged out, desktop: the sign-up card's line with a link, no buttons
 .currentlyLearning .clSignUpCard .clSignUpLine {
   margin: var(--spacing-small) 0 0;
   font-size: var(--sans-serif-small-font-size);
@@ -1214,7 +916,7 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   padding-block: var(--spacing-medium);
 }
 
-// MOCKUP ?cl_lo_phone=line: one line, no buttons
+// Logged out, phones: one line under their book, no buttons
 .currentlyLearning .clCompactSignUpLine {
   margin: 0;
   padding: var(--spacing-small) 0;
@@ -1237,33 +939,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
 
   .currentlyLearning .clCards {
     display: none;
-  }
-
-  // MOCKUP ?cl_mobile=row: one row of cards you swipe through, the next one peeking in
-  .currentlyLearning.clMobile-row {
-    .clHomeCompact {
-      display: none;
-    }
-
-    .clCards {
-      display: grid;
-      grid-auto-flow: column;
-      grid-template-columns: none;
-      grid-template-rows: repeat(4, auto);
-      grid-auto-columns: 72%;
-      gap: 0 var(--spacing-medium);
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      margin-inline: calc(-1 * var(--spacing-large));
-      padding: 0 var(--spacing-large) var(--spacing-small);
-      scroll-padding-inline: var(--spacing-large);
-      scrollbar-width: none;
-    }
-
-    .clCard {
-      scroll-snap-align: start;
-      grid-column: auto !important; // one card wide here, whatever the desktop span
-    }
   }
 
   .currentlyLearning:has(.clHomeCompact) {
@@ -1335,29 +1010,8 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
-// MOCKUP ?cl_sep=: setting the phone homepage section apart from "Browse the Library"
+// Phones: setting the homepage section apart from "Browse the Library"
 @include breakpoint(mobile) {
-  // line: a hairline under the section, halfway down the gap
-  .currentlyLearning.clSep-line:has(.clHomeCompact) {
-    margin-bottom: 0;
-    padding-bottom: var(--spacing-large);
-    border-bottom: var(--border-width-thin) solid var(--border-default);
-
-    & + * {
-      margin-top: var(--spacing-large);
-    }
-  }
-
-  // card: the whole section in a pale gray card within the page gutters; the rows turn white on it
-  .currentlyLearning.clSep-card:has(.clHomeCompact) {
-    padding: var(--spacing-large);
-    background: var(--surface-subtle);
-
-    .clCompactRow {
-      background: var(--surface-page);
-    }
-  }
-
   // band: the whole section on the pale gray, edge to edge; the rows turn white on it
   .currentlyLearning.clSep-band:has(.clHomeCompact) {
     margin-inline: calc(-1 * var(--spacing-large));
@@ -1696,24 +1350,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   max-width: 400px; // NO TOKEN: where long lines wrap
 }
 
-// "Something for you here": a small dot on the history icon's top trailing corner, ringed in the bar's color so it
-// reads cleanly against the icon
-.clHeaderButton.clHasDot {
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: calc(50% - 11px);
-    inset-inline-end: calc(50% - 11px);
-    width: 8px; // NO TOKEN: size
-    height: 8px;
-    border-radius: 50%;
-    background: var(--feedback-error-text); // the design system's red (validation-red-700)
-    box-shadow: 0 0 0 2px var(--surface-page);
-  }
-}
-
 // First real read toast: the welcome card's container, as one line of text and a close button
 .clWelcome.clToast {
   display: flex;
@@ -1777,8 +1413,9 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   max-width: calc(100% - 2 * var(--spacing-large));
 }
 
-// The toast's timed close: a slow fade with a slight lift. Reduced motion: a plain, quicker fade.
-.clWelcome.clToast.clFading {
+// The toast's and the sign-up step's timed close: a slow fade with a slight lift. Reduced motion: a plain, quicker fade.
+.clWelcome.clToast.clFading,
+.clWelcome.clWelcomeSignUpStep.clFading {
   animation: cl-fade-out 0.3s ease-in forwards;
 
   @media (prefers-reduced-motion: reduce) {
@@ -1910,10 +1547,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
-.clWelcomeSignInText {
-  min-width: 0;
-}
-
 // Step 2 (logged out): the text on the start edge like step 1; the round sign-in buttons centered under it
 .clWelcomeSignUpStep {
   .clWelcomeSignIn {
@@ -2042,49 +1675,8 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
-// MOCKUP ?cl_edge=: more contrast for the white rows on the gray band (white on --surface-subtle is ~1.04:1)
+// Phones: the rows on the gray band (white on --surface-subtle is ~1.04:1, so no white fill)
 @include breakpoint(mobile) {
-  // border: a hairline around each white row
-  .currentlyLearning.clSep-band.clEdge-border .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
-    border: var(--border-width-thin) solid var(--border-default);
-    border-inline-start: none;
-  }
-
-  // color: a thin outline all around in the book's category color, instead of the thick left bar
-  .currentlyLearning.clSep-band.clEdge-color .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
-    border: var(--border-width-thin) solid var(--cl-category-color, var(--border-default));
-
-    .clStripe {
-      display: none;
-    }
-
-    & > a {
-      padding-inline-start: var(--spacing-medium);
-    }
-  }
-
-  // shadow: the white rows lifted off the band with the design system's small shadow
-  .currentlyLearning.clSep-band.clEdge-shadow .clHomeCompact .clCompactRow:not(.clCompactEmpty) {
-    box-shadow: var(--shadow-small);
-  }
-
-  // list: no white fill, no border; the rows sit on the band, divided by hairlines
-  .currentlyLearning.clSep-band.clEdge-list .clHomeCompact {
-    .clCompactList {
-      gap: 0;
-    }
-
-    .clCompactRow:not(.clCompactEmpty) {
-      background: none;
-      border: none;
-      border-bottom: var(--border-width-thin) solid var(--border-default);
-    }
-
-    .clCompactRow:not(.clCompactEmpty):last-of-type {
-      border-bottom: none;
-    }
-  }
-
   // inset: the plain list, but each book's color stripe stops short of the hairlines, so the stripes don't join into
   // one bar and each book reads on its own
   .currentlyLearning.clSep-band.clEdge-inset .clHomeCompact {
@@ -2106,40 +1698,6 @@ $icon-button-radius: 6px; // NO TOKEN: radius
     .clCompactRow:not(.clCompactEmpty):last-of-type {
       border-bottom: none;
     }
-  }
-
-  // split: no fill, no lines; the books sit on the band with real space between them, each marked by its own stripe
-  .currentlyLearning.clSep-band.clEdge-split .clHomeCompact {
-    .clCompactList {
-      gap: var(--spacing-2xlarge); // 24px
-    }
-
-    .clCompactRow:not(.clCompactEmpty) {
-      background: none;
-      border: none;
-
-      .clCompactText {
-        padding-block: 0;
-      }
-    }
-  }
-
-  // darker: the band one gray step darker (gray-100)
-  .currentlyLearning.clSep-band.clEdge-darker:has(.clHomeCompact) {
-    background: var(
-      --border-subtle
-    ); // NO TOKEN as a surface: gray-100, only a border token has it (--surface-hover is gray-100 too but means hover)
-  }
-}
-
-// MOCKUP ?cl_gap=12|16: more gray between the phone rows
-@include breakpoint(mobile) {
-  .currentlyLearning.clGap-12 .clHomeCompact .clCompactList {
-    gap: var(--spacing-medium);
-  }
-
-  .currentlyLearning.clGap-16 .clHomeCompact .clCompactList {
-    gap: var(--spacing-large);
   }
 }
 
@@ -2235,51 +1793,8 @@ $icon-button-radius: 6px; // NO TOKEN: radius
 }
 
 // Logged in with nothing yet: today's learning
-.currentlyLearning.clPanelBody .clJump {
-  margin-top: var(--spacing-2xlarge);
-
-  .clJumpHead {
-    margin: 0 0 var(--spacing-xsmall);
-    font-size: var(--sans-serif-body-font-size);
-    font-weight: 600; // NO TOKEN: typography
-    color: var(--text-primary);
-  }
-
-  .clJumpLabel {
-    display: block;
-    font-size: var(--sans-serif-small-font-size);
-    color: var(--text-muted);
-  }
-}
 
 // Nothing read yet (logged in or out): plain text, no box (Penina, 2026-12-13)
-.currentlyLearning.clPanelBody .clEmptyPlain {
-  padding-block: var(--spacing-large);
-
-  p {
-    margin: 0;
-  }
-
-  .clEmptyLead {
-    font-size: var(--sans-serif-body-font-size);
-    color: var(--text-primary);
-  }
-
-  .clEmptyNote {
-    margin-top: var(--spacing-small);
-    font-size: var(--sans-serif-small-font-size);
-    color: var(--text-muted);
-  }
-
-  .clSignUpLink {
-    color: var(--text-primary);
-    text-decoration: underline;
-  }
-}
-
-.header .clDropdownPanel .currentlyLearning.clPanelBody .clEmptyPlain .clSignUpLink {
-  color: var(--text-primary); // the header's own link color otherwise wins in the desktop dropdown
-}
 
 // Empty states (Penina 2026-12-13): line, sample rows (logged out: one, then sign-up line and buttons; logged in: three)
 .currentlyLearning.clPanelBody .clLoggedOutEmpty,

@@ -4564,6 +4564,7 @@ Sefaria.unpackBaseProps = function (props) {
     'full_name',
     'profile_pic_url',
     'is_history_enabled',
+    'currently_learning_prompts',
     'translation_language_preference_suggestion',
     'following',
     'blocking',
