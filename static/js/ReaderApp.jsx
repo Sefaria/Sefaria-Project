@@ -2342,6 +2342,11 @@ class ReaderApp extends Component {
     this.setSinglePanelState({ menuOpen: 'notes' });
   }
   showHistory() {
+    // Logged-in only, as the server's /history (Penina, 2026-12-14): logged out, in-app links open the log-in page
+    if (!Sefaria._uid) {
+      this.handleAuthNavigate(withNext('/login', '/history'));
+      return;
+    }
     this.setSinglePanelState({ menuOpen: 'history' });
   }
   showTopics() {
