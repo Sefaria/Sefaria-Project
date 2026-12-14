@@ -112,7 +112,7 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
   const tools: ToolRow[] = [
     { key: "add", label: { en: "Add to Sheet", he: "הוספה לדף מקורות" }, icon: "file-plus", view: mode("Add To Sheet") },
     { key: "dictionaries", label: { en: "Dictionaries", he: "מילונים" }, icon: "book", view: mode("Lexicon") },
-    ...(showCompare ? [{ key: "compare", label: { en: "Compare Text", he: "טקסט להשוואה" }, icon: "columns" as const, view: mode("Add Connection") }] : []),
+    ...(showCompare ? [{ key: "compare", label: { en: "Compare Text", he: "טקסט להשוואה" }, icon: "columns" as const, view: mode("Compare") }] : []),
     { key: "notes", label: { en: "Notes", he: "הערות" }, icon: "note", view: mode("Notes"), count: notesCount, alwaysShow: true },
     { key: "share", label: { en: "Share", he: "שיתוף" }, icon: "share", view: mode("Share") },
     { key: "feedback", label: { en: "Feedback", he: "משוב" }, icon: "message", view: mode("Feedback") },

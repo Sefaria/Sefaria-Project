@@ -65,6 +65,9 @@ import { contentDraft, lexiconEntryQueryOptions, lexiconIdentity, lexiconNameOf,
 import { LexiconContentEdit, LexiconHeadwordEdit } from "~/ui/LexiconEditView/LexiconEditView";
 import { tocStructures, type TocIndexRecord } from "~/lib/toc/model";
 import { TocView } from "~/ui/TocView/TocView";
+import { CompareView } from "~/ui/CompareView/CompareView";
+import type { Catalog } from "~/lib/catalog/toc";
+import { MIN_SUGGEST_LENGTH } from "~/lib/search/autocomplete";
 import { mergeTextResultsVersions, searchPathQueryOptions, textSearchQueryOptions, type SearchHit } from "~/lib/search/text-search";
 import { versionApiToParam } from "~/lib/workspace/url";
 import { SidebarSearch } from "~/ui/SidebarSearch/SidebarSearch";
@@ -137,6 +140,9 @@ export interface ConnectionsPaneProps {
   /** The texts open in every panel (each panel's chosen verse or section), for Add Connection (the old allOpenRefs). */
   allOpenRefs?: string[];
   onClose: () => void;
+  /** Compare Text (CON-066): offered only where panels sit side by side; opening a place in a new panel beside this one. */
+  showCompare?: boolean;
+  onCompareText?: (ref: string) => void;
   /** The sidebar's own language (`lang2`) and changing it (the aleph / ayin button in its header). */
   lang?: "en" | "he";
   onLang?: (lang: "en" | "he") => void;
@@ -813,6 +819,14 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
     );
   }
 
+  if (view.view === "mode" && view.mode === "Compare" && props.onCompareText) {
+    return (
+      <ConnectionsPanel label="Compare Text" back={{ href: resourcesHref, label: <InterfaceText en="Resources" he="קישורים וכלים" /> }} onClose={onClose}>
+        <CompareSection catalog={catalog} onOpen={props.onCompareText} />
+      </ConnectionsPanel>
+    );
+  }
+
   if (view.view === "mode") {
     // Sidebar tools not built yet in this reader: say so, and link to the same view on sefaria.org.
     const label = view.mode;
@@ -849,6 +863,7 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
               notesCount={notesQ.data?.length ?? 0}
               findingsCount={findingsCount}
               assetsCount={assetsLab ? selectedAssets.length : undefined}
+              showCompare={props.showCompare && !!props.onCompareText}
             />
             {/* the connections above came from /api/links; a cold /api/related (sheets, topics…) can end in a 504 after 15 s */}
             <PartLoad q={resourcesQ} what={RESOURCES} />
@@ -1009,6 +1024,50 @@ export function ConnectionsPane(props: ConnectionsPaneProps) {
       </div>
       <SignUpModal kind={kind} onClose={close} next={location.href} />
     </>
+  );
+}
+
+/**
+ * Compare Text's data (CON-066): completions for the words typed, the chosen book's table of contents, and what Enter does with the
+ * words (a ref opens beside; a whole book shows its contents). Opening a place hands it to the panel, which opens it beside.
+ */
+function CompareSection({ catalog, onOpen }: { catalog: Catalog | undefined; onOpen: (ref: string) => void }) {
+  const qc = useQueryClient();
+  const [query, setQuery] = useState("");
+  const [book, setBook] = useState<string>();
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(query.trim()), 200);
+    return () => clearTimeout(t);
+  }, [query]);
+  const namesQ = useQuery({ ...nameQueryOptions(settled, ["ref"], null), enabled: settled.length >= MIN_SUGGEST_LENGTH });
+  const completions = settled.length >= MIN_SUGGEST_LENGTH ? (namesQ.data?.completion_objects ?? []).filter((o) => o.type === "ref").map((o) => o.title).slice(0, 8) : undefined;
+  const detailsQ = useQuery({ ...indexDetailsQueryOptions(book ?? ""), enabled: !!book });
+  const record = detailsQ.data as unknown as TocIndexRecord | undefined;
+  const structures = record?.schema ? tocStructures(record) : [];
+  const submit = async (words: string) => {
+    const d = await qc.fetchQuery(nameQueryOptions(words, ["ref"], null));
+    if (d.is_ref && d.ref) {
+      if (d.is_book) {
+        setBook(d.ref);
+        setQuery("");
+      } else onOpen(d.ref);
+    }
+  };
+  return (
+    <CompareView
+      catalog={catalog}
+      query={query}
+      onQuery={setQuery}
+      completions={completions}
+      onSubmit={(w) => void submit(w)}
+      book={book}
+      onBook={(t) => {
+        setBook(t);
+        setQuery("");
+      }}
+      bookToc={book && !detailsQ.isPending ? <TocView structures={structures} onOpenRef={onOpen} /> : undefined}
+    />
   );
 }
 

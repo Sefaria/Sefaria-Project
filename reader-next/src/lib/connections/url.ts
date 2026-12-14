@@ -21,6 +21,8 @@ export const SIDEBAR_MODES = [
   "Findings",
   // interactive pages (Claude assets) on the passage, behind the linked_panels lab; new in this reader (CON-075)
   "Assets",
+  // Compare Text: find a text and open it beside this one (CON-066; the old compare panel had no `with` value of its own)
+  "Compare",
 ] as const;
 export type SidebarModeName = (typeof SIDEBAR_MODES)[number];
 
