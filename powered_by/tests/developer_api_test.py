@@ -131,6 +131,27 @@ class VerificationTest(DeveloperApiTestCase):
         self.assertEqual(mimetype, "text/html")
         self.assertIn('href="%s"' % link, html)
 
+    def test_the_confirmation_email_is_in_hebrew_for_a_hebrew_interface(self):
+        self.client.cookies["interfaceLang"] = "hebrew"
+
+        self.call("post", "confirmation")
+
+        message = mail.outbox[0]
+        html = message.alternatives[0][0]
+        self.assertEqual(message.subject, "אישור כתובת הדוא״ל להגדרות המפתחים בספריא")
+        self.assertIn("הקישור בתוקף ל־3 ימים.", message.body)
+        self.assertIn('<html lang="he" dir="rtl">', html)
+        self.assertIn("הקישור בתוקף ל־3 ימים.", html)
+
+    def test_the_confirmation_email_is_in_english_for_an_english_interface(self):
+        self.client.cookies["interfaceLang"] = "english"
+
+        self.call("post", "confirmation")
+
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "Confirm your email for Sefaria Developer Settings")
+        self.assertIn('<html lang="en" dir="ltr">', message.alternatives[0][0])
+
     def test_the_confirmation_email_turns_off_mandrill_click_tracking(self):
         self.call("post", "confirmation")
 
