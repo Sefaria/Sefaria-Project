@@ -34,10 +34,11 @@ const writeDemo = (patch) => {
 
 // Whether an armed interceptor should show now. It shows in the next text: a text opened in the app (another path
 // than where it was armed), or any page loaded after it was armed. Both the phone and desktop copies of an
-// interceptor ask, so a fresh "yes" is repeated for a moment.
+// interceptor ask, so a fresh "yes" is repeated for a while (on a slow phone the reader's copy mounts seconds after
+// the header's).
 const shownAt = {};
 const takeArmed = (kind) => {
-  if (shownAt[kind] && Date.now() - shownAt[kind] < 3000) return true;
+  if (shownAt[kind] && Date.now() - shownAt[kind] < 10000) return true;
   const demo = readDemo();
   if (demo.arm !== kind) return false;
   if (demo.armedAt === window.location.pathname && demo.armedTime > PAGE_LOADED_AT) return false;

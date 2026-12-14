@@ -759,7 +759,7 @@ const WELCOME_MAX_IGNORED = 3; // logged in, it stops after 3 appearances withou
 const FIRST_READ_AFTER_MS = 30 * 1000; // the first-read note: 30+ seconds in the reader
 
 // What's been shown and answered: on the account logged in (profile setting), in this browser logged out.
-//   welcomeDone: interacted with (logged in) or ✕ (logged out): never again, for any text
+//   welcomeDone: interacted with (Take me there, ✕ or opening the list): never again, for any text
 //   welcomeShown: logged in, how many times it has shown
 //   welcomeShownOn: logged out, {book: local day} it last showed, for once per book per day
 //   firstReadShown: the first-read note has shown
@@ -949,7 +949,8 @@ const useFirstReadTrigger = () => {
 // Two steps: the welcome card with the "Sign up" link line, then after "Take me there" the sign-up step with the
 // round sign-in buttons.
 
-const welcomeBackFlow = { step: 'welcome', done: false, signUpAt: 0, book: null };
+// `demo`: armed from the demo panel (kept here too, so a remounted card stays shown)
+const welcomeBackFlow = { step: 'welcome', done: false, signUpAt: 0, book: null, demo: false };
 // After "Take me there", the card steps aside so they see they've arrived, then the sign-up step fades in.
 const SIGN_UP_STEP_DELAY_MS = 1500;
 const SIGN_UP_STEP_SECONDS = 8; // the sign-up step closes on its own, paused while hovered or focused
@@ -982,7 +983,7 @@ const CurrentlyLearningWelcomeBack = ({ book, landedRef, placement = 'mobile' })
   const [fading, setFading] = useState(false);
   const [modalUp, setModalUp] = useState(false);
   // Demo panel: shown when armed, from the first step, even after ✕, whatever the rules say
-  const [demoShown, setDemoShown] = useState(false);
+  const [demoShown, setDemoShown] = useState(welcomeBackFlow.demo);
   const forced = demoShown;
   // The demo shows this text's place from before this visit, or a sample place if there's none
   const [demoPlace, setDemoPlace] = useState(null);
@@ -995,7 +996,7 @@ const CurrentlyLearningWelcomeBack = ({ book, landedRef, placement = 'mobile' })
     };
   }, [forced, book]);
   useDemoArm('welcome', () => {
-    Object.assign(welcomeBackFlow, { step: 'welcome', done: false, signUpAt: 0 });
+    Object.assign(welcomeBackFlow, { step: 'welcome', done: false, signUpAt: 0, demo: true });
     setStep('welcome');
     setDismissed(false);
     setFading(false);
@@ -1012,18 +1013,15 @@ const CurrentlyLearningWelcomeBack = ({ book, landedRef, placement = 'mobile' })
   }, [shownBook]);
   // Demo panel: "Welcome back card as: Logged out" shows the logged-out card while logged in
   const loggedIn = !!Sefaria._uid && !readDemo().welcomeLoggedOut;
-  const close = useCallback(
-    (silence) => {
-      welcomeBackFlow.done = true;
-      setDismissed(true);
-      // Logged in, any interaction ends it for good; logged out, only ✕ does. The demo changes nothing stored.
-      if (!forced && (loggedIn || silence)) writePrompts({ welcomeDone: true });
-    },
-    [forced, loggedIn]
-  );
+  const close = useCallback(() => {
+    welcomeBackFlow.done = true;
+    setDismissed(true);
+    // Any interaction ends it for good, logged in or out. The demo changes nothing stored.
+    if (!forced) writePrompts({ welcomeDone: true });
+  }, [forced]);
   useEffect(() => {
     // Tapping the icon it points at opens the list and closes this card (counts as interacting with it)
-    const onOpen = () => close(false);
+    const onOpen = () => close();
     document.addEventListener(ENTRY_OPENED_EVENT, onOpen);
     return () => document.removeEventListener(ENTRY_OPENED_EVENT, onOpen);
   }, [close]);
@@ -1052,11 +1050,13 @@ const CurrentlyLearningWelcomeBack = ({ book, landedRef, placement = 'mobile' })
   // Never with reading history off (the phone reader mounts this without checking; desktop checks too)
   if (!historyEnabled() || !showing || (modalUp && !forced)) return null;
   const item = forced ? (welcome && welcome.place) || demoPlace || DEMO_PLACE : welcome.place;
-  const dismiss = () => close(true);
+  const dismiss = () => close();
   const takeMeThere = () => {
     if (loggedIn) {
-      close(false);
+      close();
     } else {
+      // Logged out, the card goes on to the sign-up step, but this interaction already ends it for good
+      if (!forced) writePrompts({ welcomeDone: true });
       welcomeBackFlow.step = 'pause';
       welcomeBackFlow.signUpAt = Date.now() + SIGN_UP_STEP_DELAY_MS;
       setStep('pause');
@@ -1076,7 +1076,7 @@ const CurrentlyLearningWelcomeBack = ({ book, landedRef, placement = 'mobile' })
         className={
           `clWelcome clWelcome-b clWelcome-${placement} clWelcomeSignUpStep sans-serif` + (fading ? ' clFading' : '')
         }
-        onAnimationEnd={(e) => fading && e.animationName === 'cl-fade-out' && close(false)}
+        onAnimationEnd={(e) => fading && e.animationName === 'cl-fade-out' && close()}
         role="status"
         dir={uiDir()}
         onMouseEnter={() => {
