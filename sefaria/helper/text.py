@@ -79,6 +79,16 @@ def resize_text(title, new_structure, upsize_in_place=False):
     [["One1", "One2"], ["Two1", "Two2"], ["Three1", "Three2"]] - >["One1 One2", "Two1 Two2", "Three1 Three2"]
 
     """
+    if Index._on_postgres():
+        from text_model.repository.mongo_face import PostgresWriteNotImplemented
+
+        # this function rewrites old-style index documents (top-level `sectionNames`) and whole version documents
+        # in MongoDB, with no history, links or version state; the model-based helper does the same change on both
+        # backends and moves the text with its node
+        raise PostgresWriteNotImplemented(
+            "resize_text writes the index and texts collections directly: use "
+            "sefaria.helper.schema.change_node_structure(node, section_names) on Postgres"
+        )
     index = db.index.find_one({"title": title})
     if not index:
         return False
@@ -178,6 +188,18 @@ def merge_text_versions(version1, version2, text_title, language, warn=False):
             print("WARNING - %s & %s have overlapping content. Aborting." % (version1, version2))
 
         merged_text, sources = merge_texts([v1.chapter, v2.chapter], [version1, version2])
+
+    if Version._on_postgres():
+        # one unit of work: the merged text, version2's history moved to version1's edition (by key), the delete
+        from text_model.repository.write_history import move_history
+        from text_model.repository.write_unit import write_unit
+
+        with write_unit(f"merge_text_versions:{text_title}"):
+            v1.chapter = merged_text
+            v1.save()
+            move_history(text_title, v2.__dict__.get("_pg_edition_id"), v1.__dict__.get("_pg_edition_id"))
+            v2.delete()
+        return {"status": "ok"}
 
     v1.chapter = merged_text
     v1.save()
@@ -280,12 +302,25 @@ def modify_many_texts_and_make_report(rewrite_function, versions_query=None, ret
             return rewrite_function(text_obj)
         return text_obj, total
 
-    texts_collection = db.texts
-    versions_to_change = texts_collection.find(versions_query)
-    bulk_operations = []
     output = io.BytesIO()
     report = csv.writer(output)
     report.writerow(["index", "versionTitle", "replaces number"])
+    if Version._on_postgres():
+        # one version at a time through the model: a save writes only the cells whose string changed, and no
+        # version's text stays in memory after it (no notifications, as the raw write on MongoDB runs none)
+        metadata = Version._collection().find(versions_query, {"title": 1, "versionTitle": 1, "language": 1})
+        for found in list(metadata):
+            version = Version().load({"_id": found["_id"]})
+            new_text, replaces = replace_in_text_object(version.chapter)
+            if replaces or return_zeros:
+                report.writerow([version.title, version.versionTitle, replaces])
+            if replaces:
+                version.chapter = new_text
+                version.save(override_dependencies=True)
+        return output.getvalue()
+    texts_collection = db.texts
+    versions_to_change = texts_collection.find(versions_query)
+    bulk_operations = []
     for version in versions_to_change:
         new_text, replaces = replace_in_text_object(version["chapter"])
         if replaces or return_zeros:
@@ -317,6 +352,20 @@ def split_text_section(oref, direction, old_version_title, new_version_title):
     new_chunk.actual_lang = new_chunk.actual_lang or old_chunk.version().actualLanguage
     new_chunk.text = old_chunk.text
     new_chunk.save()
+
+    if Version._on_postgres():
+        # the history of the moved segments follows them to the new version's edition (by key)
+        from text_model.repository.write_history import move_history
+
+        move_history(
+            oref.index.title,
+            old_chunk.version().__dict__.get("_pg_edition_id"),
+            Version().load(new_chunk._condition_query).__dict__.get("_pg_edition_id"),
+            oref=oref,
+        )
+        old_chunk.text = JaggedTextArray(old_chunk.text).constant_mask(constant="").array()
+        old_chunk.save()
+        return
 
     # Rewrite History -- db.history is permanently keyed on the legacy language field, not direction
     lang = get_legacy_lang_from_direction(direction)

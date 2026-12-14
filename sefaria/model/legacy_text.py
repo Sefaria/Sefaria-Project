@@ -210,6 +210,9 @@ class LegacyTextChunk(AbstractTextRecord, metaclass=TextFamilyDelegator):
         self._sanitize()
         self._trim_ending_whitespace()
 
+        if Version._on_postgres():
+            return self._save_postgres()
+
         if not self.version():
             self.full_version = Version(
                 {
@@ -240,6 +243,26 @@ class LegacyTextChunk(AbstractTextRecord, metaclass=TextFamilyDelegator):
         self._oref.recalibrate_next_prev_refs(len(self.text))
         self._update_link_language_availability()
 
+        return self
+
+    def _save_postgres(self):
+        """`save` on Postgres: the write of the real-language `TextChunk` for the same ref, version title and
+        direction (one unit of work, only this ref's section read and written; complete-model.md Decided 58, 64). The
+        legacy language is the direction; a version this save creates gets the legacy code as its language, as the
+        document MongoDB stores for it is normalised."""
+        from sefaria.constants.model import get_direction_from_legacy_lang
+
+        from .text import TextChunk
+
+        direction = get_direction_from_legacy_lang(self.lang)
+        chunk = TextChunk(self._oref, vtitle=self.vtitle, direction=direction)
+        if not chunk.version():
+            chunk = TextChunk(self._oref, vtitle=self.vtitle, direction=direction, actual_lang=self.lang)
+        chunk.text = self.text
+        if self.versionSource:
+            chunk.versionSource = self.versionSource
+        chunk.save(force_save=True)
+        self.full_version = chunk.full_version
         return self
 
     def _pad(self, content):
@@ -777,9 +800,15 @@ class TextFamily:
                 # then count how many links came from that version. If any- do the wrapping.
                 from . import Link
 
-                query = oref.ref_regex_query()
-                query.update({"inline_citation": True})  # , "source_text_oid": {"$in": c.version_ids()}
-                if Link().load(query) is not None:
+                if Link._on_postgres():
+                    from text_model.repository.links import has_inline_citation_starting_in
+
+                    has_inline_citation = has_inline_citation_starting_in(oref)
+                else:
+                    query = oref.ref_regex_query()
+                    query.update({"inline_citation": True})  # , "source_text_oid": {"$in": c.version_ids()}
+                    has_inline_citation = Link().load(query) is not None
+                if has_inline_citation:
                     link_wrapping_reg, title_nodes = library.get_regex_and_titles_for_ref_wrapping(
                         c.ja().flatten_to_string(), lang=language, citing_only=True
                     )

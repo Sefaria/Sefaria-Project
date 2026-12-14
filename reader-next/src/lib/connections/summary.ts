@@ -111,10 +111,23 @@ export function tocDescription(catalog: Catalog, book: string, categories: reado
 }
 
 export function linkSummary(rawLinks: readonly RelatedLink[], ctx: SummaryContext): CategorySummary[] {
-  const links = withoutEssays(dedupeLinks(rawLinks));
+  return summaryOfCounts(
+    withoutEssays(dedupeLinks(rawLinks)).map((l) => ({ link: l, count: 1, hasEn: l.sourceHasEn })),
+    ctx,
+  );
+}
+
+/** What the summary reads of a link: where it leads, by category, collective title and book. */
+export type SummaryLink = Pick<RelatedLink, "category" | "collectiveTitle" | "index_title">;
+
+/**
+ * The summary of links already counted: each entry stands for `count` links like `link` (one link, from a list of links; every link
+ * of a verse into one book, from the text model's link counts, `tm-links.ts`). Entries come in the order of the links they stand for.
+ */
+export function summaryOfCounts(entries: readonly { link: SummaryLink; count: number; hasEn: boolean }[], ctx: SummaryContext): CategorySummary[] {
   const byCategory = new Map<string, CategorySummary & { bookMap: Map<string, BookSummary> }>();
 
-  const bookFor = (cat: CategorySummary & { bookMap: Map<string, BookSummary> }, l: RelatedLink): BookSummary => {
+  const bookFor = (cat: CategorySummary & { bookMap: Map<string, BookSummary> }, l: SummaryLink): BookSummary => {
     const name = l.collectiveTitle.en;
     let b = cat.bookMap.get(name);
     if (!b) {
@@ -146,13 +159,13 @@ export function linkSummary(rawLinks: readonly RelatedLink[], ctx: SummaryContex
     return c;
   };
 
-  for (const l of links) {
+  for (const { link: l, count, hasEn } of entries) {
     const c = catFor(l.category);
-    c.count++;
-    c.hasEnglish ||= l.sourceHasEn;
+    c.count += count;
+    c.hasEnglish ||= hasEn;
     const b = bookFor(c, l);
-    b.count++;
-    b.hasEnglish ||= l.sourceHasEn;
+    b.count += count;
+    b.hasEnglish ||= hasEn;
   }
 
   // Commentators present in the section but not on this selection are listed with a zero count.

@@ -1,3 +1,4 @@
+import contextlib
 import re
 
 import structlog
@@ -176,6 +177,33 @@ def get_notes(oref, public=True, uid=None, context=1):
     return notes
 
 
+def _texts_read_in_bulk(linkset, with_text, splits):
+    """On Postgres (the `text` domain), with text: a context in which the text of every section the links name is
+    read in one bulk read (text_model.repository.versions.prefetched_sections) instead of one `TextChunk` read per
+    section and language below. Elsewhere it does nothing."""
+    from text_model.backend import uses_postgres
+
+    if not with_text or not uses_postgres("text"):
+        return contextlib.nullcontext()
+    from text_model.repository.versions import prefetched_sections
+
+    # below, a section's text is only cut to the positions of the links' refs in it (`subarray`, `distance`): only
+    # those strings are rendered
+    needed = {}
+    for link in linkset:
+        for tref in link.refs:
+            try:
+                oref = Ref(tref)
+                if oref.is_spanning():
+                    splits[oref] = oref.split_spanning_ref()  # reused below: it reads the version state
+                for oref in splits.get(oref, [oref]):
+                    positions = needed.setdefault(oref.top_section_ref(), [])
+                    positions.append(([i - 1 for i in oref.sections], [i - 1 for i in oref.toSections]))
+            except (InputError, AttributeError):
+                continue  # skipped below as well
+    return prefetched_sections(list(needed), needed)
+
+
 def get_links(tref, with_text=True, with_sheet_links=False, categories=None, public_sheets=None):
     """
     Return a list of links tied to 'ref' in client format.
@@ -196,165 +224,169 @@ def get_links(tref, with_text=True, with_sheet_links=False, categories=None, pub
     texts = {}
 
     linkset = LinkSet(oref)
-    # For all links that mention ref (in any position)
-    for link in linkset:
-        # each link contains 2 refs in a list
-        # find the position (0 or 1) of "anchor", the one we're getting links for
-        # If both sides of the ref are in the same section of a text, only one direction will be used.  bug? maybe not.
-        if reRef:
-            pos = 0 if any(re.match(reRef, tref) for tref in link.expandedRefs0) else 1
-        else:
-            pos = 0 if any(nRef == tref[:lenRef] for tref in link.expandedRefs0) else 1
-        try:
-            # Skip any anchor refs that aren't segment level.  Unrolling the call to is_segment_level() here, just to save the N function calls.
-            anchor_ref = Ref(link.refs[pos])
-            node_depth = getattr(anchor_ref.index_node, "depth", None)
-            if node_depth is None or len(anchor_ref.sections) != node_depth:
+    splits = {}  # Ref -> its split_spanning_ref(), when computed for the bulk read
+    with _texts_read_in_bulk(linkset, with_text, splits):
+        # For all links that mention ref (in any position)
+        for link in linkset:
+            # each link contains 2 refs in a list
+            # find the position (0 or 1) of "anchor", the one we're getting links for
+            # If both sides of the ref are in the same section of a text, only one direction will be used.  bug? maybe not.
+            if reRef:
+                pos = 0 if any(re.match(reRef, tref) for tref in link.expandedRefs0) else 1
+            else:
+                pos = 0 if any(nRef == tref[:lenRef] for tref in link.expandedRefs0) else 1
+            try:
+                # Skip any anchor refs that aren't segment level.  Unrolling the call to is_segment_level() here, just to save the N function calls.
+                anchor_ref = Ref(link.refs[pos])
+                node_depth = getattr(anchor_ref.index_node, "depth", None)
+                if node_depth is None or len(anchor_ref.sections) != node_depth:
+                    continue
+
+                # Skip any related refs that are super section level
+                source_ref = Ref(link.refs[0 if pos == 1 else 1])
+                node_depth = getattr(source_ref.index_node, "depth", None)
+                if node_depth is None or len(source_ref.sections) + 1 < node_depth:
+                    continue
+
+                if link.refs[pos] in get_talmud_perek_ref_set() or link.refs[pos] in get_parasha_ref_set():
+                    # don't return links to perek level talmud or parasha refs even though they are technically segment level.
+                    continue
+
+                com = format_link_object_for_client(link, False, nRef, pos)
+            except InputError:
+                logger.warning(f"Bad link: {link.refs[0]} - {link.refs[1]}")
+                continue
+            except AttributeError as e:
+                logger.error(f"AttributeError in presenting link: {link.refs[0]} - {link.refs[1]} : {e}")
                 continue
 
-            # Skip any related refs that are super section level
-            source_ref = Ref(link.refs[0 if pos == 1 else 1])
-            node_depth = getattr(source_ref.index_node, "depth", None)
-            if node_depth is None or len(source_ref.sections) + 1 < node_depth:
-                continue
-
-            if link.refs[pos] in get_talmud_perek_ref_set() or link.refs[pos] in get_parasha_ref_set():
-                # don't return links to perek level talmud or parasha refs even though they are technically segment level.
-                continue
-
-            com = format_link_object_for_client(link, False, nRef, pos)
-        except InputError:
-            logger.warning(f"Bad link: {link.refs[0]} - {link.refs[1]}")
-            continue
-        except AttributeError as e:
-            logger.error(f"AttributeError in presenting link: {link.refs[0]} - {link.refs[1]} : {e}")
-            continue
-
-        # Rather than getting text with each link, walk through all links here,
-        # caching text so that redundant DB calls can be minimized
-        # If link is spanning, split into section refs and rejoin
-        try:
-            if with_text:
-                original_com_oref = Ref(com["ref"])
-                com_orefs = original_com_oref.split_spanning_ref()
-                for com_oref in com_orefs:
-                    top_oref = com_oref.top_section_ref()
-                    # Lookup and save top level text, only if we haven't already
-                    top_nref = top_oref.normal()
-                    if top_nref not in texts:
-                        for lang in ("en", "he"):
-                            direction = get_direction_from_legacy_lang(lang)
-                            top_nref_tc = top_oref.text(direction=direction)
-                            if (
-                                not top_nref_tc._version_candidates
-                                and VersionSet({"title": top_oref.index.title}).count() == 0
-                            ):
-                                raise NoVersionFoundError(f"No text record found for '{top_oref.index.title}'")
-                            ja = top_nref_tc.ja()
-                            versionInfoMap = (
-                                None
-                                if not top_nref_tc._version_candidates
-                                else {
-                                    v.versionTitle: {
-                                        "license": getattr(v, "license", ""),
-                                        "versionTitleInHebrew": getattr(v, "versionTitleInHebrew", ""),
+            # Rather than getting text with each link, walk through all links here,
+            # caching text so that redundant DB calls can be minimized
+            # If link is spanning, split into section refs and rejoin
+            try:
+                if with_text:
+                    original_com_oref = Ref(com["ref"])
+                    com_orefs = splits.get(original_com_oref) or original_com_oref.split_spanning_ref()
+                    for com_oref in com_orefs:
+                        top_oref = com_oref.top_section_ref()
+                        # Lookup and save top level text, only if we haven't already
+                        top_nref = top_oref.normal()
+                        if top_nref not in texts:
+                            for lang in ("en", "he"):
+                                direction = get_direction_from_legacy_lang(lang)
+                                top_nref_tc = top_oref.text(direction=direction)
+                                if (
+                                    not top_nref_tc._version_candidates
+                                    and VersionSet({"title": top_oref.index.title}).count() == 0
+                                ):
+                                    raise NoVersionFoundError(f"No text record found for '{top_oref.index.title}'")
+                                ja = top_nref_tc.ja()
+                                versionInfoMap = (
+                                    None
+                                    if not top_nref_tc._version_candidates
+                                    else {
+                                        v.versionTitle: {
+                                            "license": getattr(v, "license", ""),
+                                            "versionTitleInHebrew": getattr(v, "versionTitleInHebrew", ""),
+                                        }
+                                        for v in top_nref_tc._version_candidates
                                     }
-                                    for v in top_nref_tc._version_candidates
-                                }
-                            )
-                            real_sources = (
-                                [s for s in top_nref_tc.sources if s] if top_nref_tc.sources is not None else None
-                            )
-                            if real_sources is not None and len(set(real_sources)) > 1:
-                                # genuinely merged from multiple distinct versions
-                                version = top_nref_tc.sources
-                            elif real_sources:
-                                # one candidate supplied everything, among several candidates
-                                version = real_sources[0]
-                            elif top_nref_tc.sources is None and top_nref_tc._version_candidates:
-                                # no merge was needed: exactly one candidate existed
-                                version = top_nref_tc.version().versionTitle
-                            else:
-                                # no version exists in this language, or none had content here
-                                version = None
+                                )
+                                real_sources = (
+                                    [s for s in top_nref_tc.sources if s] if top_nref_tc.sources is not None else None
+                                )
+                                if real_sources is not None and len(set(real_sources)) > 1:
+                                    # genuinely merged from multiple distinct versions
+                                    version = top_nref_tc.sources
+                                elif real_sources:
+                                    # one candidate supplied everything, among several candidates
+                                    version = real_sources[0]
+                                elif top_nref_tc.sources is None and top_nref_tc._version_candidates:
+                                    # no merge was needed: exactly one candidate existed
+                                    version = top_nref_tc.version().versionTitle
+                                else:
+                                    # no version exists in this language, or none had content here
+                                    version = None
 
-                            if isinstance(version, list):
-                                license = [versionInfoMap[vtitle]["license"] if vtitle else None for vtitle in version]
-                                versionTitleInHebrew = [
-                                    versionInfoMap[vtitle]["versionTitleInHebrew"] if vtitle else None
-                                    for vtitle in version
-                                ]
-                            elif version:
-                                license = versionInfoMap[version]["license"]
-                                versionTitleInHebrew = versionInfoMap[version]["versionTitleInHebrew"]
+                                if isinstance(version, list):
+                                    license = [
+                                        versionInfoMap[vtitle]["license"] if vtitle else None for vtitle in version
+                                    ]
+                                    versionTitleInHebrew = [
+                                        versionInfoMap[vtitle]["versionTitleInHebrew"] if vtitle else None
+                                        for vtitle in version
+                                    ]
+                                elif version:
+                                    license = versionInfoMap[version]["license"]
+                                    versionTitleInHebrew = versionInfoMap[version]["versionTitleInHebrew"]
+                                else:
+                                    license = None
+                                    versionTitleInHebrew = None
+                                if top_nref not in texts:
+                                    texts[top_nref] = {}
+                                texts[top_nref][lang] = {
+                                    "ja": ja,
+                                    "version": version,
+                                    "license": license,
+                                    "versionTitleInHebrew": versionTitleInHebrew,
+                                }
+                        com_sections = [i - 1 for i in com_oref.sections]
+                        com_toSections = [i - 1 for i in com_oref.toSections]
+                        for lang, (attr, versionAttr, licenseAttr, vtitleInHeAttr) in (
+                            ("he", ("he", "heVersionTitle", "heLicense", "heVersionTitleInHebrew")),
+                            ("en", ("text", "versionTitle", "license", "versionTitleInHebrew")),
+                        ):
+                            temp_nref_data = texts[top_nref][lang]
+                            # Because of how the jagged arrays work, res may be either a single line or a list of lines
+                            res = temp_nref_data["ja"].subarray(com_sections[1:], com_toSections[1:]).array()
+                            if (
+                                attr not in com
+                            ):  # If this is the first com_oref, and so the object doesn't contain any data in this field,
+                                com[attr] = res  # Set the text directly in the object
+                            else:  # This is not the first oref (this was a spanning ref, e.g. "Ketubot 110b:25-111a:1".
+                                # We'll want to connect the texts from all pages together. As mentioned, each can be either a string or a list.
+                                if isinstance(com[attr], str):
+                                    com[attr] = [com[attr]]
+                                if isinstance(res, str):
+                                    res = [res]
+                                com[attr] += res  # Once they're both definitely lists, merge the lists together.
+                            temp_version = temp_nref_data["version"]
+                            if isinstance(temp_version, str) or temp_version is None:
+                                com[versionAttr] = temp_version
+                                com[licenseAttr] = temp_nref_data["license"]
+                                com[vtitleInHeAttr] = temp_nref_data["versionTitleInHebrew"]
                             else:
-                                license = None
-                                versionTitleInHebrew = None
-                            if top_nref not in texts:
-                                texts[top_nref] = {}
-                            texts[top_nref][lang] = {
-                                "ja": ja,
-                                "version": version,
-                                "license": license,
-                                "versionTitleInHebrew": versionTitleInHebrew,
-                            }
-                    com_sections = [i - 1 for i in com_oref.sections]
-                    com_toSections = [i - 1 for i in com_oref.toSections]
-                    for lang, (attr, versionAttr, licenseAttr, vtitleInHeAttr) in (
-                        ("he", ("he", "heVersionTitle", "heLicense", "heVersionTitleInHebrew")),
-                        ("en", ("text", "versionTitle", "license", "versionTitleInHebrew")),
-                    ):
-                        temp_nref_data = texts[top_nref][lang]
-                        # Because of how the jagged arrays work, res may be either a single line or a list of lines
-                        res = temp_nref_data["ja"].subarray(com_sections[1:], com_toSections[1:]).array()
-                        if (
-                            attr not in com
-                        ):  # If this is the first com_oref, and so the object doesn't contain any data in this field,
-                            com[attr] = res  # Set the text directly in the object
-                        else:  # This is not the first oref (this was a spanning ref, e.g. "Ketubot 110b:25-111a:1".
-                            # We'll want to connect the texts from all pages together. As mentioned, each can be either a string or a list.
-                            if isinstance(com[attr], str):
-                                com[attr] = [com[attr]]
-                            if isinstance(res, str):
-                                res = [res]
-                            com[attr] += res  # Once they're both definitely lists, merge the lists together.
-                        temp_version = temp_nref_data["version"]
-                        if isinstance(temp_version, str) or temp_version is None:
-                            com[versionAttr] = temp_version
-                            com[licenseAttr] = temp_nref_data["license"]
-                            com[vtitleInHeAttr] = temp_nref_data["versionTitleInHebrew"]
-                        else:
-                            # merged. find exact version titles for each segment
-                            start_sources = temp_nref_data["ja"].distance([], com_sections[1:])
-                            if com_sections == com_toSections:
-                                # simplify for the common case
-                                versions = (
-                                    temp_version[start_sources] if start_sources < len(temp_version) - 1 else None
-                                )
-                                licenses = (
-                                    temp_nref_data["license"][start_sources]
-                                    if start_sources < len(temp_nref_data["license"]) - 1
-                                    else None
-                                )
-                                versionTitlesInHebrew = (
-                                    temp_nref_data["versionTitleInHebrew"][start_sources]
-                                    if start_sources < len(temp_nref_data["versionTitleInHebrew"]) - 1
-                                    else None
-                                )
-                            else:
-                                end_sources = temp_nref_data["ja"].distance([], com_toSections[1:])
-                                versions = temp_version[start_sources : end_sources + 1]
-                                licenses = temp_nref_data["license"][start_sources : end_sources + 1]
-                                versionTitlesInHebrew = temp_nref_data["versionTitleInHebrew"][
-                                    start_sources : end_sources + 1
-                                ]
-                            com[versionAttr] = versions
-                            com[licenseAttr] = licenses
-                            com[vtitleInHeAttr] = versionTitlesInHebrew
-            links.append(com)
-        except NoVersionFoundError:
-            logger.warning(f"Trying to get non existent text for ref '{top_nref}'. Link refs were: {link.refs}")
-            continue
+                                # merged. find exact version titles for each segment
+                                start_sources = temp_nref_data["ja"].distance([], com_sections[1:])
+                                if com_sections == com_toSections:
+                                    # simplify for the common case
+                                    versions = (
+                                        temp_version[start_sources] if start_sources < len(temp_version) - 1 else None
+                                    )
+                                    licenses = (
+                                        temp_nref_data["license"][start_sources]
+                                        if start_sources < len(temp_nref_data["license"]) - 1
+                                        else None
+                                    )
+                                    versionTitlesInHebrew = (
+                                        temp_nref_data["versionTitleInHebrew"][start_sources]
+                                        if start_sources < len(temp_nref_data["versionTitleInHebrew"]) - 1
+                                        else None
+                                    )
+                                else:
+                                    end_sources = temp_nref_data["ja"].distance([], com_toSections[1:])
+                                    versions = temp_version[start_sources : end_sources + 1]
+                                    licenses = temp_nref_data["license"][start_sources : end_sources + 1]
+                                    versionTitlesInHebrew = temp_nref_data["versionTitleInHebrew"][
+                                        start_sources : end_sources + 1
+                                    ]
+                                com[versionAttr] = versions
+                                com[licenseAttr] = licenses
+                                com[vtitleInHeAttr] = versionTitlesInHebrew
+                links.append(com)
+            except NoVersionFoundError:
+                logger.warning(f"Trying to get non existent text for ref '{top_nref}'. Link refs were: {link.refs}")
+                continue
 
     # Hard-coding automatic display of links to an underlying text. bound_texts = ("Rashba on ",)
     # E.g., when requesting "Steinsaltz on X" also include links to "X" as though they were connected directly to Steinsaltz.

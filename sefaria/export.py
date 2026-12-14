@@ -98,7 +98,7 @@ def make_text(doc, strip_html=False):
     version = Version({"chapter": chapter})
 
     index = library.get_index(doc["title"])
-    versionSource = doc["versionSource"] or ""
+    versionSource = doc.get("versionSource") or ""  # (Postgres stores no blank value: the field may be absent)
     text = "\n".join([doc["title"], doc.get("heTitle", ""), doc["versionTitle"], versionSource])
 
     if "versions" in doc:
@@ -375,9 +375,7 @@ def export_texts():
     """
     clear_exports()
 
-    texts = db.texts.find()
-
-    for text in texts:
+    for text in _all_version_documents():
         if text_is_copyright(text):
             # Don't export copyrighted texts.
             continue
@@ -385,6 +383,18 @@ def export_texts():
         prepped_text = prepare_text_for_export(text)
         if prepped_text:
             write_text_doc_to_disk(prepped_text)
+
+
+def _all_version_documents():
+    """Every version document with its text: MongoDB's `texts`, or, when versions are served by Postgres, the
+    documents of the read face, one work at a time (a version's text is built when it is read and is not kept after
+    its work is done)."""
+    if not Version._on_postgres():
+        yield from db.texts.find()
+        return
+    collection = Version._collection()
+    for title in collection.find({}, {"title": 1}).distinct("title"):
+        yield from collection.find({"title": title})
 
 
 def prepare_merged_text_for_export(title, lang=None):
@@ -401,7 +411,7 @@ def prepare_merged_text_for_export(title, lang=None):
         "versionTitle": "merged",
         "versionSource": "https://www.sefaria.org/%s" % title.replace(" ", "_"),
     }
-    text_docs = db.texts.find({"title": title, "language": lang}).sort([["priority", -1], ["_id", 1]])
+    text_docs = Version._collection().find({"title": title, "language": lang}).sort([["priority", -1], ["_id", 1]])
 
     # Exclude copyrighted docs from merging
     text_docs = [text for text in text_docs if not text_is_copyright(text)]
@@ -412,7 +422,7 @@ def prepare_merged_text_for_export(title, lang=None):
     if len(text_docs) == 1:
         text_doc = text_docs[0]
         doc["text"] = text_doc["chapter"]  # TODO: sort complex according to Index
-        doc["versions"] = [(text_doc["versionTitle"], text_doc["versionSource"])]
+        doc["versions"] = [(text_doc["versionTitle"], text_doc.get("versionSource"))]
     else:
         index = library.get_index(title)
         sourceset = set()
@@ -427,7 +437,7 @@ def prepare_merged_text_for_export(title, lang=None):
         merged = index.nodes.visit_content(
             merge_visitor,
             *[text["chapter"] for text in text_docs],
-            sources=[(text["versionTitle"], text["versionSource"]) for text in text_docs],
+            sources=[(text["versionTitle"], text.get("versionSource")) for text in text_docs],
         )
 
         merged_sources = list(sourceset)
@@ -446,7 +456,8 @@ def export_all_merged():
     """
     Iterate through all index records and exports a merged text for each.
     """
-    texts = db.texts.find().distinct("title")
+    # MongoDB's `texts`, or the Postgres face (metadata only: no text is read for the list of titles)
+    texts = Version._collection().find({}, {"title": 1}).distinct("title")
 
     for title in texts:
         try:
@@ -501,13 +512,19 @@ def export_links():
     links_by_book = Counter()
     links_by_book_without_commentary = Counter()
 
-    links = db.links.find().sort([["refs.0", 1]])
     path = SEFARIA_EXPORT_PATH + "/links/"
     if not os.path.exists(os.path.dirname(path)):
         os.makedirs(os.path.dirname(path))
 
     link_file_number = 0
-    links = db.links.find().sort([["refs.0", 1]])
+    if Link._on_postgres():
+        # every link as the read face builds it, a batch at a time, in link id order (MongoDB: sorted by the first
+        # ref as a string; the order decides only which numbered file a link is written to)
+        from text_model.repository.links import iter_link_documents
+
+        links = iter_link_documents()
+    else:
+        links = db.links.find().sort([["refs.0", 1]])
     new_links_file_size = 300000
     for i, link in enumerate(links):
         if i % new_links_file_size == 0:

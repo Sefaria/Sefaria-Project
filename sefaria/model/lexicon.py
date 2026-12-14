@@ -9,7 +9,6 @@ import unicodedata
 import bleach
 
 from sefaria.datatype.jagged_array import JaggedTextArray
-from sefaria.system.database import db
 from sefaria.system.exceptions import InputError
 from sefaria.utils.hebrew import has_cantillation, has_hebrew, strip_cantillation
 from sefaria.utils.util import deep_map, deep_prune
@@ -19,6 +18,10 @@ from . import abstract as abst
 
 class WordForm(abst.AbstractMongoRecord):
     collection = "word_form"
+    # Stays on MongoDB under every backend (complete-model.md 6.3; text_model/repository/lexicon.py). WORD_FORM /
+    # WORD_FORM_LOOKUP are loaded from this collection (text_model/migration/word_forms.py) and read only by the new
+    # `/api/tm/words`. Its lookups name entries served by the lexicon domain.
+    storage_domain = None
     required_attrs = [
         "form",
         "lookups",
@@ -41,6 +44,7 @@ class WordFormSet(abst.AbstractMongoSet):
 
 class Lexicon(abst.AbstractMongoRecord):
     collection = "lexicon"
+    storage_domain = "lexicon"
     required_attrs = ["name", "language", "to_language", "text_categories"]
 
     optional_attrs = [
@@ -61,6 +65,19 @@ class Lexicon(abst.AbstractMongoRecord):
         "needsRefsWrapping",
     ]
 
+    # Postgres (domain `lexicon`): LEXICON (text_model/repository/write_lexicon.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_lexicon import save_lexicon
+
+        self._id = save_lexicon(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_lexicon import delete_lexicon
+
+        delete_lexicon(self._id)
+
     def word_count(self):
         return sum([e.word_count() for e in self.entry_set()])
 
@@ -78,6 +95,7 @@ class Dictionary(Lexicon):
 
 class LexiconEntry(abst.AbstractMongoRecord):
     collection = "lexicon_entry"
+    storage_domain = "lexicon"
     history_noun = "lexicon_entry"
 
     required_attrs = [
@@ -142,6 +160,20 @@ class LexiconEntry(abst.AbstractMongoRecord):
     track_pkeys = True
     pkeys = ["headword"]
 
+    # Postgres (domain `lexicon`): LEXICON_ENTRY and the entry's chunks and placements under its dictionary node
+    # (text_model/repository/write_lexicon.py); `rid`, `prev_hw` and `next_hw` are not stored (positions are)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_lexicon import save_entry
+
+        self._id = save_entry(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_lexicon import delete_entry
+
+        delete_entry(self._id)
+
     # Attrs the content-replace API (replace_content_attrs) is not allowed to overwrite:
     # headword/parent_lexicon are identity; prev_hw/next_hw are sibling pointers only
     # change_lexicon_headword maintains; rid/orig_word/orig_ref/catane_number are external
@@ -183,7 +215,7 @@ class LexiconEntry(abst.AbstractMongoRecord):
         # accept fields (pos_list, emendation, ...) the base class doesn't know about.
         parent_lexicon = query.get("parent_lexicon")
         if parent_lexicon is None:  # query didn't include it (e.g. lookup by _id alone)
-            peek = getattr(db, self.collection).find_one(query, {"parent_lexicon": 1})
+            peek = self._collection().find_one(query, {"parent_lexicon": 1})
             parent_lexicon = peek["parent_lexicon"] if peek else None
         if parent_lexicon is not None:
             self.__class__ = LexiconEntrySubClassMapping.class_factory(parent_lexicon)
@@ -218,7 +250,17 @@ class LexiconEntry(abst.AbstractMongoRecord):
     HEADWORD_REF_UNSAFE_CHARS = re.compile(r"[-\u2010-\u2015.:]")
 
     def _validate(self):
-        super()._validate()
+        # On Postgres `rid` (the import's row id, which gave a lexicon's entries their order) is not stored: the
+        # position of the entry is. An entry read from Postgres has none, so the classes that require it accept
+        # its absence there (complete-model.md Decided 63).
+        without_rid = self._on_postgres() and "rid" in self.required_attrs and not hasattr(self, "rid")
+        if without_rid:
+            self.rid = None
+        try:
+            super()._validate()
+        finally:
+            if without_rid:
+                del self.rid
         # Unlike the ref-safety/uniqueness checks below, this applies regardless of
         # is_rendered_as_text: headword_string() (BDBEntry, KovetzYesodotEntry) interpolates
         # self.headword raw into HTML for every dictionary entry, lookup-only or not. Reject

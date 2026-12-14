@@ -59,7 +59,8 @@ def rename_category(cat, en, he=None):
     # move all matching categories
     clauses = [{"path." + str(i): cname} for i, cname in enumerate(old_category_path)]
     query = {"$and": clauses}
-    for c in CategorySet(query):
+    # (shallowest first: on Postgres a category's path is its parent's plus its own name, so the parent moves first)
+    for c in sorted(CategorySet(query), key=lambda x: len(x.path)):
         # replace old_parent_path with new_parent_path
         c.path = cat.path + c.path[path_length:]
         print("Saving moved category - " + str(c.path) + " (rename_category)")
@@ -106,7 +107,8 @@ def move_category_into(cat, parent):
     clauses = [{"path." + str(i): cname} for i, cname in enumerate(old_category_path)]
     query = {"$and": clauses}
     old_parent_length = len(old_parent_path)
-    for cat in CategorySet(query):
+    # (shallowest first: on Postgres a category's path is its parent's plus its own name, so the parent moves first)
+    for cat in sorted(CategorySet(query), key=lambda x: len(x.path)):
         # replace old_parent_path with new_parent_path
         cat.path = new_parent_path + cat.path[old_parent_length:]
         print("Saving moved category - " + str(cat.path))

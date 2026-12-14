@@ -8,6 +8,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { index } from "@vendor/sefaria-toolkit/client/runtime";
 import { getSefariaClient, unwrap } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
+import { detailsFromTm, fetchTmBook } from "~/lib/book/tm-book";
 import { withPolicy } from "~/lib/cache/query-options";
 
 export interface Bilingual {
@@ -50,6 +52,8 @@ export const indexDetailsQueryOptions = (title: string) =>
     ...withPolicy("catalog", {
       queryKey: ["catalog", "index-details", title] as const,
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<IndexDetails> => {
+        // the text model answers with the table of contents resolved and the related topics counted in SQL (src/lib/book/tm-book.ts)
+        if (textModelApi()) return detailsFromTm(await fetchTmBook(title, signal));
         const r = await index.getIndexV2({ client: getSefariaClient(), path: { title }, query: { with_content_counts: "1", with_related_topics: "1" }, signal });
         return unwrap(r, `Details of ${title}`) as unknown as IndexDetails;
       },

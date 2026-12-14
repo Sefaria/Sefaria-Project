@@ -298,14 +298,22 @@ def update_prompt(link_id, lang, fields, base_version, uid, dry_run=False, base_
         db[AUDIT_COLLECTION].update_one({"_id": audit_id}, {"$set": {"status": status}})
 
     try:
-        result = db[RefTopicLink.collection].update_one(
-            {"_id": oid, "class": "refTopic", f"descriptions.{lang}": original_description},
-            {"$set": {f"descriptions.{lang}": new_description}},
-        )
+        if RefTopicLink._on_postgres():
+            # the same compare-and-set on the link's description row, in one unit of work
+            # (text_model/repository/write_topics.py; complete-model.md Decided 64)
+            from text_model.repository.write_topics import set_description_if_unchanged
+
+            matched = set_description_if_unchanged(oid, lang, original_description, new_description)
+        else:
+            result = db[RefTopicLink.collection].update_one(
+                {"_id": oid, "class": "refTopic", f"descriptions.{lang}": original_description},
+                {"$set": {f"descriptions.{lang}": new_description}},
+            )
+            matched = result.matched_count != 0
     except Exception:
         _best_effort(mark_audit, "failed")
         raise
-    if result.matched_count == 0:
+    if not matched:
         _best_effort(mark_audit, "conflict")
         current = _current_or_none(oid, lang, topic_titles, base_url)
         if current is None:

@@ -131,7 +131,14 @@ def merge_user_accounts(from_uid, into_uid, fill_in_profile_data=True, override_
     db.sheets.update_many({"likes": from_uid}, {"$addToSet": {"likes": into_uid}})
     db.sheets.update_many({"likes": from_uid}, {"$pull": {"likes": from_uid}})
     # Move History
-    db.history.update_many({"user": from_uid}, {"$set": {"user": into_uid}})
+    from sefaria.model.history import History
+
+    if History._on_postgres():
+        from text_model.repository.write_history import reassign_user
+
+        reassign_user(from_uid, into_uid)
+    else:
+        db.history.update_many({"user": from_uid}, {"$set": {"user": into_uid}})
 
     print("Content from %s moved into %s's account." % (from_user.email, into_user.email))
     if override_profile_data:

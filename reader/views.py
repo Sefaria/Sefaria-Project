@@ -2997,8 +2997,8 @@ def links_api(request, link_id_or_ref=None):
         try:
             ref = Ref(link_id_or_ref)
         except InputError as e:
-            if ObjectId.is_valid(link_id_or_ref):
-                # link_id_or_ref is id so just delete this link
+            if ObjectId.is_valid(link_id_or_ref) or (Link._on_postgres() and str(link_id_or_ref).isdigit()):
+                # link_id_or_ref is id so just delete this link (an integer id when links are stored in Postgres)
                 retval = _internal_do_delete(request, link_id_or_ref, uid)
                 return jsonResponse(retval)
             return jsonResponse({"error": f"{link_id_or_ref} is neither a valid Ref nor a valid Mongo ObjectID. {e}"})
@@ -4076,7 +4076,8 @@ def texts_history_api(request, tref, lang=None, version=None):
         query = {"ref": {"$regex": refRe}, "language": lang, "version": version.replace("_", " ")}
     else:
         query = {"ref": {"$regex": refRe}}
-    history = db.history.find(query)
+    # MongoDB's `history`, or the documents rebuilt from CHUNK_EDITION_HISTORY and CHANGE_LOG, as a list
+    history = list(History._collection().find(query))
 
     summary = {"copiers": set(), "translators": set(), "editors": set(), "reviewers": set()}
     updated = history[0]["date"].isoformat() if len(history) else "Unknown"
@@ -5851,44 +5852,19 @@ def translations_api(request, lang=None):
     translations exist in the database.
     """
     bundle_commentaries_langs = ["en", "he"]
-    if not lang:
-        res = db.texts.distinct("actualLanguage")
-        return jsonResponse(res)
-    # import time
-    # t0 = time.time()
-    aggregation_query = [
-        {"$match": {"actualLanguage": lang}},
-        {"$lookup": {"from": "index", "localField": "title", "foreignField": "title", "as": "index"}},
-        {"$lookup": {"from": "vstate", "localField": "title", "foreignField": "title", "as": "vstate"}},
-    ]
-    if lang == "en":
-        aggregation_query.append({"$match": {"vstate.flags.enComplete": True}})
+    if Version._on_postgres():
+        # versions and availability served by Postgres: the same rows, from a join over EDITION_WORK, EDITION and
+        # WORK (complete-model.md section 7, `translations_api`)
+        from text_model.repository.versions import translation_documents
 
-    aggregation_query.extend(
-        [
-            {
-                "$project": {
-                    "index.dependence": 1,
-                    "index.order": 1,
-                    "index.collective_title": 1,
-                    "index.title": 1,
-                    "languageFamilyName": 1,
-                    "versionTitle": 1,
-                    "language": 1,
-                    "title": 1,
-                    "index.categories": 1,
-                    "priority": 1,
-                    "vstate.first_section_ref": 1,
-                }
-            },
-            {"$sort": {"index.order.0": 1, "index.order.1": 1, "priority": -1}},
-        ]
-    )
-
-    texts = db.texts.aggregate(aggregation_query)
-    # t1 = time.time()
-    # print("aggregation: ")
-    # print(f"{t1 - t0}")
+        if not lang:
+            return jsonResponse(translation_documents(None))
+        texts = translation_documents(lang)
+    else:
+        if not lang:
+            res = db.texts.distinct("actualLanguage")
+            return jsonResponse(res)
+        texts = _translations_aggregate(lang)
     res = {}
     titles = []
     for my_index in texts:
@@ -5944,10 +5920,43 @@ def translations_api(request, lang=None):
                 to_add["versionTitle"] = my_index["versionTitle"]
                 to_add["rtlLanguage"] = my_index["language"]
                 cur.append(to_add)
-    # t2 = time.time()
-    # print("create dictionary")
-    # print(f"{t2 - t1}")
     return jsonResponse(res)
+
+
+def _translations_aggregate(lang):
+    """The versions in `lang` joined to their index and version state (MongoDB)."""
+    # import time
+    # t0 = time.time()
+    aggregation_query = [
+        {"$match": {"actualLanguage": lang}},
+        {"$lookup": {"from": "index", "localField": "title", "foreignField": "title", "as": "index"}},
+        {"$lookup": {"from": "vstate", "localField": "title", "foreignField": "title", "as": "vstate"}},
+    ]
+    if lang == "en":
+        aggregation_query.append({"$match": {"vstate.flags.enComplete": True}})
+
+    aggregation_query.extend(
+        [
+            {
+                "$project": {
+                    "index.dependence": 1,
+                    "index.order": 1,
+                    "index.collective_title": 1,
+                    "index.title": 1,
+                    "languageFamilyName": 1,
+                    "versionTitle": 1,
+                    "language": 1,
+                    "title": 1,
+                    "index.categories": 1,
+                    "priority": 1,
+                    "vstate.first_section_ref": 1,
+                }
+            },
+            {"$sort": {"index.order.0": 1, "index.order.1": 1, "priority": -1}},
+        ]
+    )
+
+    return db.texts.aggregate(aggregation_query)
 
 
 def random_by_topic_api(request):

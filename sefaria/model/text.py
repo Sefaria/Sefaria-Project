@@ -225,6 +225,7 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
     """
 
     collection = "index"
+    storage_domain = "index"
     history_noun = "index"
     criteria_field = "title"
     criteria_override_field = "oldTitle"  # used when primary attribute changes. field that holds old value.
@@ -270,6 +271,32 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
         if DISABLE_INDEX_SAVE:
             raise InputError("Index saving has been disabled on this system.")
         return super().save(override_dependencies=override_dependencies)
+
+    # Postgres (domain `index`): the work and its structures are written by the loader's own units on this
+    # document, in one unit of work (text_model/repository/write_library.py; complete-model.md Decided 58).
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository import write_library
+        from text_model.repository.library_docs import synthetic_id
+
+        doc = {k: v for k, v in self._saveable_attrs().items() if k != self.id_field}
+        old_title = None if is_new_obj else self.pkeys_orig_values.get("title")
+        moves, readdress = write_library.pending_structure_change()
+        work_id = write_library.save_index(
+            self,
+            doc,
+            old_title=old_title if old_title != self.title else None,
+            content_moves=moves,
+            readdress=readdress,
+        )
+        if is_new_obj:
+            self._id = synthetic_id("index", work_id)
+
+    def _delete_postgres(self):
+        from text_model.repository import write_library
+
+        write_library.delete_work(self.title)
 
     def _set_derived_attributes(self):
         if getattr(self, "schema", None):
@@ -981,6 +1008,18 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
 
         orig_ref = Ref(self.title)
         base_text_ref = Ref(base_text_title)
+        if Link._on_postgres():
+            # the `is_first_comment` flags are not migrated: computed for the commentaries the flagging script covered
+            # (several base texts), text_model/repository/links.py
+            from text_model.repository.links import first_comment_section_ref
+
+            section = None
+            if len(getattr(self, "base_text_titles", [])) > 1:
+                section = first_comment_section_ref(self.title, base_text_title)
+            if section:
+                return section
+            firstSection = orig_ref.first_available_section_ref()
+            return firstSection.section_ref().normal() if firstSection else None
         first_link = Link().load(
             {"$and": [orig_ref.ref_regex_query(), base_text_ref.ref_regex_query()], "is_first_comment": True}
         )
@@ -1393,6 +1432,7 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
 
     history_noun = "text"
     collection = "texts"
+    storage_domain = "version"
     content_attr = "chapter"
     track_pkeys = True
     pkeys = ["title", "direction", "versionTitle"]
@@ -1440,6 +1480,99 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
 
     def __repr__(self):  # Wanted to use orig_tref, but repr can not include Unicode
         return f"{self.__class__.__name__}().load({{'title': '{self.title}', 'versionTitle': '{self.versionTitle}'}})"
+
+    def load_from_dict(self, d, is_init=False):
+        # A document from the Postgres face (text_model.repository.versions.PgDoc) carries no `chapter`: it is built
+        # from the relational tables when it is first read (see __getattr__). Mongo documents have no such attribute.
+        lazy = getattr(d, "lazy_chapter", None)
+        if lazy is not None and "chapter" not in d:
+            self.__dict__["_lazy_chapter"] = lazy
+        first = getattr(d, "first_position", None)
+        if first is not None:
+            self.__dict__["_first_position"] = first
+        if getattr(d, "edition_id", None) is not None:
+            self.__dict__["_pg_edition_id"], self.__dict__["_pg_work_id"] = d.edition_id, d.work_id
+            if "versionSource" not in d:
+                # required: MongoDB always holds it (None when a version was created without a source); Postgres
+                # stores no blank value, so a missing one is None again (and the version can be saved back)
+                self.__dict__["versionSource"] = None
+            # what the write path compares a save with: the version's identity as loaded (an identity change moves
+            # it to another edition, text_model/repository/write_versions.py)
+            self.__dict__["_pg_identity"] = {f: d.get(f) for f in ("versionTitle", "actualLanguage", "direction",
+                                                                    "languageFamilyName")}  # fmt: skip
+        return super().load_from_dict(d, is_init)
+
+    def __getattr__(self, name):
+        # Reached only when normal lookup fails, so it costs nothing for attributes that are set.
+        if name == "chapter":
+            lazy = self.__dict__.pop("_lazy_chapter", None)
+            if lazy is not None:
+                value = lazy()
+                self.__dict__["chapter"] = value
+                # the content as read, so a save writes only the cells that changed (write_text.write_content)
+                self.__dict__["_pg_chapter_read"] = copy.deepcopy(value)
+                return value
+        raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
+
+    # Postgres (domains `version` and `text`): EDITION / EDITION_WORK by the loader's identity and value rules, and the
+    # content as a diff of cells (text_model/repository/write_versions.py, write_text.py; Decided 58).
+    postgres_writes = True
+
+    def _saveable_attrs(self):
+        if self._on_postgres() and "chapter" not in self.__dict__:
+            # the content is built from Postgres only when read: a metadata save does not read it
+            keys = [k for k in self._saveable_attr_keys() if k != "chapter"]
+            return {k: getattr(self, k) for k in keys if hasattr(self, k)}
+        return super()._saveable_attrs()
+
+    def contents(self, **kwargs):
+        if self._on_postgres() and "_lazy_chapter" in self.__dict__:
+            self.chapter  # noqa: B018 -- the portable form holds the content, as on MongoDB: read it before building
+        return super().contents(**kwargs)
+
+    def _write_postgres(self, is_new_obj):
+        from bson import ObjectId
+
+        from text_model.repository import write_library, write_text, write_versions
+        from text_model.repository.write_unit import write_unit
+
+        with write_unit(f"version:{self.title}|{self.versionTitle}") as unit:
+            work_id = write_library.work_id_for(unit, self.title)
+            unit.lock_work(work_id)
+            doc = {k: v for k, v in self._saveable_attrs().items() if k not in ("chapter", self.id_field)}
+            edition_id, public_id = write_versions.save_version(
+                unit,
+                work_id,
+                self.title,
+                doc,
+                public_id=None if is_new_obj else str(self._id),
+                original=self.__dict__.get("_pg_identity"),
+            )
+            scope = self.__dict__.pop("_pg_content_scope", None)
+            vkey = f"{self.title}|{self.versionTitle}|{self.language}"
+            if scope is not None or "chapter" in self.__dict__:
+                wt = write_text.WorkText(unit, self.title, work_id)
+                if scope is not None:
+                    write_text.write_content(unit, wt, edition_id, scope["new"], vkey, old_chapter=scope["old"],
+                                             node_ids=[scope["node_id"]], prefix=scope["prefix"])  # fmt: skip
+                else:
+                    write_text.write_content(unit, wt, edition_id, self.chapter, vkey,
+                                             old_chapter=self.__dict__.get("_pg_chapter_read"))  # fmt: skip
+        if "chapter" in self.__dict__:
+            self.__dict__["_pg_chapter_read"] = copy.deepcopy(self.chapter)
+        self._id = ObjectId(public_id)
+        self.__dict__["_pg_identity"] = {
+            f: getattr(self, f, None) for f in ("versionTitle", "actualLanguage", "direction", "languageFamilyName")
+        }
+
+    def _delete_postgres(self):
+        from text_model.repository import write_library, write_versions
+        from text_model.repository.write_unit import write_unit
+
+        with write_unit(f"version-delete:{self.title}|{self.versionTitle}") as unit:
+            work_id = write_library.work_id_for(unit, self.title)
+            unit.lock_work(work_id)
+            write_versions.delete_version(unit, work_id, self.title, str(self._id))
 
     def _validate(self):
         assert super()._validate()
@@ -1536,12 +1669,26 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
         pass
 
     def get_index(self):
+        if self._on_postgres():
+            # the library's index map, built from Postgres at boot: an Index().load would rebuild the whole index
+            # document from the relational tables on every call (19 statements)
+            try:
+                return library.get_index(self.title)
+            except BookNameError:
+                return None
         return Index().load({"title": self.title})
 
     def first_section_ref(self):
         """
         Returns a :class:`Ref` to the first non-empty location in this version.
         """
+        if self._on_postgres() and "chapter" not in self.__dict__ and getattr(self, "_id", None):
+            from text_model.repository.versions import first_text_position
+
+            first = self.__dict__.get("_first_position")
+            found = first() if first is not None else first_text_position(str(self._id))
+            if found is not None:  # None: not decidable from placements alone (virtual leaves): read the text
+                return self._first_section_ref_from(*found)
         index = self.get_index()
         leafnodes = index.nodes.get_leaf_nodes()
         for leaf in leafnodes:
@@ -1569,6 +1716,29 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
                     oref = oref.section_ref()
                 return oref
         return None
+
+    def _first_section_ref_from(self, key_path, sections):
+        """first_section_ref from the first placed position of this version (Postgres): the leaf at `key_path` (schema
+        keys) and its 1-based array `sections`; `key_path` None means the version has no text."""
+        if key_path is None:
+            return None
+        index = library.get_index(self.title)
+        leaf = index.nodes
+        for key in key_path:
+            leaf = next(c for c in leaf.children if c.key == key)
+        oref = Ref(
+            _obj={
+                "index": index,
+                "book": leaf.full_title("en"),
+                "primary_category": index.get_primary_category(),
+                "index_node": leaf,
+                "sections": list(sections),
+                "toSections": list(sections),
+            }
+        )
+        if index.is_complex() or index.nodes.depth != 1:
+            oref = oref.section_ref()
+        return oref
 
     def ja(self, remove_html=False):
         # the quickest way to check if this is a complex text
@@ -2111,6 +2281,9 @@ class TextChunk(AbstractTextRecord):
         self._sanitize()
         self._trim_ending_whitespace()
 
+        if Version._on_postgres():
+            return self._save_postgres()
+
         if not self.version():
             assert self.actual_lang and self.direction, (
                 f"actual_lang and direction are required to create a new version: {self.oref.normal()}"
@@ -2165,6 +2338,102 @@ class TextChunk(AbstractTextRecord):
         # versionTitle may have just been suffixed by Version._normalize()
         self.vtitle = self.full_version.versionTitle
         return self
+
+    def _new_version_for_save(self):
+        assert self.actual_lang and self.direction, (
+            f"actual_lang and direction are required to create a new version: {self.oref.normal()}"
+        )
+        # pkeys = (title, direction, versionTitle), but that's not DB-enforced -- guard
+        # against silently creating a version colliding on that key in another actualLanguage.
+        colliding = Version().load(
+            {"title": self.oref.index.title, "direction": self.direction, "versionTitle": self.vtitle}
+        )
+        if colliding:
+            raise InputError(
+                f"Cannot create version: {self.oref.index.title} {self.direction} {self.vtitle} "
+                f"already exists with actualLanguage={colliding.actualLanguage}, not {self.actual_lang}"
+            )
+        return Version(
+            {
+                "chapter": self.oref.index.nodes.create_skeleton(),
+                "versionTitle": self.vtitle,
+                "versionSource": self.versionSource,
+                "language": constants.get_legacy_lang_from_direction(self.direction),
+                "actualLanguage": self.actual_lang,
+                "title": self.oref.index.title,
+            }
+        )
+
+    def _save_postgres(self):
+        """TextChunk.save on Postgres (complete-model.md Decided 58): the same version handling as on MongoDB, one unit
+        of work, and only this ref's section of this node read and written (the content of the rest of the version is
+        never loaded). Link `availableLangs` are computed on Postgres, so nothing is updated for them."""
+        from text_model.repository.write_unit import write_unit
+
+        node = self.oref.index_node
+        address = node.version_address()
+        with write_unit(f"chunk:{self.oref.normal()}"):
+            if not self.version():
+                self.full_version = self._new_version_for_save()
+                content = self.full_version.sub_content(address)
+                self._pad(content)
+                self.full_version.sub_content(address, [i - 1 for i in self.oref.sections], self.text)
+                self.full_version.save()
+            else:
+                self.full_version = Version().load(self._condition_query)
+                assert self.full_version, f"Failed to load Version record for {self.oref.normal()}, {self.vtitle}"
+                self.direction = self.full_version.direction
+                self.actual_lang = self.full_version.actualLanguage
+                self.lang = self.full_version.languageFamilyName
+                if self.versionSource:
+                    self.full_version.versionSource = self.versionSource
+                old_node, node_id, prefix = self._postgres_node_content()
+                new_node = copy.deepcopy(old_node)
+                self._pad(new_node)
+                if self.oref.sections:
+                    JaggedArray(new_node).set_element([i - 1 for i in self.oref.sections], self.text, "")
+                else:
+                    new_node[:] = self.text
+
+                def chapter_with(value):
+                    for key in reversed(address):
+                        value = {key: value}
+                    return value
+
+                self.full_version._pg_content_scope = {
+                    "node_id": node_id,
+                    "prefix": prefix,
+                    "old": chapter_with(old_node),
+                    "new": chapter_with(new_node),
+                }
+                self.full_version.save()
+        self.oref.recalibrate_next_prev_refs(len(self.text))
+        self.vtitle = self.full_version.versionTitle
+        return self
+
+    def _postgres_node_content(self):
+        """(the edition's content of this ref's node as a Mongo-shaped jagged array holding only the top-level section
+        of the ref (all of it for a ref to the whole node), the node id, the displayed top-level prefix)."""
+        from text_model.repository import library_docs, text_content
+
+        version = self.full_version
+        edition_id, work_id = version.__dict__["_pg_edition_id"], version.__dict__["_pg_work_id"]
+        reader = library_docs.Reader()
+        layout = text_content.work_layout(reader, work_id)
+        lnode = layout.node_for_path(tuple(self.oref.index_node.version_address()))
+        prefix = ()
+        lo = hi = None
+        if self.oref.sections:
+            prefix = (text_content.displayed_number((), self.oref.sections[0] - 1, lnode.offsets),)
+            lo = list(prefix)
+            hi = list(prefix) + [text_content.MAX_INT] * (lnode.depth - 1)
+        rows = text_content.node_cells(reader, [lnode.node_id], [edition_id], lo, hi)
+        rendered = text_content.render_node_rows(reader, rows, text_content.rules_for(reader, work_id, [edition_id]))
+        items = [
+            (text_content.raw_indices(a, lnode.offsets), html)
+            for a, html in rendered.get((lnode.node_id, edition_id), [])
+        ]
+        return text_content.build_jagged(items, lnode.depth), lnode.node_id, prefix
 
     def _pad(self, content):
         """
@@ -3575,7 +3844,7 @@ class Ref(metaclass=RefCacheType):
             state_ja = self.get_state_ja(vstate=vstate)
             return state_ja.subarray_with_ref(self).is_empty()
 
-        return db.texts.count_documents(self.condition_query(lang)) == 0
+        return Version._collection().count_documents(self.condition_query(lang)) == 0
 
     def word_count(self, lang="he"):
         try:
@@ -4044,6 +4313,13 @@ class Ref(metaclass=RefCacheType):
         """
         reg_list = self.regex(as_list=True)
         ref_clauses = [{"refs": {"$regex": r}} for r in reg_list]
+        from text_model.backend import uses_postgres
+
+        if uses_postgres("links"):
+            # the same clause, carrying this Ref: Postgres finds the links through its chunks and anchors
+            from text_model.repository.links import RefClause
+
+            return RefClause({"$or": ref_clauses}, self)
         return {"$or": ref_clauses}
 
     def get_padded_sections(self, section_end=None):
@@ -4614,6 +4890,13 @@ class Ref(metaclass=RefCacheType):
         query = {"$or": [{"expandedRefs": {"$regex": r}} for r in regex_list]}
         if not with_char_level_links:
             query["charLevelData"] = {"$exists": False}
+        from .topic import RefTopicLink
+
+        if RefTopicLink._on_postgres():
+            # Postgres finds the links through the Ref's chunks and anchors (text_model/repository/topics.py)
+            from text_model.repository.topics import RefTopicQuery
+
+            query = RefTopicQuery(query, self, with_char_level_links)
         return RefTopicLinkSet(query)
 
     def autolinker(self, **kwargs):
@@ -6652,10 +6935,19 @@ def process_index_title_change_in_versions(indx, **kwargs):
     # Direct update to bypass Version._validate() — during a rename the Index title changes first,
     # so saving versions one-by-one would fail the "at least one primary version" check until the
     # first primary is saved. No Version dependencies are registered on the `title` field, so nothing is lost.
+    if Version._on_postgres():
+        return  # editions point at the work by id: the versions follow the new title by key (Decided 58)
     db.texts.update_many({"title": kwargs["old"]}, {"$set": {"title": kwargs["new"]}})
 
 
 def process_index_title_change_in_dependant_records(indx, **kwargs):
+    if Index._on_postgres():
+        # dependants point at the base work by id; only the title they wrote for it is text
+        from text_model.repository.write_library import rename_written_base_title
+
+        for title in rename_written_base_title(kwargs["old"], kwargs["new"]):
+            library.refresh_index_record_in_cache(Index().load({"title": title}))
+        return
     dependent_indices = library.get_dependant_indices(kwargs["old"], full_records=True)
     for didx in dependent_indices:
         pos = didx.base_text_titles.index(kwargs["old"])
