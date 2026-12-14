@@ -1030,7 +1030,8 @@ const CurrentlyLearningWelcomeBack = ({ book, placement = 'mobile' }) => {
     return () => clearTimeout(timer);
   }, [step]);
   const books = booksBeforeVisit && booksBeforeVisit.length ? booksBeforeVisit : loadedBooks;
-  if (!(SHOW_WELCOME_BACK || demoShown) || dismissed || !books || step === 'pause') return null;
+  // Never with reading history off (the phone reader mounts this without checking; desktop checks too)
+  if (!historyEnabled() || !(SHOW_WELCOME_BACK || demoShown) || dismissed || !books || step === 'pause') return null;
   const found = books.find((b) => b.book === book) || books[0];
   if (!found) return null;
   // Mockup: always show a fixed place, so screenshots show a return to a different chapter
@@ -1170,7 +1171,7 @@ const CurrentlyLearningFirstRead = ({ placement = 'mobile' }) => {
     document.addEventListener(ENTRY_OPENED_EVENT, onOpen);
     return () => document.removeEventListener(ENTRY_OPENED_EVENT, onOpen);
   }, [visible]);
-  if (!visible) return null;
+  if (!visible || !historyEnabled()) return null; // never with reading history off
   return (
     <div
       ref={anchorRef}
