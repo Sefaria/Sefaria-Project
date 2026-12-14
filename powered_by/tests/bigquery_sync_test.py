@@ -507,6 +507,17 @@ def test_link_status_outside_the_fixed_choices_becomes_null(registry):
     assert project_with_status(registry, "dead")["link_status"] == "dead"
 
 
+def test_project_technical_level_outside_the_form_choices_becomes_null(registry):
+    for value in ("Ada Lovelace", "", None):
+        Project.objects.filter(pk=registry["profile"].pk).update(technical_level=value)
+        (project,) = bigquery_sync.project_rows()
+        assert project["technical_level"] is None
+    for value in ("very", "somewhat", "not"):
+        Project.objects.filter(pk=registry["profile"].pk).update(technical_level=value)
+        (project,) = bigquery_sync.project_rows()
+        assert project["technical_level"] == value
+
+
 def test_profile_without_id_is_skipped_without_error():
     class Cursor(list):
         def sort(self, field, direction):
