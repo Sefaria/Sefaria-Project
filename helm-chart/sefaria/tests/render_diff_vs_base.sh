@@ -59,6 +59,8 @@ RULES = [
      rf"({BLANK}|\s*TEST_MAILBOX_ENABLED: \"False\")"),
     ("POWERED_BY_SUBMISSION_EMAIL entry", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*POWERED_BY_SUBMISSION_EMAIL: \"[^\"]*\")"),
+    ("auth-service help URL", ENVS, "Deployment", r"-auth-service$",
+     rf"({BLANK}|\s*value: \"https://developers\.sefaria\.org/[^\"]*\")"),
     ("nginx log_format and scrub maps", ENVS, "ConfigMap", r"^nginx-conf-",
      rf"({BLANK}|\s*#.*|\s*map \$\S+ \$(uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d|request_uri_scrubbed|referer_scrubbed) \{{"
      r"|\s*\"~\*.*\" .*;|\s*default \$(request_uri|http_referer|uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d);|\s*\}|\s*log_format structured .*)"),
