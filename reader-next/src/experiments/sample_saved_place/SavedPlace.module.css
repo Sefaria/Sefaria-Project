@@ -1,0 +1,5 @@
+/* The sample experiment that saves (SavedPlace.tsx). */
+.panel { padding: var(--sefaria-space-4); }
+.place { margin: 0 0 var(--sefaria-space-3); color: var(--sefaria-color-text); }
+.muted { margin: 0 0 var(--sefaria-space-3); color: var(--sefaria-color-text-secondary); font-size: var(--sefaria-text-caption); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--sefaria-space-2); }

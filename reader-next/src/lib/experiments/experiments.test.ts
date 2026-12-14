@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { activeExperiment, clearExperimentCookie, EXPERIMENT_COOKIE_MAX_AGE_S, experimentCookieInvalid, hasExperimentCookie, setExperimentCookie } from "./cookie";
 import { tryLinkOf, withoutTryLink } from "./param";
 import { parseSlug } from "./slug";
-import { adaptCatalogue, enterable, fetchCatalogue, findExperiment } from "./catalogue";
+import { adaptCatalogue, adaptExperiment, enterable, fetchCatalogue, findExperiment } from "./catalogue";
 import { clearInvalidExperimentCookie, ejectExperiment, EJECT_INTERVAL_MS } from "./eject";
 import { rawReservedOf, reservedOf, withoutReserved, withReserved } from "~/lib/reader/reserved-params";
 import { validateReaderSearch } from "~/lib/reader/url-state";
@@ -136,6 +136,8 @@ describe("the catalogue adapter", () => {
     expect(e.pitch.he).toBe("How long"); // an empty Hebrew falls back to English
     expect(e.startPath).toBeNull(); // another origin is never a start path
     expect(e.stats).toMatchObject({ tried: 12, votes: null, cameBack: 3 });
+    expect(adaptExperiment({ slug: "aaa", stats: { came_back_share: 0.25, loved_rank: 2 } })!.stats).toMatchObject({ cameBackShare: 0.25, lovedRank: 2 });
+    expect(adaptExperiment({ slug: "aaa", stats: { tried: 30 } })!.stats).not.toHaveProperty("loved"); // staff only
     expect(JSON.stringify(e)).not.toMatch(/should-not-leak/);
   });
   it("says what is enterable, never more than the server said", () => {

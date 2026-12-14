@@ -44,7 +44,7 @@ test.describe("reader experiments", () => {
       // (ExperimentArea, active-slug, active-store) and the Experiments page's title (experiments-head) are in the page up front.
       // every module under these folders but the first-load ones (scripts/budgets/measure.mjs EXPERIMENT_UP_FRONT_ALLOWED, which
       // checks the production build by module)
-      const code = /\/src\/features\/experiments\/(?!ExperimentArea|active-slug|active-store|experiments-head)|\/src\/experiments\/|\/src\/lib\/experiments\/(?!cookie|slug|param)|\/src\/ui\/ExperimentBar\/|Experiment(?:Shell|Slot|Bar)-|sample_reading_time/;
+      const code = /\/src\/features\/experiments\/(?!ExperimentArea|active-slug|active-store|experiments-head)|\/src\/experiments\/|\/src\/lib\/experiments\/(?!cookie|slug|param|sort\.)|\/src\/ui\/ExperimentBar\/|Experiment(?:Shell|Slot|Bar)-|sample_reading_time|sample_saved_place/;
       if (/\/api\/experiments/.test(u) || code.test(u)) asked.push(u);
     });
     await open(page, "/Genesis.1?lang=bi");
@@ -299,5 +299,167 @@ test.describe("reader experiments", () => {
     const box = await button.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
     expect(box!.width).toBeGreaterThan(300);
+  });
+
+  // ── phase 2: the leaderboard, votes, saving ────────────────────────────────────────────────────────────────────────────────
+
+  // @feature SHL-099 Reader experiments: the leaderboard and votes
+  test("the leaderboard: ranks with three live, counts below 10 hidden, the order in ?sort=, Vote signed out asks for an account", async ({ page }) => {
+    const day = 86_400_000;
+    const rows = [
+      row({ slug: "aaa_one", title: { en: "Alpha", he: "אלפא" }, live_at: new Date(Date.now() - 40 * day).toISOString(), stats: { tried: 1200, came_back: 300, came_back_share: 0.25, votes: 80, votes_14d: 30, tried_14d: 400, loved_rank: 2 } }),
+      row({ slug: "bbb_two", title: { en: "Beta", he: "בטא" }, live_at: new Date(Date.now() - 2 * day).toISOString(), stats: { tried: 40, came_back: null, came_back_share: null, votes: null, votes_14d: null, tried_14d: 40, loved_rank: null } }),
+      row({ slug: "ccc_three", title: { en: "Gamma", he: "גמא" }, live_at: new Date(Date.now() - 20 * day).toISOString(), stats: { tried: 500, came_back: 90, came_back_share: 0.18, votes: 60, votes_14d: 12, tried_14d: 100, loved_rank: 1 } }),
+    ];
+    await page.route("**/api/experiments*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ experiments: rows, disabled: false }) }));
+    await page.route(/\/_allauth\/browser\/v1\/auth\/session$/, (r) => r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ meta: { is_authenticated: false } }) }));
+    await open(page, "/experiments");
+    const names = () => page.getByRole("listitem").locator("h2").allInnerTexts();
+    await expect.poll(names).toEqual([expect.stringContaining("Alpha"), expect.stringContaining("Beta"), expect.stringContaining("Gamma")]);
+    const alpha = page.getByRole("listitem").filter({ hasText: "Alpha" });
+    await expect(alpha).toContainText("1");
+    await expect(alpha.getByTestId("experiment-stats")).toHaveText("Tried by 1,200 · 25% came back · 80 votes");
+    const beta = page.getByRole("listitem").filter({ hasText: "Beta" });
+    await expect(beta.getByTestId("experiment-stats")).toHaveText("Tried by 40");
+    await expect(beta).toContainText("New");
+    await expect(beta.getByTestId("experiment-vote")).toHaveText("Vote");
+    await expect(alpha.getByTestId("experiment-vote")).toHaveText("Vote (80)");
+
+    await page.getByRole("radio", { name: "Newest" }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("sort")).toBe("newest");
+    await expect.poll(names).toEqual([expect.stringContaining("Beta"), expect.stringContaining("Gamma"), expect.stringContaining("Alpha")]);
+    await page.getByRole("radio", { name: "Most loved" }).click();
+    await expect.poll(names).toEqual([expect.stringContaining("Gamma"), expect.stringContaining("Alpha"), expect.stringContaining("Beta")]);
+    expect(new URL(page.url()).pathname).toBe("/experiments"); // no trailing slash for the server to redirect on reload
+    await page.goBack();
+    await expect.poll(() => new URL(page.url()).searchParams.get("sort")).toBe("newest");
+    await page.goto("/experiments?sort=loved");
+    await page.waitForSelector("html[data-hydrated='true']");
+    await expect.poll(names).toEqual([expect.stringContaining("Gamma"), expect.stringContaining("Alpha"), expect.stringContaining("Beta")]);
+
+    await page.getByRole("listitem").filter({ hasText: "Alpha" }).getByTestId("experiment-vote").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    // the vote rides along in the sign-up's return address
+    const back = encodeURIComponent("/experiments?sort=loved&vote=aaa_one");
+    await expect(page.getByRole("dialog").locator(`a[href*="${back}"]`).first()).toBeVisible();
+  });
+
+  // @feature SHL-099 Reader experiments: the leaderboard and votes
+  test("back from sign-up with ?vote=: cast when enrolled, else told to try it first; the address is cleaned", async ({ page }) => {
+    await signIn(page);
+    const enrolled = { aaa_one: true, bbb_two: false };
+    await page.route("**/api/experiments*", (r) =>
+      r.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          experiments: [row({ slug: "aaa_one", title: { en: "Alpha", he: "אלפא" }, enrolled: enrolled.aaa_one }), row({ slug: "bbb_two", title: { en: "Beta", he: "בטא" }, enrolled: enrolled.bbb_two })],
+          disabled: false,
+        }),
+      }),
+    );
+    const sent: string[] = [];
+    await page.route("**/api/experiments/*/vote", (r) => {
+      sent.push(`${r.request().method()} ${new URL(r.request().url()).pathname}`);
+      r.fulfill({ contentType: "application/json", body: JSON.stringify({ voted: true }) });
+    });
+    await open(page, "/experiments?sort=newest&vote=aaa_one");
+    await expect.poll(() => sent).toEqual(["POST /api/experiments/aaa_one/vote"]);
+    await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search; }).toBe("/experiments?sort=newest");
+
+    await open(page, "/experiments?vote=bbb_two");
+    await expect(page.getByTestId("experiment-notice")).toContainText("Try it to vote");
+    expect(sent).toHaveLength(1);
+    await expect.poll(() => new URL(page.url()).search).toBe("");
+  });
+
+  /** A signed-in reader (id 7), as compare.spec.ts does: the session and profile answers. */
+  const signIn = async (page: Page) => {
+    await page.route(/\/_allauth\/browser\/v1\/auth\/session$/, (r) =>
+      r.fulfill({ status: 200, contentType: "application/json", headers: { "set-cookie": "csrftoken=e2e-csrf; Path=/" }, body: JSON.stringify({ data: { user: { id: 7, display: "Reader" } }, meta: { is_authenticated: true } }) }),
+    );
+    await page.route(/\/api\/user_stats\/7/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ name: "Reader", isStaff: false }) }));
+  };
+
+  // @feature SHL-099 Reader experiments: the leaderboard and votes
+  test("enrolled: Vote is a toggle, sent to the server, the count from the refetched catalogue", async ({ page }) => {
+    await signIn(page);
+    const state = { voted: false, votes: 11 };
+    await page.route("**/api/experiments*", (r) =>
+      r.fulfill({ contentType: "application/json", body: JSON.stringify({ experiments: [row({ enrolled: true, voted: state.voted, stats: { tried: 30, came_back: 12, votes: state.votes } })], disabled: false }) }),
+    );
+    const sent: string[] = [];
+    await page.route("**/api/experiments/*/vote", (r) => {
+      sent.push(r.request().method());
+      state.voted = r.request().method() === "POST";
+      state.votes += state.voted ? 1 : -1;
+      r.fulfill({ contentType: "application/json", body: JSON.stringify({ voted: state.voted }) });
+    });
+    await open(page, "/experiments");
+    const vote = page.getByTestId("experiment-vote");
+    await expect(vote).toHaveText("Vote (11)");
+    await expect(vote).toHaveAttribute("aria-pressed", "false");
+    await vote.click();
+    await expect(vote).toHaveText("Voted (12)");
+    await expect(vote).toHaveAttribute("aria-pressed", "true");
+    await vote.click();
+    await expect(vote).toHaveText("Vote (11)");
+    expect(sent).toEqual(["POST", "DELETE"]);
+    expect((await events(page)).filter((e) => e.name === "experiment_vote_changed").map((e) => e.params?.voted)).toEqual([true, false]);
+  });
+
+  // @feature SHL-100 Reader experiments: saving (the data store)
+  test("the sample that saves: a marked place survives a reload and another browser", async ({ page, browser }) => {
+    const SAVES = "sample_saved_place";
+    const store = new Map<string, unknown>();
+    const serve = async (p: Page) => {
+      await signIn(p);
+      await p.context().addCookies([
+        { name: "reader_exp", value: SAVES, domain: "localhost", path: "/" },
+        { name: "csrftoken", value: "e2e-csrf", domain: "localhost", path: "/" },
+      ]);
+      await p.route("**/api/experiments*", (r) =>
+        r.fulfill({ contentType: "application/json", body: JSON.stringify({ experiments: [row({ slug: SAVES, title: { en: "Mark my place", he: "סימון המקום שלי" }, stores_data: true, requires_signin: true, enrolled: true })], disabled: false }) }),
+      );
+      await p.route(/\/api\/experiments\/sample_saved_place\/data(\/[^?]*)?(\?.*)?$/, (r) => {
+        const key = decodeURIComponent(new URL(r.request().url()).pathname.split("/data/")[1] ?? "");
+        const m = r.request().method();
+        if (!key) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ keys: [...store.keys()].sort() }) });
+        if (m === "PUT") store.set(key, JSON.parse(r.request().postData() || "{}").value);
+        if (m === "DELETE") store.delete(key);
+        if (m === "GET" && !store.has(key)) return r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "not_found" }) });
+        r.fulfill({ contentType: "application/json", body: JSON.stringify(m === "GET" ? { value: store.get(key) } : { ok: true }) });
+      });
+      await p.setViewportSize({ width: 1400, height: 900 });
+    };
+    await serve(page);
+    await open(page, "/Genesis.1.1?with=Experiment&lang=bi");
+    const panel = page.getByTestId("saved-place");
+    await expect(panel).toContainText("No place marked yet.", { timeout: 20_000 });
+    await panel.getByRole("button", { name: "Mark my place here" }).click();
+    await expect(page.getByTestId("saved-place-ref")).toHaveText(/Genesis 1/);
+    expect(store.get("place")).toMatchObject({ ref: expect.stringMatching(/^Genesis 1/), path: expect.stringMatching(/^\/Genesis\.1/) });
+
+    await page.reload();
+    await page.waitForSelector("html[data-hydrated='true']");
+    await expect(page.getByTestId("saved-place-ref")).toHaveText(/Genesis 1/, { timeout: 20_000 });
+
+    // another browser, the same account: the value comes from the server
+    const other = await browser.newContext({ baseURL: page.url().split("/Genesis")[0] });
+    const p2 = await other.newPage();
+    await serve(p2);
+    await open(p2, "/Exodus.1.1?with=Experiment&lang=bi");
+    await expect(p2.getByTestId("saved-place-ref")).toHaveText(/Genesis 1/, { timeout: 20_000 });
+    await p2.getByTestId("saved-place").getByRole("button", { name: "Go there" }).click();
+    await expect.poll(() => new URL(p2.url()).pathname).toMatch(/^\/Genesis\.1/);
+    await other.close();
+  });
+
+  // @feature SHL-097 Reader experiments: the experiment bar
+  test("an experiment ending within 14 days says so on the bar", async ({ page, context }) => {
+    const ends = new Date(Date.now() + 5 * 86_400_000);
+    await serveCatalogue(page, { row: row({ ends_at: ends.toISOString() }) });
+    await context.addCookies([{ name: "reader_exp", value: SLUG, domain: "localhost", path: "/" }]);
+    await open(page, "/Genesis.1");
+    await expect(bar(page)).toContainText(`Ends ${new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", year: "numeric" }).format(ends)}`);
   });
 });

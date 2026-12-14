@@ -474,6 +474,23 @@ def ensure_indices(active_db=None, collections=None, dry_run=False):
         ),
         ("experiment_enrollments", ["slug"], {}),
         ("experiment_feedback", ["slug"], {}),
+        # one vote per user and experiment; counted per experiment by experiments/stats.py
+        (
+            "experiment_votes",
+            [[("uid", pymongo.ASCENDING), ("slug", pymongo.ASCENDING)]],
+            {"unique": True},
+        ),
+        ("experiment_votes", ["slug"], {}),
+        # one value per experiment, user and key; the unique index also serves the per-user key listing and count
+        (
+            "experiment_data",
+            [[("slug", pymongo.ASCENDING), ("uid", pymongo.ASCENDING), ("key", pymongo.ASCENDING)]],
+            {"unique": True},
+        ),
+        ("experiment_stats", ["slug"], {"unique": True}),
+        # account deletion removes a user's rows in every experiment collection
+        ("experiment_feedback", ["uid"], {}),
+        ("experiment_data", ["uid"], {}),
     ]
 
     if collections is not None:

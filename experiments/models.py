@@ -75,7 +75,11 @@ class Experiment(models.Model):
     kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.BUILTIN)
     live_at = models.DateTimeField(null=True, blank=True, help_text="Drives the New chip and the Newest order.")
     review_at = models.DateTimeField(null=True, blank=True)
-    ends_at = models.DateTimeField(null=True, blank=True, help_text="Drives the ending notice and the purge.")
+    ends_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Drives the ending notice and the purge. Set to now when the row is saved retired or graduated without one.",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -102,6 +106,12 @@ class Experiment(models.Model):
             raise ValidationError(errors)
 
     def save(self, *args, **kwargs):
+        # The daily purge and the ending notice read ends_at: a row retired or graduated without one gets now, so it is purged 30
+        # days on instead of never.
+        if self.status in (Status.RETIRED, Status.GRADUATED) and self.ends_at is None:
+            from django.utils import timezone
+
+            self.ends_at = timezone.now()
         self.full_clean()
         super().save(*args, **kwargs)
         from experiments import live
