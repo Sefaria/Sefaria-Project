@@ -2,7 +2,7 @@
  * The sample experiment: a side panel with an estimated reading time for the section open in the panel. Read-only and stores nothing;
  * it exists to prove a slot, the host and the lazy chunk (Reader Experiments, phase 0). Kept in `draft` in the catalogue.
  *
- * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-103 Reader experiments: modules, slots and the host
  */
 import type { ExperimentModule } from "~/lib/experiments/types";
 import { reactSlot } from "~/lib/experiments/react-slot";

@@ -4,7 +4,7 @@
  * experiments shell imports this file (the experiment-boundary rule). Adding an experiment: a folder `src/experiments/<slug>/` whose
  * index.ts default-exports an ExperimentModule, a line here, and a catalogue row in Django admin (experiments.Experiment).
  *
- * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-103 Reader experiments: modules, slots and the host
  */
 import type { ExperimentModule } from "~/lib/experiments/types";
 

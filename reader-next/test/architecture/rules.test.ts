@@ -28,7 +28,7 @@ describe("surface-boundary", () => {
   });
 });
 
-// @feature SHL-096
+// @feature SHL-103
 describe("experiment-boundary", () => {
   const check = (path: string, src: string) => rule("experiment-boundary").check(at(path), src);
 

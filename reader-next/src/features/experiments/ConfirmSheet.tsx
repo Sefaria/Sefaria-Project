@@ -3,7 +3,7 @@
  * never enters an experiment without it. Signed out, an experiment that saves offers sign-in instead of Start (returning to the same
  * address, `exp` included).
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  */
 import { Modal } from "~/ui/Modal/Modal";
 import { Button } from "~/ui/Button/Button";

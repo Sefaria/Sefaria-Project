@@ -3369,7 +3369,7 @@
   "refs": []
  },
  {
-  "id": "SHL-095",
+  "id": "SHL-102",
   "area": "reader-shell",
   "group": "Reader experiments",
   "name": "Active experiment and try-link",
@@ -3391,7 +3391,7 @@
   "refs": []
  },
  {
-  "id": "SHL-096",
+  "id": "SHL-103",
   "area": "reader-shell",
   "group": "Reader experiments",
   "name": "Experiment modules, slots and the host",

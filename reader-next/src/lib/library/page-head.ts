@@ -97,7 +97,7 @@ export type HeadLink = { rel: string; href: string; hrefLang?: string };
  *
  * @feature PLT-008 Canonical URLs and hreflang
  * @feature RTE-066 Reserved ctx parameter (left out)
- * @feature SHL-095 Reader experiments: active experiment and try-link (exp left out)
+ * @feature SHL-102 Reader experiments: active experiment and try-link (exp left out)
  */
 export function pageUrls(href0: string, origin: string, opts: { canonical?: boolean; english?: string; hebrew?: string } = {}): { meta: MetaTag[]; links: HeadLink[] } {
   // the reserved parameters (a surface's context, an experiment try-link: lib/reader/reserved-params.ts) say where the reader is or

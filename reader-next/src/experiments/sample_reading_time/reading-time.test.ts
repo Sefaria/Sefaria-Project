@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { estimate, wordCount } from "./reading-time";
 
-// @feature SHL-096
+// @feature SHL-103
 describe("the sample experiment's estimate", () => {
   it("counts words, not tags, entities or cantillation", () => {
     expect(wordCount("In the <b>beginning</b>&nbsp;God")).toBe(4);

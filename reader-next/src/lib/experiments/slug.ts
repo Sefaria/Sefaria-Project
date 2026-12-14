@@ -2,7 +2,7 @@
  * An experiment's slug: its id everywhere (the catalogue row, the `reader_exp` cookie, the `exp` parameter, its module folder and its
  * data). The same grammar is checked by Django (experiments/models.py), so a slug the client accepts is one the server can hold.
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  */
 export const EXPERIMENT_SLUG_RE = /^[a-z][a-z0-9_]{1,31}$/;
 

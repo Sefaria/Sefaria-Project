@@ -2,7 +2,7 @@
  * Events of reader experiments (new controls, so new names, in the reader's snake_case). `via` says where an entry came from
  * (`page`, `link`) or why an exit happened (`bar`, `switch`, `paused`, `kill`). Exits reload the page right after: beacon transport.
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  */
 import { gtagEvent } from "./core";
 

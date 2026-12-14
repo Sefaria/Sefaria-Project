@@ -22,7 +22,7 @@ const expCookie = async (ctx: BrowserContext) => (await ctx.cookies()).find((c) 
 const bar = (page: Page) => page.getByRole("region", { name: "Active experiment" });
 
 test.describe("reader experiments", () => {
-  // @feature SHL-095 Reader experiments: active experiment and try-link
+  // @feature SHL-102 Reader experiments: active experiment and try-link
   test("no cookie and no link: no catalogue request and no experiments code", async ({ page }) => {
     const asked: string[] = [];
     page.on("request", (r) => {
@@ -42,7 +42,7 @@ test.describe("reader experiments", () => {
     await expect(page.getByTestId("experiment-bar")).toHaveCount(0);
   });
 
-  // @feature SHL-095 Reader experiments: active experiment and try-link
+  // @feature SHL-102 Reader experiments: active experiment and try-link
   // @feature SHL-097 Reader experiments: the experiment bar
   test("a try-link asks first; Start enters, the bar stays across navigation and reload, Exit leaves to the same text", async ({ page, context }) => {
     await serveCatalogue(page, { row: row() });
@@ -76,7 +76,7 @@ test.describe("reader experiments", () => {
     expect(await expCookie(context)).toBeNull();
   });
 
-  // @feature SHL-095 Reader experiments: active experiment and try-link
+  // @feature SHL-102 Reader experiments: active experiment and try-link
   test("Cancel leaves the reader as it was, without the link", async ({ page, context }) => {
     await serveCatalogue(page, { row: row() });
     await open(page, `/Genesis.1?exp=${SLUG}&lang=bi`);
@@ -89,7 +89,7 @@ test.describe("reader experiments", () => {
     expect(await expCookie(context)).toBeNull();
   });
 
-  // @feature SHL-095 Reader experiments: active experiment and try-link
+  // @feature SHL-102 Reader experiments: active experiment and try-link
   test("a malformed or unavailable link says so and enters nothing", async ({ page, context }) => {
     await serveCatalogue(page, { row: null });
     await open(page, "/Genesis.1?exp=Not-A-Slug");
@@ -131,7 +131,7 @@ test.describe("reader experiments", () => {
     await notice.getByRole("button", { name: "OK" }).click();
   }
 
-  // @feature SHL-095 Reader experiments: active experiment and try-link
+  // @feature SHL-102 Reader experiments: active experiment and try-link
   test("a paused experiment ejects its readers within 30 seconds: out at once, a notice, then a reload without it", async ({ page, context }) => {
     await pauseWhileInside(page, context, false);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload ?? false)).toBe(false);
@@ -140,7 +140,7 @@ test.describe("reader experiments", () => {
     expect(await page.evaluate(() => document.documentElement.dataset.experiment ?? null)).toBeNull();
   });
 
-  // @feature SHL-095 Reader experiments: active experiment and try-link
+  // @feature SHL-102 Reader experiments: active experiment and try-link
   test("ejected again within the reload guard: no reload, and still out of the experiment", async ({ page, context }) => {
     await pauseWhileInside(page, context, true);
     await expect(page.getByTestId("experiment-notice")).toHaveCount(0);
@@ -149,7 +149,7 @@ test.describe("reader experiments", () => {
     await expect(page.getByTestId("reading-time")).toHaveCount(0);
   });
 
-  // @feature SHL-095 Reader experiments: active experiment and try-link
+  // @feature SHL-102 Reader experiments: active experiment and try-link
   test("a malformed reader_exp cookie is expired by the server and cleared, with one reload", async ({ page, context }) => {
     await context.addCookies([{ name: "reader_exp", value: "Not-A-Slug", domain: "localhost", path: "/" }]);
     const res = await page.goto("/Genesis.1");
@@ -159,7 +159,7 @@ test.describe("reader experiments", () => {
     await expect(page.getByTestId("experiment-bar")).toHaveCount(0);
   });
 
-  // @feature SHL-096 Reader experiments: modules, slots and the host
+  // @feature SHL-103 Reader experiments: modules, slots and the host
   test("the sample experiment's side panel: a Tools row, and the section's reading time", async ({ page, context }) => {
     await serveCatalogue(page, { row: row() });
     await context.addCookies([{ name: "reader_exp", value: SLUG, domain: "localhost", path: "/" }]);

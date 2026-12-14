@@ -14,7 +14,7 @@
  *    where the browser would otherwise be (a full load when nothing else routes it to this client, so it lands in the classic reader).
  *  - Exit: clears the cookie and reloads the same address, which the browser's usual reader then serves.
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  * @feature SHL-097 Reader experiments: the experiment bar
  */
 import { useCallback, useEffect, useRef, useState } from "react";

@@ -9,7 +9,7 @@
  * server reads to draw the library home's Recently Viewed, src/lib/library/recently-viewed.ts), or in a reader experiment (`reader_exp`:
  * the page carries its bar, and whether a shared cache keys on Cookie is not something this server can know).
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link (reader_exp pages are private)
+ * @feature SHL-102 Reader experiments: active experiment and try-link (reader_exp pages are private)
  */
 const PERSONAL_COOKIE = /(?:^|;\s*)(?:sessionid|user_history|reader_exp)=[^;]+/;
 
