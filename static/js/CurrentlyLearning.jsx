@@ -1124,7 +1124,11 @@ const CurrentlyLearningWelcomeBack = ({ book, landedRef, placement = 'mobile' })
         </span>
         .
       </p>
-      <a className="clWelcomeButton" href={placeUrl(item)} onClick={takeMeThere}>
+      <a
+        className="sefaria-common-button auth-primary fullwidth clWelcomeButton"
+        href={placeUrl(item)}
+        onClick={takeMeThere}
+      >
         <InterfaceText>currently_learning.welcome.go_button</InterfaceText>
       </a>
       {!loggedIn && (

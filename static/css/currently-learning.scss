@@ -1172,33 +1172,14 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 }
 
-// One full-width primary button, 16px text, with a 44px tap area around it.
+// Take me there: the shared auth-primary button (sefaria-common-button auth-primary fullwidth,
+// common-component.scss), as on Settings. Only its place in the card and the focus ring are set here.
 .clWelcome a.clWelcomeButton {
   position: relative;
-  display: flex;
   align-items: center;
   justify-content: center;
   margin-top: var(--spacing-large);
-  height: var(--spacing-4xlarge); // 40px
-  padding: 0 var(--spacing-large);
-  border-radius: 6px; // NO TOKEN: radius
-  background: var(--action-primary);
-  color: var(--text-inverse, #fff);
-  font-size: var(--sans-serif-body-font-size);
-  font-weight: 500; // NO TOKEN: typography
-  text-decoration: none;
   white-space: nowrap;
-
-  &::before {
-    // 44px tap target
-    content: '';
-    position: absolute;
-    inset: calc((var(--spacing-4xlarge) - var(--spacing-5xlarge)) / 2) 0;
-  }
-
-  &:hover {
-    background: var(--action-primary-hover); // navy-800, as Continue learning
-  }
 
   &:focus-visible {
     outline: 2px solid var(--action-primary);
@@ -1338,9 +1319,7 @@ $icon-button-radius: 6px; // NO TOKEN: radius
   }
 
   a.clWelcomeButton {
-    height: var(--spacing-3xlarge); // 32px
     margin-top: var(--spacing-medium);
-    font-size: var(--sans-serif-small-font-size);
   }
 }
 

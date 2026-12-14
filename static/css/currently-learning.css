@@ -966,27 +966,10 @@
 
 .clWelcome a.clWelcomeButton {
   position: relative;
-  display: flex;
   align-items: center;
   justify-content: center;
   margin-top: var(--spacing-large);
-  height: var(--spacing-4xlarge);
-  padding: 0 var(--spacing-large);
-  border-radius: 6px;
-  background: var(--action-primary);
-  color: var(--text-inverse, #fff);
-  font-size: var(--sans-serif-body-font-size);
-  font-weight: 500;
-  text-decoration: none;
   white-space: nowrap;
-}
-.clWelcome a.clWelcomeButton::before {
-  content: "";
-  position: absolute;
-  inset: calc((var(--spacing-4xlarge) - var(--spacing-5xlarge)) / 2) 0;
-}
-.clWelcome a.clWelcomeButton:hover {
-  background: var(--action-primary-hover);
 }
 .clWelcome a.clWelcomeButton:focus-visible {
   outline: 2px solid var(--action-primary);
@@ -1100,9 +1083,7 @@
   margin-top: var(--spacing-xsmall) !important;
 }
 .clWelcome-desktop a.clWelcomeButton {
-  height: var(--spacing-3xlarge);
   margin-top: var(--spacing-medium);
-  font-size: var(--sans-serif-small-font-size);
 }
 
 .clWelcome-b.clWelcome-desktop {
