@@ -8,6 +8,16 @@ const STORAGE_KEY = 'superlang.concept';
 
 let current = 'today';
 let initialized = false;
+
+// Read ?superlang= when the bundle loads: ReaderApp rewrites the URL on mount, before any effect runs.
+let urlConcept = null;
+if (typeof window !== 'undefined') {
+  try {
+    urlConcept = new URLSearchParams(window.location.search).get('superlang');
+  } catch (e) {
+    urlConcept = null;
+  }
+}
 const listeners = new Set();
 
 const valid = (id) => (CONCEPT_IDS.includes(id) ? id : 'today');
@@ -23,12 +33,7 @@ export function initConcept() {
     return current;
   }
   initialized = true;
-  let id = null;
-  try {
-    id = new URLSearchParams(window.location.search).get('superlang');
-  } catch (e) {
-    id = null;
-  }
+  let id = urlConcept;
   if (!id) {
     try {
       id = window.localStorage.getItem(STORAGE_KEY);
