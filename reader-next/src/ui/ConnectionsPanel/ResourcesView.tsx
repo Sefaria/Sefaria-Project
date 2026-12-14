@@ -46,7 +46,7 @@ export interface ResourcesViewProps {
   findingsCount?: number;
   /** Interactive pages on the selection (CON-075): undefined leaves the row out (the lab is off, or no Social server); 0 hides it. */
   assetsCount?: number;
-  /** The active reader experiment's side panel, by its title (SHL-096): a Tools row that opens it; undefined leaves the row out. */
+  /** The active reader experiment's side panel, by its title (SHL-103): a Tools row that opens it; undefined leaves the row out. */
   experimentPanel?: { en: string; he: string };
 }
 
@@ -79,7 +79,7 @@ const visible = (r: ToolRow) => r.count === undefined || r.count === null || r.c
  * @feature CON-023 Top-level summary: Quoting Commentary merged, collapse to 4
  * @feature CON-024 Essay links in summary
  * @feature CON-073 Findings anchored to this text
- * @feature SHL-096 Reader experiments: modules, slots and the host (the experiment's side panel row)
+ * @feature SHL-103 Reader experiments: modules, slots and the host (the experiment's side panel row)
  */
 export function ResourcesView({ hrefFor, summary, catalog, basePath, search = "", onNavigate, counts, notesCount = 0, sheetsHref, showCompare, signedIn = false, moderator = false, lang, findingsCount, assetsCount, experimentPanel }: ResourcesViewProps) {
   const href_ = (v: ConnectionsView) => (hrefFor ? hrefFor(v) : withHref(basePath ?? "", v, search));

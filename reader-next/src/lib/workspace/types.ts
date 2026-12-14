@@ -96,6 +96,12 @@ export interface Workspace {
    * the reader has shown its confirmation sheet and removed it.
    */
   exp?: string;
+  /**
+   * Phone only: what the bottom of the screen shows while the first panel's sidebar and an asset panel are both open (written
+   * `sheet=asset`). Absent: the sidebar (a tapped verse opens it there). `"asset"`: the asset, the sidebar kept behind it. On a wider
+   * screen both are side by side and this changes nothing. (features/workspace/PhoneSheet.tsx)
+   */
+  sheet?: "asset";
 }
 
 export const EMPTY_WORKSPACE: Workspace = { panels: {}, layout: null };

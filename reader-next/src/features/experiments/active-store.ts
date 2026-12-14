@@ -3,7 +3,7 @@
  * panel's Resources list and side panel). Kept small and outside the lazy experiments chunk: a reader with no experiment imports
  * only this. The shell (./ExperimentShell.tsx) is the only writer.
  *
- * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-103 Reader experiments: modules, slots and the host
  */
 import { useSyncExternalStore } from "react";
 import type { ExperimentModule, SlotName } from "~/lib/experiments/types";

@@ -90,11 +90,11 @@ import type { VersionMeta } from "~/lib/text/model";
 import { SITE_ORIGIN } from "~/lib/config";
 import { withoutReserved } from "~/lib/reader/reserved-params";
 
-/** The active experiment's side panel: its own chunk, fetched only when an experiment's panel is opened (SHL-096). */
+/** The active experiment's side panel: its own chunk, fetched only when an experiment's panel is opened (SHL-103). */
 const ExperimentSlot = lazy(() => import("~/features/experiments/ExperimentSlot").then((m) => ({ default: m.ExperimentSlot })));
 
 export interface ConnectionsPaneProps {
-  /** The owning panel's id: an experiment's side panel is told which panel it is in (SHL-096). */
+  /** The owning panel's id: an experiment's side panel is told which panel it is in (SHL-103). */
   panelId?: string;
   view: ConnectionsView;
   /** The address of each sidebar view (the owning panel decides; docs/WORKSPACE.md). */

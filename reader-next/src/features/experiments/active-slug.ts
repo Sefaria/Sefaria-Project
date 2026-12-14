@@ -3,7 +3,7 @@
  * stores it from the `reader_exp` cookie on every navigation, on the server from the request and in the browser from document.cookie,
  * and the experiments shell stores a new one when an experiment is started. Small and outside the lazy chunk.
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  */
 import { useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";

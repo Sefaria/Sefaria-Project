@@ -3,7 +3,7 @@
  * never an import path built from the slug. A catalogue row with no module, or a module that is not what it claims (another id, an
  * ExperimentHost major this reader does not serve), is not enterable; the mismatch is reported once per page.
  *
- * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-103 Reader experiments: modules, slots and the host
  */
 import { EXPERIMENTS } from "~/experiments/registry";
 import { reportError } from "~/lib/monitoring/error-reporter";

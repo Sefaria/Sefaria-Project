@@ -7,7 +7,7 @@
  * Differences from a surface: no identity token (a built-in experiment gets none), and reports are tagged with the experiment's slug
  * (errors as `[experiment <slug>]`, events as `experiment_event` with `slug` and `name`).
  *
- * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-103 Reader experiments: modules, slots and the host
  */
 import { createSurfaceHost, type SurfaceHostDeps } from "~/lib/surfaces/host";
 import { EXPERIMENT_HOST_CONTRACT, type ExperimentHost } from "./types";

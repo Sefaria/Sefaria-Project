@@ -10,7 +10,7 @@
   .panel > :global([data-direction]) { display: block; overflow: visible; }
   .panel > :global([data-direction]) > div { display: block; }
   .text { display: block; }
-  .panel[data-has-aside="true"] .text { padding-block-end: 54vh; }
+  .panel[data-has-aside="true"] .text { padding-block-end: 54vh; padding-block-end: 54dvh; }
   /* while the sheet is open the reader's bar gives way to the text, as sefaria.org's ReaderPanel leaves ReaderControls out in its
      phone mode TextAndConnections; choosing the verse again, Back, or the sheet's Close brings it back */
   .panel[data-has-aside="true"] .text > :global(header) { display: none; }
@@ -19,7 +19,8 @@
   .bannerBox { position: sticky; top: 60px; z-index: calc(var(--sefaria-z-panel-chrome) - 1); } /* under the bar, so the bar's menus open over it */
   .panel[data-has-aside="true"] .bannerBox { display: none; }
   .aside {
-    position: fixed; inset-inline: 0; bottom: 0; height: 54vh; z-index: var(--sefaria-z-sheet);
+    position: fixed; inset-inline: 0; bottom: 0; height: 54vh; height: 54dvh; z-index: var(--sefaria-z-sheet);
+    /* the same height as an asset's sheet (Workspace.module.css), so switching between them (PhoneSheet.tsx) moves nothing */
     background: var(--sefaria-color-surface, #fff); border-block-start: 1px solid var(--sefaria-color-border);
     box-shadow: 0 -2px 12px rgb(0 0 0 / 0.08);
   }

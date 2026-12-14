@@ -56,3 +56,25 @@ describe("what a surface sees (SurfaceHost 1.x has text panels only)", () => {
     expect(panelOrder(next).map((id) => next.panels[id]!.kind)).toEqual(["text"]);
   });
 });
+
+// @feature SHL-096 Assets on a phone
+describe("the phone's sheet choice (sheet=asset)", () => {
+  const both = (): Workspace => decodeWorkspace("Genesis 1:3", { with: "all", a3: "sample:seven-days", link: "2-1", sheet: "asset" });
+
+  it("is read and written back, after the link, while an asset and the first panel's sidebar are both open", () => {
+    expect(both().sheet).toBe("asset");
+    expect(workspaceUrl(both())).toBe("/Genesis.1.3?lang=bi&with=all&lang2=bi&a3=sample:seven-days&link=2-1&sheet=asset");
+  });
+
+  it("is dropped where it means nothing: no asset, no sidebar, or an unknown value", () => {
+    expect(decodeWorkspace("Genesis 1:3", { with: "all", sheet: "asset" }).sheet).toBeUndefined();
+    expect(decodeWorkspace("Genesis 1:3", { with: "all", a3: "x", sheet: "sidebar" }).sheet).toBeUndefined();
+    // no sidebar: kept in the state (an operation may open one) but not written
+    const noSidebar = decodeWorkspace("Genesis 1:1", { a2: "sample:seven-days", sheet: "asset" });
+    expect(workspaceUrl(noSidebar)).not.toContain("sheet=");
+  });
+
+  it("survives the operations that rebuild a workspace", () => {
+    expect(openAtEnd(both(), text("Exodus 1")).sheet).toBe("asset");
+  });
+});

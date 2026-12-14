@@ -94,11 +94,13 @@ export function decodeWorkspace(firstRef: string, search: RawSearch): Workspace 
   }
   const ctx = parseCtx(search[CTX_PARAM]);
   const exp = parseReserved("exp", search.exp);
+  const sheet = str(search[SHEET_PARAM]) === "asset" && panels.some((p) => p.kind === "asset") ? ("asset" as const) : undefined;
   return {
     panels: Object.fromEntries(panels.map((p) => [p.id, p])),
     layout: panels.length === 1 ? leaf(panels[0]!.id) : row(...panels.map((p) => leaf(p.id))),
     ...(ctx ? { ctx } : {}),
     ...(exp ? { exp } : {}),
+    ...(sheet ? { sheet } : {}),
   };
 }
 
@@ -110,6 +112,21 @@ export function decodeWorkspace(firstRef: string, search: RawSearch): Workspace 
  * @feature SHL-090 Linked panels
  */
 export const LINK_PARAM = "link";
+
+/**
+ * The phone's bottom sheet (Workspace.sheet): `sheet=asset` while an asset panel and the first panel's sidebar are both open and the
+ * reader chose the asset. Not sefaria.org's grammar: written after `link`, and only when it means something, so a shared address opens
+ * on the same tab.
+ *
+ * @feature SHL-096 Assets on a phone
+ */
+export const SHEET_PARAM = "sheet";
+export function sheetMeans(ws: Workspace): boolean {
+  if (ws.sheet !== "asset") return false;
+  const order = panelOrder(ws);
+  const first = order[0] ? ws.panels[order[0]] : undefined;
+  return !!first && first.kind === "text" && first.asides.length > 0 && order.some((id) => ws.panels[id]?.kind === "asset");
+}
 export function parseLinks(raw: unknown, panelCount: number): { follower: number; leader: number; away: boolean }[] {
   const s = str(raw);
   if (!s) return [];
@@ -278,6 +295,7 @@ function workspaceParams(ws: Workspace, d: UrlDefaults): { path: string; params:
   // address is unchanged without them
   const links = formatLinks(ws);
   if (links) params.push(raw(LINK_PARAM, links));
+  if (sheetMeans(ws)) params.push(raw(SHEET_PARAM, "asset"));
   const ctx = parseCtx(ws.ctx);
   if (ctx) params.push(raw(CTX_PARAM, ctx));
   // an experiment try-link not yet resolved (lib/experiments/param.ts), after the context

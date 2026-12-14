@@ -100,7 +100,7 @@ export function applyKillSwitch(remote: Record<string, unknown> | undefined, dep
  * Reload; an address still carrying `follow` or an experiment's `exp` (both routed to this client by nginx) is replaced by the same
  * address without them.
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link (the kill switch and back to classic leave experiments too)
+ * @feature SHL-102 Reader experiments: active experiment and try-link (the kill switch and back to classic leave experiments too)
  */
 export function reloadWithoutFollow(loc: Pick<Location, "pathname" | "search" | "hash" | "reload" | "replace"> = location): void {
   const search = withoutTryLink(`/${withoutFollowParam(loc.search)}`).slice(1);

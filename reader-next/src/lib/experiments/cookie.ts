@@ -5,7 +5,7 @@
  * `secure` on https; 30 days, refreshed on each page load while active. One slug only. Routing, not access: holding it grants nothing
  * the server would refuse (experiments/access.py decides who may enter).
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  */
 import { parseSlug } from "./slug";
 
