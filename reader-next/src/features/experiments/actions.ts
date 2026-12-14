@@ -3,7 +3,7 @@
  * may_enter and may refuse), then the routing cookie, the analytics, the active slug in the query cache, and the move to where the
  * experiment starts.
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
  */
 import type { QueryClient } from "@tanstack/react-query";

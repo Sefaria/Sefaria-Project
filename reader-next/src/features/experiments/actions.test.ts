@@ -50,7 +50,7 @@ describe("entering an experiment", () => {
   });
 });
 
-// @feature SHL-095
+// @feature SHL-102
 describe("return visits: entering again once a day", () => {
   const DAY = 86_400_000;
   const t0 = Date.UTC(2026, 11, 3, 9);
