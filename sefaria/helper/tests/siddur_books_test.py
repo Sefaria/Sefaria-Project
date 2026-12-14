@@ -50,6 +50,17 @@ def test_every_nusach_has_names_in_both_languages():
         assert names["en"] and names["he"]
 
 
+def test_every_book_in_a_version_list_has_short_names_in_both_languages():
+    # A nusach with more than one siddur lists them by nickname; without one, the Hebrew interface
+    # shows the full Hebrew title, which wraps and repeats the nusach name.
+    for nusach in NUSACH_KEYS:
+        books = siddur_helper.books_for_nusach(nusach)
+        if len(books) > 1:
+            for title in books:
+                nickname = siddur_helper.SIDDUR_BOOKS[title]["nickname"]
+                assert nickname["en"] and nickname["he"], title
+
+
 def test_nusach_of_book():
     assert siddur_helper.nusach_of_book("Siddur Sefard") == "sefard"
     assert siddur_helper.nusach_of_book("Rabbi Sacks on Siddur") is None
