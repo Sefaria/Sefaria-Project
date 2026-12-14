@@ -4,7 +4,7 @@
  * has. The reload is guarded like the reader kill switch's (src/features/shell/reader-choice.ts applyKillSwitch): at most once per
  * EJECT_INTERVAL_MS per browser session, so a misconfiguration cannot reload forever.
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  */
 import { clearExperimentCookie, experimentCookieInvalid } from "./cookie";
 import { withoutTryLink } from "./param";

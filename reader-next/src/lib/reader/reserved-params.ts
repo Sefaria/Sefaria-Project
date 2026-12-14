@@ -9,7 +9,7 @@
  * treated as absent.
  *
  * @feature RTE-066 Reserved ctx parameter
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  */
 import { EXPERIMENT_SLUG_RE } from "~/lib/experiments/slug";
 

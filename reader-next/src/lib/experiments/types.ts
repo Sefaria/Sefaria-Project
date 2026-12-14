@@ -6,7 +6,7 @@
  * The host is the SurfaceHost an experiment needs (contract/surface-host.v1.ts), its own controls, a read of library text through the
  * reader's cache, and a per-user data store; a built-in experiment gets no identity token and no route to core writes.
  *
- * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-103 Reader experiments: modules, slots and the host
  */
 import type { SurfaceHost } from "../../../contract/surface-host.v1";
 

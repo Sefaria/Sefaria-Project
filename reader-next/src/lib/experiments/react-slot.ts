@@ -5,7 +5,7 @@
  * as `slot-crashed` (the reader then unmounts the slot and the bar says something went wrong), and leaves the element empty.
  * Unmounting removes the root.
  *
- * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-103 Reader experiments: modules, slots and the host
  */
 import { Component as ReactComponent, createElement, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";

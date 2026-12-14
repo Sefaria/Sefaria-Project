@@ -2,7 +2,7 @@
  * The experiments app's write routes (experiments/views.py), through the reader's one write path (src/lib/auth/http.ts: session and
  * CSRF). Each returns the PostResult; a refusal carries {"error": code}.
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
  * @feature SHL-099 Reader experiments: the leaderboard and votes
  */

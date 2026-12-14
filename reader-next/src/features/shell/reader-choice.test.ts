@@ -50,7 +50,7 @@ describe("kill switch (remote config feature.reader.next.disabled)", () => {
     expect(writes).toContain("reader_social=; max-age=0; path=/; samesite=lax");
   });
 
-  // @feature SHL-095
+  // @feature SHL-102
   it("on, for a reader in an experiment (only reader_exp): clears that cookie and reloads", () => {
     const { doc, writes } = fakeDoc("a=1; reader_exp=sample_reading_time");
     const reload = vi.fn();
@@ -90,7 +90,7 @@ describe("reloading out of this client", () => {
     expect(loc.reload).not.toHaveBeenCalled();
   });
 
-  // @feature SHL-095
+  // @feature SHL-102
   it("drops an experiment try-link (`exp`, routed here by nginx) too", () => {
     const loc = fakeLoc("?exp=sample_reading_time&lang=en");
     reloadWithoutFollow(loc);

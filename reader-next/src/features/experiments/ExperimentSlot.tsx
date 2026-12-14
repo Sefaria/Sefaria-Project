@@ -4,7 +4,7 @@
  * (src/lib/experiments/react-slot.ts), unmounts the slot, is reported with the slug, and makes the bar say something went wrong.
  * Nothing an experiment does here can break the reader.
  *
- * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-103 Reader experiments: modules, slots and the host
  */
 import { useEffect, useRef } from "react";
 import { reportError } from "~/lib/monitoring/error-reporter";

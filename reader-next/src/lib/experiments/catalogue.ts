@@ -5,7 +5,7 @@
  * cookie and never persisted. The signed-out list may be cached for a minute by HTTP caches; the active experiment's check (`?slug=`)
  * is `no-store`, so a pause reaches the reader within the server's own 15-second cache.
  *
- * @feature SHL-095 Reader experiments: active experiment and try-link
+ * @feature SHL-102 Reader experiments: active experiment and try-link
  */
 import { queryOptions } from "@tanstack/react-query";
 import { sameOrigin } from "~/lib/auth/http";

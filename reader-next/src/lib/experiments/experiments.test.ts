@@ -29,7 +29,7 @@ function fakeDoc(protocol = "https:", initial = "") {
   } as unknown as Document & { writes: string[] };
 }
 
-// @feature SHL-095
+// @feature SHL-102
 describe("experiment slugs", () => {
   it("accept the catalogue's grammar and nothing else", () => {
     for (const ok of ["sample_reading_time", "ab", "a1", `a${"b".repeat(31)}`]) expect(parseSlug(ok), ok).toBe(ok);
@@ -37,7 +37,7 @@ describe("experiment slugs", () => {
   });
 });
 
-// @feature SHL-095
+// @feature SHL-102
 describe("the reader_exp cookie", () => {
   it("reads one well-formed slug; a malformed value is none but still counts as present", () => {
     expect(activeExperiment("a=1; reader_exp=sample_reading_time; b=2")).toBe("sample_reading_time");
@@ -66,7 +66,7 @@ describe("the reader_exp cookie", () => {
   });
 });
 
-// @feature SHL-095 @feature RTE-066
+// @feature SHL-102 @feature RTE-066
 describe("the exp try-link, a reserved parameter", () => {
   it("is read as none, a slug, or malformed", () => {
     expect(tryLinkOf("?lang=bi")).toEqual({ kind: "none" });
@@ -126,7 +126,7 @@ const RAW = {
   ],
 };
 
-// @feature SHL-095
+// @feature SHL-102
 describe("the catalogue adapter", () => {
   const c = adaptCatalogue(RAW);
   it("drops rows without a valid slug and keeps the reader's fields only", () => {
@@ -159,7 +159,7 @@ describe("the catalogue adapter", () => {
   });
 });
 
-// @feature SHL-095
+// @feature SHL-102
 describe("ejection's reload guard", () => {
   it("clears the cookie, reloads without exp, and reloads at most once per interval", () => {
     const store = new Map<string, string>();
@@ -179,7 +179,7 @@ describe("ejection's reload guard", () => {
   });
 });
 
-// @feature SHL-095
+// @feature SHL-102
 describe("a malformed reader_exp cookie", () => {
   it("is told apart from none and from a valid one", () => {
     expect(experimentCookieInvalid("reader_exp=Not-A-Slug")).toBe(true);
