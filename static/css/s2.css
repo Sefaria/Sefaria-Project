@@ -18632,6 +18632,15 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .toggle-switch-inner, .devPocPage .toggle-switch-switch { transition-duration: 0.15s; transition-timing-function: ease-out; }
 .devPocPage .focus-visible:has(input:focus):not(:has(input:focus-visible)) { outline: none; }
 @media (prefers-reduced-motion: reduce) { .devPocPage .toggle-switch-inner, .devPocPage .toggle-switch-switch { transition: none; } }
+/* The track's color fades instead of sliding. The shared switch slides a half-on, half-off strip the whole track width
+   (46px) while the knob moves 22px, so the color edge ran ahead of the knob as a line across the track (Penina,
+   2026-11-29). Here the off color stays put and the on color fades in over it; each page keeps its own colors. */
+.devPocPage .toggle-switch-inner,
+.devPocPage .toggle-switch-checkbox:checked + .toggle-switch-label .toggle-switch-inner { position: relative; width: 100%; margin-left: 0; }
+.devPocPage .toggle-switch-inner:after { float: none; display: block; width: 100%; padding: 0; }
+.devPocPage .toggle-switch-inner:before { position: absolute; inset: 0; width: 100%; padding: 0; opacity: 0; transition: opacity 0.15s ease-out; }
+.devPocPage .toggle-switch-checkbox:checked + .toggle-switch-label .toggle-switch-inner:before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .devPocPage .toggle-switch-inner:before { transition: none; } }
 .devPocPage .devE-restrictHint strong { font-weight: 600; color: var(--near-black); /* text-primary */ }
 /* "Limit this key to your website" window, opened from the key table: stacked with design system gaps; the hint and the
    field's help text at the dialog's 14px. */
@@ -19365,3 +19374,170 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 
 /* Icon buttons and the step back arrow: color change only on hover, no background (restored after removing the publish banner). */
 .devPocPage .devE-ico:hover, .devPocPage .devE-stepBack:hover { background: none; }
+
+/* Prod pass fixes (Penina, 2026-12-01). */
+/* Text people type (project name, description, organization, key name, email) wraps inside its box instead of running
+   off the page or making a window scroll sideways. break-word only breaks a word that doesn't fit on a line. */
+.devPocPage, .devE-deleteModal { overflow-wrap: break-word; }
+/* Phones: the ⋮ menu's space is kept beside the project name only, so the description and website use the full width
+   under it. */
+@media (max-width: 842px) {
+  .devPocPage .devE-projInfo { padding-inline-end: 0; }
+  .devPocPage .devE-projInfo .devE-projName { padding-inline-end: 34px; /* the ⋮ button's 44px less its -10px offset */ }
+}
+/* Publish form: while the chosen project's new name waits to reach the dropdown, the key loader's spinner shows right
+   after the Project name label, at the small icon size (16px, dimension-200; 2px ring, border-width-thick)
+   (Penina, 2026-12-01). */
+.devPocPage .devE-shareSection:has(.devE-pickWrap.is-pending) label[for="devEProjName"]::after {
+  content: ""; display: inline-block; width: 16px; height: 16px; box-sizing: border-box; margin-inline-start: 8px; /* spacing-small */
+  vertical-align: -3px; border: 2px solid #e4eaf3; border-top-color: var(--sefaria-blue); border-radius: 50%; /* as .devE-spinner */
+  animation: sefaria-auth-spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .devPocPage .devE-shareSection:has(.devE-pickWrap.is-pending) label[for="devEProjName"]::after { animation-duration: 2.4s; }
+}
+/* Phones: the page title fills its row and aligns by text direction. The header is a column here, and its
+   align-items: baseline put the title on the left in Hebrew on iPhone Safari (prod pass, 2026-12-01). */
+@media (max-width: 842px) {
+  .devPocPage .devE-pageHeader { align-items: stretch; }
+  .devPocPage .devE-pageHeader h1 { text-align: start; }
+}
+/* Step titles (prod pass, 2026-12-01): the step number lines up with the title's first line when the title wraps,
+   instead of sitting between its lines. The offset centers the 24px circle on the 22px/1.4 title line. */
+.devPocPage .devE-title:has(.devE-stepN) { align-items: flex-start; }
+.devPocPage .devE-title .devE-stepN { margin-top: calc((22px * 1.4 - 24px) / 2); }
+/* Phones: the back arrow's space is kept on its own side only, so a step title has room for one more word before it
+   wraps. */
+@media (max-width: 842px) {
+  .devPocPage .devE-head:has(.devE-stepBack) { padding-inline-end: 0; }
+}
+/* Titles fill each line before they wrap, with or without a step number (Penina, 2026-12-01). balance evened the lines
+   out and pretty kept one word off the last line; both wrapped before the line was full. */
+.devPocPage .devE-title { text-wrap: wrap; }
+/* The back arrow lines up with the title's first line (and its step number) whether or not the title wraps: the
+   title starts at the top of the header, moved down so its first 30.8px line is centered on the arrow's 40px box. */
+.devPocPage .devE-head:has(.devE-stepBack) { justify-content: flex-start; }
+.devPocPage .devE-head:has(.devE-stepBack) > .devE-title { margin-top: calc((40px - 22px * 1.4) / 2); }
+/* A wrapped step title aligns to the start (right in Hebrew) under its first line; a one-line title stays centered,
+   since the title box shrinks to its text (Penina, 2026-12-01, option B). */
+.devPocPage .devE-title:has(.devE-stepN) { text-align: start; }
+/* Profile card on phones, Hebrew (prod pass, 2026-12-01): the email lines up on the right under the name, even when
+   it wraps (it showed on the left on an iPhone), and the pencil's pull toward the card's corner uses the end side,
+   so it reaches the left corner in Hebrew instead of pushing away from it. */
+.interface-hebrew .devPocPage .devE-profileEmail { text-align: right; }
+@media (max-width: 842px) {
+  .devPocPage .devE-profileCard > .devE-quiet { margin: -6px 0 0; margin-inline-end: -10px; }
+}
+/* Publish form ↗ links (Penina, 2026-12-01): the icon sits a little farther from its tool's name (about 8px with the
+   space), and on phones its 44px tap area starts at the icon, so tapping the name ticks the box instead of opening
+   the link. */
+.devPocPage .devE-toolLink { margin-inline-start: 4px; }
+@media (max-width: 842px) {
+  .devPocPage .devE-toolLink::after { inset-inline-start: 0; }
+}
+
+/* Publish off while the email needs confirming. Same disabled look as Add key and New project. */
+.devPocPage .devE-chip[aria-disabled="true"], .devPocPage .devE-chip[aria-disabled="true"]:hover,
+.devPocPage .devE-linkBtn[aria-disabled="true"], .devPocPage .devE-linkBtn[aria-disabled="true"]:hover {
+  color: var(--medium-grey-legacy); /* gray-400 */
+  background: none;
+  text-decoration: none;
+  cursor: not-allowed;
+}
+.devPocPage .devE-chip[aria-disabled="true"] svg, .devPocPage .devE-linkBtn[aria-disabled="true"] svg { color: var(--medium-grey-legacy); }
+.devPocPage .devE-headLinks .devE-tipWrap { position: relative; display: inline-flex; }
+.devPocPage .devE-pubOff { display: flex; flex-direction: column; align-items: flex-start; }
+.devPocPage .devE-pubOff .devE-btnNote { margin: 0 0 8px; }
+.devPocPage .devE-projMenuOff { flex-direction: column; align-items: flex-start; cursor: default; }
+.devPocPage .devE-projMenu .devE-projMenuOff { cursor: default; padding-block: 8px; }
+.devPocPage .devE-projMenuOff .devE-projMenuItem, .devPocPage .devE-projMenuOff .devE-projMenuItem svg { color: var(--medium-grey-legacy); /* gray-400 */ cursor: not-allowed; }
+.devPocPage .devE-projMenuNote { font-size: 14px; line-height: 1.5; color: var(--darker-grey); /* text-secondary */ white-space: normal; }
+
+/* Blind-pass finding 4 (Penina, 2026-12-09): the column widths stay as they were, so a shown key keeps its one line.
+   A cut-off key name shows in full while a keyboard user is anywhere in its row, as it already does on hover. */
+.devPocPage .devE-keyRowT:has(:focus-visible) .devE-keyName .devE-tip { display: block; }
+
+/* Blind-pass finding 6 (Penina, 2026-12-03): "Submitted for review" under the description on phones, like the website. */
+@media (max-width: 842px) {
+  .devPocPage .devE-projInfo .devE-phoneStatus { border: none; background: none; padding: 0; height: auto; align-items: center; gap: 4px; margin-top: 4px; align-self: flex-start; font-size: 14px; line-height: 20px; color: var(--darker-grey); /* text-secondary */ }
+  .devPocPage .devE-projInfo .devE-phoneStatus svg { width: 14px; height: 14px; flex: none; color: #518159; /* feedback-success, as on the desktop chip */ }
+}
+
+/* Blind-pass finding 9 (Penina, 2026-12-03): "· Submitted for review" after a submitted project's name in the picker. */
+.devPocPage .devE-pickWrap .devE-pickNote { color: var(--darker-grey); /* text-secondary */ }
+
+/* Blind-pass findings 17, 18, 22 (Penina, 2026-12-03): 44px tap targets on phones.
+   - 17: the "Limit to website" words are now the switch's <label>, and the row is 44px tall.
+   - 18: text buttons ("Delete this project", "Cancel"…) get a 44px-tall hit area, without changing how they look.
+   - 22: links inside a sentence ("Join our Discord", "Change it in Account settings") stay as they are: WCAG 2.5.8
+     exempts inline links, and padding them would push the lines apart. */
+@media (max-width: 842px) {
+  .devPocPage .devE-restrictRow { min-height: 44px; }
+  .devPocPage .devE-restrictLabel { cursor: pointer; flex: 1; padding-block: 10px; }
+  .devPocPage .devE-textBtn { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+/* Blind-pass finding 16 (Penina, 2026-12-03): on phones the Library Assistant's floating button sat over the last
+   controls ("Get started", "Learn more"). Room at the bottom of the page lets them scroll up clear of it. 88px is the
+   button (56px) plus its 16px offset and 16px to spare; the cookie banner's height is added while it shows. */
+@media (max-width: 842px) {
+  .devPocPage.devE { padding-bottom: calc(88px + var(--bottom-bar-height, 0px)); }
+}
+/* Blind-pass finding 9 (Penina, 2026-12-03): a submitted project in the Publish picker is greyed out and can't be
+   picked. Its row keeps no hover highlight. */
+.devPocPage .devE-pickWrap .sefaria-select-item:has(.devE-pickOpt.is-done) {
+  color: #707070; /* the Select's own disabled grey */
+  cursor: default;
+  background: none;
+}
+
+/* Blind-pass N1 (Penina, 2026-12-09): a long email no longer runs off both sides of the screen. It still moves to
+   its own line whole when it fits; one longer than the line breaks anywhere inside it. */
+.devPocPage .devE-noWrap { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+/* Blind-pass N3 (Penina, 2026-12-09): a long name with no spaces breaks inside the step titles, leads and summary
+   titles instead of running past the column. */
+.devPocPage .devE-title, .devPocPage .devE-lead, .devPocPage .devE-summaryTitle { overflow-wrap: anywhere; }
+
+/* Blind-pass N12 (Penina, 2026-12-09): Hebrew is the exact mirror of English. The back link, the Select's padding
+   and the key field's padding were physical (left/right), so each sat 4px off in Hebrew. */
+.devPocPage .devE-back { padding-block: 4px; padding-inline: 4px 8px; }
+.devPocPage .sefaria-select-control { padding-inline: 16px 12px; }
+@media (max-width: 842px) {
+  .devPocPage .devE-table .devE-keyRowT .devE-keyCell { padding-inline: 12px 0; }
+}
+
+/* Blind-pass N7 (Penina, 2026-12-09): in Hebrew the key (always LTR) sits at the start of its field, on the right,
+   next to where the eye and copy are mirrored from. */
+.interface-hebrew .devPocPage .devE-keyText { text-align: right; }
+/* The key is dir="ltr", so its own margin-inline-end is on the right even in Hebrew; the 4px before the icons goes on
+   its left instead. */
+.interface-hebrew .devPocPage .devE-table .devE-keyText { margin-inline-end: 0; margin-left: 4px; }
+.interface-hebrew .devPocPage .devE-table .devE-keyCell.is-shown .devE-keyText { margin-left: 0; }
+
+/* Blind-pass N6 (Penina, 2026-12-09): the "Limit to website" switch mirrors in Hebrew: off is on the right, on slides
+   to the left. The common ToggleSwitch is physical (left/right), so it is flipped here. It holds no text. */
+.interface-hebrew .devPocPage .devE-tog .toggle-switch,
+.interface-hebrew .devPocPage .devE-restrictRow .toggle-switch { transform: scaleX(-1); }
+
+/* Blind-pass N2 (Penina, 2026-12-09): a hidden key (prefix and dots) stays on one line at 320px. */
+@media (max-width: 842px) {
+  .devPocPage .devE-table .devE-keyRowT .devE-keyCell:not(.is-shown) .devE-keyText { white-space: nowrap; word-break: normal; }
+}
+@media (max-width: 360px) {
+  .devPocPage .devE-table .devE-keyRowT .devE-keyCell { gap: 0; }
+}
+
+/* Blind-pass N16 (Penina, 2026-12-09): on phones the open ⋮ menu sits above the Library Assistant's Ask button
+   (z-index 9999), so "Publish project" can be tapped. */
+@media (max-width: 842px) {
+  .devPocPage .devE-projMenu .dropdownLinks-menu.open { z-index: 10000; }
+}
+.devPocPage .devE-projMenuList { display: flex; flex-direction: column; }
+
+/* Blind-pass N9 (Penina, 2026-12-09): in Hebrew the email and website lines of a publish summary card sit on the
+   right like the rest of the card. They stay LTR inside. */
+.interface-hebrew .devPocPage .devE-summaryMeta[dir="ltr"] { text-align: right; }
+/* Blind-pass 29a (Penina, 2026-12-09): "We'll save just the domain" sits on its own line above the website hint, in the
+   field's text colour. The empty live region takes no space. */
+.devPocPage .devE-domainNote:not(:empty) { display: block; margin-bottom: 4px; /* spacing-xs */ color: var(--darkest-grey, #000); }
