@@ -418,6 +418,30 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
   );
   const openTextHere = useCallback((ref: string) => openFromSidebar(ref), [openFromSidebar]);
 
+  /**
+   * Compare Text (CON-066): the place chosen opens in a new panel beside this one, not linked (another text, not this one's
+   * commentary), and the sidebar closes, as the old compare panel gave way to the text chosen in it. Wide screens only.
+   */
+  const openCompare = useCallback(
+    (ref: string) => {
+      if (isSinglePanel()) return;
+      // in this panel's language, as the old compare panel opened the text it chose
+      const lang = settings.language === "bilingual" ? "bi" : settings.language === "hebrew" ? "he" : "en";
+      const [after, opened] = openNextToWithId(closeAside(nav.current(), id), id, { kind: "text", ref, versions: {}, lang });
+      void nav.go(after, { state: { nav: "go", panel: opened } });
+    },
+    [nav, id, settings.language],
+  );
+  // after mount (the server cannot know the width): panels side by side, so Compare Text is offered
+  const [multiPanel, setMultiPanel] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(SINGLE_PANEL_QUERY);
+    const update = () => setMultiPanel(!mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
   /** A stored interactive page from the sidebar opens beside this text, linked to it (the sidebar closes, as Open does). CON-075 */
   const openAssetBeside = useCallback(
     (asset: string) => {
@@ -953,6 +977,8 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
                 onOpenSource={onOpenSource}
                 allOpenRefs={panelOrder(nav.current()).map((pid) => panelRef(nav.current().panels[pid])).filter((r): r is string => !!r)}
                 onClose={closeSidebar}
+                showCompare={multiPanel}
+                onCompareText={openCompare}
                 // a bilingual sidebar (an old link's lang2=bi) shows as the text's language for now
                 lang={aside?.lang === "bi" ? undefined : aside?.lang}
                 onLang={onSidebarLang}

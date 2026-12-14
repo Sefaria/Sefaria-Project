@@ -83,6 +83,7 @@ const VIEW_NAMES_HE: Record<string, string> = {
   Notes: "הערות",
   "Add to Sheet": "הוספה לדף מקורות",
   "Add Connection": "הוספת קישור",
+  "Compare Text": "טקסט להשוואה",
   Feedback: "משוב",
   Advanced: "כלים מתקדמים",
 };
