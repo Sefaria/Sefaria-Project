@@ -3097,8 +3097,6 @@ class CookiesNotification extends Component {
   }
   componentDidMount() {
     this.releaseBottomBar = reserveBottomBar(this.bannerRef.current);
-    // Tells ReaderApp whether the notice is showing, so other overlays (My Siddur) wait for it.
-    this.props.onCoverChange?.(this.state.showNotification);
   }
   componentWillUnmount() {
     this.releaseBottomBar?.();
@@ -3116,7 +3114,6 @@ class CookiesNotification extends Component {
     $.cookie('cookiesNotificationAccepted', 1, cookieOptions);
     this.releaseBottomBar?.();
     this.setState({ showNotification: false });
-    this.props.onCoverChange?.(false);
   }
   render() {
     if (!this.state.showNotification) {

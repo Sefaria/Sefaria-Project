@@ -19337,7 +19337,9 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .mySiddur {
   position: fixed;
   inset: 0;
-  z-index: var(--z-overlay);
+  /* Above the overlay layer (the Library Assistant's button, the cookie notice) and an open
+     header menu, one step over --z-header-menu-open. */
+  z-index: calc(var(--z-overlay) + 2);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -19435,11 +19437,6 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   gap: 8px;
   font-size: 16px;
   cursor: pointer;
-}
-.mySiddurNote {
-  margin-top: 16px;
-  font-size: 14px;
-  color: var(--medium-grey);
 }
 .mySiddurButtons {
   display: flex;

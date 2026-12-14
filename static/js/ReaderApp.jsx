@@ -160,9 +160,10 @@ class ReaderApp extends Component {
       // A logged-in user's "Hide Ask button" choice; null when logged out. Updated when they flip it,
       // so a remounted <lc-chatbot> gets the current value, not the one from page load.
       chatbotHideLauncher: props.chatbot_hide_launcher ?? null,
-      // What covers the page (the promo modal, the cookie notice), keyed by source. Null until
-      // mounted: both are browser-only, so on the server and the first client render the covers
-      // are unknown and overlays that wait on them (My Siddur) stay hidden.
+      // What covers the page (the promo modal), keyed by source. Null until mounted: it is
+      // browser-only, so on the server and the first client render the covers are unknown and
+      // overlays that wait on them (My Siddur) stay hidden. The cookie notice is not a cover: My
+      // Siddur opens over it (product, 2026-12-14).
       pageCovers: null,
       // My Siddur is open in some panel: the promo modal is held back until it closes.
       mySiddurOpen: false,
@@ -177,7 +178,6 @@ class ReaderApp extends Component {
     });
   };
   setModalCover = (covering) => this.setPageCover('modal', covering);
-  setCookieNoticeCover = (covering) => this.setPageCover('cookies', covering);
   setMySiddurOpen = (open) => {
     this.setState((state) => (state.mySiddurOpen === !!open ? null : { mySiddurOpen: !!open }));
   };
@@ -2848,7 +2848,6 @@ class ReaderApp extends Component {
         <div className={classes} style={style} key={key}>
           <ReaderPanel
             openPanelAt={this.openPanelAt}
-            onAuthNavigate={this.handleAuthNavigate}
             pageCovered={this.isPageCovered()}
             onMySiddurChange={this.setMySiddurOpen}
             onMySiddurSwitched={this.setMySiddurSwitched}
@@ -3004,7 +3003,7 @@ class ReaderApp extends Component {
                   )}
                 </main>
                 {signUpModal}
-                <CookiesNotification onCoverChange={this.setCookieNoticeCover} />
+                <CookiesNotification />
                 {this.state.mySiddurSwitch ? (
                   <div
                     key={this.state.mySiddurSwitch.n}

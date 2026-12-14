@@ -1,8 +1,8 @@
 /**
  * The "something covers the page" signal My Siddur waits on: the promo modal
- * (InterruptingMessage) and the cookie notice (CookiesNotification) report themselves to
- * ReaderApp, which passes `pageCovered` down to each ReaderPanel. While My Siddur is open the
- * promo is held back, and shows once it closes.
+ * (InterruptingMessage) reports itself to ReaderApp, which passes `pageCovered` down to each
+ * ReaderPanel. While My Siddur is open the promo is held back, and shows once it closes. The
+ * cookie notice is not a cover: My Siddur opens over it.
  */
 function mockStubModule(overrides = {}) {
   return new Proxy(overrides, {
@@ -23,7 +23,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import Sefaria from '../sefaria/sefaria';
-import { CookiesNotification, InterruptingMessage } from '../Misc';
+import { InterruptingMessage } from '../Misc';
 import { StrapiDataContext } from '../context';
 
 global.ResizeObserver = class {
@@ -59,49 +59,13 @@ describe('ReaderApp page covers', () => {
       const covers = stub.state.pageCovers || {};
       stub.setState({ pageCovers: { ...covers, [source]: value } });
     };
-    set('cookies', true);
+    set('other', true);
     expect(covered(stub)).toBe(true);
     set('modal', true);
-    set('cookies', false);
+    set('other', false);
     expect(covered(stub)).toBe(true);
     set('modal', false);
     expect(covered(stub)).toBe(false);
-  });
-});
-
-describe('CookiesNotification reports itself', () => {
-  let container;
-  beforeEach(() => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    Sefaria._inBrowser = true;
-    Sefaria.interfaceLang = 'english';
-  });
-  afterEach(() => {
-    ReactDOM.unmountComponentAtNode(container);
-    container.remove();
-    document.cookie = 'cookiesNotificationAccepted=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
-  });
-
-  test('covering when shown, uncovered once accepted', () => {
-    const onCoverChange = jest.fn();
-    act(() => {
-      ReactDOM.render(<CookiesNotification onCoverChange={onCoverChange} />, container);
-    });
-    expect(onCoverChange).toHaveBeenLastCalledWith(true);
-    act(() => {
-      container.querySelector('.cookiesNotification .button').click();
-    });
-    expect(onCoverChange).toHaveBeenLastCalledWith(false);
-  });
-
-  test('not covering when already accepted', () => {
-    document.cookie = 'cookiesNotificationAccepted=1; path=/';
-    const onCoverChange = jest.fn();
-    act(() => {
-      ReactDOM.render(<CookiesNotification onCoverChange={onCoverChange} />, container);
-    });
-    expect(onCoverChange).toHaveBeenLastCalledWith(false);
   });
 });
 
@@ -126,6 +90,8 @@ describe('InterruptingMessage reports itself and waits while held', () => {
     });
   beforeEach(() => {
     jest.useFakeTimers();
+    Sefaria._inBrowser = true;
+    Sefaria.interfaceLang = 'english';
     container = document.createElement('div');
     document.body.appendChild(container);
     global.IntersectionObserver = class {

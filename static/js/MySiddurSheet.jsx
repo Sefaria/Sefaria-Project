@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import Sefaria from './sefaria/sefaria';
@@ -55,9 +56,23 @@ MySiddurButton.propTypes = {
   onClick: PropTypes.func.isRequired,
 };
 
-const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onContinue, onLogin, onClose }) => {
+const MySiddurSheet = ({
+  currentBook,
+  opener,
+  hasChoice,
+  loggedIn,
+  onSave,
+  onContinue,
+  onLogin,
+  onClose,
+  leaving = false,
+}) => {
   const [selection, setSelection] = useState(() => initialSelection(currentBook));
   const dialogRef = useRef(null);
+  // On the way to login, the sheet stays up with every control off until the browser leaves.
+  const close = leaving ? () => {} : onClose;
+  const closeRef = useRef(close);
+  closeRef.current = close;
   const { nusach, book } = selection;
 
   useEffect(() => {
@@ -67,7 +82,7 @@ const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onCon
     (checked || dialogRef.current)?.focus();
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onClose();
+        closeRef.current();
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -94,19 +109,20 @@ const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onCon
   const saveLogsIn = !loggedIn && !hasChoice;
   const l = lang();
 
-  return (
+  const sheet = (
     <div
       className="mySiddur sans-serif"
       data-anl-feature_name="my_siddur"
       data-anl-from={opener}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="mySiddurOverlay" onClick={onClose} />
+      <div className="mySiddurOverlay" onClick={close} />
       <div
         className="mySiddurSheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby="mySiddurTitle"
+        aria-busy={leaving}
         tabIndex="-1"
         ref={dialogRef}
         data-testid="my-siddur-sheet"
@@ -120,7 +136,8 @@ const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onCon
             type="button"
             className="mySiddurClose"
             aria-label={Sefaria._('common.close')}
-            onClick={act(() => onClose())}
+            onClick={act(() => close())}
+            disabled={leaving}
             data-testid="my-siddur-close"
             data-anl-event="my_siddur_closed:click"
           >
@@ -143,6 +160,7 @@ const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onCon
                     value={key}
                     checked={selected}
                     onChange={() => chooseNusach(key)}
+                    disabled={leaving}
                     data-anl-event="my_siddur_nusach_selected:click"
                     data-anl-text={key}
                   />
@@ -170,6 +188,7 @@ const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onCon
                           value={title}
                           checked={title === book}
                           onChange={() => chooseVersion(title)}
+                          disabled={leaving}
                           data-anl-event="my_siddur_version_selected:click"
                           data-anl-text={title}
                         />
@@ -182,17 +201,12 @@ const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onCon
             );
           })}
         </div>
-        {hasChoice && !loggedIn ? (
-          <div className="mySiddurNote">
-            <InterfaceText>my_siddur.kept_for_this_visit</InterfaceText>
-          </div>
-        ) : null}
         <div className="mySiddurButtons">
           <button
             type="button"
             className="button mySiddurSave"
             onClick={act(saveLogsIn ? onLogin : loggedIn ? onSave : onContinue)}
-            disabled={!book}
+            disabled={!book || leaving}
             data-testid="my-siddur-save"
             data-anl-event="my_siddur_save:click"
             data-anl-text={book || ''}
@@ -206,7 +220,7 @@ const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onCon
               type="button"
               className="mySiddurQuiet"
               onClick={act(onContinue)}
-              disabled={!book}
+              disabled={!book || leaving}
               data-testid="my-siddur-continue"
               data-anl-event="my_siddur_continue:click"
               data-anl-text={book || ''}
@@ -219,7 +233,7 @@ const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onCon
               type="button"
               className="mySiddurQuiet"
               onClick={act(onLogin)}
-              disabled={!book}
+              disabled={!book || leaving}
               data-testid="my-siddur-login"
               data-anl-event="my_siddur_login:click"
               data-signup-source="my_siddur"
@@ -231,6 +245,9 @@ const MySiddurSheet = ({ currentBook, opener, hasChoice, loggedIn, onSave, onCon
       </div>
     </div>
   );
+  // Rendered into <body>, above everything on the page (the Library Assistant's button, the cookie
+  // notice, the header), so no reader-panel stacking context can put anything over it.
+  return typeof document === 'undefined' ? sheet : createPortal(sheet, document.body);
 };
 MySiddurSheet.propTypes = {
   currentBook: PropTypes.string, // the siddur the reader is in; preselected
@@ -241,6 +258,7 @@ MySiddurSheet.propTypes = {
   onContinue: PropTypes.func.isRequired, // (nusach, book): keep for this visit
   onLogin: PropTypes.func.isRequired, // (nusach, book): go to login or registration with the choice chained
   onClose: PropTypes.func.isRequired,
+  leaving: PropTypes.bool, // on the way to login: everything off, nothing closes it
 };
 
 export default MySiddurSheet;

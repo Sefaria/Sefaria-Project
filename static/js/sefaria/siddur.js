@@ -125,6 +125,9 @@ export function switchUrl(result, book) {
   return result.how === 'book' ? '/' + Sefaria.normRef(book) : siddurUrl(result.ref, book);
 }
 
+// A full page load, so the page is exactly what the server gives that URL (My Siddur's way to login).
+export const goTo = (url) => window.location.assign(url);
+
 export const isPickerSeen = () => !!$.cookie(PICKER_SEEN_COOKIE);
 
 export const markPickerSeen = () => $.cookie(PICKER_SEEN_COOKIE, '1', { path: '/' });

@@ -23,6 +23,7 @@ import CalendarsPage from './CalendarsPage';
 import MySiddurSheet, { MySiddurButton } from './MySiddurSheet';
 import {
   hasChoice,
+  goTo,
   isPickerSeen,
   isSiddurPersonalizationOn,
   markPickerSeen,
@@ -72,6 +73,7 @@ class ReaderPanel extends Component {
       forceGuideOverlay: false,
       mySiddurOpener: null, // My Siddur is open: 'auto' (by itself) or 'button'; null when closed
       mySiddurDismissed: false, // the reader closed or answered My Siddur in this panel
+      mySiddurLeaving: false, // My Siddur's Save is on its way to the login page
     };
     this.sheetRef = React.createRef();
     this.readerContentRef = React.createRef();
@@ -516,10 +518,19 @@ class ReaderPanel extends Component {
   loginWithMySiddurChoice(nusach, book) {
     // Login or registration with the choice chained: login's `next` is the save-on-login view,
     // whose own `next` is where the reader lands (the switched place when the siddur changes).
+    // The sheet stays up, its buttons off, until the browser leaves, so the siddur does not show
+    // again in between; and the login page is a full page load, the same page (header and all)
+    // that /login gives anywhere on the site.
     setChoice(nusach, book);
-    this.closeMySiddur();
-    const goToLogin = (landing) =>
-      this.props.onAuthNavigate?.(withNext('/login', saveChoicePath(nusach, book, landing)), 'my_siddur');
+    this.setState({ mySiddurLeaving: true });
+    // Back from login out of the browser's page cache: the choice is kept for the visit, so the
+    // sheet closes rather than staying frozen.
+    window.addEventListener(
+      'pageshow',
+      (e) => e.persisted && this.setState({ mySiddurLeaving: false, mySiddurOpener: null, mySiddurDismissed: true }),
+      { once: true }
+    );
+    const goToLogin = (landing) => goTo(withNext('/login', saveChoicePath(nusach, book, landing)));
     const here = Sefaria.util.currentPath();
     if (book === this.currentBook()) {
       goToLogin(here);
@@ -1446,6 +1457,7 @@ class ReaderPanel extends Component {
               onContinue={this.applyMySiddurChoice}
               onLogin={this.loginWithMySiddurChoice}
               onClose={this.handleMySiddurClose}
+              leaving={this.state.mySiddurLeaving}
             />
           ) : null}
           {/* Guide overlay - currently only shows on the sheets editor but can be extended for other guide types */}
@@ -1467,8 +1479,7 @@ class ReaderPanel extends Component {
   }
 }
 ReaderPanel.propTypes = {
-  onAuthNavigate: PropTypes.func, // ReaderApp.handleAuthNavigate, for login links inside the panel
-  pageCovered: PropTypes.bool, // something (promo modal, cookie notice) covers the page; null while unknown
+  pageCovered: PropTypes.bool, // something (the promo modal) covers the page; null while unknown
   onMySiddurChange: PropTypes.func, // (open): My Siddur opened or closed, so ReaderApp holds the promo back
   onMySiddurSwitched: PropTypes.func, // (how, book): My Siddur switched siddur, for analytics
   initialState: PropTypes.object,
