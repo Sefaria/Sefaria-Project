@@ -4,6 +4,7 @@ import Sefaria from './sefaria/sefaria';
 import { VersionsBlocksList } from './VersionBlock/VersionBlock';
 import { EnglishText, HebrewText, InterfaceText, LoadingMessage } from './Misc';
 import { VersionsTextList } from './VersionsTextList';
+import SuperlangSlot from './superlang/Slot';
 
 const TranslationsBox = ({
   currObjectVersions,
@@ -94,22 +95,38 @@ const TranslationsBox = ({
 
   if (mode === 'Translations') {
     return (
-      <>
-        <TranslationsHeader />
-        <VersionsBlocksList
-          versionsByLanguages={versionLangMap}
-          currObjectVersions={currObjectVersions}
-          sortPrioritizeLanugage={'en'}
-          currentRef={srefs[0]}
-          openVersionInReader={openVersionInReader}
-          openVersionInSidebar={openVersionInSidebar}
-          viewExtendedNotes={undefined}
-          inTranslationBox={true}
-          showNotes={false}
-          srefs={srefs}
-          onRangeClick={onRangeClick}
-        />
-      </>
+      <SuperlangSlot
+        name="translations"
+        fallback={
+          <>
+            <TranslationsHeader />
+            <VersionsBlocksList
+              versionsByLanguages={versionLangMap}
+              currObjectVersions={currObjectVersions}
+              sortPrioritizeLanugage={'en'}
+              currentRef={srefs[0]}
+              openVersionInReader={openVersionInReader}
+              openVersionInSidebar={openVersionInSidebar}
+              viewExtendedNotes={undefined}
+              inTranslationBox={true}
+              showNotes={false}
+              srefs={srefs}
+              onRangeClick={onRangeClick}
+            />
+          </>
+        }
+        versionLangMap={versionLangMap}
+        currObjectVersions={currObjectVersions}
+        currentRef={srefs[0]}
+        srefs={srefs}
+        openVersionInReader={openVersionInReader}
+        openVersionInSidebar={openVersionInSidebar}
+        onRangeClick={onRangeClick}
+        setConnectionsMode={setConnectionsMode}
+        translationLanguagePreference={translationLanguagePreference}
+        VersionsBlocksList={VersionsBlocksList}
+        TranslationsHeader={TranslationsHeader}
+      />
     );
   }
 };

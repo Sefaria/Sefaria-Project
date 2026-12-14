@@ -45,6 +45,7 @@ import ReaderDisplayOptionsMenu from './ReaderDisplayOptionsMenu';
 import GuideOverlay from './GuideOverlay';
 import { shouldUseEditor } from './sefaria/sheetsUtils';
 import { DropdownMenu } from './common/DropdownMenu';
+import SuperlangSlot from './superlang/Slot';
 
 class ReaderPanel extends Component {
   constructor(props) {
@@ -1018,6 +1019,8 @@ class ReaderPanel extends Component {
           currVersions={this.state.currVersions}
           settingsLanguage={this.state.settings.language == 'hebrew' ? 'he' : 'en'}
           toggleLanguage={this.toggleLanguage}
+          settings={this.state.settings}
+          setOption={this.setOption}
           category={Sefaria.index(this.state.bookRef).primary_category}
           currentRef={this.state.bookRef}
           compare={this.state.compare}
@@ -1457,6 +1460,28 @@ class ReaderControls extends Component {
   openTranslations() {
     this.props.openConnectionsPanel([this.props.currentRef], { connectionsMode: 'Translations' });
   }
+  superlangProps() {
+    return {
+      settings: this.props.settings,
+      setOption: this.props.setOption,
+      toggleLanguage: this.props.toggleLanguage,
+      multiPanel: this.props.multiPanel,
+      mode: this.props.currentMode(),
+      currentRef: this.props.currentRef,
+      currentBook: this.props.currentBook(),
+      currentCategory: this.props.currentCategory(),
+      currVersions: this.props.currVersions,
+      data: this.props.data,
+      displayVersionTitle: this.state.displayVersionTitle,
+      openTranslations: this.openTranslations,
+      openConnectionsPanel: this.props.openConnectionsPanel,
+      setConnectionsMode: this.props.setConnectionsMode,
+      interfaceLang: this.props.interfaceLang,
+      translationLanguagePreference: this.props.translationLanguagePreference,
+      setTranslationLanguagePreference: this.props.setTranslationLanguagePreference,
+      sheetID: this.props.sheetID,
+    };
+  }
   componentDidMount() {
     this.loadTranslations();
   }
@@ -1596,19 +1621,31 @@ class ReaderControls extends Component {
             tooltip={true}
             toggleSignUpModal={this.props.toggleSignUpModal}
           />
-          <DropdownMenu positioningClass="readerDropdownMenu" buttonComponent={displaySettingsButton}>
-            {displaySettingsMenu}
-          </DropdownMenu>
+          <SuperlangSlot
+            name="readerDisplay"
+            fallback={
+              <DropdownMenu positioningClass="readerDropdownMenu" buttonComponent={displaySettingsButton}>
+                {displaySettingsMenu}
+              </DropdownMenu>
+            }
+            {...this.superlangProps()}
+          />
         </div>
       );
     const openTransBannerApplies = () =>
       Sefaria.openTransBannerApplies(this.props.currentBook(), this.props.settings.language);
     let banner =
       hideHeader || connectionsHeader ? null : (
-        <TextColumnBannerChooser
-          setTranslationLanguagePreference={this.props.setTranslationLanguagePreference}
-          openTranslations={this.openTranslations}
-          openTransBannerApplies={openTransBannerApplies}
+        <SuperlangSlot
+          name="readerBar"
+          fallback={
+            <TextColumnBannerChooser
+              setTranslationLanguagePreference={this.props.setTranslationLanguagePreference}
+              openTranslations={this.openTranslations}
+              openTransBannerApplies={openTransBannerApplies}
+            />
+          }
+          {...this.superlangProps()}
         />
       );
     const classes = classNames({
