@@ -3320,18 +3320,12 @@ Sefaria = extend(Sefaria, {
     Sefaria._recentBooksListeners.add(listener);
     return () => Sefaria._recentBooksListeners.delete(listener);
   },
-  isExcludedFromRecentBooks: function (book) {
-    // Whether `book` is left out of the "currently learning" lists. Mirrors is_excluded_from_recent_books on the
-    // server, which applies it for logged-in readers; this applies it to logged-out readers' cookie.
-    return Sefaria.index(book)?.primary_category === 'Liturgy';
-  },
   recentBooks: function (limit) {
     // Resolves to up to `limit` recent books.
     return Sefaria._afterHistorySaved().then(() => {
       if (!Sefaria._uid) {
-        const books = Sefaria._readAnonHistory().filter(
-          (x) => x.book !== 'Sheet' && !Sefaria.isExcludedFromRecentBooks(x.book)
-        );
+        // Every book but sheets, Liturgy included (Penina, 2026-12-14), as on the server
+        const books = Sefaria._readAnonHistory().filter((x) => x.book !== 'Sheet');
         return books.slice(0, limit);
       }
       const cached = Sefaria._recentBooks;

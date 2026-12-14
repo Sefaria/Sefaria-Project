@@ -265,27 +265,8 @@ def test_recent_books_newest_first_with_titles(reader):
     assert books[0]["category"] == "Tanakh"
 
 
-def test_recent_books_limit_skips_excluded_books(reader, monkeypatch):
-    monkeypatch.setattr(user_profile, "is_excluded_from_recent_books", lambda index: index.title == "Genesis")
-    read("Leviticus 1:1", NOON - 2 * DAY)
-    read("Exodus 2:1", NOON - DAY)
-    read("Genesis 1:3", NOON)
-    assert [b["book"] for b in profile().get_recent_books(1)] == ["Exodus"]
-    assert [b["book"] for b in profile().get_recent_books(5)] == ["Exodus", "Leviticus"]
-
-
-class FakeIndex:
-    def __init__(self, primary_category):
-        self.primary_category = primary_category
-
-    def get_primary_category(self):
-        return self.primary_category
-
-
-def test_liturgy_is_excluded_from_recent_books():
+def test_recent_book_index():
     assert user_profile.recent_book_index("Genesis") is not None
-    assert user_profile.is_excluded_from_recent_books(FakeIndex("Liturgy"))
-    assert not user_profile.is_excluded_from_recent_books(FakeIndex("Commentary"))  # e.g. a commentary on the Siddur
     assert user_profile.recent_book_index("No Such Book") is None
 
 

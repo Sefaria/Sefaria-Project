@@ -103,11 +103,16 @@ describe('logged-out recent books', () => {
     expect(books(Sefaria._readAnonHistory())).toEqual(['Genesis']);
   });
 
-  test('liturgy is excluded from recent books', () => {
-    jest.spyOn(Sefaria, 'index').mockImplementation((title) => ({
-      primary_category: title === 'Siddur Ashkenaz' ? 'Liturgy' : 'Tanakh',
-    }));
-    expect(Sefaria.isExcludedFromRecentBooks('Genesis')).toBe(false);
-    expect(Sefaria.isExcludedFromRecentBooks('Siddur Ashkenaz')).toBe(true);
+  test('logged-out recent books include Liturgy and leave out sheets', async () => {
+    const items = [item('Siddur Ashkenaz'), item('Sheet'), item('Genesis')];
+    document.cookie = `user_history=${encodeURIComponent(JSON.stringify(items))}; path=/`;
+    jest.spyOn(Sefaria, '_afterHistorySaved').mockResolvedValue();
+    const uid = Sefaria._uid;
+    Sefaria._uid = null;
+    try {
+      expect(books(await Sefaria.recentBooks(5))).toEqual(['Siddur Ashkenaz', 'Genesis']);
+    } finally {
+      Sefaria._uid = uid;
+    }
   });
 });

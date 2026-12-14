@@ -482,21 +482,15 @@ class UserHistorySet(abst.AbstractMongoSet):
         return self.count()
 
 
-def is_excluded_from_recent_books(index):
-    """
-    Whether `index` is left out of a user's recent books (the "currently learning" lists). Liturgy is read routinely
-    rather than learned. Mirrored by Sefaria.isExcludedFromRecentBooks in sefaria.js, for logged-out readers.
-    """
-    return index.get_primary_category() == "Liturgy"
-
-
 def recent_book_index(book):
-    """The Index of `book`, or None when `book` isn't shown among recent books: excluded, or not in the library."""
+    """
+    The Index of `book`, or None when it isn't in the library. Every book is shown among recent books, Liturgy
+    included (Penina, 2026-12-14; it was left out before).
+    """
     try:
-        index = library.get_index(book)
+        return library.get_index(book)
     except BookNameError:
         return None
-    return None if is_excluded_from_recent_books(index) else index
 
 
 class UserLastPlace(abst.AbstractMongoRecord):
