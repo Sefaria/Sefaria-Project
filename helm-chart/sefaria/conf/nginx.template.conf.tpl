@@ -197,6 +197,7 @@ http {
   #    in through Social stays in the new reader. Django never touches it (ReaderChoiceMiddleware manages only reader_version).
   #  - reader_exp=<slug> (any non-empty value): the browser has a Reader Experiment active (reader-next src/lib/experiments/cookie.ts),
   #    which only the new reader runs — whoever holds it, opted in or not, signed in or not. Django never sets it; it grants nothing;
+  #  - /experiments or /experiments/…: the Experiments page, which only the new reader has;
   #  - exp=<slug> (non-empty): a try-link to an experiment (experiments/README.md), which the new reader confirms before anything changes.
   # The key joins seven fields with "|": reader_version | reader_follow | reader_social | $uri | follow | reader_exp | exp. Fields before
   # $uri are matched from the start, the ones after it from the end, so a "|" in the path cannot shift them.
@@ -206,6 +207,7 @@ http {
     "~^[^|]*\|1\|"                                 1;
     "~^[^|]*\|[^|]*\|1\|"                          1;
     "~^[^|]*\|[^|]*\|[^|]*\|/social(/|\|)"         1;
+    "~^[^|]*\|[^|]*\|[^|]*\|/experiments(/|\|)"    1;
     "~\|[0-9A-Za-z]{43}\|[^|]*\|[^|]*$"            1;
     "~\|[^|]+\|[^|]*$"                             1;
     "~\|[^|]+$"                                    1;

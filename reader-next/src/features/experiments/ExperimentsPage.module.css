@@ -1,0 +1,7 @@
+/* The Experiments page (ExperimentsPage.tsx): one column. */
+.page { box-sizing: border-box; max-inline-size: var(--sefaria-reader-measure); margin: 0 auto; padding: var(--sefaria-space-6, 32px) var(--sefaria-space-4); background: var(--sefaria-color-page); }
+.heading { margin: 0 0 var(--sefaria-space-3); font-size: var(--sefaria-text-sans-h2); }
+.intro { margin: 0 0 var(--sefaria-space-3); color: var(--sefaria-color-text-secondary); }
+.list { margin: var(--sefaria-space-4) 0 0; padding: 0; }
+.loading { display: flex; flex-direction: column; gap: var(--sefaria-space-3); margin-block-start: var(--sefaria-space-4); }
+.empty { margin-block-start: var(--sefaria-space-4); }

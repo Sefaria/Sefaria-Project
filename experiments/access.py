@@ -39,3 +39,12 @@ def visible(user, experiment) -> bool:
     if experiment.status == Status.LIVE:
         return True
     return experiment.status == Status.DRAFT and _is_staff(user)
+
+
+def page_linked() -> bool:
+    """
+    Whether the classic reader links to /experiments (account menu, account settings): this deployment runs the new reader
+    (``READER_OPTIN``) and its kill switch is off. No audience check, as for entry: the page is open to everyone the new reader
+    can serve. With the experiments switch on the page still exists and says experiments are unavailable, so it stays linked.
+    """
+    return reader_choice.available() and not reader_choice.next_disabled()

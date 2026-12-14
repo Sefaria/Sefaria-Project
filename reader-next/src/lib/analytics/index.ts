@@ -1,5 +1,5 @@
 /** Analytics: the only module that talks to GA4 / GTM / Simple Analytics. See core.ts. */
-export { analyticsLog, bothEvent, gtagEvent, oncePerSession, saEvent, uaEvent, type AnalyticsParams, type LoggedEvent } from "./core";
+export { analyticsLog, bothEvent, gtagEvent, oncePerSession, saEvent, setAnalyticsDimension, uaEvent, type AnalyticsParams, type LoggedEvent } from "./core";
 export { attachDeclarativeAnalytics, collectAnalytics, DEFAULT_EVENT_TYPES } from "./declarative";
 export { analyticsHeadScripts, saMetadataScript, simpleAnalyticsScript } from "./scripts";
 export { copyEvents, setAnalyticsUser, setSaMetadata, useAppAnalytics, useOnceFullyVisible, visitor } from "./session";

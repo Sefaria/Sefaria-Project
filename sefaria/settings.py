@@ -396,6 +396,11 @@ USER_DELETED_WEBHOOK_URLS = []
 USER_DELETED_WEBHOOK_SECRET = None
 SOCIAL_INTERNAL_SECRET = None
 
+# Reader Experiments (experiments/README.md): POST /api/experiments/<slug>/feedback accepts at most this many comments per
+# window, counted per session and, separately, per client address.
+EXPERIMENTS_FEEDBACK_RATE_LIMIT = 10
+EXPERIMENTS_FEEDBACK_RATE_WINDOW_SECONDS = 3600
+
 # Grab environment specific settings from a file which
 # is left out of the repo.
 if os.getenv("CI_RUN"):

@@ -1,9 +1,10 @@
 // @feature ANL-015 @feature ANL-016 @feature ANL-014 @feature ANL-011 @feature ANL-008
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { analyticsLog, bothEvent, gtagEvent, uaEvent } from "./core";
+import { analyticsLog, bothEvent, gtagEvent, saEvent, setAnalyticsDimension, uaEvent } from "./core";
 import { attachDeclarativeAnalytics, collectAnalytics, parseEventAttr } from "./declarative";
 import { analyticsHeadScripts, saMetadataScript, simpleAnalyticsScript } from "./scripts";
-import { copyEvents } from "./session";
+import { copyEvents, setSaMetadata } from "./session";
+import { PUBLIC_CONFIG } from "~/lib/config";
 
 const OFF = { gtm: null, gtag: null, simpleAnalyticsHost: null, appVersion: null };
 
@@ -17,6 +18,43 @@ afterEach(() => {
   delete window.sa_event;
   delete (window as unknown as { ga?: unknown }).ga;
   document.body.innerHTML = "";
+});
+
+// @feature SHL-098
+describe("the experiment dimension", () => {
+  afterEach(() => {
+    setAnalyticsDimension("experiment", null);
+    delete window.sa_metadata;
+  });
+  it("goes with gtag and Simple Analytics events, and onto both page views (gtag set, sa_metadata)", () => {
+    window.sa_metadata = { logged_in: false };
+    setAnalyticsDimension("experiment", "sample_reading_time");
+    expect(window.gtag).toHaveBeenCalledWith("set", { experiment: "sample_reading_time" });
+    expect(window.sa_metadata).toEqual({ logged_in: false, experiment: "sample_reading_time" });
+    gtagEvent("x", { a: 1 });
+    saEvent("y", { b: 2 });
+    expect(window.gtag).toHaveBeenCalledWith("event", "x", { experiment: "sample_reading_time", a: 1 });
+    expect(window.sa_event).toHaveBeenCalledWith("y", { experiment: "sample_reading_time", b: 2 });
+    setAnalyticsDimension("experiment", null);
+    expect(window.gtag).toHaveBeenLastCalledWith("set", { experiment: null });
+    expect(window.sa_metadata).toEqual({ logged_in: false });
+    saEvent("z");
+    expect(window.sa_event).toHaveBeenLastCalledWith("z");
+  });
+  it("survives Simple Analytics' metadata being rewritten", () => {
+    const host = PUBLIC_CONFIG.analytics.simpleAnalyticsHost;
+    (PUBLIC_CONFIG.analytics as { simpleAnalyticsHost: string | null }).simpleAnalyticsHost = "sa.example.org";
+    const mm = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: false, media: q })) as unknown as typeof window.matchMedia;
+    try {
+      setAnalyticsDimension("experiment", "sample_reading_time");
+      setSaMetadata({ loggedIn: true });
+      expect(window.sa_metadata).toMatchObject({ logged_in: true, experiment: "sample_reading_time" });
+    } finally {
+      window.matchMedia = mm;
+      (PUBLIC_CONFIG.analytics as { simpleAnalyticsHost: string | null }).simpleAnalyticsHost = host;
+    }
+  });
 });
 
 describe("core channels", () => {

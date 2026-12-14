@@ -1,0 +1,23 @@
+/* The experiment's feedback form and exit prompt (ExperimentFeedback.tsx), inside a Modal. */
+.form { display: flex; flex-direction: column; gap: var(--sefaria-space-3); max-inline-size: 520px; padding: var(--sefaria-space-4); }
+.title { margin: 0; font-size: var(--sefaria-text-sans-h3); display: flex; flex-direction: column; gap: var(--sefaria-space-1); }
+.name { font-size: var(--sefaria-text-sans-body); font-weight: 400; color: var(--sefaria-color-text-secondary); }
+.rating { display: flex; gap: var(--sefaria-space-3); flex-wrap: wrap; }
+.thumb {
+  min-block-size: 44px;
+  padding: 0 var(--sefaria-space-4);
+  border: 1px solid var(--sefaria-color-border);
+  border-radius: var(--sefaria-radius-pill);
+  background: var(--sefaria-color-surface);
+  color: var(--sefaria-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.thumb[aria-pressed="true"] { background: var(--sefaria-color-highlight); border-color: var(--sefaria-color-brand); }
+.thumb:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
+.label { font-weight: 600; }
+.text { inline-size: 100%; box-sizing: border-box; padding: var(--sefaria-space-2); border: 1px solid var(--sefaria-color-border); border-radius: var(--sefaria-radius-md); font: inherit; background: var(--sefaria-color-surface); color: var(--sefaria-color-text); }
+.note { margin: 0; font-size: var(--sefaria-text-caption); color: var(--sefaria-color-text-secondary); }
+.error { margin: 0; color: var(--sefaria-color-danger); }
+.sent { margin: 0; }
+.actions { display: flex; gap: var(--sefaria-space-3); flex-wrap: wrap; }

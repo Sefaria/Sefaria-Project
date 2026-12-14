@@ -4493,6 +4493,7 @@ Sefaria.unpackBaseProps = function (props) {
     'googleClientId',
     'appleClientId',
     'recaptchaSiteKey',
+    'experimentsPageLinked',
   ];
   for (const element of dataPassedAsProps) {
     if (element in props) {

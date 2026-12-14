@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { PUBLIC_CONFIG } from "~/lib/config";
-import { bothEvent, gtagEvent, type AnalyticsParams } from "./core";
+import { analyticsDimensions, bothEvent, gtagEvent, type AnalyticsParams } from "./core";
 
 export interface AnalyticsUser {
   uid: number | null;
@@ -90,6 +90,8 @@ export function setSaMetadata({ loggedIn, staff }: { loggedIn: boolean; staff?: 
       custom_session_id: sessionStorage.getItem("sa_custom_session_id"),
       sefaria_id: localStorage.getItem("sa_id"),
       ...(staff ? { traffic_type: "sefaria_email" } : {}),
+      // the active experiment (core.ts setAnalyticsDimension), kept when the metadata is rewritten
+      ...analyticsDimensions(),
     };
   } catch {
     /* storage blocked */
