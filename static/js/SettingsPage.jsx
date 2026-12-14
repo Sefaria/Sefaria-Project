@@ -4164,10 +4164,23 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
       view.screen === 'submitted' ||
       (prev && prev.screen === 'wait') ||
       (prev && prev.screen === 'share' && view.screen === 'share');
-    if (replace) {
+    /* Once a project is created, Back must not reopen the empty form that created it: from the table the form's
+       entry gives way to the key step, and in setup it becomes the step that edits the new project. */
+    const created = prev && view.projectId && !prev.projectId;
+    if (replace || (created && (prev.screen === 'newproj' || prev.screen === 'firstkey'))) {
       h.keys[h.idx] = key;
       writeHistory('replaceState', h.idx, view, started);
       return;
+    }
+    if (created && prev.screen === 'setupProject') {
+      const edit = {
+        screen: 'setupProjectEdit',
+        projectId: view.projectId,
+        inSetup: true,
+        withConfirm: prev.withConfirm,
+      };
+      h.keys[h.idx] = histKey(edit, started);
+      writeHistory('replaceState', h.idx, edit, started);
     }
     h.idx += 1;
     h.keys = h.keys.slice(0, h.idx).concat(key);

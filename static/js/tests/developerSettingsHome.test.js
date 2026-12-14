@@ -4,6 +4,7 @@
  */
 import {
   READY,
+  SSO_NEW,
   button,
   choose,
   cleanup,
@@ -1172,6 +1173,40 @@ describe('Back in Developer Settings', () => {
     await back();
     expect(screen.queryByText(/Create an API key for/)).toBeNull();
     expect(within(projectSection('Project 1')).getByRole('button', { name: 'Add key' })).toBeTruthy();
+  });
+
+  const fillProject = async () => {
+    type(field(/Project name/), 'Daf Tracker');
+    await choose('What are you building?', 'A personal project');
+    type(field(/Short description/), 'Tracks the daf');
+  };
+
+  it("goes from the new project's key step back to the projects, not to an empty New project form", async () => {
+    openHome({ projects: [project(1)] });
+    await click(button('New project'));
+    await fillProject();
+    await click(button('Continue'));
+    expect(heading(/Create an API key for Daf Tracker/)).toBeTruthy();
+    await back();
+    expect(screen.queryByRole('heading', { name: 'New project' })).toBeNull();
+    expect(projectSection('Daf Tracker')).toBeTruthy();
+    expect(server.count('POST', 'projects')).toBe(1);
+  });
+
+  it("goes from the setup key step back to editing the saved project, like the step's own Back", async () => {
+    server = fakeServer(SSO_NEW);
+    renderSettings('developer', SSO_NEW);
+    await click(button('Get started'));
+    await choose('What best describes you?', 'Very technical');
+    await click(button('Continue'));
+    await fillProject();
+    await click(button('Continue'));
+    expect(heading(/Create an API key for Daf Tracker/)).toBeTruthy();
+    await back();
+    expect(field(/Project name/).value).toBe('Daf Tracker');
+    await click(button('Save and continue'));
+    expect(server.count('POST', 'projects')).toBe(1);
+    expect(heading(/Create an API key for Daf Tracker/)).toBeTruthy();
   });
 
   it('leaves a partly filled form without asking', async () => {
