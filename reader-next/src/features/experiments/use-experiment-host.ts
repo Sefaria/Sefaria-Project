@@ -4,7 +4,7 @@
  * viewer from the query cache, the interface language. Library text is read through the reader's query cache (textQueryOptions), so a
  * section the reader already has costs no request.
  *
- * @feature SHL-096 Reader experiments: modules, slots and the host
+ * @feature SHL-103 Reader experiments: modules, slots and the host
  * @feature SHL-100 Reader experiments: saving (the data store)
  */
 import { useEffect, useMemo, useRef } from "react";
