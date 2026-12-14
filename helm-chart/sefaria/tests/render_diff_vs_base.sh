@@ -55,6 +55,8 @@ RULES = [
      rf"({BLANK}|\s*#.*|\s*try:|\s*except Exception:|\s*pass|\s*if os\.path\.exists\(.*\):|\s*logger_class = .*)"),
     ("DEVELOPER_SETTINGS_* entries", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*DEVELOPER_SETTINGS_(ENABLED|STAFF_ONLY)\b.*)"),
+    ("SEMANTIC_SEARCH_API_TOKEN removal", ENVS, "ConfigMap", r"^local-settings-file-",
+     rf"({BLANK}|\s*SEMANTIC_SEARCH_API_TOKEN = os\.getenv\(\"SEMANTIC_SEARCH_API_TOKEN\", \"\"\))"),
     ("POWERED_BY_SUBMISSION_EMAIL entry", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*POWERED_BY_SUBMISSION_EMAIL: \"[^\"]*\")"),
     ("auth-service help URL", ENVS, "Deployment", r"-auth-service$",

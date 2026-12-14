@@ -451,7 +451,6 @@ CHATBOT_USE_LOCAL_SCRIPT = True
 AI_CHATBOT_REPO_PATH = os.getenv("AI_CHATBOT_REPO_PATH", "../ai-chatbot")
 
 GEMINI_API_KEY = ""  # API key for Gemini embedding model (used by semantic search)
-SEMANTIC_SEARCH_API_TOKEN = ""  # Bearer token for the /api/knn-search endpoint
 SEMANTIC_SEARCH_TABLE_VERSION = os.getenv(
     "SEMANTIC_SEARCH_TABLE_VERSION", "new"
 )  # "legacy" uses library_chunks; "new" uses chunk_metadata + vectors
