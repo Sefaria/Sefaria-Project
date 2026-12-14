@@ -1908,8 +1908,8 @@ class ReaderApp extends Component {
 
     // make sure object reference changes for setState()
     panel.currVersions = { ...panel.currVersions };
-    if (this.props.multiPanel) {
-      //there is no dependentPanel in mobile
+    if (this.props.multiPanel && dependentPanel) {
+      //there is no dependentPanel in mobile, nor without a sidebar
       dependentPanel.currVersions = { ...panel.currVersions };
 
       dependentPanel.settings.language = this._getPanelLangOnVersionChange(
