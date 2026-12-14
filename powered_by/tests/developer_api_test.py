@@ -131,6 +131,11 @@ class VerificationTest(DeveloperApiTestCase):
         self.assertEqual(mimetype, "text/html")
         self.assertIn('href="%s"' % link, html)
 
+    def test_the_confirmation_email_uses_the_reading_pane_width(self):
+        self.call("post", "confirmation")
+
+        self.assertNotIn("max-width", mail.outbox[0].alternatives[0][0])
+
     def test_the_confirmation_email_is_in_hebrew_for_a_hebrew_interface(self):
         self.client.cookies["interfaceLang"] = "hebrew"
 
