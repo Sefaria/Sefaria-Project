@@ -10,11 +10,13 @@
 // text at runtime; he.json holds the Hebrew.
 import interfaceEn from './i18n/interface/en.json';
 import interfaceHe from './i18n/interface/he.json';
+// TEMPORARY until the My Siddur design strings are in Weblate and merged: see pendingStrings.js
+import PendingStrings, { PendingOverrides } from './i18n/pendingStrings';
 
 const Strings = {
   _i18nInterfaceStrings: {
-    en: { ...interfaceEn },
-    he: { ...interfaceHe },
+    en: { ...PendingStrings.en, ...interfaceEn, ...PendingOverrides.en },
+    he: { ...PendingStrings.he, ...interfaceHe, ...PendingOverrides.he },
   },
 };
 
