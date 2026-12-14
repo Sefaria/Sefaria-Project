@@ -141,3 +141,11 @@ Two panels can follow each other segment by segment (atlas SHL-090–092; lab `l
 The old reader shows one panel on phones and opens the sidebar inside it (TextAndConnections). Here the
 workspace shows the first panel only below the single-panel breakpoint, and that panel's frame switches its
 aside layout to a column. Same state, same URL, different policy.
+
+**Assets on a phone** (SHL-096). The first asset panel is not hidden with the other panels: its cell is fixed to the bottom
+54dvh, where the sidebar sheet comes up, so the text above keeps its place. When the first panel's sidebar is open too, both
+share that area and `PhoneSheetTabs` (`src/features/workspace/PhoneSheet.tsx`) switches between them. The choice is
+`Workspace.sheet` (`sheet=asset` in the address, read only when there is an asset panel, written after `link` and before
+`ctx`); without it the sidebar is shown. Choosing another verse (`nav: "select"`) clears it, the switch itself replaces the
+history entry (`nav: "stay"`), so Back closes the sidebar as before. The hidden one is `visibility: hidden`, never unmounted,
+so the asset keeps its state and its channel. Wider screens ignore `sheet`.
