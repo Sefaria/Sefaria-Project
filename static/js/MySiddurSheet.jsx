@@ -86,14 +86,15 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
   const { nusach, book } = selection;
 
   useEffect(() => {
-    // Focus moves into the sheet on open (to the checked nusach) and stays inside it while it's open: Tab and
-    // Shift+Tab wrap (the shared Util.trapFocusWithTab, as DropdownMenu uses). Escape closes. On close, focus goes
-    // back where it was; when that is gone or hidden (Change sits in the display menu, which closes as the sheet opens) or
-    // was nowhere (the sheet opened by itself), it goes to the header's settings-2 button, so keyboard and
-    // screen-reader users keep their place. Arrow keys move between the radios natively (each group shares a name).
+    // Focus moves into the sheet on open, to the dialog itself: no ring (a radio focused on open drew one on phones,
+    // though nobody had used the keyboard), and screen readers still announce the dialog by its title. Focus stays
+    // inside while it's open: Tab and Shift+Tab wrap (the shared Util.trapFocusWithTab, as DropdownMenu uses), and
+    // Escape closes. On close, focus goes back where it was; when that is gone or hidden (Change sits in the display
+    // menu, which closes as the sheet opens) or was nowhere (the sheet opened by itself), it goes to the header's
+    // settings-2 button, so keyboard and screen-reader users keep their place. Arrow keys move between the radios
+    // natively (each group shares a name).
     const returnFocusTo = document.activeElement;
-    const checked = dialogRef.current && dialogRef.current.querySelector('input[type="radio"]:checked');
-    (checked || dialogRef.current)?.focus();
+    dialogRef.current?.focus();
     // Keys from inside the sheet are handled by its own onKeyDown below; this catches the rest (focus outside it).
     const onKeyDown = (e) => {
       if (!e.mySiddurHandled) {
@@ -188,10 +189,13 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
                     data-anl-event="my_siddur_nusach_selected:click"
                     data-anl-text={key}
                   />
+                  {/* The Hebrew interface shows only the Hebrew name; the English one shows both. */}
                   <span className="mySiddurNusachName">
-                    <span className="mySiddurNusachNameEn" lang="en">
-                      {nusachName(key, 'en')}
-                    </span>
+                    {l === 'en' ? (
+                      <span className="mySiddurNusachNameEn" lang="en">
+                        {nusachName(key, 'en')}
+                      </span>
+                    ) : null}
                     <span className="mySiddurNusachNameHe" lang="he">
                       {nusachName(key, 'he')}
                     </span>
