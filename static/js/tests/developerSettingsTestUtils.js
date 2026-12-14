@@ -59,10 +59,11 @@ export const miscMock = () => {
 let current = null;
 const mounted = [];
 
-/* search: the address's query when the script loads, e.g. '?share' or '?continue'. */
-export const loadSettings = ({ search = '' } = {}) => {
+/* search: the address's query when the script loads, e.g. '?share' or '?continue'. historyState: the history entry's
+   state when it loads, as after a reload. */
+export const loadSettings = ({ search = '', historyState = null } = {}) => {
   jest.resetModules();
-  window.history.replaceState(null, '', '/settings/developer' + search);
+  window.history.replaceState(historyState, '', '/settings/developer' + search);
   if (!document.querySelector('meta[name="csrf-token"]')) {
     const meta = document.createElement('meta');
     meta.name = 'csrf-token';
@@ -160,7 +161,7 @@ export const PROFILE = {
   additionalEmail: '',
   termsAccepted: true,
   developerNews: false,
-  notADeveloper: false,
+  technicalLevel: 'very',
 };
 
 /* An account signed in with Google or Apple, never set up. */
@@ -193,7 +194,7 @@ export const project = (n, extra = {}) => ({
   poweredBy: {
     showName: false,
     currentRole: '',
-    isDeveloper: false,
+    technicalLevel: null,
     categories: [],
     sourceCode: '',
     tools: [],

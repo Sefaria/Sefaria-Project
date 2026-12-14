@@ -222,7 +222,10 @@ function stampVariant(baseState: any, profile: Profile) {
 
 export default async function globalSetup(_config: FullConfig) {
   const baseURL = process.env.SANDBOX_URL || 'https://www.sefaria.org';
-  const baseURLIL = process.env.SANDBOX_URL_IL || 'https://www.sefaria.org.il';
+  // Production's Hebrew site is the default only when no SANDBOX_URL is set either (a run against
+  // production). With SANDBOX_URL set (a sandbox, or CI's runner) and no SANDBOX_URL_IL, Hebrew-domain
+  // logins are skipped below, never sent to production.
+  const baseURLIL = process.env.SANDBOX_URL_IL || (process.env.SANDBOX_URL ? undefined : 'https://www.sefaria.org.il');
 
   // Wipe stale auth files exactly once. Workers will only read from this
   // point forward — no race between worker processes, no in-flight login.
@@ -253,7 +256,13 @@ export default async function globalSetup(_config: FullConfig) {
       continue;
     }
 
-    const loginURL = group.site === 'IL' ? baseURLIL : baseURL;
+    if (group.site === 'IL' && !baseURLIL) {
+      const reason = 'SANDBOX_URL is set but SANDBOX_URL_IL is not, so there is no Hebrew site to log in on';
+      failures.push({ label, files: profiles.map(p => p.file), reason });
+      console.warn(`[global-setup] SKIPPED ${label}: ${reason}.`);
+      continue;
+    }
+    const loginURL = group.site === 'IL' ? baseURLIL! : baseURL;
     console.log(`[global-setup] Logging in ${label} (${credentials.email}) on ${loginURL}`);
 
     try {

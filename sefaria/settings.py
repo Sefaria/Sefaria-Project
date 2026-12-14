@@ -371,6 +371,10 @@ DEVELOPER_SETTINGS_ENABLED = False
 # gets what they would with it off.
 DEVELOPER_SETTINGS_STAFF_ONLY = False
 
+# Who is told by email about each new Powered by Sefaria submission from developer settings, and each existing
+# project made public there. Empty sends nothing; only prod sets it (envs/prod/helmrelease.yaml).
+POWERED_BY_SUBMISSION_EMAIL = os.getenv("POWERED_BY_SUBMISSION_EMAIL", "")
+
 # Where sync_registry_to_bigquery copies the API key registry and the developer answers (no key values, no personal
 # data). Empty project or dataset: the sync is off. No credentials file: Application Default Credentials.
 REGISTRY_BIGQUERY_PROJECT = os.getenv("REGISTRY_BIGQUERY_PROJECT", "")
