@@ -1,4 +1,4 @@
-// The history icon's list of the reader's last texts: a dropdown from the site header on desktop,
+// The history icon's list of the reader's last texts, loaded on each open: a dropdown from the site header on desktop,
 // a drawer over the page on phones (from the site header or the reader bar).
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
@@ -47,7 +47,7 @@ const useRowsThatFit = (listRef, enabled) => {
 
 // The list's content in each state. `inDrawer`: the phone drawer, which shows as many rows as fit.
 const ListBody = ({ inDrawer = false }) => {
-  const books = useRecentBooks(inDrawer ? Sefaria.RECENT_BOOKS_MAX : DROPDOWN_LIMIT);
+  const books = useRecentBooks(inDrawer ? Sefaria.RECENT_BOOKS_MAX : DROPDOWN_LIMIT, { fresh: true });
   const listRef = useRef(null);
   const loggedIn = !!Sefaria._uid;
   const fitsMany = inDrawer && loggedIn && books?.items.length > 1;

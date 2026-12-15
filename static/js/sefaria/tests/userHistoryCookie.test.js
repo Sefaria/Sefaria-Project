@@ -184,6 +184,13 @@ describe('recent books, logged in', () => {
     expect(Sefaria._ApiPromise).toHaveBeenCalledTimes(2);
   });
 
+  test('fresh loads them again, for the other lists too', async () => {
+    await Sefaria.getRecentBooks(5);
+    await Sefaria.getRecentBooks(5, { fresh: true });
+    await Sefaria.getRecentBooks(3);
+    expect(Sefaria._ApiPromise).toHaveBeenCalledTimes(2);
+  });
+
   test('books past the first ones are asked for each time', async () => {
     expect((await Sefaria.getRecentBooks(10, { skip: 20 })).items).toEqual(books.slice(20, 25));
     await Sefaria.getRecentBooks(10, { skip: 20 });

@@ -3331,15 +3331,16 @@ Sefaria = extend(Sefaria, {
     return () => Sefaria._recentBooksListeners.delete(listener);
   },
   _recentBooksChanged: () => Sefaria._recentBooksListeners.forEach((listener) => listener()),
-  getRecentBooks: function (limit, { skip = 0 } = {}) {
+  getRecentBooks: function (limit, { skip = 0, fresh = false } = {}) {
     // Resolves to {items, total}: up to `limit` recent books after the first `skip`. The first RECENT_BOOKS_MAX are
-    // loaded once and kept until the next save; only the history page's later pages are asked for each time.
+    // loaded once and kept until the next save (`fresh`: load them again); the history page's later pages are asked
+    // for each time.
     return Sefaria._afterHistorySaved().then(() => {
       if (!Sefaria._uid) {
         const items = Sefaria._readAnonHistory().filter((x) => x.book !== 'Sheet');
         return { items: items.slice(skip, skip + limit), total: items.length };
       }
-      const cached = !Sefaria._recentBooksStale && Sefaria.getCachedRecentBooks(limit, skip);
+      const cached = !fresh && !Sefaria._recentBooksStale && Sefaria.getCachedRecentBooks(limit, skip);
       if (cached) return cached;
       const loadsFirstBooks = skip + limit <= Sefaria.RECENT_BOOKS_MAX;
       const params = new URLSearchParams(loadsFirstBooks ? { limit: Sefaria.RECENT_BOOKS_MAX } : { limit, skip });

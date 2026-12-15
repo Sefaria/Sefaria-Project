@@ -42,13 +42,13 @@ const getPlaceUrl = (item) => {
 const getCurrentPath = () => (typeof window !== 'undefined' ? Sefaria.util.currentPath() : Sefaria.util._initialPath);
 const getSignUpUrl = () => `/register?${new URLSearchParams({ next: getCurrentPath() })}`;
 
-const useRecentBooks = (limit) => {
+const useRecentBooks = (limit, { fresh = false } = {}) => {
   // {items, total}, or a falsy value while loading. Logged-out readers' texts are in a cookie only the browser reads,
   // so they load after mount, as do logged-in texts not loaded yet.
-  const [books, setBooks] = useState(() => Sefaria.getCachedRecentBooks(limit));
+  const [books, setBooks] = useState(() => !fresh && Sefaria.getCachedRecentBooks(limit));
   const load = useCallback(() => {
-    Sefaria.getRecentBooks(limit).then(setBooks, () => setBooks({ items: [], total: 0 }));
-  }, [limit]);
+    Sefaria.getRecentBooks(limit, { fresh }).then(setBooks, () => setBooks({ items: [], total: 0 }));
+  }, [limit, fresh]);
   useEffect(load, [load]);
   useEffect(() => Sefaria.onRecentBooksChange(load), [load]);
   return books;
