@@ -79,6 +79,9 @@ def global_settings(request):
         "GOOGLE_TAG_MANAGER_CODE": GOOGLE_TAG_MANAGER_CODE,
         "GOOGLE_GTAG": GOOGLE_GTAG,
         "HOTJAR_ID": HOTJAR_ID,
+        # Session recording and heatmap tools (Hotjar, VWO) could capture API keys and project details shown in
+        # Developer Settings. The settings tabs switch on the client, so every settings page leaves them out.
+        "SESSION_RECORDING_OFF": request.path.startswith("/settings/"),
         "DEBUG": DEBUG,
         "OFFLINE": OFFLINE,
         "SITE_SETTINGS": SITE_SETTINGS,

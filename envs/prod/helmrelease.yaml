@@ -9,7 +9,7 @@ spec:
   chart:
     spec:
       chart: sefaria
-      version: "0.92.1-prod.1"
+      version: "0.92.5-prod.1"
       sourceRef:
         kind: HelmRepository
         name: sefaria-project
@@ -45,7 +45,7 @@ spec:
     web:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-web
-        tag: "v7.9.2-prod.1"
+        tag: "v7.11.8-prod.1"
       replicaCount: 7
       resources:
         web:
@@ -60,7 +60,7 @@ spec:
               cpu: "1500m"
             limits:
               memory: "18Gi"
-              cpu: "3"
+              cpu: "2"
       secrets:
         googleClient:
           ref: google-client-secret-production
@@ -83,7 +83,7 @@ spec:
     nodejs:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-node
-        tag: "v7.9.2-prod.1"
+        tag: "v7.11.8-prod.1"
       replicaCount: 4
       resources:
         requests:
@@ -96,6 +96,9 @@ spec:
     varnish:
       logging: {}
       replicaCount: 1
+      # Store JSON gzipped (~5-10x smaller), so the same storage holds more objects
+      # (see the gzipJson comment in helm-chart/sefaria/values.yaml).
+      gzipJson: true
       resources:
         requests:
           memory: "17Gi"
@@ -188,8 +191,8 @@ spec:
       #     infrastructure repo. Provisioned 2026-11-23 (infrastructure #727).
       # Set on master together with preprod; it takes effect only when the preprod -> prod promotion lands on prod.
       enabled: true
-      # observe: never denies; records what would be rejected in x-sefaria-auth-result. enforce only after the preprod pass.
-      mode: observe
+      # enforce: denies requests the auth service rejects. Shipped with the Django Bearer check removal (#4160). Rollback: mode: observe never denies, and with the Bearer check gone it leaves /api/knn-search open; revert #4160 too to close it.
+      mode: enforce
       # Two replicas so a drained or evicted pod never leaves /api/knn-search unprotected under enforce (the
       # SecurityPolicy fails open); above one replica the chart also renders a PodDisruptionBudget (minAvailable 1).
       replicaCount: 2
@@ -217,7 +220,7 @@ spec:
     nginx:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-asset
-        tag: "v7.9.2-prod.1"
+        tag: "v7.11.8-prod.1"
       SEARCH_HOST: "elasticsearch-1b-es-http.elasticsearch.svc"
       SEARCH_PORT: "9200"
       SEARCH_PATH: ""
@@ -303,6 +306,6 @@ spec:
       CSRF_COOKIE_SECURE: true
       CSRF_COOKIE_HTTPONLY: false
       CSRF_COOKIE_SAMESITE: "Lax"
-      # The chart default is also "False". Pinned here on purpose, so that turning developer settings on in prod
-      # is a change to this file, never a side effect of a chart default.
-      DEVELOPER_SETTINGS_ENABLED: "False"
+      # Pinned here on purpose, so that developer settings in prod change only through this file, never through a chart default.
+      DEVELOPER_SETTINGS_ENABLED: "True"
+      DEVELOPER_SETTINGS_STAFF_ONLY: "True"

@@ -5,6 +5,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
+import Sefaria from '../sefaria/sefaria';
 import LibraryAssistantSettings, {
   changedSectionIndex,
   describeRun,
@@ -16,7 +17,14 @@ import LibraryAssistantSettings, {
   shouldMock,
 } from '../LibraryAssistantSettings';
 
-jest.mock('../sefaria/sefaria', () => ({ __esModule: true, default: { interfaceLang: 'english', _: (k) => k } }));
+// Keyed strings resolve from the real English file, as in an English interface.
+jest.mock('../sefaria/sefaria', () => {
+  const en = jest.requireActual('../sefaria/i18n/interface/en.json');
+  return {
+    __esModule: true,
+    default: { interfaceLang: 'english', _: (k) => k, _keyedString: (id) => en[id], _v: (text) => text.en },
+  };
+});
 jest.mock('../Misc', () => ({
   __esModule: true,
   InterfaceText: ({ text, children }) => (text ? text.en : (children ?? null)),
@@ -257,7 +265,8 @@ describe('LibraryAssistantSettings', () => {
   it('counts characters and does not save over 300', async () => {
     await render();
     await type(q('#laInstructionsText'), 'x'.repeat(301));
-    expect(q('#instructions .laCount').textContent).toBe('301 / 300');
+    expect(q('#instructions .laCount [aria-hidden="true"]').textContent).toBe('301 / 300');
+    expect(q('#instructions .laCount .sr-only').textContent).toBe('301 of 300 characters');
     expect(q('#instructions').textContent).toContain('Keep it to 300 characters.');
     await act(async () => Simulate.blur(q('#laInstructionsText')));
     await flush();
@@ -361,7 +370,31 @@ describe('LibraryAssistantSettings', () => {
     expect(actions()).toContain('clear_profile');
   });
 
-  it('shows the reason when an edit is refused', async () => {
+  it('Learn more opens the Help Center address from Weblate in a new tab', async () => {
+    global.fetch.mockImplementation(() => reply(state()));
+    await render();
+    const link = byText('#about-personalization a', 'Learn more');
+    expect(link.getAttribute('href')).toBe('https://help.sefaria.org/hc/en-us');
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('Learn more falls back to the Help Center when the translated address is not on it', async () => {
+    const original = Sefaria._keyedString;
+    Sefaria._keyedString = (id) =>
+      id === 'assistant_settings.personalized.learn_more.url' ? 'javascript:alert(1)' : original(id);
+    try {
+      global.fetch.mockImplementation(() => reply(state()));
+      await render();
+      expect(byText('#about-personalization a', 'Learn more').getAttribute('href')).toBe(
+        'https://help.sefaria.org/hc/en-us'
+      );
+    } finally {
+      Sefaria._keyedString = original;
+    }
+  });
+
+  it('shows the fixed refusal message, not the model reason, when an edit is refused', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
     await render();
     global.fetch.mockImplementation(() =>
       reply({ edit: { status: 'refused', reason: 'That belongs in your instructions.' } })
@@ -369,7 +402,10 @@ describe('LibraryAssistantSettings', () => {
     await type(q('#laEdit'), 'Only Ramban');
     await act(async () => Simulate.click(byText('button', 'Update profile')));
     await flush();
-    expect(q('#profile').textContent).toContain('That belongs in your instructions.');
+    expect(q('#profile').textContent).toContain(
+      'The assistant couldn’t make that change. Try describing one specific thing to add, remove or change.'
+    );
+    expect(q('#profile').textContent).not.toContain('That belongs in your instructions.');
   });
 
   it('marks the part an edit changed as Just updated', async () => {
@@ -388,20 +424,33 @@ describe('LibraryAssistantSettings', () => {
   });
 
   it('locks the edit field while the Profile is off', async () => {
-    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, enabled: false } })));
+    global.fetch.mockImplementation(() =>
+      reply(state({ profile: { ...state().profile, text: '# A\nB', enabled: false } }))
+    );
     await render();
     expect(q('#laEdit').disabled).toBe(true);
     expect(byText('button', 'Update profile').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('shows the 300-character limit on the edit request', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
     await render();
     await type(q('#laEdit'), 'Shorter answers');
-    expect(q('#profile .laCount').textContent).toBe('15 / 300');
+    expect(q('#profile .laCount [aria-hidden="true"]').textContent).toBe('15 / 300');
+    expect(q('#profile .laCount .sr-only').textContent).toBe('15 of 300 characters');
     expect(q('#laEdit').getAttribute('maxlength')).toBe('300');
   });
 
+  it('an empty Profile shows only its empty text: no edit field, last updated or Clear profile', async () => {
+    await render();
+    expect(q('#profile').textContent).toContain('As you use the Library Assistant');
+    expect(q('#laEdit')).toBeNull();
+    expect(q('#profile .laMeta')).toBeNull();
+    expect(q('#profile .laButtonDangerSecondary')).toBeNull();
+  });
+
   it('lets the text direction follow what is typed, for Hebrew', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
     await render();
     expect(q('#laEdit').getAttribute('dir')).toBe('auto');
     expect(q('#laInstructionsText').getAttribute('dir')).toBe('auto');
@@ -508,9 +557,12 @@ describe('LibraryAssistantSettings', () => {
     expect(q('#laAssistant').checked).toBe(true);
   });
 
-  it('with the assistant off: the note on top, the area grayed and inert, its switches off', async () => {
+  it('with the assistant off: the note under its switch, the area grayed and inert, its switches off', async () => {
     await render({ libraryAssistantEnabled: false });
-    expect(q('.laOffNote').textContent).toBe('Turn on the Library Assistant to activate personalized answers.');
+    expect(q('#libraryAssistantSetting .laHint').textContent).toBe(
+      'Turn on the Library Assistant to activate personalized answers.'
+    );
+    expect(q('.laOffNote')).toBeNull();
     expect(q('#personalization').className).toContain('laGroupOff');
     expect(q('#personalization').getAttribute('inert')).toBe('true');
     expect(q('#laProfile').checked).toBe(false);
