@@ -28,4 +28,5 @@ RUN npm run $TYPE
 COPY . /app/
 EXPOSE 3000
 
-CMD forever start -a -p ./ -l log/forever/forever.log -o log/forever/out.log -e log/forever/err.log static/bundles/server/server-bundle.js && tail -f log/forever/forever.log
+# JSON form of the same shell command (the shell form already ran it through /bin/sh -c): clears JSONArgsRecommended.
+CMD ["/bin/sh", "-c", "forever start -a -p ./ -l log/forever/forever.log -o log/forever/out.log -e log/forever/err.log static/bundles/server/server-bundle.js && tail -f log/forever/forever.log"]

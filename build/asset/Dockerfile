@@ -1,8 +1,9 @@
 # Take an upstream docker image as an argument
 # build the static directory there
 
-# SRC_IMG will be the `web` container, with the assets collected in /app/static-collected
-ARG SRC_IMG
+# SRC_IMG will be the `web` container, with the assets collected in /app/static-collected. Every build passes it;
+# the scratch default only keeps FROM valid (InvalidDefaultArgInFrom): without the argument the COPY below fails.
+ARG SRC_IMG=scratch
 
 FROM ${SRC_IMG} AS static_source
 
