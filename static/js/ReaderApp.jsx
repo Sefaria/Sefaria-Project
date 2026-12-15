@@ -762,11 +762,13 @@ class ReaderApp extends Component {
               hist.title = Sefaria.getPageTitle('Library Assistant Settings');
               hist.url = 'settings/library-assistant';
             } else if (state.settingsTab === 'developer') {
-              hist.title = Sefaria.getPageTitle('Developer Settings');
+              /* Blind-pass N11 (Penina, 2026-12-09): the tab titles use the settings tabs' own strings, so they're in
+                 Hebrew in the Hebrew interface. */
+              hist.title = Sefaria.getPageTitle('developer.frame.developer_tab.label');
               hist.url =
                 'settings/developer' + (state.developerProjectId ? '/projects/' + state.developerProjectId : '');
             } else {
-              hist.title = Sefaria.getPageTitle('Account Settings');
+              hist.title = Sefaria.getPageTitle('developer.frame.account_tab.label');
               hist.url = 'settings/account';
             }
             hist.mode = 'settings';
@@ -795,7 +797,7 @@ class ReaderApp extends Component {
             }
             break;
           case 'developerEmailConfirmed':
-            hist.title = Sefaria.getPageTitle('Email confirmed');
+            hist.title = Sefaria.getPageTitle('developer.frame.developer_tab.label'); // N11: reuses the tab's string (Penina, 2026-12-09)
             hist.url = 'settings/developer/email-confirmed';
             hist.mode = 'developerEmailConfirmed';
             break;

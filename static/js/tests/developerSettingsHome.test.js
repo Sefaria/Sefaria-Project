@@ -159,9 +159,13 @@ describe('a new project', () => {
     openHome();
     await click(button('Create a project'));
     const description = field(/Short description/);
-    expect(description.getAttribute('maxLength')).toBe('150');
     type(description, 'Twelve chars');
     expect(screen.getByText('12/150')).toBeTruthy();
+    // Counted and capped by character, as the server does: an emoji is one.
+    type(description, 'x'.repeat(160));
+    expect(description.value.length).toBe(150);
+    type(description, '🙂🙂');
+    expect(screen.getByText('2/150')).toBeTruthy();
   });
 
   it('cleans a website down to its domain, and rejects one that is not an address', async () => {
@@ -682,6 +686,31 @@ describe('editing a project', () => {
     );
   });
 
+  it('requires the website of a public project and does not save without it', async () => {
+    await openEdit({ visibility: 'public', keys: [key(1)] });
+    const site = field(/^Website/);
+    expect(site.required).toBe(true);
+    type(site, '');
+    await click(button('Save project'));
+    expect(site.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(server.count('POST', 'projects/p1')).toBe(0);
+  });
+
+  it('keeps the website optional on a private project', async () => {
+    await openEdit();
+    expect(field(/^Website/).required).toBe(false);
+  });
+
+  it("shows the server's refusal of a public project without a website on the website field", async () => {
+    await openEdit({ visibility: 'public' });
+    server.fail('POST', 'projects/p1', 400, "Add the project's website to make it public.");
+    await click(button('Save project'));
+    expect(field(/^Website/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getAllByRole('alert').map((a) => a.id)).toEqual(['devEProjSite-error']);
+    expect(heading('Edit Project 1')).toBeTruthy();
+  });
+
   it("keeps the form open with the server's reason when saving fails", async () => {
     await openEdit();
     server.fail('POST', 'projects/p1', 400, 'The website is not a valid web address.');
@@ -736,6 +765,90 @@ describe('editing a project', () => {
       expect.objectContaining({ description: 'A new description', websiteUrl: 'https://www.daftracker.org' })
     );
     expect(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }).checked).toBe(true);
+  });
+});
+
+describe('changing the website of a project with limited keys', () => {
+  // Blind-pass 25+31 (Penina, 2026-12-09)
+  const openEdit = async (extra = {}) => {
+    openHome({ projects: [project(1, { websiteUrl: 'https://www.daftracker.org', ...extra })] });
+    await click(within(projectSection('Project 1')).getByRole('button', { name: 'Edit project details' }));
+  };
+
+  it('asks first, naming the limited keys and the new site', async () => {
+    await openEdit({ keys: [key(1, { restrictToWebsite: true }), key(2)] });
+    type(field(/^Website/), 'newsite.org');
+    await click(button('Save project'));
+    const dialog = screen.getByRole('alertdialog', { name: 'Change the website?' });
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual(['Key 1']);
+    expect(dialog.textContent).toContain('Changing the website will limit these keys to newsite.org instead.');
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(server.count('POST', 'projects/p1')).toBe(0);
+  });
+
+  it('saves the new website on Change the website', async () => {
+    await openEdit({ keys: [key(1, { restrictToWebsite: true })] });
+    type(field(/^Website/), 'newsite.org');
+    await click(button('Save project'));
+    await click(button('Change the website'));
+    expect(server.sent('POST', 'projects/p1')[0].project.websiteUrl).toBe('https://newsite.org');
+  });
+
+  it('closes on Cancel without saving, keeping what was typed', async () => {
+    await openEdit({ keys: [key(1, { restrictToWebsite: true })] });
+    type(field(/^Website/), 'newsite.org');
+    await click(button('Save project'));
+    await click(button('Cancel'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(server.count('POST', 'projects/p1')).toBe(0);
+    expect(field(/^Website/).value).toBe('newsite.org');
+  });
+
+  it("doesn't ask when the website is the same domain, or no key is limited", async () => {
+    await openEdit({ keys: [key(1, { restrictToWebsite: true })] });
+    type(field(/^Website/), 'https://daftracker.org/');
+    await click(button('Save project'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    cleanup();
+    await openEdit({ keys: [key(1)] });
+    type(field(/^Website/), 'newsite.org');
+    await click(button('Save project'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
+describe('the website field', () => {
+  // Blind-pass 29a (Penina, 2026-12-09)
+  const openNew = async () => {
+    openHome({ projects: [project(1)] });
+    await click(button('New project'));
+  };
+
+  it('says only the domain will be saved when a path is dropped', async () => {
+    await openNew();
+    type(field(/^Website/), 'https://www.parshasheets.org/weekly/builder');
+    blur(field(/^Website/));
+    expect(field(/^Website/).value).toBe('parshasheets.org');
+    expect(document.querySelector('.devE-domainNote').textContent).toBe(
+      "We'll save just the domain: parshasheets.org."
+    );
+    expect(document.querySelector('.devE-domainNote').getAttribute('role')).toBe('status');
+  });
+
+  it('says nothing when only https:// or www. is cleaned up, and clears the note on typing', async () => {
+    await openNew();
+    type(field(/^Website/), 'https://www.parshasheets.org/');
+    blur(field(/^Website/));
+    expect(document.querySelector('.devE-domainNote').textContent).toBe('');
+    type(field(/^Website/), 'parshasheets.org/a');
+    blur(field(/^Website/));
+    expect(document.querySelector('.devE-domainNote').textContent).not.toBe('');
+    type(field(/^Website/), 'x');
+    expect(document.querySelector('.devE-domainNote').textContent).toBe('');
   });
 });
 
@@ -816,7 +929,9 @@ describe('publishing a project', () => {
     expect(screen.getByText('Very technical')).toBeTruthy();
     expect(screen.getByText('I teach Talmud')).toBeTruthy();
     expect(screen.getByText('What project 1 does')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Edit' }).length).toBe(2);
+    // Blind-pass N21 (2026-12-09): the two Edit buttons have distinct accessible names.
+    expect(screen.getByRole('button', { name: 'Edit profile' }).textContent).toBe('Edit');
+    expect(screen.getByRole('button', { name: 'Edit project details' }).textContent).toBe('Edit');
     expect(screen.getByRole('button', { name: /Which project do you want to publish\?/ }).textContent).toContain(
       'Project 1'
     );
@@ -856,7 +971,8 @@ describe('publishing a project', () => {
     expect(screen.getByRole('link', { name: 'Powered by Sefaria site' })).toBeTruthy();
     await click(button('Back to Developer Settings'));
     const section = projectSection('Project 1');
-    expect(within(section).getByText('Submitted for review')).toBeTruthy();
+    // The desktop chip, and the same line under the description for phones (each hidden by CSS on the other).
+    expect(within(section).getAllByText('Submitted for review')).toHaveLength(2);
     expect(within(section).queryByRole('button', { name: 'Publish project' })).toBeNull();
   });
 
