@@ -572,8 +572,7 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
   width: 100% !important;
 }
 .mobileNavMenu a,
-.mobileInterfaceLanguageToggle,
-.mobileTextsAndMySiddur {
+.mobileInterfaceLanguageToggle {
   display: block;
   color: var(--dark-grey);
   font-size: 16px;
@@ -644,14 +643,12 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
 .header .mobileInterfaceLanguageToggle .int-he {
   display: inline;
 }
-.mobileInterfaceLanguageToggle a,
-.mobileNavMenu .mobileTextsAndMySiddur a {
+.mobileInterfaceLanguageToggle a {
   display: inline;
   padding: 0;
   border: none;
 }
-.mobileInterfaceLanguageToggle .separator,
-.mobileTextsAndMySiddur .separator {
+.mobileInterfaceLanguageToggle .separator {
   margin: 0 7px;
   font-size: 13px;
 }

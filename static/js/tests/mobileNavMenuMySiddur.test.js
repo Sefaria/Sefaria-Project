@@ -1,6 +1,6 @@
 /**
- * The mobile menu's "Texts • My Siddur" row: only for a logged-in reader who saved a siddur in the
- * My Siddur sheet, with My Siddur opening that siddur at its first section.
+ * The mobile menu's My Siddur item, under Texts: only for a logged-in reader who saved a siddur in the
+ * My Siddur sheet, opening that siddur at its first section.
  */
 jest.mock('../sefaria/sefaria', () => ({
   __esModule: true,
@@ -42,7 +42,7 @@ const SIDDUR_BOOKS = {
   ],
 };
 
-describe('MobileNavMenu Texts • My Siddur', () => {
+describe('MobileNavMenu My Siddur item', () => {
   let container;
   beforeEach(() => {
     container = document.createElement('div');
@@ -72,11 +72,15 @@ describe('MobileNavMenu Texts • My Siddur', () => {
   const mySiddur = () => container.querySelector('[data-testid="my-siddur-menu-link"]');
   const texts = () => container.querySelector('a.textsPageLink');
 
-  it('opens the saved siddur at its first section, beside Texts', async () => {
+  it('sits under Texts, with the book-bookmark icon', async () => {
     await render();
-    const row = container.querySelector('.mobileTextsAndMySiddur');
-    expect(row.textContent).toBe('header.texts•my_siddur.title');
-    expect(row.querySelector('.separator').getAttribute('aria-hidden')).toBe('true');
+    const labels = [...container.querySelectorAll('a')].map((a) => a.textContent);
+    expect(labels.indexOf('my_siddur.title')).toBe(labels.indexOf('header.texts') + 1);
+    expect(mySiddur().querySelector('img').getAttribute('src')).toBe('/static/icons/book-bookmark.svg');
+  });
+
+  it('opens the saved siddur at its first section', async () => {
+    await render();
     expect(mySiddur().getAttribute('href')).toBe('/Siddur_Sefard,_Upon_Arising,_Modeh_Ani');
     expect(Sefaria.getIndexDetails).toHaveBeenCalledWith('Siddur Sefard');
     expect(texts().getAttribute('href')).toBe('/texts');
@@ -108,11 +112,10 @@ describe('MobileNavMenu Texts • My Siddur', () => {
     ['logged out, even with a choice kept for the visit', { _uid: null }],
     ['logged in, never saved', { siddurNusach: null, siddurBook: null }],
     ['siddur_personalization off', { remoteConfig: {} }],
-  ])('shows Texts alone when %s', async (_, state) => {
+  ])('is absent when %s', async (_, state) => {
     Object.assign(Sefaria, state);
     await render();
     expect(mySiddur()).toBeNull();
-    expect(container.querySelector('.mobileTextsAndMySiddur')).toBeNull();
     expect(texts()).not.toBeNull();
     expect(Sefaria.getIndexDetails).not.toHaveBeenCalled();
   });

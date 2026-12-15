@@ -543,12 +543,6 @@ const MobileNavMenu = ({
     document.dispatchEvent(new CustomEvent('chatbot:open', { detail: { source: 'mobile_nav_menu' } }));
   };
   const mySiddurHref = useMySiddurMenuHref(visible);
-  const textsLink = (
-    <a href="/texts" onClick={close} className="textsPageLink">
-      <img src="/static/icons/book.svg" alt={Sefaria._('Texts')} />
-      <InterfaceText>header.texts</InterfaceText>
-    </a>
-  );
 
   return (
     <nav className={classes} aria-label="Mobile navigation menu">
@@ -564,19 +558,15 @@ const MobileNavMenu = ({
       </div>
       {module === Sefaria.LIBRARY_MODULE && (
         <>
-          {mySiddurHref ? (
-            // Texts • My Siddur, styled like the language toggle's English • עברית
-            <div className="mobileTextsAndMySiddur">
-              {textsLink}
-              <span className="separator" aria-hidden="true">
-                •
-              </span>
-              <a href={mySiddurHref} onClick={close} className="mySiddurMenuLink" data-testid="my-siddur-menu-link">
-                <InterfaceText>my_siddur.title</InterfaceText>
-              </a>
-            </div>
-          ) : (
-            textsLink
+          <a href="/texts" onClick={close} className="textsPageLink">
+            <img src="/static/icons/book.svg" alt={Sefaria._('Texts')} />
+            <InterfaceText>header.texts</InterfaceText>
+          </a>
+          {mySiddurHref && (
+            <a href={mySiddurHref} onClick={close} className="mySiddurMenuLink" data-testid="my-siddur-menu-link">
+              <img src="/static/icons/book-bookmark.svg" alt={Sefaria._('my_siddur.title')} />
+              <InterfaceText>my_siddur.title</InterfaceText>
+            </a>
           )}
           <a href={'/topics'} onClick={close}>
             <img src="/static/icons/topic.svg" alt={Sefaria._('common.topics')} />
