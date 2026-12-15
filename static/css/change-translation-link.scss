@@ -40,8 +40,8 @@
       @include narrow-values;
     }
 
-    // Only headers with the link: keep its focus ring and tap area from being clipped
-    .readerTextTocBox:has(.changeTranslationLink) {
+    // Only headers with the link, or a shown tooltip: keep the focus ring, tap area and tooltip from being clipped
+    .readerTextTocBox:has(.changeTranslationLink, .readerTextVersionTip.tooltip-toggle) {
       overflow: visible;
     }
 
@@ -79,8 +79,11 @@
         pointer-events: auto;
       }
 
-      > .readerTextVersion {
+      // The whole line: category attribution and version title
+      > .readerTextVersionLine {
         display: block;
+        font-size: 15px;
+        color: var(--medium-grey);
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;

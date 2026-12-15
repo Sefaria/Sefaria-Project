@@ -46,7 +46,8 @@ jest.mock('../sefaria/sefaria', () => ({
   default: {
     _: (k) => k,
     interfaceLang: 'english',
-    categoryAttribution: () => null,
+    // Bavli has a category attribution ("The William Davidson Talmud"), so its version title shows in parentheses
+    categoryAttribution: (categories) => (categories?.includes('Bavli') ? { english: 'attribution' } : null),
     isSiddur: (categories) => categories?.slice(-1)[0] === 'Siddur',
     normRef: (r) => r.replace(/ /g, '_'),
     hebrew: { isHebrew: () => false },
@@ -61,6 +62,7 @@ import { ReaderControls } from '../ReaderPanel';
 const makeControls = ({
   language = 'english',
   versionTitle = 'Revised JPS, 2023',
+  translationCount = 2,
   sheetID,
   categories = ['Tanakh', 'Torah'],
 } = {}) => {
@@ -87,6 +89,7 @@ const makeControls = ({
   controls.props = props;
   controls.state = {
     ...controls.state,
+    translationCount,
     displayVersionTitle: versionTitle ? { en: versionTitle, he: versionTitle } : {},
   };
   return controls;
@@ -130,6 +133,10 @@ describe('Change translation link', () => {
     expect(findLink(makeControls({ categories: ['Liturgy', 'Haggadah'] }))).not.toBeNull();
   });
 
+  test('is hidden when there is no other translation to change to', () => {
+    expect(findLink(makeControls({ translationCount: 1 }))).toBeNull();
+  });
+
   test('has the full label as its accessible name', () => {
     expect(findLink(makeControls()).props['aria-label']).toBe('reader_controls.change_translation');
   });
@@ -148,6 +155,9 @@ describe('Change translation link', () => {
     const { props } = findLink(makeControls());
     expect(props['data-anl-event']).toBe('change_translation_click:click');
     expect(props['data-anl-from']).toBe('Revised JPS, 2023');
+    // Without the parentheses the title gets beside a category attribution
+    const talmud = findLink(makeControls({ versionTitle: 'Koren - Steinsaltz', categories: ['Talmud', 'Bavli'] }));
+    expect(talmud.props['data-anl-from']).toBe('Koren - Steinsaltz');
   });
 
   describe('version name tooltip', () => {
@@ -168,6 +178,10 @@ describe('Change translation link', () => {
       cut.showVersionTooltip();
       expect(cut.state.versionTooltip).toBe('The William Davidson Talmud (Koren - Steinsaltz)');
       cut.hideVersionTooltip();
+
+      const tapped = withVersionLine(makeControls(), { cut: true });
+      tapped.showVersionTooltip({ pointerType: 'touch' });
+      expect(tapped.setState).not.toHaveBeenCalled();
 
       const fits = withVersionLine(makeControls(), { cut: false });
       fits.showVersionTooltip();

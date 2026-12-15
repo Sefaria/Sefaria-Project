@@ -1287,7 +1287,6 @@ class ReaderPanel extends Component {
               sheetTitle={sheetTitle}
               currentMode={this.currentMode.bind(this)}
               currentCategory={this.currentCategory}
-              currentBook={this.currentBook.bind(this)}
               currVersions={this.state.currVersions}
               multiPanel={this.props.multiPanel}
               settings={this.state.settings}
@@ -1405,6 +1404,7 @@ class ReaderControls extends Component {
   constructor(props) {
     super(props);
     this.state = {
+      translationCount: 0, // translations of this text; the link shows only when there is another to change to
       displayVersionTitle: {}, // lang codes as keys and version title to display in header as values. prefers shortVersionTitle when available but falls back on versionTitle
       versionTooltip: null, // the full version line, while it is hovered and cut off with "…"
     };
@@ -1413,7 +1413,10 @@ class ReaderControls extends Component {
   // A version name that doesn't fit ends in "…"; hovering it shows the whole name in the page's tooltip.
   // Measured on hover, the only time it's needed, so window and panel resizes need no tracking.
   // Screen readers already get the whole name from the text. Escape hides the tooltip (WCAG 1.4.13).
-  showVersionTooltip = () => {
+  showVersionTooltip = (e) => {
+    if (e?.pointerType === 'touch') {
+      return; // a tap has no hover to end, so the tooltip would stay
+    }
     const el = this.versionRef.current;
     if (el?.scrollWidth > el?.clientWidth + 1) {
       // Category attribution and version title, as separate words
@@ -1475,8 +1478,10 @@ class ReaderControls extends Component {
       this.setDisplayVersionTitle({});
       return;
     }
-    for (const version of Object.values(data.available_versions)) {
-      if (!version.isSource && version.versionTitle === data.versionTitle) {
+    const translations = Object.values(data.available_versions).filter((version) => !version.isSource);
+    this.setState({ translationCount: translations.length });
+    for (const version of translations) {
+      if (version.versionTitle === data.versionTitle) {
         this.setDisplayVersionTitle(version);
         break;
       }
@@ -1532,8 +1537,9 @@ class ReaderControls extends Component {
     const mode = this.props.currentMode();
     const hideHeader = !this.props.multiPanel && mode === 'Connections';
     const connectionsHeader = this.props.multiPanel && mode === 'Connections';
-    let displayVersionTitle =
+    const rawVersionTitle =
       this.props.settings.language === 'hebrew' ? this.state.displayVersionTitle.he : this.state.displayVersionTitle.en;
+    let displayVersionTitle = rawVersionTitle;
     if (categoryAttribution && displayVersionTitle) {
       displayVersionTitle = `(${displayVersionTitle})`;
     }
@@ -1571,18 +1577,15 @@ class ReaderControls extends Component {
         className={readerTextTocClasses}
         onClick={this.props.sheetID ? this.openSheetConnectionsPanel : this.openTextConnectionsPanel}
       >
-        <div
-          className={'readerTextTocBox' + (this.props.sheetID ? ' sheetBox' : '')}
-          role="heading"
-          aria-level="1"
-          aria-live="polite"
-        >
+        {/* The h1 is the heading. The title and the version line are announced when they change; the
+            "Change translation" button is in neither, so it isn't read as part of the heading or announced */}
+        <div className={'readerTextTocBox' + (this.props.sheetID ? ' sheetBox' : '')}>
           <a
             href={url}
             data-target-module={this.props.sheetID ? Sefaria.VOICES_MODULE : Sefaria.LIBRARY_MODULE}
             aria-label={'Show Connection Panel contents for ' + title}
           >
-            <div className="readerControlsTitle">
+            <div className="readerControlsTitle" aria-live="polite">
               {this.props.sheetID ? <img src={'/static/img/sheet.svg'} className="sheetTocIcon" alt="" /> : null}
               {this.props.sheetID ? (
                 <h1 style={{ direction: Sefaria.hebrew.isHebrew(title) ? 'rtl' : 'ltr' }}>{title}</h1>
@@ -1599,11 +1602,12 @@ class ReaderControls extends Component {
           <div className="readerTextVersionRow">
             <span
               className={classNames('readerTextVersionTip', { 'tooltip-toggle': !!this.state.versionTooltip })}
+              aria-live="polite"
               data-tooltip={this.state.versionTooltip || undefined}
-              onMouseEnter={this.showVersionTooltip}
-              onMouseLeave={this.hideVersionTooltip}
+              onPointerEnter={this.showVersionTooltip}
+              onPointerLeave={this.hideVersionTooltip}
             >
-              <span className="readerTextVersion" dir="auto" ref={this.versionRef}>
+              <span className="readerTextVersionLine" dir="auto" ref={this.versionRef}>
                 {categoryAttribution && <CategoryAttribution categories={data.categories} linked={false} />}
                 {this.shouldShowVersion() && displayVersionTitle && (
                   <span className="readerTextVersion">
@@ -1612,7 +1616,7 @@ class ReaderControls extends Component {
                 )}
               </span>
             </span>
-            {this.shouldShowVersion() && displayVersionTitle && !isSiddur && (
+            {this.shouldShowVersion() && displayVersionTitle && !isSiddur && this.state.translationCount > 1 && (
               // Replaces the "Want to change the translation?" banner.
               // Mobile shows the short label; the button's name is always the full one.
               <button
@@ -1622,7 +1626,7 @@ class ReaderControls extends Component {
                 data-anl-event="change_translation_click:click"
                 data-anl-feature_name="change translation link"
                 data-anl-text="change_translation"
-                data-anl-from={displayVersionTitle}
+                data-anl-from={rawVersionTitle}
                 onClick={(e) => {
                   e.stopPropagation(); // don't also open the connections panel from the title area
                   this.openTranslations();
@@ -1706,7 +1710,6 @@ ReaderControls.propTypes = {
   closeMenus: PropTypes.func.isRequired,
   currentMode: PropTypes.func.isRequired,
   currentCategory: PropTypes.func.isRequired,
-  currentBook: PropTypes.func.isRequired,
   onError: PropTypes.func.isRequired,
   closePanel: PropTypes.func,
   toggleLanguage: PropTypes.func,

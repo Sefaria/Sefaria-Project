@@ -34,7 +34,7 @@
     --change-translation-row-padding: 8px;
   }
 }
-.readerControls .readerTextToc .readerTextTocBox:has(.changeTranslationLink) {
+.readerControls .readerTextToc .readerTextTocBox:has(.changeTranslationLink, .readerTextVersionTip.tooltip-toggle) {
   overflow: visible;
 }
 .readerControls .readerTextToc .readerTextVersionRow {
@@ -65,8 +65,10 @@
 .readerControls .readerTextToc .readerTextVersionTip.tooltip-toggle:hover::before {
   pointer-events: auto;
 }
-.readerControls .readerTextToc .readerTextVersionTip > .readerTextVersion {
+.readerControls .readerTextToc .readerTextVersionTip > .readerTextVersionLine {
   display: block;
+  font-size: 15px;
+  color: var(--medium-grey);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
