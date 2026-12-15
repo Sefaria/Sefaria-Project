@@ -51,7 +51,6 @@ HINTED = [
         "expandedRefs_1",
     ),  # sefaria/sheets.py get_sheets_for_ref until #3936; still what cauldrons lacked
     ("topic_links", "expandedRefs_1"),  # sefaria/sheets.py update_sheet_topic_links
-    ("webpages", "expandedRefs_1"),  # sefaria/model/webpage.py
     ("manuscript_pages", "expanded_refs_1"),  # sefaria/model/manuscript.py
     ("marked_up_text_chunks", "ref_1"),  # sefaria/helper/linker/tasks.py
     ("user_history", "uid_1_server_time_stamp_1"),  # sefaria/model/user_profile.py
