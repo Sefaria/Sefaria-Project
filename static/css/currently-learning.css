@@ -1,160 +1,141 @@
+@charset "UTF-8";
 :root {
   --bp-tablet-min: 843px;
   --bp-desktop-min: 1087px;
 }
 
-.currentlyLearning {
-  margin: 0 0 var(--spacing-4xlarge);
-}
-.currentlyLearning.clPanelBody {
-  margin: 0;
-}
-.currentlyLearning .clHeader {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--spacing-large);
-  margin-bottom: var(--spacing-medium);
-}
 .currentlyLearning .clHeading {
-  margin: 0;
+  margin: 0 0 var(--spacing-medium);
   font-size: var(--sans-serif-h3-font-size);
   font-weight: 500;
   color: var(--text-secondary);
   text-transform: none;
   letter-spacing: normal;
 }
-.currentlyLearning .clShowMore {
+.currentlyLearning a.clRowLink,
+.currentlyLearning .clRowLink {
+  color: inherit;
+  text-decoration: none;
+}
+.currentlyLearning a.clRowLink:focus-visible,
+.currentlyLearning .clRowLink:focus-visible {
+  outline: var(--border-width-thick) solid var(--border-focus);
+  outline-offset: var(--spacing-2xsmall);
+}
+.currentlyLearning .clTitle {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--serif-body-font-size);
+  color: var(--text-primary);
+}
+.currentlyLearning .clPlace {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+}
+.currentlyLearning .clMeta {
+  display: flex;
+  min-width: 0;
+  margin-top: var(--spacing-2xsmall);
   font-size: var(--sans-serif-small-font-size);
-  color: var(--text-link);
-  min-height: var(--spacing-5xlarge);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xsmall);
+  color: var(--text-muted);
+}
+.currentlyLearning .clDay {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.currentlyLearning .clDay:not(.sr-only, :empty)::before {
+  content: " · ";
 }
 .currentlyLearning .clList {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: var(--border-width-thin) solid var(--border-default);
 }
 .currentlyLearning .clRow {
   border-bottom: var(--border-width-thin) solid var(--border-default);
 }
-.currentlyLearning .clRowMain {
+.currentlyLearning .clRow .clRowLink {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: var(--spacing-medium);
+  min-height: var(--spacing-5xlarge);
   padding: var(--spacing-medium) 0;
+}
+.currentlyLearning .clRow a.clRowLink:hover {
+  background: var(--surface-hover);
 }
 .currentlyLearning .clStripe {
   width: var(--spacing-xsmall);
-  align-self: stretch;
   flex-shrink: 0;
 }
 .currentlyLearning .clRowText {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   flex: 1;
   min-width: 0;
 }
-.currentlyLearning .clBook {
-  margin: 0;
-  font-size: var(--serif-body-font-size);
-  font-weight: 400;
-  color: var(--text-primary);
-  text-transform: none;
-  letter-spacing: normal;
+.currentlyLearning .clSample {
+  opacity: 0.45;
 }
-.currentlyLearning .clPlace {
-  margin: var(--spacing-2xsmall) 0 0;
+.currentlyLearning .clMessage {
+  margin: var(--spacing-small) 0 var(--spacing-medium);
   font-size: var(--sans-serif-small-font-size);
   color: var(--text-muted);
 }
-.currentlyLearning .clActions {
+.currentlyLearning .clEmptySlot {
   display: flex;
-  align-items: center;
-  gap: var(--spacing-xsmall);
-  flex-shrink: 0;
-}
-.currentlyLearning .clIconButton {
-  width: var(--spacing-5xlarge);
-  height: var(--spacing-5xlarge);
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: var(--icon-large);
-  color: var(--icon-muted);
-  padding: 0;
-  border-radius: 6px;
-}
-.currentlyLearning .clIconButton:hover {
-  background: var(--surface-hover);
-}
-.currentlyLearning .clIconButton:focus-visible {
-  outline: var(--border-width-thick) solid var(--border-focus);
-  outline-offset: var(--spacing-2xsmall);
-}
-.currentlyLearning .clIconButton img {
-  width: var(--icon-medium);
-  height: var(--icon-medium);
-}
-.currentlyLearning .clExpandButton img {
-  transition: transform 0.15s ease;
-}
-.currentlyLearning .clExpandButton.expanded img {
-  transform: rotate(180deg);
-}
-.currentlyLearning .clVisits {
-  list-style: none;
-  margin: 0;
-  padding-block: 0 var(--spacing-large);
-  padding-inline: var(--spacing-large) 0;
-  font-size: var(--sans-serif-small-font-size);
-}
-.currentlyLearning .clVisits li {
-  min-height: var(--spacing-3xlarge);
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-small);
-  color: var(--text-muted);
-}
-.currentlyLearning .clVisits a {
-  color: var(--text-link);
-  padding: var(--spacing-small) 0;
-}
-.currentlyLearning .clEmptyState {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-medium);
-  padding-block: var(--spacing-medium);
-  padding-inline: 0 var(--spacing-medium);
-  background: var(--surface-subtle);
+  min-height: var(--spacing-5xlarge);
+  padding: var(--spacing-medium);
   border: var(--border-width-thin) dashed var(--border-default);
-  border-top: none;
-}
-.currentlyLearning .clEmptyState .clStripe {
-  background: var(--border-default);
-}
-.currentlyLearning .clHeader + .clEmptyState {
-  border-top: var(--border-width-thin) dashed var(--border-default);
-}
-.currentlyLearning .clEmptyTitle {
-  margin: 0;
-  font-size: var(--serif-body-font-size);
-  color: var(--text-secondary);
-}
-.currentlyLearning .clEmptyBody {
-  margin: var(--spacing-2xsmall) 0 0;
+  color: var(--text-muted);
   font-size: var(--sans-serif-small-font-size);
-  color: var(--text-secondary);
+  text-align: center;
 }
-.currentlyLearning .clEmptyBody a {
+.currentlyLearning .clList + .clEmptySlot {
+  margin-top: var(--spacing-medium);
+}
+.currentlyLearning .clSignUpLink {
   color: var(--text-link);
   text-decoration: underline;
 }
-.currentlyLearning .clCards {
+.currentlyLearning .clFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--spacing-xsmall);
+}
+.currentlyLearning a.clAllHistory {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-5xlarge);
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-link);
+}
+.currentlyLearning .clSignUpPrompt {
+  margin: var(--spacing-large) 0 var(--spacing-small);
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-secondary);
+  text-align: center;
+}
+.currentlyLearning .clLoadMore {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--spacing-large);
+}
+
+.currentlyLearning.clHome {
+  margin: 0 0 var(--spacing-4xlarge);
+}
+.currentlyLearning.clHome .clCards {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -163,137 +144,171 @@
   gap: var(--spacing-large);
 }
 @media (min-width: 843px) and (max-width: 1086px) {
-  .currentlyLearning .clCards {
+  .currentlyLearning.clHome .clCards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-@media (max-width: 842px) {
-  .currentlyLearning .clCards {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--spacing-medium);
+  .currentlyLearning.clHome .clCards > :nth-child(n+3) {
+    display: none;
   }
 }
-.currentlyLearning .clCard {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+.currentlyLearning.clHome .clCard {
   min-width: 0;
-  padding: var(--spacing-medium) var(--spacing-large) var(--spacing-large);
   border: var(--border-width-thin) solid var(--border-default);
-  border-top: var(--spacing-xsmall) solid var(--border-default);
+  border-top: var(--global-border-width-400) solid var(--border-default);
   background: var(--surface-page);
 }
-.currentlyLearning .clCard .clBook {
+.currentlyLearning.clHome .clCard .clRowLink {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--spacing-medium) var(--spacing-large) var(--spacing-large);
+}
+.currentlyLearning.clHome .clCard .clRowLink:hover {
+  background: var(--surface-hover);
+}
+.currentlyLearning.clHome .clCard .clTitle {
   font-size: var(--serif-h3-font-size);
   line-height: 1.25;
-  padding-top: var(--spacing-xsmall);
-  overflow-wrap: anywhere;
 }
-.currentlyLearning .clCard .clPlace {
-  margin: var(--spacing-xsmall) 0 0;
+.currentlyLearning.clHome .clCard .clPlace {
+  margin-top: var(--spacing-xsmall);
+  font-size: var(--sans-serif-small-font-size);
   color: var(--text-secondary);
 }
-.currentlyLearning .clCard .clContinue {
-  margin-top: auto;
+.currentlyLearning.clHome .clCard .clDay {
+  margin-top: var(--spacing-2xsmall);
 }
-.currentlyLearning .clCard .clCardWhen + .clContinue {
-  margin-top: var(--spacing-large);
+.currentlyLearning.clHome .clCard .clDay::before {
+  content: none;
 }
-.currentlyLearning .clCardWhen {
-  margin: var(--spacing-2xsmall) 0 0;
+.currentlyLearning.clHome .clCard .clDay {
   font-size: var(--sans-serif-small-font-size);
   color: var(--text-muted);
 }
-.currentlyLearning .clSignUpCard {
-  justify-content: flex-start;
+.currentlyLearning.clHome .clCard .clContinue {
+  align-self: flex-start;
+  margin-top: var(--spacing-large);
+  padding: var(--spacing-small) var(--spacing-large);
+  border-radius: 6px;
+  background: var(--action-primary);
+  color: var(--text-inverse);
+  font-size: var(--sans-serif-small-font-size);
+}
+.currentlyLearning.clHome .clEmptySlot,
+.currentlyLearning.clHome .clSignUpSlot {
+  min-height: 100%;
+  box-sizing: border-box;
+}
+.currentlyLearning.clHome .clSignUpSlot {
+  padding: var(--spacing-medium) var(--spacing-large) var(--spacing-large);
   background: var(--surface-subtle);
   border: var(--border-width-thin) dashed var(--border-default);
-  border-top: var(--spacing-xsmall) solid var(--border-default);
+  border-top: var(--global-border-width-400) solid var(--border-default);
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-secondary);
 }
-.currentlyLearning .clSignUpCard .clEmptyTitle {
-  padding-top: var(--spacing-xsmall);
+.currentlyLearning.clHome .clSignUpSlot p {
+  margin: var(--spacing-small) 0 0;
+}
+.currentlyLearning.clHome .clSignUpSlotTitle {
   font-size: var(--serif-h3-font-size);
   line-height: 1.25;
+  color: var(--text-primary);
 }
-.currentlyLearning .clSignUpCard .clEmptyBody {
-  margin-top: var(--spacing-small);
-}
-.currentlyLearning .clLoadMore {
-  margin-top: var(--spacing-large);
-  display: flex;
-  justify-content: center;
-}
-
-.clMessage {
-  color: var(--text-muted);
+.currentlyLearning.clHome .clSignUpLine {
+  margin: var(--spacing-small) 0 0;
   font-size: var(--sans-serif-small-font-size);
-  margin: var(--spacing-small) 0;
+  color: var(--text-secondary);
+}
+.currentlyLearning.clHome .clList {
+  border-top: var(--border-width-thin) solid var(--border-default);
+}
+.currentlyLearning.clHome .clRow .clRowLink {
+  padding: var(--spacing-small) 0;
 }
 
-.sefaria-common-button.clContinue {
-  min-height: var(--spacing-5xlarge);
-  padding: 0 var(--spacing-large);
-  font-size: var(--sans-serif-small-font-size);
-  white-space: nowrap;
-}
-.sefaria-common-button.clContinue:focus-visible {
-  outline: var(--border-width-thick) solid var(--border-focus);
-  outline-offset: var(--spacing-2xsmall);
-}
-
-.sefaria-common-button.clSecondary {
-  --theme-button-background: var(--surface-page);
-  --theme-button-text: var(--action-primary);
-  --theme-button-border: var(--border-default);
-}
-
-.clViewToggle {
+.clHistoryTabs {
   display: flex;
   gap: var(--spacing-2xlarge);
-  border-bottom: var(--border-width-thin) solid var(--border-default);
   margin: 0 0 var(--spacing-small);
+  border-bottom: var(--border-width-thin) solid var(--border-default);
 }
 
-.clViewToggleButton {
-  background: none;
+.clHistoryTab {
+  min-height: var(--spacing-5xlarge);
+  padding: 0;
   border: none;
   border-bottom: var(--border-width-thick) solid transparent;
-  padding: 0;
-  min-height: var(--spacing-5xlarge);
+  background: none;
   font-size: var(--sans-serif-body-font-size);
   color: var(--text-muted);
   cursor: pointer;
 }
-.clViewToggleButton.current {
+.clHistoryTab.current {
   color: var(--text-primary);
   border-bottom-color: var(--text-primary);
 }
-.clViewToggleButton:focus-visible {
+.clHistoryTab:focus-visible {
   outline: var(--border-width-thick) solid var(--border-focus);
   outline-offset: var(--spacing-2xsmall);
 }
 
+.clHistoryOff {
+  margin: var(--spacing-small) 0;
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-secondary);
+}
+.clHistoryOff a {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+
 .clHeaderButton {
+  min-width: var(--spacing-5xlarge);
+  min-height: var(--spacing-5xlarge);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: none;
   border: none;
+  background: none;
   padding: 0;
   cursor: pointer;
+  color: var(--icon-muted);
+  font-size: var(--icon-large);
+  border-radius: 50%;
 }
 .header-icons .clHeaderButton {
-  width: var(--icon-medium);
-  height: var(--icon-medium);
+  min-width: var(--icon-medium);
+  min-height: var(--icon-medium);
 }
 .clHeaderButton img.button-icon {
   width: var(--icon-medium);
   height: var(--icon-medium);
   margin: 0;
 }
+.clHeaderButton.clActive {
+  background: var(--surface-selected);
+}
 .clHeaderButton:focus-visible {
   outline: var(--border-width-thick) solid var(--border-focus);
   outline-offset: var(--spacing-2xsmall);
+}
+
+@media (min-width: 843px) and (max-width: 1086px) {
+  .readerControls .clHeaderButton {
+    display: none;
+  }
+}
+@media (min-width: 1087px) {
+  .readerControls .clHeaderButton {
+    display: none;
+  }
+}
+.mobileHeaderRight {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .clHeaderDropdown {
@@ -301,10 +316,9 @@
 }
 
 .interface-english .header .headerDropdownMenu.clHeaderDropdown .dropdownLinks-menu,
-.interface-hebrew .header .headerDropdownMenu.clHeaderDropdown .dropdownLinks-menu,
-.header .clHeaderDropdown .dropdownLinks-menu {
-  width: 480px;
-  min-width: 480px;
+.interface-hebrew .header .headerDropdownMenu.clHeaderDropdown .dropdownLinks-menu {
+  width: 420px;
+  min-width: 420px;
   max-height: calc(100vh - 100px);
   overflow-y: auto;
 }
@@ -317,138 +331,71 @@
   left: 0;
 }
 
-.clDropdownPanel {
+.currentlyLearning.clDropdownPanel {
   padding: var(--spacing-large) var(--spacing-large) var(--spacing-small);
   cursor: default;
 }
 
-.clDropdownPanel .clHeading,
-.clSheet .clHeading {
-  margin: 0 0 var(--spacing-small);
-  font-size: var(--sans-serif-h3-font-size);
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.header .clDropdownPanel .clVisits a,
-.header .clDropdownPanel .clEmptyBody a,
-.header .clDropdownPanel .clPanelFooter a {
-  color: var(--text-link);
-}
-.header .clDropdownPanel a.sefaria-common-button.clContinue,
-.header .clDropdownPanel a.sefaria-common-button.clContinue * {
-  color: var(--theme-button-text);
-}
-
-.clPanelFooter {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: var(--spacing-xsmall);
-}
-.clPanelFooter a {
-  gap: var(--spacing-xsmall);
-  min-height: var(--spacing-5xlarge);
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--sans-serif-small-font-size);
+.header .currentlyLearning a.clAllHistory,
+.header .currentlyLearning .clHistoryOff a {
   color: var(--text-link);
 }
 
-.mobileHeaderRight {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--spacing-xsmall);
-}
-
-.clMobileButton.clIconButton {
-  width: var(--spacing-5xlarge);
-  height: var(--spacing-5xlarge);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: var(--icon-large);
-  color: var(--icon-muted);
-}
-
-.readerControls .rightButtons .clMobileButton {
-  margin: 0;
-}
-
-.clSheetBox {
+.clDrawerBox {
   position: fixed;
   inset: 0;
-  z-index: 100000;
+  z-index: var(--z-overlay);
 }
 
-.clSheetScrim {
+.clDrawerScrim {
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.4);
   animation: cl-fade-in 0.2s ease-out;
 }
 
-.clSheet {
+.currentlyLearning.clDrawer {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 0;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
   width: 85%;
   max-width: 420px;
-  background: var(--surface-page);
-  overflow-y: auto;
-  padding: var(--spacing-small) var(--spacing-large) var(--spacing-2xlarge);
   box-sizing: border-box;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  animation: cl-slide-from-right 0.25s ease-out;
+  padding: var(--spacing-small) var(--spacing-large) var(--spacing-large);
+  background: var(--surface-page);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  overflow-y: auto;
+  animation: cl-slide-from-end 0.25s ease-out;
 }
-.interface-hebrew .clSheet {
-  right: auto;
-  left: 0;
-  animation-name: cl-slide-from-left;
+.currentlyLearning.clDrawer[dir=rtl] {
+  animation-name: cl-slide-from-start;
 }
-.clSheet .clSheetHeader .clHeading {
+.currentlyLearning.clDrawer .clHeading {
   margin: 0;
 }
-.clSheet .clIconButton {
-  width: var(--spacing-5xlarge);
-  height: var(--spacing-5xlarge);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: var(--icon-large);
-  color: var(--icon-muted);
-}
-.clSheet .clSheetClose {
-  margin-inline-end: calc(-1 * var(--spacing-medium));
-}
-.clSheet .currentlyLearning .clRowMain {
-  flex-wrap: wrap;
-}
-.clSheet .currentlyLearning .clRowText {
-  flex-basis: calc(100% - var(--spacing-large));
-}
-.clSheet .currentlyLearning .clActions {
-  width: 100%;
-  padding-inline-start: var(--spacing-large);
-  box-sizing: border-box;
-}
-.clSheet .currentlyLearning .clActions .clContinue {
+.currentlyLearning.clDrawer .clPanelBody {
+  display: flex;
+  flex-direction: column;
   flex: 1;
+  min-height: 0;
+}
+.currentlyLearning.clDrawer .clFitRows {
+  overflow: hidden;
+}
+.currentlyLearning.clDrawer .clFitRows .clList {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .clSheet, .interface-hebrew .clSheet {
+  .currentlyLearning.clDrawer, .currentlyLearning.clDrawer[dir=rtl] {
     animation: cl-fade-in 0.2s ease-out;
   }
 }
 
-.clSheetHeader {
+.clDrawerHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -456,7 +403,101 @@
   margin-bottom: var(--spacing-xsmall);
 }
 
-@keyframes cl-slide-from-right {
+.clDrawerClose,
+.clInterceptorClose {
+  min-width: var(--spacing-5xlarge);
+  min-height: var(--spacing-5xlarge);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--icon-muted);
+  font-size: var(--icon-large);
+  margin-inline-end: calc(-1 * var(--spacing-medium));
+  border-radius: 50%;
+}
+.clDrawerClose:hover,
+.clInterceptorClose:hover {
+  background: var(--surface-hover);
+}
+.clDrawerClose:focus-visible,
+.clInterceptorClose:focus-visible {
+  outline: var(--border-width-thick) solid var(--border-focus);
+  outline-offset: var(--spacing-2xsmall);
+}
+
+.currentlyLearning.clInterceptor {
+  position: fixed;
+  z-index: var(--z-overlay);
+  width: 320px;
+  max-width: calc(100vw - 2 * var(--spacing-small));
+  box-sizing: border-box;
+  padding: var(--spacing-large);
+  border-radius: 6px;
+  background: var(--surface-page);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-secondary);
+  animation: cl-fade-in 0.2s ease-out;
+}
+.currentlyLearning.clInterceptor.clFading {
+  animation: cl-fade-out 0.6s ease-in forwards;
+}
+.currentlyLearning.clInterceptor p {
+  margin: 0;
+}
+.currentlyLearning.clInterceptor .clInterceptorPointer {
+  position: absolute;
+  top: -8px;
+  width: 0;
+  height: 0;
+  margin-inline: -8px;
+  border: 8px solid transparent;
+  border-top: none;
+  border-bottom-color: var(--surface-page);
+}
+.currentlyLearning.clInterceptor .clInterceptorHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-small);
+}
+.currentlyLearning.clInterceptor .clInterceptorTitle {
+  font-size: var(--sans-serif-body-font-size);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.currentlyLearning.clInterceptor .clInterceptorBody {
+  margin-top: var(--spacing-xsmall);
+}
+.currentlyLearning.clInterceptor .clInterceptorPlace {
+  color: var(--text-primary);
+}
+.currentlyLearning.clInterceptor .clGo {
+  margin-top: var(--spacing-medium);
+}
+.currentlyLearning.clInterceptor .clInterceptorHint {
+  margin-top: var(--spacing-medium);
+  color: var(--text-muted);
+}
+.currentlyLearning.clInterceptor .clInlineIcon {
+  width: var(--icon-small);
+  height: var(--icon-small);
+  vertical-align: middle;
+}
+.currentlyLearning.clInterceptor .sefaria-signup-options {
+  margin-top: var(--spacing-medium);
+}
+@media (prefers-reduced-motion: reduce) {
+  .currentlyLearning.clInterceptor.clFading {
+    animation-duration: 0.01s;
+  }
+}
+
+@keyframes cl-slide-from-end {
   from {
     transform: translateX(100%);
   }
@@ -464,7 +505,7 @@
     transform: translateX(0);
   }
 }
-@keyframes cl-slide-from-left {
+@keyframes cl-slide-from-start {
   from {
     transform: translateX(-100%);
   }
@@ -478,6 +519,14 @@
   }
   to {
     opacity: 1;
+  }
+}
+@keyframes cl-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 

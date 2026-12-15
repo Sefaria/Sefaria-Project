@@ -156,6 +156,13 @@ InterfaceText.propTypes = {
   disallowedMarkdownElements: PropTypes.array,
 };
 
+// An interface string (by its key) that has markup in it, e.g. <b>
+const InterfaceHtml = ({ id }) => {
+  const html = Sefaria._(id);
+  return <InterfaceText html={{ en: html, he: html }} />;
+};
+InterfaceHtml.propTypes = { id: PropTypes.string.isRequired };
+
 const LoadingRing = () => (
   <div className="lds-ring">
     <div></div>
@@ -1487,9 +1494,7 @@ InterfaceLanguageMenu.propTypes = {
 
 const isSaveButtonSelected = (historyObject) => !!Sefaria.getSavedItem(historyObject);
 const getSaveButtonMessage = (selected) => (selected ? 'Remove' : 'Save');
-const getSaveButtonImage = (selected) => {
-  return selected ? '/static/icons/bookmark-filled.svg' : '/static/icons/bookmark.svg';
-};
+const getSaveButtonImage = (selected) => `/static/icons/lucide_star${selected ? '_filled' : ''}.svg`;
 const SaveButtonWithText = ({ historyObject }) => {
   const selected = isSaveButtonSelected(historyObject);
   return (
@@ -1500,19 +1505,32 @@ const SaveButtonWithText = ({ historyObject }) => {
   );
 };
 
-function SaveButton({ historyObject, placeholder, tooltip, toggleSignUpModal }) {
-  if (!historyObject) {
-    placeholder = true;
-  }
-  const [selected, setSelected] = useState(placeholder || isSaveButtonSelected(historyObject));
+// Whether `historyObject` is saved, and a click handler that saves or removes it (logged out: the Save sign-up modal).
+const useSavedItem = (historyObject, toggleSignUpModal) => {
+  const [selected, setSelected] = useState(() => !!historyObject && isSaveButtonSelected(historyObject));
+  const [isPosting, setPosting] = useState(false);
   useEffect(() => {
-    if (placeholder) {
+    historyObject && setSelected(isSaveButtonSelected(historyObject));
+  }, [historyObject?.ref]);
+
+  const toggle = (event) => {
+    if (isPosting) {
       return;
     }
-    setSelected(isSaveButtonSelected(historyObject));
-  }, [historyObject && historyObject.ref]);
+    event.preventDefault();
+    setPosting(true);
+    Sefaria.track.event('Saved', 'saving', historyObject.ref);
+    Sefaria.toggleSavedItem(historyObject)
+      .then(() => setSelected(isSaveButtonSelected(historyObject))) // the request is async, so read the state from data
+      .catch((e) => e === 'notSignedIn' && toggleSignUpModal(SignUpModalKind.Save))
+      .finally(() => setPosting(false));
+  };
+  return [selected, toggle];
+};
 
-  const [isPosting, setPosting] = useState(false);
+function SaveButton({ historyObject, placeholder, tooltip, toggleSignUpModal }) {
+  placeholder = placeholder || !historyObject;
+  const [selected, onClick] = useSavedItem(!placeholder && historyObject, toggleSignUpModal);
 
   const style = placeholder ? { visibility: 'hidden' } : {};
   const classes = classNames({ saveButton: 1, 'tooltip-toggle': tooltip });
@@ -1523,26 +1541,6 @@ function SaveButton({ historyObject, placeholder, tooltip, toggleSignUpModal }) 
         historyObject.sheet_title ? historyObject.sheet_title.stripHtml() : Sefaria._r(historyObject.ref)
       }"`;
 
-  function onClick(event) {
-    if (isPosting) {
-      return;
-    }
-    event.preventDefault();
-    setPosting(true);
-    Sefaria.track.event('Saved', 'saving', historyObject.ref);
-    Sefaria.toggleSavedItem(historyObject)
-      .then(() => {
-        setSelected(isSaveButtonSelected(historyObject));
-      }) // since request is async, check if it's selected from data
-      .catch((e) => {
-        if (e === 'notSignedIn') {
-          toggleSignUpModal(SignUpModalKind.Save);
-        }
-      })
-      .finally(() => {
-        setPosting(false);
-      });
-  }
   return (
     <ToolTipped {...{ altText, classes, style, onClick }}>
       {<img src={`${getSaveButtonImage(selected)}`} alt={altText} />}
@@ -3867,6 +3865,7 @@ export {
   GlobalWarningMessage,
   InterruptingMessage,
   Banner,
+  InterfaceHtml,
   InterfaceText,
   EnglishText,
   HebrewText,
@@ -3885,6 +3884,8 @@ export {
   SearchButton,
   SaveButton,
   SaveButtonWithText,
+  getSaveButtonImage,
+  useSavedItem,
   SignUpModal,
   SheetListing,
   SheetAccessIcon,

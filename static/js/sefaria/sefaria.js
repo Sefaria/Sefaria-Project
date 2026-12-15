@@ -3280,13 +3280,12 @@ Sefaria = extend(Sefaria, {
     if (!items.length || !Sefaria.is_history_enabled) {
       return;
     }
-    Sefaria._syncHistoryItems(items, {
-      onSaved: () => Sefaria._recentBooksListeners.forEach((listener) => listener()),
-    });
+    Sefaria._syncHistoryItems(items, { onSaved: Sefaria._recentBooksChanged });
   },
-  _syncHistoryItems: function (items, { beacon = false, onSaved = null } = {}) {
+  _syncHistoryItems: function (items, { beacon = false, onSaved = null, askFirstPlace = false } = {}) {
     // Saves a logged-in reader's history `items` (newest first; the server applies them oldest first).
     // `beacon`: send with navigator.sendBeacon, for a save made while the page unloads.
+    // `askFirstPlace`: have the server say whether this is the reader's first saved place ever (onFirstPlaceSaved).
     const syncUrl = `${Sefaria.apiHost}/api/profile/sync?no_return=1`;
     const user_history = JSON.stringify(items);
     if (beacon && navigator.sendBeacon) {
@@ -3294,11 +3293,15 @@ Sefaria = extend(Sefaria, {
       navigator.sendBeacon(syncUrl, new URLSearchParams({ user_history, csrfmiddlewaretoken: getCsrfToken() }));
       return;
     }
-    const saving = $.post(`${syncUrl}&annotate=1`, { user_history }, (data) => {
+    const params = new URLSearchParams({ annotate: 1, ...(askFirstPlace && { first_place: 1 }) });
+    const saving = $.post(`${syncUrl}&${params}`, { user_history }, (data) => {
       // Insert new items to beginning of history
       Sefaria.userHistory.items = data.created.concat(Sefaria.userHistory.items);
       Sefaria._recentBooksStale = true;
       onSaved?.();
+      if (data.first_place) {
+        Sefaria._firstPlaceListeners.forEach((listener) => listener());
+      }
     });
     Sefaria._historySaved = Promise.resolve(saving).catch(() => {});
   },
@@ -3309,53 +3312,95 @@ Sefaria = extend(Sefaria, {
     Sefaria.flushPendingHistory();
     return Sefaria._historySaved;
   },
-  // Recent books -- each of the reader's most recently read books at its last place -- for the homepage's
-  // "currently learning" section and the header's list. {limit, items}, from SSR or /api/profile/recent_books.
+  _firstPlaceListeners: new Set(),
+  onFirstPlaceSaved: function (listener) {
+    // Calls `listener` when the reader's first place ever is saved (asked for only until the first-read note shows).
+    Sefaria._firstPlaceListeners.add(listener);
+    return () => Sefaria._firstPlaceListeners.delete(listener);
+  },
+  // Recent books -- each of the reader's most recently read books at its last place -- for "currently learning":
+  // the homepage section, the header's list and the history page. {limit, items, total}, from SSR or
+  // /api/profile/recent_books; `total` is counted up to RECENT_BOOKS_MAX + 1.
+  RECENT_BOOKS_MAX: 20,
   _recentBooks: null,
-  _recentBooksStale: false, // set by each save, so the next look reloads them
+  _recentBooksStale: false, // set by each save, so the next look loads them again
   _recentBooksListeners: new Set(),
   onRecentBooksChange: function (listener) {
     // Calls `listener` when recent books change other than by reading, e.g. after logged-out reading is merged.
     Sefaria._recentBooksListeners.add(listener);
     return () => Sefaria._recentBooksListeners.delete(listener);
   },
-  isExcludedFromRecentBooks: function (book) {
-    // Whether `book` is left out of the "currently learning" lists. Mirrors is_excluded_from_recent_books on the
-    // server, which applies it for logged-in readers; this applies it to logged-out readers' cookie.
-    return Sefaria.index(book)?.primary_category === 'Liturgy';
-  },
-  recentBooks: function (limit) {
-    // Resolves to up to `limit` recent books.
+  _recentBooksChanged: () => Sefaria._recentBooksListeners.forEach((listener) => listener()),
+  getRecentBooks: function (limit, { skip = 0 } = {}) {
+    // Resolves to {items, total}: up to `limit` recent books after the first `skip`. The first RECENT_BOOKS_MAX are
+    // loaded once and kept until the next save; only the history page's later pages are asked for each time.
     return Sefaria._afterHistorySaved().then(() => {
       if (!Sefaria._uid) {
-        const books = Sefaria._readAnonHistory().filter(
-          (x) => x.book !== 'Sheet' && !Sefaria.isExcludedFromRecentBooks(x.book)
-        );
-        return books.slice(0, limit);
+        const items = Sefaria._readAnonHistory().filter((x) => x.book !== 'Sheet');
+        return { items: items.slice(skip, skip + limit), total: items.length };
       }
-      const cached = Sefaria._recentBooks;
-      if (cached && !Sefaria._recentBooksStale && cached.limit >= limit) {
-        return cached.items.slice(0, limit);
-      }
-      return Sefaria._ApiPromise(`${Sefaria.apiHost}/api/profile/recent_books?limit=${limit}`).then((items) => {
-        Sefaria._recentBooks = { limit, items };
+      const cached = !Sefaria._recentBooksStale && Sefaria.getCachedRecentBooks(limit, skip);
+      if (cached) return cached;
+      const loadsFirstBooks = skip + limit <= Sefaria.RECENT_BOOKS_MAX;
+      const params = new URLSearchParams(loadsFirstBooks ? { limit: Sefaria.RECENT_BOOKS_MAX } : { limit, skip });
+      return Sefaria._ApiPromise(`${Sefaria.apiHost}/api/profile/recent_books?${params}`).then((data) => {
+        if (!loadsFirstBooks) return data;
+        Sefaria._recentBooks = { limit: Sefaria.RECENT_BOOKS_MAX, ...data };
         Sefaria._recentBooksStale = false;
-        return items;
+        return Sefaria.getCachedRecentBooks(limit, skip);
       });
     });
   },
-  cachedRecentBooks: function (limit) {
-    // Recent books available without a request (SSR or an earlier load), or null.
+  getCachedRecentBooks: function (limit, skip = 0) {
+    // Recent books available without a request (SSR or an earlier load), as {items, total}, or a falsy value.
     const cached = Sefaria._recentBooks;
-    return Sefaria._uid && cached && cached.limit >= limit ? cached.items.slice(0, limit) : null;
-  },
-  loadDailyPlaces: function (before) {
-    // The reader's last place in each book on each day, for the 30 days before `before` (epoch seconds), and the
-    // time of the newest older read ({places, older}). See UserHistory.get_daily_places.
-    const params = new URLSearchParams({ before, utc_offset: -new Date().getTimezoneOffset() });
-    return Sefaria._afterHistorySaved().then(() =>
-      Sefaria._ApiPromise(`${Sefaria.apiHost}/api/profile/daily_places?${params.toString()}`)
+    return (
+      Sefaria._uid &&
+      cached?.limit >= skip + limit && { items: cached.items.slice(skip, skip + limit), total: cached.total }
     );
+  },
+  isNearPlace: async function (savedRef, landedRef, count) {
+    // Whether `savedRef` is fewer than `count` segments from `landedRef`, in its section or the one next to it.
+    // A section ref stands for its first segment. The landed text is on screen, so only the saved one may be fetched.
+    const [saved, landed] = await Promise.all(
+      [savedRef, landedRef].map((ref) => Sefaria.getRef(ref).catch(() => null))
+    );
+    if (!saved || !landed) return false;
+    const getSegment = (data) => (data.sections.length === data.textDepth ? data.sections[data.textDepth - 1] : 1);
+    if (saved.sectionRef === landed.sectionRef) return Math.abs(getSegment(saved) - getSegment(landed)) < count;
+    const [earlier, later] =
+      landed.next === saved.sectionRef ? [landed, saved] : landed.prev === saved.sectionRef ? [saved, landed] : [];
+    const countSegments = (data) => Math.max(data.text?.length || 0, data.he?.length || 0);
+    return !!earlier && countSegments(earlier) - getSegment(earlier) + getSegment(later) < count;
+  },
+  // Which Currently Learning prompts (the first-read note and the welcome back card) the reader has seen or
+  // stopped: on the account when logged in (from base props), else in this browser.
+  CURRENTLY_LEARNING_PROMPTS_KEY: 'currently_learning_prompts',
+  currently_learning_prompts: {},
+  getCurrentlyLearningPrompts: function () {
+    if (Sefaria._uid) {
+      return Sefaria.currently_learning_prompts || {};
+    }
+    try {
+      return JSON.parse(localStorage.getItem(Sefaria.CURRENTLY_LEARNING_PROMPTS_KEY)) || {};
+    } catch (e) {
+      return {};
+    }
+  },
+  updateCurrentlyLearningPrompts: function (changes) {
+    const prompts = { ...Sefaria.getCurrentlyLearningPrompts(), ...changes };
+    if (Sefaria._uid) {
+      Sefaria.currently_learning_prompts = prompts;
+      Sefaria.editProfileAPI({ settings: { currently_learning_prompts: changes } }).catch((error) =>
+        console.error('Could not save the Currently Learning prompts', error)
+      );
+    } else {
+      try {
+        localStorage.setItem(Sefaria.CURRENTLY_LEARNING_PROMPTS_KEY, JSON.stringify(prompts));
+      } catch (e) {
+        // storage is full or blocked: the prompts just show again
+      }
+    }
   },
   saveUserHistory: function (history_item, { beacon = false } = {}) {
     // history_item contains:
@@ -3369,8 +3414,9 @@ Sefaria = extend(Sefaria, {
     for (let h of history_item_array) {
       h.time_stamp = Sefaria.util.epoch_time();
     }
+    const askFirstPlace = !Sefaria.getCurrentlyLearningPrompts().firstReadShown;
     if (Sefaria._uid) {
-      Sefaria._syncHistoryItems(history_item_array, { beacon });
+      Sefaria._syncHistoryItems(history_item_array, { beacon, askFirstPlace });
     } else {
       // we need to get the heRef for each history item
       const saving = Promise.all(
@@ -3381,6 +3427,7 @@ Sefaria = extend(Sefaria, {
               new Promise((resolve, reject) => {
                 Sefaria.getRef(h.ref)
                   .then((oref) => {
+                    h.ref = oref.ref; // the normal form, which the reader may not have sent ("Genesis.6.3")
                     h.he_ref = oref.heRef;
                     resolve(h);
                   })
@@ -3388,11 +3435,15 @@ Sefaria = extend(Sefaria, {
               })
           )
       ).then((new_hist_array) => {
-        const items = Sefaria._addToAnonHistory(Sefaria._readAnonHistory(), new_hist_array);
+        const kept = Sefaria._readAnonHistory();
+        const items = Sefaria._addToAnonHistory(kept, new_hist_array);
         const trimmed = Sefaria._trimUserHistoryForCookie(items);
         const cookie = Sefaria._inBrowser ? $.cookie : Sefaria.util.cookie;
         cookie('user_history', JSON.stringify(trimmed), { path: '/', expires: Sefaria.ANON_HISTORY_DAYS });
         Sefaria.userHistory.items = trimmed;
+        if (askFirstPlace && !kept.length && new_hist_array.length) {
+          Sefaria._firstPlaceListeners.forEach((listener) => listener());
+        }
       });
       Sefaria._historySaved = saving.catch((error) => {
         console.error('Could not record user history for a signed-out viewer', error);
@@ -3470,6 +3521,16 @@ Sefaria = extend(Sefaria, {
     const items = await Sefaria.apiRequestWithBody('/api/profile/user_history', params, null, 'GET');
     Sefaria._lastPlaceLoaded[title] = true;
     Sefaria.last_place = Sefaria.last_place.concat(items);
+  },
+  getLastSavedPlace: async function (title) {
+    // The reader's saved place in text `title` as it is now (unlike lastPlaceForText, never one saved on this page),
+    // or undefined. Logged out, from the places kept in this browser.
+    if (!Sefaria._uid) {
+      return Sefaria._readAnonHistory().find((x) => x.book === title);
+    }
+    const params = { book: title, last_place: 1, secondary: 0, limit: 1 };
+    const items = await Sefaria.apiRequestWithBody('/api/profile/user_history', params, null, 'GET');
+    return items?.[0];
   },
   _topicList: null,
   topicList: function (callback) {
@@ -4569,6 +4630,7 @@ Sefaria.unpackBaseProps = function (props) {
     'full_name',
     'profile_pic_url',
     'is_history_enabled',
+    'currently_learning_prompts',
     'translation_language_preference_suggestion',
     'following',
     'blocking',

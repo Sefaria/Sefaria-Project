@@ -419,6 +419,7 @@ def base_props(request):
             "full_name": profile.full_name,
             "profile_pic_url": profile.profile_pic_url,
             "is_history_enabled": profile.settings.get("reading_history", True),
+            "currently_learning_prompts": profile.settings.get("currently_learning_prompts", {}),
             "translationLanguagePreference": request.translation_language_preference,
             "versionPrefsByCorpus": request.version_preferences_by_corpus,
             "following": profile.followees.uids,
@@ -446,6 +447,7 @@ def base_props(request):
             "full_name": "",
             "profile_pic_url": "",
             "is_history_enabled": True,
+            "currently_learning_prompts": {},  # logged-out readers' are kept by the client
             "translationLanguagePreference": request.translation_language_preference,
             "versionPrefsByCorpus": request.version_preferences_by_corpus,
             "following": [],
@@ -1728,9 +1730,10 @@ def get_user_history_props(request):
 @login_required
 def user_history_content(request):
     """
-    Unified user history view that works for both library and sheets modules
+    Unified user history view that works for both library and sheets modules.
+    Logged-out readers are sent to log in and come back here.
     """
-    # The library's history page opens on the Books view, which loads its own data; the activity list loads when
+    # The library's history page opens on the Texts view, which loads its own data; the activity list loads when
     # it's chosen, so rendering it here would be wasted.
     props = get_user_history_props(request) if request.active_module != LIBRARY_MODULE else {}
     title = get_page_title("My User History", module=request.active_module)
@@ -5062,6 +5065,8 @@ def profile_sync_api(request):
         annotate = bool(int(request.GET.get("annotate", 0)))
         profile = UserProfile(id=request.user.id)
         ret = {"created": []}
+        report_first_place = request.GET.get("first_place") == "1"
+        had_last_place = report_first_place and profile.has_last_place()
         # sync items from request
         for field in syncable_fields:
             if field not in post:
@@ -5110,6 +5115,9 @@ def profile_sync_api(request):
                         # validation failed
                         continue
 
+        if report_first_place:
+            # whether this request saved the user's first ever last place
+            ret["first_place"] = not had_last_place and profile.has_last_place()
         if not no_return:
             # determine return value after new history saved to include new saved and deleted saves
             # send back items after `last_sync`
@@ -5211,12 +5219,22 @@ HOMEPAGE_RECENT_BOOKS = 3  # the homepage's "currently learning" section
 MAX_RECENT_BOOKS = 20
 
 
+def recent_books_page(request, limit, skip=0):
+    """A page of the user's recent books, with their number counted up to one past MAX_RECENT_BOOKS."""
+    if not request.user.is_authenticated:
+        return {"items": [], "total": 0}
+    profile = UserProfile(user_obj=request.user)
+    return {
+        "items": profile.get_recent_books(limit, skip),
+        "total": profile.count_recent_books(MAX_RECENT_BOOKS + 1),
+    }
+
+
 def get_recent_books_props(request):
     """SSR data for the homepage's "currently learning" section. Logged-out readers' books are in a cookie the client reads."""
     if not request.user.is_authenticated or request.active_module != LIBRARY_MODULE:
         return {}
-    books = UserProfile(user_obj=request.user).get_recent_books(HOMEPAGE_RECENT_BOOKS)
-    return {"recentBooks": {"limit": HOMEPAGE_RECENT_BOOKS, "items": books}}
+    return {"recentBooks": {"limit": HOMEPAGE_RECENT_BOOKS, **recent_books_page(request, HOMEPAGE_RECENT_BOOKS)}}
 
 
 @catch_error_as_json
@@ -5224,25 +5242,14 @@ def recent_books_api(request):
     """
     GET the logged-in user's most recently read books, each at its last place: the "currently learning" lists.
     :limit: how many books (default 3, at most 20)
+    :skip: how many of the newest books to pass over (default 0)
+    Returns {"items": [...], "total": the number of the user's books, counted up to 21}
     """
-    if not request.user.is_authenticated:
-        return jsonResponse([])
     limit = min(_int_param(request, "limit", HOMEPAGE_RECENT_BOOKS), MAX_RECENT_BOOKS)
-    return jsonResponse(UserProfile(user_obj=request.user).get_recent_books(limit))
-
-
-@catch_error_as_json
-def daily_places_api(request):
-    """
-    GET the logged-in user's reading in the 30 days before `before`, for the history page (UserHistory.get_daily_places).
-    :before: epoch seconds (default now)
-    :utc_offset: the reader's offset from UTC in minutes, so places are grouped by the reader's days
-    """
-    if not request.user.is_authenticated:
-        return jsonResponse({"error": _("You must be logged in to see your history.")})
-    before = _int_param(request, "before", epoch_time() + 1)
-    utc_offset = _int_param(request, "utc_offset", 0)
-    return jsonResponse(UserProfile(user_obj=request.user).get_daily_places(before, utc_offset))
+    skip = _int_param(request, "skip", 0)
+    if limit < 1 or skip < 0:  # Mongo reads a limit of 0 as no limit
+        raise InputError("'limit' must be positive and 'skip' can't be negative")
+    return jsonResponse(recent_books_page(request, limit, skip))
 
 
 def _int_param(request, name, default):
@@ -5282,7 +5289,6 @@ def user_history_api(request):
                 sheets_only=sheets_only,
                 serialized=True,
                 annotate=annotate,
-                last_place=last_place,
                 skip=skip,
                 limit=limit,
                 book=book,

@@ -113,7 +113,6 @@ from . import abstract as abst
 logger = structlog.get_logger(__name__)
 
 MAX_SYNC_RESPONSE_HISTORY = 1000  # max recent history items returned by a single profile sync
-DAILY_PLACES_DAYS = 30  # the history page loads this many days of daily places at a time
 
 
 class UserHistory(abst.AbstractMongoRecord):
@@ -126,9 +125,6 @@ class UserHistory(abst.AbstractMongoRecord):
         "versions",  # dict: {en: str, he: str}
         "time_stamp",  # int: time this ref was read in epoch time
         "server_time_stamp",  # int: time this was saved on the server in epoch time
-        # bool: legacy. Was True on the last ref read in each book. No longer maintained: the last place in each
-        # book is now kept in UserLastPlace (the `user_last_place` collection)
-        "last_place",
         "book",  # str: index title
         "saved",  # bool: True if saved
         "secondary",  # bool: True when view is from sidebar
@@ -161,8 +157,6 @@ class UserHistory(abst.AbstractMongoRecord):
             attrs["saved"] = False
         if "secondary" not in attrs:
             attrs["secondary"] = False
-        if "last_place" not in attrs:
-            attrs["last_place"] = False
         # remove empty versions
         if not hasattr(attrs.get("versions"), "items"):
             attrs["versions"] = {}  # if versions doesn't have 'items', make it an empty dict
@@ -268,12 +262,11 @@ class UserHistory(abst.AbstractMongoRecord):
         if time_stamp is None:
             time_stamp = epoch_time()
         hist["uid"] = uid
-        if action is None:
-            # A read of a whole section is a read of its start: history is kept per segment.
-            start = UserHistory.section_start(hist["ref"])
-            if start != hist["ref"]:
-                hist["ref"] = start
-                hist.pop("he_ref", None)  # recomputed below for the new ref
+        # A read of a whole section is a read of its start: history is kept per segment.
+        ref = UserHistory.normal_ref(hist["ref"], section_to_start=action is None)
+        if ref != hist["ref"]:
+            hist["ref"] = ref
+            hist.pop("he_ref", None)  # recomputed below: it was sent for another ref, or for a form like "Esther.2.1"
         if "he_ref" not in hist or "book" not in hist:
             oref = Ref(hist["ref"])
             hist["he_ref"] = oref.he_normal()
@@ -296,9 +289,10 @@ class UserHistory(abst.AbstractMongoRecord):
         return uh
 
     @staticmethod
-    def section_start(tref):
+    def normal_ref(tref, section_to_start=False):
         """
-        The first segment of `tref` when `tref` is a whole section (or a range of sections), else `tref`.
+        The normal form of `tref`, as history stores it. Sheet refs and what isn't a ref are returned as they are.
+        :section_to_start: a whole section (or a range of sections) becomes its first segment.
         The web reader saves a section only when nothing is highlighted, i.e. when the reader is at its top. The app
         still saves a section wherever the reader is in it (until it saves segments too), and its start is where
         continuing that section opens anyway.
@@ -307,9 +301,11 @@ class UserHistory(abst.AbstractMongoRecord):
             oref = Ref(tref)
         except InputError:
             return tref
-        if oref.is_sheet() or not oref.is_section_level():
+        if oref.is_sheet():
             return tref
-        return oref.first_segment_ref().normal()
+        if section_to_start and oref.is_section_level():
+            oref = oref.first_segment_ref()
+        return oref.normal()
 
     @staticmethod
     def remove_history_item(uid, hist):
@@ -323,7 +319,6 @@ class UserHistory(abst.AbstractMongoRecord):
         oref=None,
         saved=None,
         secondary=None,
-        last_place=None,
         sheets_only=False,
         serialized=False,
         annotate=False,
@@ -345,8 +340,6 @@ class UserHistory(abst.AbstractMongoRecord):
         query["is_sheet"] = sheets_only
         if secondary is not None:
             query["secondary"] = secondary
-        if last_place is not None:
-            query["last_place"] = last_place
         if serialized:
             items = [
                 uh.contents(for_api=True, annotate=annotate)
@@ -358,14 +351,12 @@ class UserHistory(abst.AbstractMongoRecord):
         return UserHistorySet(query, sort=[("time_stamp", -1)], limit=limit, skip=skip)
 
     @staticmethod
-    def delete_user_history(uid, exclude_saved=True, exclude_last_place=False):
+    def delete_user_history(uid, exclude_saved=True):
         if not uid:
             raise InputError("Cannot delete user history without an id")
         query = {"uid": uid}
         if exclude_saved:
             query["saved"] = False
-        if exclude_last_place:
-            query["last_place"] = False
         UserHistorySet(query).delete(bulk_delete=True)
 
     @staticmethod
@@ -401,53 +392,6 @@ class UserHistory(abst.AbstractMongoRecord):
         items_by_id = {uh._id: uh for uh in items}
         return sorted(items_by_id.values(), key=lambda uh: uh.server_time_stamp)
 
-    @classmethod
-    def get_daily_places(cls, uid, before, utc_offset=0, days=DAILY_PLACES_DAYS):
-        """
-        The user's reading in the `days` before `before` (epoch seconds), for the history page: the last place
-        read in each book on each of the reader's days (`utc_offset`: their offset from UTC in minutes), newest
-        first. Sidebar reads and sheets are left out.
-        The days start at the beginning of the reader's day, so no day is split between two loads.
-        Returns {"places": [...], "older": time stamp of the newest read before those days, or None}, so the next
-        load can start there and skip a stretch with no reading.
-        Mongo groups the reads, so a heavy reader's thousands of segment reads don't come into Python.
-        """
-        day = 24 * 60 * 60
-        offset = utc_offset * 60
-        since = (before - days * day + offset) // day * day - offset
-        query = {"uid": uid, "secondary": False, "is_sheet": False}
-        collection = getattr(db, cls.collection)
-        places = collection.aggregate(
-            [
-                {"$match": {**query, "time_stamp": {"$gte": since, "$lt": before}}},
-                {"$sort": {"time_stamp": -1}},
-                {
-                    "$group": {
-                        "_id": {
-                            "book": "$book",
-                            "day": {"$floor": {"$divide": [{"$add": ["$time_stamp", offset]}, day]}},
-                        },
-                        # newest first, so the first is the day's last place
-                        "place": {
-                            "$first": {
-                                "book": "$book",
-                                "ref": "$ref",
-                                "he_ref": "$he_ref",
-                                "versions": "$versions",
-                                "time_stamp": "$time_stamp",
-                            }
-                        },
-                    }
-                },
-                {"$replaceRoot": {"newRoot": "$place"}},
-                {"$sort": {"time_stamp": -1}},
-            ]
-        )
-        older = collection.find_one(
-            {**query, "time_stamp": {"$lt": since}}, {"time_stamp": 1}, sort=[("time_stamp", -1)]
-        )
-        return {"places": list(places), "older": older["time_stamp"] if older else None}
-
     @staticmethod
     def timeclause(start=None, end=None):
         """
@@ -476,23 +420,6 @@ class UserHistorySet(abst.AbstractMongoSet):
         # documents changes the total by ~0.57%, so it's not worth fetching and hydrating every
         # matching document to account for. count() already handles skip/limit/hint correctly.
         return self.count()
-
-
-def is_excluded_from_recent_books(index):
-    """
-    Whether `index` is left out of a user's recent books (the "currently learning" lists). Liturgy is read routinely
-    rather than learned. Mirrored by Sefaria.isExcludedFromRecentBooks in sefaria.js, for logged-out readers.
-    """
-    return index.get_primary_category() == "Liturgy"
-
-
-def recent_book_index(book):
-    """The Index of `book`, or None when `book` isn't shown among recent books: excluded, or not in the library."""
-    try:
-        index = library.get_index(book)
-    except BookNameError:
-        return None
-    return None if is_excluded_from_recent_books(index) else index
 
 
 class UserLastPlace(abst.AbstractMongoRecord):
@@ -561,9 +488,10 @@ class UserLastPlace(abst.AbstractMongoRecord):
         return UserHistory(attrs)
 
     def as_recent_book(self):
-        """This place as a recent book for the "currently learning" lists, or None when its book isn't shown there."""
-        index = recent_book_index(self.book)
-        if index is None:
+        """This place as a recent book for the "currently learning" lists, or None when its book isn't in the library."""
+        try:
+            index = library.get_index(self.book)
+        except BookNameError:
             return None
         return {
             "book": self.book,
@@ -813,7 +741,6 @@ class UserProfile:
                     "ref": recent[0],
                     "he_ref": recent[1],
                     "book": Ref(recent[0]).index.title,
-                    "last_place": True,
                     "time_stamp": epoch_time(parser.parse(recent[2]).replace(tzinfo=None))
                     if recent[2] is not None
                     else default_epoch_time,
@@ -1052,7 +979,6 @@ class UserProfile:
         saved=None,
         secondary=None,
         sheets_only=False,
-        last_place=None,
         serialized=False,
         annotate=False,
         limit=0,
@@ -1065,7 +991,6 @@ class UserProfile:
         :param book: index title, to only get items of this book
         :param saved: True if you only want saved. False if not. None if you dont care
         :param secondary: ditto
-        :param last_place: ditto
         :param sheets_only: ditto
         :param serialized: for return from API call
         :param limit: Passed on to Mongo to limit # of results
@@ -1079,7 +1004,6 @@ class UserProfile:
             saved=saved,
             secondary=secondary,
             sheets_only=sheets_only,
-            last_place=last_place,
             serialized=serialized,
             annotate=annotate,
             limit=limit,
@@ -1106,29 +1030,27 @@ class UserProfile:
             last_places = self.get_last_places()
         return UserHistory.dedupe_and_sort_for_sync([*items, *last_places])
 
-    def get_recent_books(self, limit):
-        """The user's `limit` most recently read books, each at its last place, for the "currently learning" lists."""
+    def get_recent_books(self, limit, skip=0):
+        """
+        The user's most recently read books, each at its last place, for the "currently learning" lists: `limit`
+        of them after the `skip` newest.
+        """
         if not self.settings.get("reading_history", True):
             return []
-        books = []
-        batch_size = limit * 3  # some books may be excluded, so read a little ahead
-        skip = 0
-        while len(books) < limit:
-            batch = UserLastPlaceSet({"uid": self.id}, sort=[("time_stamp", -1)], skip=skip, limit=batch_size)
-            books += [book for book in (lp.as_recent_book() for lp in batch) if book]
-            if len(batch) < batch_size:
-                break
-            skip += batch_size
-        return books[:limit]
+        places = UserLastPlaceSet({"uid": self.id}, sort=[("time_stamp", -1)], skip=skip, limit=limit)
+        return [book for book in (place.as_recent_book() for place in places) if book]
 
-    def get_daily_places(self, before, utc_offset=0):
-        """UserHistory.get_daily_places for this user, or nothing when they've turned reading history off."""
+    def count_recent_books(self, limit):
+        """How many books the user has a last place in, counted up to `limit`."""
         if not self.settings.get("reading_history", True):
-            return {"places": [], "older": None}
-        return UserHistory.get_daily_places(self.id, before, utc_offset)
+            return 0
+        return UserLastPlaceSet({"uid": self.id}, limit=limit).count()
+
+    def has_last_place(self):
+        return db.user_last_place.find_one({"uid": self.id}, {"_id": 1}) is not None
 
     def delete_user_history(self, exclude_saved=True, exclude_last_place=False):
-        UserHistory.delete_user_history(uid=self.id, exclude_saved=exclude_saved, exclude_last_place=exclude_last_place)
+        UserHistory.delete_user_history(uid=self.id, exclude_saved=exclude_saved)
         if not exclude_last_place:
             UserLastPlaceSet({"uid": self.id}).delete(bulk_delete=True)
 

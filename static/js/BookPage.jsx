@@ -278,8 +278,7 @@ class BookPage extends Component {
                         <ContentText text={{ en: title, he: heTitle }} />
                       </CategoryHeader>
                     </div>
-                    {this.props.multiPanel &&
-                    this.props.toggleLanguage &&
+                    {this.props.toggleLanguage &&
                     Sefaria.interfaceLang !== 'hebrew' &&
                     Sefaria._siteSettings.TORAH_SPECIFIC ? (
                       <LanguageToggleButton toggleLanguage={this.props.toggleLanguage} />

@@ -1,7 +1,6 @@
 import pymongo
 import pytest
 
-from sefaria.model import user_profile
 from sefaria.model.text import Ref
 from sefaria.model.user_profile import UserHistory, UserHistorySet, UserLastPlace, UserLastPlaceSet, UserProfile
 from sefaria.system.database import db
@@ -15,7 +14,6 @@ def make_uh(
     versions=None,
     time_stamp=0,
     server_time_stamp=0,
-    last_place=False,
     book="Genesis",
     saved=False,
     secondary=False,
@@ -29,7 +27,6 @@ def make_uh(
             "versions": versions,
             "time_stamp": time_stamp,
             "server_time_stamp": server_time_stamp,
-            "last_place": last_place,
             "book": book,
             "saved": saved,
             "secondary": secondary,
@@ -57,7 +54,6 @@ def test_saved_with_secondary_item(uh_secondary_item):
             "ref": "Genesis 1:1",
             "versions": {"he": "blah", "en": "blah"},
             "saved": True,
-            "last_place": True,
             "secondary": False,
             "time_stamp": 1,
             "server_time_stamp": 1,
@@ -80,7 +76,7 @@ SYNC_UID = -1  # negative, so it can't be a real user
 @pytest.fixture
 def sync_history():
     """
-    Ten plain reads at server_time_stamp 1..10, with saved and last_place items among the oldest.
+    Ten plain reads at server_time_stamp 1..10, with a saved item and a last place among the oldest.
     """
     # get_sync_items hints the (uid, server_time_stamp) index. ensure_indices() registers it but
     # nothing runs that in the CI sandbox, and a hint on a missing index is an error, not a slow query.
@@ -111,7 +107,7 @@ def test_sync_full_pull_under_cap(sync_history):
 
 
 def test_sync_delta_capped(sync_history):
-    # saved / last_place items before last_sync aren't resent
+    # saved items and last places before last_sync aren't resent
     assert sync_refs(2, 3) == ["Genesis 1:8", "Genesis 1:9", "Genesis 1:10"]
     # ...but flagged items in the delta are, even when older than the newest `limit`
     assert sync_refs(1, 3) == ["Genesis 1:2", "Genesis 1:8", "Genesis 1:9", "Genesis 1:10"]
@@ -122,22 +118,6 @@ def test_sync_delta_includes_unsaved(sync_history):
     uh.delete_saved = True
     uh.save()
     assert sync_refs(1, 3) == ["Genesis 1:2", "Genesis 1:5", "Genesis 1:8", "Genesis 1:9", "Genesis 1:10"]
-
-
-@pytest.fixture
-def two_books_history():
-    items = [
-        make_uh(uid=SYNC_UID, ref="Genesis 1:1", book="Genesis", time_stamp=1, last_place=True),
-        make_uh(uid=SYNC_UID, ref="Exodus 2:1", book="Exodus", time_stamp=2, last_place=True),
-        make_uh(uid=SYNC_UID, ref="Exodus 1:1", book="Exodus", time_stamp=3),
-    ]
-    yield items
-    UserHistorySet({"uid": SYNC_UID}).delete(bulk_delete=True)
-
-
-def test_last_place_for_one_book(two_books_history):
-    items = UserHistory.get_user_history(uid=SYNC_UID, book="Exodus", last_place=True, secondary=False, serialized=True)
-    assert [item["ref"] for item in items] == ["Exodus 2:1"]
 
 
 READ_UID = -2  # negative, so it can't be a real user
@@ -176,7 +156,7 @@ def test_read_records_last_place(reader):
     uh = read("Genesis 1:3", NOON)
     lp = last_place()
     assert (lp.ref, lp.history_id) == ("Genesis 1:3", uh._id)
-    assert not uh.last_place
+    assert "last_place" not in db.user_history.find_one({"_id": uh._id})
 
 
 def test_every_read_is_kept(reader):
@@ -246,8 +226,9 @@ def _load_backfill_script():
 
 def test_backfill_keeps_newer_places(reader):
     backfill = _load_backfill_script()
-    make_uh(uid=READ_UID, ref="Genesis 5:1", book="Genesis", time_stamp=NOON - DAY, last_place=True)
-    exodus = make_uh(uid=READ_UID, ref="Exodus 2:1", book="Exodus", time_stamp=NOON - DAY, last_place=True)
+    genesis = make_uh(uid=READ_UID, ref="Genesis 5:1", book="Genesis", time_stamp=NOON - DAY)
+    exodus = make_uh(uid=READ_UID, ref="Exodus 2:1", book="Exodus", time_stamp=NOON - DAY)
+    db.user_history.update_many({"_id": {"$in": [genesis._id, exodus._id]}}, {"$set": {"last_place": True}})
     read("Genesis 1:3", NOON)
     written, skipped = backfill.write_batch([backfill.upsert_for(doc) for doc in backfill.legacy_last_places(READ_UID)])
     assert (written, skipped) == (1, 1)
@@ -265,17 +246,33 @@ def test_backfill_keeps_newer_places(reader):
         ("Rashi on Genesis 1:1", "Rashi on Genesis 1:1:1"),
         ("Genesis 1:3", "Genesis 1:3"),  # already a segment
         ("Genesis", "Genesis"),  # a whole book isn't a section
+        ("Esther.2.1", "Esther 2:1"),  # the URL form
+        ("Sheet 1", "Sheet 1"),
         ("Not a ref", "Not a ref"),
     ],
 )
-def test_section_start(tref, expected):
-    assert UserHistory.section_start(tref) == expected
+def test_normal_ref_with_section_to_start(tref, expected):
+    assert UserHistory.normal_ref(tref, section_to_start=True) == expected
+
+
+def test_normal_ref_keeps_a_section():
+    assert UserHistory.normal_ref("Genesis.1") == "Genesis 1"
 
 
 def test_section_read_is_saved_at_its_first_segment(reader):
     uh = read("Genesis 2", NOON)
     assert (uh.ref, uh.he_ref) == ("Genesis 2:1", Ref("Genesis 2:1").he_normal())
     assert last_place().ref == "Genesis 2:1"
+
+
+def test_read_is_saved_with_its_normal_ref(reader):
+    uh = read("Esther.2.1", NOON, he_ref="Esther.2.1")
+    assert (uh.ref, uh.he_ref) == ("Esther 2:1", Ref("Esther 2:1").he_normal())
+    assert last_place("Esther").ref == "Esther 2:1"
+
+
+def test_read_of_a_normal_ref_keeps_the_sent_he_ref(reader):
+    assert read("Genesis 1:3", NOON, he_ref="sent", book="Genesis").he_ref == "sent"
 
 
 def test_recent_books_newest_first_with_titles(reader):
@@ -287,64 +284,36 @@ def test_recent_books_newest_first_with_titles(reader):
     assert books[0]["category"] == "Tanakh"
 
 
-def test_recent_books_limit_skips_excluded_books(reader, monkeypatch):
-    monkeypatch.setattr(user_profile, "is_excluded_from_recent_books", lambda index: index.title == "Genesis")
+def test_recent_books_limit_and_skip(reader):
     read("Leviticus 1:1", NOON - 2 * DAY)
     read("Exodus 2:1", NOON - DAY)
     read("Genesis 1:3", NOON)
-    assert [b["book"] for b in profile().get_recent_books(1)] == ["Exodus"]
-    assert [b["book"] for b in profile().get_recent_books(5)] == ["Exodus", "Leviticus"]
+    assert [b["book"] for b in profile().get_recent_books(2)] == ["Genesis", "Exodus"]
+    assert [b["book"] for b in profile().get_recent_books(2, skip=2)] == ["Leviticus"]
+    assert profile().count_recent_books(2) == 2
+    assert profile().count_recent_books(10) == 3
 
 
-class FakeIndex:
-    def __init__(self, primary_category):
-        self.primary_category = primary_category
-
-    def get_primary_category(self):
-        return self.primary_category
+def test_recent_books_include_liturgy(reader):
+    read("Pesach Haggadah, Kadesh 1", NOON)
+    assert [(b["book"], b["category"]) for b in profile().get_recent_books(5)] == [("Pesach Haggadah", "Liturgy")]
 
 
-def test_liturgy_is_excluded_from_recent_books():
-    assert user_profile.recent_book_index("Genesis") is not None
-    assert user_profile.is_excluded_from_recent_books(FakeIndex("Liturgy"))
-    assert not user_profile.is_excluded_from_recent_books(FakeIndex("Commentary"))  # e.g. a commentary on the Siddur
-    assert user_profile.recent_book_index("No Such Book") is None
+def test_recent_books_leave_out_a_book_missing_from_the_library(reader):
+    read("Genesis 1:3", NOON - DAY)
+    UserLastPlace.update_for_read(make_uh(uid=READ_UID, book="No Such Book", time_stamp=NOON))
+    assert [b["book"] for b in profile().get_recent_books(5)] == ["Genesis"]
 
 
-def daily_places(before, utc_offset=0):
-    result = profile().get_daily_places(before, utc_offset)
-    return [p["ref"] for p in result["places"]], result["older"]
+def test_recent_books_are_empty_with_reading_history_off(reader):
+    read("Genesis 1:3", NOON)
+    reader_profile = profile()
+    reader_profile.settings["reading_history"] = False
+    assert reader_profile.get_recent_books(5) == []
+    assert reader_profile.count_recent_books(5) == 0
 
 
-def test_daily_places_keeps_each_books_last_place_per_day(reader):
-    read("Genesis 1:3", NOON - 60)
-    read("Genesis 1:7", NOON)
-    read("Exodus 2:1", NOON + 60)
-    read("Genesis 2:1", NOON - DAY)
-    read("Genesis 3:1", NOON, secondary=True)  # sidebar reads aren't history page places
-    assert daily_places(NOON + 600) == (["Exodus 2:1", "Genesis 1:7", "Genesis 2:1"], None)
-
-
-def test_daily_places_uses_the_readers_day(reader):
-    # 23:00 and 01:00 UTC: two days in UTC, one day (20:00 and 22:00) in UTC-3
-    read("Genesis 1:3", NOON + 11 * 60 * 60)
-    read("Genesis 1:7", NOON + 13 * 60 * 60)
-    assert daily_places(NOON + DAY)[0] == ["Genesis 1:7", "Genesis 1:3"]
-    assert daily_places(NOON + DAY, utc_offset=-180)[0] == ["Genesis 1:7"]
-
-
-def test_daily_places_points_to_older_reading(reader):
-    read("Genesis 1:3", NOON - 100 * DAY)
-    read("Exodus 2:1", NOON)
-    assert daily_places(NOON + 1) == (["Exodus 2:1"], NOON - 100 * DAY)
-    assert daily_places(NOON - 100 * DAY + 1) == (["Genesis 1:3"], None)
-
-
-def test_daily_places_start_at_the_beginning_of_the_readers_day(reader):
-    # NOON - 30 days falls mid-day, so the 30 days reach back to that day's start: its morning read is included,
-    # and the next load starts at the day before.
-    read("Genesis 1:3", NOON - 30 * DAY - 3 * 60 * 60)  # 09:00, 30 days back
-    read("Exodus 2:1", NOON - 30 * DAY - 13 * 60 * 60)  # 23:00 the day before
-    assert daily_places(NOON + 1) == (["Genesis 1:3"], NOON - 30 * DAY - 13 * 60 * 60)
-    # The day is the reader's: in UTC+2, 23:00 UTC is 01:00 the next day, the same day as the 09:00 read
-    assert daily_places(NOON + 1, utc_offset=120) == (["Genesis 1:3", "Exodus 2:1"], None)
+def test_has_last_place(reader):
+    assert not profile().has_last_place()
+    read("Genesis 1:3", NOON)
+    assert profile().has_last_place()

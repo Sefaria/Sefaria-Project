@@ -1,21 +1,32 @@
 /**
- * The history page's Books view groups the reader's places (newest first) by book.
+ * Currently Learning rows show a text's place without the book's name.
  */
-jest.mock('../sefaria/sefaria', () => ({ __esModule: true, default: {} }));
+jest.mock('../sefaria/sefaria', () => ({
+  __esModule: true,
+  default: { humanRef: (ref) => ref, index: () => null },
+}));
 jest.mock('../Misc', () => ({ InterfaceText: () => null }));
 jest.mock('../common/DropdownMenu', () => ({ DropdownMenu: () => null }));
 jest.mock('../common/Button', () => ({ __esModule: true, default: () => null }));
+jest.mock('../auth/SignupOptions', () => ({ __esModule: true, default: () => null }));
 
-import { groupPlacesByBook } from '../CurrentlyLearning';
+import { getPlaceInBook } from '../currentlyLearning/books';
 
-const place = (ref, time_stamp) => ({ ref, book: ref.split(' ')[0], time_stamp });
+const item = (book, ref, he_ref, he = book) => ({ book, ref, he_ref, title: { en: book, he } });
 
-describe('groupPlacesByBook', () => {
-  test('orders books by their latest place, and each book by its places, newest first', () => {
-    const places = [place('Exodus 2:1', 4), place('Genesis 3:1', 3), place('Exodus 1:1', 2), place('Genesis 1:1', 1)];
-    expect(groupPlacesByBook(places).map((days) => days.map((p) => p.ref))).toEqual([
-      ['Exodus 2:1', 'Exodus 1:1'],
-      ['Genesis 3:1', 'Genesis 1:1'],
-    ]);
+describe('getPlaceInBook', () => {
+  test('drops the book name', () => {
+    expect(getPlaceInBook(item('Genesis', 'Genesis 6:3', 'בראשית ו׳:ג׳', 'בראשית'))).toEqual({
+      en: '6:3',
+      he: 'ו׳:ג׳',
+    });
+  });
+
+  test("drops a complex text's name before the comma", () => {
+    expect(getPlaceInBook(item('Zohar', 'Zohar, Bereshit 102:448')).en).toBe('Bereshit 102:448');
+  });
+
+  test('keeps a place that does not start with the book name', () => {
+    expect(getPlaceInBook(item('Genesis', 'Bereshit 1:1')).en).toBe('Bereshit 1:1');
   });
 });

@@ -780,10 +780,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   line-height: 1;
   padding: 8px 15px;
 }
-.mobileHeaderLanguageToggle.hebrew .en,
-.mobileHeaderLanguageToggle.english .he {
-  display: none;
-}
 .overlay {
   width: 100%;
   height: 100%;
@@ -973,6 +969,14 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   width: 16px;
   height: 16px;
   padding-right: 10px;
+  flex-shrink: 0;
+}
+/* The icon stays on the first line of a bullet that wraps: 4px centers it on the 24px line */
+.sefariaModalInnerContent div {
+  align-items: flex-start;
+}
+.sefariaModalInnerContent div img {
+  margin-top: var(--spacing-xsmall);
 }
 .readerApp.interface-hebrew .sefariaModalInnerContent img {
   padding-right: 0;
@@ -1437,12 +1441,7 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   flex-direction: row;
   align-items: center;
   justify-content: center;
-}
-/* Hide ToC language toggle on narrow screens where mobile header shows its own toggle */
-@media (max-width: 842px) {
-  .navTitle .languageToggle {
-    display: none;
-  }
+  flex-shrink: 0;
 }
 .navTitleTab {
   margin-inline-end: 26px;
@@ -6401,6 +6400,14 @@ big {
 .singlePanel .readerControls .readerControlsInner {
   padding: 0px 15px;
 }
+/* Equal sides keep the title centered, whatever buttons each side holds */
+.singlePanel .readerControls .leftButtons,
+.singlePanel .readerControls .rightButtons {
+  flex: 1 0 0;
+}
+.singlePanel .readerControls .rightButtons {
+  justify-content: flex-end;
+}
 .readerControls .readerTextToc a {
   color: inherit;
 }
@@ -8791,6 +8798,16 @@ But not to use a display block directive that might break continuous mode for ot
   flex: 1 1 auto;
   display: flex;
   align-items: center;
+}
+
+button.toolsButton {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.saveToFavoritesCheck {
+  margin-inline-start: var(--spacing-small);
 }
 
 .toolsButton ::before {

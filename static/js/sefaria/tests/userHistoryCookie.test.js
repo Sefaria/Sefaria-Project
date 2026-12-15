@@ -103,11 +103,90 @@ describe('logged-out recent books', () => {
     expect(books(Sefaria._readAnonHistory())).toEqual(['Genesis']);
   });
 
-  test('liturgy is excluded from recent books', () => {
-    jest.spyOn(Sefaria, 'index').mockImplementation((title) => ({
-      primary_category: title === 'Siddur Ashkenaz' ? 'Liturgy' : 'Tanakh',
-    }));
-    expect(Sefaria.isExcludedFromRecentBooks('Genesis')).toBe(false);
-    expect(Sefaria.isExcludedFromRecentBooks('Siddur Ashkenaz')).toBe(true);
+  test('logged out, recent books are the places kept in the cookie, without sheets', async () => {
+    const items = [item('Sheet'), item('Genesis'), item('Siddur Ashkenaz')];
+    document.cookie = `user_history=${encodeURIComponent(JSON.stringify(items))}; path=/`;
+    const { items: recent, total } = await Sefaria.getRecentBooks(3);
+    expect(books(recent)).toEqual(['Genesis', 'Siddur Ashkenaz']);
+    expect(total).toBe(2);
+  });
+});
+
+describe('isNearPlace', () => {
+  const section = (ref, length, links = {}) => ({ sectionRef: ref, textDepth: 2, text: new Array(length), ...links });
+  const sections = {
+    'Exodus 2': section('Exodus 2', 25, { next: 'Exodus 3' }),
+    'Exodus 3': section('Exodus 3', 22, { next: 'Exodus 4', prev: 'Exodus 2' }),
+    'Exodus 4': section('Exodus 4', 31, { next: 'Exodus 5', prev: 'Exodus 3' }),
+    'Exodus 5': section('Exodus 5', 23, { prev: 'Exodus 4' }),
+  };
+  beforeEach(() => {
+    // Like the text API: a segment's data carries its whole section, with the segment's own sections.
+    jest.spyOn(Sefaria, 'getRef').mockImplementation((ref) => {
+      const [sectionRef, segment] = ref.split(':');
+      const data = sections[sectionRef];
+      if (!data) return Promise.reject(new Error('no such text'));
+      const number = parseInt(sectionRef.split(' ')[1], 10);
+      return Promise.resolve({ ...data, sections: segment ? [number, parseInt(segment, 10)] : [number] });
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('within a section, in either direction', async () => {
+    expect(await Sefaria.isNearPlace('Exodus 3:10', 'Exodus 3:12', 3)).toBe(true);
+    expect(await Sefaria.isNearPlace('Exodus 3:12', 'Exodus 3:9', 3)).toBe(false);
+  });
+
+  test('a section stands for its first segment', async () => {
+    expect(await Sefaria.isNearPlace('Exodus 3:3', 'Exodus 3', 3)).toBe(true);
+    expect(await Sefaria.isNearPlace('Exodus 3:4', 'Exodus 3', 3)).toBe(false);
+  });
+
+  test('across the next and the previous section', async () => {
+    expect(await Sefaria.isNearPlace('Exodus 4:1', 'Exodus 3:21', 3)).toBe(true); // 22 segments in Exodus 3
+    expect(await Sefaria.isNearPlace('Exodus 4:2', 'Exodus 3:20', 3)).toBe(false);
+    expect(await Sefaria.isNearPlace('Exodus 2:24', 'Exodus 3:1', 3)).toBe(true); // 25 in Exodus 2
+    expect(await Sefaria.isNearPlace('Exodus 2:23', 'Exodus 3:2', 3)).toBe(false);
+  });
+
+  test('a section further away, or a place that cannot be loaded, is far', async () => {
+    expect(await Sefaria.isNearPlace('Exodus 5:1', 'Exodus 3:22', 3)).toBe(false);
+    expect(await Sefaria.isNearPlace('Genesis 3:1', 'Exodus 3:1', 3)).toBe(false);
+    expect(await Sefaria.isNearPlace('Exodus 3:1', 'Genesis 3:1', 3)).toBe(false);
+  });
+});
+
+describe('recent books, logged in', () => {
+  const books = Array.from({ length: 25 }, (_, i) => ({ book: `Book ${i}` }));
+  beforeEach(() => {
+    Sefaria._uid = 1;
+    Sefaria._recentBooks = null;
+    Sefaria._recentBooksStale = false;
+    jest.spyOn(Sefaria, '_ApiPromise').mockImplementation((url) => {
+      const params = new URL(url, 'https://x').searchParams;
+      const skip = Number(params.get('skip') || 0);
+      return Promise.resolve({ items: books.slice(skip, skip + Number(params.get('limit'))), total: 21 });
+    });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Sefaria._uid = null;
+    Sefaria._recentBooks = null;
+  });
+
+  test('the first books load once for every list, until the next save', async () => {
+    expect((await Sefaria.getRecentBooks(5)).items).toEqual(books.slice(0, 5));
+    expect((await Sefaria.getRecentBooks(20)).items).toEqual(books.slice(0, 20));
+    expect((await Sefaria.getRecentBooks(10, { skip: 10 })).items).toEqual(books.slice(10, 20));
+    expect(Sefaria._ApiPromise).toHaveBeenCalledTimes(1);
+    Sefaria._recentBooksStale = true;
+    await Sefaria.getRecentBooks(3);
+    expect(Sefaria._ApiPromise).toHaveBeenCalledTimes(2);
+  });
+
+  test('books past the first ones are asked for each time', async () => {
+    expect((await Sefaria.getRecentBooks(10, { skip: 20 })).items).toEqual(books.slice(20, 25));
+    await Sefaria.getRecentBooks(10, { skip: 20 });
+    expect(Sefaria._ApiPromise).toHaveBeenCalledTimes(2);
   });
 });

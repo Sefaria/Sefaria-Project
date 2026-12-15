@@ -12,6 +12,8 @@ import {
   InterfaceText,
   EnglishText,
   HebrewText,
+  getSaveButtonImage,
+  useSavedItem,
 } from './Misc';
 import { ContentText } from './ContentText';
 import { MediaList } from './Media';
@@ -405,6 +407,9 @@ class ConnectionsPanel extends Component {
               toggleSignUpModal={this.props.toggleSignUpModal}
               openComparePanel={this.props.multiPanel ? this.props.openComparePanel : null}
               counts={toolsButtonsCounts}
+              savedItem={
+                !this.props.multiPanel && { ref: Sefaria.humanRef(this.props.srefs), versions: this.props.currVersions }
+              }
             />
           </ConnectionsPanelSection>
         </div>
@@ -843,7 +848,31 @@ ResourcesList.propTypes = {
   counts: PropTypes.object.isRequired,
 };
 
-const ToolsList = ({ setConnectionsMode, toggleSignUpModal, openComparePanel, counts, masterPanelMode }) => {
+// Saves the selected passage, in the versions open, or removes it. The label carries the state: phones have no hover.
+const SaveToFavoritesButton = ({ historyObject, toggleSignUpModal }) => {
+  const [saved, toggle] = useSavedItem(historyObject, toggleSignUpModal);
+  return (
+    <div className="toolsButtonContainer">
+      <button
+        className="toolsButton saveToFavorites interfaceControl systemTypeface noselect"
+        aria-pressed={saved}
+        onClick={toggle}
+      >
+        <img src={getSaveButtonImage(saved)} className="toolsButtonIcon" alt="" aria-hidden="true" />
+        <span className="toolsButtonText">
+          <InterfaceText>{`connections_panel.${saved ? 'saved' : 'save'}_to_favorites`}</InterfaceText>
+        </span>
+        {saved && <img src="/static/icons/checkmark.svg" className="saveToFavoritesCheck" alt="" aria-hidden="true" />}
+      </button>
+    </div>
+  );
+};
+SaveToFavoritesButton.propTypes = {
+  historyObject: PropTypes.shape({ ref: PropTypes.string, versions: PropTypes.object }).isRequired,
+  toggleSignUpModal: PropTypes.func.isRequired,
+};
+
+const ToolsList = ({ setConnectionsMode, toggleSignUpModal, openComparePanel, counts, masterPanelMode, savedItem }) => {
   // A list of Resources in addition to connection
   return (
     <div className="toolButtonsList">
@@ -867,6 +896,7 @@ const ToolsList = ({ setConnectionsMode, toggleSignUpModal, openComparePanel, co
       {openComparePanel ? (
         <ToolsButton en="Compare Text" he="טקסט להשוואה" image="compare-panel.svg" onClick={openComparePanel} />
       ) : null}
+      {savedItem && <SaveToFavoritesButton historyObject={savedItem} toggleSignUpModal={toggleSignUpModal} />}
       <ToolsButton
         en="Notes"
         he="הערות"
@@ -891,6 +921,7 @@ ToolsList.propTypes = {
   setConnectionsMode: PropTypes.func.isRequired,
   toggleSignUpModal: PropTypes.func.isRequired,
   counts: PropTypes.object.isRequired,
+  savedItem: PropTypes.oneOfType([PropTypes.object, PropTypes.bool]),
 };
 
 class ConnectionsSummary extends Component {
@@ -2031,4 +2062,4 @@ const ConnectionsPanelSection = ({ title, children }) => {
   );
 };
 
-export { ConnectionsPanel, ConnectionsPanelHeader, ToolsButton, ShareBox };
+export { ConnectionsPanel, ConnectionsPanelHeader, ToolsButton, SaveToFavoritesButton, ShareBox };

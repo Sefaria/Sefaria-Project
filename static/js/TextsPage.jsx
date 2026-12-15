@@ -5,7 +5,7 @@ import Sefaria from './sefaria/sefaria';
 import Util from './sefaria/util';
 import $ from './sefaria/sefariaJquery';
 import { NavSidebar, SidebarModules } from './NavSidebar';
-import { CurrentlyLearning } from './CurrentlyLearning';
+import CurrentlyLearning from './currentlyLearning/HomeSection';
 import TextCategoryPage from './TextCategoryPage';
 import ComparePanelHeader from './ComparePanelHeader';
 import {
