@@ -17,7 +17,9 @@ const PendingStrings = {
 // TEMPORARY: changes to strings already in Weblate. These win over the JSON on this branch; change them in Weblate,
 // then delete them.
 export const PendingOverrides = {
-  en: {},
+  en: {
+    'my_siddur.choose_nusach': 'Choose your nusach (custom)',
+  },
   he: {
     'my_siddur.choose_nusach': 'בחירת נוסח',
     'my_siddur.continue_without_saving': 'המשך בלי שמירה',
