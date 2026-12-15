@@ -196,9 +196,10 @@ export class DevelopersEditorPage extends HelperBase {
       await loaded;
     }
     await expect(button).toHaveAttribute('aria-pressed', 'true', { timeout: t(5000) });
-    // The tree of the section just chosen (custom pages offer "+ New page", the others "+ New category").
-    const create = section === 'custom_pages' ? '+ New page' : '+ New category';
-    await expect(this.tree.getByRole('button', { name: create, exact: true })).toBeVisible({ timeout: t(15000) });
+    // The tree of the section just chosen: only docs and reference offer "New category".
+    const newCategory = this.tree.getByRole('button', { name: 'New category', exact: true });
+    await expect(newCategory).toHaveCount(section === 'custom_pages' ? 0 : 1, { timeout: t(15000) });
+    await expect(this.tree.getByRole('button', { name: 'New page', exact: true })).toBeVisible({ timeout: t(15000) });
     await expect(this.tree.getByRole('listitem').first()).toBeVisible({ timeout: t(15000) });
   }
 
@@ -213,12 +214,12 @@ export class DevelopersEditorPage extends HelperBase {
         const spans = Array.from(title?.querySelectorAll('span') ?? []).map((s) => (s.textContent ?? '').trim());
         const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
         const name = spans.find((s) => s && !methods.includes(s)) ?? '';
-        // PageTree.tsx indents each level by INDENT = 20px.
+        // PageTree.tsx indents each level by INDENT = 16px.
         const indent = parseFloat((li as HTMLElement).style.paddingLeft || '0');
         return {
           title: name,
           slug: '',
-          depth: Math.round(indent / 20),
+          depth: Math.round(indent / 16),
           kind: (spans.some((s) => methods.includes(s)) || kind === 'endpoint'
             ? 'endpoint'
             : kind === 'category' || kind === 'tag_group'
@@ -454,7 +455,8 @@ export class DevelopersEditorPage extends HelperBase {
 
   /** Open the settings drawer (closed by default), with its optional sections expanded. */
   async openSettings(): Promise<void> {
-    const settings = this.page.getByRole('button', { name: 'Page settings', exact: true });
+    // The top bar's button: a link page also has a "Page settings" text button in its note.
+    const settings = this.page.getByRole('banner').getByRole('button', { name: 'Page settings', exact: true });
     if ((await settings.getAttribute('aria-pressed')) !== 'true') await settings.click();
     await expect(settings).toHaveAttribute('aria-pressed', 'true', { timeout: t(5000) });
     await expect(this.rail.getByRole('heading', { level: 2 }).first()).toBeVisible({ timeout: t(10000) });
@@ -593,9 +595,14 @@ export class DevelopersEditorPage extends HelperBase {
     ).toBeVisible({ timeout: t(20000) });
   }
 
-  /** The save-state text ("Draft saved", "Published", "Unsaved changes", …). */
+  /** The message shown after the last action ("Draft saved as revision 3. …", "Published revision 3. …"). */
   async saveStatus(): Promise<string> {
-    const message = this.page.getByRole('status').or(this.page.getByRole('alert')).first();
+    // The toast, which has a Dismiss button: the settings drawer has a status line of its own.
+    const message = this.page
+      .getByRole('status')
+      .or(this.page.getByRole('alert'))
+      .filter({ has: this.page.getByRole('button', { name: 'Dismiss', exact: true }) })
+      .first();
     await expect(message).toBeVisible({ timeout: t(10000) });
     return (await message.innerText()).replace(/\s*Dismiss$/, '').trim();
   }

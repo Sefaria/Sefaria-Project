@@ -268,6 +268,16 @@ function Row({
   );
 }
 
+/** The ids of the categories above a page, outermost first; null when the page is not in the tree. */
+function pathTo(nodes: readonly EditorTreeNode[], id: number): number[] | null {
+  for (const node of nodes) {
+    if (node.id === id) return [];
+    const below = pathTo(node.children, id);
+    if (below) return [node.id, ...below];
+  }
+  return null;
+}
+
 export function PageTree({ tree, selectedId, onSelect, onCreate, onMove, onDelete }: PageTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<number>>(() => readCollapsed(tree.section));
   const [collapsedSection, setCollapsedSection] = useState(tree.section);
@@ -275,23 +285,17 @@ export function PageTree({ tree, selectedId, onSelect, onCreate, onMove, onDelet
     setCollapsedSection(tree.section);
     setCollapsed(readCollapsed(tree.section));
   }
-  // The open page's ancestors stay expanded, so the selected row is always visible.
-  const visibleCollapsed = useMemo(() => {
-    const path: number[] = [];
-    const find = (nodes: readonly EditorTreeNode[]): boolean =>
-      nodes.some((n) => {
-        if (n.id === selectedId) return true;
-        path.push(n.id);
-        if (find(n.children)) return true;
-        path.pop();
-        return false;
-      });
-    if (selectedId === null || !find(tree.nodes)) return collapsed;
-    const next = new Set(collapsed);
-    for (const id of path) next.delete(id);
-    return next;
-  }, [collapsed, selectedId, tree]);
-  const flat = useMemo(() => flatten(tree.nodes, visibleCollapsed), [tree, visibleCollapsed]);
+  // Opening a page expands the categories above it, once: they can be collapsed again while it stays open.
+  const [revealedId, setRevealedId] = useState<number | null>(null);
+  if (selectedId !== revealedId) {
+    const path = selectedId === null ? [] : pathTo(tree.nodes, selectedId);
+    if (path) {
+      setRevealedId(selectedId);
+      if (path.some((id) => collapsed.has(id)))
+        setCollapsed(new Set([...collapsed].filter((id) => !path.includes(id))));
+    }
+  }
+  const flat = useMemo(() => flatten(tree.nodes, collapsed), [tree, collapsed]);
   const toggle = (id: number) => {
     setCollapsed((previous) => {
       const next = new Set(previous);
@@ -361,7 +365,7 @@ export function PageTree({ tree, selectedId, onSelect, onCreate, onMove, onDelet
                 key={item.id}
                 item={item}
                 selected={item.id === selectedId}
-                collapsed={visibleCollapsed.has(item.id)}
+                collapsed={collapsed.has(item.id)}
                 onToggle={() => toggle(item.id)}
                 onSelect={() => onSelect(item.id)}
                 onCreate={() => onCreate(item.id, 'page')}

@@ -1,7 +1,7 @@
 // The editing canvas: TipTap with the C4 schema inside `.dp-markdown`, so article.css styles it as the public page
 // (PLAN §2.11 "Edit shows TipTap with article.css"), a formatting toolbar and the "/" menu.
 import type { Editor, JSONContent } from '@tiptap/core';
-import { Selection } from '@tiptap/pm/state';
+import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -42,7 +42,10 @@ function caretPosition(editor: Editor, pos: number): MenuState['position'] {
 
 // Outside the component: BubbleMenu re-registers its plugin (a transaction, so a re-render) whenever this changes.
 function showBubble({ editor, state }: { editor: Editor; state: Editor['state'] }): boolean {
-  return editor.isEditable && !state.selection.empty && !editor.isActive('codeBlock') && !editor.isActive('image');
+  const { selection } = state;
+  return (
+    editor.isEditable && !selection.empty && !(selection instanceof NodeSelection) && !editor.isActive('codeBlock')
+  );
 }
 
 export function Canvas({ content, label, onReady, onChange }: CanvasProps) {
@@ -145,7 +148,8 @@ export function Canvas({ content, label, onReady, onChange }: CanvasProps) {
     onTransaction: ({ editor: e, transaction }) => {
       updateMenu(e);
       setTick((n) => n + 1);
-      if (transaction.docChanged) callbacks.current.onChange?.(e);
+      // Loading a page into the canvas is not an edit.
+      if (transaction.docChanged && transaction.getMeta(dirtyKey) !== LOAD_META) callbacks.current.onChange?.(e);
     },
   });
   useEffect(() => {
@@ -207,8 +211,14 @@ export function Canvas({ content, label, onReady, onChange }: CanvasProps) {
   const list = (type: 'bulletList' | 'orderedList') => () => editor.chain().focus().toggleList(type, 'listItem').run();
   // "Insert" opens the block menu ("/") on a new line below the cursor, or on the current line when it is empty.
   const insertBlock = () => {
-    const { $from } = editor.state.selection;
+    const { selection } = editor.state;
+    const { $from } = selection;
     const chain = editor.chain().focus();
+    if (selection instanceof NodeSelection) {
+      // A selected image or embed: the new line goes after it, not in its place.
+      chain.insertContentAt(selection.to, { type: 'paragraph', content: [{ type: 'text', text: '/' }] }).run();
+      return;
+    }
     if ($from.parent.isTextblock && $from.parent.content.size > 0) chain.setTextSelection($from.end()).splitBlock();
     chain.insertContent('/').run();
   };

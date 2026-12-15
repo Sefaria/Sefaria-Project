@@ -97,6 +97,12 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
   const initialSlug = useRef(boot.initial.slug);
   // The save under way and the edit count it covers: whoever needs the saved page waits for it.
   const inFlight = useRef<{ promise: Promise<RevisionSummary | null>; covered: number } | null>(null);
+  // Answers that arrive late (a save, a publish, an earlier click) apply only to the page they were for.
+  const openPageId = useRef<number | null>(null);
+  const opening = useRef(0);
+  useEffect(() => {
+    openPageId.current = page?.page.id ?? null;
+  });
 
   const markChanged = useCallback(() => setEdits((n) => n + 1), []);
 
@@ -116,8 +122,10 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
 
   const openPage = useCallback(
     async (id: number) => {
+      const request = ++opening.current;
       try {
         const next = await api.page(id);
+        if (request !== opening.current) return; // a later click won
         setPage(next);
         setContent(next.content);
         setDoc(parseMarkdown(next.content.bodyMd));
@@ -159,7 +167,8 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
   const currentContent = useCallback((): RevisionContent | null => {
     if (!content) return null;
     const editor = editorRef.current;
-    const bodyMd = editor ? serializeMarkdown(editor.state.doc) : content.bodyMd;
+    // A category or link has no canvas: the editor left from the last page must not supply its body.
+    const bodyMd = editor && !editor.isDestroyed ? serializeMarkdown(editor.state.doc) : content.bodyMd;
     return { ...content, bodyMd };
   }, [content]);
 
@@ -179,6 +188,7 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
     const write = async () => {
       try {
         const saved = await api.saveDraft(id, { baseRevision: base, content: body });
+        if (openPageId.current !== id) return saved.revision;
         setPage((p) => (p ? { ...p, page: saved.page, revision: saved.revision, content: body } : p));
         setContent((c) => (c === content ? body : c));
         setSavedEdits(covered);
@@ -226,9 +236,11 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
 
   // Autosave: a draft is saved a moment after the last change (not while a conflict waits for a decision).
   const saveRef = useRef(save);
+  const saveNowRef = useRef(saveNow);
   const changedRef = useRef(changed);
   useEffect(() => {
     saveRef.current = save;
+    saveNowRef.current = saveNow;
     changedRef.current = changed;
   });
   useEffect(() => {
@@ -242,7 +254,7 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        void saveRef.current();
+        saveNowRef.current();
       }
     };
     const onUnload = (event: BeforeUnloadEvent) => {
@@ -280,8 +292,9 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
     if (!revision) return;
     setBusy(true);
     try {
-      const result = await api.publish(page.page.id, revision.number);
-      setPage((p) => (p ? { ...p, page: result.page, revision: result.revision } : p));
+      const { id } = page.page;
+      const result = await api.publish(id, revision.number);
+      setPage((p) => (p?.page.id === id ? { ...p, page: result.page, revision: result.revision } : p));
       setNotice({
         kind: 'info',
         text: `Published revision ${result.revision.number}. Visitors now see this version.`,
@@ -296,7 +309,7 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
     }
   }
 
-  /** The "Save draft" button: with nothing new to save it only says where things stand. */
+  /** The "Save draft" button and Ctrl/Cmd+S: with nothing new to save it only says where things stand. */
   function saveNow() {
     if (!page) return;
     if (changed || !page.revision) {
@@ -421,8 +434,9 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
 
   async function changeSlug(slug: string) {
     if (!page) return;
-    const next = await api.settings(page.page.id, { slug });
-    setPage({ ...page, page: next.page });
+    const { id } = page.page;
+    const next = await api.settings(id, { slug });
+    setPage((p) => (p?.page.id === id ? { ...p, page: next.page } : p));
     void loadTree(section);
   }
 

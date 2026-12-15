@@ -18,10 +18,15 @@ function DialogShell({ title, children, onCancel, onSubmit, submitLabel, danger,
   const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
+    // The dialog is unmounted, not closed, so the browser does not hand focus back to what opened it: do it here.
+    const opener = document.activeElement;
     if (dialog && !dialog.open) {
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
     }
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
   }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -46,14 +51,7 @@ function DialogShell({ title, children, onCancel, onSubmit, submitLabel, danger,
           <button type="button" className={styles.secondary} onClick={onCancel}>
             Cancel
           </button>
-          <button
-            type="submit"
-            className={danger ? styles.danger : styles.primary}
-            disabled={submitDisabled}
-            // In a modal dialog autofocus picks what showModal() focuses first (HTML spec): here the confirm button.
-            // eslint-disable-next-line jsx-a11y/no-autofocus
-            autoFocus={danger}
-          >
+          <button type="submit" className={danger ? styles.danger : styles.primary} disabled={submitDisabled}>
             {submitLabel}
           </button>
         </div>

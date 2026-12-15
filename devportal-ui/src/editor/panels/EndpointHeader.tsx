@@ -123,7 +123,7 @@ export function EndpointHeader({ page, content, onChange }: EndpointHeaderProps)
           <p className={styles.cardTitle}>
             From the API definition <span className={styles.muted}>(read-only: developers change it in the code)</span>
           </p>
-          <ApiDefinition operationId={page.page.operationId} />
+          <ApiDefinition key={page.page.operationId} operationId={page.page.operationId} />
         </section>
       )}
       <h2 className={styles.notesHeading}>Extra notes</h2>

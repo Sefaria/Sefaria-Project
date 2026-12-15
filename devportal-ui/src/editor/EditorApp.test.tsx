@@ -169,14 +169,46 @@ describe('EditorApp', () => {
     expect(await screen.findByText('Draft saved · changes not published yet')).toBeInTheDocument();
   });
 
-  it('saves a draft without edits as the same Markdown, with the base revision', async () => {
+  it('saves an untouched body as the same Markdown, with the base revision', async () => {
     const { spies } = await open();
+    await userEvent.type(screen.getByLabelText('Title'), '!');
     await userEvent.keyboard('{Control>}s{/Control}');
-    expect(spies.saveDraft).toHaveBeenCalledWith(2, { baseRevision: 1, content: { ...PAGE.content, bodyMd: BODY } });
+    expect(spies.saveDraft).toHaveBeenCalledWith(2, {
+      baseRevision: 1,
+      content: { ...PAGE.content, title: 'Welcome!', bodyMd: BODY },
+    });
     expect(
       await screen.findByText(/Draft saved as revision 2\. Visitors still see the published page/)
     ).toBeInTheDocument();
   });
+
+  it('Ctrl+S with nothing changed saves nothing', async () => {
+    const { spies } = await open();
+    await userEvent.keyboard('{Control>}s{/Control}');
+    expect(await screen.findByText(/Nothing new to save/)).toBeInTheDocument();
+    expect(spies.saveDraft).not.toHaveBeenCalled();
+  });
+
+  it('opening another page is not an edit: nothing is saved', async () => {
+    const { api, spies } = fakeApi();
+    const category = TREE.nodes[0]!;
+    const second = { ...category.children[0]!, id: 3, title: 'Second', slug: 'second' };
+    spies.tree.mockResolvedValue({ ...TREE, nodes: [{ ...category, children: [...category.children, second] }] });
+    render(<EditorApp boot={BOOT} api={api} />);
+    await screen.findByRole('textbox', { name: 'Body of Welcome' });
+    spies.page.mockResolvedValue({
+      ...PAGE,
+      page: { ...PAGE.page, id: 3, slug: 'second', path: '/docs/second' },
+      content: { ...PAGE.content, title: 'Second', bodyMd: 'Another body.\n' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Second' }));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Body of Second' })).toHaveTextContent('Another body.')
+    );
+    expect(screen.getByText('Published')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 300));
+    expect(spies.saveDraft).not.toHaveBeenCalled();
+  }, 15000);
 
   it('saves settings with the draft', async () => {
     const { spies } = await open();

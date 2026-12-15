@@ -44,7 +44,8 @@ export function writeApiKeys(keys: Record<string, string>): void {
 
 /** The scheme the Credentials field fills: the operation's first (the Sefaria API declares one). */
 export function primaryScheme(op: OperationSpec): OperationSecurity | null {
-  return op.security[0] ?? null;
+  // `?.`: a spec file cached from before operations listed their security has no such field.
+  return op.security?.[0] ?? null;
 }
 
 /**
