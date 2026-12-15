@@ -86,8 +86,9 @@ jobs:
         run: |
           v="$(cat .nvmrc)"
           # Each Dockerfile's ARG NODE_VERSION default must equal .nvmrc, so local builds use the same Node.
-          bad=$(grep -l '^ARG NODE_VERSION=' build/*/Dockerfile | xargs grep -L "^ARG NODE_VERSION=${v}\$" || true)
-          if [ -n "$bad" ]; then echo "::error::ARG NODE_VERSION default differs from .nvmrc ($v) in: $bad"; exit 1; fi
+          for f in build/node/Dockerfile build/web/Dockerfile build/storybook/Dockerfile; do
+            grep -qxF "ARG NODE_VERSION=${v}" "$f" || { echo "::error file=$f::ARG NODE_VERSION default must be ${v} (.nvmrc)"; exit 1; }
+          done
           echo "version=$v" >> "$GITHUB_OUTPUT"
       - name: build and push
         uses: docker/build-push-action@v6
