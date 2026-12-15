@@ -1,5 +1,5 @@
-# Passed in by the build from .nvmrc (no default on purpose).
-ARG NODE_VERSION
+# Default must equal .nvmrc (CI checks it); CI also passes it from .nvmrc.
+ARG NODE_VERSION=24.23.0
 FROM node:${NODE_VERSION}-bookworm
 
 WORKDIR /app

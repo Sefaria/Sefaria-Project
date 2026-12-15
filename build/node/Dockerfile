@@ -1,12 +1,12 @@
-# Passed in by the build from .nvmrc (no default on purpose).
-ARG NODE_VERSION
+# Default must equal .nvmrc (CI checks it); CI also passes it from .nvmrc.
+ARG NODE_VERSION=24.23.0
 FROM node:${NODE_VERSION}-bookworm
 
 # These environment variables can be overwritten at run-time
-ENV DJANGO_HOST web
-ENV DJANGO_PORT 80
-ENV NODEJS_PORT 3000
-ENV DEBUG       false
+ENV DJANGO_HOST=web
+ENV DJANGO_PORT=80
+ENV NODEJS_PORT=3000
+ENV DEBUG=false
 
 RUN npm install forever -g
 
