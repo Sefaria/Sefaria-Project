@@ -1,5 +1,6 @@
-// The page tree of a section (PLAN §2.11): nesting, drag to reorder (mouse and keyboard, @dnd-kit), "+ New" and
-// "+ add child" on each row. Moves are validated by the server; the tree here only proposes them.
+// The page tree of a section (PLAN §2.11): nesting that collapses, drag to reorder (mouse and keyboard, @dnd-kit),
+// "New page / category / link" above it and add-under, delete and move on each row. Moves are validated by the
+// server; the tree here only proposes them.
 import {
   DndContext,
   KeyboardSensor,

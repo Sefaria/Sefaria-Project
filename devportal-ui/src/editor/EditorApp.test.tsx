@@ -224,6 +224,39 @@ describe('EditorApp', () => {
     expect(article.querySelector('.dp-markdown #welcome')).not.toBeNull();
   });
 
+  it('waits for a save under way instead of dropping a click on Publish', async () => {
+    const { spies } = await open();
+    let finish: (value: Awaited<ReturnType<EditorApi['saveDraft']>>) => void = () => {};
+    spies.saveDraft.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await userEvent.type(screen.getByLabelText('Title'), '!');
+    await waitFor(() => expect(spies.saveDraft).toHaveBeenCalledTimes(1), { timeout: AUTOSAVE_DELAY_MS + 2000 });
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(spies.publish).not.toHaveBeenCalled();
+    await act(async () => {
+      finish({ contractVersion: 1, page: { ...PAGE.page, draftRevision: 2 }, revision: summary(2, { isDraft: true }) });
+    });
+    await waitFor(() => expect(spies.publish).toHaveBeenCalledWith(2, 2));
+    expect(spies.saveDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the canvas (and what was typed) while previewing', async () => {
+    const { view } = await open();
+    const canvas = view.container.querySelector('.ProseMirror');
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await screen.findByRole('article', { name: 'Preview of the draft' });
+    expect(screen.queryByRole('textbox', { name: 'Body of Welcome' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(view.container.querySelector('.ProseMirror')).toBe(canvas);
+  });
+
+  it('restores on top of the draft it just saved, not the revision the page opened with', async () => {
+    const { spies } = await open();
+    await userEvent.type(screen.getByLabelText('Title'), '!');
+    await userEvent.click(screen.getByRole('button', { name: 'History' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore revision 1 as a new draft' }));
+    await waitFor(() => expect(spies.restore).toHaveBeenCalledWith(2, 1, 2));
+  });
+
   it('lists revisions and restores one as a new draft', async () => {
     const { spies } = await open();
     await userEvent.click(screen.getByRole('button', { name: 'History' }));

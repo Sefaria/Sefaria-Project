@@ -95,7 +95,8 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
   const [deleting, setDeleting] = useState<number | null>(null);
   const editorRef = useRef<Editor | null>(null);
   const initialSlug = useRef(boot.initial.slug);
-  const savingRef = useRef(false);
+  // The save under way and the edit count it covers: whoever needs the saved page waits for it.
+  const inFlight = useRef<{ promise: Promise<RevisionSummary | null>; covered: number } | null>(null);
 
   const markChanged = useCallback(() => setEdits((n) => n + 1), []);
 
@@ -170,36 +171,57 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
     base: number | null = page?.revision?.number ?? null,
     quiet = false
   ): Promise<RevisionSummary | null> {
-    if (!page || savingRef.current) return null;
+    if (!page || inFlight.current) return null;
     const body = currentContent();
     if (!body) return null;
-    const editsAtStart = edits;
-    savingRef.current = true;
+    const { id } = page.page;
+    const covered = edits;
+    const write = async () => {
+      try {
+        const saved = await api.saveDraft(id, { baseRevision: base, content: body });
+        setPage((p) => (p ? { ...p, page: saved.page, revision: saved.revision, content: body } : p));
+        setContent((c) => (c === content ? body : c));
+        setSavedEdits(covered);
+        setConflict(null);
+        if (!quiet) {
+          setNotice({
+            kind: 'info',
+            text: `Draft saved as revision ${saved.revision.number}. Visitors still see the published page until you publish.`,
+          });
+        }
+        void loadTree(section);
+        return saved.revision;
+      } catch (error) {
+        if (error instanceof ConflictError) setConflict(error);
+        else setNotice({ kind: 'error', text: `Could not save your changes: ${message(error)}` });
+        return null;
+      }
+    };
     setSaving(true);
     if (!quiet) setBusy(true);
+    const promise = write();
+    inFlight.current = { promise, covered };
     try {
-      const saved = await api.saveDraft(page.page.id, { baseRevision: base, content: body });
-      setPage((p) => (p ? { ...p, page: saved.page, revision: saved.revision, content: body } : p));
-      setContent((c) => (c === content ? body : c));
-      setSavedEdits(editsAtStart);
-      setConflict(null);
-      if (!quiet) {
-        setNotice({
-          kind: 'info',
-          text: `Draft saved as revision ${saved.revision.number}. Visitors still see the published page until you publish.`,
-        });
-      }
-      void loadTree(section);
-      return saved.revision;
-    } catch (error) {
-      if (error instanceof ConflictError) setConflict(error);
-      else setNotice({ kind: 'error', text: `Could not save your changes: ${message(error)}` });
-      return null;
+      return await promise;
     } finally {
-      savingRef.current = false;
+      inFlight.current = null;
       setSaving(false);
       if (!quiet) setBusy(false);
     }
+  }
+
+  /**
+   * The revision that holds everything typed so far: waits for a save under way, and saves what it did not cover.
+   * Null when that could not be saved. Callers use its number, not `page.revision`, which a save just changed.
+   */
+  async function latestSaved(): Promise<RevisionSummary | null> {
+    if (!page) return null;
+    const flight = inFlight.current;
+    if (flight) {
+      const revision = await flight.promise;
+      return !revision || flight.covered === edits ? revision : save(revision.number, true);
+    }
+    return changed || !page.revision ? save(undefined, true) : page.revision;
   }
 
   // Autosave: a draft is saved a moment after the last change (not while a conflict waits for a decision).
@@ -224,7 +246,7 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
       }
     };
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (savingRef.current || changedRef.current) event.preventDefault();
+      if (inFlight.current || changedRef.current) event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('beforeunload', onUnload);
@@ -243,18 +265,18 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
 
   /** Saves pending changes before leaving the page; false when they could not be saved. */
   async function settle(): Promise<boolean> {
-    if (!changed || !page) return true;
-    return (await save(undefined, true)) !== null;
+    if (!page || (!changed && !inFlight.current)) return true;
+    return (await latestSaved()) !== null;
   }
 
   async function publish() {
     if (!page) return;
-    if (!changed && page.revision?.isPublished) {
+    if (!changed && !inFlight.current && page.revision?.isPublished) {
       setNotice({ kind: 'info', text: 'This version is already published. Make a change, then publish again.' });
       return;
     }
     // Unsaved changes are saved as a draft first; then the newest revision is published.
-    const revision = changed || !page.revision ? await save(undefined, true) : page.revision;
+    const revision = await latestSaved();
     if (!revision) return;
     setBusy(true);
     try {
@@ -315,10 +337,11 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
 
   async function restore(number: number) {
     if (!page) return;
-    if (!(await settle())) return;
+    const latest = await latestSaved();
+    if (!latest) return;
     setBusy(true);
     try {
-      const result = await api.restore(page.page.id, number, page.revision?.number ?? null);
+      const result = await api.restore(page.page.id, number, latest.number);
       setNotice({ kind: 'info', text: `Revision ${number} restored as draft revision ${result.revision.number}.` });
       await openPage(page.page.id);
       await showHistoryFor(page.page.id);
@@ -554,91 +577,95 @@ export function EditorApp({ boot, api: givenApi }: EditorAppProps) {
                   type; visitors see them only after you publish.
                 </p>
               </div>
-            ) : mode === 'view' ? (
-              <article className={`dp-article ${styles.view}`} aria-label="Preview of the draft">
-                <p className={styles.previewNote}>
-                  Preview: this is how the page will look once published.{' '}
-                  <button type="button" className={styles.textButton} onClick={() => setMode('edit')}>
-                    Back to editing
-                  </button>
-                </p>
-                {preview ? (
-                  <>
-                    <header className="dp-docs-header">
-                      <h1 className="dp-docs-header__title">{preview.title}</h1>
-                      {preview.excerpt && <div className="dp-docs-header__excerpt">{preview.excerpt}</div>}
-                    </header>
-                    {/* Rendered and sanitized by the server's Markdown pipeline (the public page's rendering). */}
-                    <div className="dp-markdown" dangerouslySetInnerHTML={{ __html: preview.bodyHtml }} />
-                    {preview.sanitizerRemovals.length > 0 && (
-                      <p className={styles.previewNote}>
-                        Removed when rendered: {preview.sanitizerRemovals.join(', ')}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <p className={styles.placeholder}>Rendering…</p>
-                )}
-              </article>
             ) : (
-              <article className={`dp-article ${styles.edit}`}>
-                {!isEndpoint ? (
-                  <header className="dp-docs-header">
-                    <label className={styles.visuallyHidden} htmlFor="dp-editor-title">
-                      Title
-                    </label>
-                    <input
-                      id="dp-editor-title"
-                      className={`dp-docs-header__title ${styles.titleInput}`}
-                      value={content.title}
-                      placeholder="Page title"
-                      onChange={(e) => updateContent({ ...content, title: e.target.value })}
-                    />
-                    {page.page.kind !== 'category' && (
+              <>
+                {mode === 'view' && (
+                  <article className={`dp-article ${styles.view}`} aria-label="Preview of the draft">
+                    <p className={styles.previewNote}>
+                      Preview: this is how the page will look once published.{' '}
+                      <button type="button" className={styles.textButton} onClick={() => setMode('edit')}>
+                        Back to editing
+                      </button>
+                    </p>
+                    {preview ? (
                       <>
-                        <label className={styles.visuallyHidden} htmlFor="dp-editor-excerpt">
-                          Subtitle
-                        </label>
-                        <textarea
-                          id="dp-editor-excerpt"
-                          className={`dp-docs-header__excerpt ${styles.excerptInput}`}
-                          placeholder="Add a subtitle (optional)"
-                          rows={2}
-                          value={content.excerpt}
-                          onChange={(e) => updateContent({ ...content, excerpt: e.target.value })}
-                        />
+                        <header className="dp-docs-header">
+                          <h1 className="dp-docs-header__title">{preview.title}</h1>
+                          {preview.excerpt && <div className="dp-docs-header__excerpt">{preview.excerpt}</div>}
+                        </header>
+                        {/* Rendered and sanitized by the server's Markdown pipeline (the public page's rendering). */}
+                        <div className="dp-markdown" dangerouslySetInnerHTML={{ __html: preview.bodyHtml }} />
+                        {preview.sanitizerRemovals.length > 0 && (
+                          <p className={styles.previewNote}>
+                            Removed when rendered: {preview.sanitizerRemovals.join(', ')}
+                          </p>
+                        )}
                       </>
+                    ) : (
+                      <p className={styles.placeholder}>Rendering…</p>
                     )}
-                  </header>
-                ) : (
-                  <EndpointHeader page={page} content={content} onChange={updateContent} />
+                  </article>
                 )}
-                {page.page.kind === 'link' && (
-                  <p className={styles.previewNote}>
-                    A link is a sidebar entry that goes to another address. Set the address in{' '}
-                    <button type="button" className={styles.textButton} onClick={() => setDrawer('settings')}>
-                      Page settings
-                    </button>
-                    .
-                  </p>
-                )}
-                {page.page.kind === 'category' && (
-                  <p className={styles.previewNote}>
-                    A category groups pages in the sidebar. Its name is the only thing to edit; add pages with the +
-                    next to it in the list.
-                  </p>
-                )}
-                {editableBody && doc && (
-                  <Canvas
-                    content={doc}
-                    label={`Body of ${content.title}`}
-                    onReady={(editor) => {
-                      editorRef.current = editor;
-                    }}
-                    onChange={markChanged}
-                  />
-                )}
-              </article>
+                {/* Hidden, not unmounted, while previewing: the canvas keeps what was typed and its undo history. */}
+                <article className={`dp-article ${styles.edit}`} hidden={mode === 'view'}>
+                  {!isEndpoint ? (
+                    <header className="dp-docs-header">
+                      <label className={styles.visuallyHidden} htmlFor="dp-editor-title">
+                        Title
+                      </label>
+                      <input
+                        id="dp-editor-title"
+                        className={`dp-docs-header__title ${styles.titleInput}`}
+                        value={content.title}
+                        placeholder="Page title"
+                        onChange={(e) => updateContent({ ...content, title: e.target.value })}
+                      />
+                      {page.page.kind !== 'category' && (
+                        <>
+                          <label className={styles.visuallyHidden} htmlFor="dp-editor-excerpt">
+                            Subtitle
+                          </label>
+                          <textarea
+                            id="dp-editor-excerpt"
+                            className={`dp-docs-header__excerpt ${styles.excerptInput}`}
+                            placeholder="Add a subtitle (optional)"
+                            rows={2}
+                            value={content.excerpt}
+                            onChange={(e) => updateContent({ ...content, excerpt: e.target.value })}
+                          />
+                        </>
+                      )}
+                    </header>
+                  ) : (
+                    <EndpointHeader page={page} content={content} onChange={updateContent} />
+                  )}
+                  {page.page.kind === 'link' && (
+                    <p className={styles.previewNote}>
+                      A link is a sidebar entry that goes to another address. Set the address in{' '}
+                      <button type="button" className={styles.textButton} onClick={() => setDrawer('settings')}>
+                        Page settings
+                      </button>
+                      .
+                    </p>
+                  )}
+                  {page.page.kind === 'category' && (
+                    <p className={styles.previewNote}>
+                      A category groups pages in the sidebar. Its name is the only thing to edit; add pages with the +
+                      next to it in the list.
+                    </p>
+                  )}
+                  {editableBody && doc && (
+                    <Canvas
+                      content={doc}
+                      label={`Body of ${content.title}`}
+                      onReady={(editor) => {
+                        editorRef.current = editor;
+                      }}
+                      onChange={markChanged}
+                    />
+                  )}
+                </article>
+              </>
             )}
           </main>
 
