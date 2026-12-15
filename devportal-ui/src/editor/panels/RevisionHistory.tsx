@@ -20,12 +20,15 @@ export function RevisionHistory({ revisions, busy, onRestore }: RevisionHistoryP
   return (
     <section className={styles.panel} aria-labelledby="dp-history-title">
       <h2 id="dp-history-title">Revision history</h2>
+      <p className={styles.hint}>
+        Every save is kept. Restoring an older version copies it into a new draft, so nothing is ever lost.
+      </p>
       {revisions === null ? (
         <p className={styles.hint}>Loading…</p>
       ) : (
         <ol className={styles.revisions} reversed>
           {revisions.map((r) => (
-            <li key={r.number}>
+            <li key={r.number} className={styles.revision}>
               <div>
                 <strong>Revision {r.number}</strong>
                 {r.isPublished && <span className={styles.badge}>Published</span>}
@@ -37,7 +40,7 @@ export function RevisionHistory({ revisions, busy, onRestore }: RevisionHistoryP
               </div>
               <div className={styles.hint}>{r.title}</div>
               {!r.isDraft && (
-                <button type="button" disabled={busy} onClick={() => onRestore(r.number)}>
+                <button type="button" className={styles.button} disabled={busy} onClick={() => onRestore(r.number)}>
                   Restore revision {r.number} as a new draft
                 </button>
               )}

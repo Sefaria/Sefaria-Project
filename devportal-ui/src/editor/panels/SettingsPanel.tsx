@@ -17,28 +17,59 @@ function TextField(props: {
   onChange(value: string): void;
   multiline?: boolean;
   hint?: string;
+  placeholder?: string;
 }) {
   const id = useId();
+  const hintId = useId();
   return (
     <div className={styles.field}>
       <label htmlFor={id}>{props.label}</label>
       {props.multiline ? (
-        <textarea id={id} rows={3} value={props.value} onChange={(e) => props.onChange(e.target.value)} />
+        <textarea
+          id={id}
+          rows={3}
+          value={props.value}
+          placeholder={props.placeholder}
+          aria-describedby={props.hint ? hintId : undefined}
+          onChange={(e) => props.onChange(e.target.value)}
+        />
       ) : (
-        <input id={id} type="text" value={props.value} onChange={(e) => props.onChange(e.target.value)} />
+        <input
+          id={id}
+          type="text"
+          value={props.value}
+          placeholder={props.placeholder}
+          aria-describedby={props.hint ? hintId : undefined}
+          onChange={(e) => props.onChange(e.target.value)}
+        />
       )}
-      {props.hint && <span className={styles.hint}>{props.hint}</span>}
+      {props.hint && (
+        <span id={hintId} className={styles.hint}>
+          {props.hint}
+        </span>
+      )}
     </div>
   );
 }
 
-function Check(props: { label: string; checked: boolean; onChange(value: boolean): void }) {
+function Check(props: { label: string; checked: boolean; onChange(value: boolean): void; hint?: string }) {
+  const hintId = useId();
   return (
     <div className={styles.check}>
       <label>
-        <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />{' '}
-        {props.label}
+        <input
+          type="checkbox"
+          checked={props.checked}
+          aria-describedby={props.hint ? hintId : undefined}
+          onChange={(e) => props.onChange(e.target.checked)}
+        />
+        <span>{props.label}</span>
       </label>
+      {props.hint && (
+        <span id={hintId} className={styles.hint}>
+          {props.hint}
+        </span>
+      )}
     </div>
   );
 }
@@ -58,6 +89,8 @@ export function SettingsPanel({ page, content, onChange, onSlug }: SettingsPanel
   const set = (patch: Partial<RevisionContent>) => onChange({ ...content, ...patch });
   const isCategory = page.page.kind === 'category';
   const slugId = useId();
+  const slugHintId = useId();
+  const prefix = page.page.path ? page.page.path.slice(0, page.page.path.lastIndexOf('/') + 1) : '/';
 
   async function saveSlug() {
     setSlugStatus('Saving…');
@@ -65,7 +98,7 @@ export function SettingsPanel({ page, content, onChange, onSlug }: SettingsPanel
       await onSlug(slug);
       setSlugStatus('Saved. The old address now redirects here.');
     } catch (error) {
-      setSlugStatus(error instanceof Error ? error.message : 'Could not change the slug.');
+      setSlugStatus(error instanceof Error ? error.message : 'Could not change the address.');
     }
   }
 
@@ -77,38 +110,37 @@ export function SettingsPanel({ page, content, onChange, onSlug }: SettingsPanel
       <h2 id="dp-settings-title">Page settings</h2>
       <p className={styles.meta}>
         Type: <strong>{PAGE_TYPES[page.page.kind] ?? page.page.kind}</strong>
-        {page.page.path && (
+        {page.page.path && page.page.publishedRevision !== null && (
           <>
             {' · '}
             <a href={page.page.path} target="_blank" rel="noreferrer">
-              {page.page.path}
+              View the live page
             </a>
           </>
         )}
       </p>
       <Check
-        label="Hidden (not in the sidebar, search or llms.txt)"
+        label="Hide this page"
+        hint="It won't appear in the sidebar, search or llms.txt. Anyone with the link can still open it."
         checked={content.hidden}
         onChange={(hidden) => set({ hidden })}
       />
       {!isCategory && (
-        <>
-          <Check label="Deprecated" checked={content.deprecated} onChange={(deprecated) => set({ deprecated })} />
-          <TextField
-            label="Subtitle (excerpt)"
-            value={content.excerpt}
-            multiline
-            onChange={(excerpt) => set({ excerpt })}
-          />
-        </>
+        <Check
+          label="Mark as outdated (deprecated)"
+          hint="The sidebar and the page show it as deprecated."
+          checked={content.deprecated}
+          onChange={(deprecated) => set({ deprecated })}
+        />
       )}
       {page.page.kind === 'link' && (
         <>
           <TextField
-            label="Link URL"
+            label="Link address"
             value={content.linkUrl ?? ''}
+            placeholder="https://…"
             onChange={(linkUrl) => set({ linkUrl: linkUrl || null })}
-            hint="https://…, mailto:… or /path"
+            hint="Where the sidebar entry goes: a web address (https://…), an email (mailto:…) or a page here (/docs/…)."
           />
           <Check
             label="Open in a new tab"
@@ -119,29 +151,53 @@ export function SettingsPanel({ page, content, onChange, onSlug }: SettingsPanel
       )}
       {page.page.slug !== null && page.page.kind !== 'endpoint' && (
         <div className={styles.field}>
-          <label htmlFor={slugId}>Slug</label>
+          <label htmlFor={slugId}>Page address</label>
+          <div className={styles.address}>
+            <span className={styles.addressPrefix} aria-hidden="true">
+              {prefix}
+            </span>
+            <input
+              id={slugId}
+              type="text"
+              value={slug}
+              aria-describedby={slugHintId}
+              onChange={(e) => setSlug(e.target.value)}
+            />
+          </div>
           <div className={styles.inline}>
-            <input id={slugId} type="text" value={slug} onChange={(e) => setSlug(e.target.value)} />
-            <button type="button" onClick={saveSlug} disabled={!slug || slug === page.page.slug}>
-              Change slug
+            <button
+              type="button"
+              className={styles.button}
+              onClick={saveSlug}
+              disabled={!slug || slug === page.page.slug}
+            >
+              Change address
             </button>
           </div>
+          <span id={slugHintId} className={styles.hint}>
+            Takes effect at once. The old address keeps working: it sends visitors here.
+          </span>
           <span className={styles.hint} role="status">
             {slugStatus}
           </span>
         </div>
       )}
       {!isCategory && page.page.kind !== 'link' && (
-        <fieldset className={styles.group}>
-          <legend>SEO</legend>
+        <details className={styles.group}>
+          <summary>Search engines (optional)</summary>
+          <p className={styles.hint}>
+            How the page shows in Google and when shared. Leave empty to use the page title and subtitle.
+          </p>
           <TextField
-            label="Meta title"
+            label="Title in search results"
             value={content.metadata.title}
+            placeholder={content.title}
             onChange={(title) => set({ metadata: { ...content.metadata, title } })}
           />
           <TextField
-            label="Meta description"
+            label="Description in search results"
             value={content.metadata.description}
+            placeholder={content.excerpt}
             multiline
             onChange={(description) => set({ metadata: { ...content.metadata, description } })}
           />
@@ -150,13 +206,19 @@ export function SettingsPanel({ page, content, onChange, onSlug }: SettingsPanel
             checked={content.metadata.robots === 'noindex'}
             onChange={(noindex) => set({ metadata: { ...content.metadata, robots: noindex ? 'noindex' : 'index' } })}
           />
-        </fieldset>
+        </details>
       )}
       {!isCategory && page.page.kind !== 'link' && (
-        <fieldset className={styles.group}>
-          <legend>Next pages</legend>
+        <details
+          className={styles.group}
+          open={nextPages.length > 0 || content.next.description !== '' ? true : undefined}
+        >
+          <summary>“Next” links at the end (optional)</summary>
+          <p className={styles.hint}>
+            Suggest pages to read next. Each one needs the other page&apos;s address (the part after /docs/).
+          </p>
           <TextField
-            label="Description"
+            label="Intro text"
             value={content.next.description}
             onChange={(description) => set({ next: { ...content.next, description } })}
           />
@@ -164,7 +226,7 @@ export function SettingsPanel({ page, content, onChange, onSlug }: SettingsPanel
             {nextPages.map((ref, index) => (
               <li key={index}>
                 <TextField
-                  label={`Page ${index + 1} slug`}
+                  label={`Page ${index + 1} address`}
                   value={ref.slug}
                   onChange={(value) => setNext(nextPages.map((r, i) => (i === index ? { ...r, slug: value } : r)))}
                 />
@@ -173,16 +235,24 @@ export function SettingsPanel({ page, content, onChange, onSlug }: SettingsPanel
                   value={ref.title}
                   onChange={(value) => setNext(nextPages.map((r, i) => (i === index ? { ...r, title: value } : r)))}
                 />
-                <button type="button" onClick={() => setNext(nextPages.filter((_, i) => i !== index))}>
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => setNext(nextPages.filter((_, i) => i !== index))}
+                >
                   Remove page {index + 1}
                 </button>
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setNext([...nextPages, { type: 'basic', slug: '', title: '' }])}>
+          <button
+            type="button"
+            className={styles.button}
+            onClick={() => setNext([...nextPages, { type: 'basic', slug: '', title: '' }])}
+          >
             Add a next page
           </button>
-        </fieldset>
+        </details>
       )}
     </section>
   );

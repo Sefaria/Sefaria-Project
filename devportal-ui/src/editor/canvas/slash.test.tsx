@@ -2,7 +2,7 @@
 // the C4 dialect (and parsed again into the same construct).
 import '../test/dom';
 import { Editor } from '@tiptap/core';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { DirtyTracking } from '../markdown/dirty';
 import { parseMarkdown } from '../markdown/parse';
@@ -104,8 +104,12 @@ describe('the menu in the canvas', () => {
     const { editor } = await openMenu();
     const listbox = await screen.findByRole('listbox', { name: 'Insert a block' });
     expect(listbox).toBeInTheDocument();
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('Callout')]);
-    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Callout');
+    expect(
+      within(listbox)
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toEqual([expect.stringContaining('Callout')]);
+    expect(within(listbox).getByRole('option', { selected: true })).toHaveTextContent('Callout');
     await act(async () => {
       editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });

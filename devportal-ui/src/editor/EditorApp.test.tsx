@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import type { EditorConflictResponse, EditorPage, EditorTree, RevisionSummary } from '../contracts';
 import { ApiError, ConflictError, EditorApi } from './api';
-import { EditorApp, type EditorBoot } from './EditorApp';
+import { AUTOSAVE_DELAY_MS, EditorApp, type EditorBoot } from './EditorApp';
 
 const BODY =
   '# Welcome\n\n<Callout icon="📘" theme="info">\nHello **there**.\n</Callout>\n\n| a | b |\n| - | - |\n| 1 | 2 |\n';
@@ -150,19 +150,38 @@ describe('EditorApp', () => {
     expect(spies.page).toHaveBeenCalledWith(2);
     expect(screen.getByRole('navigation', { name: 'Pages' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Body of Welcome' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Page settings' })).toBeInTheDocument();
+    // Settings stay out of the way until asked for.
+    expect(screen.queryByRole('complementary', { name: 'Page details' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Page settings' }));
+    const drawer = screen.getByRole('complementary', { name: 'Page details' });
+    expect(within(drawer).getByRole('heading', { name: 'Page settings' })).toBeInTheDocument();
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Close page settings' }));
+    expect(screen.queryByRole('complementary', { name: 'Page details' })).toBeNull();
+  });
+
+  it('says whether the page has unsaved changes and saves them by itself', async () => {
+    const { spies } = await open();
+    expect(screen.getByText('Published')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Title'), '!');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(spies.saveDraft).toHaveBeenCalledTimes(1), { timeout: AUTOSAVE_DELAY_MS + 2000 });
+    expect(spies.saveDraft.mock.calls[0]?.[1].content.title).toBe('Welcome!');
+    expect(await screen.findByText('Draft saved · changes not published yet')).toBeInTheDocument();
   });
 
   it('saves a draft without edits as the same Markdown, with the base revision', async () => {
     const { spies } = await open();
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await userEvent.keyboard('{Control>}s{/Control}');
     expect(spies.saveDraft).toHaveBeenCalledWith(2, { baseRevision: 1, content: { ...PAGE.content, bodyMd: BODY } });
-    expect(await screen.findByText(/Draft saved as revision 2/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Draft saved as revision 2\. Visitors still see the published page/)
+    ).toBeInTheDocument();
   });
 
   it('saves settings with the draft', async () => {
     const { spies } = await open();
-    await userEvent.click(screen.getByLabelText('Hidden (not in the sidebar, search or llms.txt)'));
+    await userEvent.click(screen.getByRole('button', { name: 'Page settings' }));
+    await userEvent.click(screen.getByLabelText('Hide this page'));
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(spies.saveDraft.mock.calls[0]?.[1].content.hidden).toBe(true);
   });
@@ -175,6 +194,7 @@ describe('EditorApp', () => {
       generation: 3,
     };
     spies.saveDraft.mockRejectedValueOnce(new ConflictError(conflict));
+    await userEvent.type(screen.getByLabelText('Title'), '!');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Revision 5 was saved by Other');
@@ -188,12 +208,16 @@ describe('EditorApp', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(spies.publish).toHaveBeenCalledWith(2, 2));
     expect(spies.saveDraft).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText(/Published revision 2/)).toBeInTheDocument();
+    const toast = await screen.findByText(/Published revision 2\. Visitors now see this version/);
+    expect(within(toast).getByRole('link', { name: 'View the live page' })).toHaveAttribute(
+      'href',
+      'http://developers.localhost/docs/welcome'
+    );
   });
 
-  it('View shows the server rendering of the draft', async () => {
+  it('Preview shows the server rendering of the draft', async () => {
     const { spies } = await open();
-    await userEvent.click(screen.getByRole('button', { name: 'View' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
     expect(spies.preview).toHaveBeenCalledWith(expect.objectContaining({ pageId: 2, section: 'docs', kind: 'page' }));
     const article = await screen.findByRole('article', { name: 'Preview of the draft' });
     expect(within(article).getAllByRole('heading', { level: 1, name: 'Welcome' })).toHaveLength(2);
@@ -205,6 +229,32 @@ describe('EditorApp', () => {
     await userEvent.click(screen.getByRole('button', { name: 'History' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Restore revision 1 as a new draft' }));
     expect(spies.restore).toHaveBeenCalledWith(2, 1, 1);
+  });
+
+  it('creates a page through a dialog, in the open page’s category', async () => {
+    const { api } = await open();
+    const create = vi.spyOn(api, 'create').mockResolvedValue(PAGE);
+    await userEvent.click(screen.getByRole('button', { name: 'New page' }));
+    const dialog = screen.getByRole('dialog', { name: 'New page' });
+    expect(within(dialog).getByRole('button', { name: 'Create page' })).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText('Page title'), 'Getting started');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create page' }));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ section: 'docs', kind: 'page', parentId: 1, title: 'Getting started' })
+    );
+    expect(await screen.findByText(/Created “Getting started”/)).toBeInTheDocument();
+  });
+
+  it('asks before deleting a page', async () => {
+    const { api } = await open();
+    const remove = vi.spyOn(api, 'remove').mockResolvedValue(TREE);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Welcome' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete “Welcome”?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Welcome' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    expect(remove).toHaveBeenCalledWith(2);
   });
 
   it('has no axe violations', async () => {

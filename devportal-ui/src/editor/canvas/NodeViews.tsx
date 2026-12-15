@@ -64,7 +64,7 @@ function Toolbar(props: { label: string; children: React.ReactNode; onDelete?: (
       {props.children}
       {props.onDelete && (
         <button type="button" className={styles.remove} onClick={props.onDelete}>
-          Remove
+          Remove block
         </button>
       )}
     </div>
@@ -81,6 +81,8 @@ export function CalloutView({ node, updateAttributes, deleteNode }: Props) {
       <span className="dp-callout-icon" aria-hidden="true" contentEditable={false}>
         {icon}
       </span>
+      <NodeViewContent className={styles.calloutContent} />
+      {/* Below the text, in the flow, while the callout is being edited: it never covers what is being typed. */}
       <Toolbar label="Callout settings" onDelete={deleteNode}>
         <Field label="Icon" value={icon} onChange={(value) => updateAttributes({ icon: value || null })} />
         <Select
@@ -90,7 +92,6 @@ export function CalloutView({ node, updateAttributes, deleteNode }: Props) {
           onChange={(value) => updateAttributes({ theme: value, icon: THEME_ICONS[resolveTheme(value)] })}
         />
       </Toolbar>
-      <NodeViewContent className={styles.calloutContent} />
     </NodeViewWrapper>
   );
 }

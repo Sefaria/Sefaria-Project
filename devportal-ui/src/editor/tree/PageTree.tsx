@@ -22,10 +22,35 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { useMemo, useState } from 'react';
 import type { EditorTree, EditorTreeNode } from '../../contracts';
+import { Icon } from '../../reference/ui/icons';
 import { flatten, projectMove, type FlatNode, type Projection } from './flatten';
 import styles from './PageTree.module.css';
 
-const INDENT = 20;
+const INDENT = 16;
+
+/** Collapsed rows per section, remembered in this browser (localStorage), so a long tree stays as it was left. */
+const COLLAPSED_KEY = 'dp:editor-collapsed:v1';
+
+function readCollapsed(section: string): Set<number> {
+  try {
+    const all: unknown = JSON.parse(window.localStorage.getItem(COLLAPSED_KEY) ?? '{}');
+    const ids = typeof all === 'object' && all !== null ? (all as Record<string, unknown>)[section] : null;
+    return new Set(Array.isArray(ids) ? ids.filter((n): n is number => typeof n === 'number') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeCollapsed(section: string, ids: Set<number>) {
+  try {
+    const all: unknown = JSON.parse(window.localStorage.getItem(COLLAPSED_KEY) ?? '{}');
+    const next = typeof all === 'object' && all !== null ? (all as Record<string, unknown>) : {};
+    next[section] = [...ids];
+    window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+  } catch {
+    // Storage blocked: the tree opens fully next time.
+  }
+}
 
 export interface PageTreeProps {
   tree: EditorTree;
@@ -109,21 +134,33 @@ const treeCollision: CollisionDetection = (args) => {
 const CAN_HAVE_CHILDREN = new Set(['category', 'page']);
 const DELETABLE = new Set(['category', 'page', 'link']);
 
+function kindIcon(node: EditorTreeNode) {
+  if (node.kind === 'link') return 'link';
+  if (node.kind === 'category' || node.kind === 'tag_group') return 'folder';
+  return 'file-text';
+}
+
 function Row({
   item,
   selected,
+  collapsed,
+  onToggle,
   onSelect,
   onCreate,
   onDelete,
 }: {
   item: FlatNode;
   selected: boolean;
+  collapsed: boolean;
+  onToggle(): void;
   onSelect(): void;
   onCreate(): void;
   onDelete(): void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
   const node = item.node;
+  const hasChildren = node.children.length > 0;
+  const isSection = node.kind === 'category' && item.depth === 0;
   return (
     <li
       ref={(el) => {
@@ -135,48 +172,134 @@ function Row({
           el.style.paddingLeft = `${item.depth * INDENT}px`;
         }
       }}
-      className={`${styles.row} ${node.kind === 'category' ? styles.category : ''} ${selected ? styles.selected : ''} ${isDragging ? styles.dragging : ''}`}
+      className={[
+        styles.row,
+        isSection ? styles.category : '',
+        selected ? styles.selected : '',
+        isDragging ? styles.dragging : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       data-kind={node.kind}
     >
-      <button type="button" className={styles.handle} aria-label={`Move ${node.title}`} {...attributes} {...listeners}>
-        ⋮⋮
-      </button>
-      <button type="button" className={styles.title} aria-current={selected ? 'page' : undefined} onClick={onSelect}>
-        {node.method && (
+      {hasChildren ? (
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${node.title}`}
+          aria-expanded={!collapsed}
+          onClick={onToggle}
+        >
+          <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} className={styles.toggleIcon} />
+        </button>
+      ) : (
+        <span className={styles.toggleSpacer} aria-hidden="true" />
+      )}
+      <button
+        type="button"
+        className={styles.title}
+        aria-current={selected ? 'page' : undefined}
+        title={node.title}
+        onClick={onSelect}
+      >
+        {node.method ? (
           <span
             className={`${styles.method} ${styles[`method${node.method.charAt(0).toUpperCase()}${node.method.slice(1)}`] ?? ''}`}
           >
             {node.method.toUpperCase()}
           </span>
+        ) : (
+          !isSection && <Icon name={kindIcon(node)} className={styles.kindIcon} />
         )}
-        <span>{node.title}</span>
-        {node.hidden && <span className={styles.badge}>Hidden</span>}
-        {node.hasDraft && <span className={styles.badge}>Draft</span>}
-        {!node.isPublished && node.kind !== 'category' && <span className={styles.badge}>Unpublished</span>}
+        <span className={styles.label}>{node.title}</span>
+        {node.hasDraft && (
+          <span className={`${styles.badge} ${styles.badgeDraft}`} title="Has changes that are not published yet">
+            Draft
+          </span>
+        )}
+        {!node.isPublished && node.kind !== 'category' && (
+          <span className={styles.badge} title="Visitors cannot see this page yet">
+            Unpublished
+          </span>
+        )}
+        {node.hidden && (
+          <span className={styles.badge} title="Not shown in the sidebar or search">
+            Hidden
+          </span>
+        )}
         {node.deprecated && <span className={styles.badge}>Deprecated</span>}
       </button>
-      {CAN_HAVE_CHILDREN.has(node.kind) && (
+      <span className={styles.actions}>
+        {CAN_HAVE_CHILDREN.has(node.kind) && (
+          <button
+            type="button"
+            className={styles.action}
+            aria-label={`Add a page under ${node.title}`}
+            title="Add a page inside"
+            onClick={onCreate}
+          >
+            <Icon name="plus" className={styles.actionIcon} />
+          </button>
+        )}
+        {DELETABLE.has(node.kind) && node.children.length === 0 && (
+          <button
+            type="button"
+            className={styles.action}
+            aria-label={`Delete ${node.title}`}
+            title="Delete"
+            onClick={onDelete}
+          >
+            <Icon name="trash" className={styles.actionIcon} />
+          </button>
+        )}
         <button
           type="button"
-          className={styles.action}
-          aria-label={`Add a page under ${node.title}`}
-          title="Add child"
-          onClick={onCreate}
+          className={`${styles.action} ${styles.handle}`}
+          aria-label={`Move ${node.title}`}
+          title="Drag to move"
+          {...attributes}
+          {...listeners}
         >
-          + add child
+          <Icon name="grip" className={styles.actionIcon} />
         </button>
-      )}
-      {DELETABLE.has(node.kind) && node.children.length === 0 && (
-        <button type="button" className={styles.action} aria-label={`Delete ${node.title}`} onClick={onDelete}>
-          Delete
-        </button>
-      )}
+      </span>
     </li>
   );
 }
 
 export function PageTree({ tree, selectedId, onSelect, onCreate, onMove, onDelete }: PageTreeProps) {
-  const flat = useMemo(() => flatten(tree.nodes), [tree]);
+  const [collapsed, setCollapsed] = useState<Set<number>>(() => readCollapsed(tree.section));
+  const [collapsedSection, setCollapsedSection] = useState(tree.section);
+  if (collapsedSection !== tree.section) {
+    setCollapsedSection(tree.section);
+    setCollapsed(readCollapsed(tree.section));
+  }
+  // The open page's ancestors stay expanded, so the selected row is always visible.
+  const visibleCollapsed = useMemo(() => {
+    const path: number[] = [];
+    const find = (nodes: readonly EditorTreeNode[]): boolean =>
+      nodes.some((n) => {
+        if (n.id === selectedId) return true;
+        path.push(n.id);
+        if (find(n.children)) return true;
+        path.pop();
+        return false;
+      });
+    if (selectedId === null || !find(tree.nodes)) return collapsed;
+    const next = new Set(collapsed);
+    for (const id of path) next.delete(id);
+    return next;
+  }, [collapsed, selectedId, tree]);
+  const flat = useMemo(() => flatten(tree.nodes, visibleCollapsed), [tree, visibleCollapsed]);
+  const toggle = (id: number) => {
+    setCollapsed((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      writeCollapsed(tree.section, next);
+      return next;
+    });
+  };
   const [offset, setOffset] = useState(0);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -195,12 +318,17 @@ export function PageTree({ tree, selectedId, onSelect, onCreate, onMove, onDelet
   return (
     <nav className={styles.tree} aria-label="Pages">
       <div className={styles.header}>
+        {!isCustom && (
+          <button type="button" className={`${styles.new} ${styles.newPrimary}`} onClick={() => onCreate(null, 'page')}>
+            <Icon name="plus" className={styles.newIcon} /> New page
+          </button>
+        )}
         <button type="button" className={styles.new} onClick={() => onCreate(null, isCustom ? 'page' : 'category')}>
-          + New {isCustom ? 'page' : 'category'}
+          <Icon name={isCustom ? 'plus' : 'folder'} className={styles.newIcon} /> New {isCustom ? 'page' : 'category'}
         </button>
         {!isCustom && (
           <button type="button" className={styles.new} onClick={() => onCreate(null, 'link')}>
-            + New link
+            <Icon name="link" className={styles.newIcon} /> New link
           </button>
         )}
       </div>
@@ -232,6 +360,8 @@ export function PageTree({ tree, selectedId, onSelect, onCreate, onMove, onDelet
                 key={item.id}
                 item={item}
                 selected={item.id === selectedId}
+                collapsed={visibleCollapsed.has(item.id)}
+                onToggle={() => toggle(item.id)}
                 onSelect={() => onSelect(item.id)}
                 onCreate={() => onCreate(item.id, 'page')}
                 onDelete={() => onDelete(item.id)}

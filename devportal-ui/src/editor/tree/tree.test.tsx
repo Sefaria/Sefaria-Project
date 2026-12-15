@@ -96,7 +96,7 @@ describe('PageTree', () => {
     expect(onSelect).toHaveBeenCalledWith(6);
     await userEvent.click(within(nav).getByRole('button', { name: 'Add a page under Welcome' }));
     expect(onCreate).toHaveBeenCalledWith(2, 'page');
-    await userEvent.click(within(nav).getByRole('button', { name: '+ New category' }));
+    await userEvent.click(within(nav).getByRole('button', { name: 'New category' }));
     expect(onCreate).toHaveBeenCalledWith(null, 'category');
     expect(within(nav).queryByRole('button', { name: 'Delete Welcome' })).toBeNull(); // has a child
     await userEvent.click(within(nav).getByRole('button', { name: 'Delete Child' }));

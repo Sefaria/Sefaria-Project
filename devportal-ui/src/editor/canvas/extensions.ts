@@ -4,6 +4,8 @@ import { Extension, type AnyExtension, type Extensions } from '@tiptap/core';
 import { dropCursor } from '@tiptap/pm/dropcursor';
 import { gapCursor } from '@tiptap/pm/gapcursor';
 import { history, redo, undo } from '@tiptap/pm/history';
+import { Plugin } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import type { ComponentType } from 'react';
 import type { ReactNodeViewProps } from '@tiptap/react';
@@ -50,10 +52,29 @@ function inlineAtomView(name: string) {
 
 const INLINE_VIEWS = new Set(['htmlInline', 'emoji', 'literal']);
 
+/** Blocks whose settings show while the cursor is inside them (focus stays on the editor root, so CSS can't tell). */
+const SETTINGS_BLOCKS = new Set(['callout', 'codeBlock']);
+
+const editingBlock = new Plugin({
+  props: {
+    decorations(state) {
+      const { $from } = state.selection;
+      for (let depth = $from.depth; depth > 0; depth -= 1) {
+        const node = $from.node(depth);
+        if (SETTINGS_BLOCKS.has(node.type.name)) {
+          const pos = $from.before(depth);
+          return DecorationSet.create(state.doc, [Decoration.node(pos, pos + node.nodeSize, { 'data-editing': '' })]);
+        }
+      }
+      return null;
+    },
+  },
+});
+
 const Behaviour = Extension.create({
   name: 'dpBehaviour',
   addProseMirrorPlugins() {
-    return [history(), dropCursor({ color: 'var(--dp-color-primary, #3b82f6)' }), gapCursor()];
+    return [history(), dropCursor({ color: 'var(--dp-color-primary, #3b82f6)' }), gapCursor(), editingBlock];
   },
   addKeyboardShortcuts() {
     return {

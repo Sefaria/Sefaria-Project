@@ -10,41 +10,120 @@
 .toolbar {
   position: sticky;
   z-index: 2;
-  top: 0;
+  top: 3.1rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.375rem 0;
-  border-bottom: 1px solid var(--dp-color-border, #e5e7eb);
-  background: var(--dp-color-bg, #fff);
+  margin: 0 -0.75rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--dp-color-border, #e5e7eb);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
 }
 
-.toolbar button {
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--dp-color-border, #d1d5db);
-  border-radius: 4px;
-  background: var(--dp-color-bg, #fff);
+.toolbar button,
+.bubble button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: #374151;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
-.toolbar button[aria-pressed='true'] {
-  border-color: var(--dp-color-primary, #2563eb);
-  background: var(--dp-color-primary-soft, #eff6ff);
+.toolbar code,
+.bubble code {
+  font-size: 0.75rem;
+}
+
+.icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.styleSelect {
+  height: 2rem;
+  padding: 0 0.375rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.styleSelect:focus-visible {
+  outline: 2px solid #612854;
+  outline-offset: 1px;
+}
+
+.divider {
+  width: 1px;
+  height: 1.25rem;
+  margin: 0 0.25rem;
+  background: var(--dp-color-border, #e5e7eb);
+}
+
+.toolbar .insert {
+  border-color: #d1d5db;
+  font-weight: 500;
 }
 
 .tableTools {
   display: inline-flex;
   gap: 0.25rem;
-  margin-left: 0.5rem;
+  margin-left: 0.25rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--dp-color-border, #e5e7eb);
 }
 
 .hint {
-  margin-left: auto;
+  flex-basis: 100%;
+  padding: 0 0.25rem;
   color: var(--dp-color-text-muted, #6b7280);
   font-size: 0.75rem;
+}
+
+.hint kbd {
+  padding: 0 0.25rem;
+  border: 1px solid #d1d5db;
+  border-radius: 3px;
+  background: #f9fafb;
+  font-family: inherit;
+}
+
+.bubble {
+  z-index: 10;
+}
+
+.bubble > div {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border: 1px solid var(--dp-color-border, #e5e7eb);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 14%);
+}
+
+.visuallyHidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .surface {
@@ -56,9 +135,11 @@
   outline: none;
 }
 
+/* The card around the article already shows where typing goes; a faint ring marks keyboard focus. */
 .prose:focus-visible {
-  outline: 2px solid var(--dp-color-primary, #2563eb);
-  outline-offset: 4px;
+  border-radius: 4px;
+  outline: 2px solid rgb(97 40 84 / 25%);
+  outline-offset: 8px;
 }
 
 .blockToolbar {
@@ -200,23 +281,42 @@
   color: var(--dp-color-text-muted, #6b7280);
 }
 
-/* A callout's and a code block's settings float above the block while it is hovered or being edited. */
+/* A callout's settings sit under its text, and a code block's above its code, in the flow (so they never cover
+   any text), shown while the cursor is in the block. */
 .callout > .blockToolbar,
 .codeBlock > .blockToolbar {
-  position: absolute;
-  z-index: 3;
-  right: 0;
-  bottom: 100%;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.1s;
+  display: none;
+  margin: 0.75rem 0 0;
+  border-style: solid;
+  background: rgb(255 255 255 / 70%);
 }
 
-.callout:hover > .blockToolbar,
+.codeBlock > .blockToolbar {
+  margin: 0 0 0.375rem;
+}
+
+[data-editing] .callout > .blockToolbar,
+[data-editing] .codeBlock > .blockToolbar,
+.callout[data-editing] > .blockToolbar,
+.codeBlock[data-editing] > .blockToolbar,
 .callout:focus-within > .blockToolbar,
-.codeBlock:hover > .blockToolbar,
 .codeBlock:focus-within > .blockToolbar {
-  opacity: 1;
-  pointer-events: auto;
+  display: flex;
+}
+
+.toolbar button:hover,
+.bubble button:hover {
+  background: #f3f4f6;
+}
+
+.toolbar button:focus-visible,
+.bubble button:focus-visible {
+  outline: 2px solid #612854;
+  outline-offset: 1px;
+}
+
+.toolbar button[aria-pressed='true'],
+.bubble button[aria-pressed='true'] {
+  background: #f6eef4;
+  color: #612854;
 }

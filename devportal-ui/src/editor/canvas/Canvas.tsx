@@ -3,11 +3,14 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import { EditorContent, useEditor } from '@tiptap/react';
+import { BubbleMenu } from '@tiptap/react/menus';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { LOAD_META, dirtyKey } from '../markdown/dirty';
 import { canvasExtensions } from './extensions';
 import { filterSlashItems, slashQuery, type SlashItem, type SlashQuery } from './slash';
 import { SlashMenu } from './SlashMenu';
+import { Icon } from '../../reference/ui/icons';
+import { PromptDialog } from '../ui/Dialog';
 import { addColumn, addRow, deleteColumn, deleteRow, tableAt } from './table';
 import styles from './Canvas.module.css';
 
@@ -37,6 +40,11 @@ function caretPosition(editor: Editor, pos: number): MenuState['position'] {
   }
 }
 
+// Outside the component: BubbleMenu re-registers its plugin (a transaction, so a re-render) whenever this changes.
+function showBubble({ editor, state }: { editor: Editor; state: Editor['state'] }): boolean {
+  return editor.isEditable && !state.selection.empty && !editor.isActive('codeBlock') && !editor.isActive('image');
+}
+
 export function Canvas({ content, label, onReady, onChange }: CanvasProps) {
   const menuId = useId();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -47,6 +55,7 @@ export function Canvas({ content, label, onReady, onChange }: CanvasProps) {
     callbacks.current = { onReady, onChange };
   });
   const [, setTick] = useState(0);
+  const [linkFor, setLinkFor] = useState<{ from: number; to: number } | null>(null);
   const editorRef = useRef<Editor | null>(null);
 
   const updateMenu = useCallback((editor: Editor) => {
@@ -163,30 +172,139 @@ export function Canvas({ content, label, onReady, onChange }: CanvasProps) {
   const mark = (name: string) => () => editor.chain().focus().toggleMark(name).run();
   const toggleLink = () => {
     if (editor.isActive('link')) {
-      editor.chain().focus().unsetMark('link').run();
+      editor.chain().focus().extendMarkRange('link').unsetMark('link').run();
       return;
     }
-    const href = window.prompt('Link URL (https://…, doc:slug, ref:slug or /path)');
-    if (href) editor.chain().focus().setMark('link', { href, kind: 'inline' }).run();
+    const { from, to } = editor.state.selection;
+    setLinkFor({ from, to });
   };
+  const applyLink = (href: string) => {
+    const range = linkFor;
+    setLinkFor(null);
+    if (!range) return;
+    const chain = editor.chain().focus().setTextSelection(range);
+    if (range.from === range.to) {
+      // Nothing was selected: the address itself becomes the link text.
+      chain
+        .insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href, kind: 'inline' } }] })
+        .run();
+    } else chain.setMark('link', { href, kind: 'inline' }).run();
+  };
+  const textStyle = editor.isActive('heading', { level: 1 })
+    ? 'h1'
+    : editor.isActive('heading', { level: 2 })
+      ? 'h2'
+      : editor.isActive('heading', { level: 3 })
+        ? 'h3'
+        : editor.isActive('paragraph')
+          ? 'p'
+          : '';
+  const setTextStyle = (value: string) => {
+    const chain = editor.chain().focus();
+    if (value === 'p') chain.setNode('paragraph').run();
+    else chain.setNode('heading', { level: Number(value.slice(1)) }).run();
+  };
+  const list = (type: 'bulletList' | 'orderedList') => () => editor.chain().focus().toggleList(type, 'listItem').run();
+  // "Insert" opens the block menu ("/") on a new line below the cursor, or on the current line when it is empty.
+  const insertBlock = () => {
+    const { $from } = editor.state.selection;
+    const chain = editor.chain().focus();
+    if ($from.parent.isTextblock && $from.parent.content.size > 0) chain.setTextSelection($from.end()).splitBlock();
+    chain.insertContent('/').run();
+  };
+  const markButtons = (
+    <>
+      <button
+        type="button"
+        aria-label="Bold"
+        title="Bold (Ctrl+B)"
+        aria-pressed={editor.isActive('bold')}
+        onClick={mark('bold')}
+      >
+        <b aria-hidden="true">B</b>
+      </button>
+      <button
+        type="button"
+        aria-label="Italic"
+        title="Italic (Ctrl+I)"
+        aria-pressed={editor.isActive('italic')}
+        onClick={mark('italic')}
+      >
+        <i aria-hidden="true">I</i>
+      </button>
+      <button
+        type="button"
+        aria-label="Strike"
+        title="Strikethrough"
+        aria-pressed={editor.isActive('strike')}
+        onClick={mark('strike')}
+      >
+        <s aria-hidden="true">S</s>
+      </button>
+      <button
+        type="button"
+        aria-label="Code"
+        title="Inline code"
+        aria-pressed={editor.isActive('code')}
+        onClick={mark('code')}
+      >
+        <code aria-hidden="true">{'</>'}</code>
+      </button>
+      <button
+        type="button"
+        aria-label="Link"
+        title={editor.isActive('link') ? 'Remove the link' : 'Add a link'}
+        aria-pressed={editor.isActive('link')}
+        onClick={toggleLink}
+      >
+        <Icon name="link" className={styles.icon} />
+      </button>
+    </>
+  );
 
   return (
     <div className={styles.canvas}>
       <div className={styles.toolbar} role="toolbar" aria-label="Formatting">
-        <button type="button" aria-pressed={editor.isActive('bold')} onClick={mark('bold')}>
-          Bold
+        <label className={styles.visuallyHidden} htmlFor={`${menuId}-style`}>
+          Text style
+        </label>
+        <select
+          id={`${menuId}-style`}
+          className={styles.styleSelect}
+          value={textStyle}
+          disabled={!textStyle}
+          onChange={(e) => setTextStyle(e.target.value)}
+        >
+          {!textStyle && <option value="">—</option>}
+          <option value="p">Normal text</option>
+          <option value="h1">Heading 1</option>
+          <option value="h2">Heading 2</option>
+          <option value="h3">Heading 3</option>
+        </select>
+        <span className={styles.divider} aria-hidden="true" />
+        {markButtons}
+        <span className={styles.divider} aria-hidden="true" />
+        <button
+          type="button"
+          aria-label="Bulleted list"
+          title="Bulleted list"
+          aria-pressed={editor.isActive('bulletList')}
+          onClick={list('bulletList')}
+        >
+          <Icon name="list" className={styles.icon} />
         </button>
-        <button type="button" aria-pressed={editor.isActive('italic')} onClick={mark('italic')}>
-          Italic
+        <button
+          type="button"
+          aria-label="Numbered list"
+          title="Numbered list"
+          aria-pressed={editor.isActive('orderedList')}
+          onClick={list('orderedList')}
+        >
+          <Icon name="list-ordered" className={styles.icon} />
         </button>
-        <button type="button" aria-pressed={editor.isActive('strike')} onClick={mark('strike')}>
-          Strike
-        </button>
-        <button type="button" aria-pressed={editor.isActive('code')} onClick={mark('code')}>
-          Code
-        </button>
-        <button type="button" aria-pressed={editor.isActive('link')} onClick={toggleLink}>
-          Link
+        <span className={styles.divider} aria-hidden="true" />
+        <button type="button" className={styles.insert} onClick={insertBlock}>
+          <Icon name="plus" className={styles.icon} /> Insert
         </button>
         {inTable && (
           <span className={styles.tableTools} role="group" aria-label="Table">
@@ -204,8 +322,15 @@ export function Canvas({ content, label, onReady, onChange }: CanvasProps) {
             </button>
           </span>
         )}
-        <span className={styles.hint}>Type / to insert a block</span>
+        <span className={styles.hint}>
+          Tip: type <kbd>/</kbd> on a new line to add a heading, image, table, callout…
+        </span>
       </div>
+      <BubbleMenu editor={editor} className={styles.bubble} shouldShow={showBubble}>
+        <div role="toolbar" aria-label="Selected text">
+          {markButtons}
+        </div>
+      </BubbleMenu>
       <div className={`dp-markdown ${styles.surface}`}>
         <EditorContent editor={editor} />
         {menu && (
@@ -223,6 +348,25 @@ export function Canvas({ content, label, onReady, onChange }: CanvasProps) {
           />
         )}
       </div>
+      {linkFor && (
+        <PromptDialog
+          title="Add a link"
+          label="Link address"
+          submitLabel="Add link"
+          placeholder="https://…"
+          hint={
+            <>
+              A web address (https://…), a page on this site (/docs/…), or <code>doc:slug</code> / <code>ref:slug</code>{' '}
+              for another page in the editor.
+            </>
+          }
+          onCancel={() => {
+            setLinkFor(null);
+            editor.commands.focus();
+          }}
+          onSubmit={applyLink}
+        />
+      )}
     </div>
   );
 }

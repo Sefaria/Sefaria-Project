@@ -40,26 +40,30 @@ const SLASH_LABEL: Record<EditorBlock, string> = {
 
 /** Settings panel labels (devportal-ui/src/editor/panels/SettingsPanel.tsx). */
 const SETTING_LABEL: Record<Exclude<PageSettingField, 'pageType' | 'visibility'>, string> = {
-  subtitle: 'Subtitle (excerpt)',
-  seoTitle: 'Meta title',
-  seoDescription: 'Meta description',
-  nextPages: 'Description',
-  linkUrl: 'Link URL',
+  // The subtitle is edited in place under the title (EditorApp.tsx), not in the settings drawer.
+  subtitle: 'Subtitle',
+  seoTitle: 'Title in search results',
+  seoDescription: 'Description in search results',
+  nextPages: 'Intro text',
+  linkUrl: 'Link address',
   linkOpensInNewTab: 'Open in a new tab',
-  slug: 'Slug',
+  slug: 'Page address',
 };
 
-const HIDDEN_LABEL = 'Hidden (not in the sidebar, search or llms.txt)';
+const HIDDEN_LABEL = 'Hide this page';
 
-/** Endpoint overlay labels (devportal-ui/src/editor/panels/EndpointPanel.tsx). */
-const OVERLAY_LABEL: Record<Exclude<OverlayField, 'markdown'>, string | RegExp> = {
-  sidebarLabel: 'Sidebar label',
+/**
+ * Endpoint overlay labels: the sidebar name is in the settings drawer (panels/EndpointPanel.tsx); the title and
+ * description are edited in place over the page (panels/EndpointHeader.tsx).
+ */
+const OVERLAY_LABEL: Record<Exclude<OverlayField, 'markdown'>, string> = {
+  sidebarLabel: 'Name in the sidebar',
   title: 'Title',
-  description: /^Description \(Markdown/,
+  description: 'Description',
 };
 
 /**
- * The staff-only editor at `/editor` (DEV-EDIT; brief §4.6, PLAN §2.11): page tree, View/Edit,
+ * The staff-only editor at `/editor` (DEV-EDIT; brief §4.6, PLAN §2.11): page tree, Preview/Edit,
  * the "/" menu, settings, endpoint overlay fields, revisions, draft and publish, upload.
  *
  * Writes: BDD steps and `@pr` tests call interceptEditorWrites() before any save, so nothing
@@ -235,7 +239,7 @@ export class DevelopersEditorPage extends HelperBase {
     await button.scrollIntoViewIfNeeded({ timeout: t(10000) });
     await button.click();
     await expect(button).toHaveAttribute('aria-current', 'page', { timeout: t(10000) });
-    await expect(this.rail.getByRole('heading', { level: 2 }).first()).toBeVisible({ timeout: t(10000) });
+    await expect(this.page.getByRole('group', { name: 'Mode' })).toBeVisible({ timeout: t(10000) });
   }
 
   /** Drag a row before or after another, or into it as a child. */
@@ -272,16 +276,19 @@ export class DevelopersEditorPage extends HelperBase {
   }
 
   private async createVia(button: ReturnType<Page['getByRole']>, title: string): Promise<void> {
-    this.page.once('dialog', (dialog) => dialog.accept(title));
     await button.click();
+    const dialog = this.page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: t(5000) });
+    await dialog.getByRole('textbox').fill(title);
+    await dialog.getByRole('button', { name: /^Create / }).click();
     await expect(this.page.getByRole('status').filter({ hasText: `Created “${title}”` })).toBeVisible({
       timeout: t(15000),
     });
   }
 
-  /** "+ New" at the section root; returns once the new page is open for editing. */
+  /** "New page" at the top of the list; returns once the new page is open for editing. */
   async newPage(title: string): Promise<void> {
-    const button = this.tree.getByRole('button', { name: /^\+ New (page|category)$/ });
+    const button = this.tree.getByRole('button', { name: /^New (page|category)$/ }).first();
     await this.createVia(button, title);
   }
 
@@ -295,7 +302,7 @@ export class DevelopersEditorPage extends HelperBase {
 
   async setMode(mode: EditorMode): Promise<void> {
     const button = this.page.getByRole('group', { name: 'Mode' }).getByRole('button', {
-      name: mode === 'edit' ? 'Edit' : 'View',
+      name: mode === 'edit' ? 'Edit' : 'Preview',
       exact: true,
     });
     await button.click();
@@ -445,33 +452,47 @@ export class DevelopersEditorPage extends HelperBase {
 
   // ---- Settings ---------------------------------------------------------------------------
 
+  /** Open the settings drawer (closed by default), with its optional sections expanded. */
   async openSettings(): Promise<void> {
-    const history = this.page.getByRole('button', { name: 'History', exact: true });
-    if ((await history.getAttribute('aria-pressed')) === 'true') await history.click();
-    await expect(this.rail.getByRole('heading', { name: 'Page settings' })).toBeVisible({ timeout: t(10000) });
+    const settings = this.page.getByRole('button', { name: 'Page settings', exact: true });
+    if ((await settings.getAttribute('aria-pressed')) !== 'true') await settings.click();
+    await expect(settings).toHaveAttribute('aria-pressed', 'true', { timeout: t(5000) });
+    await expect(this.rail.getByRole('heading', { level: 2 }).first()).toBeVisible({ timeout: t(10000) });
+    await this.rail
+      .locator('details:not([open]) > summary')
+      .evaluateAll((summaries) => summaries.forEach((s) => ((s.parentElement as HTMLDetailsElement).open = true)));
+  }
+
+  /** Where a setting's control lives: the subtitle is on the page itself, the rest in the drawer. */
+  private async settingControl(field: Exclude<PageSettingField, 'pageType' | 'visibility'>) {
+    if (field === 'subtitle') return this.page.getByLabel(SETTING_LABEL.subtitle, { exact: true }).first();
+    await this.openSettings();
+    return this.rail.getByLabel(SETTING_LABEL[field], { exact: true }).first();
   }
 
   async setSetting(field: PageSettingField, value: string | boolean): Promise<void> {
     if (field === 'pageType') throw new Error('The page type is shown read-only in the editor');
     if (field === 'visibility') {
       const hidden = value === true || value === 'hidden';
+      await this.openSettings();
       await this.rail.getByRole('checkbox', { name: HIDDEN_LABEL }).setChecked(hidden);
       return;
     }
-    const control = this.rail.getByLabel(SETTING_LABEL[field], { exact: true }).first();
+    const control = await this.settingControl(field);
     if (typeof value === 'boolean') {
       await control.setChecked(value);
       return;
     }
     await control.fill(value);
     if (field === 'slug') {
-      await this.rail.getByRole('button', { name: 'Change slug' }).click();
+      await this.rail.getByRole('button', { name: 'Change address' }).click();
       await expect(this.rail.getByRole('status').filter({ hasText: /\S/ })).toBeVisible({ timeout: t(10000) });
     }
   }
 
   async settingValue(field: PageSettingField): Promise<string | boolean> {
     if (field === 'pageType') {
+      await this.openSettings();
       return (
         (await this.rail
           .getByText(/^Type:/)
@@ -480,9 +501,10 @@ export class DevelopersEditorPage extends HelperBase {
       ).trim();
     }
     if (field === 'visibility') {
+      await this.openSettings();
       return (await this.rail.getByRole('checkbox', { name: HIDDEN_LABEL }).isChecked()) ? 'hidden' : 'public';
     }
-    const control = this.rail.getByLabel(SETTING_LABEL[field], { exact: true }).first();
+    const control = await this.settingControl(field);
     if ((await control.getAttribute('type')) === 'checkbox') return control.isChecked();
     return control.inputValue();
   }
@@ -494,11 +516,17 @@ export class DevelopersEditorPage extends HelperBase {
       await this.page.keyboard.type(value);
       return;
     }
-    await this.rail.getByLabel(OVERLAY_LABEL[field]).first().fill(value);
+    if (field === 'sidebarLabel') {
+      await this.openSettings();
+      await this.rail.getByLabel(OVERLAY_LABEL.sidebarLabel, { exact: true }).fill(value);
+      return;
+    }
+    await this.page.getByRole('main').getByLabel(OVERLAY_LABEL[field], { exact: true }).first().fill(value);
   }
 
   /** Endpoint pages: labels of the spec-derived fields shown read-only. */
   async readOnlySpecFields(): Promise<string[]> {
+    await this.openSettings();
     const panel = this.rail.getByRole('region', { name: 'API endpoint' });
     await expect(panel).toBeVisible({ timeout: t(10000) });
     return panel.locator('dt').allInnerTexts();
@@ -585,8 +613,8 @@ export class DevelopersEditorPage extends HelperBase {
   async deletePage(title: string): Promise<void> {
     const button = this.tree.getByRole('button', { name: `Delete ${title}`, exact: true });
     if ((await button.count()) === 0) return;
-    this.page.once('dialog', (dialog) => dialog.accept());
     await button.click();
+    await this.page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(button).toHaveCount(0, { timeout: t(15000) });
   }
 }

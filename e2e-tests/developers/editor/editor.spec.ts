@@ -267,7 +267,7 @@ test.describe('Developers Editor, English (real writes)', () => {
     return { title, slug: String(await editor.settingValue('slug')) };
   }
 
-  test('DEV-EDIT-040: "+ New page" creates an unpublished page that visitors cannot see', async () => {
+  test('DEV-EDIT-040: "New page" creates an unpublished page that visitors cannot see', async () => {
     const editor = pm.onDevelopersEditor();
     const { title, slug } = await newHiddenPage('new');
     expect(slug).toMatch(new RegExp(`^${RUN_ID}-new`));
