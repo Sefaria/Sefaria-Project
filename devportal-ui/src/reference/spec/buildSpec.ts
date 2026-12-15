@@ -9,6 +9,7 @@ import type {
   OperationParameter,
   OperationRequestBody,
   OperationResponse,
+  OperationSecurity,
   OperationSpec,
   SchemaObject,
 } from '../../contracts';
@@ -221,6 +222,28 @@ function requestBodyOf(root: JsonObject, raw: Json | undefined): OperationReques
   };
 }
 
+/**
+ * The apiKey-in-header schemes a security requirement list names, once each, in order (`security: []` and a missing
+ * list require nothing). Other scheme kinds are skipped: the Sefaria API uses none.
+ */
+function securityOf(root: JsonObject, raw: Json | undefined): OperationSecurity[] {
+  if (!Array.isArray(raw)) return [];
+  const components = isObject(root.components) ? root.components : {};
+  const schemes = isObject(components.securitySchemes) ? components.securitySchemes : {};
+  const out: OperationSecurity[] = [];
+  for (const requirement of raw) {
+    if (!isObject(requirement)) continue;
+    for (const name of Object.keys(requirement)) {
+      const scheme = schemes[name];
+      if (!isObject(scheme) || scheme.type !== 'apiKey' || scheme.in !== 'header') continue;
+      const header = str(scheme.name);
+      if (header === undefined || out.some((s) => s.scheme === name)) continue;
+      out.push({ scheme: name, in: 'header', name: header, description: str(scheme.description) ?? '' });
+    }
+  }
+  return out;
+}
+
 function responsesOf(root: JsonObject, raw: Json | undefined): OperationResponse[] {
   if (!isObject(raw)) return [];
   return orderedEntries(raw).map(([status, value]) => {
@@ -272,6 +295,7 @@ export function buildSpec(source: unknown, specSha: string): BuiltSpec {
         parameters: mergeParameters(root, item.parameters, op.parameters),
         requestBody: requestBodyOf(root, op.requestBody),
         responses: responsesOf(root, op.responses),
+        security: securityOf(root, op.security ?? root.security),
       });
     }
   }

@@ -47,7 +47,13 @@ export function fillPath(template: string, values: Record<string, string>): stri
   });
 }
 
-export function describeRequest(op: OperationSpec, form: EndpointForm, values: FormValues): RequestDescription {
+/** `apiKey`: the key header (tryit/apiKey.ts `apiKeyHeader`), sent after the others as live orders them. */
+export function describeRequest(
+  op: OperationSpec,
+  form: EndpointForm,
+  values: FormValues,
+  apiKey: HeaderEntry | null = null
+): RequestDescription {
   const pathValues: Record<string, string> = {};
   for (const f of form.path) pathValues[f.name] = values[f.key] ?? '';
   const query = form.query.map((f) => ({ name: f.name, value: values[f.key] ?? '' })).filter((q) => q.value !== '');
@@ -62,6 +68,7 @@ export function describeRequest(op: OperationSpec, form: EndpointForm, values: F
     const value = values[f.key] ?? '';
     if (value !== '') headers.push({ name: f.name, value });
   }
+  if (apiKey !== null) headers.push(apiKey);
   return { method: op.method.toUpperCase(), path: fillPath(op.path, pathValues), query, headers, body: bodyEntry };
 }
 

@@ -63,6 +63,92 @@
   text-transform: uppercase;
 }
 
+/* Credentials (live's rm-APIAuth, measured on /reference/post-knn-search): a 40px header row, then a 42px input group
+   on #f9fafb with a hairline border; the field is 12px monospace. */
+.credentials {
+  margin-top: 4px;
+}
+
+.credentialsBadge {
+  color: #32343a;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.credentialsGroup {
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: 42px;
+  border: 1px solid rgb(0 0 0 / 10%);
+  border-radius: 4px;
+  background: #f9fafb;
+}
+
+.credentialsKind {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-right: 1px solid rgb(0 0 0 / 10%);
+  color: #484c58;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.credentialsInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: #32343a;
+  font:
+    12px ui-monospace,
+    'SF Mono',
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.credentialsInput:focus-visible {
+  outline: 2px solid #118cfd;
+  outline-offset: -2px;
+}
+
+.credentialsLock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  margin: 0 5px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #484c58;
+  cursor: pointer;
+}
+
+.credentialsLock:focus-visible {
+  outline: 2px solid #118cfd;
+}
+
+.credentialsLockIcon {
+  width: 15px;
+  height: 15px;
+}
+
+.credentialsHelp {
+  margin: 6px 0 0;
+  color: #637288;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .languages {
   display: flex;
   flex-wrap: wrap;

@@ -28,6 +28,19 @@ for (const file of readdirSync(join(CONTRACTS, 'schemas'))) {
 const PREFIX = 'https://developers.sefaria.org/_contracts/';
 
 describe('buildSpec', () => {
+  it('lists the API key an operation requires: x-api-key on post-knn-search only', () => {
+    const secured = built.operations.filter((op) => op.security.length > 0);
+    expect(secured.map((op) => op.operationId)).toEqual(['post-knn-search']);
+    expect(secured[0]!.security).toEqual([
+      {
+        scheme: 'ApiKeyAuth',
+        in: 'header',
+        name: 'x-api-key',
+        description: expect.stringContaining('Developer Settings') as unknown as string,
+      },
+    ]);
+  });
+
   it('writes all 62 operations, each valid against operation-spec.schema.json', () => {
     expect(built.operations).toHaveLength(62);
     const validate = ajv.getSchema(`${PREFIX}operation-spec.schema.json`)!;

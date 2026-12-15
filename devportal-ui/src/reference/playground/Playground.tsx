@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatBody } from '../tryit/send';
 import { MORE_LANGUAGES, PRIMARY_LANGUAGES, requestLabel, type Language } from '../snippets/languages';
 import { useEndpoint, type ResponseView } from '../state';
+import { primaryScheme } from '../tryit/apiKey';
 import { DotGridIcon, Icon, LanguageIcon } from '../ui/icons';
 import { CopyButton, Dropdown, MenuHeader, MenuItem, StatusDot } from '../ui/primitives';
 import { CodeView, ResponseViewer } from './CodeView';
@@ -125,7 +126,7 @@ function RequestExamples() {
 }
 
 function RequestCard() {
-  const { language, library, setLibrary, snippet, tryIt, loading } = useEndpoint();
+  const { language, library, setLibrary, snippet, snippetToCopy, tryIt, loading } = useEndpoint();
   const label = requestLabel(language, library);
   return (
     <div className={`${styles.requestCard} dp-rm-request-card`} data-visual="reqCard" data-visual-region="requestCard">
@@ -174,7 +175,7 @@ function RequestCard() {
       </div>
       <footer className={styles.requestFooter}>
         <div className={styles.requestFooterLeft}>
-          <CopyButton text={snippet} className={styles.requestCopy} />
+          <CopyButton text={snippetToCopy} className={styles.requestCopy} />
         </div>
         <button
           type="button"
@@ -457,6 +458,61 @@ export function RequestPanelDiscord({ children }: { children?: ReactNode }) {
   );
 }
 
+/**
+ * Live's Credentials box (rm-APIAuth), on operations that require a key: a password field for the key header, with a
+ * button that shows or hides it here and in the code sample. The key stays in this tab (sessionStorage) and goes only
+ * to the API.
+ */
+function Credentials() {
+  const { op, apiKeys, setApiKey, keyShown, setKeyShown } = useEndpoint();
+  const scheme = primaryScheme(op);
+  if (scheme === null) return null;
+  const id = `dp-api-key-${scheme.scheme}`;
+  const help = scheme.description.replace(/`/g, '');
+  return (
+    <section className={`${styles.section} ${styles.credentials}`}>
+      <header className={styles.sectionHeader}>
+        <h2 className={styles.languageHeading}>
+          <label htmlFor={id}>Credentials</label>
+        </h2>
+        <span className={styles.credentialsBadge} title={`Sent in the ${scheme.name} header`}>
+          Header
+        </span>
+      </header>
+      <div className={styles.credentialsGroup}>
+        <span className={styles.credentialsKind} aria-hidden="true">
+          Header
+        </span>
+        <input
+          id={id}
+          className={styles.credentialsInput}
+          type={keyShown ? 'text' : 'password'}
+          placeholder={scheme.name}
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={help === '' ? undefined : `${id}-help`}
+          value={apiKeys[scheme.scheme] ?? ''}
+          onChange={(e) => setApiKey(scheme.scheme, e.target.value)}
+        />
+        <button
+          type="button"
+          className={styles.credentialsLock}
+          aria-label={keyShown ? 'Hide API key' : 'Show API key'}
+          aria-pressed={keyShown}
+          onClick={() => setKeyShown(!keyShown)}
+        >
+          <Icon name={keyShown ? 'lock' : 'unlock'} className={styles.credentialsLockIcon} />
+        </button>
+      </div>
+      {help !== '' && (
+        <p id={`${id}-help`} className={styles.credentialsHelp}>
+          {help} It stays in this browser tab and is sent only to the API.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export interface PlaygroundProps {
   /** The DiscordButton for placement `reference_request_panel` (W11); a plain link until then. */
   discordButton?: ReactNode;
@@ -466,6 +522,7 @@ export function Playground({ discordButton }: PlaygroundProps) {
   return (
     <div id="ReferencePlayground" className={`${styles.playground} dp-rm-playground`} data-visual="playground">
       <LanguagePicker />
+      <Credentials />
       <section className={`${styles.section} ${styles.sticky}`}>
         <div className={styles.cards}>
           <RequestCard />

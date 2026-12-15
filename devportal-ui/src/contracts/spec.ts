@@ -68,6 +68,19 @@ export interface OperationSpec {
   parameters: OperationParameter[];
   requestBody: OperationRequestBody | null;
   responses: OperationResponse[];
+  /** The API keys the operation requires (`operation.security`, else the spec's); empty when none. */
+  security: OperationSecurity[];
+}
+
+/** An apiKey security scheme the operation requires, sent in a header (the only kind the Sefaria API uses). */
+export interface OperationSecurity {
+  /** The `components.securitySchemes` name, e.g. `ApiKeyAuth`. */
+  scheme: string;
+  in: 'header';
+  /** The header that carries the key, e.g. `x-api-key`. */
+  name: string;
+  /** Markdown; empty when the scheme has none. */
+  description: string;
 }
 
 export interface OperationIndexEntry {

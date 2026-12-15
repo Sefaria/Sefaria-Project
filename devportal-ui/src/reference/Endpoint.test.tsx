@@ -7,6 +7,7 @@ import type { AnalyticsEvent } from '../analytics/events';
 import { Endpoint } from './Endpoint';
 import { LANGUAGE_KEY } from './state';
 import { operation } from './test/specs';
+import { API_KEYS_STORAGE_KEY } from './tryit/apiKey';
 import { RECENT_REQUESTS_KEY } from './tryit/recent';
 
 // Full-page renders are slow on a shared CI runner.
@@ -41,6 +42,7 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
 });
 
 describe('B. Parameters', () => {
@@ -369,4 +371,64 @@ describe('accessibility', () => {
     },
     180_000
   );
+});
+
+describe('F. Credentials (API key)', () => {
+  it('shows no Credentials box on an endpoint that needs no key', () => {
+    setup('get-v3-texts');
+    expect(screen.queryByLabelText('Credentials')).toBeNull();
+  });
+
+  it("puts the visitor's key in the request: masked in the sample, real when copied and sent, kept in this tab", async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ results: [] })) as unknown as typeof fetch;
+    const events: AnalyticsEvent[] = [];
+    const { user, container } = setup('post-knn-search', fetchImpl, (e) => events.push(e));
+    const field = screen.getByLabelText('Credentials');
+    expect(field).toHaveAttribute('type', 'password');
+    expect(field).toHaveAttribute('placeholder', 'x-api-key');
+    const sample = screen.getByLabelText('Shell request sample');
+    expect(sample).not.toHaveTextContent('x-api-key');
+
+    await user.type(field, 'sfr_secret123');
+    expect(sample).toHaveTextContent("--header 'x-api-key: ••••'");
+    expect(sample).not.toHaveTextContent('sfr_secret123');
+    expect(window.sessionStorage.getItem(API_KEYS_STORAGE_KEY)).toBe('{"ApiKeyAuth":"sfr_secret123"}');
+    expect(window.localStorage.getItem(API_KEYS_STORAGE_KEY)).toBeNull();
+
+    // Copying gives a request that works: with the key.
+    const card = sample.closest('[class*="requestCard"]') as HTMLElement;
+    await user.click(within(card).getByRole('button', { name: 'Copy to clipboard' }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining('x-api-key: sfr_secret123'));
+
+    // Show reveals the key in the field and the sample; Hide masks it again.
+    await user.click(screen.getByRole('button', { name: 'Show API key' }));
+    expect(field).toHaveAttribute('type', 'text');
+    expect(sample).toHaveTextContent('x-api-key: sfr_secret123');
+    await user.click(screen.getByRole('button', { name: 'Hide API key' }));
+    expect(sample).toHaveTextContent('x-api-key: ••••');
+
+    await user.type(screen.getByRole('combobox', { name: 'query' }), 'Why rest on the seventh day');
+    await user.click(screen.getByRole('button', { name: 'Try It!' }));
+    const [url, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${ORIGIN}/api/knn-search`);
+    expect(init.headers).toMatchObject({ 'x-api-key': 'sfr_secret123' });
+    expect(init.credentials).toBe('omit');
+
+    // The key reaches neither Recent Requests, the URL, analytics nor the Headers dialog.
+    const response = screen.getByRole('region', { name: 'Response' });
+    await user.click(within(response).getByRole('button', { name: 'Headers' }));
+    const dialog = screen.getByRole('dialog', { name: 'Headers' });
+    expect(dialog).toHaveTextContent('x-api-key');
+    expect(dialog).not.toHaveTextContent('sfr_secret123');
+    expect(window.localStorage.getItem(RECENT_REQUESTS_KEY)).not.toContain('sfr_secret123');
+    expect(JSON.stringify(events)).not.toContain('sfr_secret123');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('remembers the key across endpoint pages in the same tab', () => {
+    window.sessionStorage.setItem(API_KEYS_STORAGE_KEY, '{"ApiKeyAuth":"sfr_kept"}');
+    setup('post-knn-search');
+    expect(screen.getByLabelText('Credentials')).toHaveValue('sfr_kept');
+    expect(screen.getByLabelText('Shell request sample')).toHaveTextContent('x-api-key: ••••');
+  });
 });

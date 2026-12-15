@@ -7,6 +7,7 @@ import { responseExamples, type ResponseExample } from './model/responses';
 import { describeRequest, toHar, tryItUrl, UnsafeRequestUrlError, type HeaderEntry } from './request/request';
 import { generateSnippet } from './snippets/generate';
 import { findLanguage, findLibrary, type Language, type Library } from './snippets/languages';
+import { apiKeyHeader, maskKeyHeader, readApiKeys, writeApiKeys } from './tryit/apiKey';
 import { addRecentRequest, readRecentRequests, type RecentRequest } from './tryit/recent';
 import { sendTryIt, type TryItResult } from './tryit/send';
 
@@ -56,6 +57,8 @@ export interface EndpointOptions {
   onAnalyticsEvent?: (event: AnalyticsEvent) => void;
   /** Injected in tests; defaults to the browser's fetch. */
   fetchImpl?: typeof fetch;
+  /** `site.demoApiKey` from the page payload (DEVPORTAL_DEMO_API_KEY): sent when the visitor has entered no key. */
+  demoApiKey?: string | null;
 }
 
 export interface EndpointState {
@@ -70,7 +73,16 @@ export interface EndpointState {
   library: Library;
   setLanguage: (id: string) => void;
   setLibrary: (id: string) => void;
+  /** The code sample as shown: the key masked until the visitor reveals it. */
   snippet: string;
+  /** The code sample the copy button copies: with the key, so the copied request works. */
+  snippetToCopy: string;
+  /** The visitor's key for each security scheme (sessionStorage). */
+  apiKeys: Record<string, string>;
+  setApiKey: (scheme: string, value: string) => void;
+  /** Whether the key shows in the Credentials field and the code sample. */
+  keyShown: boolean;
+  setKeyShown: (shown: boolean) => void;
   examples: ResponseExample[];
   response: ResponseView;
   setResponse: (view: ResponseView) => void;
@@ -101,13 +113,38 @@ export function useEndpointState(op: OperationSpec, options: EndpointOptions): E
   const [selectedRecent, selectRecent] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
 
+  const [apiKeys, setApiKeys] = useState<Record<string, string>>(readApiKeys);
+  const [keyShown, setKeyShown] = useState(false);
+
   const language = findLanguage(preference.language);
   const library = findLibrary(language, preference.libraries[language.id]);
-  const request = useMemo(() => describeRequest(op, form, values), [op, form, values]);
-  const snippet = useMemo(
+  const keyHeader = useMemo(
+    () => apiKeyHeader(op, apiKeys, options.demoApiKey ?? ''),
+    [op, apiKeys, options.demoApiKey]
+  );
+  const request = useMemo(() => describeRequest(op, form, values, keyHeader), [op, form, values, keyHeader]);
+  const snippetToCopy = useMemo(
     () => generateSnippet(toHar(request, op.server), language, library),
     [request, op.server, language, library]
   );
+  const snippet = useMemo(
+    () =>
+      keyShown || keyHeader === null
+        ? snippetToCopy
+        : generateSnippet(
+            toHar({ ...request, headers: maskKeyHeader(request.headers, keyHeader) }, op.server),
+            language,
+            library
+          ),
+    [keyShown, keyHeader, snippetToCopy, request, op.server, language, library]
+  );
+  const setApiKey = useCallback((scheme: string, value: string) => {
+    setApiKeys((keys) => {
+      const next = { ...keys, [scheme]: value };
+      writeApiKeys(next);
+      return next;
+    });
+  }, []);
 
   const setValue = useCallback((key: string, value: string) => setValuesState((v) => ({ ...v, [key]: value })), []);
   const setLanguage = useCallback((id: string) => {
@@ -143,7 +180,8 @@ export function useEndpointState(op: OperationSpec, options: EndpointOptions): E
       result = { ok: false, status: 0, message: error.message };
     }
     setLoading(false);
-    setResponse({ kind: 'result', result, requestHeaders: request.headers });
+    // The Headers dialog never shows the key.
+    setResponse({ kind: 'result', result, requestHeaders: maskKeyHeader(request.headers, keyHeader) });
     setAnnouncement(result.ok ? `Response ${result.status}` : 'The request failed');
     const next = addRecentRequest({
       time: new Date().toISOString(),
@@ -158,7 +196,7 @@ export function useEndpointState(op: OperationSpec, options: EndpointOptions): E
       name: 'try_it_run',
       params: { operation_id: op.operationId, method: request.method as TryItMethod, status: result.status },
     });
-  }, [request, op.path, op.operationId, options]);
+  }, [request, keyHeader, op.path, op.operationId, options]);
 
   return {
     op,
@@ -172,6 +210,11 @@ export function useEndpointState(op: OperationSpec, options: EndpointOptions): E
     setLanguage,
     setLibrary,
     snippet,
+    snippetToCopy,
+    apiKeys,
+    setApiKey,
+    keyShown,
+    setKeyShown,
     examples,
     response,
     setResponse,

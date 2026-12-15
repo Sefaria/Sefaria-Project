@@ -70,6 +70,25 @@
         "$ref": "#/$defs/response"
       },
       "minItems": 1
+    },
+    "security": {
+      "type": "array",
+      "description": "The API keys the operation requires (operation.security, else the spec's security): its apiKey schemes sent in a header. Empty when none.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "scheme": { "type": "string", "minLength": 1, "description": "The securitySchemes name, e.g. ApiKeyAuth." },
+          "in": { "const": "header" },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The header that carries the key, e.g. x-api-key."
+          },
+          "description": { "type": "string", "description": "Markdown; empty when the scheme has none." }
+        },
+        "required": ["scheme", "in", "name", "description"],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
@@ -85,7 +104,8 @@
     "deprecated",
     "parameters",
     "requestBody",
-    "responses"
+    "responses",
+    "security"
   ],
   "additionalProperties": false,
   "$defs": {

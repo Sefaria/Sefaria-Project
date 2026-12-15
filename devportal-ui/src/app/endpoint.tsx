@@ -38,7 +38,13 @@ export function EndpointSpecGate({ data, children, fallback }: EndpointSpecGateP
   }, [url, spec]);
   if (spec === null) return <>{fallback}</>;
   return (
-    <EndpointProvider key={url} op={spec} apiOrigin={data.site.apiOrigin} onAnalyticsEvent={reportEndpointEvent}>
+    <EndpointProvider
+      key={url}
+      op={spec}
+      apiOrigin={data.site.apiOrigin}
+      demoApiKey={data.site.demoApiKey}
+      onAnalyticsEvent={reportEndpointEvent}
+    >
       {children}
     </EndpointProvider>
   );
