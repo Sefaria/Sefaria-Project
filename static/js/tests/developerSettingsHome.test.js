@@ -686,6 +686,31 @@ describe('editing a project', () => {
     );
   });
 
+  it('requires the website of a public project and does not save without it', async () => {
+    await openEdit({ visibility: 'public', keys: [key(1)] });
+    const site = field(/^Website/);
+    expect(site.required).toBe(true);
+    type(site, '');
+    await click(button('Save project'));
+    expect(site.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(server.count('POST', 'projects/p1')).toBe(0);
+  });
+
+  it('keeps the website optional on a private project', async () => {
+    await openEdit();
+    expect(field(/^Website/).required).toBe(false);
+  });
+
+  it("shows the server's refusal of a public project without a website on the website field", async () => {
+    await openEdit({ visibility: 'public' });
+    server.fail('POST', 'projects/p1', 400, "Add the project's website to make it public.");
+    await click(button('Save project'));
+    expect(field(/^Website/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getAllByRole('alert').map((a) => a.id)).toEqual(['devEProjSite-error']);
+    expect(heading('Edit Project 1')).toBeTruthy();
+  });
+
   it("keeps the form open with the server's reason when saving fails", async () => {
     await openEdit();
     server.fail('POST', 'projects/p1', 400, 'The website is not a valid web address.');
