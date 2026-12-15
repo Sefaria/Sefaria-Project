@@ -92,6 +92,10 @@ const MAX_RUNS = 10;
 // The first read gives up after this long, so a server that never answers ends in an error with
 // Try again, not an endless "Loading…".
 export const LOAD_TIMEOUT_MS = 15000;
+// Where to look for the Profile after a reply (the backend writes it about 20s later), and the least gap between
+// refreshes on returning to the tab.
+const PROFILE_CHECKS_MS = [5000, 15000, 30000, 60000];
+const PROFILE_RETURN_THROTTLE_MS = 5000;
 // Instructions save themselves this long after typing stops (and on leaving the field).
 export const INSTRUCTIONS_SAVE_MS = 800;
 // A write that gets no answer in this time fails, so the serial queue moves on.
@@ -576,6 +580,77 @@ const Personalization = ({ base, token, off, onSaving, onDirty, active, mock }) 
     };
   }, [call, loadAttempt]);
 
+  // The backend writes the Profile a little after a reply, so the open page asks again after a reply, on coming back
+  // to the tab, and when this tab is shown. A quiet read: no busy state, no page error, and never over unsaved or
+  // in-flight edits. Returns the Profile's updatedAt (undefined when nothing was applied).
+  const dataRef = useRef(null);
+  dataRef.current = data;
+  const refresh = useCallback(async () => {
+    if (mock || outstanding.current > 0 || !mounted.current) return;
+    let res;
+    try {
+      res = await laSettings(base, token, 'get', {}, { timeoutMs: LOAD_TIMEOUT_MS });
+    } catch (e) {
+      return;
+    }
+    if (!isState(res) || !mounted.current || outstanding.current > 0) return;
+    setData(res);
+    if (latestDraft.current === savedDraft.current && outstanding.current === 0 && !saveTimer.current) {
+      const text = res.instructions.text || '';
+      setDraft(text);
+      savedDraft.current = text;
+      latestDraft.current = text;
+      queuedDraft.current = text;
+    }
+    return res.profile.updatedAt;
+  }, [base, token, mock]);
+  const prevActive = useRef(active);
+  useEffect(() => {
+    const was = prevActive.current;
+    prevActive.current = active;
+    if (!active || off) return;
+    const on = () => !!dataRef.current && dataRef.current.profile.enabled;
+    if (!was && on()) refresh();
+    let timers = [];
+    const stop = () => {
+      timers.forEach(clearTimeout);
+      timers = [];
+    };
+    const onMessage = () => {
+      if (!on()) return;
+      stop();
+      const before = dataRef.current.profile.updatedAt;
+      let found = false;
+      PROFILE_CHECKS_MS.forEach((ms) => {
+        timers.push(
+          setTimeout(async () => {
+            if (found) return;
+            const updatedAt = await refresh();
+            if (updatedAt !== undefined && updatedAt !== before) {
+              found = true;
+              stop();
+            }
+          }, ms)
+        );
+      });
+    };
+    let last = 0;
+    const onReturn = () => {
+      if (document.hidden || !on() || Date.now() - last < PROFILE_RETURN_THROTTLE_MS) return;
+      last = Date.now();
+      refresh();
+    };
+    document.addEventListener('chatbot:message_sent', onMessage);
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return () => {
+      stop();
+      document.removeEventListener('chatbot:message_sent', onMessage);
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onReturn);
+    };
+  }, [active, off, refresh]);
+
   // Arriving from the chat's "Configure here" (#personalization) lands on the Profile (Penina, 2026-11-19).
   // The hash is read when the tab becomes active and its data is there, once per activation (the panel is mounted
   // hidden, so nothing could scroll before that).
@@ -614,6 +689,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, active, mock }) 
   };
   const saveDraft = () => {
     clearTimeout(saveTimer.current);
+    saveTimer.current = null;
     const text = latestDraft.current;
     // Reported before the write starts, so the header goes from "nothing" straight to "Saving changes…".
     if (onDirty) onDirty(text.length > MAX_TEXT ? 'over' : 'clean');

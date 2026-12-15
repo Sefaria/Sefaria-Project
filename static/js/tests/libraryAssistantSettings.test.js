@@ -1147,6 +1147,136 @@ describe('LibraryAssistantSettings', () => {
     });
   });
 
+  describe('Profile refresh', () => {
+    const props = (over = {}) => ({
+      chatbot_user_token: 'tok',
+      chatbot_api_base_url: BASE,
+      libraryAssistantEnabled: true,
+      ...over,
+    });
+    const rerender = (over) =>
+      act(async () => void ReactDOM.render(<LibraryAssistantSettings {...props(over)} />, container));
+    const withProfile = (text, updatedAt, over = {}) =>
+      state({ profile: { ...state().profile, text, updatedAt, ...over } });
+    const OLD = withProfile('# Old\nOld text', '2026-01-01T00:00:00Z');
+    const NEW = withProfile('# New\nNew text', '2026-01-01T00:01:00Z');
+    const messageSent = () => act(async () => void document.dispatchEvent(new CustomEvent('chatbot:message_sent')));
+    const advance = (ms) =>
+      act(async () => {
+        jest.advanceTimersByTime(ms);
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      });
+    const gets = () => actions().filter((a) => a === 'get').length;
+    // Mounted on real timers; fake timers start after the first load.
+    const open = async (first = OLD, over = {}) => {
+      global.fetch.mockImplementation(() => reply(first));
+      await render(over);
+      jest.useFakeTimers();
+    };
+
+    it('waits 5s after a reply, fetches, shows the new Profile, then stops', async () => {
+      await open();
+      global.fetch.mockImplementation(() => reply(NEW));
+      await messageSent();
+      await advance(4999);
+      expect(gets()).toBe(1);
+      await advance(1);
+      expect(gets()).toBe(2);
+      expect(q('#profile').textContent).toContain('New text');
+      await advance(60000);
+      expect(gets()).toBe(2);
+    });
+
+    it('checks at 5, 15, 30 and 60s when the Profile never changes, then stops', async () => {
+      await open();
+      await messageSent();
+      await advance(60000);
+      expect(gets()).toBe(5);
+      await advance(120000);
+      expect(gets()).toBe(5);
+    });
+
+    it('keeps a pending typed edit, and takes the server text when nothing is pending', async () => {
+      const newer = state({
+        instructions: { text: 'server text', enabled: true, updatedAt: null },
+        profile: NEW.profile,
+      });
+      await open();
+      global.fetch.mockImplementation(() => reply(newer));
+      await type(q('#laInstructionsText'), 'typing');
+      await messageSent();
+      await advance(5000);
+      expect(q('#laInstructionsText').value).toBe('typing');
+      expect(q('#profile').textContent).toContain('New text');
+      await type(q('#laInstructionsText'), '');
+      await advance(INSTRUCTIONS_SAVE_MS);
+      await messageSent();
+      await advance(5000);
+      expect(q('#laInstructionsText').value).toBe('server text');
+    });
+
+    it('does not apply a refresh that comes back while a write is out', async () => {
+      await open();
+      const calls = [];
+      global.fetch.mockImplementation((url, init) => {
+        const body = JSON.parse(init.body);
+        return new Promise((resolve) =>
+          calls.push({ body, answer: (st) => resolve({ ok: true, status: 200, json: () => st }) })
+        );
+      });
+      await messageSent();
+      await advance(5000);
+      const refreshCall = calls.find((c) => c.body.action === 'get');
+      await check(q('#laProfile'), false);
+      await advance(0);
+      await act(async () => refreshCall.answer(NEW));
+      expect(q('#profile').textContent).not.toContain('New text');
+    });
+
+    it('sends nothing after unmount and logs no warning', async () => {
+      const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      await open();
+      await messageSent();
+      unmount();
+      await advance(120000);
+      expect(gets()).toBe(1);
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
+
+    it('does nothing when the tab is inactive or the Profile is off, and refreshes once on activation', async () => {
+      await open(OLD, { active: false });
+      await messageSent();
+      await advance(120000);
+      expect(gets()).toBe(1);
+      await rerender({ active: true });
+      expect(gets()).toBe(2);
+      await rerender({ active: true });
+      expect(gets()).toBe(2);
+      unmount();
+      jest.useRealTimers();
+      global.fetch.mockClear();
+      await open(withProfile('', null, { enabled: false }));
+      await messageSent();
+      await advance(120000);
+      expect(gets()).toBe(1);
+    });
+
+    it('shows no error and keeps buttons enabled when a refresh fails', async () => {
+      global.fetch.mockImplementation(() => reply(OLD));
+      await render();
+      const buttons = () => [...container.querySelectorAll('button')].map((b) => b.disabled);
+      const before = buttons();
+      jest.useFakeTimers();
+      global.fetch.mockImplementation(() => Promise.reject(new Error('offline')));
+      await messageSent();
+      await advance(5000);
+      expect(gets()).toBe(2);
+      expect(q('[role="alert"]')).toBeNull();
+      expect(buttons()).toEqual(before);
+    });
+  });
+
   it('does not update state after unmount', async () => {
     let finish;
     global.fetch.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
