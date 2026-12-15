@@ -23,6 +23,7 @@ import {
 import Util from './sefaria/util';
 import Button from './common/Button';
 import LibraryAssistantStar from './LibraryAssistantStar';
+import { hasChoice, isSiddurPersonalizationOn, siddurUrl } from './sefaria/siddur';
 
 // The "✦ Library Assistant" pill in the header, just before search: opens the assistant widget
 const LibraryAssistantHeaderLink = () => {
@@ -496,6 +497,31 @@ const LoggedOutButtons = ({ mobile, loginOnly, openURL, close }) => {
   );
 };
 
+// My Siddur in the mobile menu: for a logged-in reader who saved a siddur in the My Siddur sheet, the
+// siddur's first section (the book's table of contents until that is known). Null for anyone else,
+// including a logged-in reader who only continued without saving.
+const useMySiddurMenuHref = (visible) => {
+  const book = isSiddurPersonalizationOn() && Sefaria._uid && hasChoice() ? Sefaria.siddurBook : null;
+  const [firstSection, setFirstSection] = useState(null); // {book, ref}
+  useEffect(() => {
+    if (!visible || !book) {
+      return;
+    }
+    let current = true;
+    Sefaria.getIndexDetails(book).then(
+      (details) => current && details?.firstSectionRef && setFirstSection({ book, ref: details.firstSectionRef }),
+      () => {}
+    );
+    return () => {
+      current = false;
+    };
+  }, [visible, book]);
+  if (!book) {
+    return null;
+  }
+  return firstSection?.book === book ? siddurUrl(firstSection.ref, book) : '/' + Sefaria.normRef(book);
+};
+
 const MobileNavMenu = ({
   onRefClick,
   showSearch,
@@ -516,6 +542,13 @@ const MobileNavMenu = ({
     close();
     document.dispatchEvent(new CustomEvent('chatbot:open', { detail: { source: 'mobile_nav_menu' } }));
   };
+  const mySiddurHref = useMySiddurMenuHref(visible);
+  const textsLink = (
+    <a href="/texts" onClick={close} className="textsPageLink">
+      <img src="/static/icons/book.svg" alt={Sefaria._('Texts')} />
+      <InterfaceText>header.texts</InterfaceText>
+    </a>
+  );
 
   return (
     <nav className={classes} aria-label="Mobile navigation menu">
@@ -531,10 +564,20 @@ const MobileNavMenu = ({
       </div>
       {module === Sefaria.LIBRARY_MODULE && (
         <>
-          <a href="/texts" onClick={close} className="textsPageLink">
-            <img src="/static/icons/book.svg" alt={Sefaria._('Texts')} />
-            <InterfaceText>header.texts</InterfaceText>
-          </a>
+          {mySiddurHref ? (
+            // Texts • My Siddur, styled like the language toggle's English • עברית
+            <div className="mobileTextsAndMySiddur">
+              {textsLink}
+              <span className="separator" aria-hidden="true">
+                •
+              </span>
+              <a href={mySiddurHref} onClick={close} className="mySiddurMenuLink" data-testid="my-siddur-menu-link">
+                <InterfaceText>my_siddur.title</InterfaceText>
+              </a>
+            </div>
+          ) : (
+            textsLink
+          )}
           <a href={'/topics'} onClick={close}>
             <img src="/static/icons/topic.svg" alt={Sefaria._('common.topics')} />
             <InterfaceText>common.topics</InterfaceText>
