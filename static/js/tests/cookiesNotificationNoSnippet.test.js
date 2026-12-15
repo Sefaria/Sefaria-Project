@@ -1,6 +1,6 @@
 /* Testing done using Jest */
 // Googlebot renders the page without cookies, so it always sees the cookie banner. The banner is
-// marked data-nosnippet so Google leaves its text out of search result snippets (sc-48451).
+// marked data-nosnippet so Google leaves its text out of search result snippets.
 jest.mock('react-image-crop/dist/ReactCrop.css', () => ({}));
 
 import React from 'react';
