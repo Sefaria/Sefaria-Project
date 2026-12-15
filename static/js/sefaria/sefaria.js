@@ -3063,6 +3063,10 @@ Sefaria = extend(Sefaria, {
     const object = Sefaria.tocObjectByCategories(cats);
     return object ? Sefaria.util.clone(object.contents) : [];
   },
+  isSiddur: function (categories) {
+    // The Siddurim (Liturgy > Siddur) have Siddur as their last category
+    return categories?.slice(-1)[0] === 'Siddur';
+  },
   categoryAttribution: function (categories) {
     var attributions = [
       {

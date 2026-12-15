@@ -47,6 +47,7 @@ jest.mock('../sefaria/sefaria', () => ({
     _: (k) => k,
     interfaceLang: 'english',
     categoryAttribution: () => null,
+    isSiddur: (categories) => categories?.slice(-1)[0] === 'Siddur',
     normRef: (r) => r.replace(/ /g, '_'),
     hebrew: { isHebrew: () => false },
     sheets: { getSheetTitle: (t) => t },
@@ -84,7 +85,10 @@ const makeControls = ({
   };
   const controls = new ReaderControls(props);
   controls.props = props;
-  controls.state = { displayVersionTitle: versionTitle ? { en: versionTitle, he: versionTitle } : {} };
+  controls.state = {
+    ...controls.state,
+    displayVersionTitle: versionTitle ? { en: versionTitle, he: versionTitle } : {},
+  };
   return controls;
 };
 
@@ -159,26 +163,28 @@ describe('Change translation link', () => {
       return controls;
     };
 
-    test('shows the full name on hover only when it is cut off', () => {
+    test('holds the full name only when it is cut off', () => {
       const cut = withVersionLine(makeControls(), { cut: true });
-      cut.showVersionTooltip();
+      cut.updateVersionTooltip();
       expect(cut.state.versionTooltip).toBe('The William Davidson Talmud (Koren - Steinsaltz)');
-      cut.hideVersionTooltip();
 
       const fits = withVersionLine(makeControls(), { cut: false });
-      fits.showVersionTooltip();
+      fits.updateVersionTooltip();
       expect(fits.setState).not.toHaveBeenCalled();
     });
 
-    test('Escape and mouse leave hide it', () => {
+    test('Escape hides it until the pointer leaves', () => {
       const controls = withVersionLine(makeControls(), { cut: true });
-      controls.showVersionTooltip();
+      controls.updateVersionTooltip();
+      controls.onVersionMouseEnter();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      expect(controls.state.versionTooltip).toBeNull();
+      expect(controls.state.versionTooltipDismissed).toBe(true);
 
-      controls.showVersionTooltip();
-      controls.hideVersionTooltip();
-      expect(controls.state.versionTooltip).toBeNull();
+      controls.onVersionMouseLeave();
+      expect(controls.state.versionTooltipDismissed).toBe(false);
+      // No longer listening once the pointer has left
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(controls.state.versionTooltipDismissed).toBe(false);
     });
   });
 });

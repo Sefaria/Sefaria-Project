@@ -1406,33 +1406,55 @@ class ReaderControls extends Component {
     super(props);
     this.state = {
       displayVersionTitle: {}, // lang codes as keys and version title to display in header as values. prefers shortVersionTitle when available but falls back on versionTitle
-      versionTooltip: null, // the full version line, while it is hovered and cut off with "…"
+      versionTooltip: null, // the full version line, while it is cut off with "…"
+      versionTooltipDismissed: false, // Escape hid the tooltip until the pointer leaves
     };
     this.versionRef = React.createRef();
   }
   // A version name that doesn't fit ends in "…"; hovering it shows the whole name in the page's tooltip.
+  // Measured after render and when the line's width changes, not on hover.
   // Screen readers already get the whole name from the text. Escape hides the tooltip (WCAG 1.4.13).
-  showVersionTooltip = () => {
+  updateVersionTooltip = () => {
     const el = this.versionRef.current;
-    if (el && el.scrollWidth > el.clientWidth + 1) {
-      // Category attribution and version title, as separate words
-      const text = [...el.children]
-        .map((child) => child.textContent.trim())
-        .filter(Boolean)
-        .join(' ');
+    const text =
+      el?.scrollWidth > el?.clientWidth + 1
+        ? // Category attribution and version title, as separate words
+          [...el.children]
+            .map((child) => child.textContent.trim())
+            .filter(Boolean)
+            .join(' ')
+        : null;
+    if (text !== this.state.versionTooltip) {
       this.setState({ versionTooltip: text });
+    }
+  };
+  // The version line mounts and unmounts with the version title, so observe whichever element is there now
+  observeVersionLine = () => {
+    const el = this.versionRef.current;
+    if (el === this.observedVersionLine) {
+      return;
+    }
+    this.versionResizeObserver?.disconnect();
+    this.observedVersionLine = el;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      this.versionResizeObserver = new ResizeObserver(this.updateVersionTooltip);
+      this.versionResizeObserver.observe(el);
+    }
+  };
+  onVersionMouseEnter = () => {
+    if (this.state.versionTooltip) {
       document.addEventListener('keydown', this.hideVersionTooltipOnEscape);
     }
   };
-  hideVersionTooltip = () => {
+  onVersionMouseLeave = () => {
     document.removeEventListener('keydown', this.hideVersionTooltipOnEscape);
-    if (this.state.versionTooltip) {
-      this.setState({ versionTooltip: null });
+    if (this.state.versionTooltipDismissed) {
+      this.setState({ versionTooltipDismissed: false });
     }
   };
   hideVersionTooltipOnEscape = (e) => {
     if (e.key === 'Escape') {
-      this.hideVersionTooltip();
+      this.setState({ versionTooltipDismissed: true });
     }
   };
   openTextConnectionsPanel(e) {
@@ -1486,8 +1508,19 @@ class ReaderControls extends Component {
   }
   componentDidMount() {
     this.loadTranslations();
+    this.observeVersionLine();
+    this.updateVersionTooltip();
   }
   componentDidUpdate(prevProps, prevState) {
+    this.observeVersionLine();
+    // Width changes are the ResizeObserver's; here, a different version line
+    if (
+      this.props.data !== prevProps.data ||
+      this.props.settings.language !== prevProps.settings.language ||
+      this.state.displayVersionTitle !== prevState.displayVersionTitle
+    ) {
+      this.updateVersionTooltip();
+    }
     if (
       this.props.data &&
       (this.shouldShowVersion() !== this.shouldShowVersion(prevProps) ||
@@ -1502,6 +1535,7 @@ class ReaderControls extends Component {
       this.state.runningQuery.cancel();
     }
     document.removeEventListener('keydown', this.hideVersionTooltipOnEscape);
+    this.versionResizeObserver?.disconnect();
   }
   stopPropagation(e) {
     e.stopPropagation();
@@ -1536,8 +1570,7 @@ class ReaderControls extends Component {
     if (categoryAttribution && displayVersionTitle) {
       displayVersionTitle = `(${displayVersionTitle})`;
     }
-    // No "Change translation" link in the Siddurim (Liturgy > Siddur), the same test TextCategoryPage uses
-    const isSiddur = data?.categories?.slice(-1)[0] === 'Siddur';
+    const isSiddur = Sefaria.isSiddur(data?.categories);
     const changeTranslationLabel = Sefaria._('reader_controls.change_translation');
     const changeTranslationShortLabel = Sefaria._('reader_controls.change_translation_short');
     const url = this.props.sheetID
@@ -1598,21 +1631,23 @@ class ReaderControls extends Component {
           </a>
           <div className="readerTextVersionRow">
             <span
-              className={classNames('readerTextVersionTip', { 'tooltip-toggle': !!this.state.versionTooltip })}
+              className={classNames('readerTextVersionTip', {
+                'tooltip-toggle': !!this.state.versionTooltip && !this.state.versionTooltipDismissed,
+              })}
               data-tooltip={this.state.versionTooltip || undefined}
-              onMouseEnter={this.showVersionTooltip}
-              onMouseLeave={this.hideVersionTooltip}
+              onMouseEnter={this.onVersionMouseEnter}
+              onMouseLeave={this.onVersionMouseLeave}
             >
-              <a href={url} tabIndex={-1} className="readerTextVersion" dir="auto" ref={this.versionRef}>
-                {categoryAttribution ? <CategoryAttribution categories={data.categories} linked={false} /> : null}
-                {this.shouldShowVersion() && displayVersionTitle ? (
+              <span className="readerTextVersion" dir="auto" ref={this.versionRef}>
+                {categoryAttribution && <CategoryAttribution categories={data.categories} linked={false} />}
+                {this.shouldShowVersion() && displayVersionTitle && (
                   <span className="readerTextVersion">
                     <span className="en">{displayVersionTitle}</span>
                   </span>
-                ) : null}
-              </a>
+                )}
+              </span>
             </span>
-            {this.shouldShowVersion() && displayVersionTitle && !isSiddur ? (
+            {this.shouldShowVersion() && displayVersionTitle && !isSiddur && (
               // Replaces the "Want to change the translation?" banner.
               // Mobile shows the short label; the button's name is always the full one.
               <button
@@ -1635,7 +1670,7 @@ class ReaderControls extends Component {
                   {changeTranslationShortLabel}
                 </span>
               </button>
-            ) : null}
+            )}
           </div>
         </div>
       </div>

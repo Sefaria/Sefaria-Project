@@ -1,0 +1,114 @@
+:root {
+  --bp-tablet-min: 843px;
+  --bp-desktop-min: 1087px;
+}
+
+.readerControls:has(.changeTranslationLink) {
+  container: reader-controls/inline-size;
+}
+.readerControls .readerTextToc {
+  --change-translation-long: inline;
+  --change-translation-short: none;
+  --change-translation-hit-area: -3px -2px;
+  --change-translation-row-padding: 0;
+}
+@media (max-width: 842px) {
+  .readerControls .readerTextToc {
+    --change-translation-long: none;
+    --change-translation-short: inline;
+    --change-translation-hit-area: -13px -4px;
+    --change-translation-row-padding: 8px;
+  }
+}
+.singlePanel .readerControls .readerTextToc {
+  --change-translation-long: none;
+  --change-translation-short: inline;
+  --change-translation-hit-area: -13px -4px;
+  --change-translation-row-padding: 8px;
+}
+@container reader-controls (max-width: 600px) {
+  .readerControls .readerTextToc {
+    --change-translation-long: none;
+    --change-translation-short: inline;
+    --change-translation-hit-area: -13px -4px;
+    --change-translation-row-padding: 8px;
+  }
+}
+.readerControls .readerTextToc .readerTextTocBox:has(.changeTranslationLink) {
+  overflow: visible;
+}
+.readerControls .readerTextToc .readerTextVersionRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-inline: var(--change-translation-row-padding);
+}
+.readerControls .readerTextToc .readerTextVersionTip {
+  position: relative;
+  display: block;
+  min-width: 0;
+  line-height: inherit;
+}
+.readerControls .readerTextToc .readerTextVersionTip.tooltip-toggle::before {
+  content: attr(data-tooltip);
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(320px, 90vw);
+  line-height: 18px;
+  white-space: normal;
+  z-index: 10;
+}
+.readerControls .readerTextToc .readerTextVersionTip.tooltip-toggle:hover::before {
+  pointer-events: auto;
+}
+.readerControls .readerTextToc .readerTextVersionTip > .readerTextVersion {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.readerControls .readerTextToc .changeTranslationLink {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: var(--english-sans-serif-font-family);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--sefaria-blue);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.interface-hebrew .readerControls .readerTextToc .changeTranslationLink {
+  font-family: var(--hebrew-sans-serif-font-family);
+}
+.readerControls .readerTextToc .changeTranslationLink:focus-visible {
+  outline: 2px solid var(--focus-blue);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.readerControls .readerTextToc .changeTranslationLink::after {
+  content: "";
+  position: absolute;
+  inset: var(--change-translation-hit-area);
+}
+.readerControls .readerTextToc .changeTranslationLink span {
+  font: inherit;
+}
+.readerControls .readerTextToc .changeTranslationLong {
+  display: var(--change-translation-long);
+}
+.readerControls .readerTextToc .changeTranslationShort {
+  display: var(--change-translation-short);
+}
+
+/*# sourceMappingURL=change-translation-link.css.map */
