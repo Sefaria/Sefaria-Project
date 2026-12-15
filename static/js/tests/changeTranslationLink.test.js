@@ -163,28 +163,26 @@ describe('Change translation link', () => {
       return controls;
     };
 
-    test('holds the full name only when it is cut off', () => {
+    test('shows the full name on hover only when it is cut off', () => {
       const cut = withVersionLine(makeControls(), { cut: true });
-      cut.updateVersionTooltip();
+      cut.showVersionTooltip();
       expect(cut.state.versionTooltip).toBe('The William Davidson Talmud (Koren - Steinsaltz)');
+      cut.hideVersionTooltip();
 
       const fits = withVersionLine(makeControls(), { cut: false });
-      fits.updateVersionTooltip();
+      fits.showVersionTooltip();
       expect(fits.setState).not.toHaveBeenCalled();
     });
 
-    test('Escape hides it until the pointer leaves', () => {
+    test('Escape and mouse leave hide it', () => {
       const controls = withVersionLine(makeControls(), { cut: true });
-      controls.updateVersionTooltip();
-      controls.onVersionMouseEnter();
+      controls.showVersionTooltip();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      expect(controls.state.versionTooltipDismissed).toBe(true);
+      expect(controls.state.versionTooltip).toBeNull();
 
-      controls.onVersionMouseLeave();
-      expect(controls.state.versionTooltipDismissed).toBe(false);
-      // No longer listening once the pointer has left
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      expect(controls.state.versionTooltipDismissed).toBe(false);
+      controls.showVersionTooltip();
+      controls.hideVersionTooltip();
+      expect(controls.state.versionTooltip).toBeNull();
     });
   });
 });

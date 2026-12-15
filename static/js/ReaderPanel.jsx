@@ -1406,55 +1406,34 @@ class ReaderControls extends Component {
     super(props);
     this.state = {
       displayVersionTitle: {}, // lang codes as keys and version title to display in header as values. prefers shortVersionTitle when available but falls back on versionTitle
-      versionTooltip: null, // the full version line, while it is cut off with "…"
-      versionTooltipDismissed: false, // Escape hid the tooltip until the pointer leaves
+      versionTooltip: null, // the full version line, while it is hovered and cut off with "…"
     };
     this.versionRef = React.createRef();
   }
   // A version name that doesn't fit ends in "…"; hovering it shows the whole name in the page's tooltip.
-  // Measured after render and when the line's width changes, not on hover.
+  // Measured on hover, the only time it's needed, so window and panel resizes need no tracking.
   // Screen readers already get the whole name from the text. Escape hides the tooltip (WCAG 1.4.13).
-  updateVersionTooltip = () => {
+  showVersionTooltip = () => {
     const el = this.versionRef.current;
-    const text =
-      el?.scrollWidth > el?.clientWidth + 1
-        ? // Category attribution and version title, as separate words
-          [...el.children]
-            .map((child) => child.textContent.trim())
-            .filter(Boolean)
-            .join(' ')
-        : null;
-    if (text !== this.state.versionTooltip) {
+    if (el?.scrollWidth > el?.clientWidth + 1) {
+      // Category attribution and version title, as separate words
+      const text = [...el.children]
+        .map((child) => child.textContent.trim())
+        .filter(Boolean)
+        .join(' ');
       this.setState({ versionTooltip: text });
-    }
-  };
-  // The version line mounts and unmounts with the version title, so observe whichever element is there now
-  observeVersionLine = () => {
-    const el = this.versionRef.current;
-    if (el === this.observedVersionLine) {
-      return;
-    }
-    this.versionResizeObserver?.disconnect();
-    this.observedVersionLine = el;
-    if (el && typeof ResizeObserver !== 'undefined') {
-      this.versionResizeObserver = new ResizeObserver(this.updateVersionTooltip);
-      this.versionResizeObserver.observe(el);
-    }
-  };
-  onVersionMouseEnter = () => {
-    if (this.state.versionTooltip) {
       document.addEventListener('keydown', this.hideVersionTooltipOnEscape);
     }
   };
-  onVersionMouseLeave = () => {
+  hideVersionTooltip = () => {
     document.removeEventListener('keydown', this.hideVersionTooltipOnEscape);
-    if (this.state.versionTooltipDismissed) {
-      this.setState({ versionTooltipDismissed: false });
+    if (this.state.versionTooltip) {
+      this.setState({ versionTooltip: null });
     }
   };
   hideVersionTooltipOnEscape = (e) => {
     if (e.key === 'Escape') {
-      this.setState({ versionTooltipDismissed: true });
+      this.hideVersionTooltip();
     }
   };
   openTextConnectionsPanel(e) {
@@ -1508,19 +1487,8 @@ class ReaderControls extends Component {
   }
   componentDidMount() {
     this.loadTranslations();
-    this.observeVersionLine();
-    this.updateVersionTooltip();
   }
   componentDidUpdate(prevProps, prevState) {
-    this.observeVersionLine();
-    // Width changes are the ResizeObserver's; here, a different version line
-    if (
-      this.props.data !== prevProps.data ||
-      this.props.settings.language !== prevProps.settings.language ||
-      this.state.displayVersionTitle !== prevState.displayVersionTitle
-    ) {
-      this.updateVersionTooltip();
-    }
     if (
       this.props.data &&
       (this.shouldShowVersion() !== this.shouldShowVersion(prevProps) ||
@@ -1535,7 +1503,6 @@ class ReaderControls extends Component {
       this.state.runningQuery.cancel();
     }
     document.removeEventListener('keydown', this.hideVersionTooltipOnEscape);
-    this.versionResizeObserver?.disconnect();
   }
   stopPropagation(e) {
     e.stopPropagation();
@@ -1631,12 +1598,10 @@ class ReaderControls extends Component {
           </a>
           <div className="readerTextVersionRow">
             <span
-              className={classNames('readerTextVersionTip', {
-                'tooltip-toggle': !!this.state.versionTooltip && !this.state.versionTooltipDismissed,
-              })}
+              className={classNames('readerTextVersionTip', { 'tooltip-toggle': !!this.state.versionTooltip })}
               data-tooltip={this.state.versionTooltip || undefined}
-              onMouseEnter={this.onVersionMouseEnter}
-              onMouseLeave={this.onVersionMouseLeave}
+              onMouseEnter={this.showVersionTooltip}
+              onMouseLeave={this.hideVersionTooltip}
             >
               <span className="readerTextVersion" dir="auto" ref={this.versionRef}>
                 {categoryAttribution && <CategoryAttribution categories={data.categories} linked={false} />}

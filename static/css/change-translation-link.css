@@ -61,7 +61,6 @@
   max-width: min(320px, 90vw);
   line-height: 18px;
   white-space: normal;
-  z-index: 10;
 }
 .readerControls .readerTextToc .readerTextVersionTip.tooltip-toggle:hover::before {
   pointer-events: auto;
