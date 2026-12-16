@@ -57,6 +57,9 @@ jest.mock('../sefaria/sefaria', () => ({
   },
 }));
 
+import fs from 'fs';
+import React from 'react';
+import ReactDOM from 'react-dom';
 import { ReaderControls } from '../ReaderPanel';
 
 const makeControls = ({
@@ -151,13 +154,177 @@ describe('Change translation link', () => {
     });
   });
 
-  test('sends a click analytics event with the current version title', () => {
-    const { props } = findLink(makeControls());
-    expect(props['data-anl-event']).toBe('change_translation_click:click');
-    expect(props['data-anl-from']).toBe('Revised JPS, 2023');
-    // Without the parentheses the title gets beside a category attribution
-    const talmud = findLink(makeControls({ versionTitle: 'Koren - Steinsaltz', categories: ['Talmud', 'Bavli'] }));
-    expect(talmud.props['data-anl-from']).toBe('Koren - Steinsaltz');
+  // Runs the real analyticsEventTracker.js over the mounted header, with stand-ins for the
+  // browser's observers, which this jsdom lacks
+  describe('analytics', () => {
+    let container, mutationObservers, visibilityObservers, text;
+
+    const versions = (...titles) => titles.map((versionTitle) => ({ versionTitle, shortVersionTitle: 'Short name' }));
+    const makeText = (book, section, versionTitle = `${book} translation`, categories = ['Tanakh', 'Torah']) => ({
+      ref: `${book} ${section}`,
+      heRef: `${book} ${section}`,
+      indexTitle: book,
+      heIndexTitle: book,
+      book,
+      categories,
+      versionTitle,
+      available_versions: versions(versionTitle, 'Another translation'),
+    });
+    const show = (data, props = {}) => {
+      text = data || text;
+      ReactDOM.render(
+        <ReaderControls
+          data={data}
+          settings={{ language: 'english' }}
+          currentRef={text.ref}
+          currentMode={() => 'Text'}
+          currentCategory={() => 'Tanakh'}
+          multiPanel={true}
+          hasSidebar={false}
+          openConnectionsPanel={jest.fn()}
+          {...props}
+        />,
+        container
+      );
+      mutationObservers.forEach((observer) => observer.check());
+      visibilityObservers.forEach((observer) => observer.check());
+    };
+    const loadSection = (data, props) => {
+      show(null, props); // as ReaderPanel does: `data` is null until the text arrives
+      show(data, props);
+    };
+    const hide = () => show(text, { settings: { language: 'hebrew' } });
+    const sent = (name) => gtag.mock.calls.filter((call) => call[1] === name).map((call) => call[2]);
+    const button = () => container.querySelector('.changeTranslationLink');
+
+    beforeAll(() => {
+      jest.spyOn(console, 'error').mockImplementation(() => {}); // prop types this header doesn't need here
+      mutationObservers = [];
+      global.MutationObserver = class {
+        constructor(callback) {
+          this.callback = callback;
+          this.seen = new Set();
+          mutationObservers.push(this);
+        }
+        observe(root) {
+          this.root = root;
+        }
+        check() {
+          const addedNodes = [...this.root.querySelectorAll('*')].filter((el) => !this.seen.has(el));
+          addedNodes.forEach((el) => this.seen.add(el));
+          this.callback([{ addedNodes }]);
+        }
+      };
+      visibilityObservers = [];
+      global.IntersectionObserver = class {
+        constructor(callback) {
+          this.callback = callback;
+          this.targets = new Set();
+          visibilityObservers.push(this);
+        }
+        observe(el) {
+          this.targets.add(el);
+        }
+        unobserve(el) {
+          this.targets.delete(el);
+        }
+        check() {
+          [...this.targets].forEach((target) =>
+            this.callback([{ target, isIntersecting: document.contains(target) }], this)
+          );
+        }
+      };
+      global.gtag = jest.fn();
+      container = document.createElement('div');
+      container.id = 's2';
+      document.body.appendChild(container);
+      const source = fs.readFileSync('static/js/analyticsEventTracker.js', 'utf8');
+      new Function(`${source}; return AnalyticsEventTracker;`)().attach('#s2', ['click', 'scrollIntoView']);
+    });
+    beforeEach(() => gtag.mockClear());
+    afterEach(() => ReactDOM.unmountComponentAtNode(container));
+    afterAll(() => {
+      container.remove();
+      console.error.mockRestore();
+      delete global.MutationObserver;
+      delete global.IntersectionObserver;
+      delete global.gtag;
+    });
+
+    test('sends element_shown with the shared fields and the full version title', () => {
+      show(makeText('Genesis', 1, 'Tanakh: The Holy Scriptures, published by JPS'));
+      expect(sent('element_shown')).toEqual([
+        {
+          flow: 'reader',
+          element_type: 'link',
+          element_value: 'change_translation',
+          item_type: 'translation',
+          item_id: 'Tanakh: The Holy Scriptures, published by JPS',
+          book: 'Genesis',
+          category: 'Tanakh',
+        },
+      ]);
+      expect(sent('element_clicked')).toEqual([]);
+    });
+
+    test('sends element_shown once per book: not for new chapters, a redrawn button, another panel or a return', () => {
+      show(makeText('Exodus', 1));
+      loadSection(makeText('Exodus', 2));
+      hide();
+      expect(button()).toBeNull();
+      show(makeText('Exodus', 2));
+      expect(button()).not.toBeNull();
+      ReactDOM.unmountComponentAtNode(container); // a menu, or the mobile connections panel, replaces the header
+      show(makeText('Exodus', 3));
+      expect(sent('element_shown')).toHaveLength(1);
+
+      loadSection(makeText('Leviticus', 1)); // another book in the same panel
+      expect(sent('element_shown').map((fields) => fields.item_id)).toEqual([
+        'Exodus translation',
+        'Leviticus translation',
+      ]);
+      loadSection(makeText('Exodus', 1));
+      expect(sent('element_shown')).toHaveLength(2);
+    });
+
+    test('does not send element_shown while the button is hidden, and sends it once the button appears', () => {
+      const siddur = (section) => makeText('Siddur', section, 'Siddur translation', ['Liturgy', 'Siddur']);
+      show(makeText('Numbers', 1), { settings: { language: 'hebrew' } });
+      loadSection(siddur(1), { settings: { language: 'hebrew' } });
+      show(siddur(1));
+      show(null); // the next section is loading
+      expect(button()).toBeNull();
+      show(siddur(2));
+      loadSection({ ...makeText('Ruth', 1), available_versions: versions('Ruth translation') });
+      loadSection({ ...makeText('Ruth', 2), available_versions: versions('Ruth translation') });
+      expect(sent('element_shown')).toEqual([]);
+      loadSection(makeText('Numbers', 1));
+      expect(sent('element_shown')).toHaveLength(1);
+    });
+
+    test('sends element_clicked on every click, with the translation on screen at the time', () => {
+      show(makeText('Deuteronomy', 1, 'First translation'));
+      button().click();
+      button().click();
+      loadSection(makeText('Deuteronomy', 1, 'Second translation'));
+      button().click();
+      const clicks = sent('element_clicked');
+      expect(clicks.map((fields) => fields.item_id)).toEqual([
+        'First translation',
+        'First translation',
+        'Second translation',
+      ]);
+      expect(clicks[0]).toEqual({
+        flow: 'reader',
+        element_type: 'link',
+        element_value: 'change_translation',
+        item_type: 'translation',
+        item_id: 'First translation',
+        book: 'Deuteronomy',
+        category: 'Tanakh',
+      });
+      expect(sent('element_shown')).toHaveLength(1);
+    });
   });
 
   describe('version name tooltip', () => {
