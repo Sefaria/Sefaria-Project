@@ -657,6 +657,9 @@ def mark_confirmation_sent(user, sent):
 # --- Projects ----------------------------------------------------------------
 
 
+WEBSITE_REQUIRED_ERROR = "Add the project's website to make it public."
+
+
 def clean_project_fields(data):
     if not isinstance(data, dict):
         raise InputError("The project must be a JSON object.")
@@ -687,6 +690,9 @@ def clean_project_fields(data):
                 raise ValidationError("not a public host name")
         except ValidationError:
             raise InputError("The website is not a valid web address.")
+    elif fields["visibility"] == "public":
+        # Public projects are listed on Powered by Sefaria, and a listing links to the project.
+        raise InputError(WEBSITE_REQUIRED_ERROR)
     if fields["contactEmail"]:
         try:
             validate_email(fields["contactEmail"])

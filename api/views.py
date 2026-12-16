@@ -32,7 +32,7 @@ class Text(View):
 
     def dispatch(self, request, *args, **kwargs):
         try:
-            self.oref = Ref.instantiate_ref_with_legacy_parse_fallback(kwargs["tref"])
+            self.oref = Ref.instantiate_ref_with_legacy_parse_fallback(kwargs["tref"], fallback_to_partial_match=False)
         except Exception as e:
             if not isinstance(e, InputError):
                 error_logger.exception("Unexpected error parsing ref in v3 texts view", tref=kwargs.get("tref"))
