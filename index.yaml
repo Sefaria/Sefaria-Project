@@ -92,6 +92,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.99.0-designreader-next-design-dc6fea6.1.tgz
     version: 0.99.0-designreader-next-design-dc6fea6.1
   - apiVersion: v2
+    appVersion: v7.26.12
+    created: "2026-12-16T19:18:08.749354358Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: c43dd8242bdca07ac773999fc7defa8a6f8bfab505ff1a2231c530116cb3da50
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.3-weblate.1.tgz
+    version: 0.98.3-weblate.1
+  - apiVersion: v2
     appVersion: v7.26.11
     created: "2026-12-16T11:03:01.181666878Z"
     description: Chart to deploy complete Sefaria environment
@@ -27705,4 +27720,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-16T16:57:41.444900201Z"
+generated: "2026-12-16T19:18:08.745251545Z"
