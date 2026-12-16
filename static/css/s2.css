@@ -19376,8 +19376,8 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .mySiddurHeader h2 {
   margin: 0;
   font-size: var(--sans-serif-h3-font-size); /* 22px: text-*-system-h3 */
-  font-weight: 400; /* the design system has no 500 weight */
-  line-height: 1.4;
+  font-weight: 400; /* NO TOKEN: font weight; the design system has no 500 */
+  line-height: 1.4; /* NO TOKEN: line-height */
   color: var(--text-primary);
   text-transform: none;
   letter-spacing: normal;
@@ -19410,7 +19410,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .mySiddurPrompt {
   margin: var(--spacing-small) 0 var(--spacing-large);
   font-size: var(--sans-serif-body-font-size);
-  line-height: 1.4;
+  line-height: 1.4; /* NO TOKEN: line-height */
   color: var(--text-secondary);
 }
 .mySiddurNusachim {
@@ -19441,7 +19441,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   justify-content: space-between;
   gap: var(--spacing-small);
   font-size: var(--sans-serif-body-font-size); /* text-*-system-body-regular */
-  line-height: 1.4;
+  line-height: 1.4; /* NO TOKEN: line-height */
   color: var(--text-primary);
 }
 .mySiddurNusachNameHe {
@@ -19461,7 +19461,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   gap: var(--spacing-small);
   min-height: var(--spacing-5xlarge); /* 44px tap target */
   font-size: var(--sans-serif-body-font-size);
-  line-height: 1.4;
+  line-height: 1.4; /* NO TOKEN: line-height */
   color: var(--text-primary);
   cursor: pointer;
 }
@@ -19495,7 +19495,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   background: none;
   color: var(--action-secondary);
   font-size: var(--sans-serif-body-font-size);
-  line-height: 1.4;
+  line-height: 1.4; /* NO TOKEN: line-height */
   text-decoration: underline;
   text-underline-offset: var(--spacing-2xsmall);
   cursor: pointer;
@@ -19520,11 +19520,11 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .mySiddurClose:focus-visible,
 .mySiddurQuiet:focus-visible,
 .mySiddurMenuChange:focus-visible {
-  outline: var(--border-width-thick) solid var(--focus-blue);
+  outline: var(--border-width-thick) solid var(--focus-blue); /* not --border-focus: its #CCCCCC is 1.6:1 on white, under WCAG 1.4.11 */
   outline-offset: var(--spacing-2xsmall);
 }
 .mySiddur input[type="radio"]:focus-visible {
-  outline: var(--border-width-thick) solid var(--focus-blue);
+  outline: var(--border-width-thick) solid var(--focus-blue); /* not --border-focus: its #CCCCCC is 1.6:1 on white, under WCAG 1.4.11 */
   outline-offset: var(--spacing-2xsmall);
 }
 @media (max-width: 540px) {
@@ -19582,14 +19582,14 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .mySiddurMenuTitle {
   margin-bottom: var(--spacing-xsmall);
   font-size: var(--sans-serif-small-font-size);
-  font-weight: 600; /* text-*-system-small-strong */
-  line-height: 1.4;
+  font-weight: 600; /* NO TOKEN: font weight (text-*-system-small-strong) */
+  line-height: 1.4; /* NO TOKEN: line-height */
   color: var(--text-secondary);
 }
 .mySiddurMenuValue {
   min-width: 0;
   font-size: var(--sans-serif-small-font-size); /* 14px, as the menu's other rows */
-  line-height: 1.4;
+  line-height: 1.4; /* NO TOKEN: line-height */
   color: var(--text-primary);
 }
 .mySiddurMenuChange {
@@ -19601,7 +19601,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   background: none;
   color: var(--text-link);
   font-size: var(--sans-serif-small-font-size); /* the same size as the version line it sits on */
-  line-height: 1.4;
+  line-height: 1.4; /* NO TOKEN: line-height */
   text-decoration: underline;
   text-underline-offset: var(--spacing-2xsmall);
   cursor: pointer;
@@ -19615,11 +19615,11 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 }
 @media (hover: hover) {
   .mySiddurMenuChange:hover {
-    color: var(--text-link-hovered);
+    color: var(--text-link-hover); /* design-system v1.2.0 (master since #4290) */
   }
 }
 .mySiddurMenuChange:active {
-  color: var(--text-link-hovered);
+  color: var(--text-link-hover); /* design-system v1.2.0 (master since #4290) */
 }
 
 /* Blind-pass finding 4 (Penina, 2026-12-09): the column widths stay as they were, so a shown key keeps its one line.
