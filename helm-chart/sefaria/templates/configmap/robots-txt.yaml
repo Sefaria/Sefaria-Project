@@ -1,3 +1,35 @@
+{{- /*
+The rules every crawler gets on an indexable environment. Included once per User-agent group below: a crawler that
+finds a group naming it follows only that group and ignores the "*" group, so a named group must carry all of these.
+No blank lines inside: some parsers end a group at a blank line.
+*/ -}}
+{{- define "sefaria.robotsTxtRules" -}}
+Disallow: /activity/
+Disallow: /login?next=*
+Disallow: /register?next=*
+#
+# Search results
+Disallow: /search
+#
+# Page variants that only change the display; the plain page is the canonical one.
+# Not listed on purpose:
+#   lang: the linker on other sites links here with ?lang=, and a crawler must fetch those URLs to see
+#     that they are the plain page (rel=canonical). Two API calls that pages need to render use it too.
+#   ven/vhe/ver: a specific translation.
+#   v: CSS/JS cache busting, which crawlers need to render pages.
+Disallow: /*?with=
+Disallow: /*&with=
+Disallow: /*?lang2=
+Disallow: /*&lang2=
+Disallow: /*?aliyot=
+Disallow: /*&aliyot=
+Disallow: /*?tab=
+Disallow: /*&tab=
+Disallow: /*?set-language-cookie
+Disallow: /*&set-language-cookie
+Disallow: /*?no_applink=
+Disallow: /*&no_applink=
+{{- end -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -11,28 +43,53 @@ data:
 {{- if .Values.nginx.disableScraping }}
     Disallow: /
 {{- else }}
-    Disallow: /activity/
-    Disallow: /login?next=*
-    Disallow: /register?next=*
+    {{- include "sefaria.robotsTxtRules" . | nindent 4 }}
 
-    # Search results
-    Disallow: /search
+    # AhrefsBot honours Crawl-delay (seconds between requests). The rules are the same as for "*".
+    User-agent: AhrefsBot
+    Crawl-delay: 2
+    {{- include "sefaria.robotsTxtRules" . | nindent 4 }}
 
-    # Page variants that only change the display; the plain page is the canonical one.
-    # Not listed on purpose: lang (until the canonical URL drops it), ven/vhe/ver (a specific
-    # translation), v (CSS/JS cache busting, which crawlers need to render pages).
-    Disallow: /*?with=
-    Disallow: /*&with=
-    Disallow: /*?lang2=
-    Disallow: /*&lang2=
-    Disallow: /*?aliyot=
-    Disallow: /*&aliyot=
-    Disallow: /*?tab=
-    Disallow: /*&tab=
-    Disallow: /*?set-language-cookie
-    Disallow: /*&set-language-cookie
-    Disallow: /*?no_applink=
-    Disallow: /*&no_applink=
+    # Crawlers that collect text for training AI models: please take the library from the export instead of
+    # crawling it page by page. Every text, with its translations, links and licence, is one download:
+    #   https://github.com/Sefaria/Sefaria-Export
+    # Source sheets, collections and the pages about Sefaria are not in the export, so they stay open here.
+    # This file is served on every Sefaria host; sheets and collections live on the voices hosts.
+    # Not listed on purpose: Google-Extended and Applebot-Extended. They are not crawlers, so listing them
+    # would opt the site out of training without saving a request.
+    # CCBot (Common Crawl) is listed for now, but it is not only a training crawler: its public archive also
+    # feeds research and some search indexes. Take it out of this list if that reach matters more than the load.
+    User-agent: GPTBot
+    User-agent: ClaudeBot
+    User-agent: anthropic-ai
+    User-agent: CCBot
+    User-agent: Amazonbot
+    User-agent: Bytespider
+    User-agent: meta-externalagent
+    User-agent: cohere-training-data-crawler
+    User-agent: Diffbot
+    User-agent: Timpibot
+    User-agent: AI2Bot
+    # Allow lines come first: some parsers stop at the first rule that matches.
+    Allow: /$
+    Allow: /llms.txt
+    Allow: /sheets/
+    Allow: /collections
+    Allow: /about
+    Allow: /the-sefaria-story
+    Allow: /team
+    Allow: /strategy
+    Allow: /supporters
+    Allow: /testimonials
+    Allow: /educators
+    Allow: /products
+    Allow: /mobile
+    Allow: /jobs
+    Allow: /ways-to-give
+    Allow: /terms
+    Allow: /privacy-policy
+    {{- include "sefaria.robotsTxtRules" . | nindent 4 }}
+    Disallow: /
 
     Sitemap: https://www.sefaria.org/static/sitemaps/en/sitemapindex.xml
     Sitemap: https://www.sefaria.org.il/static/sitemaps/he/sitemapindex.xml
