@@ -101,6 +101,9 @@ func TestNA5KeyInAuthorizationHeader(t *testing.T) {
 	t.Run("gated", func(t *testing.T) {
 		resp, _ := checkDecision(t, enforce, "POST", "/api/knn-search", h)
 		wantDeny(t, resp, 401, CodeKeyRequired)
+		if !strings.Contains(resp.GetDeniedResponse().GetBody(), "not Authorization") {
+			t.Fatalf("body=%s", resp.GetDeniedResponse().GetBody())
+		}
 	})
 }
 

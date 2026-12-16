@@ -59,10 +59,11 @@ export const miscMock = () => {
 let current = null;
 const mounted = [];
 
-/* search: the address's query when the script loads, e.g. '?share' or '?continue'. */
-export const loadSettings = ({ search = '' } = {}) => {
+/* search: the address's query when the script loads, e.g. '?share' or '?continue'. historyState: the history entry's
+   state when it loads, as after a reload. */
+export const loadSettings = ({ search = '', historyState = null } = {}) => {
   jest.resetModules();
-  window.history.replaceState(null, '', '/settings/developer' + search);
+  window.history.replaceState(historyState, '', '/settings/developer' + search);
   if (!document.querySelector('meta[name="csrf-token"]')) {
     const meta = document.createElement('meta');
     meta.name = 'csrf-token';
@@ -160,7 +161,7 @@ export const PROFILE = {
   additionalEmail: '',
   termsAccepted: true,
   developerNews: false,
-  notADeveloper: false,
+  technicalLevel: 'very',
 };
 
 /* An account signed in with Google or Apple, never set up. */
@@ -193,7 +194,7 @@ export const project = (n, extra = {}) => ({
   poweredBy: {
     showName: false,
     currentRole: '',
-    isDeveloper: false,
+    technicalLevel: null,
     categories: [],
     sourceCode: '',
     tools: [],
@@ -213,7 +214,8 @@ export const project = (n, extra = {}) => ({
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 /* Answers fetch like powered_by/developer_views.py: every call returns the whole developer state. server.fail()
-   makes the next matching call (or every one, with times: Infinity) fail with the server's error message. */
+   makes the next matching call (or every one, with times: Infinity) fail with the server's error message, or with
+   an HTML page rather than JSON ({ html: true }), as Django answers a CSRF failure. */
 export const fakeServer = (initial = {}) => {
   const state = clone({
     developerEnabled: false,
@@ -326,6 +328,13 @@ export const fakeServer = (initial = {}) => {
     const failure = failures.find((f) => f.method === method && f.path.test(path) && f.times > 0);
     if (failure) {
       failure.times -= 1;
+      if (failure.html) {
+        return Promise.resolve({
+          ok: false,
+          status: failure.status,
+          json: () => Promise.reject(new SyntaxError('HTML')),
+        });
+      }
       return answer(failure.status, failure.error === undefined ? {} : { error: failure.error });
     }
     const reveal = method === 'POST' && path.match(/^keys\/([^/]+)\/value$/);
@@ -346,13 +355,14 @@ export const fakeServer = (initial = {}) => {
     state,
     requests,
     /* path: a string for the whole path, or a RegExp. */
-    fail: (method, path, status, error, { times = 1 } = {}) => {
+    fail: (method, path, status, error, { times = 1, html = false } = {}) => {
       failures.push({
         method,
         path: path instanceof RegExp ? path : new RegExp('^' + path.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$'),
         status,
         error,
         times,
+        html,
       });
     },
     /* The bodies sent to METHOD path, in order. */

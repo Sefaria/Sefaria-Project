@@ -24,6 +24,14 @@ class TechnicalExperience(models.TextChoices):
     OVER_10 = "10+ years", "10+ years"
 
 
+class TechnicalLevel(models.TextChoices):
+    """The answer to "What best describes you?" in developer settings."""
+
+    VERY = "very", "Very technical"
+    SOMEWHAT = "somewhat", "Somewhat technical"
+    NOT = "not", "Not technical"
+
+
 class Status(models.TextChoices):
     LIVE = "live", "Live"
     DEAD = "dead", "Dead"
@@ -83,6 +91,7 @@ class Project(models.Model):
         "creator",
         "creator_email",
         "is_developer",
+        "technical_level",
         "job_title",
         "found_sefaria",
         "submitter",
@@ -125,6 +134,14 @@ class Project(models.Model):
     is_developer = models.BooleanField(
         default=False,
         help_text='"I am a software developer professionally."',
+    )
+    technical_level = models.CharField(
+        max_length=16,
+        choices=TechnicalLevel.choices,
+        null=True,
+        blank=True,
+        help_text='The owner\'s answer to "What best describes you?" in developer settings. '
+        "is_developer is true for Very technical.",
     )
     job_title = models.CharField(max_length=255, blank=True, help_text="Current role / job title.")
     found_sefaria = models.TextField(blank=True, help_text="How they heard about Sefaria's data and tools.")
@@ -435,19 +452,19 @@ def new_key_value():
     return KEY_PREFIX + "".join(secrets.choice(KEY_ALPHABET) for _ in range(KEY_LENGTH))
 
 
-ORIGIN_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:\d{1,5})?$")
+DOMAIN_RE = re.compile(r"^([a-z0-9-]+(\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])$")
 
 
 def validate_allowed_origins(value):
     """
-    allowed_origins is a list of origins (scheme://host[:port], no path). The auth service loads
-    it as a list of strings, so anything else must never be stored.
+    allowed_origins is a list of domains (lowercase host, no scheme, port or path; IPv6 in
+    brackets). The auth service loads it as a list of strings, so anything else must never be stored.
     """
     if not isinstance(value, list):
-        raise ValidationError("Allowed origins must be a list.")
-    for origin in value:
-        if not isinstance(origin, str) or not ORIGIN_RE.match(origin):
-            raise ValidationError("%(origin)r is not an origin such as https://example.org.", params={"origin": origin})
+        raise ValidationError("Allowed domains must be a list.")
+    for domain in value:
+        if not isinstance(domain, str) or not DOMAIN_RE.match(domain):
+            raise ValidationError("%(domain)r is not a domain such as example.org.", params={"domain": domain})
 
 
 class ApiKey(models.Model):
@@ -466,7 +483,7 @@ class ApiKey(models.Model):
         blank=True,
         db_default=[],
         validators=[validate_allowed_origins],
-        help_text='Origins (e.g. "https://example.org") allowed to call with this key. Empty allows any.',
+        help_text='Domains (e.g. "example.org") whose sites, and their subdomains, may call with this key. Empty allows any.',
     )
     created_at = models.DateTimeField(auto_now_add=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
