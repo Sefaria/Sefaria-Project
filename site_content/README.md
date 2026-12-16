@@ -70,6 +70,16 @@ If the endpoint itself fails (database down, unexpected error) the JSON endpoint
 every dismissal. The mobile endpoint answers `null` with `no-store` instead, which the app ignores.
 Each rebuild logs `site_content_served` with the row counts.
 
+**Expected but empty.** `manage.py check_site_content --base-url https://www.sefaria.org` compares
+what the database says is live (enabled, inside its window, started and last saved at least 10
+minutes ago) with what the site serves at that URL: `promotions` per surface and locale, and the
+app's `/static/mobile/message-<locale>.json`. A live surface served empty, or a failing endpoint,
+is checked again after `--confirm-after` seconds (default 120); only a problem seen both times
+alerts: an error log `site_content_expected_but_empty`, a Sentry error, and a post to the Slack
+webhook in `SITE_CONTENT_ALERT_WEBHOOK_URL` when set. It exits 1 on an alert and does nothing
+while `SITE_CONTENT_SOURCE` is not `sefaria` (`--force` overrides). Meant to run every few
+minutes as a CronJob; `--dry-run` prints the alert without sending it.
+
 ## Admin item JSON
 
 `serializers.py` converts between models and the hub's item JSON (snake_case fields, nested
