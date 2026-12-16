@@ -158,3 +158,9 @@ rolls it back, uploading nothing. Media files are copied to `SITE_CONTENT_IMAGE_
 since the team page lists only members published in English. Job postings missing a start or end date
 are imported disabled and listed in the report, since the jobs page shows only postings with both
 dates; editors set the dates and switch them on in the hub.
+
+After an import, `./manage.py compare_mobile_message --strapi-url https://<strapi-host>` fetches the
+app's interrupting message from Strapi for each locale, builds the same message from this database,
+prints both when they differ, and lists every message that qualifies in the new endpoint's order. It
+exits 1 on any difference. The shipped apps read whatever `/static/mobile/message-<locale>.json`
+serves, so an identical body is what they will see after the switch.

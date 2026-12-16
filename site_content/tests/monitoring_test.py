@@ -9,6 +9,7 @@ from django.test import override_settings
 
 from site_content.models import Message, SidebarAd
 from site_content.monitoring import Problem, confirmed, expected_live, find_problems
+from site_content.public_api import build_mobile_message
 from site_content.serializers import apply_item
 
 from .helpers import banner_item, modal_item, sidebar_ad_item
@@ -160,3 +161,30 @@ def test_command_dry_run_sends_nothing(monkeypatch):
         out = run_command("--dry-run")
     assert "none served" in out
     post.assert_not_called()
+
+
+def run_compare(strapi_bodies):
+    out = StringIO()
+    response = mock.Mock()
+    response.json.side_effect = lambda: strapi_bodies.pop(0)
+    with (
+        mock.patch("site_content.management.commands.compare_mobile_message.timezone.now", return_value=NOW),
+        mock.patch("site_content.management.commands.compare_mobile_message.requests.get", return_value=response),
+    ):
+        call_command("compare_mobile_message", "--strapi-url", "https://cms.test", stdout=out)
+    return out.getvalue()
+
+
+def test_compare_mobile_message_same():
+    make(Message, modal_item(should_deploy_on_mobile=True, internal_name="eoy"))
+    ours = build_mobile_message("en", NOW)
+    out = run_compare([ours, None])
+    assert "== en: same; 1 qualifying" in out
+    assert "modal: eoy" in out
+
+
+def test_compare_mobile_message_reports_the_differing_field():
+    make(Message, modal_item(should_deploy_on_mobile=True, internal_name="eoy"))
+    theirs = dict(build_mobile_message("en", NOW), title="")
+    with pytest.raises(SystemExit):
+        run_compare([theirs, None])
