@@ -204,6 +204,7 @@ INSTALLED_APPS = (
     "django_user_agents",
     "rest_framework",
     "remote_config.apps.RemoteConfigConfig",
+    "site_content.apps.SiteContentConfig",
     #'easy_timezones'
     # Uncomment the next line to enable admin documentation:
     # 'django.contrib.admindocs',
