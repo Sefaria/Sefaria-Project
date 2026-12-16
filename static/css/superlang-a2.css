@@ -1,0 +1,875 @@
+/* Superlang concept a2 "Site Globe, Text Bar". Scope every rule under .sl-a2-* classes or body[data-superlang="a2"]. */
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+.sl-a2-bar,
+.sl-a2-panel,
+.sl-a2-trans,
+.sl-a2-sheetwrap,
+.sl-a2-globe {
+  --sl-a2-navy: #18345D;
+  --sl-a2-tint: #E9F2FC;
+  --sl-a2-rule: #E6E6E6;
+  --sl-a2-sans: "Roboto", "Helvetica Neue", Arial, sans-serif;
+  --sl-a2-serif: "Adobe Garamond Pro", "EB Garamond", Georgia, serif;
+  --sl-a2-heserif: "Taamey Frank", "Frank Ruhl Libre", "Times New Roman", serif;
+  --sl-a2-hesans: "Heebo", "Roboto", sans-serif;
+}
+.sl-a2-bar[dir="rtl"],
+.sl-a2-panel[dir="rtl"],
+.sl-a2-trans[dir="rtl"],
+.sl-a2-sheetwrap[dir="rtl"],
+.interface-hebrew .sl-a2-globe {
+  --sl-a2-sans: "Heebo", "Roboto", sans-serif;
+}
+/* The site sets every element's font from --english-font / --hebrew-font / --is-hebrew (fonts.css).
+   Our controls are sans in the interface language, whatever the reader panel around them uses. */
+.sl-a2-bar,
+.sl-a2-panel,
+.sl-a2-transhead,
+.sl-a2-langchips,
+.sl-a2-transfoot,
+.sl-a2-sheetwrap,
+.sl-a2-globe {
+  --english-font: var(--english-sans-serif-font-family, "Roboto", sans-serif);
+  --hebrew-font: var(--hebrew-sans-serif-font-family, "Heebo", sans-serif);
+  --is-hebrew: initial;
+}
+.sl-a2-bar[dir="rtl"],
+.sl-a2-panel[dir="rtl"],
+.sl-a2-trans[dir="rtl"] .sl-a2-transhead,
+.sl-a2-trans[dir="rtl"] .sl-a2-langchips,
+.sl-a2-trans[dir="rtl"] .sl-a2-transfoot,
+.sl-a2-sheetwrap[dir="rtl"],
+.interface-hebrew .sl-a2-globe {
+  --is-hebrew: ;
+}
+[class^="sl-a2-"],
+[class*=" sl-a2-"] {
+  box-sizing: border-box;
+}
+
+/* ── Chips ──────────────────────────────────────────────────────────────── */
+.sl-a2-chip {
+  flex: none;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 8px 0 9px;
+  border: 1px solid #CCC;
+  border-radius: 6px;
+  background: #fff;
+  color: #333;
+  font: 400 14px/1 var(--sl-a2-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sl-a2-chip:hover {
+  border-color: #999;
+}
+.sl-a2-chip.sl-a2-on {
+  border-color: var(--sl-a2-navy);
+  background: var(--sl-a2-tint);
+  color: var(--sl-a2-navy);
+  font-weight: 500;
+}
+.sl-a2-chip:focus-visible,
+.sl-a2-segbtn:focus-visible,
+.sl-a2-radio:focus-visible,
+.sl-a2-globebtn:focus-visible,
+.sl-a2-langchip:focus-visible,
+.sl-a2-sheetitem:focus-visible,
+.sl-a2-iconbtn:focus-visible,
+.sl-a2-linkbtn:focus-visible {
+  outline: 2px solid #4871BF;
+  outline-offset: 2px;
+}
+.sl-a2-pill {
+  height: 44px;
+  border-radius: 22px;
+  padding: 0 9px 0 12px;
+  font-size: 15px;
+}
+[dir="rtl"] .sl-a2-pill {
+  padding: 0 12px 0 9px;
+}
+.sl-a2-chev {
+  flex: none;
+}
+.sl-a2-chiplabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-a2-trtitle {
+  max-width: 220px;
+}
+.sl-a2-badge {
+  flex: none;
+  font: 500 9px/1.2 "Roboto", sans-serif;
+  color: var(--sl-a2-navy);
+  border: 1px solid var(--sl-a2-navy);
+  border-radius: 3px;
+  padding: 1px 3px;
+}
+.sl-a2-toggle {
+  gap: 5px;
+  padding: 0 10px 0 9px;
+}
+.sl-a2-toggle.sl-a2-pointed span {
+  font-family: var(--sl-a2-heserif);
+  font-size: 17px;
+}
+.sl-a2-alefA {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  color: var(--sl-a2-navy);
+  flex: none;
+}
+.sl-a2-alefA-a {
+  font-family: "Roboto", sans-serif;
+  font-weight: 500;
+  position: relative;
+  top: -0.17em;
+}
+.sl-a2-alefA-he {
+  font-family: "Heebo", sans-serif;
+  font-weight: 500;
+  position: relative;
+  top: 0.17em;
+  margin-left: 1px;
+}
+.sl-a2-aa {
+  font: 400 16px/1 var(--sl-a2-serif);
+}
+.sl-a2-aa span {
+  font-family: inherit;
+  font-size: 12px;
+}
+.sl-a2-div {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  background: #DADADA;
+  margin: 0 4px;
+}
+.sl-a2-label {
+  font: 400 13px var(--sl-a2-sans);
+  color: #666;
+}
+
+/* ── Segmented controls ─────────────────────────────────────────────────── */
+.sl-a2-seg {
+  flex: none;
+  display: inline-flex;
+  border: 1px solid #BDBDBD;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+.sl-a2-segbtn {
+  width: 36px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  color: #333;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font: 400 14px/1 var(--sl-a2-sans);
+}
+.sl-a2-segbtn + .sl-a2-segbtn {
+  border-inline-start: 1px solid #BDBDBD;
+}
+.sl-a2-segbtn:hover {
+  background: #F5F5F5;
+}
+.sl-a2-segbtn.sl-a2-segon {
+  background: var(--sl-a2-navy);
+  color: #fff;
+}
+.sl-a2-segbtn:focus-visible {
+  outline-offset: -3px;
+}
+.sl-a2-infoseg .sl-a2-segbtn {
+  width: auto;
+  padding: 0 10px;
+}
+.sl-a2-infoseg .sl-a2-segbtn[lang="he"] {
+  font: 400 15px/1 "Heebo", sans-serif;
+}
+.sl-a2-size .sl-a2-segbtn {
+  width: 34px;
+  font-family: var(--sl-a2-serif);
+}
+[dir="rtl"] .sl-a2-size .sl-a2-segbtn {
+  font-family: var(--sl-a2-heserif);
+}
+.sl-a2-sizesm {
+  font-size: 13px !important;
+}
+.sl-a2-sizelg {
+  font-size: 19px !important;
+}
+
+/* ── Popovers ───────────────────────────────────────────────────────────── */
+.sl-a2-popwrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.sl-a2-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 1002;
+  min-width: 240px;
+  background: #fff;
+  border: 1px solid #DADADA;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  padding: 8px;
+  color: #000;
+  font: 400 14px/1.4 var(--sl-a2-sans);
+  text-align: start;
+  white-space: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: default;
+}
+.sl-a2-panel-start {
+  inset-inline-start: 0;
+}
+.sl-a2-panel-end {
+  inset-inline-end: 0;
+}
+.sl-a2-showpanel {
+  width: 290px;
+}
+.sl-a2-menutitle {
+  font: 500 13px var(--sl-a2-sans);
+  color: #666;
+  padding: 6px 8px 8px;
+}
+.sl-a2-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sl-a2-radio {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  color: #000;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.sl-a2-radio:hover {
+  background: #F5F5F5;
+}
+.sl-a2-radio.sl-a2-radioon {
+  background: var(--sl-a2-tint);
+}
+.sl-a2-radio[disabled] {
+  opacity: 0.5;
+  cursor: default;
+  background: #fff;
+}
+.sl-a2-dot {
+  flex: none;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid #8C8C8C;
+  background: #fff;
+}
+.sl-a2-radioon .sl-a2-dot {
+  border-color: var(--sl-a2-navy);
+}
+.sl-a2-radioon .sl-a2-dot::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--sl-a2-navy);
+}
+.sl-a2-radiotext {
+  flex: 1;
+  min-width: 0;
+}
+.sl-a2-radiotitle {
+  display: block;
+  font: 400 16px/1.3 var(--sl-a2-sans);
+}
+.sl-a2-radiosub {
+  display: block;
+  font: 400 13px/1.35 var(--sl-a2-sans);
+  color: #666;
+  margin-top: 1px;
+}
+.sl-a2-radioon .sl-a2-radiotitle {
+  color: var(--sl-a2-navy);
+  font-weight: 500;
+}
+.sl-a2-radioon .sl-a2-radiosub,
+.sl-a2-radioon .sl-a2-radioaside {
+  color: var(--sl-a2-navy);
+}
+.sl-a2-radioaside {
+  flex: none;
+  margin-top: 2px;
+  font: 500 15px/1.2 var(--sl-a2-sans);
+  color: #666;
+}
+.sl-a2-glyph-he {
+  font-family: "Heebo", sans-serif;
+}
+.sl-a2-glyph-en {
+  font-family: "Roboto", sans-serif;
+}
+.sl-a2-aapanel {
+  min-width: 250px;
+  padding: 8px 12px;
+}
+.sl-a2-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+}
+.sl-a2-rowlabel {
+  font: 400 13px var(--sl-a2-sans);
+  color: #666;
+}
+.sl-a2-togglerow {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  border-top: 1px solid var(--sl-a2-rule);
+  margin-top: 4px;
+  padding-top: 10px;
+}
+.sl-a2-booktrpanel {
+  width: 310px;
+}
+.sl-a2-scrolllist {
+  max-height: 290px;
+  overflow-y: auto;
+}
+.sl-a2-scrolllist .sl-a2-radiotitle {
+  font-size: 15px;
+}
+.sl-a2-linkbtn {
+  display: block;
+  margin: 4px 0 0;
+  padding: 10px 8px 6px;
+  border: 0;
+  border-top: 1px solid var(--sl-a2-rule);
+  width: 100%;
+  text-align: start;
+  background: none;
+  color: var(--sl-a2-navy);
+  font: 500 13px var(--sl-a2-sans);
+  cursor: pointer;
+}
+
+/* ── Header globe ───────────────────────────────────────────────────────── */
+/* header.css makes every .headerInner descendant a centred flex box; the menu needs normal flow. */
+.headerInner .sl-a2-panel,
+.headerInner .sl-a2-sitemenu,
+.headerInner .sl-a2-panelhead,
+.headerInner .sl-a2-paneltitle,
+.headerInner .sl-a2-panelsub,
+.headerInner .sl-a2-radiotext,
+.headerInner .sl-a2-radiotitle {
+  display: block !important;
+}
+.headerInner .sl-a2-radios {
+  flex-direction: column;
+  align-items: stretch !important;
+}
+.headerInner .sl-a2-panelnote {
+  align-items: flex-start !important;
+}
+.sl-a2-globe {
+  align-self: center;
+}
+.sl-a2-globebtn {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 8px 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: #333;
+  font: 400 14px/1 var(--sl-a2-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.interface-hebrew .sl-a2-globebtn {
+  padding: 0 6px 0 8px;
+  font-size: 15px;
+}
+.sl-a2-globebtn:hover {
+  background: #F5F5F5;
+}
+.sl-a2-globebtn.sl-a2-on {
+  border-color: var(--sl-a2-navy);
+  background: var(--sl-a2-tint);
+  color: var(--sl-a2-navy);
+  font-weight: 500;
+}
+.sl-a2-globe .sl-a2-panel {
+  width: 320px;
+  padding: 0;
+  overflow: hidden;
+}
+.sl-a2-panelhead {
+  padding: 16px 18px 10px;
+}
+.sl-a2-paneltitle {
+  font: 500 15px var(--sl-a2-sans);
+  color: #000;
+}
+.sl-a2-panelsub {
+  font: 400 13px var(--sl-a2-sans);
+  color: #666;
+  margin-top: 2px;
+}
+.sl-a2-sitemenu .sl-a2-radios {
+  padding: 0 8px 8px;
+}
+.sl-a2-sitemenu .sl-a2-radio {
+  align-items: center;
+  padding: 10px;
+}
+.sl-a2-sitemenu .sl-a2-dot {
+  margin-top: 0;
+}
+.sl-a2-sitemenu .sl-a2-radiotitle[lang="he"] {
+  font-family: "Heebo", sans-serif;
+}
+.sl-a2-sitemenu .sl-a2-radioaside {
+  margin: 0;
+  font: 400 12px "Roboto", sans-serif;
+}
+.sl-a2-panelnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 18px 14px;
+  background: #FBFBFA;
+  border-top: 1px solid var(--sl-a2-rule);
+  font: 400 13px/1.45 var(--sl-a2-sans);
+  color: #555;
+}
+.sl-a2-panelnote .sl-a2-alefA {
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid #BDBDBD;
+  border-radius: 4px;
+  background: #fff;
+}
+
+/* ── Reader bar ─────────────────────────────────────────────────────────── */
+.sl-a2-readerbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  padding: 0 12px;
+  background: #FBFBFA;
+  border-bottom: 1px solid var(--sl-a2-rule);
+  line-height: normal;
+  text-align: start;
+  direction: ltr;
+}
+.sl-a2-readerbar[dir="rtl"] {
+  direction: rtl;
+}
+.sl-a2-barinner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+}
+.sl-a2-phonebar {
+  height: auto;
+  justify-content: flex-start;
+  padding: 0 16px 10px;
+}
+.sl-a2-phonebar .sl-a2-barinner {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.sl-a2-phonebar .sl-a2-trchip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sl-a2-phonebar .sl-a2-trtitle {
+  max-width: none;
+}
+.sl-a2-phonebar .sl-a2-aachip + .sl-a2-panel,
+.sl-a2-phonebar .sl-a2-popwrap:last-child .sl-a2-panel {
+  max-width: calc(100vw - 32px);
+}
+/* The bar adds a 50px row to the panel's header: the scrolling text below gives it that room. */
+body[data-superlang="a2"] .readerApp.multiPanel .readerPanel:has(> .readerControlsOuter .sl-a2-readerbar) > .readerContent {
+  height: calc(100% - 110px);
+}
+/* The reader's header and the bar read as one block. */
+body[data-superlang="a2"] .readerControlsOuter .readerControls {
+  box-shadow: none;
+}
+body[data-superlang="a2"] .readerApp.singlePanel .readerControlsOuter .readerControls {
+  border-bottom: 0;
+}
+
+/* ── Book page bar ──────────────────────────────────────────────────────── */
+body[data-superlang="a2"] .bookPage .tocTop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+body[data-superlang="a2"] .bookPage .tocTop > * {
+  max-width: 100%;
+}
+body[data-superlang="a2"] .bookPage .tocTop > .tocTitle {
+  align-self: stretch;
+}
+.sl-a2-bookbar {
+  order: 1;
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  margin: 14px 0 4px;
+  padding: 9px 0;
+  border-top: 1px solid var(--sl-a2-rule);
+  border-bottom: 1px solid var(--sl-a2-rule);
+  line-height: normal;
+}
+
+/* Book info in Hebrew: the About module shows the Hebrew description instead of the English one. */
+[data-sl-a2-he] > span.int-en {
+  display: none;
+}
+.sl-a2-heabout {
+  direction: rtl;
+  text-align: right;
+  font: 400 17px/1.55 "Heebo", sans-serif;
+  color: #555;
+}
+.sl-a2-heabout p {
+  margin: 0 0 10px;
+  font-family: inherit;
+}
+
+/* ── Translations sidebar ───────────────────────────────────────────────── */
+.sl-a2-trans {
+  font-family: var(--sl-a2-sans);
+}
+.sl-a2-transhead {
+  margin-bottom: 14px;
+}
+.readerPanel .sl-a2-trans .sl-a2-transtitle,
+.sl-a2-transtitle {
+  margin: 0;
+  font: 400 24px/1.3 var(--sl-a2-sans);
+  color: #000;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.sl-a2-transsub {
+  font: 400 14px/1.4 var(--sl-a2-sans);
+  color: #666;
+  margin-top: 4px;
+}
+.sl-a2-ref {
+  font: 400 16px var(--sl-a2-serif);
+  color: #000;
+}
+[dir="rtl"] .sl-a2-ref {
+  font-family: var(--sl-a2-heserif);
+}
+.sl-a2-langchips {
+  margin: 0 0 16px;
+}
+.sl-a2-langchiprow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sl-a2-langchip {
+  flex: none;
+  height: 30px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #CCC;
+  border-radius: 15px;
+  background: #fff;
+  color: #333;
+  font: 400 13px/1 var(--sl-a2-sans);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sl-a2-langchip:hover {
+  border-color: #999;
+}
+.sl-a2-langchip.sl-a2-langon {
+  border-color: var(--sl-a2-navy);
+  background: var(--sl-a2-navy);
+  color: #fff;
+  font-weight: 500;
+}
+.sl-a2-count {
+  opacity: 0.8;
+}
+.sl-a2-langchip.sl-a2-more {
+  color: var(--sl-a2-navy);
+  font-weight: 500;
+}
+.sl-a2-translist .versionsBox {
+  border-top: 1px solid var(--sl-a2-rule);
+}
+/* Pinned to the sidebar's bottom edge: the sidebar scroller has 80px bottom padding (s2.css .textList .texts),
+   which a sticky box would otherwise stop above. */
+.sl-a2-transfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: 8px;
+  padding: 14px 0 16px;
+  background: #FBFBFA;
+  border-top: 1px solid var(--sl-a2-rule);
+}
+.textList .texts .sl-a2-transfoot {
+  bottom: -80px;
+  margin-inline: -30px;
+  padding-inline: 30px;
+}
+.textList.fullPanel .texts .sl-a2-transfoot {
+  margin-inline: -40px;
+  padding-inline: 40px;
+}
+.sl-a2-checkrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  font: 400 14px/1.4 var(--sl-a2-sans);
+  color: #333;
+  cursor: pointer;
+}
+.sl-a2-checkrow input {
+  position: absolute;
+  opacity: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.sl-a2-checkbox {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 2px solid #8C8C8C;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.sl-a2-checkrow input:checked + .sl-a2-checkbox {
+  border-color: var(--sl-a2-navy);
+  background: var(--sl-a2-navy);
+}
+.sl-a2-checkrow input:focus-visible + .sl-a2-checkbox {
+  outline: 2px solid #4871BF;
+  outline-offset: 2px;
+}
+.sl-a2-prefnote {
+  margin-top: 6px;
+  padding-inline-start: 28px;
+  font: 400 12px/1.4 var(--sl-a2-sans);
+  color: #666;
+}
+
+/* ── Phone bottom sheet ─────────────────────────────────────────────────── */
+.sl-a2-sheetwrap {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  font-family: var(--sl-a2-sans);
+}
+.sl-a2-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+}
+.sl-a2-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(560px, 80vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18);
+  text-align: start;
+}
+.sl-a2-grab {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: #BDBDBD;
+  margin: 8px auto 2px;
+}
+.sl-a2-sheethead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-block: 4px 8px;
+  padding-inline: 20px 8px;
+}
+.sl-a2-sheethead-text {
+  flex: 1;
+  min-width: 0;
+}
+.sl-a2-sheethead h2 {
+  margin: 0;
+  font: 500 19px/1.3 var(--sl-a2-sans);
+  color: #000;
+}
+.sl-a2-sheethead .sl-a2-transsub {
+  font-size: 13px;
+  margin-top: 2px;
+}
+.sl-a2-iconbtn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #333;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sl-a2-langchips-pill {
+  flex: none;
+  margin: 0;
+  padding: 0 20px 12px;
+}
+.sl-a2-langchips-pill .sl-a2-langchiprow {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+  margin: -2px;
+}
+.sl-a2-langchips-pill .sl-a2-langchip {
+  height: 44px;
+  border-radius: 22px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.sl-a2-sheetlist {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--sl-a2-rule);
+}
+.sl-a2-sheetitem {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px 20px;
+  border: 0;
+  border-bottom: 1px solid #EDEDEC;
+  background: #fff;
+  color: #000;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.sl-a2-sheetitem.sl-a2-radioon {
+  background: var(--sl-a2-tint);
+}
+.sl-a2-sheetitem .sl-a2-dot {
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+}
+.sl-a2-sheetitem-text {
+  flex: 1;
+  min-width: 0;
+}
+.sl-a2-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: 400 17px/1.35 var(--sl-a2-serif);
+  color: #000;
+}
+.sl-a2-preview[dir="rtl"] {
+  font-family: var(--sl-a2-heserif);
+}
+.sl-a2-vtitle {
+  display: block;
+  margin-top: 3px;
+  font: italic 400 13px/1.35 "Roboto", sans-serif;
+  color: #555;
+}
+.sl-a2-selected {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--sl-a2-navy);
+}
+.sl-a2-sheetfoot {
+  flex: none;
+  padding: 4px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: #FBFBFA;
+  border-top: 1px solid var(--sl-a2-rule);
+}
+.sl-a2-sheetfoot .sl-a2-checkrow {
+  min-height: 44px;
+}
+.sl-a2-sheetmsg {
+  padding: 24px 20px;
+  color: #666;
+  font: 400 15px var(--sl-a2-sans);
+}

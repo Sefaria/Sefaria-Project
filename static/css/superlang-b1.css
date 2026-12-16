@@ -1,0 +1,962 @@
+/* Superlang concept b1, "The Living Glyph". Scope every rule under .sl-b1-* classes or body[data-superlang="b1"]. */
+
+/* ── The glyph ─────────────────────────────────────────────────────────────── */
+.sl-b1-glyph {
+  display: inline-flex;
+  flex: none;
+  box-sizing: border-box;
+  border: 1.5px solid #18345D;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff;
+  line-height: 1;
+  vertical-align: middle;
+  direction: ltr;
+  /* the header forces align-items:center on every descendant; cells must fill edge to edge */
+  align-items: stretch !important;
+}
+.sl-b1-glyph--col {
+  flex-direction: column;
+}
+.sl-b1-glyph--site {
+  border-radius: 999px;
+}
+.sl-b1-cell {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  background: #fff;
+  font-weight: 500;
+  /* An empty cell keeps its letter as an outline: present, not on screen (not greyed out). */
+  color: #fff;
+  -webkit-text-stroke: 1px #18345D;
+}
+.sl-b1-cell.is-on {
+  background: #18345D;
+  color: #fff;
+  -webkit-text-stroke: 0;
+}
+@supports not (-webkit-text-stroke: 1px #000) {
+  .sl-b1-cell {
+    color: #7A869A;
+  }
+}
+.sl-b1-rule {
+  flex: none;
+  background: #18345D;
+}
+.sl-b1-glyph--row .sl-b1-rule {
+  width: 1.5px;
+}
+.sl-b1-glyph--col .sl-b1-rule {
+  height: 1.5px;
+}
+.sl-b1-glyph.is-both .sl-b1-rule {
+  background: #fff;
+}
+/* text register: the book fonts */
+.sl-b1-glyph--text .sl-b1-cell--en {
+  font-family: "adobe-garamond-pro", "Crimson Text", Georgia, serif;
+}
+.sl-b1-glyph--text .sl-b1-cell--he {
+  font-family: "Taamey Frank", "Times New Roman", serif;
+  padding-top: 0.08em;
+}
+/* site register: the UI fonts */
+.sl-b1-glyph--site .sl-b1-cell--en {
+  font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
+}
+.sl-b1-glyph--site .sl-b1-cell--he {
+  font-family: "Heebo", "Roboto", sans-serif;
+}
+.sl-b1-glyph--site .sl-b1-cell {
+  -webkit-text-stroke-width: 0.8px;
+}
+.sl-b1-glyph--site .sl-b1-cell.is-on {
+  -webkit-text-stroke-width: 0;
+}
+/* sizes */
+.sl-b1-glyph--text.sl-b1-glyph--row.sl-b1-glyph--md {
+  width: 40px;
+  height: 26px;
+  font-size: 17px;
+}
+.sl-b1-glyph--text.sl-b1-glyph--col.sl-b1-glyph--md {
+  width: 26px;
+  height: 34px;
+  font-size: 14px;
+}
+.sl-b1-glyph--text.sl-b1-glyph--row.sl-b1-glyph--lg {
+  width: 48px;
+  height: 32px;
+  font-size: 20px;
+}
+.sl-b1-glyph--text.sl-b1-glyph--col.sl-b1-glyph--lg {
+  width: 30px;
+  height: 40px;
+  font-size: 16px;
+}
+.sl-b1-glyph--text.sl-b1-glyph--row.sl-b1-glyph--sm {
+  width: 34px;
+  height: 22px;
+  font-size: 14px;
+}
+.sl-b1-glyph--text.sl-b1-glyph--col.sl-b1-glyph--sm {
+  width: 22px;
+  height: 30px;
+  font-size: 12px;
+}
+.sl-b1-glyph--site.sl-b1-glyph--md {
+  width: 40px;
+  height: 24px;
+  font-size: 13px;
+}
+.sl-b1-glyph--site.sl-b1-glyph--sm {
+  width: 36px;
+  height: 21px;
+  font-size: 12px;
+}
+.sl-b1-glyph--site.sl-b1-glyph--lg {
+  width: 48px;
+  height: 30px;
+  font-size: 16px;
+}
+.sl-b1-glyph--text .sl-b1-cell--he {
+  font-size: 0.94em;
+}
+
+/* ── Tile buttons ──────────────────────────────────────────────────────────── */
+.sl-b1-pop {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.sl-b1-tileBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.sl-b1-tileBtn:hover {
+  background: #EEF2F7;
+}
+.sl-b1-tileBtn.is-open {
+  background: #E9F2FC;
+  box-shadow: 0 0 0 2px #18345D;
+}
+.sl-b1-tileBtn:focus-visible {
+  outline: 2px solid #18345D;
+  outline-offset: 2px;
+}
+.sl-b1-tileBtn--site {
+  width: 48px;
+  height: 34px;
+  border-radius: 17px;
+}
+.sl-b1-tileBtn--reader {
+  width: 44px;
+  height: 44px;
+}
+.sl-b1-tileBtn--text {
+  width: 40px;
+  height: 40px;
+}
+.sl-b1-tileBtn--book {
+  width: 52px;
+  height: 38px;
+  border: 1px solid #D5D5D5;
+  background: #fff;
+}
+.sl-b1-tileBtn--book.is-open {
+  border-color: #18345D;
+  box-shadow: 0 0 0 2px #E9F2FC;
+  background: #E9F2FC;
+}
+
+/* ── Popovers and sheets ───────────────────────────────────────────────────── */
+.sl-b1-popover,
+.sl-b1-sheet {
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+  /* Sefaria fonts every element from these variables (fonts.css); the UI register is the sans pair. */
+  --english-font: var(--english-sans-serif-font-family);
+  --hebrew-font: var(--hebrew-sans-serif-font-family);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-align: start;
+  text-transform: none;
+  white-space: normal;
+  cursor: default;
+}
+.sl-b1-popover[dir="rtl"],
+.sl-b1-sheet[dir="rtl"] {
+  --english-font: var(--hebrew-sans-serif-font-family);
+}
+.sl-b1-popover *,
+.sl-b1-sheet * {
+  box-sizing: border-box;
+}
+.sl-b1-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  z-index: 1000;
+  width: 340px;
+  border: 1px solid #E6E6E6;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+.sl-b1-popover--fixed {
+  position: fixed;
+  z-index: 100005;
+}
+.sl-b1-popover--right {
+  right: -6px;
+}
+.sl-b1-popover--left {
+  left: -6px;
+}
+.sl-b1-popover::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border-top: 1px solid #E6E6E6;
+  border-left: 1px solid #E6E6E6;
+  transform: rotate(45deg);
+}
+.sl-b1-popover--right::before {
+  right: 22px;
+}
+.sl-b1-popover--left::before {
+  left: 22px;
+}
+.sl-b1-popover.sl-b1-panel--site {
+  width: 320px;
+}
+.sl-b1-popover.sl-b1-panel--reader {
+  width: 360px;
+  padding-bottom: 14px;
+}
+.sl-b1-popover.sl-b1-panel--book {
+  width: 340px;
+}
+.sl-b1-sheetLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 100010;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.sl-b1-sheetBackdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.28);
+}
+.sl-b1-sheet {
+  position: relative;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 0 18px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.16);
+  font-size: 15px;
+}
+.sl-b1-sheetGrip {
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 4px;
+  border-radius: 2px;
+  background: #CCC;
+}
+.sl-b1-dialogHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px 12px;
+}
+.sl-b1-sheet .sl-b1-dialogHead {
+  padding: 2px 0 10px;
+  min-height: 48px;
+}
+.sl-b1-dialogTitles {
+  flex: 1;
+  min-width: 0;
+}
+/* (long selector: the book page styles its h2s as uppercase section heads) */
+.sl-b1-popover .sl-b1-dialogTitles h2.sl-b1-dialogTitle,
+.sl-b1-sheet .sl-b1-dialogTitles h2.sl-b1-dialogTitle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: start;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #000;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.sl-b1-sheet .sl-b1-dialogTitles h2.sl-b1-dialogTitle {
+  font-size: 18px;
+}
+.sl-b1-dialogSub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #666;
+}
+.sl-b1-iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -6px -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #333;
+  cursor: pointer;
+}
+.sl-b1-iconBtn:hover {
+  background: #F2F2F2;
+}
+[dir="rtl"] .sl-b1-back svg,
+[dir="rtl"] .sl-b1-chevron {
+  transform: scaleX(-1);
+}
+.sl-b1-popover button:focus-visible,
+.sl-b1-popover a:focus-visible,
+.sl-b1-popover select:focus-visible,
+.sl-b1-popover input:focus-visible,
+.sl-b1-sheet button:focus-visible,
+.sl-b1-sheet a:focus-visible,
+.sl-b1-sheet select:focus-visible,
+.sl-b1-sheet input:focus-visible,
+.sl-b1-versions button:focus-visible,
+.sl-b1-versions a:focus-visible,
+.sl-b1-versions input:focus-visible {
+  outline: 2px solid #18345D;
+  outline-offset: 2px;
+}
+
+/* ── Card choices (glyph states) ───────────────────────────────────────────── */
+.sl-b1-choice {
+  padding: 0 16px;
+  margin-bottom: 14px;
+}
+.sl-b1-sheet .sl-b1-choice {
+  padding: 0;
+}
+.sl-b1-groupLabel {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: #666;
+}
+[dir="rtl"] .sl-b1-groupLabel {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.sl-b1-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--sl-b1-cols, 3), minmax(0, 1fr));
+  gap: 8px;
+}
+.sl-b1-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-height: 86px;
+  margin: 0;
+  padding: 12px 4px 9px;
+  border: 1px solid #D5D5D5;
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  cursor: pointer;
+}
+.sl-b1-sheet .sl-b1-card {
+  border-radius: 10px;
+}
+.sl-b1-card:hover {
+  border-color: #999;
+}
+.sl-b1-card.is-checked {
+  border-color: #18345D;
+  box-shadow: inset 0 0 0 1px #18345D;
+  background: #E9F2FC;
+}
+.sl-b1-cardArt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+}
+.sl-b1-cardLabel {
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+}
+.sl-b1-sheet .sl-b1-cardLabel {
+  font-size: 14px;
+}
+.sl-b1-card.is-checked .sl-b1-cardLabel {
+  font-weight: 500;
+  color: #18345D;
+}
+.sl-b1-cardCheck {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  color: #18345D;
+}
+.sl-b1-card[lang="he"] .sl-b1-cardLabel,
+.sl-b1-cardLabel[lang="he"] {
+  font-family: "Heebo", sans-serif;
+}
+.sl-b1-choice--marks .sl-b1-card {
+  min-height: 74px;
+  gap: 2px;
+}
+.sl-b1-markWord {
+  font-family: "Taamey Frank", "Times New Roman", serif;
+  font-size: 24px;
+  line-height: 1.5;
+  color: #000;
+}
+.sl-b1-monoArt {
+  color: #18345D;
+}
+
+/* ── Rows and tools ────────────────────────────────────────────────────────── */
+.sl-b1-rowLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 32px);
+  margin: 2px 16px 12px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid #E6E6E6;
+  border-bottom: 1px solid #E6E6E6;
+  background: transparent;
+  color: #000;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sl-b1-sheet .sl-b1-rowLink {
+  width: 100%;
+  margin: 0;
+  min-height: 54px;
+  border-bottom: 0;
+}
+.sl-b1-rowLink:hover .sl-b1-rowLinkAction {
+  text-decoration: underline;
+}
+.sl-b1-rowLinkText {
+  flex: 1;
+  min-width: 0;
+}
+.sl-b1-rowLinkText .sl-b1-groupLabel {
+  margin: 0;
+}
+.sl-b1-rowLinkValue {
+  display: block;
+  margin-top: 2px;
+}
+.sl-b1-versionName {
+  font-family: "adobe-garamond-pro", "Crimson Text", Georgia, serif;
+  font-size: 17px;
+}
+.sl-b1-rowLinkMeta {
+  font-size: 13px;
+  color: #666;
+}
+.sl-b1-rowLinkAction {
+  font-size: 13px;
+  color: #18345D;
+}
+.sl-b1-sheet .sl-b1-rowLinkAction {
+  font-size: 15px;
+  color: #333;
+}
+.sl-b1-chevron {
+  flex: none;
+  color: #18345D;
+}
+.sl-b1-toolsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 16px;
+  padding-top: 12px;
+  border-top: 1px solid #E6E6E6;
+}
+.sl-b1-sheet .sl-b1-toolsRow {
+  margin: 0 0 8px;
+  min-height: 56px;
+}
+.sl-b1-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sl-b1-sizeBtn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #CCC;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  font-family: "adobe-garamond-pro", "Crimson Text", Georgia, serif;
+  line-height: 1;
+  cursor: pointer;
+}
+[dir="rtl"] .sl-b1-sizeBtn {
+  font-family: "Taamey Frank", "Times New Roman", serif;
+}
+.sl-b1-sheet .sl-b1-sizeBtn {
+  width: 44px;
+  height: 44px;
+}
+.sl-b1-sizeBtn:hover {
+  border-color: #18345D;
+}
+.sl-b1-sizeBtn--smaller {
+  font-size: 14px;
+}
+.sl-b1-sizeBtn--larger {
+  font-size: 21px;
+}
+.sl-b1-sizeDots {
+  display: flex;
+  gap: 5px;
+}
+.sl-b1-sizeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: #D5D5D5;
+}
+.sl-b1-sizeDot.is-on {
+  background: #18345D;
+}
+.sl-b1-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  margin: 0;
+  font-size: 14px;
+  color: #000;
+  cursor: pointer;
+}
+.sl-b1-switch input,
+.sl-b1-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #18345D;
+  cursor: pointer;
+}
+
+/* ── Site language ─────────────────────────────────────────────────────────── */
+.sl-b1-panel--site .sl-b1-dialogHead {
+  border-bottom: 1px solid #E6E6E6;
+}
+.sl-b1-siteCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 18px;
+}
+.sl-b1-sheet .sl-b1-siteCards {
+  padding: 14px 0;
+}
+.sl-b1-siteCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 10px;
+  border: 1px solid #D5D5D5;
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+  text-decoration: none;
+}
+.sl-b1-siteCard:hover {
+  border-color: #999;
+  color: #000;
+  text-decoration: none;
+}
+.sl-b1-siteCard.is-current {
+  border-color: #18345D;
+  box-shadow: inset 0 0 0 1px #18345D;
+  background: #E9F2FC;
+}
+.sl-b1-siteCard .sl-b1-cardCheck {
+  top: 10px;
+  inset-inline-end: 10px;
+}
+.sl-b1-siteMark {
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1;
+  color: #18345D;
+}
+.sl-b1-siteMark--en {
+  font-family: "Roboto", sans-serif;
+}
+.sl-b1-siteMark--he {
+  font-family: "Heebo", sans-serif;
+}
+.sl-b1-siteName {
+  font-size: 15px;
+  font-weight: 500;
+}
+.sl-b1-siteName[lang="he"] {
+  font-family: "Heebo", sans-serif;
+}
+.sl-b1-siteDomain {
+  font-size: 12px;
+  color: #555;
+  text-align: start;
+}
+.sl-b1-section {
+  padding: 12px 18px 14px;
+  border-top: 1px solid #E6E6E6;
+}
+.sl-b1-sheet .sl-b1-section {
+  padding: 12px 0 14px;
+}
+.sl-b1-fieldLabel {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #333;
+}
+.sl-b1-prefRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sl-b1-select {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #CCC;
+  border-radius: 6px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 14px;
+}
+.sl-b1-sheet .sl-b1-select {
+  height: 44px;
+  font-size: 16px;
+}
+.sl-b1-textBtn,
+.sl-b1-linkBtn {
+  margin: 0;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: #18345D;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sl-b1-textBtn:disabled {
+  color: #999;
+  text-decoration: none;
+  cursor: default;
+}
+.sl-b1-linkBtn {
+  padding: 0;
+}
+.sl-b1-pageLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #FBFBFA;
+  border-radius: 0 0 8px 8px;
+}
+.sl-b1-sheet .sl-b1-pageLine {
+  background: transparent;
+}
+.sl-b1-pageLineText {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* ── Book page ─────────────────────────────────────────────────────────────── */
+.sl-b1-panel--book .sl-b1-dialogHead {
+  padding-bottom: 10px;
+}
+.sl-b1-panel--book .sl-b1-choice {
+  padding: 0 18px;
+  margin-bottom: 16px;
+}
+.sl-b1-sheet.sl-b1-panel--book .sl-b1-choice {
+  padding: 0;
+}
+.sl-b1-footLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding: 13px 18px;
+  border: 0;
+  border-top: 1px solid #E6E6E6;
+  border-radius: 0 0 8px 8px;
+  background: #FBFBFA;
+  color: #18345D;
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  cursor: pointer;
+}
+.sl-b1-sheet .sl-b1-footLink {
+  padding: 13px 0;
+  background: transparent;
+}
+.sl-b1-footLinkStrong {
+  color: #000;
+}
+.sl-b1-bookHeTitle {
+  margin-top: 2px;
+  font-family: "Taamey Frank", "Times New Roman", serif;
+  font-size: 30px;
+  line-height: 1.3;
+  color: #000;
+  text-align: left;
+}
+body[data-superlang="b1"] .tocTitle {
+  align-items: flex-start;
+}
+
+/* ── Phone header ──────────────────────────────────────────────────────────── */
+.sl-b1-mobileHeaderLang {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+/* ── Translations sidebar ──────────────────────────────────────────────────── */
+.sl-b1-versions {
+  position: relative;
+  --english-font: var(--english-sans-serif-font-family);
+  --hebrew-font: var(--hebrew-sans-serif-font-family);
+  color: #000;
+}
+.interface-hebrew .sl-b1-versions {
+  --english-font: var(--hebrew-sans-serif-font-family);
+}
+.sl-b1-versions .sl-b1-versionsTitle {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 400;
+  color: #333;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.sl-b1-halves {
+  display: flex;
+  max-width: 300px;
+  border: 1.5px solid #18345D;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.interface-hebrew .sl-b1-halves {
+  margin-left: auto;
+}
+.sl-b1-half {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  color: #18345D;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.sl-b1-half + .sl-b1-half {
+  border-left: 1.5px solid #18345D;
+}
+.sl-b1-half.is-on {
+  background: #18345D;
+  color: #fff;
+  font-weight: 500;
+}
+.sl-b1-half:focus-visible {
+  outline: 2px solid #F5A623;
+  outline-offset: -4px;
+}
+.sl-b1-halfMark {
+  font-size: 20px;
+  line-height: 1;
+}
+.sl-b1-half--translation .sl-b1-halfMark {
+  font-family: "adobe-garamond-pro", "Crimson Text", Georgia, serif;
+}
+.sl-b1-half--source .sl-b1-halfMark {
+  font-family: "Taamey Frank", "Times New Roman", serif;
+  font-size: 19px;
+}
+.sl-b1-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+}
+.sl-b1-chip {
+  height: 30px;
+  margin: 0;
+  padding: 0 11px;
+  border: 1px solid #CCC;
+  border-radius: 15px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sl-b1-chip:hover {
+  border-color: #18345D;
+}
+.sl-b1-chip.is-on {
+  border-color: #18345D;
+  background: #18345D;
+  color: #fff;
+}
+.sl-b1-chipCount {
+  color: #666;
+}
+.sl-b1-chip.is-on .sl-b1-chipCount {
+  color: #fff;
+  opacity: 0.8;
+}
+.sl-b1-chip--more {
+  border-style: dashed;
+  border-color: #999;
+  background: transparent;
+  color: #333;
+}
+.sl-b1-versionList {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #E0E0E0;
+}
+.sl-b1-versionList li {
+  padding: 12px 0 11px;
+  border-bottom: 1px solid #ECECEC;
+}
+.sl-b1-line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #000;
+  font-family: "adobe-garamond-pro", "Crimson Text", Georgia, serif;
+  font-size: 17px;
+  line-height: 1.35;
+  text-align: start;
+}
+.sl-b1-line[dir="rtl"] {
+  font-family: "Taamey Frank", "Times New Roman", serif;
+  font-size: 19px;
+}
+button.sl-b1-line {
+  cursor: pointer;
+}
+button.sl-b1-line:hover {
+  color: #18345D;
+}
+.sl-b1-versionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #666;
+}
+.sl-b1-selected {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #18345D;
+  font-weight: 500;
+}
+.sl-b1-pick {
+  color: #18345D;
+  text-decoration: none;
+}
+.sl-b1-pick:hover {
+  color: #18345D;
+  text-decoration: underline;
+}
+.sl-b1-prefFoot {
+  margin-top: 14px;
+}
+.sl-b1-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+  color: #000;
+  cursor: pointer;
+}
+.sl-b1-muted {
+  color: #666;
+  font-size: 14px;
+}

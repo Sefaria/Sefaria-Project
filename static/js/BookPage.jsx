@@ -36,6 +36,7 @@ import ReactTags from 'react-tag-autocomplete';
 import ReaderDisplayOptionsMenu from './ReaderDisplayOptionsMenu';
 import { DropdownMenu } from './common/DropdownMenu';
 import { getCsrfToken } from './sefaria/csrf';
+import SuperlangSlot from './superlang/Slot';
 
 class BookPage extends Component {
   // Menu for the Table of Contents for a single text
@@ -166,6 +167,24 @@ class BookPage extends Component {
   extendedNotesBack(event) {
     return null;
   }
+  superlangProps(title, heTitle, category) {
+    return {
+      title,
+      heTitle,
+      category,
+      language: this.props.settings?.language,
+      settingsLanguage: this.props.settingsLanguage,
+      toggleLanguage: this.props.toggleLanguage,
+      setOption: this.props.setOption,
+      settings: this.props.settings,
+      multiPanel: this.props.multiPanel,
+      currVersions: this.props.currVersions,
+      selectVersion: this.props.selectVersion,
+      tab: this.props.tab,
+      setTab: this.props.setTab,
+      indexDetails: this.state.indexDetails,
+    };
+  }
   render() {
     const title = this.props.title;
     const index = Sefaria.index(title);
@@ -278,13 +297,20 @@ class BookPage extends Component {
                         <ContentText text={{ en: title, he: heTitle }} />
                       </CategoryHeader>
                     </div>
-                    {this.props.multiPanel &&
-                    this.props.toggleLanguage &&
-                    Sefaria.interfaceLang !== 'hebrew' &&
-                    Sefaria._siteSettings.TORAH_SPECIFIC ? (
-                      <LanguageToggleButton toggleLanguage={this.props.toggleLanguage} />
-                    ) : null}
+                    <SuperlangSlot
+                      name="bookLang"
+                      fallback={
+                        this.props.multiPanel &&
+                        this.props.toggleLanguage &&
+                        Sefaria.interfaceLang !== 'hebrew' &&
+                        Sefaria._siteSettings.TORAH_SPECIFIC ? (
+                          <LanguageToggleButton toggleLanguage={this.props.toggleLanguage} />
+                        ) : null
+                      }
+                      {...this.superlangProps(title, heTitle, category)}
+                    />
                   </div>
+                  <SuperlangSlot name="bookBar" {...this.superlangProps(title, heTitle, category)} />
 
                   <a className="tocCategory" href={catUrl}>
                     <ContentText text={{ en: category, he: Sefaria.hebrewTerm(category) }} />

@@ -23,6 +23,7 @@ import {
 import Util from './sefaria/util';
 import Button from './common/Button';
 import LibraryAssistantStar from './LibraryAssistantStar';
+import SuperlangSlot from './superlang/Slot';
 
 // The "✦ Library Assistant" pill in the header, just before search: opens the assistant widget
 const LibraryAssistantHeaderLink = () => {
@@ -367,13 +368,26 @@ const Header = (props) => {
         <div className={'header-icons'}>
           {Sefaria._siteSettings.TORAH_SPECIFIC && <HelpButton />}
 
-          {!Sefaria._uid && Sefaria._siteSettings.TORAH_SPECIFIC ? (
-            <InterfaceLanguageMenu
-              currentLang={Sefaria.interfaceLang}
-              translationLanguagePreference={props.translationLanguagePreference}
-              setTranslationLanguagePreference={props.setTranslationLanguagePreference}
-            />
-          ) : null}
+          <SuperlangSlot
+            name="headerLang"
+            fallback={
+              !Sefaria._uid && Sefaria._siteSettings.TORAH_SPECIFIC ? (
+                <InterfaceLanguageMenu
+                  currentLang={Sefaria.interfaceLang}
+                  translationLanguagePreference={props.translationLanguagePreference}
+                  setTranslationLanguagePreference={props.setTranslationLanguagePreference}
+                />
+              ) : null
+            }
+            interfaceLang={Sefaria.interfaceLang}
+            loggedIn={!!Sefaria._uid}
+            firstPanel={props.firstPanel}
+            toggleLanguage={props.toggleLanguage}
+            translationLanguagePreference={props.translationLanguagePreference}
+            setTranslationLanguagePreference={props.setTranslationLanguagePreference}
+            setDefaultOption={props.setDefaultOption}
+            defaultPanelSettings={props.defaultPanelSettings}
+          />
 
           {Sefaria._uid && (props.module === Sefaria.LIBRARY_MODULE ? librarySavedIcon : voicesNotificationIcon)}
 
@@ -404,13 +418,27 @@ const Header = (props) => {
 
       <div className="mobileHeaderCenter">{Sefaria._siteSettings.TORAH_SPECIFIC && logo}</div>
 
-      {hasLanguageToggle ? (
-        <div className={props.firstPanel?.settings?.language + ' mobileHeaderLanguageToggle'}>
-          <LanguageToggleButton toggleLanguage={props.toggleLanguage} />
-        </div>
-      ) : (
-        <div></div>
-      )}
+      <SuperlangSlot
+        name="mobileHeaderLang"
+        fallback={
+          hasLanguageToggle ? (
+            <div className={props.firstPanel?.settings?.language + ' mobileHeaderLanguageToggle'}>
+              <LanguageToggleButton toggleLanguage={props.toggleLanguage} />
+            </div>
+          ) : (
+            <div></div>
+          )
+        }
+        hasLanguageToggle={hasLanguageToggle}
+        interfaceLang={Sefaria.interfaceLang}
+        loggedIn={!!Sefaria._uid}
+        firstPanel={props.firstPanel}
+        toggleLanguage={props.toggleLanguage}
+        translationLanguagePreference={props.translationLanguagePreference}
+        setTranslationLanguagePreference={props.setTranslationLanguagePreference}
+        setDefaultOption={props.setDefaultOption}
+        defaultPanelSettings={props.defaultPanelSettings}
+      />
     </>
   );
 

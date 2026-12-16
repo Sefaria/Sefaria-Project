@@ -1,0 +1,182 @@
+/* Superlang POC: the concept switcher. Concept styles live in superlang-<id>.css, scoped by class. */
+.slToolkit {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 100000;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  color: #1f1f1f;
+  direction: ltr;
+  text-align: left;
+}
+.slToolkitToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 14px 6px 8px;
+  border: 0;
+  border-radius: 22px;
+  background: #18345D;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.slToolkitOpen .slToolkitToggle {
+  border-radius: 12px 12px 0 0;
+  width: 100%;
+  box-shadow: none;
+}
+.slToolkitToggle:focus-visible,
+.slToolkit a:focus-visible,
+.slToolkitCopy:focus-visible,
+.slToolkitConcept input:focus-visible + .slToolkitBadge {
+  outline: 2px solid #F5A623;
+  outline-offset: 2px;
+}
+.slToolkitMark {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  background: #fff;
+  color: #18345D;
+  font-family: "Adobe Garamond Pro", "EB Garamond", Georgia, serif;
+  font-size: 17px;
+  line-height: 30px;
+}
+.slToolkitMark span {
+  font-family: "Taamey Frank", "Frank Ruhl Libre", serif;
+  font-size: 15px;
+  margin-left: 1px;
+}
+.slToolkitToggleText {
+  flex: 1;
+  text-align: left;
+}
+.slToolkitBody {
+  background: #fff;
+  border: 1px solid #D9D9D9;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  padding: 10px 12px 12px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+}
+.slToolkitConcepts {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.slToolkitConcepts legend {
+  font-size: 12px;
+  color: #666;
+  padding: 0 0 4px;
+}
+.slToolkitConcept {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.slToolkitConcept:hover {
+  background: #F3F5F8;
+}
+.slToolkitConcept.slActive {
+  background: #E9F2FC;
+}
+.slToolkitConcept input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.slToolkitBadge {
+  flex: 0 0 auto;
+  min-width: 46px;
+  padding: 3px 0;
+  border-radius: 6px;
+  border: 1px solid #18345D;
+  color: #18345D;
+  text-align: center;
+  font-weight: 500;
+  font-size: 13px;
+}
+.slActive .slToolkitBadge {
+  background: #18345D;
+  color: #fff;
+}
+.slToolkitConceptText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.slToolkitName {
+  font-weight: 500;
+}
+.slToolkitBlurb {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #555;
+}
+.slToolkitRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 10px 4px 0;
+  margin-top: 8px;
+  border-top: 1px solid #EEE;
+}
+.slToolkitRowLabel {
+  font-size: 12px;
+  color: #666;
+  width: 64px;
+}
+.slToolkitLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  flex: 1;
+  min-width: 0;
+}
+.slToolkit a {
+  color: #18345D;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.slToolkitCopy {
+  border: 1px solid #CCC;
+  background: #fff;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+}
+@media (max-width: 540px) {
+  .slToolkit:not(.slToolkitOpen) {
+    width: auto;
+  }
+  .slToolkitBlurb {
+    display: none;
+  }
+}
+@media print {
+  .slToolkit {
+    display: none;
+  }
+}

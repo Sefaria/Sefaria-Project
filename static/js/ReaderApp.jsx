@@ -51,6 +51,8 @@ import AuthPage from './auth/AuthPage';
 import SignupOptions from './auth/SignupOptions';
 import { isAuthPath, withNext, nextFromPath, resolveInitialAuthState } from './auth/utils.js';
 import { resumePendingAuthAttempt } from './auth/authAnalytics.js';
+import SuperlangToolkit from './superlang/Toolkit';
+import { app as superlangApp } from './superlang/app';
 
 // The signup source of the Library Assistant's sign-up options (its login prompt, once a
 // logged-out visitor's free answers are used up).
@@ -259,6 +261,13 @@ class ReaderApp extends Component {
     return panel;
   }
   componentDidMount() {
+    Object.assign(superlangApp, {
+      setTranslationLanguagePreference: this.setTranslationLanguagePreference,
+      setDefaultOption: this.setDefaultOption,
+      getTranslationLanguagePreference: () => this.state.translationLanguagePreference,
+      getDefaultPanelSettings: () => this.state.defaultPanelSettings,
+      selectVersion: this.selectVersion,
+    });
     this.updateHistoryState(true); // make sure initial page state is in history, (passing true to replace)
     window.addEventListener('popstate', this.handlePopState);
     window.addEventListener('resize', this.setPanelCap);
@@ -1899,8 +1908,8 @@ class ReaderApp extends Component {
 
     // make sure object reference changes for setState()
     panel.currVersions = { ...panel.currVersions };
-    if (this.props.multiPanel) {
-      //there is no dependentPanel in mobile
+    if (this.props.multiPanel && dependentPanel) {
+      //there is no dependentPanel in mobile, nor without a sidebar
       dependentPanel.currVersions = { ...panel.currVersions };
 
       dependentPanel.settings.language = this._getPanelLangOnVersionChange(
@@ -2756,6 +2765,8 @@ class ReaderApp extends Component {
         toggleLanguage={this.toggleLanguageInFirstPanel}
         translationLanguagePreference={this.state.translationLanguagePreference}
         setTranslationLanguagePreference={this.setTranslationLanguagePreference}
+        setDefaultOption={this.setDefaultOption}
+        defaultPanelSettings={this.state.defaultPanelSettings}
         module={Sefaria.activeModule}
         notificationCount={this.state.notificationCount}
         libraryAssistant={displayChatbot}
@@ -2923,6 +2934,7 @@ class ReaderApp extends Component {
               <InterruptingMessage />
               <Banner onClose={this.setContainerMode} />
               <GoogleOneTap googleClientId={Sefaria.googleClientId} />
+              <SuperlangToolkit />
               <div className={classes} onClick={this.handleInAppLinkClick}>
                 {header}
                 <main id="main" role="main">
