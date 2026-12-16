@@ -68,6 +68,12 @@ RULES = [
     # Only where nginx.disableScraping is on; not prod, so the header showing up there still fails.
     ("non-prod X-Robots-Tag noindex", ("staging", "preprod"), "ConfigMap", r"^nginx-conf-",
      rf"({BLANK}|\s*#.*|\s*add_header X-Robots-Tag \"noindex, nofollow\" always;)"),
+    # Prod only: staging and preprod serve "Disallow: /", and any change to that still fails.
+    # A bare "Disallow: /" is allowed because the AI-training group has one; this check sees lines, not
+    # groups, so it can't tell that one from a "Disallow: /" under "User-agent: *". Review such a diff by eye.
+    ("robots.txt crawler rules", ("prod",), "ConfigMap", r"^robots-txt-",
+     rf"({BLANK}|\s*#.*|\s*Disallow: /\S*|\s*Allow: /\S+|\s*User-agent: [\w-]+|\s*Crawl-delay: 2"
+     r"|\s*Sitemap: https://www\.sefaria\.org(\.il)?/static/sitemaps/(en|he)/sitemapindex\.xml)"),
 ]
 
 
