@@ -419,6 +419,25 @@ def _validate_call_to_actions(product, data, errors):
     return validated, removed
 
 
+def _name_key(name):
+    return (name or "").strip().casefold()
+
+
+def _check_unique_name(message, original_name, errors):
+    """Refuse a new or changed internal name another message of the same kind already has.
+
+    The name is the visitor's dismissal key (`modal_<name>`, `banner_<name>`), so two messages
+    sharing one would share dismissals. An unchanged name is left alone, so a pair that arrived
+    from Strapi together can still be edited.
+    """
+    key = _name_key(message.internal_name)
+    if original_name is not None and _name_key(original_name) == key:
+        return
+    others = Message.objects.filter(kind=message.kind).exclude(pk=message.pk).values_list("internal_name", flat=True)
+    if any(_name_key(name) == key for name in others):
+        _add_error(errors, "internal_name", "Another message of this kind already has this name.")
+
+
 def validate_item(model, data, instance=None):
     """Validate an admin item for `model` and return a `ValidatedItem` without writing anything.
 
@@ -437,8 +456,11 @@ def validate_item(model, data, instance=None):
     _check_keys(data, allowed, errors, "")
 
     parent = instance if instance is not None else model()
+    original_name = instance.internal_name if model is Message and instance is not None else None
     failed = _assign_fields(parent, data, ("enabled", *spec.fields), errors, "")
     _run_full_clean(parent, ["strapi_document_id", "updated_by", *failed], errors, "")
+    if model is Message and "internal_name" not in failed and "internal_name" not in errors:
+        _check_unique_name(parent, original_name, errors)
 
     validated = ValidatedItem(instance=parent)
     if spec.locale_model is not None:

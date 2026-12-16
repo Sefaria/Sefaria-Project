@@ -120,6 +120,10 @@ is described above; read-only keys (`id`, `version`, timestamps, `updated_by`,
 - Validation failures return 400 `{"errors": {"<path>": ["message"]}}` with paths such as
   `locales.he.text` or `call_to_actions.0.locales.en.url`, and `non_field_errors` for the whole
   item. JSON bodies over 1 MB return 413.
+- A new or changed message `internal_name` that another message of the same kind already has
+  (ignoring case and surrounding spaces) is a 400 on `internal_name`: the name is the visitor's
+  dismissal key, so two messages sharing it would share dismissals. An unchanged name saves, so
+  pairs imported from Strapi stay editable.
 - Each successful write stores `updated_by`, adds a `ContentChange` row (actor, action,
   before/after item, request id), bumps the content cache version and logs
   `site_content_change`, all bound to the same transaction.

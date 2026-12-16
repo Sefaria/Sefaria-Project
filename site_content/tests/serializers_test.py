@@ -307,3 +307,23 @@ def test_iso_z_and_collections():
     assert iso_z(aware) == "2030-01-01T00:00:00.123Z"
     assert iso_z(None) is None
     assert set(COLLECTIONS) == {"messages", "sidebar-ads", "team-members", "job-postings", "products"}
+
+
+def test_a_new_message_cannot_take_another_ones_name():
+    apply_item(Message, modal_item(internal_name="Year-end modal 7"), updated_by=EDITOR)
+    errors = errors_for(Message, modal_item(internal_name=" year-end MODAL 7"))
+    assert errors["internal_name"] == ["Another message of this kind already has this name."]
+    # A banner has its own dismissal keys, so it may share a modal's name.
+    validate_item(Message, banner_item(internal_name="Year-end modal 7"))
+
+
+def test_a_rename_cannot_take_another_ones_name_but_an_unchanged_name_saves():
+    first = apply_item(Message, modal_item(internal_name="Winter 1"), updated_by=EDITOR)
+    second = apply_item(Message, modal_item(internal_name="Winter 2"), updated_by=EDITOR)
+    errors = errors_for(Message, modal_item(internal_name="Winter 1"), instance=second)
+    assert "internal_name" in errors
+    # A pair that already shares a name (as imported from Strapi) can still be edited.
+    Message.objects.filter(pk=second.pk).update(internal_name="Winter 1")
+    second.refresh_from_db()
+    validate_item(Message, modal_item(internal_name="Winter 1", show_delay=3), instance=second)
+    assert first.internal_name == "Winter 1"
