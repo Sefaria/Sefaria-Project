@@ -32,6 +32,7 @@ from sefaria.system.cache import gen_cache
 from sefaria.system.database import db
 from sefaria.system.exceptions import (
     BookNameError,
+    BuildDegradationError,
     ComplexBookLevelRefError,
     DictionaryEntryNotFoundError,
     IndexSchemaError,
@@ -118,6 +119,7 @@ class AbstractIndex:
         vs = self.versionState()
         content_nodes = self.nodes.get_leaf_nodes()
         for c in content_nodes:
+            sections = None
             try:
                 state_ja = vs.state_node(c).ja("all")
                 for indxs in state_ja.non_empty_sections():
@@ -2473,6 +2475,9 @@ class Ref(metaclass=RefCacheType):
         "legacy_tref",
     )
 
+    # Upper bound on positions expanded by range_list() within one parent section.
+    MAX_RANGE_LIST_SIZE = 5000
+
     def __init__(self, tref=None, _obj=None):
         """
         Object is generally initialized with a textual reference - ``tref``
@@ -2630,8 +2635,8 @@ class Ref(metaclass=RefCacheType):
                     assert isinstance(
                         check_node, JaggedArrayNode
                     )  # Initially used with Mishnah records.  Assumes JaggedArray.
-                    reg = check_node.full_regex(title, self._lang, strict=True)
-                    self.sections = self.__get_sections(reg, base, use_node=check_node)
+                    reg = check_node.after_title_regex(self._lang, strict=True)
+                    self.sections = self.__get_sections(reg, base, title, use_node=check_node)
                 except InputError:  # Regex doesn't work
                     pass
                 except AttributeError:  # Can't find node for check_node
@@ -2667,7 +2672,7 @@ class Ref(metaclass=RefCacheType):
 
         reg = None
         try:
-            reg = self.index_node.full_regex(title, self._lang, terminated=True)  # Try to treat this as a JaggedArray
+            reg = self.index_node.after_title_regex(self._lang, terminated=True)  # Try to treat this as a JaggedArray
         except AttributeError:
             if self.index_node.is_virtual:
                 # The line below will raise InputError (or DictionaryEntryNotFoundError) if no match
@@ -2694,12 +2699,13 @@ class Ref(metaclass=RefCacheType):
         # Numbered Structure node - try numbered structure parsing
         if reg and self.index_node.children and getattr(self.index_node, "_addressTypes", None):
             try:
-                loose_reg = self.index_node.full_regex(title, self._lang)
-                struct_indexes = self.__get_sections(loose_reg, base)
+                loose_reg = self.index_node.after_title_regex(self._lang)
+                struct_indexes = self.__get_sections(loose_reg, base, title)
                 self.index_node = reduce(lambda a, i: a.children[i], [s - 1 for s in struct_indexes], self.index_node)
+                address_end = loose_reg.match(base, len(title)).end()
                 title = self.book = self.index_node.full_title("en")
-                base = regex.sub(loose_reg, title, base)
-                reg = self.index_node.full_regex(title, self._lang, terminated=True)
+                base = title + base[address_end:]
+                reg = self.index_node.after_title_regex(self._lang, terminated=True)
             except InputError:
                 pass
             # TODO: ranges that cross structures
@@ -2712,7 +2718,7 @@ class Ref(metaclass=RefCacheType):
         # Content node -  Match primary structure address (may be stage two of numbered structure parsing)
         if reg and not self.index_node.children and getattr(self.index_node, "_addressTypes", None):
             try:
-                self.sections = self.__get_sections(reg, base)
+                self.sections = self.__get_sections(reg, base, title)
             except InputError:
                 pass
 
@@ -2734,22 +2740,22 @@ class Ref(metaclass=RefCacheType):
                             return
 
                     try:  # Some structure nodes don't have .regex() methods.
-                        reg = alt_struct_node.full_regex(
-                            title, self._lang
-                        )  # Not strict, since the array map portion will go beyond
+                        # Not strict, since the array map portion will go beyond
+                        reg = alt_struct_node.after_title_regex(self._lang)
                     except AttributeError:
                         pass
                     else:
                         # Alternate numbered structure
                         if alt_struct_node.children and getattr(alt_struct_node, "_addressTypes", None):
                             try:
-                                struct_indexes = self.__get_sections(reg, base)
+                                struct_indexes = self.__get_sections(reg, base, title)
                                 alt_struct_node = reduce(
                                     lambda a, i: a.children[i], [s - 1 for s in struct_indexes], alt_struct_node
                                 )
+                                address_end = reg.match(base, len(title)).end()
                                 title = alt_struct_node.full_title("en")
-                                base = regex.sub(reg, title, base)
-                                reg = alt_struct_node.full_regex(title, self._lang, terminated=True)
+                                base = title + base[address_end:]
+                                reg = alt_struct_node.after_title_regex(self._lang, terminated=True)
                             except InputError:
                                 pass
 
@@ -2759,7 +2765,7 @@ class Ref(metaclass=RefCacheType):
                         ):  # not a repetition of similar test above - title may have changed in numbered structure parsing
                             alt_struct_indexes = []
                         else:
-                            alt_struct_indexes = self.__get_sections(reg, base, use_node=alt_struct_node)
+                            alt_struct_indexes = self.__get_sections(reg, base, title, use_node=alt_struct_node)
                         try:
                             new_tref = alt_struct_node.get_ref_from_sections(alt_struct_indexes)
                         except IndexError:
@@ -2812,10 +2818,13 @@ class Ref(metaclass=RefCacheType):
         index_offsets_by_depth = getattr(use_node, "index_offsets_by_depth", None)
         return JaggedArrayNode.get_index_offset(section_indexes, index_offsets_by_depth)
 
-    def __get_sections(self, reg, tref, use_node=None):
+    def __get_sections(self, reg, tref, title, use_node=None):
+        """reg is an after_title_regex() of use_node, matched after `title`, which tref starts with."""
+        if not tref.startswith(title):
+            raise InputError(f"Can not parse sections from ref: {tref} does not start with {title}")
         use_node = use_node or self.index_node
         sections = []
-        ref_match = reg.match(tref)
+        ref_match = reg.match(tref, len(title))
         if not ref_match:
             raise InputError(f"Can not parse sections from ref: {tref}")
 
@@ -3466,6 +3475,23 @@ class Ref(metaclass=RefCacheType):
         o["sections"] = o["toSections"] = [i + 1 for i in self.get_state_ja().last_index(self.index_node.depth)]
         return Ref(_obj=o)
 
+    def first_segment_ref(self):
+        """
+        The first segment of this section-level :class:`Ref` (of its first section, for a range of sections), by address
+        alone: it doesn't check which segments have text, so it costs no database access, and the segment may be empty.
+
+        ::
+
+            >>> Ref("Genesis 1").first_segment_ref()
+            Ref("Genesis 1:1")
+            >>> Ref("Berakhot 2a-3b").first_segment_ref()
+            Ref("Berakhot 2a:1")
+
+        :return: :class:`Ref`
+        """
+        assert self.is_section_level(), f"first_segment_ref() expects a section-level Ref, got {self.normal()}"
+        return self.starting_ref().subref(1)
+
     def first_available_section_ref(self, vstate=None):
         """
         Returns a :class:`Ref` to the first section inside of or following this :class:`Ref` that has some content.
@@ -3970,6 +3996,10 @@ class Ref(metaclass=RefCacheType):
                         else oref.all_subrefs()
                     )
             else:
+                # A same-parent range expands to one Ref per position. Ends beyond the cap are not real
+                # text, so refuse before building any Ref objects.
+                if self.toSections[-1] - self.sections[-1] + 1 > self.MAX_RANGE_LIST_SIZE:
+                    raise InputError(f"{self.tref} is too large to expand into individual references.")
                 for s in range(self.sections[-1], self.toSections[-1] + 1):
                     d = self._core_dict()
                     d["sections"][-1] = s
@@ -4730,6 +4760,11 @@ class Ref(metaclass=RefCacheType):
                 return matched_ref
 
 
+def _count_toc_leaves(nodes):
+    """Number of text (non-category) nodes in a serialized TOC."""
+    return sum(_count_toc_leaves(n["contents"]) if "contents" in n else 1 for n in nodes or [])
+
+
 class Library:
     """
     Operates as a singleton, through the instance called ``library``.
@@ -4863,6 +4898,11 @@ class Library:
             ),
             "virtual_books": ("_virtual_books", "virtualBooks", self.build_virtual_books),
         }
+        # Checks run on a freshly built value before it is stored; one that raises keeps the old value.
+        self._shared_cache_validators = {
+            "toc": self._check_toc_plausible,
+            "toc_with_authors": self._check_toc_plausible,
+        }
         for key in self._shared_cache_objects:
             gen_cache.register(key, lambda key=key: self._refresh_shared_cache_object(key))
         gen_cache.register("toc_tree", self._refresh_toc_tree)
@@ -4879,9 +4919,29 @@ class Library:
         """Builds a shared-cache-backed object from Mongo and stores it locally and in the shared cache."""
         attr, scache_key, build_fn = self._shared_cache_objects[key]
         value = build_fn()
+        validate = self._shared_cache_validators.get(key)
+        if validate:
+            validate(key, value)
         setattr(self, attr, value)
         self._store_in_shared_cache({scache_key: value}, fail_open)
         return value
+
+    # Backstop: a TOC with fewer leaves than this fraction of Mongo's Index count is not published.
+    TOC_MIN_FRACTION_OF_INDEXES = 0.8
+
+    def _check_toc_plausible(self, key, toc):
+        """
+        Raises BuildDegradationError rather than let a truncated TOC replace the shared one (every
+        peer, and the data.<last_cached>.js bundle Cloudflare caches for a year, would inherit it).
+        Compares against Mongo, not process memory, which is what may be half-built.
+        """
+        leaves = _count_toc_leaves(toc)
+        index_count = db.index.estimated_document_count()
+        if index_count and leaves < self.TOC_MIN_FRACTION_OF_INDEXES * index_count:
+            logger.error(
+                "Refusing to publish truncated %s: %d leaves for %d Index records in Mongo", key, leaves, index_count
+            )
+            raise BuildDegradationError(f"{key} has {leaves} leaves but Mongo has {index_count} Index records")
 
     def _store_in_shared_cache(self, items, fail_open):
         """
@@ -4933,7 +4993,9 @@ class Library:
             # with_skip_guard() call guards CONSTRUCTING each Index (a bad `schema` or missing
             # `categories` raises inside IndexSet's own materialization, before this loop body ever
             # runs), and the inner `with` guards USING it (.title/.nodes raising).
-            self._index_map = {}
+            # Build into locals and swap at the end: other threads read these maps without a lock
+            # (e.g. TocTree via all_index_records), so they must never see them emptied or half-filled.
+            index_map = {}
             for i in IndexSet().with_skip_guard(
                 skip_bad_record, "reset_cache,startup", "_build_index_maps index record", level="error"
             ):
@@ -4944,10 +5006,10 @@ class Library:
                     level="error",
                 ):
                     if i.nodes:
-                        self._index_map[i.title] = i
-            forest = [i.nodes for i in list(self._index_map.values())]
-            self._title_node_maps = {lang: {} for lang in self.langs}
-            self._index_title_maps = {lang: {} for lang in self.langs}
+                        index_map[i.title] = i
+            forest = [i.nodes for i in list(index_map.values())]
+            title_node_maps = {lang: {} for lang in self.langs}
+            index_title_maps = {lang: {} for lang in self.langs}
 
             for tree in forest:
                 # IndexSchemaError is a subclass of InputError, so the guard's BAD_RECORD_EXCEPTIONS
@@ -4960,8 +5022,12 @@ class Library:
                 ):
                     for lang in self.langs:
                         tree_titles = tree.title_dict(lang)
-                        self._index_title_maps[lang][tree.key] = list(tree_titles.keys())
-                        self._title_node_maps[lang].update(tree_titles)
+                        index_title_maps[lang][tree.key] = list(tree_titles.keys())
+                        title_node_maps[lang].update(tree_titles)
+
+            self._index_map = index_map
+            self._title_node_maps = title_node_maps
+            self._index_title_maps = index_title_maps
 
     def autocorrect_query(self, query):
         """See sefaria.helper.top_n_grams_for_search_autocorrect.autocorrect_query."""
@@ -5010,8 +5076,8 @@ class Library:
         with build_pathway("rebuild_toc"):
             if not skip_toc_tree:
                 self._toc_tree = self.get_toc_tree(rebuild=True)
-            self._toc_with_authors = None
-            scache.delete_shared_cache_elem("toc_with_authors")
+            # Each rebuild below overwrites its shared value only once the new one is built and
+            # validated, so nothing is deleted up front: a refused TOC must leave the old copies in place.
             self._toc = self.get_toc(rebuild=True)
             self._toc_with_authors = self.get_toc_with_authors(rebuild=True)
             self._toc_json = self.get_toc_json(rebuild=True)
