@@ -57,6 +57,8 @@ jest.mock('../sefaria/sefaria', () => ({
   },
 }));
 
+import React from 'react';
+import ReactDOM from 'react-dom';
 import { ReaderControls } from '../ReaderPanel';
 
 const makeControls = ({
@@ -74,6 +76,11 @@ const makeControls = ({
       heIndexTitle: 'בראשית',
       book: 'Genesis',
       categories,
+      versionTitle,
+      available_versions: [
+        { versionTitle: 'Hebrew source', isSource: true },
+        ...[versionTitle, 'Another translation'].slice(0, translationCount).map((title) => ({ versionTitle: title })),
+      ].filter((version) => version.versionTitle),
     },
     sheetID,
     sheetTitle: sheetID ? 'My sheet' : undefined,
@@ -87,11 +94,7 @@ const makeControls = ({
   };
   const controls = new ReaderControls(props);
   controls.props = props;
-  controls.state = {
-    ...controls.state,
-    translationCount,
-    displayVersionTitle: versionTitle ? { en: versionTitle, he: versionTitle } : {},
-  };
+  controls.state = { ...controls.state, ...ReaderControls.getDerivedStateFromProps(props) };
   return controls;
 };
 
@@ -158,6 +161,36 @@ describe('Change translation link', () => {
     // Without the parentheses the title gets beside a category attribution
     const talmud = findLink(makeControls({ versionTitle: 'Koren - Steinsaltz', categories: ['Talmud', 'Bavli'] }));
     expect(talmud.props['data-anl-from']).toBe('Koren - Steinsaltz');
+  });
+
+  test('stays while the next section loads, and goes when the new text has no translation or is a Siddur', () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {}); // prop types this header doesn't need here
+    const container = document.createElement('div');
+    const { props } = makeControls();
+    const show = (data, currentRef) => {
+      ReactDOM.render(<ReaderControls {...props} data={data} currentRef={currentRef} />, container);
+    };
+    // The order in the app: the ref changes first, then `data` is null until the new text arrives
+    const goTo = (from, to) => {
+      show(from, to.ref);
+      show(null, to.ref);
+      const whileLoading = !!container.querySelector('.changeTranslationLink');
+      show(to, to.ref);
+      return { whileLoading, loaded: !!container.querySelector('.changeTranslationLink') };
+    };
+    const chapter2 = { ...props.data, ref: 'Genesis 2' };
+    const untranslated = { ...props.data, ref: 'Untranslated 1', versionTitle: undefined, available_versions: [] };
+    const siddur = { ...props.data, ref: 'Siddur 1', categories: ['Liturgy', 'Siddur'] };
+
+    show(props.data, 'Genesis 1');
+    expect(goTo(props.data, chapter2)).toEqual({ whileLoading: true, loaded: true });
+    expect(goTo(chapter2, untranslated)).toEqual({ whileLoading: true, loaded: false });
+    expect(container.querySelector('.readerTextVersion')).toBeNull();
+    expect(goTo(untranslated, siddur)).toEqual({ whileLoading: false, loaded: false });
+    expect(goTo(siddur, { ...siddur, ref: 'Siddur 2' })).toEqual({ whileLoading: false, loaded: false });
+
+    ReactDOM.unmountComponentAtNode(container);
+    console.error.mockRestore();
   });
 
   describe('version name tooltip', () => {
