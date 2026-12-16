@@ -49,11 +49,11 @@ const LibraryAssistantHeaderLink = () => {
   );
 };
 
-const AuthNavLink = ({ flow, openURL, close, children }) => {
+const AuthNavLink = ({ flow, openURL, close, className = 'interfaceLinks-option int-bi dropdownItem', children }) => {
   const href = `/${flow}`;
   return (
     <a
-      className="interfaceLinks-option int-bi dropdownItem"
+      className={className}
       href={href}
       onClick={(e) => {
         e.preventDefault();
@@ -69,6 +69,7 @@ AuthNavLink.propTypes = {
   flow: PropTypes.oneOf(['login', 'register']).isRequired,
   openURL: PropTypes.func.isRequired,
   close: PropTypes.func,
+  className: PropTypes.string,
   children: PropTypes.node.isRequired,
 };
 
@@ -470,27 +471,24 @@ Header.propTypes = {
   libraryAssistant: PropTypes.bool,
 };
 
-// Sign up / Log in as one light row at the top of the mobile menu so logged-out users see them as soon as the menu opens
-const MobileAuthRow = ({ openURL, close }) => {
-  const openAuth = (flow) => (e) => {
-    e.preventDefault();
-    openURL(`/${flow}`, undefined, undefined, undefined, 'nav_bar');
-    close?.();
-  };
-  return (
-    <div className="mobileAuthRow">
-      <img src="/static/icons/profile.svg" alt="" />
-      <a href="/register" onClick={openAuth('register')}>
-        <InterfaceText>header.sign_up</InterfaceText>
-      </a>
-      <span className="mobileAuthRowSeparator" aria-hidden="true">
-        •
-      </span>
-      <a href="/login" onClick={openAuth('login')}>
-        <InterfaceText>header.log_in</InterfaceText>
-      </a>
-    </div>
-  );
+// Sign up / Log in as one row at the top of the mobile menu, so logged-out users see them as soon as the menu opens
+const MobileAuthRow = ({ openURL, close }) => (
+  <div className="mobileAuthRow">
+    <img src="/static/icons/profile.svg" alt="" />
+    <AuthNavLink flow="register" openURL={openURL} close={close} className="signupLink">
+      <InterfaceText>header.sign_up</InterfaceText>
+    </AuthNavLink>
+    <span className="mobileAuthRowSeparator" aria-hidden="true">
+      •
+    </span>
+    <AuthNavLink flow="login" openURL={openURL} close={close} className="loginLink">
+      <InterfaceText>header.log_in</InterfaceText>
+    </AuthNavLink>
+  </div>
+);
+MobileAuthRow.propTypes = {
+  openURL: PropTypes.func.isRequired,
+  close: PropTypes.func,
 };
 
 const MobileNavMenu = ({
