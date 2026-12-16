@@ -637,14 +637,14 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
 .interface-hebrew .mobileNavMenu .mobileAuthRow a {
   font-weight: 700; /* he-system-body-strong */
 }
-/* 8px between each word and the dot; the outer sides keep 8px so the 44px tap areas stay 12px apart */
+/* 8px between each word and the dot (link padding + separator margin); the outer sides keep 8px */
 .mobileNavMenu .mobileAuthRow .signupLink {
   padding-inline-end: 4px;
 }
 .mobileNavMenu .mobileAuthRow .loginLink {
   padding-inline-start: 4px;
 }
-/* same dot as the English • עברית toggle; the margin keeps the two 44px tap areas apart */
+/* same dot as the English • עברית toggle; with its margins it keeps the two 44px tap areas ~15px apart */
 .mobileNavMenu .mobileAuthRowSeparator {
   position: relative;
   top: 1px; /* centering puts the • 1px above where the toggle's baseline-aligned • sits */
