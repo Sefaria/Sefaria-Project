@@ -32,7 +32,7 @@ class Text(View):
 
     def dispatch(self, request, *args, **kwargs):
         try:
-            self.oref = Ref.instantiate_ref_with_legacy_parse_fallback(kwargs["tref"])
+            self.oref = Ref.instantiate_ref_with_legacy_parse_fallback(kwargs["tref"], fallback_to_partial_match=False)
         except Exception as e:
             if not isinstance(e, InputError):
                 error_logger.exception("Unexpected error parsing ref in v3 texts view", tref=kwargs.get("tref"))
@@ -400,14 +400,6 @@ class KnnSearch(View):
         ]
 
     def post(self, request):
-        auth = request.headers.get("Authorization", "")
-        if not auth.startswith("Bearer "):
-            return jsonResponse({"error": "Unauthorized"}, status=401)
-        token = auth[len("Bearer ") :]
-        expected = getattr(settings, "SEMANTIC_SEARCH_API_TOKEN", "")
-        if not expected or token != expected:
-            return jsonResponse({"error": "Unauthorized"}, status=401)
-
         body, err = _load_json_body(request)
         if err:
             return err

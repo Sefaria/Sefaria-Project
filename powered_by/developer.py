@@ -10,6 +10,7 @@ confirmed; existing keys keep working, but no new project or key can be created.
 
 import ipaddress
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from datetime import timezone as dt_timezone
 from urllib.parse import urlsplit
@@ -25,12 +26,13 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator, validate_email
 from django.db import transaction
 from django.utils import timezone
+from publicsuffixlist import PublicSuffixList
 
 from sefaria.model.user_profile import UserProfile
 from sefaria.system.database import db
 from sefaria.system.exceptions import InputError
 
-from .models import KEY_DISPLAY_PREFIX, ApiKey, ApiProject, Project, Purpose, SubmissionSource
+from .models import KEY_DISPLAY_PREFIX, ApiKey, ApiProject, Project, Purpose, SubmissionSource, TechnicalLevel
 
 MAX_KEYS_PER_PROJECT = 5
 MAX_PROJECTS_PER_ACCOUNT = 10
@@ -80,6 +82,11 @@ REVEAL_THROTTLE_PREFIX = "developer-key-reveal:"
 audit_logger = logging.getLogger("powered_by.key_reveal")
 
 _url_validator = URLValidator(schemes=["http", "https"])
+# A public host name, as the settings page checks it: dotted labels and a top-level domain of letters or
+# punycode. No IP addresses, localhost, single labels or trailing dot.
+WEBSITE_HOST_RE = re.compile(
+    r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$"
+)
 
 
 class CooldownError(Exception):
@@ -121,9 +128,6 @@ def iso(dt):
     return dt.isoformat() if dt else None
 
 
-DEFAULT_PORTS = {"http": 80, "https": 443}
-
-
 def _origin_host(hostname):
     """A host as browsers write it in the Origin header: punycode for a non-Latin name, IPv6 in brackets."""
     try:
@@ -136,17 +140,60 @@ def _origin_host(hostname):
         return hostname.lower()
 
 
-def origin_of(url):
+def domain_of(url):
     """
-    The browser Origin of a URL: scheme://host[:port], lowercase, without a default port. The
-    auth service compares it to the Origin header as an exact string.
+    The domain a restricted key works on: the website's host, lowercase, in ASCII (punycode)
+    form, without a leading www., scheme or port. The auth service accepts an Origin whose host
+    is this domain or a subdomain of it; an IP address only matches itself.
     """
-    parts = urlsplit(url)
-    scheme = parts.scheme.lower()
-    origin = "{}://{}".format(scheme, _origin_host(parts.hostname or ""))
-    if parts.port and parts.port != DEFAULT_PORTS.get(scheme):
-        origin += f":{parts.port}"
-    return origin
+    host = _origin_host(urlsplit(url).hostname or "").rstrip(".")
+    return host[len("www.") :] if host.startswith("www.") else host
+
+
+# A key restricted to a public suffix (co.uk, vercel.app, github.io, ...) would work for every site under it, so
+# that is refused; a site of one's own under it (myapp.vercel.app) is fine. The Public Suffix List's private
+# section covers most shared hosts; these are shared hosts it doesn't list.
+PUBLIC_SUFFIXES = PublicSuffixList()
+EXTRA_SHARED_HOSTS = frozenset(
+    {
+        "sites.google.com",
+        "googleusercontent.com",
+        "wordpress.com",
+        "squarespace.com",
+        "netlify.com",
+        "glitch.me",
+        "railway.app",
+        "codesandbox.io",
+        "stackblitz.io",
+    }
+)
+
+SHARED_DOMAIN_ERROR = (
+    "A key can't be restricted to {domain}, because other people's sites share it. Use your "
+    "site's own address, such as yourapp.{domain}, or leave the key unrestricted."
+)
+NOT_A_DOMAIN_ERROR = (
+    "A key can't be restricted to {domain}, because it isn't a public domain. Leave keys "
+    "you use for local development unrestricted."
+)
+
+
+def _is_ip(host):
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return True
+    except ValueError:
+        return False
+
+
+def check_restrictable(domain):
+    """Raises InputError when a key restricted to the domain would work for sites that aren't the owner's."""
+    if _is_ip(domain):
+        return
+    if "." not in domain:
+        raise InputError(NOT_A_DOMAIN_ERROR.format(domain=domain))
+    if domain in EXTRA_SHARED_HOSTS or PUBLIC_SUFFIXES.is_public(domain):
+        raise InputError(SHARED_DOMAIN_ERROR.format(domain=domain))
 
 
 def session_login(request):
@@ -216,6 +263,18 @@ def _address_id_of_link(key):
         return signing.loads(key, salt=account_settings.SALT)
     except signing.BadSignature:
         return None
+
+
+def account_of_link(key):
+    """
+    The id of the account an emailed link was sent to, or None if we didn't sign it or its address is gone. Only for
+    analytics: the link pages need no login, and this ties a visit to them to the account (the id GA already gets as
+    user_id for signed-in users).
+    """
+    pk = _address_id_of_link(key)
+    if pk is None:
+        return None
+    return EmailAddress.objects.filter(pk=pk).values_list("user_id", flat=True).first()
 
 
 def address_of_link(key):
@@ -351,7 +410,7 @@ def developer_state(request):
         "ssoConnected": sso_connected(request),
         "emailVerified": email_verified(user),
         "confirmationSentAt": sent_at,
-        "profile": profile.settings.get(PROFILE_SETTING),
+        "profile": serialize_profile(profile.settings.get(PROFILE_SETTING)),
         "projects": [serialize_project(p) for p in owned_projects(user)],
         "maxKeysPerProject": MAX_KEYS_PER_PROJECT,
         "maxProjects": max_projects(user),
@@ -393,6 +452,29 @@ def _text(data, field, max_length=255):
     return value
 
 
+def _technical_level(data):
+    """The answer to "What best describes you?", or None when it's left out or empty."""
+    value = data.get("technicalLevel") or None
+    if value is not None and value not in TechnicalLevel.values:
+        raise InputError("Choose what best describes you from the list.")
+    return value
+
+
+def serialize_profile(stored):
+    """
+    The stored profile, with technicalLevel read from the older yes/no notADeveloper when a profile has only that
+    (yes reads as Somewhat technical, since Somewhat and Not were both stored as yes).
+    """
+    if not stored:
+        return stored
+    profile = {k: v for k, v in stored.items() if k != "notADeveloper"}
+    if not profile.get("technicalLevel") and "notADeveloper" in stored:
+        profile["technicalLevel"] = (
+            TechnicalLevel.SOMEWHAT.value if stored["notADeveloper"] else TechnicalLevel.VERY.value
+        )
+    return profile
+
+
 def clean_profile(data):
     if not isinstance(data, dict):
         raise InputError("The profile must be a JSON object.")
@@ -402,7 +484,7 @@ def clean_profile(data):
         "additionalEmail": _text(data, "additionalEmail"),
         "termsAccepted": bool(data.get("termsAccepted")),
         "developerNews": bool(data.get("developerNews")),
-        "notADeveloper": bool(data.get("notADeveloper")),
+        "technicalLevel": _technical_level(data),
     }
     if not profile["termsAccepted"]:
         raise InputError("Accept the Terms of Use to continue.")
@@ -424,7 +506,14 @@ def drop_developer_settings(profile_settings):
 
 def save_profile(user, data):
     profile = UserProfile(id=user.id)
-    profile.settings[PROFILE_SETTING] = clean_profile(data)
+    cleaned = clean_profile(data)
+    if cleaned["technicalLevel"] is None:
+        # An older page (a cached bundle) sends notADeveloper and no technicalLevel: keep the stored answer,
+        # or read it from notADeveloper, instead of erasing it.
+        stored = serialize_profile(profile.settings.get(PROFILE_SETTING)) or {}
+        legacy = serialize_profile({"notADeveloper": data["notADeveloper"]}) if "notADeveloper" in data else {}
+        cleaned["technicalLevel"] = stored.get("technicalLevel") or legacy.get("technicalLevel")
+    profile.settings[PROFILE_SETTING] = cleaned
     profile.save()
     return profile.settings[PROFILE_SETTING]
 
@@ -452,11 +541,14 @@ def require_developer(request):
     return profile
 
 
-def require_verified_developer(request):
-    """Developer settings were set up and the current account email is verified: needed to add projects and keys."""
+def require_verified_developer(request, message="Confirm your email address to create projects and keys."):
+    """
+    Developer settings were set up and the current account email is verified: needed to add projects and keys,
+    and to submit a project to Powered by.
+    """
     profile = require_developer(request)
     if not account_verified(request):
-        raise PermissionError("Confirm your email address to create projects and keys.")
+        raise PermissionError(message)
     return profile
 
 
@@ -565,6 +657,9 @@ def mark_confirmation_sent(user, sent):
 # --- Projects ----------------------------------------------------------------
 
 
+WEBSITE_REQUIRED_ERROR = "Add the project's website to make it public."
+
+
 def clean_project_fields(data):
     if not isinstance(data, dict):
         raise InputError("The project must be a JSON object.")
@@ -591,8 +686,13 @@ def clean_project_fields(data):
     if fields["websiteUrl"]:
         try:
             _url_validator(fields["websiteUrl"])
+            if not WEBSITE_HOST_RE.match(_origin_host(urlsplit(fields["websiteUrl"]).hostname or "")):
+                raise ValidationError("not a public host name")
         except ValidationError:
             raise InputError("The website is not a valid web address.")
+    elif fields["visibility"] == "public":
+        # Public projects are listed on Powered by Sefaria, and a listing links to the project.
+        raise InputError(WEBSITE_REQUIRED_ERROR)
     if fields["contactEmail"]:
         try:
             validate_email(fields["contactEmail"])
@@ -620,7 +720,7 @@ def clean_publish_answers(data):
     answers = {
         "showName": bool(data.get("showName")),
         "currentRole": _text(data, "currentRole"),
-        "isDeveloper": bool(data.get("isDeveloper")),
+        "technicalLevel": _technical_level(data),
         "categories": _choices(data, "categories", PUBLISH_CATEGORIES),
         "sourceCode": _text(data, "sourceCode", 200),
         "tools": _choices(data, "tools"),
@@ -646,7 +746,7 @@ def serialize_publish_answers(profile):
     return {
         "showName": profile.show_name,
         "currentRole": profile.job_title,
-        "isDeveloper": profile.is_developer,
+        "technicalLevel": profile.technical_level,
         "categories": [c for c in categories if c in PUBLISH_CATEGORIES],
         "sourceCode": profile.project_source_code or "",
         "tools": profile.sefaria_tools_used if isinstance(profile.sefaria_tools_used, list) else [],
@@ -662,7 +762,9 @@ def serialize_publish_answers(profile):
 def _apply_publish_answers(project, answers):
     project.show_name = answers["showName"]
     project.job_title = answers["currentRole"]
-    project.is_developer = answers["isDeveloper"]
+    if answers["technicalLevel"] is not None:
+        project.technical_level = answers["technicalLevel"]
+        project.is_developer = answers["technicalLevel"] == TechnicalLevel.VERY
     project.project_category = ",".join(answers["categories"])
     project.project_source_code = answers["sourceCode"] or None
     project.sefaria_tools_used = answers["tools"]
@@ -689,10 +791,20 @@ def _apply_fields(project, fields):
 def _set_visibility(project, visibility):
     """
     Public is the owner's consent to be listed on Powered by Sefaria; private sets request_not_to_publish,
-    which also unpublishes (Project.save). Only staff publish, so a project made public again stays
-    unlisted until staff republish it.
+    which also unpublishes (Project.save).
+
+    A settings-made project that has been private since it was created is listed as soon as its owner makes
+    it public, like a new public project; staff review it afterwards. A project whose owner withdrew consent,
+    and a linked listing, stay unlisted until staff publish them: going private hides staff's unpublish
+    behind the owner's request, so only staff can tell whether it may be listed again.
     """
     if visibility == "public":
+        if (
+            project.request_not_to_publish
+            and project.consent_withdrawn_at is None
+            and project.submission_source == SubmissionSource.DEVELOPER_SETTINGS
+        ):
+            project.is_published = True
         project.request_not_to_publish = False
         project.consent_withdrawn_at = None
     elif not project.request_not_to_publish:
@@ -745,9 +857,28 @@ def _unpublish(profile):
     profile.save()
 
 
+def _is_submission(fields, was_public):
+    """The publish form (the only save that sends Powered by answers) turning a new project public: one submission."""
+    return fields["poweredBy"] is not None and fields["visibility"] == "public" and not was_public
+
+
+def _after_submission(on_submitted, api_project, made_public=False):
+    """
+    Calls on_submitted(api_project_id, submitted_at, made_public) once the transaction commits. made_public marks
+    an existing project going from private to public.
+    """
+    if on_submitted is None:
+        return
+    api_project_id, submitted_at = api_project.id, timezone.now()
+    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at, made_public))
+
+
 @transaction.atomic
-def create_project(user, data):
-    """Creates the profile of a settings-made project and its API project. Returns the API project."""
+def create_project(user, data, on_submitted=None):
+    """
+    Creates the profile of a settings-made project and its API project. Returns the API project.
+    on_submitted runs after commit when the save is a Powered by submission.
+    """
     fields = clean_project_fields(data)
     _check_project_limit(user)
     profile = Project(
@@ -759,21 +890,28 @@ def create_project(user, data):
     )
     _apply_fields(profile, fields)
     profile.save()
-    return ApiProject.objects.create(profile=profile, owner=user, contact_email=fields["contactEmail"] or "")
+    api_project = ApiProject.objects.create(profile=profile, owner=user, contact_email=fields["contactEmail"] or "")
+    if _is_submission(fields, was_public=False):
+        _after_submission(on_submitted, api_project)
+    return api_project
 
 
 @transaction.atomic
-def update_project(user, project_id, data):
+def update_project(user, project_id, data, on_submitted=None):
     """
     Restricted keys follow the website to a new address. Removing the website turns the website
     limit off on every key that had it, in the same save: the settings page warns first and names
-    those keys (Penina, 2026-11-09).
+    those keys (Penina, 2026-11-09). on_submitted runs after commit when the save makes a private project public,
+    with or without the publish form's answers.
     """
     api_project = _lock_owned_project(user, project_id)
     profile = api_project.profile
     fields = clean_project_fields(data)
     old_link = profile.project_link
+    was_public = not profile.request_not_to_publish
     restricted_keys = list(api_project.api_keys.filter(revoked_at__isnull=True).exclude(allowed_origins=[]))
+    if fields["websiteUrl"] != old_link and fields["websiteUrl"] and restricted_keys:
+        check_restrictable(domain_of(fields["websiteUrl"]))
     _apply_fields(profile, fields)
     _set_visibility(profile, fields["visibility"])
     profile.save()
@@ -781,10 +919,12 @@ def update_project(user, project_id, data):
         api_project.contact_email = fields["contactEmail"]
     api_project.save()
     if profile.project_link != old_link:
-        new_origins = [origin_of(profile.project_link)] if profile.project_link else []
+        new_origins = [domain_of(profile.project_link)] if profile.project_link else []
         for api_key in restricted_keys:
             api_key.allowed_origins = new_origins
             api_key.save(update_fields=["allowed_origins"])
+    if fields["visibility"] == "public" and not was_public:
+        _after_submission(on_submitted, api_project, made_public=True)
     return get_owned_project(user, project_id)
 
 
@@ -855,7 +995,9 @@ def set_key_restriction(user, key_id, restrict):
     website = _lock_owned_project(user, api_key.project_id).profile.project_link
     if restrict and not website:
         raise InputError("Add the project's website before restricting a key to it.")
-    api_key.allowed_origins = [origin_of(website)] if restrict else []
+    if restrict:
+        check_restrictable(domain_of(website))
+    api_key.allowed_origins = [domain_of(website)] if restrict else []
     api_key.save(update_fields=["allowed_origins"])
     return api_key
 
