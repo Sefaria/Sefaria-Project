@@ -3,6 +3,7 @@ package authz
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/url"
 	pathpkg "path"
 	"regexp"
@@ -25,6 +26,12 @@ const (
 	CodeKeyRequired      = "api_key_required"
 	CodeKeyInvalid       = "api_key_invalid"
 	CodeOriginNotAllowed = "origin_not_allowed"
+
+	msgKeyInvalid    = "This API key is not valid. It may have been deleted; create a new one in Developer Settings."
+	msgKeyRepeated   = "Send exactly one x-api-key header."
+	msgKeyNotSfr     = "This API key is not valid. Sefaria API keys start with sfr_; create one in Developer Settings."
+	msgKeyRequired   = "This route requires an x-api-key header."
+	msgKeyNotInAuthz = " Send your key in the x-api-key header, not Authorization."
 
 	// KeyStatusHeader carries KeyNotAccepted upstream; nginx echoes it to the client as x-sefaria-key-status.
 	KeyStatusHeader      = "x-sefaria-key-status"
@@ -180,16 +187,20 @@ func decide(l Lookup, cfg Config, r Request, meter string) Decision {
 		if !ok || k.Revoked {
 			// Gated: 401. Ungated: anonymous, so the page still loads, and the caller is told the key was not accepted.
 			if gated(cfg, r.Path) {
-				return notAccepted(deny(cfg, 401, CodeKeyInvalid, "The x-api-key is not valid for this project."))
+				msg := msgKeyInvalid
+				if joined {
+					msg = msgKeyRepeated
+				}
+				return notAccepted(deny(cfg, 401, CodeKeyInvalid, msg))
 			}
 			return notAccepted(allow("", TierAnonymous, CodeKeyInvalid))
 		}
-		if len(k.AllowedOrigins) > 0 && !contains(k.AllowedOrigins, r.Origin) {
+		if len(k.AllowedOrigins) > 0 && !originAllowed(k.AllowedOrigins, r.Origin) {
 			origin := r.Origin
 			if origin == "" {
 				origin = "a request without an Origin header"
 			}
-			return deny(cfg, 403, CodeOriginNotAllowed, fmt.Sprintf("This key only accepts requests from its registered website, and %s is not one. Turn the restriction off for keys used from a server, script, app or agent.", origin))
+			return deny(cfg, 403, CodeOriginNotAllowed, fmt.Sprintf("This key only accepts requests from its registered domain and its subdomains, and %s is not one. Turn the restriction off for keys used from a server, script, app or agent.", origin))
 		}
 		d := allow(k.ProjectID, k.Tier, "ok")
 		d.Keyed = true
@@ -205,7 +216,14 @@ func decide(l Lookup, cfg Config, r Request, meter string) Decision {
 		return allow("", TierEmbed, "preflight")
 	}
 	if gated(cfg, r.Path) {
-		return deny(cfg, 401, CodeKeyRequired, "This route requires an x-api-key header.")
+		// A gated route takes only sfr_ keys, so a legacy key here is an invalid key, not a missing one.
+		if r.APIKey != "" {
+			return deny(cfg, 401, CodeKeyInvalid, msgKeyNotSfr)
+		}
+		if keyInAuthorization(r.Authorization) {
+			return deny(cfg, 401, CodeKeyRequired, msgKeyRequired+msgKeyNotInAuthz)
+		}
+		return deny(cfg, 401, CodeKeyRequired, msgKeyRequired)
 	}
 	// Phase 1 verifies no tokens: a bearer token rides the anonymous tier, marked for the log.
 	if _, ok := BearerToken(r.Authorization); ok {
@@ -233,6 +251,15 @@ func Prefix(key string) string {
 	return key
 }
 
+// keyInAuthorization reports whether an sfr_ key was sent in Authorization, bare or as a Bearer token.
+func keyInAuthorization(authorization string) bool {
+	tok, ok := BearerToken(authorization)
+	if !ok {
+		tok = strings.TrimSpace(authorization)
+	}
+	return strings.HasPrefix(tok, sfrPrefix)
+}
+
 func BearerToken(authorization string) (string, bool) {
 	const p = "Bearer "
 	if len(authorization) > len(p) && strings.EqualFold(authorization[:len(p)], p) {
@@ -241,9 +268,21 @@ func BearerToken(authorization string) (string, bool) {
 	return "", false
 }
 
-func contains(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
+// originAllowed reports whether the Origin header's host is one of the saved domains or a subdomain of
+// one, matching whole labels. Scheme and port don't matter. An IP address only matches itself, and an
+// empty or unparsable Origin matches nothing.
+func originAllowed(domains []string, origin string) bool {
+	u, err := url.Parse(origin)
+	if err != nil || u.Hostname() == "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	ip := net.ParseIP(host) != nil
+	if ip && strings.Contains(host, ":") {
+		host = "[" + host + "]" // Django saves IPv6 in brackets
+	}
+	for _, d := range domains {
+		if host == d || (!ip && net.ParseIP(d) == nil && strings.HasSuffix(host, "."+d)) {
 			return true
 		}
 	}

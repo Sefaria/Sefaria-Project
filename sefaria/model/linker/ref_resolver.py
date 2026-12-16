@@ -1,17 +1,17 @@
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from enum import Enum, IntEnum
 from functools import reduce
 from typing import Optional, Union
 
 import structlog
-from ne_span import NESpan
+from ne_span import NEDoc, NESpan
 
 from sefaria.model import abstract as abst
 from sefaria.model import schema, text
 from sefaria.model.linker.abstract_resolved_entity import AbstractResolvedEntity
 from sefaria.model.linker.context_mutation import ContextMutation, ContextMutationOp, ContextMutationSet
-from sefaria.model.linker.match_template import LEAF_TRIE_ENTRY, MatchTemplateTrie
+from sefaria.model.linker.match_template import LEAF_TRIE_ENTRY, MatchTemplateTrie, normalize_title_key
 from sefaria.model.linker.ref_part import (
     ContextPart,
     RawRef,
@@ -47,6 +47,14 @@ CONTEXT_TO_REF_PART_TYPE = {ContextType.CURRENT_BOOK: {RefPartType.RELATIVE}, Co
 class ResolutionThoroughness(IntEnum):
     NORMAL = 1
     HIGH = 2
+
+
+def _root_doc(span):
+    """Walk up from a span through its parent spans to the NEDoc it ultimately belongs to."""
+    doc = span.doc
+    while hasattr(doc, "range"):
+        doc = doc.doc
+    return doc
 
 
 class ResolvedRef(AbstractResolvedEntity, abst.Cloneable):
@@ -169,12 +177,44 @@ class ResolvedRef(AbstractResolvedEntity, abst.Cloneable):
 
     def _get_pretty_dh_span(self, curr_span: NESpan) -> NESpan:
         curr_start, curr_end = curr_span.range
+        curr_root_text = _root_doc(curr_span).text
         for dh_span in self._matched_dh_map.values():
+            if _root_doc(dh_span).text != curr_root_text:
+                # The raw ref was remapped to another doc (e.g. from normalized text back to the original input)
+                # but this DH span wasn't, so its offsets mean nothing in `curr_span.doc`. Using them could stretch
+                # the span over unrelated text, e.g. from a footnote back into the main text.
+                continue
             temp_start, temp_end = dh_span.get_range_relative_to_doc()
+            if temp_start == temp_end:
+                # No DH words were matched, so there is nothing to add.
+                continue
             curr_start = temp_start if temp_start < curr_start else curr_start
             curr_end = temp_end if temp_end > curr_end else curr_end
 
+        # DH words are whitespace-delimited, so the last one can carry the punctuation that follows the citation.
+        _, raw_end = curr_span.range
+        while curr_end > raw_end and curr_span.doc.text[curr_end - 1] in ",;.:([ ":
+            curr_end -= 1
+
         return curr_span.doc.subspan(slice(curr_start, curr_end))
+
+    def remap_matched_dh_spans(
+        self, old_doc_text: str, new_doc: NEDoc, convert: Callable[[list[list[int]]], list[tuple[int, int]]]
+    ) -> None:
+        """
+        Move matched DH spans from the doc whose text is `old_doc_text` into `new_doc`, the same way the raw ref
+        was moved, so `pretty_span` stays consistent. Spans already in another doc are left alone, so this is safe
+        to call more than once on resolved refs that share a `_matched_dh_map`.
+        @param old_doc_text: text of the doc the DH spans were matched in
+        @param new_doc: doc the raw ref now points into
+        @param convert: maps a list of [start, end] char ranges in the old doc to ranges in `new_doc`
+        """
+        items = [(part, span) for part, span in self._matched_dh_map.items() if _root_doc(span).text == old_doc_text]
+        if not items:
+            return
+        new_ranges = convert([list(span.get_range_relative_to_doc()) for _, span in items])
+        for (part, _), (new_start, new_end) in zip(items, new_ranges):
+            self._matched_dh_map[part] = new_doc.subspan(slice(new_start, new_end))
 
     @staticmethod
     def _get_pretty_end_paren_span(curr_span: NESpan) -> NESpan:
@@ -353,14 +393,18 @@ class TermMatcher:
         self._str2term_map = defaultdict(list)
         for term in nonunique_terms:
             for title in term.get_titles(lang):
-                self._str2term_map[title] += [term]
+                self._str2term_map[normalize_title_key(title)] += [term]
 
     def match_term(self, ref_part: RawRefPart) -> list[schema.NonUniqueTerm]:
         from sefaria.utils.hebrew import get_matches_with_prefixes
 
         if ref_part.type != RefPartType.NAMED:
             return []
-        return get_matches_with_prefixes(ref_part.text, lang=self.lang, matches_map=self._str2term_map)
+        return get_matches_with_prefixes(
+            ref_part.text,
+            lang=self.lang,
+            get_matches_func=lambda title: self._str2term_map.get(normalize_title_key(title), []),
+        )
 
     def match_terms(self, ref_parts: list[RawRefPart]) -> list[schema.NonUniqueTerm]:
         matches = []

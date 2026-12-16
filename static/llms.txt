@@ -41,6 +41,8 @@ If you have questions about appropriate use, email developers@sefaria.org.
 
 **Base URL:** `https://www.sefaria.org`
 
+**API Keys:** Most endpoints work without a key as of December 2026, but API keys will become a requirement over the coming months. Semantic search (`/api/knn-search`) requires one. Keys are free: sign in and create one at [Developer Settings](https://www.sefaria.org/settings/developer) (confirm your email, create a project, then add a key). Send it on every call in the `x-api-key` header, e.g. `curl -H "x-api-key: sfr_..." https://www.sefaria.org/api/...`. A key on other endpoints is highly recommended.
+
 **Key Endpoints:**
 - `GET /api/v3/texts/{ref}` - Retrieve source text (e.g., `/api/v3/texts/Genesis.1.1`)
 - `GET /api/related/{ref}` - Commentaries and cross-references
@@ -82,7 +84,7 @@ Classical texts are Public Domain. Sefaria translations are CC-BY-SA. Some moder
 - [Manuscripts](https://developers.sefaria.org/reference/get-manuscripts.md): Manuscript data for a Ref
 - [Find Refs](https://developers.sefaria.org/reference/post-find-refs.md): Identify text references in arbitrary text
 - [Name](https://developers.sefaria.org/reference/get-name.md): Autocomplete for Refs, titles, authors, topics
-- [Getting Started](https://developers.sefaria.org/reference/getting-started.md): API introduction (no auth required)
+- [Getting Started](https://developers.sefaria.org/reference/getting-started.md): API introduction
 
 ## Key Concepts
 
