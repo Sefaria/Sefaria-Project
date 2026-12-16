@@ -63,6 +63,19 @@ RULES = [
      rf"({BLANK}|\s*#.*|\s*map \$\S+ \$(uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d|request_uri_scrubbed|referer_scrubbed) \{{"
      r"|\s*\"~\*.*\" .*;|\s*default \$(request_uri|http_referer|uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d);|\s*\}|\s*log_format structured .*)"),
     ("staging sync-postgres CronJob", ("staging",), "CronJob", r"sync-postgres", r".*"),
+    # Site content switch: new settings that only read env vars, and a source that stays "strapi" in every shipped env.
+    ("SITE_CONTENT_* settings", ENVS, "ConfigMap", r"^local-settings-",
+     rf"({BLANK}|\s*#.*|\s*SITE_CONTENT_SOURCE: \"strapi\"|\s*SITE_CONTENT_IMAGE_BUCKET: \"\""
+     r"|\s*SITE_CONTENT_(SOURCE|HUB_TOKEN|IMAGE_BUCKET) = os\.getenv\(\"SITE_CONTENT_(SOURCE|HUB_TOKEN|IMAGE_BUCKET)\"(, \"strapi\")?\)( or None)?)"),
+    ("nginx site content switch", ENVS, "ConfigMap", r"^nginx-conf-",
+     rf"({BLANK}|\s*#.*|\s*export SITE_CONTENT_SOURCE=\"\$\{{SITE_CONTENT_SOURCE:-strapi\}}\""
+     r"|\s*envsubst '\$\{ENV_NAME\},\$\{VARNISH_HOST\},\$\{SEARCH_HOST\},\$\{SEARCH_PORT\},\$\{SEARCH_PATH\},"
+     r"\$\{SEARCH_SSL_ENABLE\},\$\{RELEASE_TAG\},\$\{STRAPI_LOCATION\},(\$\{SITE_CONTENT_SOURCE\},)?\$\{ELASTIC_AUTH_HEADER\}"
+     r"(,\$\{NGINX_VERSION\})?' < /conf/nginx\.template\.conf > /nginx\.conf"
+     r"|\s*set \$site_content_source \"\$\{SITE_CONTENT_SOURCE\}\";|\s*if \(\$site_content_source = \"sefaria\"\) \{"
+     r"|\s*rewrite \^ /api/site-content/mobile-message/(en|he) last;|\s*\})"),
+    ("nginx SITE_CONTENT_SOURCE env", ENVS, "Rollout", r"-nginx$",
+     r"(\s*- name: SITE_CONTENT_SOURCE|\s*value: \"strapi\")"),
     # Not in the plan's list: one comment line in the ClientTrafficPolicy, a no-op for Kubernetes.
     ("ClientTrafficPolicy comment", ENVS, "ClientTrafficPolicy", r".*", rf"({BLANK}|\s*# Port 80 still serves the site here.*)"),
     # Only where nginx.disableScraping is on; not prod, so the header showing up there still fails.
