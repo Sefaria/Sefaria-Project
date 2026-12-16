@@ -1398,6 +1398,10 @@ ReaderPanel.propTypes = {
   topicTestVersion: PropTypes.string,
 };
 
+// Books whose "Change translation" button has already been reported as shown since the page loaded, in any panel.
+// The button is redrawn often (language toggle, menus, the mobile connections panel), so its own lifetime can't be used.
+const booksWithTranslationButtonShown = new Set();
+
 class ReaderControls extends Component {
   // The Header of a Reader panel when looking at a text
   // contains controls for display, navigation etc.
@@ -1480,6 +1484,19 @@ class ReaderControls extends Component {
       hasOthers: translations.length > 1,
     };
   }
+  // Sends element_shown once per book: the analytics tracker listens higher up, so stopping the event here keeps
+  // a book that was already reported from reaching it
+  onTranslationButtonShown = (e) => {
+    const book = this.state.lastData.indexTitle;
+    if (booksWithTranslationButtonShown.has(book)) {
+      e.stopPropagation();
+    }
+    booksWithTranslationButtonShown.add(book);
+  };
+  // A ref callback, because React has no prop for the tracker's custom scrollIntoView event
+  listenForTranslationButtonShown = (el) => {
+    el?.addEventListener('scrollIntoView', this.onTranslationButtonShown);
+  };
   openTranslations() {
     this.props.openConnectionsPanel([this.props.currentRef], { connectionsMode: 'Translations' });
   }
@@ -1522,7 +1539,8 @@ class ReaderControls extends Component {
     if (categoryAttribution && displayVersionTitle) {
       displayVersionTitle = `(${displayVersionTitle})`;
     }
-    const isSiddur = Sefaria.isSiddur(this.state.lastData?.categories);
+    const { lastData } = this.state;
+    const isSiddur = Sefaria.isSiddur(lastData?.categories);
     const changeTranslationLabel = Sefaria._('reader_controls.change_translation');
     const changeTranslationShortLabel = Sefaria._('reader_controls.change_translation_short');
     const url = this.props.sheetID
@@ -1598,14 +1616,21 @@ class ReaderControls extends Component {
             {this.shouldShowVersion() && displayVersionTitle && !isSiddur && translation.hasOthers && (
               // Replaces the "Want to change the translation?" banner.
               // Mobile shows the short label; the button's name is always the full one.
+              // The key gives each book a new button, so the analytics tracker checks again whether it is on screen.
               <button
+                key={lastData.indexTitle}
+                ref={this.listenForTranslationButtonShown}
                 type="button"
                 className="changeTranslationLink"
                 aria-label={changeTranslationLabel}
-                data-anl-event="change_translation_click:click"
-                data-anl-feature_name="change translation link"
-                data-anl-text="change_translation"
-                data-anl-from={translation.title}
+                data-anl-event="element_clicked:click|element_shown:scrollIntoView"
+                data-anl-flow="reader"
+                data-anl-element_type="link"
+                data-anl-element_value="change_translation"
+                data-anl-item_type="translation"
+                data-anl-item_id={lastData.versionTitle} // the full title, as in onClick_select_version
+                data-anl-book={lastData.indexTitle}
+                data-anl-category={lastData.categories?.[0]} // e.g. Tanakh for Rashi on Genesis
                 onClick={(e) => {
                   e.stopPropagation(); // don't also open the connections panel from the title area
                   this.openTranslations();
