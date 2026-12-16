@@ -1484,19 +1484,19 @@ class ReaderControls extends Component {
       hasOthers: translations.length > 1,
     };
   }
-  // Runs before the analytics tracker, which listens higher up, sends element_shown for the same event
-  markTranslationButtonShown = () => {
-    booksWithTranslationButtonShown.add(this.state.lastData.indexTitle);
+  // Sends element_shown once per book: the analytics tracker listens higher up, so stopping the event here keeps
+  // a book that was already reported from reaching it
+  onTranslationButtonShown = (e) => {
+    const book = this.state.lastData.indexTitle;
+    if (booksWithTranslationButtonShown.has(book)) {
+      e.stopPropagation();
+    }
+    booksWithTranslationButtonShown.add(book);
   };
-  changeTranslationRef = (el) => {
-    el?.addEventListener('scrollIntoView', this.markTranslationButtonShown);
+  // A ref callback, because React has no prop for the tracker's custom scrollIntoView event
+  listenForTranslationButtonShown = (el) => {
+    el?.addEventListener('scrollIntoView', this.onTranslationButtonShown);
   };
-  changeTranslationEvents() {
-    // element_shown once per book; element_clicked on every click
-    return booksWithTranslationButtonShown.has(this.state.lastData.indexTitle)
-      ? 'element_clicked:click'
-      : 'element_clicked:click|element_shown:scrollIntoView';
-  }
   openTranslations() {
     this.props.openConnectionsPanel([this.props.currentRef], { connectionsMode: 'Translations' });
   }
@@ -1619,11 +1619,11 @@ class ReaderControls extends Component {
               // The key gives each book a new button, so the analytics tracker checks again whether it is on screen.
               <button
                 key={lastData.indexTitle}
-                ref={this.changeTranslationRef}
+                ref={this.listenForTranslationButtonShown}
                 type="button"
                 className="changeTranslationLink"
                 aria-label={changeTranslationLabel}
-                data-anl-event={this.changeTranslationEvents()}
+                data-anl-event="element_clicked:click|element_shown:scrollIntoView"
                 data-anl-flow="reader"
                 data-anl-element_type="link"
                 data-anl-element_value="change_translation"

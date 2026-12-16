@@ -171,27 +171,32 @@ describe('Change translation link', () => {
       versionTitle,
       available_versions: versions(versionTitle, 'Another translation'),
     });
-    const show = (data, props = {}) => {
+    const show = (data, { panels = 1, ...props } = {}) => {
       text = data || text;
       ReactDOM.render(
-        <ReaderControls
-          data={data}
-          settings={{ language: 'english' }}
-          currentRef={text.ref}
-          currentMode={() => 'Text'}
-          currentCategory={() => 'Tanakh'}
-          multiPanel={true}
-          hasSidebar={false}
-          openConnectionsPanel={jest.fn()}
-          {...props}
-        />,
+        Array.from({ length: panels }, (_, i) => (
+          <ReaderControls
+            key={i}
+            data={data}
+            settings={{ language: 'english' }}
+            currentRef={text.ref}
+            currentMode={() => 'Text'}
+            currentCategory={() => 'Tanakh'}
+            multiPanel={true}
+            hasSidebar={false}
+            openConnectionsPanel={jest.fn()}
+            {...props}
+          />
+        )),
         container
       );
       mutationObservers.forEach((observer) => observer.check());
       visibilityObservers.forEach((observer) => observer.check());
     };
     const loadSection = (data, props) => {
-      show(null, props); // as ReaderPanel does: `data` is null until the text arrives
+      // as ReaderPanel does: the ref changes first, then `data` is null until the text arrives
+      show(text, { currentRef: data.ref, ...props });
+      show(null, { currentRef: data.ref, ...props });
       show(data, props);
     };
     const hide = () => show(text, { settings: { language: 'hebrew' } });
@@ -286,6 +291,12 @@ describe('Change translation link', () => {
       ]);
       loadSection(makeText('Exodus', 1));
       expect(sent('element_shown')).toHaveLength(2);
+    });
+
+    test('sends element_shown once when two panels open together on the same book', () => {
+      show(makeText('Joshua', 1), { panels: 2 });
+      expect(container.querySelectorAll('.changeTranslationLink')).toHaveLength(2);
+      expect(sent('element_shown')).toHaveLength(1);
     });
 
     test('does not send element_shown while the button is hidden, and sends it once the button appears', () => {
