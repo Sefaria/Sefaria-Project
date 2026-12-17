@@ -18969,6 +18969,13 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 @media (max-width: 842px) {
   .settingsNav { margin-bottom: 24px; }
   .settingsNav a { border-bottom-width: 2px; /* border-width-thick */ }
+  /* Fixed-width tabs: one row, one equal column per tab, the icon above the short label so three tabs fit down to
+     320px. Replaces the two-column grid, which wrapped a third tab onto a second row. Past three or four tabs,
+     switch to scrollable tabs. */
+  .settingsNav { display: flex; flex-direction: row; flex-wrap: wrap; }
+  .settingsNavTitle { flex: 0 0 100%; }
+  .settingsNav a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; /* spacing-xsmall */ padding-inline: 4px; text-align: center; white-space: normal; }
+  .settingsNav a .settingsNavShort { min-width: 0; overflow-wrap: anywhere; text-align: center; }
 }
 .devPocPage .devE-spinner { border-width: 2px; /* border-width-thick */ }
 .devPocPage .devE-recBadge { margin-inline-start: 8px; }
@@ -19421,3 +19428,55 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 /* Blind-pass 29a (Penina, 2026-12-09): "We'll save just the domain" sits on its own line above the website hint, in the
    field's text colour. The empty live region takes no space. */
 .devPocPage .devE-domainNote:not(:empty) { display: block; margin-bottom: 4px; /* spacing-xs */ color: var(--darkest-grey, #000); }
+
+/* ==========================================================================
+   Library Assistant settings tab. Semantic tokens of @sefaria/design-system; a raw or core value only where no
+   semantic token fits (marked "no token").
+   ========================================================================== */
+.settingsPanel > .laTabPage { max-width: 660px; }
+.laTabPage {
+  --la-radius-card: var(--global-dimension-150);   /* 12px. No token: radius */
+  --la-radius-control: var(--global-dimension-50); /* 4px. No token: radius */
+  --la-focus: var(--core-blue-700);                 /* No token: focus ring; --border-focus is too light */
+  font-family: var(--english-sans-serif-font-family);
+  color: var(--text-primary);
+}
+.laTabPage :focus-visible { outline: var(--border-width-thick) solid var(--la-focus); outline-offset: var(--spacing-2xsmall); }
+.laTabPage .laSettings { display: flex; flex-direction: column; gap: var(--spacing-large); }
+
+/* Page header: the title as Account and Developer, the save status at the end */
+.laTabPage .laPageHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
+.laTabPage .laPageHeader h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.4; color: var(--text-secondary); }
+.laTabPage .laSaveStatus { display: inline-flex; align-items: center; gap: var(--spacing-xsmall); min-height: 24px; margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-muted); white-space: nowrap; }
+.laTabPage .laSaveStatus.laSaveStatusFail { color: var(--feedback-error-text); }
+.laTabPage .laSavedIcon { width: var(--icon-small); height: var(--icon-small); color: var(--feedback-success); }
+.laTabPage .laSpinner { width: var(--icon-small); height: var(--icon-small); box-sizing: border-box; border: var(--border-width-thick) solid var(--surface-highlighted); border-top-color: var(--action-primary); border-radius: 50%; animation: laSpin .8s linear infinite; }
+@keyframes laSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .laTabPage .laSpinner { animation-duration: 2.4s; } }
+
+.laTabPage .laMessage { margin: 0; padding: var(--spacing-small) var(--spacing-medium); border-radius: var(--la-radius-control); background: var(--surface-page); font-size: 14px; line-height: 1.5; color: var(--text-primary); overflow-wrap: anywhere; }
+.laTabPage .laMessage.laError { background: var(--feedback-error-background); color: var(--feedback-error-text); }
+
+/* Cards: developer settings' project boxes (surface-selected fill, surface-highlighted border) */
+.laTabPage .laCard { display: flex; flex-direction: column; gap: var(--spacing-large); padding: var(--spacing-xlarge); border: var(--border-width-thin) solid var(--surface-highlighted); border-radius: var(--la-radius-card); background: var(--surface-selected); } /* No token: a surface token as a border */
+
+/* Switch rows and the shared ToggleSwitch. The color fade between its states is .devPocPage's (the tab shares that root). */
+.laTabPage .laSwitchRow { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-large); }
+.laTabPage .laSwitchText { display: flex; flex-direction: column; gap: var(--spacing-2xsmall); min-width: 0; }
+.laTabPage .laSwitchLabel { font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-primary); }
+.laTabPage .toggle-switch-container { flex: none; }
+.laTabPage .toggle-switch-inner:before { background-color: var(--action-primary); color: var(--text-inverse); }
+.laTabPage .toggle-switch-inner:after { background-color: var(--core-neutral-gray-300); } /* No token: switch off (as API keys) */
+.laTabPage .toggle-switch-switch { background: var(--surface-page); }
+.laTabPage .toggle-switch-checkbox:disabled + .toggle-switch-label .toggle-switch-inner:after { background-color: var(--action-primary-disabled); }
+.laTabPage .toggle-switch-checkbox:focus-visible + .toggle-switch-label { outline: var(--border-width-thick) solid var(--la-focus); outline-offset: var(--spacing-2xsmall); }
+/* Hebrew (RTL): a switch that is on has its knob on the left. The shared switch is built left-to-right, with no text
+   inside, so it is mirrored whole. */
+.interface-hebrew .laTabPage .toggle-switch { transform: scaleX(-1); }
+
+/* Phones and tablets (the header's mobile breakpoint): the save status gets its own line under the title, always
+   there (24px), so "Saving changes…" does not push the page down when it first appears. */
+@media (max-width: 842px) {
+  .laTabPage .laPageHeader { flex-direction: column; align-items: flex-start; gap: var(--spacing-xsmall); }
+  .laTabPage .laCard { padding: var(--spacing-large); }
+}
