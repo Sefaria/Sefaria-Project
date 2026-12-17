@@ -862,7 +862,7 @@ describe('LibraryAssistantSettings', () => {
     });
     jest.useRealTimers();
     // Saves run one at a time: the second is sent only once the first has been answered. The switch stays
-    // clickable and shows the reader's choice meanwhile (Penina, 2026-11-25).
+    // clickable and shows the reader's choice meanwhile.
     expect(finishers).toHaveLength(1);
     expect(q('#laProfile').disabled).toBe(false);
     expect(q('#laProfile').checked).toBe(false);
