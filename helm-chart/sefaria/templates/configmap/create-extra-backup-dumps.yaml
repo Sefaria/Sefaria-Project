@@ -44,34 +44,20 @@ data:
 
     DATADIR="/mongodumps/shared_volume"
 
-    echo "Dumping history collection"
-    until mongodump --uri="$URI" -v -d "$DATABASE" \
-      --collection=history \
-      -o "${DATADIR}/dump"
-    do
-      echo "mongodump failed, retrying in 5s..."
-      rm -rf "${DATADIR}/dump"
-      sleep 5
-    done
-
-    echo "Dumping linker_output collection"
-    until mongodump --uri="$URI" -v -d "$DATABASE" \
-      --collection=linker_output \
-      -o "${DATADIR}/dump"
-    do
-      echo "mongodump failed, retrying in 5s..."
-      rm -rf "${DATADIR}/dump"
-      sleep 5
-    done
-
-    echo "Dumping webpages_text collection"
-    until mongodump --uri="$URI" -v -d "$DATABASE" \
-      --collection=webpages_text \
-      -o "${DATADIR}/dump"
-    do
-      echo "mongodump failed, retrying in 5s..."
-      rm -rf "${DATADIR}/dump"
-      sleep 5
+    # Each collection is written as a gzip-compressed archive, so scratch use is
+    # the compressed size, not the raw BSON size (the three are ~75GB raw).
+    rm -rf "${DATADIR}/extra"
+    mkdir -p "${DATADIR}/extra"
+    for COLLECTION in history linker_output webpages_text; do
+      echo "Dumping ${COLLECTION} collection"
+      until mongodump --uri="$URI" -v -d "$DATABASE" \
+        --collection="${COLLECTION}" \
+        --archive="${DATADIR}/extra/${COLLECTION}.archive.gz" --gzip
+      do
+        echo "mongodump failed, retrying in 5s..."
+        rm -f "${DATADIR}/extra/${COLLECTION}.archive.gz"
+        sleep 5
+      done
     done
 
     echo "${DATABASE}" > "${DATADIR}/db_name.txt"
