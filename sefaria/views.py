@@ -71,6 +71,7 @@ from sefaria.helper.link import add_links_from_csv, delete_links_from_text, get_
 from sefaria.helper.skip_tracking import build_pathway
 from sefaria.helper.text import dual_text_diff, get_core_link_stats, get_library_stats, make_versions_csv
 from sefaria.helper.texts.tasks import rename_version_title, run_version_rename
+from sefaria.helper.user_id_sequence import advance_user_id_sequence_past_profiles
 from sefaria.helper.webpages import domain_for_url as webpage_domain_for_url
 from sefaria.helper.webpages import normalize_url as normalize_webpage_url
 from sefaria.model import *
@@ -255,6 +256,8 @@ def process_register_form(request, auth_method="session"):
     form = SefariaNewUserForm(request.POST) if auth_method == "session" else SefariaNewUserFormAPI(request.POST)
     token_dict = None
     if form.is_valid():
+        # Keep new ids clear of ids already used by Mongo profiles (the two databases can drift after a restore).
+        advance_user_id_sequence_past_profiles()
         with transaction.atomic():
             form.save()
             user = authenticate(email=form.cleaned_data["email"], password=form.cleaned_data["password1"])
