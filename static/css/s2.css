@@ -611,52 +611,6 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
 .mobileNavMenu .mobileAccountLinks img {
   opacity: 1;
 }
-.mobileNavMenu .mobileAuthRow {
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-  padding-inline: 15px;
-  border-bottom: 1px solid var(--lighter-grey);
-}
-.mobileNavMenu .mobileAuthRow > img {
-  width: 16px;
-  height: 16px;
-  margin-inline-end: 7px; /* + the link's 8px start padding = the 15px icon gap used by the other menu items */
-}
-.mobileNavMenu .mobileAuthRow a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 8px;
-  color: var(--theme-primary);
-  font-size: 16px;
-  font-weight: 600; /* en-system-body-strong */
-  /* Phones paint a grey box over the whole 44px tap area on press; the pressed state is only the underline */
-  -webkit-tap-highlight-color: transparent;
-}
-.mobileNavMenu .mobileAuthRow a:active {
-  text-decoration: underline;
-}
-.interface-hebrew .mobileNavMenu .mobileAuthRow a {
-  font-weight: 700; /* he-system-body-strong */
-}
-/* 8px between each word and the dot (link padding + separator margin); the outer sides keep 8px */
-.mobileNavMenu .mobileAuthRow .signupLink {
-  padding-inline-end: 4px;
-}
-.mobileNavMenu .mobileAuthRow .loginLink {
-  padding-inline-start: 4px;
-}
-/* same dot as the English • עברית toggle; with its margins it keeps the two 44px tap areas ~15px apart */
-.mobileNavMenu .mobileAuthRowSeparator {
-  position: relative;
-  top: 1px; /* centering puts the • 1px above where the toggle's baseline-aligned • sits */
-  margin: 0 4px;
-  font-size: 13px;
-  color: var(--dark-grey);
-}
 .mobileNavMenu .profile-pic {
   display: inline-block;
   margin-inline-end: 11px;
@@ -678,18 +632,6 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
 }
 .mobileInterfaceLanguageToggle .inactive {
   color: var(--medium-grey);
-}
-/* Log out stays the last item but shares the Sign up • Log in row's text style */
-.mobileNavMenu .logout {
-  color: var(--theme-primary);
-  font-weight: 600; /* en-system-body-strong */
-  -webkit-tap-highlight-color: transparent;
-}
-.mobileNavMenu .logout:active {
-  text-decoration: underline;
-}
-.interface-hebrew .mobileNavMenu .logout {
-  font-weight: 700; /* he-system-body-strong */
 }
 .ui-autocomplete .ui-menu-item.search-override {
   border-bottom: solid 1px #ccc;

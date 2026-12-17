@@ -49,7 +49,10 @@ const LibraryAssistantHeaderLink = () => {
   );
 };
 
-const AuthNavLink = ({ flow, openURL, close, className = 'interfaceLinks-option int-bi dropdownItem', children }) => {
+// The desktop account dropdown's item classes; the mobile menu passes its own
+const AUTH_NAV_LINK_DROPDOWN_CLASSES = 'interfaceLinks-option int-bi dropdownItem';
+
+const AuthNavLink = ({ flow, openURL, close, className = AUTH_NAV_LINK_DROPDOWN_CLASSES, children }) => {
   const href = `/${flow}`;
   return (
     <a

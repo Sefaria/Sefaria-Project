@@ -1,0 +1,93 @@
+// The mobile menu's account entry points: the Sign Up • Log In row at the top (logged out) and
+// Log Out as the last item (logged in). Loaded right after s2.css (templates/base.html), whose
+// `.mobileNavMenu a` rules these override.
+
+// Spacing and borders use the design system's semantic tokens. What stays literal has no token:
+// - the 15px inset, 16px icon and 15px icon gap match the menu's other items (s2.css), which
+//   predate the token scale (it has 12px and 16px, not 15px);
+// - the 44px tap target is the accessibility minimum;
+// - font sizes and weights: the design system has no typography tokens yet (weights follow
+//   Body Strong: 600 English, 700 Hebrew).
+// The text color is --theme-primary, not --module-primary: --module-primary is navy in every
+// module, while --theme-primary is navy on Library and green on Voices.
+
+$menu-inset: 15px;
+$menu-icon-size: 16px;
+$tap-target: 44px;
+
+@mixin body-strong {
+  font-weight: 600;
+
+  .interface-hebrew & {
+    font-weight: 700;
+  }
+}
+
+// Phones paint a grey box over the whole tap area on press; the pressed state is only the underline
+@mixin pressed-underline {
+  -webkit-tap-highlight-color: transparent;
+
+  &:active {
+    text-decoration: underline;
+  }
+}
+
+.mobileNavMenu {
+  .mobileAuthRow {
+    display: flex;
+    align-items: center;
+
+    // 44px links + 4px above and below = the 52px row
+    padding-block: var(--spacing-xsmall);
+    padding-inline: $menu-inset;
+    border-bottom: var(--border-width-thin) solid var(--border-default);
+
+    > img {
+      width: $menu-icon-size;
+      height: $menu-icon-size;
+
+      // + the link's 8px start padding = the menu's 15px icon gap
+      margin-inline-end: calc($menu-inset - var(--spacing-small));
+    }
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: $tap-target;
+      min-height: $tap-target;
+      padding: 0 var(--spacing-small);
+      color: var(--theme-primary);
+      font-size: 16px;
+
+      @include body-strong;
+      @include pressed-underline;
+    }
+
+    // 8px between each word and the dot (link padding + separator margin); the outer sides keep 8px
+    .signupLink {
+      padding-inline-end: var(--spacing-xsmall);
+    }
+
+    .loginLink {
+      padding-inline-start: var(--spacing-xsmall);
+    }
+  }
+
+  // Same size as the English • עברית toggle's dot; with its margins it keeps the two tap areas ~15px apart
+  .mobileAuthRowSeparator {
+    position: relative;
+    top: 1px; // centering puts the • 1px above where the toggle's baseline-aligned • sits
+    margin: 0 var(--spacing-xsmall);
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  // Log Out stays the last item but shares the row's text style
+  .logout {
+    color: var(--theme-primary);
+
+    @include body-strong;
+    @include pressed-underline;
+  }
+}
