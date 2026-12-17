@@ -82,7 +82,7 @@ func TestDecidePreflight(t *testing.T) {
 	}{
 		{"preflight", Request{Method: "OPTIONS", Path: "/x", Origin: "https://embed.example.org"}, withMeter(allow("", TierEmbed, "preflight"), MeterNone)},
 		{"key takes precedence", Request{Method: "OPTIONS", Path: "/api/knn-search", Origin: "https://embed.example.org", APIKey: alpha}, withKeyed(withMeter(allow("proj_alpha", "developer", "ok"), MeterNone))},
-		{"other method is not preflight", Request{Method: "GET", Path: "/api/knn-search", Origin: "https://embed.example.org"}, withMeter(deny(enforce, 401, CodeKeyRequired, "This route requires an x-api-key header."), MeterNone)},
+		{"other method is not preflight", Request{Method: "GET", Path: "/api/knn-search", Origin: "https://embed.example.org"}, withMeter(deny(enforce, 401, CodeKeyRequired, msgKeyRequired), MeterNone)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := Decide(reg, enforce, tc.r); got != tc.want {
@@ -170,16 +170,53 @@ func TestBadKeyUngatedIsAnonymousNotAccepted(t *testing.T) {
 	}
 }
 
-// A legacy (Mongo, non-sfr_) key is not a credential at this gate: it counts as no key, so it is not flagged.
-func TestLegacyKeyGatedPathRequiresKey(t *testing.T) {
-	legacy := "0123456789abcdef0123456789abcdef"
-	d := Decide(reg, enforce, Request{Method: "POST", Path: "/api/knn-search", APIKey: legacy})
-	if d.Allow || d.Status != 401 || d.Code != CodeKeyRequired {
-		t.Fatalf("gated legacy key: got %+v", d)
+// A legacy (Mongo, non-sfr_) key is not checked here. A gated route takes only sfr_ keys, so there it is an invalid
+// key, not a missing one, and is not flagged as not accepted; elsewhere it counts as no key and Django checks it.
+func TestLegacyKey(t *testing.T) {
+	for _, legacy := range []string{"0123456789abcdef0123456789abcdef", "hello"} {
+		d := Decide(reg, enforce, Request{Method: "POST", Path: "/api/knn-search", APIKey: legacy})
+		if d.Allow || d.Status != 401 || d.Code != CodeKeyInvalid || d.Message != msgKeyNotSfr || d.KeyNotAccepted {
+			t.Fatalf("gated legacy key %q: got %+v", legacy, d)
+		}
+		d = Decide(reg, enforce, Request{Method: "GET", Path: "/api/texts/Genesis.1", APIKey: legacy})
+		if !d.Allow || d.Tier != TierAnonymous || d.Result != TierAnonymous || d.KeyNotAccepted || d.Keyed {
+			t.Fatalf("ungated legacy key %q: got %+v", legacy, d)
+		}
+		d = Decide(reg, observe, Request{Method: "POST", Path: "/api/knn-search", APIKey: legacy})
+		if !d.Allow || d.Result != "observed:"+CodeKeyInvalid || d.KeyNotAccepted {
+			t.Fatalf("observed gated legacy key %q: got %+v", legacy, d)
+		}
 	}
-	d = Decide(reg, enforce, Request{Method: "GET", Path: "/api/texts/Genesis.1", APIKey: legacy})
-	if !d.Allow || d.Tier != TierAnonymous || d.Result != TierAnonymous || d.KeyNotAccepted || d.Keyed {
-		t.Fatalf("ungated legacy key: got %+v", d)
+	d := Decide(reg, enforce, Request{Method: "OPTIONS", Path: "/api/knn-search", Origin: "https://embed.example.org", APIKey: "hello"})
+	if !d.Allow || d.Result != "preflight" {
+		t.Fatalf("gated preflight with legacy key: got %+v", d)
+	}
+}
+
+func TestGatedMessages(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		r    Request
+		code string
+		msg  string
+	}{
+		{"no key", Request{}, CodeKeyRequired, msgKeyRequired},
+		{"sfr_ key as Bearer", Request{Authorization: "Bearer " + alpha}, CodeKeyRequired, msgKeyRequired + msgKeyNotInAuthz},
+		{"bare sfr_ key in Authorization", Request{Authorization: alpha}, CodeKeyRequired, msgKeyRequired + msgKeyNotInAuthz},
+		{"other Bearer token", Request{Authorization: "Bearer abc.def.ghi"}, CodeKeyRequired, msgKeyRequired},
+		{"unknown key", Request{APIKey: unknown}, CodeKeyInvalid, msgKeyInvalid},
+		{"revoked key", Request{APIKey: revoked}, CodeKeyInvalid, msgKeyInvalid},
+		{"legacy key", Request{APIKey: "hello"}, CodeKeyInvalid, msgKeyNotSfr},
+		{"repeated key", Request{APIKey: alpha + "," + alpha}, CodeKeyInvalid, msgKeyRepeated},
+		{"repeated legacy key", Request{APIKey: "hello,hello"}, CodeKeyInvalid, msgKeyRepeated},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.r.Method, c.r.Path = "POST", "/api/knn-search"
+			d := Decide(reg, enforce, c.r)
+			if d.Allow || d.Status != 401 || d.Code != c.code || d.Message != c.msg {
+				t.Fatalf("got %+v", d)
+			}
+		})
 	}
 }
 

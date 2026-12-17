@@ -113,8 +113,8 @@ in Metrics Explorer and fix it here.
 | Backend trouble?                   | `varnish.backend.fail`; `varnish.main.req_dropped`, `varnish.main.threads_limited`                                                                                                         |
 
 The settings that affect memory are in the Helm values: `varnish.gzipJson` (store JSON gzipped) and
-`varnish.tuning.transient` (cap Transient storage). Both are off by default. Production values are a devops
-change.
+`varnish.tuning.transient` (cap Transient storage). Both are off by default; `gzipJson` is on in preprod and
+prod (`envs/*/helmrelease.yaml`, sc-49221). Every prod values change restarts Varnish and empties the cache.
 
 **From inside the pod.** Use this when you need something the metrics don't have, such as which URLs miss the
 cache (namespace `default`):

@@ -9,6 +9,7 @@ real library and skips itself when Genesis is not loaded. Needs Postgres for the
 import json
 from unittest.mock import patch
 
+import pytest
 from django.test import Client, TestCase
 
 from api import ref_expand
@@ -172,8 +173,10 @@ class RefsExpandApiTest(TestCase):
         self.assertEqual(Client().get(URL).status_code, 405)
 
 
+@pytest.mark.needs_corpus
 class RefsExpandRealLibraryTest(TestCase):
-    """Runs only where the library is loaded (a local dev database), not in CI's empty Mongo."""
+    """Runs only where the library is loaded (a local dev database, CI's corpus job), not on the mock Mongo, whose small
+    fixture library resolves Genesis 1:1 without the text the answers come from."""
 
     databases = "__all__"
 

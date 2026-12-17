@@ -3370,6 +3370,26 @@
   "refs": []
  },
  {
+  "id": "SHL-096",
+  "area": "reader-shell",
+  "group": "Linked panels",
+  "name": "Assets on a phone",
+  "summary": "On a phone an asset panel takes the bottom of the screen, where the sidebar comes up, under the one text the phone shows. Choosing a verse opens the sidebar in that same place; a two-tab switch above it (Interactive page / Resources) picks which of the two is shown. The asset stays loaded while the sidebar is shown. Behind the linked_panels lab, like the asset panel.",
+  "details": [
+   "Below the single-panel breakpoint (842px) the workspace still shows only the first panel; the first asset panel's cell is fixed to the bottom 54dvh (54vh where dvh is unsupported) with the bottom safe-area inset as padding, the same height as the sidebar sheet (src/features/workspace/Workspace.module.css).",
+   "The switch (src/features/workspace/PhoneSheet.tsx) shows only when the asset and the first panel's sidebar are both open: a labelled tablist of two buttons with aria-selected, arrow keys between them, at least 44px high, sitting on top of the bottom area. Taps only; no swipe.",
+   "Opening the sidebar (choosing a verse) shows it; the address keeps sheet=asset when the reader switched back to the asset, so a reload or a shared link shows the same one. Choosing another verse shows the sidebar again. The switch replaces the history entry, so Back still closes the sidebar as before.",
+   "The hidden one is visibility:hidden, never unmounted: the asset keeps its own state (its step, its media) and its channel to the reader.",
+   "Wider screens ignore sheet=asset: the asset sits beside its text as before."
+  ],
+  "src": "reader-next: src/features/workspace/PhoneSheet.tsx, src/features/workspace/Workspace.tsx, src/features/workspace/Workspace.module.css, src/lib/workspace/url.ts, src/lib/workspace/commands.ts",
+  "audience": "all",
+  "platform": "mobile",
+  "tier": "optional",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
   "id": "TXD-001",
   "area": "text-display",
   "group": "Copy and paste",

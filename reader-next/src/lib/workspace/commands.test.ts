@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createWorkspaceCommands, withPanelKeys, type WorkspaceRouter } from "./commands";
+import { createWorkspaceCommands, withPanelKeys, type NavState, type WorkspaceRouter } from "./commands";
 import { close } from "./ops";
 import { decodeWorkspace } from "./url";
 import type { TextPanelState } from "./types";
@@ -107,5 +107,22 @@ describe("on a book's address", () => {
     (router.state as { matches?: unknown[] }).matches = [{ routeId: "__root__" }, { routeId: "/$", pathname: "/Pesach_Haggadah,_Kadesh", loaderData: { kind: "text" } }];
     expect(await createWorkspaceCommands(router, defaults).canonicalize()).toBe(true);
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+});
+
+// @feature SHL-096 Assets on a phone
+describe("a chosen verse on a phone", () => {
+  const ws = () => decodeWorkspace("Genesis 1:3", { with: "all", a3: "sample:seven-days", link: "2-1", sheet: "asset" });
+  it("brings the sidebar to the front: sheet=asset is dropped on a verse the reader chose", async () => {
+    const { router, navigate } = fakeRouter("/Genesis.1.3", {});
+    await createWorkspaceCommands(router, defaults).go(ws(), { state: { nav: "select", panel: "p1", ref: "Genesis 1:4" } });
+    expect((navigate.mock.calls[0]![0] as { search: Record<string, string> }).search.sheet).toBeUndefined();
+  });
+  it("keeps it on any other navigation, and on one a panel link made (the asset moving its text)", async () => {
+    for (const state of [{ nav: "stay" }, { nav: "scroll" }, { nav: "select", link: true }] satisfies NavState[]) {
+      const { router, navigate } = fakeRouter("/Genesis.1.3", {});
+      await createWorkspaceCommands(router, defaults).go(ws(), { state });
+      expect((navigate.mock.calls[0]![0] as { search: Record<string, string> }).search.sheet).toBe("asset");
+    }
   });
 });

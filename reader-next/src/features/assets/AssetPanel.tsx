@@ -27,7 +27,7 @@ import { createMediaHighlighter } from "./media-highlight";
 import { AssetVideo } from "./AssetVideo";
 import styles from "./AssetPanel.module.css";
 
-export function AssetPanel({ panel }: { panel: AssetPanelState }) {
+export function AssetPanel({ panel, phoneSheet }: { panel: AssetPanelState; phoneSheet?: boolean }) {
   const nav = useWorkspaceNav();
   const links = usePanelLinks();
   const readerState = useReaderState();
@@ -122,7 +122,7 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
   const label = he ? "סגירת הדף" : "Close this page";
 
   return (
-    <section className={styles.panel} data-panel-id={id} data-panel-kind="asset" aria-label={he ? `דף אינטראקטיבי: ${title}` : `Interactive page: ${title}`}>
+    <section className={styles.panel} data-panel-id={id} data-panel-kind="asset" data-phone-sheet={phoneSheet ? "true" : undefined} aria-label={he ? `דף אינטראקטיבי: ${title}` : `Interactive page: ${title}`}>
       <PanelLinkToggle id={id} link={panel.link} />
       <PanelHeader
         sticky
