@@ -20,10 +20,14 @@ Dry run by default. Pass --execute to write.
 
     ./run scripts/clean_halachipedia_webpages.py              # report only
     ./run scripts/clean_halachipedia_webpages.py --execute    # update websites, delete and merge
+
+Deletes run in batches (--batch-size, default 1000) with a pause between them (--pause, default 1s)
+to keep the load on prod low.
 """
 
 import argparse
 import re
+import time
 from collections import defaultdict
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -131,11 +135,27 @@ def update_website(execute):
         print("websites record saved and websites_data cache invalidated")
 
 
-def delete_excluded():
-    result = db.webpages.delete_many(EXCLUDE_QUERY)
-    print(f"\nDeleted {result.deleted_count} revision/diff webpages records")
-    result = db.webpages_text.delete_many(EXCLUDE_QUERY)
-    print(f"Deleted {result.deleted_count} revision/diff webpages_text records")
+def delete_in_batches(collection, query, batch_size, pause):
+    """Deletes the records matching `query` by _id, `batch_size` at a time with `pause` seconds between
+    batches, so the index writes (refs and expandedRefs are large multikey indexes) do not build up
+    replication lag on prod. The _ids are collected first, so the deletes do not disturb the read cursor."""
+    ids = [doc["_id"] for doc in collection.find(query, {"_id": 1})]
+    deleted = 0
+    for start in range(0, len(ids), batch_size):
+        result = collection.delete_many({"_id": {"$in": ids[start : start + batch_size]}})
+        deleted += result.deleted_count
+        print(f"  {collection.name}: deleted {deleted}/{len(ids)}", flush=True)
+        if start + batch_size < len(ids):
+            time.sleep(pause)
+    return deleted
+
+
+def delete_excluded(batch_size, pause):
+    print()
+    deleted = delete_in_batches(db.webpages, EXCLUDE_QUERY, batch_size, pause)
+    print(f"Deleted {deleted} revision/diff webpages records")
+    deleted = delete_in_batches(db.webpages_text, EXCLUDE_QUERY, batch_size, pause)
+    print(f"Deleted {deleted} revision/diff webpages_text records")
 
 
 def dedupe_webpages_text():
@@ -158,6 +178,8 @@ def dedupe_webpages_text():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--execute", action="store_true", help="write changes (default is a dry run)")
+    parser.add_argument("--batch-size", type=int, default=1000, help="records deleted per batch (default 1000)")
+    parser.add_argument("--pause", type=float, default=1.0, help="seconds to wait between delete batches (default 1)")
     args = parser.parse_args()
 
     report()
@@ -165,7 +187,7 @@ def main():
     if not args.execute:
         print("\nDry run. Pass --execute to update the websites record, delete and merge.")
         return
-    delete_excluded()
+    delete_excluded(args.batch_size, args.pause)
     print("\nMerging webpages that normalize to the same URL")
     dedupe_webpages(WebPageSet(REMAINING_QUERY), test=False)
     dedupe_webpages_text()
