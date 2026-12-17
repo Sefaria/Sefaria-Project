@@ -24,6 +24,15 @@ test.describe.configure({ mode: 'serial' });
 /** A signed-in context on one site. Each site has its own session cookie, so each signs in. */
 async function signIn(browser: Browser, base: string, width = 1440): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ baseURL: base, viewport: { width, height: 900 } });
+  // Without the cookie, a browser in Israel is sent from the English sign-in page to the Hebrew one.
+  await context.addCookies([
+    {
+      name: 'interfaceLang',
+      value: base === HE ? 'hebrew' : 'english',
+      domain: '.' + new URL(base).hostname.replace(/^www\./, ''),
+      path: '/',
+    },
+  ]);
   const page = await context.newPage();
   await page.goto('/login');
   const status = await page.evaluate(
@@ -39,6 +48,8 @@ async function signIn(browser: Browser, base: string, width = 1440): Promise<{ c
     [EMAIL, PASSWORD]
   );
   expect(status, 'sign-in (a 401 means the account is gone: re-create it after the Sunday restore)').toBe(200);
+  // A signed-in account is sent to the site of its saved interface language, so save this site's language.
+  await page.goto(`/interface/${base === HE ? 'hebrew' : 'english'}`);
   return { context, page };
 }
 
@@ -192,8 +203,11 @@ test('en 1440px: the publish form dropdown follows a renamed project', async ({ 
   await publish.focus();
   await publish.press('Enter');
   const picker = page.locator('#devESharePick .sefaria-select-value');
+  // The picked project shows as a summary until its Edit button opens the fields.
+  const projectSection = page.locator('section[aria-labelledby="devEShareProj"]');
+  await projectSection.locator('.devE-summaryEdit').click({ timeout: t(45000) });
   const nameField = page.locator('#devEProjName');
-  await expect(nameField).toBeVisible({ timeout: t(45000) });
+  await expect(nameField).toBeVisible({ timeout: t(10000) });
   const renamed = `Renamed ${run}`;
   await nameField.fill(renamed);
   // The dropdown waits 2 seconds after typing stops; nothing is saved.
