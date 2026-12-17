@@ -981,6 +981,11 @@ def _classify_social_image_path(tref: str, module: str) -> SocialImagePageType:
     return SocialImagePageType.MODULE_FALLBACK
 
 
+# Highest `pN` param text_panels reads. The client shows one panel per 360px of window width
+# (ReaderApp.MIN_PANEL_WIDTH), so 10 covers screens up to about 3600px.
+MAX_PANEL_PARAM = 10
+
+
 @sanitize_get_params
 def text_panels(request, ref, version=None, lang=None, sheet=None):
     """
@@ -1043,8 +1048,9 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
         )
 
     # Handle any panels after 1 which are identified with params like `p2`, `v2`, `l2`.
+    # Stop after MAX_PANEL_PARAM: each panel loads a whole section, and a URL could otherwise ask for any number.
     i = 2
-    while True:
+    while i <= MAX_PANEL_PARAM:
         ref = request.GET.get(f"p{i}")
 
         if not ref:
@@ -1775,22 +1781,27 @@ def linker_editor(request):
     return menu_page(request, props, page="linkerEditor", title=title)
 
 
+# Query params that change what a page shows (a specific translation). Every other param only changes
+# the display (language, open panels, sidebar, tracking, app-link markers), so it stays out of the
+# canonical URL and crawlers treat those variants as the plain page.
+CANONICAL_QUERY_PARAMS = ("ven", "vhe")
+
+
 def canonical_url(request):
     if not SITE_SETTINGS["TORAH_SPECIFIC"]:
         return None
 
-    path = request.get_full_path()
-    if request.interfaceLang == "hebrew":
-        host = "https://www.sefaria.org.il"
-        # Default params for texts, text toc, and text category
-        path = re.sub(r"\?lang=he(&aliyot=0)?$", "", path)
-    else:
-        host = "https://www.sefaria.org"
-        # Default params for texts, text toc, and text category
-        path = re.sub(r"\?lang=bi(&aliyot=0)?$", "", path)
+    # This interface language's domain for the current module (DOMAIN_MODULES), e.g. www.sefaria.org.il
+    # for Hebrew library pages and the voices subdomain for voices pages.
+    host = get_redirect_domain_for_language(request, request.interfaceLang)
+    if not host:
+        return None
+    path, _, query = request.get_full_path().partition("?")
+    # Keep the kept params exactly as they were sent, so their encoding doesn't change.
+    kept = [part for part in query.split("&") if part.partition("=")[0] in CANONICAL_QUERY_PARAMS]
 
-    path = "" if path == "/" else path
-    return host + path
+    path = "" if path == "/" and not kept else path
+    return host + path + ("?" + "&".join(kept) if kept else "")
 
 
 """
@@ -2402,12 +2413,12 @@ def texts_api(request, tref):
 @csrf_exempt
 def complete_version_api(request):
 
-    def internal_do_post():
+    def internal_do_post(request):
         skip_links = bool(int(request.POST.get("skip_links", 0)))
         count_after = int(request.POST.get("count_after", 0))
         version_change = VersionChange(
             raw_version=data,
-            uid=request.user.id,
+            uid=uid,
             method=method,
             patch=patch,
             count_after=count_after,
@@ -2440,19 +2451,20 @@ def complete_version_api(request):
         return jsonResponse({"error": f"No index named: {title}"})
 
     if not request.user.is_authenticated:
-        key = body_data.get("apikey")[0]
+        key = (body_data.get("apikey") or [None])[0]
         if not key:
             return jsonResponse({"error": "You must be logged in or use an API key to save texts."})
         apikey = db.apikeys.find_one({"key": key})
         method = "API"
         if not apikey:
             return jsonResponse({"error": "Unrecognized API key."})
+        uid = apikey["uid"]
     else:
         method = None
-        # csrf_protect wraps a view, which takes the request; check the token before saving anything.
-        return csrf_protect(lambda request: internal_do_post())(request)
+        uid = request.user.id
+        internal_do_post = staff_member_required(csrf_protect(internal_do_post))
 
-    return internal_do_post()
+    return internal_do_post(request)
 
 
 @catch_error_as_json
@@ -2917,7 +2929,7 @@ def links_api(request, link_id_or_ref=None):
         if link_id_or_ref is None:
             return jsonResponse({"error": "Missing text identifier"}, callback)
         # The Ref instantiation is also used to validate the Ref and let an error bubble up.
-        oref = Ref(link_id_or_ref)
+        oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
         with_text = int(request.GET.get("with_text", 1))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
         if with_text and oref.is_book_level():
@@ -2925,7 +2937,7 @@ def links_api(request, link_id_or_ref=None):
             return jsonResponse({"error": error_msg, "ref": oref.normal()}, callback, 400)
         categories = _get_requested_categories(request)
         return jsonResponse(
-            get_links(link_id_or_ref, with_text=with_text, with_sheet_links=with_sheet_links, categories=categories),
+            get_links(oref.normal(), with_text=with_text, with_sheet_links=with_sheet_links, categories=categories),
             callback,
         )
 
@@ -3105,6 +3117,7 @@ def related_api(request, tref):
     """
     Single API to bundle available content related to `tref`.
     """
+    tref = Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False).normal()
     if bool(int(request.GET.get("private", False))) and request.user.is_authenticated:
         oref = Ref(tref)
         response = {
@@ -3420,7 +3433,9 @@ def category_api(request, path=None):
         else:
             return jsonResponse({"error": "Only Sefaria Moderators can add or delete categories."})
 
-        j = request.body
+        # The admin UI sends a JSON body; API-key clients (e.g. scripts/move_draft_text.py) send it
+        # form-encoded as json=...&apikey=..., since the key is read from request.POST above.
+        j = request.POST.get("json") or request.body
         if not j:
             return jsonResponse({"error": "Missing data in POST request."})
         j = json.loads(j)
@@ -5090,7 +5105,7 @@ def profile_sync_api(request):
                             "error": f"Length of user history sync too large. Maximum supported is {MAX_LEN_USER_HISTORY}."
                         }
                     )
-                # loop thru `field_data` reversed to apply `last_place` to the last item read in each book
+                # oldest first (clients send newest first), so each book's newest item becomes its UserLastPlace
                 for hist in reversed(field_data):
                     if "ref" not in hist:
                         logger.warning(f"Ref not in hist. History item: {hist}. User ID: {request.user.id}")
@@ -5113,7 +5128,7 @@ def profile_sync_api(request):
             else:
                 last_sync = json.loads(post.get("last_sync", str(profile.last_sync_web)))
 
-            uhs = UserHistory.get_sync_items(request.user.id, last_sync)
+            uhs = profile.get_sync_history(last_sync)
             ret["last_sync"] = now
             ret["user_history"] = [uh.contents(for_api=True, annotate=False) for uh in uhs]
             ret["settings"] = profile.settings
@@ -5219,6 +5234,9 @@ def user_history_api(request):
         limit = int(request.GET.get("limit", 100))
         annotate = bool(int(request.GET.get("annotate", 0)))
         sheets_only = bool(int(request.GET.get("sheets_only", 0)))
+        if last_place:
+            places = user.get_last_places(book=book)[skip : skip + limit]
+            return jsonResponse([uh.contents(for_api=True, annotate=annotate) for uh in places])
         return jsonResponse(
             user.get_history(
                 oref=oref,

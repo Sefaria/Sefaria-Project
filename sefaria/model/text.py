@@ -32,6 +32,7 @@ from sefaria.system.cache import gen_cache
 from sefaria.system.database import db
 from sefaria.system.exceptions import (
     BookNameError,
+    BuildDegradationError,
     ComplexBookLevelRefError,
     DictionaryEntryNotFoundError,
     IndexSchemaError,
@@ -2558,6 +2559,9 @@ class Ref(metaclass=RefCacheType):
         "legacy_tref",
     )
 
+    # Upper bound on positions expanded by range_list() within one parent section.
+    MAX_RANGE_LIST_SIZE = 5000
+
     def __init__(self, tref=None, _obj=None):
         """
         Object is generally initialized with a textual reference - ``tref``
@@ -2643,11 +2647,23 @@ class Ref(metaclass=RefCacheType):
 
         return tref
 
-    def __reinit_tref(self, new_tref):
+    def __reinit_tref(self, new_tref, parts):
+        self.__raise_if_range_end_ignored(parts, new_tref)
         logger.debug(f"__reinit_tref from {self.tref} to {new_tref}")
         self.tref = self.__clean_tref(new_tref, self._lang)
         self._lang = "en"
         self.__init_tref()
+
+    def __raise_if_range_end_ignored(self, parts, matched):
+        """
+        Raises when `self.tref` has a range end but is parsed without it: a whole node, or a ref it is reinitialized to.
+        E.g. "Genesis-Exodus" would otherwise be parsed as "Genesis".
+        `matched` is a ref string for what was matched, for callers that fall back to the partial match.
+        """
+        if len(parts) == 2:
+            raise PartialRefInputError(
+                f"Couldn't understand ref '{self.tref}': a range end can't follow a whole node.", matched, None
+            )
 
     def __init_tref(self):
         """
@@ -2672,7 +2688,7 @@ class Ref(metaclass=RefCacheType):
         if not self.index_node:
             new_tref = termdict.get(base)  # Check if there's a term match, reinit w/ term
             if new_tref:
-                self.__reinit_tref(new_tref)
+                self.__reinit_tref(new_tref, parts)
                 return
 
         # Remove letter from end of base reference until TitleNode matched, set `title` variable with matched title
@@ -2730,6 +2746,7 @@ class Ref(metaclass=RefCacheType):
 
         self.primary_category = self.index.get_primary_category()
         if title == base:  # Bare book, like "Genesis" or "Rashi on Genesis".
+            self.__raise_if_range_end_ignored(parts, title)
             if (
                 self.index_node.is_default()
             ):  # Without any further specification, match the parent of the fall-through node
@@ -2779,6 +2796,7 @@ class Ref(metaclass=RefCacheType):
 
         # Numbered Structure node parsed - return. (Verify this comment.  Should this be indented?)
         if title == base:
+            self.__raise_if_range_end_ignored(parts, title)
             return
 
         # Content node -  Match primary structure address (may be stage two of numbered structure parsing)
@@ -2802,7 +2820,7 @@ class Ref(metaclass=RefCacheType):
                     if title == base:
                         new_tref = alt_struct_node.get_ref_from_sections([])
                         if new_tref:
-                            self.__reinit_tref(new_tref)
+                            self.__reinit_tref(new_tref, parts)
                             return
 
                     try:  # Some structure nodes don't have .regex() methods.
@@ -2839,7 +2857,7 @@ class Ref(metaclass=RefCacheType):
                                 f"Sections {alt_struct_indexes} not found in {alt_struct_node.full_title()}"
                             )
                         if new_tref:
-                            self.__reinit_tref(new_tref)
+                            self.__reinit_tref(new_tref, parts)
                             return
 
         if not self.sections:
@@ -3541,6 +3559,23 @@ class Ref(metaclass=RefCacheType):
         o["sections"] = o["toSections"] = [i + 1 for i in self.get_state_ja().last_index(self.index_node.depth)]
         return Ref(_obj=o)
 
+    def first_segment_ref(self):
+        """
+        The first segment of this section-level :class:`Ref` (of its first section, for a range of sections), by address
+        alone: it doesn't check which segments have text, so it costs no database access, and the segment may be empty.
+
+        ::
+
+            >>> Ref("Genesis 1").first_segment_ref()
+            Ref("Genesis 1:1")
+            >>> Ref("Berakhot 2a-3b").first_segment_ref()
+            Ref("Berakhot 2a:1")
+
+        :return: :class:`Ref`
+        """
+        assert self.is_section_level(), f"first_segment_ref() expects a section-level Ref, got {self.normal()}"
+        return self.starting_ref().subref(1)
+
     def first_available_section_ref(self, vstate=None):
         """
         Returns a :class:`Ref` to the first section inside of or following this :class:`Ref` that has some content.
@@ -4045,6 +4080,10 @@ class Ref(metaclass=RefCacheType):
                         else oref.all_subrefs()
                     )
             else:
+                # A same-parent range expands to one Ref per position. Ends beyond the cap are not real
+                # text, so refuse before building any Ref objects.
+                if self.toSections[-1] - self.sections[-1] + 1 > self.MAX_RANGE_LIST_SIZE:
+                    raise InputError(f"{self.tref} is too large to expand into individual references.")
                 for s in range(self.sections[-1], self.toSections[-1] + 1):
                     d = self._core_dict()
                     d["sections"][-1] = s
@@ -4770,14 +4809,15 @@ class Ref(metaclass=RefCacheType):
         return list(expanded_set)
 
     @staticmethod
-    def instantiate_ref_with_legacy_parse_fallback(tref: str) -> "Ref":
+    def instantiate_ref_with_legacy_parse_fallback(tref: str, fallback_to_partial_match: bool = True) -> "Ref":
         """
         Tries the following in order and returns the first that works
         - Instantiate `tref` as is
         - Use appropriate `LegacyRefParser` to parse `tref`
-        - If ref has partial match, return partially matched ref
+        - If ref has partial match and `fallback_to_partial_match`, return partially matched ref
         Can raise an `InputError`
         @param tref: textual ref to parse
+        @param fallback_to_partial_match: if False, a partial match raises the `PartialRefInputError` instead
         @return: best `Ref` according to rules above
         """
         from sefaria.helper.legacy_ref import LegacyRefParserError, legacy_ref_parser_handler
@@ -4799,7 +4839,14 @@ class Ref(metaclass=RefCacheType):
                 legacy_ref_parser = legacy_ref_parser_handler[matched_ref.index.title]
                 return legacy_ref_parser.parse(tref)
             except LegacyRefParserError:
+                if not fallback_to_partial_match:
+                    raise e
                 return matched_ref
+
+
+def _count_toc_leaves(nodes):
+    """Number of text (non-category) nodes in a serialized TOC."""
+    return sum(_count_toc_leaves(n["contents"]) if "contents" in n else 1 for n in nodes or [])
 
 
 class Library:
@@ -4935,6 +4982,11 @@ class Library:
             ),
             "virtual_books": ("_virtual_books", "virtualBooks", self.build_virtual_books),
         }
+        # Checks run on a freshly built value before it is stored; one that raises keeps the old value.
+        self._shared_cache_validators = {
+            "toc": self._check_toc_plausible,
+            "toc_with_authors": self._check_toc_plausible,
+        }
         for key in self._shared_cache_objects:
             gen_cache.register(key, lambda key=key: self._refresh_shared_cache_object(key))
         gen_cache.register("toc_tree", self._refresh_toc_tree)
@@ -4951,9 +5003,29 @@ class Library:
         """Builds a shared-cache-backed object from Mongo and stores it locally and in the shared cache."""
         attr, scache_key, build_fn = self._shared_cache_objects[key]
         value = build_fn()
+        validate = self._shared_cache_validators.get(key)
+        if validate:
+            validate(key, value)
         setattr(self, attr, value)
         self._store_in_shared_cache({scache_key: value}, fail_open)
         return value
+
+    # Backstop: a TOC with fewer leaves than this fraction of Mongo's Index count is not published.
+    TOC_MIN_FRACTION_OF_INDEXES = 0.8
+
+    def _check_toc_plausible(self, key, toc):
+        """
+        Raises BuildDegradationError rather than let a truncated TOC replace the shared one (every
+        peer, and the data.<last_cached>.js bundle Cloudflare caches for a year, would inherit it).
+        Compares against Mongo, not process memory, which is what may be half-built.
+        """
+        leaves = _count_toc_leaves(toc)
+        index_count = db.index.estimated_document_count()
+        if index_count and leaves < self.TOC_MIN_FRACTION_OF_INDEXES * index_count:
+            logger.error(
+                "Refusing to publish truncated %s: %d leaves for %d Index records in Mongo", key, leaves, index_count
+            )
+            raise BuildDegradationError(f"{key} has {leaves} leaves but Mongo has {index_count} Index records")
 
     def _store_in_shared_cache(self, items, fail_open):
         """
@@ -5005,7 +5077,9 @@ class Library:
             # with_skip_guard() call guards CONSTRUCTING each Index (a bad `schema` or missing
             # `categories` raises inside IndexSet's own materialization, before this loop body ever
             # runs), and the inner `with` guards USING it (.title/.nodes raising).
-            self._index_map = {}
+            # Build into locals and swap at the end: other threads read these maps without a lock
+            # (e.g. TocTree via all_index_records), so they must never see them emptied or half-filled.
+            index_map = {}
             for i in IndexSet().with_skip_guard(
                 skip_bad_record, "reset_cache,startup", "_build_index_maps index record", level="error"
             ):
@@ -5016,10 +5090,10 @@ class Library:
                     level="error",
                 ):
                     if i.nodes:
-                        self._index_map[i.title] = i
-            forest = [i.nodes for i in list(self._index_map.values())]
-            self._title_node_maps = {lang: {} for lang in self.langs}
-            self._index_title_maps = {lang: {} for lang in self.langs}
+                        index_map[i.title] = i
+            forest = [i.nodes for i in list(index_map.values())]
+            title_node_maps = {lang: {} for lang in self.langs}
+            index_title_maps = {lang: {} for lang in self.langs}
 
             for tree in forest:
                 # IndexSchemaError is a subclass of InputError, so the guard's BAD_RECORD_EXCEPTIONS
@@ -5032,8 +5106,12 @@ class Library:
                 ):
                     for lang in self.langs:
                         tree_titles = tree.title_dict(lang)
-                        self._index_title_maps[lang][tree.key] = list(tree_titles.keys())
-                        self._title_node_maps[lang].update(tree_titles)
+                        index_title_maps[lang][tree.key] = list(tree_titles.keys())
+                        title_node_maps[lang].update(tree_titles)
+
+            self._index_map = index_map
+            self._title_node_maps = title_node_maps
+            self._index_title_maps = index_title_maps
 
     def autocorrect_query(self, query):
         """See sefaria.helper.top_n_grams_for_search_autocorrect.autocorrect_query."""
@@ -5082,8 +5160,8 @@ class Library:
         with build_pathway("rebuild_toc"):
             if not skip_toc_tree:
                 self._toc_tree = self.get_toc_tree(rebuild=True)
-            self._toc_with_authors = None
-            scache.delete_shared_cache_elem("toc_with_authors")
+            # Each rebuild below overwrites its shared value only once the new one is built and
+            # validated, so nothing is deleted up front: a refused TOC must leave the old copies in place.
             self._toc = self.get_toc(rebuild=True)
             self._toc_with_authors = self.get_toc_with_authors(rebuild=True)
             self._toc_json = self.get_toc_json(rebuild=True)
@@ -5563,7 +5641,12 @@ class Library:
         :param old_ref:
         :return:
         """
-        self.get_toc_tree().update_title(indx, old_ref=old_ref, recount=False)
+        if self.get_toc_tree().update_title(indx, old_ref=old_ref, recount=False) is False:
+            # This process's tree is missing the index's category: rebuild the tree from Mongo
+            # (which picks up the category and this index) and publish it, instead of crashing
+            # after the index was already saved.
+            self.rebuild_toc()
+            return
         gen_cache.mark_fresh("toc_tree")
 
         self.rebuild_toc(skip_toc_tree=True)
@@ -6732,16 +6815,16 @@ def process_index_title_change_in_core_cache(indx, **kwargs):
 def process_index_change_in_core_cache(indx, **kwargs):
     if kwargs.get("is_new"):
         library.add_index_record_to_cache(indx)
-        library.reset_text_titles_cache()
-
     else:
         library.refresh_index_record_in_cache(indx)
-        library.reset_text_titles_cache()
+    library.reset_text_titles_cache()
 
-        if USE_VARNISH:
-            from sefaria.system.varnish.wrapper import invalidate_title
+    if USE_VARNISH:
+        # Also for a new index: any request for the title before it existed (a reader, or a
+        # script checking whether it exists) cached a "No book named ..." answer, served as 200.
+        from sefaria.system.varnish.wrapper import invalidate_title
 
-            invalidate_title(indx.title)
+        invalidate_title(indx.title)
 
 
 def process_index_change_in_toc(indx, **kwargs):

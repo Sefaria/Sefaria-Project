@@ -182,7 +182,7 @@ export const STRING_PAGES: StringsPageSpec[] = [
     expectedIds: [
       'book_page.start_reading',                  // anonymous default (no reading history)
       'common.contents',                          // tab title
-      'book_page.versions',                       // tab title (full book TOC only)
+      'book_page.versions_and_licenses',          // tab title (full book TOC only)
       // DownloadVersions module
       'nav_sidebar.download',
       'download_versions.select_version',         // aria-label

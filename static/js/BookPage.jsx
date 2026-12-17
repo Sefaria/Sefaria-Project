@@ -212,7 +212,7 @@ class BookPage extends Component {
 
     const tabs = [{ id: 'contents', title: { en: 'Contents', he: Sefaria._('common.contents') } }];
     if (this.isBookToc()) {
-      tabs.push({ id: 'versions', title: { en: 'Versions', he: Sefaria._('book_page.versions') } });
+      tabs.push({ id: 'versions', title: Sefaria._bilingual('book_page.versions_and_licenses') });
     }
     const renderTab = (t) => (
       <div className={classNames({ tab: 1, noselect: 1 })}>

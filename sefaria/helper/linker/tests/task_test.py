@@ -11,21 +11,25 @@ from sefaria.helper.linker.tasks import _extract_resolved_spans, _get_link_trefs
 from sefaria.model.linker.ref_part import RawRef
 from sefaria.model.linker.ref_resolver import ResolvedRef
 
+pytestmark = pytest.mark.needs_linker
+
 
 @pytest.mark.parametrize(
-    "trefs_found,existing_linked_trefs,all_linked_trefs,expected_add,expected_delete,test_id",
+    "added,existing,other,expected_add,expected_delete,test_id",
     [
         # Empty sets
         (set(), set(), set(), set(), set(), "all_empty"),
         # Adding new refs
         ({"Genesis 1:1", "Exodus 2:3"}, set(), set(), {"Genesis 1:1", "Exodus 2:3"}, set(), "add_new_refs"),
         # No additions when already linked
-        ({"Genesis 1:1", "Exodus 2:3"}, set(), {"Genesis 1:1", "Exodus 2:3"}, set(), set(), "already_linked"),
+        pytest.param(
+            {"Genesis 1:1", "Exodus 2:3"}, {"Genesis 1:1", "Exodus 2:3"}, set(), set(), set(), "already_linked"
+        ),
         # Partial additions
         (
             {"Genesis 1:1", "Exodus 2:3", "Leviticus 3:4"},
-            set(),
             {"Genesis 1:1"},
+            set(),
             {"Exodus 2:3", "Leviticus 3:4"},
             set(),
             "partial_add",
@@ -63,16 +67,16 @@ from sefaria.model.linker.ref_resolver import ResolvedRef
         # Complex scenarios
         (
             {"Genesis 1:1", "Exodus 2:3", "Leviticus 3:4"},
-            {"Leviticus 3:4", "Numbers 4:5", "Deuteronomy 5:6"},
-            {"Leviticus 3:4", "Genesis 1:1"},
+            {"Leviticus 3:4", "Genesis 1:1", "Numbers 4:5", "Deuteronomy 5:6"},
+            {"Leviticus 3:4"},
             {"Exodus 2:3"},
             {"Numbers 4:5", "Deuteronomy 5:6"},
             "complex_overlapping",
         ),
         (
             {"Genesis 1:1", "Exodus 2:3"},
-            {"Leviticus 3:4", "Numbers 4:5"},
             {"Genesis 1:1", "Exodus 2:3", "Leviticus 3:4", "Numbers 4:5"},
+            {"Leviticus 3:4", "Numbers 4:5"},
             set(),
             set(),
             "all_preserved",
@@ -87,11 +91,9 @@ from sefaria.model.linker.ref_resolver import ResolvedRef
         ),
     ],
 )
-def test_link_trefs_operations(
-    trefs_found, existing_linked_trefs, all_linked_trefs, expected_add, expected_delete, test_id
-):
+def test_link_trefs_operations(added, existing, other, expected_add, expected_delete, test_id):
     """Test various scenarios for adding and deleting link trefs"""
-    to_add, to_delete = _get_link_trefs_to_add_and_delete(trefs_found, existing_linked_trefs, all_linked_trefs)
+    to_add, to_delete = _get_link_trefs_to_add_and_delete(added, existing, other)
 
     assert to_add == expected_add, f"Failed for test: {test_id}"
     assert to_delete == expected_delete, f"Failed for test: {test_id}"
@@ -183,3 +185,50 @@ def test_enqueue_linking_chain_routes_by_store_result(monkeypatch):
     tasks.enqueue_linking_chain(args, store_result=False)
 
     assert names == ["linker.link_segment_with_worker", "linker.link_segment_with_worker_ignore_result"]
+
+
+@pytest.mark.parametrize("use_varnish,expected", [(True, ["Psalms 95:8"]), (False, [])])
+def test_invalidate_citing_ref(monkeypatch, use_varnish, expected):
+    from sefaria.helper.linker import tasks
+
+    calls = []
+    monkeypatch.setattr(tasks, "USE_VARNISH", use_varnish)
+    monkeypatch.setattr(tasks, "invalidate_ref", lambda oref: calls.append(oref.normal()))
+
+    tasks.invalidate_citing_ref("Psalms 95:8")
+
+    assert calls == expected
+
+
+def test_replace_existing_chunk_invalidates_citing_ref(monkeypatch):
+    from sefaria.helper.linker import tasks
+
+    calls = []
+    saved = []
+
+    class FakeMUTC:
+        def __init__(self, attrs=None):
+            self.__dict__.update(attrs or {})
+
+        def load(self, query):
+            return None
+
+        def save(self):
+            saved.append(self.ref)
+
+    monkeypatch.setattr(tasks, "MarkedUpTextChunk", FakeMUTC)
+    monkeypatch.setattr(tasks, "_mutc_deleted_spans_from_linker_output", lambda *a, **kw: [])
+    monkeypatch.setattr(tasks, "invalidate_citing_ref", calls.append)
+    chunk = FakeMUTC(
+        {
+            "ref": "Psalms 95:8",
+            "language": "he",
+            "versionTitle": "v",
+            "spans": [{"charRange": [0, 1], "text": "x", "type": "citation", "ref": "Numbers 1:1"}],
+        }
+    )
+
+    tasks._replace_existing_chunk(chunk)
+
+    assert saved == ["Psalms 95:8"]
+    assert calls == ["Psalms 95:8"]

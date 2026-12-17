@@ -15,6 +15,9 @@ from sefaria.model.marked_up_text_chunk import CitationMUTCSpan
 from sefaria.system.database import db
 from sefaria.system.exceptions import InputError
 
+# Uses real books (Genesis, Ruth) and the library, and writes its fixture records straight to Mongo.
+pytestmark = pytest.mark.needs_corpus
+
 HIDDEN = "Zzz Hidden Test Book"
 HIDDEN_ALT = "Zzz Hidden Alt Title"
 HIDDEN_CATEGORY = ["Tanakh", "Zzz Hidden Category"]

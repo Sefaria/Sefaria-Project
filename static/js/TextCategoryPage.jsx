@@ -388,7 +388,7 @@ const getRenderedTextTitleString = (title, heTitle, categories) => {
     'Midrash Shmuel',
     'Midrash Tannaim on Deuteronomy',
   ];
-  if (whiteList.indexOf(title) > -1 || categories.slice(-1)[0] === 'Siddur') {
+  if (whiteList.indexOf(title) > -1 || Sefaria.isSiddur(categories)) {
     return [title, heTitle];
   }
 
