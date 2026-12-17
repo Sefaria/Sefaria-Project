@@ -192,7 +192,7 @@ jobs:
     name: "Continuous Testing: Jest"   # This name is referenced when slacking status
     runs-on: ubuntu-latest
     needs: [ changes ]
-    if: needs.changes.outputs.code == 'true' && github.event.pull_request.draft == false
+    if: needs.changes.outputs.code == 'true' && (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration')
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -292,7 +292,7 @@ jobs:
     name: "Continuous Testing: PyTest (no Mongo)"
     needs: [ check-python-files ]
     if: >
-      github.event.pull_request.draft == false &&
+      (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration') &&
       needs.check-python-files.outputs.python_files_changed == 'true'
     runs-on: ubuntu-latest
     # Local wall clock on an M3: ~1.5-2.5 min for the tests, ~40 s for the parity
@@ -350,7 +350,7 @@ jobs:
           python -m pytest -q --reuse-db
           -m "not deep and not failing and not needs_mongo and not needs_linker and not needs_corpus"
           ./sefaria ./sso ./reader ./powered_by
-          ./semantic_search
+          ./semantic_search ./site_content
           scripts/test_impact scripts/pytest_minimal_dataset
       - name: Check the Mongo fixtures against the collected tests
         run: python scripts/pytest_minimal_dataset/check_fixtures.py
@@ -372,7 +372,7 @@ jobs:
     name: "Continuous Testing: PyTest"
     needs: [ check-python-files ]
     if: >
-      github.event.pull_request.draft == false &&
+      (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration') &&
       needs.check-python-files.outputs.python_files_changed == 'true'
     runs-on: ubuntu-latest
     # ~7.5 min locally: every needs_mongo test reseeds the ~17 MB shared base
@@ -425,7 +425,7 @@ jobs:
     name: "Continuous Testing: PyTest (linker)"
     needs: [ check-python-files ]
     if: >
-      github.event.pull_request.draft == false &&
+      (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration') &&
       needs.check-python-files.outputs.python_files_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -480,7 +480,7 @@ jobs:
     name: "Continuous Testing: PyTest (corpus)"
     needs: [ check-python-files ]
     if: >
-      github.event.pull_request.draft == false &&
+      (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration') &&
       needs.check-python-files.outputs.python_files_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -532,7 +532,7 @@ jobs:
     # against a fresh MongoDB restored from the public dump, the way the pytest jobs get theirs
     # (build/ci/restore-test-mongo.sh). Each run has its own data, so PRs never queue on dev-mongo.
     needs: [ changes ]
-    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.draft == false
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration')
     runs-on: ubuntu-latest
     # Each slow step has its own timeout below, so a hang fails that step and the logs are still
     # uploaded; this is the backstop.
