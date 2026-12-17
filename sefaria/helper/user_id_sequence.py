@@ -24,6 +24,8 @@ def set_user_id_sequence_at_least(top):
     Make the next auth_user id larger than `top`. Never moves the counter back.
     Returns the new next id when it advanced it, otherwise None.
     """
+    if top < 1:
+        return None
     if connection.vendor == "postgresql":
         return _advance_postgres_sequence(top)
     if connection.vendor == "sqlite":  # local test database
