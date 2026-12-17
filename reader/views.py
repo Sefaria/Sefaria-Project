@@ -5329,7 +5329,7 @@ def _account_settings_props(request, profile):
 @ensure_csrf_cookie
 def settings_page(request, tab="account", project_id=None):
     """
-    Account and developer settings, as one React page. Without DEVELOPER_SETTINGS_ENABLED
+    Account, Library Assistant and developer settings, as one React page. Without DEVELOPER_SETTINGS_ENABLED
     (or for non-staff, with DEVELOPER_SETTINGS_STAFF_ONLY) there is no developer tab: its URLs are a 404 (gated in urls_library.py, before the login
     check) and the page gets no developer state.
     """
@@ -5344,10 +5344,12 @@ def settings_page(request, tab="account", project_id=None):
     titles = {
         "account": "Account Settings",
         "developer": "Developer Settings",
+        "library-assistant": "Library Assistant Settings",
     }
     descs = {
         "account": "Manage your Sefaria account settings.",
         "developer": "Register your projects and manage keys for the Sefaria API.",
+        "library-assistant": "Choose how the Library Assistant answers you.",
     }
     response = menu_page(request, props=props, page="settings", title=titles[tab], desc=descs[tab])
     if props["initialDeveloper"] is not None:
