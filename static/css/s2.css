@@ -19327,7 +19327,9 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .devE-projMenuOff .devE-projMenuItem, .devPocPage .devE-projMenuOff .devE-projMenuItem svg { color: var(--medium-grey-legacy); /* gray-400 */ cursor: not-allowed; }
 .devPocPage .devE-projMenuNote { font-size: 14px; line-height: 1.5; color: var(--darker-grey); /* text-secondary */ white-space: normal; }
 /* My Siddur (siddur personalization): one sheet to choose a nusach and siddur. A bottom sheet on
-   phones, a centred dialog on wider screens. */
+   phones, a centred dialog on wider screens. Colors, spacing, border widths, icon sizes and the dialog
+   shadow come from the design system's semantic tokens (design pass, Penina, 2026-12-14); values the
+   design system has no token for yet (radius, scrim, typography) are marked NO TOKEN. */
 .mySiddur {
   position: fixed;
   inset: 0;
@@ -19341,20 +19343,20 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .mySiddurOverlay {
   position: absolute;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.4);
+  background-color: rgba(0, 0, 0, 0.4); /* NO TOKEN: scrim */
 }
 .mySiddurSheet {
   position: relative;
   box-sizing: border-box;
-  width: 420px;
+  width: 420px; /* NO TOKEN: dialog width */
   max-width: 92%;
   max-height: 90vh;
   overflow-y: auto;
-  padding: 20px 24px 24px;
-  background-color: var(--white);
-  border-radius: 12px;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
-  color: var(--dark-grey);
+  padding: var(--spacing-xlarge) var(--spacing-2xlarge) var(--spacing-2xlarge);
+  background-color: var(--surface-page);
+  border-radius: 12px; /* NO TOKEN: radius (dimension-150) */
+  box-shadow: var(--shadow-xlarge); /* modals and dialogs */
+  color: var(--text-primary);
 }
 .mySiddurSheet:focus {
   outline: none;
@@ -19363,54 +19365,78 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--spacing-small);
 }
 .mySiddurHeader h2 {
   margin: 0;
-  font-size: 22px;
-  font-weight: 500;
-  color: var(--near-black);
+  font-size: var(--sans-serif-h3-font-size); /* 22px: text-*-system-h3 */
+  font-weight: 400; /* NO TOKEN: font weight; the design system has no 500 */
+  line-height: 1.4; /* NO TOKEN: line-height */
+  color: var(--text-primary);
   text-transform: none;
   letter-spacing: normal;
 }
+/* Icon buttons change only the icon's color on hover and press; never a background. */
 .mySiddurClose {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  width: var(--spacing-3xlarge); /* 32px; 44px tap area on phones, below */
+  height: var(--spacing-3xlarge);
+  /* The visible × sits as far from the side as from the top (≈30px on desktop), centred on the title */
+  margin-inline-end: calc(-1 * var(--spacing-xsmall));
+  /* Its tap area spills into the sheet's padding instead of making the header row taller, so the title sits at
+     the same 16/20px from the top as the sides (it was pushed down 6px by the 44px row on phones). */
+  margin-block: calc(-1 * var(--spacing-small));
+  padding: 0;
   border: none;
+  border-radius: 6px; /* NO TOKEN: radius, matches the shared icon buttons */
   background: none;
-  font-size: 28px;
-  line-height: 1;
-  color: var(--medium-grey);
+  color: var(--action-secondary);
   cursor: pointer;
-  padding: 0 4px;
+  -webkit-tap-highlight-color: transparent;
+}
+.mySiddurCloseIcon {
+  width: var(--icon-large); /* 24px */
+  height: var(--icon-large);
 }
 .mySiddurPrompt {
-  margin: 8px 0 16px;
-  color: var(--dark-grey);
+  margin: var(--spacing-small) 0 var(--spacing-large);
+  font-size: var(--sans-serif-body-font-size);
+  line-height: 1.4; /* NO TOKEN: line-height */
+  color: var(--text-secondary);
 }
 .mySiddurNusachim {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--spacing-small);
 }
 .mySiddurNusach {
-  border: 1px solid var(--lighter-grey);
-  border-radius: 8px;
+  border: var(--border-width-thin) solid var(--border-default);
+  border-radius: 8px; /* NO TOKEN: radius (dimension-100) */
 }
 .mySiddurNusach.selected {
-  border-color: var(--sefaria-blue);
+  border-color: var(--border-strong);
+  background-color: var(--surface-selected);
 }
 .mySiddurNusachLabel {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: var(--spacing-medium);
+  min-height: var(--spacing-5xlarge); /* 44px tap target */
+  box-sizing: border-box;
+  padding: var(--spacing-medium) var(--spacing-large);
   cursor: pointer;
 }
 .mySiddurNusachName {
   flex: 1;
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 18px;
-  color: var(--near-black);
+  gap: var(--spacing-small);
+  font-size: var(--sans-serif-body-font-size); /* text-*-system-body-regular */
+  line-height: 1.4; /* NO TOKEN: line-height */
+  color: var(--text-primary);
 }
 .mySiddurNusachNameHe {
   font-family: var(--hebrew-sans-serif-font-family);
@@ -19419,50 +19445,81 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .mySiddurVersions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 0 14px 12px 40px;
-}
-.interface-hebrew .mySiddurVersions {
-  padding: 0 40px 12px 14px;
+  padding-block: 0 var(--spacing-small);
+  /* the versions line up under the nusach's name: the row's padding + the radio + the gap */
+  padding-inline: calc(var(--spacing-large) + var(--spacing-large) + var(--spacing-medium)) var(--spacing-large);
 }
 .mySiddurVersion {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 16px;
+  gap: var(--spacing-small);
+  min-height: var(--spacing-5xlarge); /* 44px tap target */
+  font-size: var(--sans-serif-body-font-size);
+  line-height: 1.4; /* NO TOKEN: line-height */
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.mySiddur input[type="radio"] {
+  flex-shrink: 0;
+  width: var(--spacing-large); /* 16px */
+  height: var(--spacing-large);
+  margin: 0;
+  accent-color: var(--action-primary);
   cursor: pointer;
 }
 .mySiddurButtons {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
-  margin-top: 20px;
+  gap: var(--spacing-small);
+  margin-top: var(--spacing-2xlarge);
 }
+/* Primary button: the shared primary button (sefaria-common-button auth-primary fullwidth), the same as the
+   register flow and Developer Settings; only its margin is reset here. */
 .mySiddurButtons .mySiddurSave {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
   margin: 0;
 }
-.mySiddurPersonIcon {
-  flex-shrink: 0;
-}
+/* Secondary action: underlined text in the secondary action color, as the site's quiet links. */
 .mySiddurQuiet {
+  align-self: center;
+  min-height: var(--spacing-5xlarge); /* 44px tap target */
+  padding: 0 var(--spacing-medium);
   border: none;
+  border-radius: 6px; /* NO TOKEN: radius */
   background: none;
-  padding: 8px;
-  font-size: 16px;
-  color: var(--dark-grey);
+  color: var(--action-secondary);
+  font-size: var(--sans-serif-body-font-size);
+  line-height: 1.4; /* NO TOKEN: line-height */
   text-decoration: underline;
+  text-underline-offset: var(--spacing-2xsmall);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.mySiddurSave:disabled,
+/* Hover and press are one state, darker; touch screens get no sticky hover. */
+@media (hover: hover) {
+  .mySiddurClose:hover,
+  .mySiddurQuiet:hover:not(:disabled) {
+    color: var(--action-secondary-hover);
+  }
+}
+.mySiddurClose:active,
+.mySiddurQuiet:active:not(:disabled) {
+  color: var(--action-secondary-hover);
+}
 .mySiddurQuiet:disabled {
-  opacity: 0.5;
+  color: var(--text-disabled);
   cursor: default;
+}
+/* The same 2px focus ring on every button and link. */
+.mySiddurClose:focus-visible,
+.mySiddurQuiet:focus-visible,
+.mySiddurMenuChange:focus-visible {
+  outline: var(--border-width-thick) solid var(--focus-blue); /* not --border-focus: its #CCCCCC is 1.6:1 on white, under WCAG 1.4.11 */
+  outline-offset: var(--spacing-2xsmall);
+}
+.mySiddur input[type="radio"]:focus-visible {
+  outline: var(--border-width-thick) solid var(--focus-blue); /* not --border-focus: its #CCCCCC is 1.6:1 on white, under WCAG 1.4.11 */
+  outline-offset: var(--spacing-2xsmall);
 }
 @media (max-width: 540px) {
   .mySiddur {
@@ -19472,39 +19529,91 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
     width: 100%;
     max-width: 100%;
     max-height: 85vh;
-    border-radius: 16px 16px 0 0;
-    padding: 16px 16px 24px;
+    border-radius: 16px 16px 0 0; /* NO TOKEN: radius (dimension-200) */
+    padding: var(--spacing-large) var(--spacing-large) var(--spacing-2xlarge);
+  }
+  .mySiddurClose {
+    width: var(--spacing-5xlarge); /* 44px tap target on phones */
+    height: var(--spacing-5xlarge);
+    margin-inline-end: calc(-1 * var(--spacing-small)); /* the visible × ≈24px from the side and 26px from the top */
   }
 }
-/* My Siddur header button: a compact pill in the reader header's right-hand buttons. */
-.mySiddurButton {
-  flex-shrink: 1;
+/* Siddur pages: the reader header's settings-2 button, in place of the bookmark and the A/Aleph. */
+.readerOptions .mySiddurSettingsIcon {
+  width: var(--icon-large); /* 24px */
+  height: var(--icon-large);
+  vertical-align: middle;
+  color: var(--action-secondary);
+}
+@media (hover: hover) {
+  .readerOptionsTooltip:hover .mySiddurSettingsIcon {
+    color: var(--action-secondary-hover);
+  }
+}
+/* No tooltip on touch screens: a tap counts as hover there, so it would stick under the finger. */
+@media (hover: none) {
+  .mySiddurSettingsButton.tooltip-toggle::before,
+  .mySiddurSettingsButton.tooltip-toggle::after {
+    display: none;
+  }
+}
+/* The My Siddur section at the bottom of the display menu, laid out as its other rows. */
+/* Look: a section header. "My Siddur" heads its own group, in the small strong style, with more space above,
+   so it reads as a new section rather than one more display option. */
+.mySiddurMenuSection {
+  align-self: stretch;
+  box-sizing: border-box;
+  padding: var(--spacing-medium) var(--spacing-xlarge); /* 12px above and below */
+  text-align: start;
+}
+/* The version and Change: Change sits on the version's first line, even when the version wraps. */
+.mySiddurMenuRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: first baseline;
+  gap: var(--spacing-small);
+}
+.mySiddurMenuTitle {
+  margin-bottom: var(--spacing-xsmall);
+  font-size: var(--sans-serif-small-font-size);
+  font-weight: 600; /* NO TOKEN: font weight (text-*-system-small-strong) */
+  line-height: 1.4; /* NO TOKEN: line-height */
+  color: var(--text-secondary);
+}
+.mySiddurMenuValue {
   min-width: 0;
-  max-width: 140px;
-  margin: 0 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--light-grey);
-  border-radius: 14px;
-  background: var(--lightest-grey);
-  color: var(--dark-grey);
-  font-size: 14px;
-  line-height: 18px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: var(--sans-serif-small-font-size); /* 14px, as the menu's other rows */
+  line-height: 1.4; /* NO TOKEN: line-height */
+  color: var(--text-primary);
+}
+.mySiddurMenuChange {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0 var(--spacing-xsmall);
+  border: none;
+  border-radius: 6px; /* NO TOKEN: radius */
+  background: none;
+  color: var(--text-link);
+  font-size: var(--sans-serif-small-font-size); /* the same size as the version line it sits on */
+  line-height: 1.4; /* NO TOKEN: line-height */
+  text-decoration: underline;
+  text-underline-offset: var(--spacing-2xsmall);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.mySiddurButton:hover,
-.mySiddurButton:focus-visible {
-  border-color: var(--medium-grey);
+/* The 44px tap target, around the text without moving it off the version line */
+.mySiddurMenuChange::before {
+  content: '';
+  position: absolute;
+  inset: calc((100% - var(--spacing-5xlarge)) / 2) 0;
 }
-@media (max-width: 540px) {
-  .mySiddurButton {
-    max-width: 88px;
-    margin: 0 2px;
-    padding: 3px 8px;
-    font-size: 13px;
+@media (hover: hover) {
+  .mySiddurMenuChange:hover {
+    color: var(--text-link-hover); /* design-system v1.2.0 (master since #4290) */
   }
+}
+.mySiddurMenuChange:active {
+  color: var(--text-link-hover); /* design-system v1.2.0 (master since #4290) */
 }
 
 /* Blind-pass finding 4 (Penina, 2026-12-09): the column widths stay as they were, so a shown key keeps its one line.

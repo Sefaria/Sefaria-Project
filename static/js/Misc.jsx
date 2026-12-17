@@ -1409,10 +1409,13 @@ class DisplaySettingsButton extends Component {
   render() {
     let style = this.props.placeholder ? { visibility: 'hidden' } : {};
     let icon;
-    const altText = Sefaria._('common.text_display_options');
-    const classes = 'readerOptionsTooltip tooltip-toggle';
+    const altText = this.props.altText || Sefaria._('common.text_display_options');
+    const classes = classNames('readerOptionsTooltip tooltip-toggle', this.props.className);
 
-    if (Sefaria._siteSettings.TORAH_SPECIFIC) {
+    if (this.props.icon) {
+      // A caller's own icon (My Siddur's settings-2 on siddur pages).
+      icon = this.props.icon;
+    } else if (Sefaria._siteSettings.TORAH_SPECIFIC) {
       icon = (
         <InterfaceText>
           <EnglishText>

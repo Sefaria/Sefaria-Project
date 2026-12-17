@@ -7,8 +7,9 @@ import { ReaderPanelContext } from './context';
 import LayoutButtons from './LayoutButtons';
 import FontSizeButtons from './FontSizeButton';
 import ToggleSwitchLine from './common/ToggleSwitchLine';
+import { InterfaceText } from './Misc';
 
-const ReaderDisplayOptionsMenu = () => {
+const ReaderDisplayOptionsMenu = ({ mySiddur = null }) => {
   const {
     language,
     setOption,
@@ -205,8 +206,43 @@ const ReaderDisplayOptionsMenu = () => {
           )}
         </>
       )}
+      {mySiddur && (
+        <>
+          {/* The font-size row already ends in a line when no toggle follows it. */}
+          {(isSidePanel || showVowelsToggle() || showCantillationToggle() || showPunctuationToggle()) && borderLine}
+          <div className="mySiddurMenuSection">
+            <div className="mySiddurMenuTitle">
+              <InterfaceText>my_siddur.title</InterfaceText>
+            </div>
+            {/* The version and Change share a row; when the version wraps, Change stays on its first line. */}
+            <div className="mySiddurMenuRow">
+              <div className="mySiddurMenuValue">{mySiddur.label}</div>
+              <button
+                type="button"
+                className="mySiddurMenuChange"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onClose();
+                  mySiddur.onChange();
+                }}
+                aria-haspopup="dialog"
+                aria-label={`${Sefaria._('my_siddur.change')}: ${Sefaria._('my_siddur.title')}, ${mySiddur.label}`}
+                data-testid="my-siddur-change"
+                data-anl-event="my_siddur_button:click"
+                data-anl-feature_name="my_siddur"
+              >
+                <InterfaceText>my_siddur.change</InterfaceText>
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };
-ReaderDisplayOptionsMenu.propTypes = {};
+ReaderDisplayOptionsMenu.propTypes = {
+  // Siddur text pages: { label: the open book's nusach (and siddur), onChange: opens the My Siddur sheet }
+  mySiddur: PropTypes.shape({ label: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired }),
+};
 export default ReaderDisplayOptionsMenu;
