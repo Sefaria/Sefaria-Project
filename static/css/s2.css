@@ -19544,12 +19544,11 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 /* Loading placeholder of the Profile and Instructions cards. The sizes stand in for a Profile with a few sections
    and its edit field, and for the Instructions field, so the page keeps its height when the data arrives. */
 .laTabPage .laSkeleton, .laTabPage .laSkeletonBlock, .laTabPage .laSkeletonLine { display: block; background: var(--surface-highlighted); border-radius: var(--la-radius-control); animation: laPulse 1.4s ease-in-out infinite; }
-.laTabPage .laSkeleton { display: flex; flex-direction: column; gap: var(--spacing-medium); box-sizing: border-box; min-height: 190px; padding: var(--spacing-xlarge) var(--spacing-2xlarge); background: var(--surface-page); border: var(--border-width-thin) solid var(--border-default); animation: none; }
+.laTabPage .laSkeleton { display: flex; flex-direction: column; gap: var(--spacing-medium); box-sizing: border-box; min-height: 76px; padding: var(--spacing-large) var(--spacing-xlarge); background: var(--surface-page); border: var(--border-width-thin) solid var(--border-default); animation: none; }
 .laTabPage .laSkeleton .laSkeletonLine { height: 16px; }
 .laTabPage .laSkeleton .laSkeletonLine:nth-child(3n) { width: 60%; }
 .laTabPage .laSkeletonLine { height: 14px; }
 .laTabPage .laSkeletonMeta { width: 40%; }
-.laTabPage .laSkeletonEdit { height: 88px; }
 .laTabPage .laSkeletonText { height: 108px; }
 @keyframes laPulse { 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .laTabPage .laSkeletonBlock, .laTabPage .laSkeletonLine { animation: none; } }

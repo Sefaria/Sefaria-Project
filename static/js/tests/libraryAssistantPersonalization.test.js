@@ -12,6 +12,7 @@ import LibraryAssistantSettings, {
   LOAD_TIMEOUT_MS,
   MUTATION_TIMEOUT_MS,
   parseSections,
+  PROFILE_HEIGHT_KEY,
 } from '../LibraryAssistantSettings';
 
 // Keyed strings resolve from the real English file, as in an English interface.
@@ -186,7 +187,29 @@ describe('before the first read has answered', () => {
     expect(q('#profile').getAttribute('aria-busy')).toBeNull();
     expect(q('#laProfile')).toBeTruthy();
     expect(q('.laProfileHeading').textContent).toBe('A');
+    // The Profile is in English even in the Hebrew interface: each section takes its own direction.
+    expect(q('.laProfileItem').getAttribute('dir')).toBe('auto');
     expect([...container.querySelectorAll('[role="status"]')].some((e) => e.textContent === 'Loading…')).toBe(false);
+  });
+
+  it('gives the placeholder the height the Profile card last had on this device', async () => {
+    window.localStorage.removeItem(PROFILE_HEIGHT_KEY);
+    const rect = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ height: 412.4 });
+    try {
+      pendingRead();
+      await render();
+      expect(q('#profile').style.minHeight).toBe(''); // nothing remembered, and a placeholder is never measured
+      await answer(state({ profile: { ...state().profile, text: '# A\nB' } }));
+      expect(window.localStorage.getItem(PROFILE_HEIGHT_KEY)).toBe('412');
+      expect(q('#profile').style.minHeight).toBe('');
+    } finally {
+      rect.mockRestore();
+    }
+    ReactDOM.unmountComponentAtNode(container);
+    pendingRead();
+    await render();
+    expect(q('#profile').style.minHeight).toBe('412px');
+    window.localStorage.removeItem(PROFILE_HEIGHT_KEY);
   });
 
   it('stops the placeholder animation for people who ask for reduced motion', () => {

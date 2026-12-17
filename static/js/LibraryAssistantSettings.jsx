@@ -365,9 +365,26 @@ const ClearDialog = ({ onClear, onCancel }) => {
   );
 };
 
+// The Profile card's height when it was last shown on this device, so the placeholder can be as tall. Only a number.
+export const PROFILE_HEIGHT_KEY = 'laProfileCardHeight';
+const readProfileHeight = () => {
+  try {
+    return Number(window.localStorage.getItem(PROFILE_HEIGHT_KEY)) || null;
+  } catch (e) {
+    return null;
+  }
+};
+const rememberProfileHeight = (height) => {
+  try {
+    if (height) window.localStorage.setItem(PROFILE_HEIGHT_KEY, String(Math.round(height)));
+  } catch (e) {
+    // no storage: the placeholder keeps its default height
+  }
+};
+
 /* The Profile and Instructions cards while the first read is out: their titles and texts are known, so they are on
-   the page at once, each body a gray placeholder about as tall as what replaces it, so nothing moves when the data
-   arrives. One status line says it is loading. */
+   the page at once, each body a gray placeholder as tall as what replaces it, so nothing moves when the data arrives:
+   the Profile's last height on this device, else the height of an empty one. One status line says it is loading. */
 const SkeletonLines = ({ count }) => (
   <>
     {Array.from({ length: count }, (_, i) => (
@@ -375,30 +392,39 @@ const SkeletonLines = ({ count }) => (
     ))}
   </>
 );
-const PersonalizationSkeleton = () => (
-  <>
-    <p className="sr-only" role="status">
-      {STRINGS.loading}
-    </p>
-    <section className="laCard" id="profile" aria-busy="true" aria-labelledby="laProfile-label">
-      <CardHead name="laProfile" title={STRINGS.profile} hint={STRINGS.profileAbout} />
-      <div className="laBody" aria-hidden="true">
-        <div className="laSkeleton laSkeletonProfile">
-          <SkeletonLines count={6} />
+const PersonalizationSkeleton = () => {
+  // Set after mount: the server render has no storage, and the first render must match it.
+  const [profileHeight, setProfileHeight] = useState(null);
+  useEffect(() => setProfileHeight(readProfileHeight()), []);
+  return (
+    <>
+      <p className="sr-only" role="status">
+        {STRINGS.loading}
+      </p>
+      <section
+        className="laCard"
+        id="profile"
+        aria-busy="true"
+        aria-labelledby="laProfile-label"
+        style={profileHeight ? { minHeight: profileHeight } : undefined}
+      >
+        <CardHead name="laProfile" title={STRINGS.profile} hint={STRINGS.profileAbout} />
+        <div className="laBody" aria-hidden="true">
+          <div className="laSkeleton laSkeletonProfile">
+            <SkeletonLines count={2} />
+          </div>
         </div>
-        <span className="laSkeletonLine laSkeletonMeta" />
-        <span className="laSkeletonBlock laSkeletonEdit" />
-      </div>
-    </section>
-    <section className="laCard" id="instructions" aria-busy="true" aria-labelledby="laInstructions-label">
-      <CardHead name="laInstructions" title={STRINGS.instructions} hint={STRINGS.instructionsAbout} />
-      <div className="laBody" aria-hidden="true">
-        <span className="laSkeletonBlock laSkeletonText" />
-        <span className="laSkeletonLine laSkeletonMeta" />
-      </div>
-    </section>
-  </>
-);
+      </section>
+      <section className="laCard" id="instructions" aria-busy="true" aria-labelledby="laInstructions-label">
+        <CardHead name="laInstructions" title={STRINGS.instructions} hint={STRINGS.instructionsAbout} />
+        <div className="laBody" aria-hidden="true">
+          <span className="laSkeletonBlock laSkeletonText" />
+          <span className="laSkeletonLine laSkeletonMeta" />
+        </div>
+      </section>
+    </>
+  );
+};
 
 /* ---------- Personalized answers: Profile and Instructions ---------- */
 
@@ -406,6 +432,7 @@ const PersonalizationSkeleton = () => (
 const SAVE_ACTIONS = new Set(['toggle', 'set_instructions', 'clear_profile', 'edit_profile']);
 
 const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, active }) => {
+  const profileCard = useRef(null);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [inFlight, setInFlight] = useState(0);
@@ -681,6 +708,10 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
     setEditRequest((current) => (current.trim() === request ? '' : current));
     setChanged(changedSectionIndex(before, res.profile.text));
   };
+  // After every render with data: the card's height is what the next visit's placeholder reserves.
+  useEffect(() => {
+    if (data && profileCard.current) rememberProfileHeight(profileCard.current.getBoundingClientRect().height);
+  });
   if (!data) {
     return error ? (
       <div className="laCard">
@@ -718,7 +749,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
 
       {/* Profile first: it changes without the user doing anything, and it is what the chat's "Configure here" link
           comes to check. */}
-      <section className="laCard" id="profile" aria-labelledby="laProfile-label">
+      <section className="laCard" id="profile" ref={profileCard} aria-labelledby="laProfile-label">
         <CardHead
           name="laProfile"
           title={STRINGS.profile}
@@ -732,7 +763,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
           {sections.length ? (
             <ul className="laProfileList">
               {sections.map((s, i) => (
-                <li key={i} className="laProfileItem">
+                <li key={i} className="laProfileItem" dir="auto">
                   {s.heading ? <h4 className="laProfileHeading">{s.heading}</h4> : null}
                   {paragraphsOf(s.body).map((para, j) => (
                     <p key={j} className="laProfileBody laProfileParagraph">
