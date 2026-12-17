@@ -1,5 +1,5 @@
 /* Testing done using Jest */
-import { chatbotApiBaseUrl } from '../chatbotApi';
+import { chatbotApiBaseUrl, laSettings } from '../chatbotApi';
 
 const BASE = 'https://la.example/api';
 const preview = (v) => `https://${v}.ai-server.coolifydev.sefaria.org/api`;
@@ -23,5 +23,65 @@ describe('chatbotApiBaseUrl', () => {
   it('gives null when there is neither', () => {
     expect(chatbotApiBaseUrl({})).toBeNull();
     expect(chatbotApiBaseUrl()).toBeNull();
+  });
+});
+
+describe('laSettings', () => {
+  const reply = (body, status = 200) =>
+    Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
+  const sent = () => JSON.parse(global.fetch.mock.calls[0][1].body);
+
+  beforeEach(() => {
+    global.fetch = jest.fn(() => reply({ ok: true }));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('posts the action and the token as userId to the settings endpoint, with no custom header', async () => {
+    await expect(laSettings(BASE, 'tok', 'toggle', { target: 'profile', enabled: false })).resolves.toEqual({
+      ok: true,
+    });
+    const [url, init] = global.fetch.mock.calls[0];
+    expect(url).toBe(`${BASE}/v2/personalization/settings`);
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(sent()).toEqual({ userId: 'tok', action: 'toggle', target: 'profile', enabled: false });
+  });
+
+  it('rejects with the status and body on an error status', async () => {
+    global.fetch.mockImplementation(() => reply({ error: 'too_long', max: 300 }, 400));
+    await expect(laSettings(BASE, 'tok', 'get')).rejects.toEqual({
+      status: 400,
+      body: { error: 'too_long', max: 300 },
+    });
+  });
+
+  it('rejects with status 404 when the server has no personalization endpoint', async () => {
+    global.fetch.mockImplementation(() => reply({}, 404));
+    await expect(laSettings(BASE, 'tok', 'get')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('rejects with status 0 when the server cannot be reached', async () => {
+    global.fetch.mockImplementation(() => Promise.reject(new Error('network')));
+    await expect(laSettings(BASE, 'tok', 'get')).rejects.toEqual({ status: 0, body: null });
+  });
+
+  it('rejects with status 0 when the server does not answer within the timeout', async () => {
+    jest.useFakeTimers();
+    global.fetch.mockImplementation(
+      (url, init) =>
+        new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))))
+    );
+    const result = laSettings(BASE, 'tok', 'get', {}, { timeoutMs: 1000 });
+    const settled = expect(result).rejects.toEqual({ status: 0, body: null });
+    expect(global.fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    jest.advanceTimersByTime(1000);
+    await settled;
+  });
+
+  it('asks for keepalive only when told to', async () => {
+    await laSettings(BASE, 'tok', 'get');
+    expect(global.fetch.mock.calls[0][1].keepalive).toBeUndefined();
+    await laSettings(BASE, 'tok', 'get', {}, { keepalive: true });
+    expect(global.fetch.mock.calls[1][1].keepalive).toBe(true);
   });
 });

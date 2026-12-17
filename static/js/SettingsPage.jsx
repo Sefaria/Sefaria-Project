@@ -5873,7 +5873,11 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, chatb
     ),
     'library-assistant': (
       <LibraryAssistantSettings
+        chatbot_user_token={chatbotProps && chatbotProps.chatbot_user_token}
+        chatbot_version={chatbotProps && chatbotProps.chatbot_version}
+        chatbot_api_base_url={chatbotProps && chatbotProps.chatbot_api_base_url}
         libraryAssistantEnabled={!!settings.libraryAssistantEnabled}
+        active={tab === 'library-assistant'}
         onAssistantChanged={assistantChanged}
       />
     ),
