@@ -12,7 +12,8 @@
     "order",
     "searchRoot",
     "sharedTitle",
-    "titles"
+    "titles",
+    "unreleased"
    ],
    "required": [
     "depth",
@@ -147,6 +148,7 @@
     "score",
     "sheet",
     "title",
+    "unreleased",
     "version"
    ],
    "required": [
@@ -182,7 +184,8 @@
     "order",
     "pubDate",
     "pubPlace",
-    "schema"
+    "schema",
+    "unreleased"
    ],
    "required": [
     "categories",
@@ -351,6 +354,7 @@
     "is_first_comment",
     "score",
     "source_text_oid",
+    "unreleased",
     "versions"
    ],
    "required": [
@@ -585,6 +589,7 @@
     "shortVersionTitle",
     "shortVersionTitleInHebrew",
     "status",
+    "unreleased",
     "versionNotes",
     "versionNotesInHebrew",
     "versionTitleInHebrew",
@@ -738,6 +743,22 @@
    ],
    "schema_sha": "44136fa355b3"
   },
+  "user_last_place": {
+   "optional": [
+    "language"
+   ],
+   "required": [
+    "book",
+    "he_ref",
+    "history_id",
+    "ref",
+    "server_time_stamp",
+    "time_stamp",
+    "uid",
+    "versions"
+   ],
+   "schema_sha": "44136fa355b3"
+  },
   "vstate": {
    "optional": [
     "first_section_ref",
@@ -814,7 +835,8 @@
  "shapes": {
   "sefaria/tests/links_test.py::Test_get_links::test_get_links_excludes_parasha_refs": {
    "category": [
-    "path"
+    "path",
+    "unreleased"
    ],
    "global_notification": [
     "content"
@@ -825,7 +847,8 @@
     "toc"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "lexicon": [
     "name"
@@ -840,7 +863,8 @@
     "first_comment_section_ref",
     "generated_by",
     "is_first_comment",
-    "refs"
+    "refs",
+    "unreleased"
    ],
    "marked_up_text_chunks": [
     "ref"
@@ -875,6 +899,7 @@
     "shortVersionTitleInHebrew",
     "status",
     "title",
+    "unreleased",
     "versionNotes",
     "versionNotesInHebrew",
     "versionSource",
@@ -899,7 +924,8 @@
   },
   "sefaria/tests/links_test.py::Test_get_links::test_get_links_excludes_talmud_perek_refs": {
    "category": [
-    "path"
+    "path",
+    "unreleased"
    ],
    "global_notification": [
     "content"
@@ -910,7 +936,8 @@
     "toc"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "lexicon": [
     "name"
@@ -925,7 +952,8 @@
     "first_comment_section_ref",
     "generated_by",
     "is_first_comment",
-    "refs"
+    "refs",
+    "unreleased"
    ],
    "marked_up_text_chunks": [
     "ref"
@@ -960,6 +988,7 @@
     "shortVersionTitleInHebrew",
     "status",
     "title",
+    "unreleased",
     "versionNotes",
     "versionNotesInHebrew",
     "versionSource",
@@ -984,7 +1013,8 @@
   },
   "sefaria/tests/links_test.py::Test_get_links::test_get_links_filtered_by_multiple_categories": {
    "category": [
-    "path"
+    "path",
+    "unreleased"
    ],
    "global_notification": [
     "content"
@@ -995,7 +1025,8 @@
     "toc"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "lexicon": [
     "name"
@@ -1010,7 +1041,8 @@
     "first_comment_section_ref",
     "generated_by",
     "is_first_comment",
-    "refs"
+    "refs",
+    "unreleased"
    ],
    "marked_up_text_chunks": [
     "ref"
@@ -1045,6 +1077,7 @@
     "shortVersionTitleInHebrew",
     "status",
     "title",
+    "unreleased",
     "versionNotes",
     "versionNotesInHebrew",
     "versionSource",
@@ -1069,7 +1102,8 @@
   },
   "sefaria/tests/links_test.py::Test_get_links::test_get_links_filtered_by_single_category": {
    "category": [
-    "path"
+    "path",
+    "unreleased"
    ],
    "global_notification": [
     "content"
@@ -1080,7 +1114,8 @@
     "toc"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "lexicon": [
     "name"
@@ -1095,7 +1130,8 @@
     "first_comment_section_ref",
     "generated_by",
     "is_first_comment",
-    "refs"
+    "refs",
+    "unreleased"
    ],
    "marked_up_text_chunks": [
     "ref"
@@ -1130,6 +1166,7 @@
     "shortVersionTitleInHebrew",
     "status",
     "title",
+    "unreleased",
     "versionNotes",
     "versionNotesInHebrew",
     "versionSource",
@@ -1154,7 +1191,8 @@
   },
   "sefaria/tests/links_test.py::Test_get_links::test_get_links_on_range": {
    "category": [
-    "path"
+    "path",
+    "unreleased"
    ],
    "global_notification": [
     "content"
@@ -1167,7 +1205,8 @@
    "index": [
     "categories",
     "dependence",
-    "title"
+    "title",
+    "unreleased"
    ],
    "lexicon": [
     "name"
@@ -1182,7 +1221,8 @@
     "first_comment_section_ref",
     "generated_by",
     "is_first_comment",
-    "refs"
+    "refs",
+    "unreleased"
    ],
    "marked_up_text_chunks": [
     "ref"
@@ -1219,6 +1259,7 @@
     "shortVersionTitleInHebrew",
     "status",
     "title",
+    "unreleased",
     "versionNotes",
     "versionNotesInHebrew",
     "versionSource",
@@ -1243,7 +1284,8 @@
   },
   "sefaria/tests/links_test.py::Test_get_links::test_get_links_version_metadata_is_real_even_without_content_at_position": {
    "category": [
-    "path"
+    "path",
+    "unreleased"
    ],
    "global_notification": [
     "content"
@@ -1254,7 +1296,8 @@
     "toc"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "lexicon": [
     "name"
@@ -1269,7 +1312,8 @@
     "first_comment_section_ref",
     "generated_by",
     "is_first_comment",
-    "refs"
+    "refs",
+    "unreleased"
    ],
    "marked_up_text_chunks": [
     "ref"
@@ -1304,6 +1348,7 @@
     "shortVersionTitleInHebrew",
     "status",
     "title",
+    "unreleased",
     "versionNotes",
     "versionNotesInHebrew",
     "versionSource",
@@ -1328,7 +1373,8 @@
   },
   "sefaria/tests/links_test.py::Test_get_links::test_get_links_without_exclusion_would_include_perek_refs": {
    "category": [
-    "path"
+    "path",
+    "unreleased"
    ],
    "global_notification": [
     "content"
@@ -1339,7 +1385,8 @@
     "toc"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "lexicon": [
     "name"
@@ -1354,7 +1401,8 @@
     "first_comment_section_ref",
     "generated_by",
     "is_first_comment",
-    "refs"
+    "refs",
+    "unreleased"
    ],
    "marked_up_text_chunks": [
     "ref"
@@ -1389,6 +1437,7 @@
     "shortVersionTitleInHebrew",
     "status",
     "title",
+    "unreleased",
     "versionNotes",
     "versionNotesInHebrew",
     "versionSource",
@@ -1456,7 +1505,8 @@
   "sefaria/tests/modtools_test.py::TestCheckIndexDependenciesAPI::test_check_dependencies_returns_info": {
    "index": [
     "base_text_titles",
-    "dependence"
+    "dependence",
+    "unreleased"
    ],
    "links": [
     "refs"
@@ -1476,7 +1526,8 @@
    ],
    "links": [
     "expandedRefs0",
-    "expandedRefs1"
+    "expandedRefs1",
+    "unreleased"
    ],
    "profiles": [
     "id",
@@ -1511,7 +1562,8 @@
     "follower"
    ],
    "links": [
-    "refs"
+    "refs",
+    "unreleased"
    ],
    "profiles": [
     "id",
@@ -1543,7 +1595,8 @@
    ],
    "links": [
     "expandedRefs0",
-    "expandedRefs1"
+    "expandedRefs1",
+    "unreleased"
    ],
    "profiles": [
     "id",
@@ -1580,6 +1633,7 @@
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkDeleteAPI::test_bulk_delete_empty_indices": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1593,20 +1647,24 @@
     "version"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "texts": [
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkDeleteAPI::test_bulk_delete_missing_indices": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkDeleteAPI::test_bulk_delete_missing_version_title": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1620,26 +1678,31 @@
     "version"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "texts": [
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkDeleteAPI::test_bulk_delete_reports_failure_for_missing_version": {
    "texts": [
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkDeleteAPI::test_bulk_delete_requires_post": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkDeleteAPI::test_bulk_delete_requires_staff": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1649,11 +1712,13 @@
    ],
    "history": [],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "texts": [
     "language",
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1663,11 +1728,13 @@
    ],
    "history": [],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "texts": [
     "language",
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1677,32 +1744,38 @@
    ],
    "history": [],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "texts": [
     "language",
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkEditAPI::test_bulk_edit_requires_indices": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkEditAPI::test_bulk_edit_requires_post": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkEditAPI::test_bulk_edit_requires_staff": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionBulkEditAPI::test_bulk_edit_returns_detailed_response": {
    "texts": [
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1712,20 +1785,24 @@
    ],
    "history": [],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "texts": [
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionIndicesAPI::test_version_indices_empty_for_nonexistent": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionIndicesAPI::test_version_indices_returns_list": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1739,7 +1816,8 @@
     "version"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "linker_output": [
     "language",
@@ -1756,6 +1834,7 @@
     "language",
     "languageFamilyName",
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1764,32 +1843,38 @@
     "content"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "texts": [
     "languageFamilyName",
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionRenameAPI::test_rename_empty_new_title": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionRenameAPI::test_rename_enqueues_task_when_celery_enabled": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionRenameAPI::test_rename_missing_fields": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionRenameAPI::test_rename_missing_version_returns_404": {
    "texts": [
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1798,10 +1883,12 @@
     "content"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "texts": [
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1815,7 +1902,8 @@
     "version"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "linker_output": [
     "language",
@@ -1831,21 +1919,25 @@
     "language",
     "languageFamilyName",
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionRenameAPI::test_rename_requires_post": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionRenameAPI::test_rename_requires_staff": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
   "sefaria/tests/modtools_test.py::TestVersionRenameAPI::test_rename_same_title_rejected": {
    "texts": [
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1859,7 +1951,8 @@
     "version"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "linker_output": [
     "language",
@@ -1874,6 +1967,7 @@
    "texts": [
     "languageFamilyName",
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1887,7 +1981,8 @@
     "version"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "linker_output": [
     "language",
@@ -1903,6 +1998,7 @@
     "language",
     "languageFamilyName",
     "title",
+    "unreleased",
     "versionTitle"
    ]
   },
@@ -1968,7 +2064,8 @@
   },
   "sefaria/tests/search_dependencies_test.py::TestBookHooks::test_book_save_and_delete": {
    "category": [
-    "path"
+    "path",
+    "unreleased"
    ],
    "global_notification": [
     "content"
@@ -1979,7 +2076,8 @@
     "toc"
    ],
    "index": [
-    "title"
+    "title",
+    "unreleased"
    ],
    "linker_output": [
     "ref"
@@ -1990,7 +2088,8 @@
     "first_comment_indexes",
     "first_comment_section_ref",
     "is_first_comment",
-    "refs"
+    "refs",
+    "unreleased"
    ],
    "marked_up_text_chunks": [
     "ref"
@@ -2027,6 +2126,7 @@
     "shortVersionTitleInHebrew",
     "status",
     "title",
+    "unreleased",
     "versionNotes",
     "versionNotesInHebrew",
     "versionSource",
@@ -2110,7 +2210,8 @@
   },
   "sefaria/tests/search_dependencies_test.py::TestTopicHooks::test_topic_save_and_delete[AuthorTopic-author]": {
    "index": [
-    "authors"
+    "authors",
+    "unreleased"
    ],
    "sheets": [
     "topics"

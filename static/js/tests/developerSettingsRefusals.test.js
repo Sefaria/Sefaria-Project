@@ -282,7 +282,9 @@ describe('after the account email changes', () => {
 
   it('keeps projects and keys on show, but offers no new ones until the address is confirmed', async () => {
     open({ ...RECONFIRM, projects: [project(1, { keys: [key(1)] })] });
-    expect(screen.getByText('To create new projects and keys, first confirm your email.')).toBeTruthy();
+    expect(
+      screen.getByText('To create new projects and keys, or publish a project, first confirm your email.')
+    ).toBeTruthy();
     const newProject = button('New project');
     const addKey = within(projectSection('Project 1')).getByRole('button', { name: 'Add key' });
     [newProject, addKey].forEach((b) => {

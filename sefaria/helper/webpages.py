@@ -34,6 +34,28 @@ def site_data_for_domain(domain):
     return None
 
 
+# MediaWiki params whose page shows different text from the current page: an old revision, a diff,
+# an edit/history view or a search. URLs with them are left alone so `bad_urls` can exclude them.
+# `amp;` catches params escaped as `&amp;`.
+_MEDIAWIKI_OTHER_CONTENT_PARAMS = re.compile(r"[?&](amp;)?(oldid|diff|action|search)=")
+_MEDIAWIKI_TITLE_PARAM = re.compile(r"[?&](amp;)?title=([^&#]+)")
+
+
+def mediawiki_title_only(url):
+    """
+    Reduces a MediaWiki `index.php?title=X&...` URL to `index.php?title=X`, so mobile, printable and
+    tracking-param views of a page are one record. URLs for revisions, diffs, edit/history views and
+    searches are returned unchanged, since their text differs from the current page.
+    """
+    if "?" not in url or _MEDIAWIKI_OTHER_CONTENT_PARAMS.search(url):
+        return url
+    title_match = _MEDIAWIKI_TITLE_PARAM.search(url)
+    if not title_match:
+        return url
+    base = url.split("?", 1)[0]
+    return f"{base}?title={title_match.group(2)}"
+
+
 def normalize_url(url):
     rewrite_rules = {
         "use https": lambda u: re.sub(r"^http://", "https://", u),
@@ -45,6 +67,7 @@ def normalize_url(url):
         "remove mediawiki params": lambda u: re.sub(r"&amp;.+", "", u),
         "remove sort param": lambda u: re.sub(r"\?sort=.+", "", u),
         "remove all params after id": lambda u: re.sub(r"(\?id=\d+).+$", r"\1", u),
+        "mediawiki title only": mediawiki_title_only,
     }
     global_rules = ["remove hash", "remove utm params", "remove fbclid param", "remove www", "use https"]
     domain = domain_for_url(url)

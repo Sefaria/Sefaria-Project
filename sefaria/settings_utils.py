@@ -27,6 +27,10 @@ API_KEY_RE = re.compile(
 )
 API_KEY_REPLACEMENT = "sfr_[Filtered]"
 
+# An error event carrying this tag is always sent, whatever the sample rate. For failures nobody would otherwise hear
+# about: set it on the scope around the log call or capture.
+ALWAYS_REPORT_TAG = "always_report"
+
 
 def scrub_api_keys(value):
     """Replaces Sefaria API key values (sfr_...) in every string of a Sentry event."""
@@ -135,6 +139,11 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
 
     sentry_config = remoteConfigCache.get(SENTRY_CONFIG_JSON) or {}
     sample_rate = sentry_config.get("sample_rate", 0.01)
+
+    def error_sampler(event, hint):
+        # Sentry ignores sample_rate once error_sampler is set, so untagged errors get the configured rate here.
+        return 1.0 if (event.get("tags") or {}).get(ALWAYS_REPORT_TAG) else sample_rate
+
     traces_sample_rate = sentry_config.get("traces_sample_rate", 0.0)
     profiles_sample_rate = sentry_config.get("profiles_sample_rate", 0.0)
 
@@ -142,7 +151,7 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
         dsn=sentry_dsn,
         environment=sentry_environment,
         integrations=[DjangoIntegration()],
-        sample_rate=sample_rate,
+        error_sampler=error_sampler,
         traces_sample_rate=traces_sample_rate,
         profiles_sample_rate=profiles_sample_rate,
         send_default_pii=False,

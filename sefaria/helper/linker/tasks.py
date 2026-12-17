@@ -867,6 +867,20 @@ def _mutc_deleted_spans_from_linker_output(
     return deleted_spans
 
 
+def invalidate_citing_ref(tref: str) -> None:
+    """
+    Clear Varnish for the page that *contains* a citation (not the page it points to), so that
+    /api/v3/texts?return_format=wrap_all_entities stops serving markup from before a
+    MarkedUpTextChunk change.
+    """
+    if not USE_VARNISH:
+        return
+    try:
+        invalidate_ref(Ref(tref))
+    except InputError:
+        pass
+
+
 def _upsert_mutc_span(
     ref: str,
     version_title: str,
@@ -910,6 +924,7 @@ def _upsert_mutc_span(
             }
         )
         mutc.save()
+    invalidate_citing_ref(ref)
 
     if return_mutc:
         return mutc, span_data
@@ -1018,6 +1033,7 @@ def _replace_existing_chunk(
         if len(chunk.spans) == 0:
             # If the new chunk has no spans, just delete the existing one
             existing.delete()
+            invalidate_citing_ref(chunk.ref)
             return existing
         existing_spans = list(filter(lambda span: span["type"] == MUTCSpanType.NAMED_ENTITY.value, existing.spans))
         # add_non_overlapping_spans prefers `self.spans` over the spans that are input
@@ -1030,6 +1046,7 @@ def _replace_existing_chunk(
             # No existing chunk and no spans to save
             return None
         chunk.save()
+    invalidate_citing_ref(chunk.ref)
     return existing
 
 
