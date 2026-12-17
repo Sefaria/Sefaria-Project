@@ -1439,6 +1439,13 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
     def __str__(self):
         return f"Version: {self.title} <{self.versionTitle}>"
 
+    @classmethod
+    def metadata_projection(cls):
+        """A Mongo projection of every attribute of a Version except its content."""
+        projection = dict.fromkeys(cls.required_attrs + cls.optional_attrs, 1)
+        del projection[cls.content_attr]
+        return projection
+
     def __repr__(self):  # Wanted to use orig_tref, but repr can not include Unicode
         return f"{self.__class__.__name__}().load({{'title': '{self.title}', 'versionTitle': '{self.versionTitle}'}})"
 
@@ -1742,8 +1749,8 @@ class VersionSet(abst.AbstractMongoSet):
 
     recordClass = Version
 
-    def __init__(self, query=None, page=0, limit=0, sort=(("priority", -1), ("_id", 1)), proj=None):
-        super().__init__(query if query is not None else {}, page, limit, sort, proj)
+    def __init__(self, query=None, page=0, limit=0, sort=(("priority", -1), ("_id", 1)), proj=None, raw_records=None):
+        super().__init__(query if query is not None else {}, page, limit, sort, proj, raw_records=raw_records)
 
     def word_count(self):
         return sum([v.word_count() for v in self])
@@ -1845,14 +1852,7 @@ class TextChunk(AbstractTextRecord):
     def __init__(
         self, oref, lang=None, vtitle=None, direction=None, actual_lang=None, merge_versions=False, versions=None
     ):
-        if isinstance(oref.index_node, JaggedArrayNode) or isinstance(
-            oref.index_node, DictionaryEntryNode
-        ):  # text cannot be SchemaNode
-            self.oref = oref
-        elif oref.has_default_child():  # use default child:
-            self.oref = oref.default_child_ref()
-        else:
-            raise ComplexBookLevelRefError(book_ref=oref.normal())
+        self.oref = self.content_ref(oref)
         self.actual_lang = actual_lang
         self.lang = lang or (constants.LANGUAGE_CODES.get(actual_lang) if actual_lang else None)
         self.vtitle = vtitle
@@ -1867,6 +1867,15 @@ class TextChunk(AbstractTextRecord):
         self._saveable = self._compute_saveable()
         self._condition_query = self._build_condition_query()
         self._set_versions(versions)
+
+    @staticmethod
+    def content_ref(oref):
+        """The ref whose node holds the text: `oref` itself, or its default child. A SchemaNode can't hold text."""
+        if isinstance(oref.index_node, JaggedArrayNode) or isinstance(oref.index_node, DictionaryEntryNode):
+            return oref
+        if oref.has_default_child():
+            return oref.default_child_ref()
+        raise ComplexBookLevelRefError(book_ref=oref.normal())
 
     def _compute_saveable(self):
         """
@@ -1901,7 +1910,7 @@ class TextChunk(AbstractTextRecord):
         return condition_query
 
     def _set_versions(self, versions):
-        if versions:
+        if versions is not None:  # an empty set is a valid answer: there are no versions
             self._validate_versions(versions)
             self._version_candidates = versions
         else:
@@ -2289,25 +2298,27 @@ def load_merged_top_sections(orefs, directions):
     :param directions: list of "rtl"/"ltr"
     :return: list parallel to `orefs`, of dicts from direction to :class:`TextChunk`
     """
-    chunks = [{d: TextChunk(oref, direction=d, merge_versions=True) for d in directions} for oref in orefs]
-    stored = []
-    virtual_versions = {}
-    for by_direction in chunks:
-        chunk_oref = next(iter(by_direction.values())).oref  # the default child, for a node that has one
-        if chunk_oref.index_node.is_virtual:
-            # Entries of a lexicon have no address of their own in the version, so they all share the same versions
-            for direction, chunk in by_direction.items():
-                chunk._version_candidates = virtual_versions.setdefault(direction, chunk._version_candidates)
-        else:
-            stored.append((chunk_oref, by_direction))
-
+    content_orefs = [TextChunk.content_ref(oref) for oref in orefs]
+    stored = [oref for oref in content_orefs if not oref.index_node.is_virtual]
+    raws_by_ref = {}
     for start in range(0, len(stored), TOP_SECTIONS_PER_QUERY):
         batch = stored[start : start + TOP_SECTIONS_PER_QUERY]
-        raw_versions = _find_top_sections([oref for oref, _ in batch])
-        for (_, by_direction), raws in zip(batch, raw_versions):
-            for direction, chunk in by_direction.items():
-                versions = chunk._version_candidates
-                versions.raw_records = [raw for raw in raws if raw.get("direction") == direction]
+        raws_by_ref.update(zip([oref.normal() for oref in batch], _find_top_sections(batch)))
+
+    # Entries of a lexicon have no address of their own in the version, so they all share the same versions
+    virtual_versions = {}
+    chunks = []
+    for oref in content_orefs:
+        by_direction = {}
+        for direction in directions:
+            if oref.index_node.is_virtual:
+                query = {"title": oref.index.title, "direction": direction}
+                versions = virtual_versions.setdefault(direction, VersionSet(query, proj=oref.part_projection()))
+            else:
+                raws = [raw for raw in raws_by_ref[oref.normal()] if raw.get("direction") == direction]
+                versions = VersionSet(raw_records=raws)
+            by_direction[direction] = TextChunk(oref, direction=direction, merge_versions=True, versions=versions)
+        chunks.append(by_direction)
     return chunks
 
 
@@ -2316,15 +2327,11 @@ def _find_top_sections(orefs):
     :return: list parallel to `orefs`. Each element lists the book's versions by priority, as raw documents whose
         "chapter" holds only the content of that ref, in the shape that :meth:`Ref.part_projection` would return it.
     """
-    projection = dict.fromkeys(Version.required_attrs + Version.optional_attrs, 1)
-    del projection[Version.content_attr]
+    projection = Version.metadata_projection()
     for i, oref in enumerate(orefs):
         content = f"${oref.storage_address()}"
         if oref.sections:
-            # Same slice as in Ref.part_projection(). In a depth 1 text the ref can be a range of top-level elements.
-            offset = oref.sections[0] - 1
-            limit = 1 if oref.range_index() > 0 else oref.toSections[0] - oref.sections[0] + 1
-            content = {"$cond": [{"$isArray": content}, {"$slice": [content, offset, limit]}, content]}
+            content = {"$cond": [{"$isArray": content}, {"$slice": [content, *oref.top_level_slice()]}, content]}
         projection[f"section_{i}"] = content
     pipeline = [
         {"$match": {"title": orefs[0].index.title}},
@@ -4408,8 +4415,7 @@ class Ref(metaclass=RefCacheType):
         if self.index_node.is_virtual:
             return None
 
-        projection = dict.fromkeys(Version.required_attrs + Version.optional_attrs, 1)
-        del projection[Version.content_attr]  # Version.content_attr == "chapter"
+        projection = Version.metadata_projection()
         projection["_id"] = 0
 
         if not self.sections:
@@ -4417,16 +4423,24 @@ class Ref(metaclass=RefCacheType):
             # For complex texts, it can be a deeper branch of the dictionary: "chapter.Bereshit.Torah" or similar
             projection[self.storage_address()] = 1
         else:
-            offset = self.sections[0] - 1
-            limit = 1 if self.range_index() > 0 else self.toSections[0] - self.sections[0] + 1
-            slce = {"$slice": [offset, limit]}
-            projection[self.storage_address()] = slce
+            projection[self.storage_address()] = {"$slice": list(self.top_level_slice())}
             if len(self.index_node.address()) > 1:
                 # create dummy key at level of our selection - see above.
                 dummy_limiter = ".".join(["chapter"] + self.index_node.address()[1:-1] + ["hacky_dummy_key"])
                 projection[dummy_limiter] = 1
 
         return projection
+
+    def top_level_slice(self):
+        """
+        The top-level elements of its node's content that this ref covers, as Mongo's $slice takes them.
+        Only for a ref with sections.
+
+        :return: (offset, count)
+        """
+        offset = self.sections[0] - 1
+        count = 1 if self.range_index() > 0 else self.toSections[0] - self.sections[0] + 1
+        return offset, count
 
     def condition_query(self, lang=None, actual_lang=None):
         """

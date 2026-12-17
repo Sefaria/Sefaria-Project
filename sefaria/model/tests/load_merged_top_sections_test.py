@@ -7,7 +7,7 @@ import pytest
 from pymongo.errors import OperationFailure
 
 from sefaria.model import text as text_module
-from sefaria.model.text import _find_top_sections
+from sefaria.model.text import Ref, _find_top_sections
 
 
 class FakeOref:
@@ -25,6 +25,8 @@ class FakeOref:
 
     def range_index(self):
         return self._range_index
+
+    top_level_slice = Ref.top_level_slice
 
 
 class FakeTexts:
