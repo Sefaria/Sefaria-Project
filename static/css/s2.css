@@ -611,33 +611,11 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
 .mobileNavMenu .mobileAccountLinks img {
   opacity: 1;
 }
-.mobileNavMenu .mobileAccountLinks .login {
-  padding: 15px;
-}
-.mobileNavMenu .signupLink::after {
-  content: "•";
-  padding: 0px 4px;
-}
-.interface-english .mobileNavMenu .signupLink {
-  padding-right: 0px !important;
-}
-.interface-english .mobileNavMenu .loginLink {
-  padding-left: 0px !important;
-}
-.interface-hebrew .mobileNavMenu .signupLink {
-  padding-left: 0px !important;
-}
-.interface-hebrew .mobileNavMenu .loginLink {
-  padding-right: 0px !important;
-}
 .mobileNavMenu .profile-pic {
   display: inline-block;
   margin-inline-end: 11px;
   position: relative;
   top: 4px;
-}
-.mobileNavMenu .mobileAccountLinks .accountLinks {
-  display: block;
 }
 .header .mobileInterfaceLanguageToggle .int-en,
 .header .mobileInterfaceLanguageToggle .int-he {
@@ -653,9 +631,6 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
   font-size: 13px;
 }
 .mobileInterfaceLanguageToggle .inactive {
-  color: var(--medium-grey);
-}
-.mobileNavMenu .logout {
   color: var(--medium-grey);
 }
 .ui-autocomplete .ui-menu-item.search-override {
