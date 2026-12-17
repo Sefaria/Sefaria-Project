@@ -154,6 +154,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 Scheduling affinites applied to all pods
 */}}
 {{- define "sefaria.nodeAffinities" }}
+{{- if .Values.nodeAffinityOverride }}
+{{- toYaml .Values.nodeAffinityOverride | nindent 0 }}
+{{- else }}
 requiredDuringSchedulingIgnoredDuringExecution:
   nodeSelectorTerms:
     - matchExpressions:
@@ -176,6 +179,7 @@ preferredDuringSchedulingIgnoredDuringExecution:
           operator: In
           values:
             - "true"
+{{- end }}
 {{- end }}
 {{- end }}
 
