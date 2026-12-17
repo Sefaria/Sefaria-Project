@@ -1,11 +1,4 @@
-import {
-  CategoryColorLine,
-  MenuButton,
-  DisplaySettingsButton,
-  LanguageToggleButton,
-  LoadingMessage,
-  Note,
-} from './Misc';
+import { CategoryColorLine, MenuButton, DisplaySettingsButton, LoadingMessage, Note } from './Misc';
 import React from 'react';
 import PropTypes from 'prop-types';
 import ReactDOM from 'react-dom';
@@ -63,9 +56,6 @@ class MyNotesPanel extends Component {
           <div className="contentInner">
             {this.props.hideNavHeader ? (
               <h1>
-                {this.props.multiPanel && Sefaria._siteSettings.TORAH_SPECIFIC ? (
-                  <LanguageToggleButton toggleLanguage={this.props.toggleLanguage} />
-                ) : null}
                 <span className="int-en">My Notes</span>
                 <span className="int-he">הרשומות שלי</span>
               </h1>

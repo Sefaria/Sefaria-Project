@@ -119,7 +119,7 @@ from sefaria.model.schema import SheetLibraryNode
 from sefaria.model.text import TocSerializationOptions
 from sefaria.model.text_request_adapter import TextRequestAdapter
 from sefaria.model.trend import site_stats_data, user_stats_data
-from sefaria.model.user_profile import UserProfile, UserWrapper, public_user_data, user_link
+from sefaria.model.user_profile import UserHistorySet, UserProfile, UserWrapper, public_user_data, user_link
 from sefaria.model.webpage import get_webpages_for_ref
 from sefaria.search import get_search_categories
 from sefaria.sefaria_tasks_interace.history_change import LinkChange, VersionChange
@@ -419,6 +419,8 @@ def base_props(request):
             "full_name": profile.full_name,
             "profile_pic_url": profile.profile_pic_url,
             "is_history_enabled": profile.settings.get("reading_history", True),
+            # Which Currently Learning prompts (welcome back card, first-read note) have shown and been answered
+            "currently_learning_prompts": profile.settings.get("currently_learning_prompts", {}),
             "translationLanguagePreference": request.translation_language_preference,
             "versionPrefsByCorpus": request.version_preferences_by_corpus,
             "following": profile.followees.uids,
@@ -1681,8 +1683,7 @@ def texts_list(request):
     desc = _(
         "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, Midrash, commentaries and more."
     )
-    props = get_user_history_props(request)
-    return menu_page(request, page="navigation", title=title, desc=desc, props=props)
+    return menu_page(request, page="navigation", title=title, desc=desc, props=get_recent_books_props(request))
 
 
 def calendars(request):
@@ -1729,9 +1730,12 @@ def get_user_history_props(request):
 @login_required
 def user_history_content(request):
     """
-    Unified user history view that works for both library and sheets modules
+    Unified user history view that works for both library and sheets modules.
+    Logged-in only: logged out there's only one book kept, so there's no history to show (Penina, 2026-12-13).
     """
-    props = get_user_history_props(request)
+    # The library's history page opens on the Books view, which loads its own data; the activity list loads when
+    # it's chosen, so rendering it here would be wasted.
+    props = get_user_history_props(request) if request.active_module != LIBRARY_MODULE else {}
     title = get_page_title("My User History", module=request.active_module)
     desc = _("See your user history on Sefaria")
     return menu_page(request, props, page="history", title=title, desc=desc)
@@ -5205,6 +5209,83 @@ def saved_history_for_ref(request):
 def _get_anonymous_user_history(request):
     history = json.loads(urllib.parse.unquote(request.COOKIES.get("user_history", "[]")))
     return history
+
+
+HOMEPAGE_RECENT_BOOKS = 3  # the homepage's "currently learning" section
+MAX_RECENT_BOOKS = 20
+
+
+def get_recent_books_props(request):
+    """SSR data for the homepage's "currently learning" section. Logged-out readers' books are in a cookie the client reads."""
+    if not request.user.is_authenticated or request.active_module != LIBRARY_MODULE:
+        return {}
+    books = UserProfile(user_obj=request.user).get_recent_books(HOMEPAGE_RECENT_BOOKS)
+    return {"recentBooks": {"limit": HOMEPAGE_RECENT_BOOKS, "items": books}}
+
+
+@catch_error_as_json
+def recent_books_api(request):
+    """
+    GET the logged-in user's most recently read books, each at its last place: the "currently learning" lists.
+    :limit: how many books (default 3, at most 20)
+    """
+    if not request.user.is_authenticated:
+        return jsonResponse([])
+    limit = min(_int_param(request, "limit", HOMEPAGE_RECENT_BOOKS), MAX_RECENT_BOOKS)
+    return jsonResponse(UserProfile(user_obj=request.user).get_recent_books(limit))
+
+
+@catch_error_as_json
+def place_before_api(request):
+    """
+    GET the logged-in user's last place in `book` read before `before` (epoch seconds), and whether they read anything
+    before then: {"place": {...} or None, "read_before": bool}. For the welcome back card and the first-read note,
+    which ask after the visit has already saved its own place (the last place is overwritten by then).
+    """
+    if not request.user.is_authenticated or not UserProfile(user_obj=request.user).settings.get(
+        "reading_history", True
+    ):
+        return jsonResponse({"place": None, "read_before": False})
+    before = _int_param(request, "before", epoch_time())
+    earlier = {"uid": request.user.id, "time_stamp": {"$lt": before}}
+    read_before = len(UserHistorySet(earlier, limit=1)) > 0
+    place = None
+    book = request.GET.get("book")
+    if book and read_before:
+        found = UserHistorySet(
+            {**earlier, "book": book, "secondary": False, "is_sheet": False}, sort=[("time_stamp", -1)], limit=1
+        )
+        if len(found):
+            uh = found[0]
+            place = {
+                "book": uh.book,
+                "ref": uh.ref,
+                "he_ref": getattr(uh, "he_ref", None),
+                "versions": getattr(uh, "versions", {}),
+                "time_stamp": uh.time_stamp,
+            }
+    return jsonResponse({"place": place, "read_before": read_before})
+
+
+@catch_error_as_json
+def daily_places_api(request):
+    """
+    GET the logged-in user's reading in the 30 days before `before`, for the history page (UserHistory.get_daily_places).
+    :before: epoch seconds (default now)
+    :utc_offset: the reader's offset from UTC in minutes, so places are grouped by the reader's days
+    """
+    if not request.user.is_authenticated:
+        return jsonResponse({"error": _("You must be logged in to see your history.")})
+    before = _int_param(request, "before", epoch_time() + 1)
+    utc_offset = _int_param(request, "utc_offset", 0)
+    return jsonResponse(UserProfile(user_obj=request.user).get_daily_places(before, utc_offset))
+
+
+def _int_param(request, name, default):
+    try:
+        return int(request.GET.get(name, default))
+    except ValueError:
+        raise InputError(f"'{name}' must be an integer")
 
 
 def user_history_api(request):

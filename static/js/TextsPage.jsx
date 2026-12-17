@@ -4,7 +4,8 @@ import classNames from 'classnames';
 import Sefaria from './sefaria/sefaria';
 import Util from './sefaria/util';
 import $ from './sefaria/sefariaJquery';
-import { NavSidebar, SidebarModules, RecentlyViewed } from './NavSidebar';
+import { NavSidebar, SidebarModules } from './NavSidebar';
+import { CurrentlyLearning } from './CurrentlyLearning';
 import TextCategoryPage from './TextCategoryPage';
 import ComparePanelHeader from './ComparePanelHeader';
 import {
@@ -85,6 +86,7 @@ const TextsPage = ({
     <ComparePanelHeader search={true} onBack={onCompareBack} openSearch={openSearch} />
   ) : null;
 
+  const showLanguageToggle = Sefaria.interfaceLang !== 'hebrew' && Sefaria._siteSettings.TORAH_SPECIFIC;
   const title = compare ? null : (
     <div className="navTitle tight sans-serif">
       <CategoryHeader type="cats" toggleButtonIDs={['subcategory', 'reorder']}>
@@ -92,11 +94,13 @@ const TextsPage = ({
           <InterfaceText>texts_page.browse_the_library</InterfaceText>
         </h1>
       </CategoryHeader>
-      {Sefaria.interfaceLang !== 'hebrew' && Sefaria._siteSettings.TORAH_SPECIFIC ? (
-        <LanguageToggleButton toggleLanguage={toggleLanguage} />
-      ) : null}
+      {showLanguageToggle ? <LanguageToggleButton toggleLanguage={toggleLanguage} /> : null}
     </div>
   );
+
+  // The toggle sits beside "Browse the Library" on phones too, like desktop. (Tried: right above the categories, under
+  // the about text; that cost a row of height.)
+  const categoriesLanguageToggle = null;
 
   const about = compare || multiPanel ? null : <SidebarModules type={'AboutSefaria'} props={{ hideTitle: true }} />;
 
@@ -110,7 +114,6 @@ const TextsPage = ({
   const sidebarModules = [
     multiPanel ? { type: 'AboutSefaria' } : { type: null },
     { type: 'Promo' },
-    multiPanel ? { type: 'RecentlyViewed', props: { toggleSignUpModal } } : { type: null },
     { type: 'Translations' },
     { type: 'LearningSchedules' },
     { type: 'Resources' },
@@ -123,11 +126,12 @@ const TextsPage = ({
       <div className="content">
         <div className="sidebarLayout">
           <div className="contentInner">
+            {!compare && <CurrentlyLearning />}
             {title}
             {about}
             {dedication}
             {libraryMessage}
-            {!multiPanel && <RecentlyViewed toggleSignUpModal={toggleSignUpModal} mobile={true} />}
+            {categoriesLanguageToggle}
             {categoryListings}
           </div>
           {!compare ? <NavSidebar sidebarModules={sidebarModules} /> : null}
