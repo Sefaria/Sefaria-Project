@@ -755,10 +755,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   line-height: 1;
   padding: 8px 15px;
 }
-.mobileHeaderLanguageToggle.hebrew .en,
-.mobileHeaderLanguageToggle.english .he {
-  display: none;
-}
 .overlay {
   width: 100%;
   height: 100%;
@@ -948,6 +944,14 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   width: 16px;
   height: 16px;
   padding-right: 10px;
+  flex-shrink: 0;
+}
+/* The icon stays on the first line of a bullet that wraps: 4px centers it on the 24px line */
+.sefariaModalInnerContent div {
+  align-items: flex-start;
+}
+.sefariaModalInnerContent div img {
+  margin-top: var(--spacing-xsmall);
 }
 .readerApp.interface-hebrew .sefariaModalInnerContent img {
   padding-right: 0;
@@ -1412,12 +1416,7 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   flex-direction: row;
   align-items: center;
   justify-content: center;
-}
-/* Hide ToC language toggle on narrow screens where mobile header shows its own toggle */
-@media (max-width: 842px) {
-  .navTitle .languageToggle {
-    display: none;
-  }
+  flex-shrink: 0;
 }
 .navTitleTab {
   margin-inline-end: 26px;
@@ -1493,9 +1492,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   margin-bottom: 34px;
   padding: 0 44px;
 }
-.navSidebarModule #history .fa {
-  font-size: small;
-}
 .connectionsPanel .navSidebarModule{
   padding: initial;
 }
@@ -1508,37 +1504,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
 .singlePanel .contentInner .navSidebarModule h1 {
   border: none;
   padding: 0;
-}
-.singlePanel .recentlyViewed {
-  background-color: var(--lightest-grey);
-  padding-inline: 10px 10px;
-  margin-inline: -15px -15px;
-  margin-block: -5px -5px;
-  padding-bottom: 10px;
-}
-.singlePanel .recentlyViewed ul {
-  display: revert;
-}
-.singlePanel .recentlyViewed #header {
-  margin-block-end: 10px;
-  margin-inline: 10px 10px;
-  padding-block: 5px 5px;
-  border-bottom: 1px solid var(--light-grey);
-  display: flex;
-  justify-content: space-between;
-}
-.singlePanel .recentlyViewed #header h1 {
-  margin-bottom: 0;
-}
-.singlePanel .recentlyViewed #header h1 span {
-  font-size: 16px;
-  font-family: "Roboto", "Heebo", "Helvetica Neue", Ariel, sans-serif;
-}
-.singlePanel .recentlyViewed #header a {
-  margin-block-start: 5px;
-}
-.singlePanel .recentlyViewed #history span {
-  color: var(--medium-grey);
 }
 
 .gDocAdvertBox {
@@ -1637,13 +1602,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   margin-inline-start: 0;
   margin-inline-end: 0;
   margin-bottom: 0;
-}
-.singlePanel .recentlyViewed .navSidebarLink {
-  padding-inline-start: 25px;
-  padding-inline-end: 25px;
-}
-.multiPanel .recentlyViewed #history span::after {
-  content: "\203A";
 }
 .navSidebarLink > ul > li, .sheetTopicsList > ul > li {
   display: inline;
@@ -8826,6 +8784,16 @@ But not to use a display block directive that might break continuous mode for ot
   flex: 1 1 auto;
   display: flex;
   align-items: center;
+}
+
+button.toolsButton {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.saveToFavoritesCheck {
+  margin-inline-start: var(--spacing-small);
 }
 
 .toolsButton ::before {

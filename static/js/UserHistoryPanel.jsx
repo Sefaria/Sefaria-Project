@@ -8,10 +8,42 @@ import { NotesList } from './NoteListing';
 import { SheetBlock, TextPassage } from './Story';
 import { LanguageToggleButton, LoadingMessage, InterfaceText } from './Misc';
 import Util from './sefaria/util';
+import CurrentlyLearningHistory from './currentlyLearning/HistoryPage';
+import { HistoryOffNote, ShowMoreButton } from './currentlyLearning/parts';
+
+const ACTIVITY_PAGE_SIZE = 10;
+const HISTORY_TABS = [
+  ['texts', 'currently_learning.history_tabs.texts'],
+  ['activity', 'currently_learning.history_tabs.activity'],
+];
+
+const HistoryTabs = ({ current, onSelect }) => (
+  <div className="clHistoryTabs sans-serif" role="tablist" aria-label={Sefaria._('common.history')}>
+    {HISTORY_TABS.map(([tab, label]) => (
+      <button
+        key={tab}
+        type="button"
+        role="tab"
+        className={classNames('clHistoryTab', { current: current === tab })}
+        aria-selected={current === tab}
+        onClick={() => onSelect(tab)}
+      >
+        <InterfaceText>{label}</InterfaceText>
+      </button>
+    ))}
+  </div>
+);
+HistoryTabs.propTypes = {
+  current: PropTypes.string.isRequired,
+  onSelect: PropTypes.func.isRequired,
+};
 
 const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openNav, compare, toggleSignUpModal }) => {
   const [notes, setNotes] = useState(null);
+  const [historyTab, setHistoryTab] = useState('texts'); // the library's history page
   const contentRef = useRef();
+  const isLibrary = Sefaria.activeModule === Sefaria.LIBRARY_MODULE;
+  const isLibraryHistory = menuOpen === 'history' && isLibrary;
 
   useEffect(() => {
     if (menuOpen === 'notes' && Sefaria.activeModule === 'library') {
@@ -40,7 +72,7 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
         className={'navTitleTab' + (menuOpen === 'saved' ? ' current' : '')}
         onKeyDown={(e) => Util.handleKeyboardClick(e)}
       >
-        <img src="/static/icons/bookmark.svg" alt={Sefaria._('common.saved')} />
+        <img src="/static/icons/lucide_star.svg" alt={Sefaria._('common.saved')} />
         <InterfaceText>common.saved</InterfaceText>
       </a>
       <a
@@ -49,7 +81,7 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
         data-target-module={Sefaria.activeModule === 'library' ? Sefaria.LIBRARY_MODULE : Sefaria.VOICES_MODULE}
         onKeyDown={(e) => Util.handleKeyboardClick(e)}
       >
-        <img src="/static/icons/clock.svg" alt={Sefaria._('common.history')} />
+        <img src="/static/icons/lucide_history.svg" alt={Sefaria._('common.history')} />
         <InterfaceText>common.history</InterfaceText>
       </a>
       {Sefaria.activeModule === 'library' && (
@@ -58,7 +90,7 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
           className={'navTitleTab' + (menuOpen === 'notes' ? ' current' : '')}
           onKeyDown={(e) => Util.handleKeyboardClick(e)}
         >
-          <img src="/static/icons/notes-icon.svg" alt={Sefaria._('user_history_panel.notes')} />
+          <img src="/static/icons/lucide_square_pen.svg" alt={Sefaria._('user_history_panel.notes')} />
           <InterfaceText>user_history_panel.notes</InterfaceText>
         </a>
       )}
@@ -76,12 +108,30 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
           <div className="contentInner">
             <div className="navTitle sans-serif-in-hebrew">
               <h1>{title}</h1>
-              {Sefaria.multiPanel && Sefaria.interfaceLang !== 'hebrew' && Sefaria._siteSettings.TORAH_SPECIFIC && (
-                <LanguageToggleButton toggleLanguage={toggleLanguage} />
-              )}
+              {!isLibrary &&
+                Sefaria.multiPanel &&
+                Sefaria.interfaceLang !== 'hebrew' &&
+                Sefaria._siteSettings.TORAH_SPECIFIC && <LanguageToggleButton toggleLanguage={toggleLanguage} />}
             </div>
             {menuOpen === 'notes' ? (
               <NotesList notes={notes} onDeleteNote={(noteId) => setNotes(notes.filter((n) => n._id !== noteId))} />
+            ) : isLibraryHistory && !Sefaria.is_history_enabled ? (
+              <HistoryOffNote />
+            ) : isLibraryHistory ? (
+              <>
+                <HistoryTabs current={historyTab} onSelect={setHistoryTab} />
+                {historyTab === 'texts' ? (
+                  <CurrentlyLearningHistory />
+                ) : (
+                  <UserHistoryList
+                    store={store}
+                    scrollableRef={contentRef}
+                    menuOpen={menuOpen}
+                    toggleSignUpModal={toggleSignUpModal}
+                    pageSize={ACTIVITY_PAGE_SIZE}
+                  />
+                )}
+              </>
             ) : (
               <UserHistoryList
                 store={store}
@@ -127,9 +177,11 @@ const dedupeItems = (items) => {
   return deduped;
 };
 
-const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal }) => {
+const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal, pageSize = null }) => {
+  // `pageSize`: show this many at a time, with a Show more button, instead of loading more on scroll.
   // Store raw items in state (never deduped)
   const [rawItems, setRawItems] = useState(store.loaded ? store.items.slice() : null);
+  const [shownCount, setShownCount] = useState(pageSize);
 
   const params = new URLSearchParams({
     saved: +(menuOpen === 'saved'),
@@ -138,7 +190,8 @@ const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal }) 
     annotate: 1,
   });
 
-  useScrollToLoad({
+  const { loadMore, isAtEnd } = useScrollToLoad({
+    loadOnScroll: !pageSize,
     scrollableRef: scrollableRef,
     url: `/api/profile/user_history?${params.toString()}`,
     setter: (data) => {
@@ -161,6 +214,11 @@ const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal }) 
   if (rawItems) {
     items = menuOpen === 'saved' ? rawItems : dedupeItems(rawItems);
   }
+  // Joining back-to-back reads leaves fewer items than were loaded, so load until there are enough to show.
+  const needsMore = !!pageSize && !!items && items.length < shownCount && !isAtEnd;
+  useEffect(() => {
+    if (needsMore) loadMore();
+  }, [needsMore, rawItems?.length]);
 
   if (menuOpen === 'history' && !Sefaria.is_history_enabled) {
     return (
@@ -188,9 +246,10 @@ const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal }) 
     );
   }
 
+  const hasMore = !!pageSize && (items.length > shownCount || !isAtEnd);
   return (
     <div className="savedHistoryList">
-      {items.map((item, iitem) => {
+      {(pageSize ? items.slice(0, shownCount) : items).map((item, iitem) => {
         const key = item.ref + '|' + item.time_stamp + '|' + iitem;
 
         const timeStamp =
@@ -236,6 +295,7 @@ const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal }) 
           return null;
         }
       })}
+      {hasMore && <ShowMoreButton onClick={() => setShownCount(shownCount + pageSize)} />}
     </div>
   );
 };

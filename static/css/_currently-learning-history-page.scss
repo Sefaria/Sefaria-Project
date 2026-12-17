@@ -1,0 +1,76 @@
+// The history page: the Saved / History / Notes tabs, Texts / All activity, the Texts view's rows and "Show more".
+
+.navTitleTab {
+  white-space: nowrap; // an icon and its word stay together
+
+  &:last-child {
+    margin-inline-end: 0;
+  }
+}
+
+.readerNavMenu h1 .navTitleTab img {
+  width: var(--icon-medium);
+  height: var(--icon-medium);
+  vertical-align: -0.15em;
+}
+
+.clHistoryTabs {
+  display: flex;
+  gap: var(--spacing-2xlarge);
+  margin: 0 0 var(--spacing-small);
+  border-bottom: var(--border-width-thin) solid var(--border-default);
+}
+
+.clHistoryTab {
+  min-height: $tap-target;
+  padding: 0;
+  border: none;
+  border-bottom: var(--border-width-thick) solid transparent;
+  background: none;
+  font-size: var(--sans-serif-body-font-size);
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &.current {
+    color: var(--text-primary);
+    border-bottom-color: var(--text-primary);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.currentlyLearning.clHistory {
+  margin: 0 0 var(--spacing-4xlarge);
+
+  .clRowLink {
+    padding-block: var(--spacing-medium);
+  }
+
+  .clRowText {
+    gap: var(--spacing-2xsmall);
+  }
+}
+
+// "Show more": the history page's Texts and All activity views
+.clLoadMore {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--spacing-large);
+}
+
+.sefaria-common-button.clShowMore {
+  min-height: $tap-target;
+  padding: 0 var(--spacing-large);
+  font-size: var(--sans-serif-small-font-size);
+  white-space: nowrap;
+
+  &:hover {
+    background-color: var(--action-primary-hover);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}

@@ -732,7 +732,6 @@
    "required": [
     "book",
     "he_ref",
-    "last_place",
     "ref",
     "saved",
     "secondary",
