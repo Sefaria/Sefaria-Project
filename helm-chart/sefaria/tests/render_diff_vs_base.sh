@@ -67,6 +67,8 @@ RULES = [
     # Its two scripts switch from raw dumps plus tarballs to one gzip archive per collection, to fit the scratch volume.
     # Only the script bodies may change; the CronJob that runs them must still render the same.
     ("prod extra Mongo backup scripts", ("prod",), "ConfigMap", r"^(create|upload)-extra-backup-dumps-", r".*"),
+    # Prod only: a 12h deadline on the weekly extra Mongo backup Job, so a stuck dump cannot run for ever.
+    ("prod extra Mongo backup deadline", ("prod",), "CronJob", r"mongobackup-extra", r"\s*activeDeadlineSeconds: 43200"),
     # Not in the plan's list: one comment line in the ClientTrafficPolicy, a no-op for Kubernetes.
     ("ClientTrafficPolicy comment", ENVS, "ClientTrafficPolicy", r".*", rf"({BLANK}|\s*# Port 80 still serves the site here.*)"),
     # Only where nginx.disableScraping is on; not prod, so the header showing up there still fails.
