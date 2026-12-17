@@ -154,6 +154,8 @@ class ReaderApp extends Component {
       editorSaveState: 'saved',
       notificationCount: props.notificationCount || 0,
       showAuth,
+      // The Library Assistant settings tab switched the assistant off: hide the widget now, without a reload.
+      assistantTurnedOff: false,
       authPath,
       // A direct/typed-URL/bookmarked arrival at /register has no clicked element and
       // legitimately has no attributable source.
@@ -166,6 +168,11 @@ class ReaderApp extends Component {
   setEditorSaveState = (nextState) => {
     this.setState({ editorSaveState: nextState });
   };
+  // Called by the Library Assistant settings tab once the on/off setting is saved. Off hides the widget at once; on
+  // only clears the flag, because a token for the widget arrives with the next page load.
+  setAssistantTurnedOff(turnedOff) {
+    this.setState({ assistantTurnedOff: !!turnedOff });
+  }
   handleAuthNavigate = (path, source = null, view = null) => {
     // Hide the sign up modal and show the auth page, with the given path and source, on the
     // given view (AuthPage's initialView; its choose card when null).
@@ -750,7 +757,10 @@ class ReaderApp extends Component {
             hist.mode = 'calendars';
             break;
           case 'settings':
-            if (state.settingsTab === 'developer') {
+            if (state.settingsTab === 'library-assistant') {
+              hist.title = Sefaria.getPageTitle('assistant_settings.page.title');
+              hist.url = 'settings/library-assistant';
+            } else if (state.settingsTab === 'developer') {
               /* Blind-pass N11 (Penina, 2026-12-09): the tab titles use the settings tabs' own strings, so they're in
                  Hebrew in the Hebrew interface. */
               hist.title = Sefaria.getPageTitle('developer.frame.developer_tab.label');
@@ -2742,7 +2752,11 @@ class ReaderApp extends Component {
     // login and registration screens, which logged-out visitors reach from the assistant itself;
     // it comes back once they leave them.
     const displayChatbot =
-      this.props.chatbot_enabled && isLibraryModule && !this.state.showAuth && !chatbotHiddenByRemoteConfig;
+      this.props.chatbot_enabled &&
+      isLibraryModule &&
+      !this.state.showAuth &&
+      !chatbotHiddenByRemoteConfig &&
+      !this.state.assistantTurnedOff;
     const header = (
       <Header
         multiPanel={this.props.multiPanel}
@@ -2826,6 +2840,12 @@ class ReaderApp extends Component {
             panelPosition={i}
             initialState={panel}
             interfaceLang={this.props.interfaceLang}
+            chatbotProps={{
+              chatbot_user_token: this.props.chatbot_user_token,
+              chatbot_version: this.props.chatbot_version,
+              chatbot_api_base_url: this.props.chatbot_api_base_url,
+              onAssistantToggled: (on) => this.setAssistantTurnedOff(!on),
+            }}
             setCentralState={setPanelState}
             multiPanel={this.props.multiPanel}
             onSegmentClick={onSegmentClick}
