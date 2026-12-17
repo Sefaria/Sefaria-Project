@@ -50,6 +50,10 @@ jest.mock('../LibraryAssistantSettings', () => ({
       {
         'data-testid': 'library-assistant-settings',
         'data-enabled': String(props.libraryAssistantEnabled),
+        'data-token': props.chatbot_user_token || '',
+        'data-version': props.chatbot_version || '',
+        'data-base': props.chatbot_api_base_url || '',
+        'data-active': String(props.active),
       },
       React.createElement('button', {
         type: 'button',
@@ -111,6 +115,30 @@ describe('settings tabs', () => {
     const panel = screen.getByTestId('library-assistant-settings');
     expect(panel.getAttribute('data-enabled')).toBe('false');
     expect(page.props.tab).toBe('library-assistant');
+  });
+
+  it('hands the chatbot token, version and API base to the Library Assistant panel', () => {
+    fakeServer();
+    renderSettings('library-assistant', null, {
+      chatbotProps: {
+        chatbot_user_token: 'tok',
+        chatbot_version: '9298',
+        chatbot_api_base_url: 'https://la.example/api',
+      },
+    });
+    const panel = screen.getByTestId('library-assistant-settings');
+    expect(panel.getAttribute('data-token')).toBe('tok');
+    expect(panel.getAttribute('data-version')).toBe('9298');
+    expect(panel.getAttribute('data-base')).toBe('https://la.example/api');
+  });
+
+  it('tells the Library Assistant panel whether its tab is the open one', () => {
+    fakeServer();
+    renderSettings('library-assistant', null);
+    expect(screen.getByTestId('library-assistant-settings').getAttribute('data-active')).toBe('true');
+    cleanup();
+    renderSettings('account', null);
+    expect(screen.getByTestId('library-assistant-settings').getAttribute('data-active')).toBe('false');
   });
 
   it('keeps the Library Assistant on/off the tab saved, so the tab remounts with the new value', async () => {
