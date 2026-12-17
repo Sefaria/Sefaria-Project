@@ -11,7 +11,6 @@ from unittest.mock import MagicMock, patch
 from sefaria.views import process_register_form
 
 
-@patch("sefaria.views.advance_user_id_sequence_past_profiles")
 @patch("sefaria.views.dispatch_copy_learning_level_from_ac")
 @patch("sefaria.views.import_gravatar")
 @patch("sefaria.views.auth_login")
@@ -27,7 +26,6 @@ def test_starts_learning_level_copy_after_the_last_profile_save(
     _mock_login,
     _mock_gravatar,
     mock_dispatch_copy,
-    _mock_advance_ids,
 ):
     form = mock_form_cls.return_value
     form.is_valid.return_value = True

@@ -33,42 +33,34 @@ class UserIdSequenceTest(TestCase):
         self.assertGreater(self._new_user("seq-test-c@example.com").id, self.top + 500)
 
 
-from unittest.mock import MagicMock, patch
+from io import StringIO
+from unittest.mock import patch
 
-from sefaria.views import process_register_form
+from django.core.management import call_command
 
 
-class RegistrationUserIdTest(TestCase):
-    """Through process_register_form: the new account gets an id no profile uses."""
+class AdvanceUserIdSequenceCommandTest(TestCase):
+    """The command run at sandbox web start: fixes the sequence, and never raises."""
 
     databases = "__all__"
 
     def setUp(self):
         self.top = 2_000_000
-        set_user_id_sequence_at_least(self.top - 1)  # the next id equals the existing profile's id
-        db.profiles.insert_one({"id": self.top, "slug": "seq-profile-test-2", "profile_pic_url": "existing.png"})
+        db.profiles.insert_one({"id": self.top, "slug": "seq-profile-test-2"})
 
     def tearDown(self):
         db.profiles.delete_many({"slug": "seq-profile-test-2"})
 
-    @patch("sefaria.views.dispatch_copy_learning_level_from_ac")
-    @patch("sefaria.views.import_gravatar")
-    @patch("sefaria.views.auth_login")
-    @patch("sefaria.views.authenticate")
-    @patch("sefaria.views.SefariaNewUserForm")
-    def test_registration_uses_an_unused_id(self, form_cls, authenticate, *_):
-        form = form_cls.return_value
-        form.is_valid.return_value = True
-        form.cleaned_data = {"email": "reg-test@example.com", "password1": "x"}
-        form.errors = {}
-        form.save.side_effect = lambda: User.objects.create_user(
-            username="reg-test@example.com", email="reg-test@example.com", password="x"
-        )
-        authenticate.side_effect = lambda **kw: User.objects.get(email=kw["email"])
-
-        process_register_form(MagicMock(spec=["POST"]))
-
-        user = User.objects.get(email="reg-test@example.com")
+    def test_next_user_id_is_above_existing_profiles(self):
+        call_command("advance_user_id_sequence", stdout=StringIO())
+        user = User.objects.create_user(username="cmd-test@example.com", email="cmd-test@example.com", password="x")
         self.assertGreater(user.id, self.top)
-        self.assertEqual(db.profiles.find_one({"id": user.id}).get("profile_pic_url", ""), "")
-        db.profiles.delete_many({"id": user.id, "slug": {"$ne": "seq-profile-test-2"}})
+
+    def test_failure_is_logged_not_raised(self):
+        err = StringIO()
+        with patch(
+            "reader.management.commands.advance_user_id_sequence.advance_user_id_sequence_past_profiles",
+            side_effect=RuntimeError("boom"),
+        ):
+            call_command("advance_user_id_sequence", stdout=StringIO(), stderr=err)
+        self.assertIn("failed", err.getvalue())

@@ -19,7 +19,6 @@ from api.tasks import dispatch_copy_learning_level_from_ac
 from sefaria.google_storage_manager import GoogleStorageManager
 from sefaria.helper.crm.crm_mediator import CrmMediator
 from sefaria.helper.file import get_resized_file
-from sefaria.helper.user_id_sequence import advance_user_id_sequence_past_profiles
 from sefaria.model.user_profile import UserProfile
 from sefaria.utils.util import epoch_time
 
@@ -196,7 +195,6 @@ class SefariaSocialAccountAdapter(DefaultSocialAccountAdapter):
         """
         # Read by sso.views._social_login_or_error to report outcome=created_new_account.
         request._sefaria_new_social_user = True
-        advance_user_id_sequence_past_profiles()
         with transaction.atomic():
             user = super().save_user(request, sociallogin, form)
 
