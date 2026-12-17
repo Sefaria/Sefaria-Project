@@ -2924,7 +2924,7 @@ def links_api(request, link_id_or_ref=None):
             return jsonResponse({"error": "Missing text identifier"}, callback)
         # The Ref instantiation is also used to validate the Ref and let an error bubble up.
         oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
-        with_text = int(request.GET.get("with_text", 1))
+        with_text = int(request.GET.get("with_text", 0))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
         if with_text and (oref.is_book_level() or oref.is_spanning()):
             error_msg = "with_text=1 supports refs within one section, such as a chapter or one side of a daf. Request a smaller ref, or set with_text to 0.  Alternatively, the whole database is available as a downloadable export."
