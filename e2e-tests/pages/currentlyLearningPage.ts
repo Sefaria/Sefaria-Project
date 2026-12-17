@@ -713,7 +713,7 @@ export class CurrentlyLearningPage extends HelperBase {
   async expectHistoryIcon(): Promise<void> {
     await expect(this.historyButton).toBeVisible({ timeout: t(15000) });
     await expect(this.historyButton).toHaveAttribute('aria-label', this.text('currently_learning.title'));
-    await expect(this.historyButton.locator(`img[src*="${ICONS.history}"]`)).toBeVisible();
+    await expect(this.historyButton.locator(`img[src*="${ICONS.history}"], .clHistoryIcon`)).toBeVisible();
   }
 
   async expectNoHistoryIcon(): Promise<void> {
@@ -1000,18 +1000,21 @@ export class CurrentlyLearningPage extends HelperBase {
     expect(hiddenFromReaders, 'the day is exposed to screen readers').toBe(false);
   }
 
-  /** The title is cut off by CSS: one line, an ellipsis, and more text than fits. */
+  /** The title is cut off by CSS with an ellipsis: on one line, or after its last line (line-clamp). */
   async expectRowTitleEllipsized(book: string): Promise<void> {
     const title = this.rowFor(book).locator('.clTitle');
     await expect(title).toBeVisible({ timeout: t(20000) });
     const style = await title.evaluate((el) => {
-      const overflowing = (node: Element) => node.scrollWidth > node.clientWidth;
-      const clipped = [el, ...Array.from(el.querySelectorAll('*'))].find(
-        (node) => getComputedStyle(node).textOverflow === 'ellipsis' && overflowing(node)
-      );
+      const cutOff = (node: Element) => {
+        const css = getComputedStyle(node);
+        const oneLine = css.textOverflow === 'ellipsis' && node.scrollWidth > node.clientWidth;
+        const lastLine = css.webkitLineClamp !== 'none' && node.scrollHeight > node.clientHeight;
+        return oneLine || lastLine;
+      };
+      const clipped = [el, ...Array.from(el.querySelectorAll('*'))].find(cutOff);
       return { clipped: !!clipped, overflow: clipped ? getComputedStyle(clipped).overflow : '' };
     });
-    expect(style.clipped, 'the title has text-overflow: ellipsis and more text than fits').toBe(true);
+    expect(style.clipped, 'the title ends with an ellipsis and has more text than fits').toBe(true);
     expect(style.overflow).toContain('hidden');
   }
 
@@ -1321,7 +1324,7 @@ export class CurrentlyLearningPage extends HelperBase {
   }
 
   async expectHistoryIconInsideCard(): Promise<void> {
-    await expect(this.welcomeCard.locator(`img.clInlineIcon[src*="${ICONS.history}"]`)).toBeVisible({
+    await expect(this.welcomeCard.locator('.clHistoryIcon.clInlineIcon')).toBeVisible({
       timeout: t(15000),
     });
   }

@@ -6375,14 +6375,6 @@ big {
 .singlePanel .readerControls .readerControlsInner {
   padding: 0px 15px;
 }
-/* Equal sides keep the title centered, whatever buttons each side holds */
-.singlePanel .readerControls .leftButtons,
-.singlePanel .readerControls .rightButtons {
-  flex: 1 0 0;
-}
-.singlePanel .readerControls .rightButtons {
-  justify-content: flex-end;
-}
 .readerControls .readerTextToc a {
   color: inherit;
 }

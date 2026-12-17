@@ -1,0 +1,268 @@
+// Prompts hanging from the history icon: under the header's icon they are as wide as their content; under the reader
+// bar's (phones) the cards run from gutter to gutter, at the reader's text scale. Prompts.jsx gives the icon's middle
+// (--cl-icon-middle, from the window side it is nearer, `data-side`) and the bottom they hang under (--cl-anchor-bottom).
+.currentlyLearning.clInterceptor {
+  --gap: 26px; // under the anchor
+  --icon-to-edge: 33px; // from the icon's middle out to the prompt's near side
+  --min-inset: 0px;
+  --pointer-size: 18px;
+  --inset: max(var(--min-inset), var(--cl-icon-middle) - var(--icon-to-edge));
+  --title-size: var(--sans-serif-body-font-size);
+  --body-size: var(--sans-serif-small-font-size);
+  --hint-size: var(--sans-serif-small-font-size);
+  --body-space: var(--spacing-xsmall);
+  --button-space: var(--spacing-medium);
+  --close-icon-size: var(--icon-small);
+  --close-inset: var(--spacing-large);
+  --title-half-line: 10px;
+  --note-title-size: 14px;
+
+  @include sign-in-sizes(var(--spacing-4xlarge), var(--icon-medium), $tap-target);
+
+  position: fixed;
+  top: calc(var(--cl-anchor-bottom) + var(--gap));
+  z-index: var(--z-overlay);
+  width: max-content;
+  max-width: 400px;
+  box-sizing: border-box;
+  padding: var(--spacing-large);
+  border: var(--border-width-thin) solid var(--border-focus);
+  border-radius: var(--radius-medium);
+  background: var(--surface-page);
+  box-shadow: var(--shadow-medium);
+  color: var(--text-primary);
+  text-align: start;
+
+  &[data-side='left'] {
+    left: var(--inset);
+  }
+
+  &[data-side='right'] {
+    right: var(--inset);
+  }
+
+  &[data-anchor='reader'] {
+    --gap: var(--spacing-large);
+    --icon-to-edge: 62px;
+    --min-inset: var(--spacing-large);
+    --title-size: var(--sans-serif-h3-font-size);
+    --body-size: var(--serif-body-font-size);
+    --hint-size: var(--sans-serif-body-font-size);
+    --body-space: var(--spacing-small);
+    --button-space: var(--spacing-large);
+    --close-icon-size: var(--icon-medium);
+    --close-inset: var(--spacing-medium);
+    --title-half-line: 14px;
+    --note-title-size: 16px;
+
+    @include sign-in-sizes(var(--spacing-6xlarge), 22px);
+
+    max-width: calc(100vw - 2 * var(--spacing-large));
+
+    &.clSpans {
+      --inset: var(--spacing-large);
+
+      right: var(--inset);
+      left: var(--inset);
+    }
+
+    &:not(.clFirstRead) {
+      width: auto;
+    }
+
+    .clGo + .clInterceptorHint {
+      margin-top: calc(var(--spacing-small) + 4.5px);
+    }
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .clInterceptorPointer {
+    --pointer-offset: calc(var(--cl-icon-middle) - var(--inset) - var(--pointer-size) / 2);
+
+    position: absolute;
+    top: -10px;
+    width: var(--pointer-size);
+    height: var(--pointer-size);
+    border-top: var(--border-width-thin) solid var(--border-focus);
+    border-left: var(--border-width-thin) solid var(--border-focus);
+    border-top-left-radius: 2px;
+    background: var(--surface-page);
+    transform: rotate(45deg);
+  }
+
+  &[data-side='left'] .clInterceptorPointer {
+    left: var(--pointer-offset);
+  }
+
+  &[data-side='right'] .clInterceptorPointer {
+    right: var(--pointer-offset);
+  }
+
+  .clInterceptorHead {
+    display: flex;
+    align-items: center;
+    padding-inline-end: var(--spacing-xlarge); // room for the close button
+  }
+
+  .clInterceptorTitle {
+    font-size: var(--title-size);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+
+  // In the corner, centered on the title's line, the X's edge in line with the prompt's padding
+  .clInterceptorClose {
+    position: absolute;
+    top: calc(var(--spacing-large) + var(--title-half-line) - #{$tap-target} / 2);
+    inset-inline-end: calc(var(--spacing-large) - (#{$tap-target} - var(--close-inset)) / 2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: $tap-target;
+    height: $tap-target;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--icon-muted);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--action-primary);
+    }
+
+    &:focus-visible {
+      @include action-focus-ring(calc(-1 * var(--spacing-xsmall)));
+    }
+  }
+
+  .clCloseIcon {
+    width: var(--close-icon-size);
+    height: var(--close-icon-size);
+  }
+
+  .clInterceptorBody {
+    margin-top: var(--body-space);
+    font-size: var(--body-size);
+    line-height: 1.4;
+    color: var(--text-primary);
+  }
+
+  .clInterceptorPlace {
+    font-weight: 500;
+  }
+
+  .clGo {
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    margin-top: var(--button-space);
+    white-space: nowrap;
+
+    &:focus-visible {
+      @include action-focus-ring(var(--spacing-2xsmall));
+    }
+  }
+
+  .clInterceptorHint {
+    margin-top: var(--spacing-small);
+    font-size: var(--hint-size);
+    line-height: 1.45;
+    color: var(--text-secondary);
+
+    a {
+      @include text-link;
+
+      text-underline-offset: var(--spacing-2xsmall);
+    }
+  }
+
+  // The history icon in a line of text, as the button it refers to
+  .clInlineIcon {
+    width: 1.1em;
+    height: 1.1em;
+    vertical-align: -0.2em;
+    color: var(--icon-default);
+  }
+
+  .sefaria-signup-options {
+    margin-top: var(--spacing-medium);
+  }
+
+  // The first-read note: two lines of text and the close button beside them
+  &.clFirstRead {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-small);
+    padding-block: var(--spacing-small);
+    padding-inline: var(--spacing-large) var(--spacing-xsmall);
+
+    .clInterceptorText {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding-top: var(--spacing-xsmall);
+    }
+
+    .clInterceptorTitle {
+      font-size: var(--note-title-size);
+      font-weight: 400;
+      line-height: 1.4;
+    }
+
+    .clInterceptorHint {
+      margin-top: var(--spacing-2xsmall);
+      font-size: var(--sans-serif-small-font-size);
+    }
+
+    .clInterceptorClose {
+      position: static;
+      flex-shrink: 0;
+      margin-top: calc(var(--spacing-xsmall) + var(--note-title-size) * 1.4 / 2 - #{$tap-target} / 2);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &.clFirstRead {
+      animation: cl-fade-in 0.2s ease-out;
+    }
+
+    &.clSignUpStep {
+      animation: cl-fade-in 0.3s ease-out;
+    }
+  }
+
+  // The timed close: a fade with a slight lift
+  &.clFading {
+    animation: cl-fade-out 0.3s ease-in forwards;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation-duration: 0.2s;
+    }
+  }
+}
+
+@keyframes cl-fade-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes cl-fade-out {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+}

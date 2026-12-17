@@ -1,0 +1,210 @@
+// What every "Currently learning" surface shares: the heading, the All history link, rows, sample rows, the empty
+// slot, messages and icons.
+
+.currentlyLearning {
+  .clHeader {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--spacing-large);
+    margin-bottom: var(--spacing-medium);
+  }
+
+  .clHeading {
+    // Matches the "Browse the Library" title (.navTitle h1).
+    margin: 0;
+    font-size: var(--sans-serif-h3-font-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  a.clAllHistory {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-xsmall);
+    min-height: $tap-target;
+    font-size: var(--sans-serif-small-font-size);
+    color: var(--text-link);
+    text-decoration: underline;
+    text-underline-offset: var(--spacing-2xsmall);
+
+    &:hover {
+      color: var(--text-link-hover);
+    }
+  }
+
+  .clCount {
+    white-space: nowrap;
+  }
+
+  .clArrow {
+    flex-shrink: 0;
+    width: var(--icon-large);
+    height: var(--icon-large);
+
+    .interface-hebrew & {
+      transform: scaleX(-1); // points the way the reader goes
+    }
+  }
+
+  // Rows: the header's list and the history page; one line each on the phone homepage
+  .clList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .clRow {
+    border-bottom: var(--border-width-thin) solid var(--border-default);
+
+    .clRowLink {
+      display: flex;
+      align-items: stretch;
+      gap: var(--spacing-medium);
+      min-height: $tap-target;
+      padding: var(--spacing-small) 0;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .clTitle {
+      @include two-lines;
+
+      font-size: var(--serif-body-font-size);
+      color: var(--text-primary);
+    }
+
+    .clPlace {
+      @include one-line;
+
+      flex: 0 1 auto;
+      max-width: 100%;
+    }
+
+    .clDay {
+      flex: none;
+      white-space: nowrap;
+
+      &:not(.sr-only, :empty)::before {
+        content: '\00a0·\00a0';
+      }
+    }
+  }
+
+  .clStripe {
+    width: $category-bar;
+    align-self: stretch;
+    flex-shrink: 0;
+  }
+
+  .clRowText {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  // "Left off at … · day" on one line: a long place is cut with "…", and the day shows only when both fit (it wraps
+  // onto a second line, which is cut off)
+  .clMeta {
+    display: flex;
+    flex-wrap: wrap;
+    height: 1lh;
+    overflow: hidden;
+    font-size: var(--sans-serif-small-font-size);
+    line-height: 1.4;
+    color: var(--text-muted);
+  }
+
+  .clRowArrow {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    width: $tap-target;
+    height: $tap-target;
+    margin-inline-end: calc(-1 * var(--spacing-small)); // the arrow's edge meets the row's
+    color: var(--action-primary);
+  }
+
+  .clSample {
+    opacity: 0.55;
+
+    .clTitle,
+    .clSamplePlace {
+      color: var(--text-muted);
+    }
+
+    .clSamplePlace {
+      font-size: var(--sans-serif-small-font-size);
+    }
+  }
+
+  .clEmptySlot {
+    @include placeholder-box;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .clEmptySlotText {
+    @include small-text(var(--text-muted));
+
+    margin: 0;
+    padding-inline: var(--spacing-large);
+    text-align: center;
+  }
+
+  // In a line of text: the padding grows the link's tap area without moving the line
+  .clSignUpLink {
+    padding-block: var(--spacing-medium);
+  }
+}
+
+.clMessage {
+  margin: var(--spacing-small) 0;
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-muted);
+
+  &.clHistoryOff {
+    @include small-text(var(--text-secondary));
+
+    a {
+      @include text-link;
+    }
+  }
+}
+
+// Icons: files from static/icons, drawn in the text's color
+.clIcon {
+  display: inline-block;
+  flex-shrink: 0;
+  background-color: currentcolor;
+}
+
+.clHistoryIcon {
+  @include icon-mask('lucide_history.svg');
+}
+
+.clArrow {
+  @include icon-mask('lucide_arrow_right.svg');
+}
+
+.clCloseIcon {
+  @include icon-mask('lucide_x.svg');
+}
+
+@keyframes cl-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

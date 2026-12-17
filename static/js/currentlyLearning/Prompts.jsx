@@ -10,7 +10,7 @@ import Sefaria from '../sefaria/sefaria';
 import { InterfaceText } from '../Misc';
 import { getFullPlace, getPlaceInBook, getPlaceUrl, getSignUpUrl } from './books';
 import { updateIconState, useIconState } from './iconState';
-import { HistoryIcon, SignInButtons } from './parts';
+import { SignInButtons } from './parts';
 
 const FIRST_READ_AFTER_MS = 30 * 1000; // in a text
 const RETURN_AFTER_SECONDS = 30 * 60; // the saved place's age
@@ -18,8 +18,6 @@ const SEGMENTS_AWAY = 3;
 const WELCOME_MAX_IGNORED = 3; // logged in
 const AUTO_CLOSE_MS = 8 * 1000;
 const SIGN_UP_STEP_DELAY_MS = 1500;
-const POINTER_INSET = 8; // px between the card and the window's edge
-
 const getToday = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, in the reader's time zone
 
 const findAnchorIcon = () => {
@@ -29,29 +27,29 @@ const findAnchorIcon = () => {
   return icons.find((el) => el.closest('.readerControls')) || icons[0] || null;
 };
 
-const useAnchorPosition = (shown) => {
-  // Where the prompt goes: under the history icon, its pointer under the icon's middle.
+const useAnchorPosition = () => {
+  // Where the history icon is, for the prompt's CSS to hang it there: which icon (`anchor`), the window side it is
+  // nearer (`side`), and as CSS variables its middle's distance from that side and the bottom of what the prompt hangs
+  // under (the reader bar, or the header's icon).
   const [position, setPosition] = useState(null);
   useLayoutEffect(() => {
-    if (!shown) return undefined;
     const place = () => {
       const icon = findAnchorIcon();
       if (!icon) {
         setPosition(null);
         return;
       }
+      const readerBar = icon.closest('.readerControls');
       const rect = icon.getBoundingClientRect();
       const middle = rect.left + rect.width / 2;
-      const fromStart = middle < window.innerWidth / 2; // the icon is on the left of the window (e.g. in Hebrew)
-      const edge = fromStart ? Math.max(POINTER_INSET, rect.left - POINTER_INSET) : null;
-      const right = fromStart ? null : Math.max(POINTER_INSET, window.innerWidth - rect.right - POINTER_INSET);
+      const side = middle < window.innerWidth / 2 ? 'left' : 'right';
       setPosition({
-        top: rect.bottom + POINTER_INSET,
-        left: edge,
-        right,
-        pointer: fromStart ? middle - edge : window.innerWidth - right - middle,
-        fromStart,
-        anchor: icon.closest('.readerControls') ? 'reader' : 'header',
+        anchor: readerBar ? 'reader' : 'header',
+        side,
+        style: {
+          '--cl-icon-middle': `${Math.round(side === 'left' ? middle : window.innerWidth - middle)}px`,
+          '--cl-anchor-bottom': `${(readerBar || icon).getBoundingClientRect().bottom}px`,
+        },
       });
     };
     place();
@@ -61,7 +59,7 @@ const useAnchorPosition = (shown) => {
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [shown]);
+  }, []);
   return position;
 };
 
@@ -92,31 +90,28 @@ const useAutoClose = (shown, onClose) => {
 
 const CloseButton = ({ onClick }) => (
   <button type="button" className="clInterceptorClose" aria-label={Sefaria._('common.close')} onClick={onClick}>
-    <span aria-hidden="true">×</span>
+    <span className="clIcon clCloseIcon" aria-hidden="true" />
   </button>
 );
 CloseButton.propTypes = { onClick: PropTypes.func.isRequired };
 
-const Interceptor = ({ variant, labelledBy, className, handlers = {}, children }) => {
-  const position = useAnchorPosition(true);
+const Interceptor = ({ variant, labelledBy, className, handlers = {}, spansPhone = false, onClose, children }) => {
+  const position = useAnchorPosition();
   if (!position) return null;
-  const { top, left, right, pointer, fromStart, anchor } = position;
   return ReactDOM.createPortal(
     <div
-      className={classNames('currentlyLearning clInterceptor sans-serif', variant, className)}
+      className={classNames('currentlyLearning clInterceptor sans-serif', variant, className, { clSpans: spansPhone })}
       role="dialog"
       aria-labelledby={labelledBy}
-      data-anchor={anchor}
+      data-anchor={position.anchor}
+      data-side={position.side}
       dir={Sefaria.interfaceLang === 'hebrew' ? 'rtl' : 'ltr'}
-      style={{ top, left: left ?? 'auto', right: right ?? 'auto' }}
+      style={position.style}
       {...handlers}
     >
-      <span
-        className="clInterceptorPointer"
-        style={fromStart ? { left: pointer } : { right: pointer }}
-        aria-hidden="true"
-      />
+      <span className="clInterceptorPointer" aria-hidden="true" />
       {children}
+      <CloseButton onClick={onClose} />
     </div>,
     document.body
   );
@@ -126,8 +121,19 @@ Interceptor.propTypes = {
   labelledBy: PropTypes.string.isRequired,
   className: PropTypes.object, // classNames() conditions
   handlers: PropTypes.object,
+  spansPhone: PropTypes.bool, // under the reader bar (phones), run from gutter to gutter
+  onClose: PropTypes.func.isRequired,
   children: PropTypes.node,
 };
+
+const InterceptorTitle = ({ id, children }) => (
+  <div className="clInterceptorHead">
+    <p className="clInterceptorTitle" id={id}>
+      {children}
+    </p>
+  </div>
+);
+InterceptorTitle.propTypes = { id: PropTypes.string.isRequired, children: PropTypes.node };
 
 const FirstReadNote = ({ onClose }) => {
   const { fading, handlers } = useAutoClose(true, onClose);
@@ -137,29 +143,26 @@ const FirstReadNote = ({ onClose }) => {
       labelledBy="clFirstReadTitle"
       className={{ clFading: fading }}
       handlers={handlers}
+      onClose={onClose}
     >
-      <div className="clInterceptorHead">
+      <div className="clInterceptorText">
         <p className="clInterceptorTitle" id="clFirstReadTitle">
           <InterfaceText>currently_learning.first_read.title</InterfaceText>
         </p>
-        <CloseButton onClick={onClose} />
+        <p className="clInterceptorHint">
+          <InterfaceText>currently_learning.first_read.body</InterfaceText>
+        </p>
       </div>
-      <p className="clInterceptorBody">
-        <InterfaceText>currently_learning.first_read.body</InterfaceText>
-      </p>
     </Interceptor>
   );
 };
 FirstReadNote.propTypes = { onClose: PropTypes.func.isRequired };
 
 const WelcomeBackCard = ({ place, onGo, onClose }) => (
-  <Interceptor variant="clWelcome" labelledBy="clWelcomeTitle">
-    <div className="clInterceptorHead">
-      <p className="clInterceptorTitle" id="clWelcomeTitle">
-        <InterfaceText>currently_learning.welcome.title</InterfaceText>
-      </p>
-      <CloseButton onClick={onClose} />
-    </div>
+  <Interceptor variant="clWelcome" labelledBy="clWelcomeTitle" spansPhone onClose={onClose}>
+    <InterceptorTitle id="clWelcomeTitle">
+      <InterfaceText>currently_learning.welcome.title</InterfaceText>
+    </InterceptorTitle>
     <p className="clInterceptorBody">
       <InterfaceText>currently_learning.welcome.book_lead</InterfaceText>{' '}
       <span className="clInterceptorPlace">
@@ -173,7 +176,7 @@ const WelcomeBackCard = ({ place, onGo, onClose }) => (
     {Sefaria._uid ? (
       <p className="clInterceptorHint">
         <InterfaceText>currently_learning.welcome.icon_hint_before</InterfaceText>{' '}
-        <HistoryIcon className="clInlineIcon" />{' '}
+        <span className="clIcon clHistoryIcon clInlineIcon" aria-hidden="true" />{' '}
         <InterfaceText>currently_learning.welcome.icon_hint_after</InterfaceText>
       </p>
     ) : (
@@ -201,14 +204,13 @@ const SignUpStep = ({ place, onClose }) => {
       labelledBy="clSignUpStepTitle"
       className={{ clFading: fading }}
       handlers={handlers}
+      spansPhone
+      onClose={onClose}
     >
-      <div className="clInterceptorHead">
-        <p className="clInterceptorTitle" id="clSignUpStepTitle">
-          <InterfaceText>currently_learning.welcome.signup_step_place</InterfaceText>{' '}
-          <InterfaceText text={getPlaceInBook(place)} />
-        </p>
-        <CloseButton onClick={onClose} />
-      </div>
+      <InterceptorTitle id="clSignUpStepTitle">
+        <InterfaceText>currently_learning.welcome.signup_step_place</InterfaceText>{' '}
+        <InterfaceText text={getPlaceInBook(place)} />
+      </InterceptorTitle>
       <p className="clInterceptorBody">
         <InterfaceText>currently_learning.welcome.signup_step_title</InterfaceText>
       </p>
@@ -292,7 +294,7 @@ const useFirstRead = (panel) => {
   const [firstPlaceSaved, setFirstPlaceSaved] = useState(false);
   const [readLongEnough, setReadLongEnough] = useState(false);
   const inText = panel?.mode === 'Text';
-  const wanted = !Sefaria.getCurrentlyLearningPrompts().firstReadShown;
+  const [wanted] = useState(() => !Sefaria.getCurrentlyLearningPrompts().firstReadShown);
   useEffect(() => (wanted ? Sefaria.onFirstPlaceSaved(() => setFirstPlaceSaved(true)) : undefined), [wanted]);
   useEffect(() => {
     if (!wanted || !inText) return undefined;

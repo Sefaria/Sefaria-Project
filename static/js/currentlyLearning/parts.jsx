@@ -21,46 +21,51 @@ import { useIconState } from './iconState';
 
 const HISTORY_ICON = '/static/icons/lucide_history.svg';
 const SIGNUP_SOURCE = 'currently_learning';
+const TITLE_CHARACTERS_KEPT = 8; // of a title cut short to make room for a long place
 
-const HistoryIcon = ({ className = '' }) => <img src={HISTORY_ICON} className={className} alt="" aria-hidden="true" />;
-HistoryIcon.propTypes = { className: PropTypes.string };
-
-const HistoryIconButton = React.forwardRef(({ open, className = '', ...props }, ref) => {
+// The history icon as a button. `inSiteHeader`: the desktop site header's, an image like the header's other icons.
+const HistoryIconButton = React.forwardRef(({ open, inSiteHeader = false, ...props }, ref) => {
   const { prompt } = useIconState();
   return (
     <button
       type="button"
       ref={ref}
-      className={classNames('clHeaderButton', className, { clActive: open || prompt })}
+      className={classNames('clHeaderButton', { 'icon-only': inSiteHeader, clOpen: open, clActive: prompt })}
       aria-label={Sefaria._('currently_learning.title')}
       aria-expanded={open}
       {...props}
     >
-      <HistoryIcon className="button-icon" />
+      {inSiteHeader ? (
+        <img src={HISTORY_ICON} className="button-icon" alt="" aria-hidden="true" />
+      ) : (
+        <span className="clIcon clHistoryIcon" aria-hidden="true" />
+      )}
     </button>
   );
 });
 HistoryIconButton.displayName = 'HistoryIconButton';
-HistoryIconButton.propTypes = { open: PropTypes.bool.isRequired, className: PropTypes.string };
+HistoryIconButton.propTypes = { open: PropTypes.bool.isRequired, inSiteHeader: PropTypes.bool };
 
 const Stripe = ({ color }) => <span className="clStripe" style={{ background: color }} aria-hidden="true" />;
 Stripe.propTypes = { color: PropTypes.string };
 
-// A text as one link: its title, then its place and day. `compact` (the phone homepage) leaves the day to screen
-// readers.
+// A text as one link: its title, then "Left off at {place} · {day}", and an arrow. `compact` (the phone homepage)
+// is one line, "{title} {place}", and leaves the rest to screen readers.
 const CurrentlyLearningRow = ({ item, compact = false }) => {
   const mounted = useMounted(); // the day is in the reader's time zone, which the server doesn't know
+  const title = getBookTitle(item);
+  const titleKept = Math.min(Sefaria._v(title)?.length || 0, TITLE_CHARACTERS_KEPT);
   return (
-    <li className="clRow" data-book={item.book}>
+    <li className="clRow" data-book={item.book} style={{ '--cl-title-kept': titleKept }}>
       <a className="clRowLink" href={getPlaceUrl(item)}>
         <Stripe color={Sefaria.palette.categoryColor(getBookCategory(item))} />
         <span className="clRowText">
           <span className="clTitle serif">
-            <InterfaceText text={getBookTitle(item)} />
+            <InterfaceText text={title} />
           </span>
           <span className="clMeta">
             <span className="clPlace">
-              <span className="sr-only">
+              <span className={classNames('clPlaceLabel', { 'sr-only': compact })}>
                 <InterfaceText>currently_learning.place_label</InterfaceText>{' '}
               </span>
               <InterfaceText text={getPlaceInBook(item)} />
@@ -68,31 +73,39 @@ const CurrentlyLearningRow = ({ item, compact = false }) => {
             <span className={classNames('clDay', { 'sr-only': compact })}>{mounted && formatDay(item.time_stamp)}</span>
           </span>
         </span>
+        <span className="clRowArrow" aria-hidden="true">
+          <span className="clIcon clArrow" aria-hidden="true" />
+        </span>
       </a>
     </li>
   );
 };
 CurrentlyLearningRow.propTypes = { item: PropTypes.object.isRequired, compact: PropTypes.bool };
 
+// A homepage card: the title, the place, the day and "Continue →", whose link covers the whole card.
 const CurrentlyLearningCard = ({ item }) => {
   const mounted = useMounted(); // the day is in the reader's time zone, which the server doesn't know
+  const title = getBookTitle(item);
   return (
     <li
       className="clCard"
       data-book={item.book}
       style={{ borderTopColor: Sefaria.palette.categoryColor(getBookCategory(item)) }}
     >
-      <a className="clRowLink" href={getPlaceUrl(item)}>
-        <span className="clTitle serif">
-          <InterfaceText text={getBookTitle(item)} />
-        </span>
-        <span className="clPlace">
-          <InterfaceText>currently_learning.place_label</InterfaceText> <InterfaceText text={getPlaceInBook(item)} />
-        </span>
-        <span className="clDay">{mounted && formatDay(item.time_stamp)}</span>
-        <span className="clContinue" aria-hidden="true">
-          <InterfaceText>currently_learning.card_continue.label</InterfaceText>
-        </span>
+      <h3 className="clTitle serif">
+        <InterfaceText text={title} />
+      </h3>
+      <p className="clPlace">
+        <InterfaceText>currently_learning.place_label</InterfaceText> <InterfaceText text={getPlaceInBook(item)} />
+      </p>
+      <p className="clDay">{mounted ? formatDay(item.time_stamp) : ' '}</p>
+      <a
+        className="clRowLink clContinue"
+        href={getPlaceUrl(item)}
+        aria-label={`${Sefaria._('currently_learning.card_continue.aria')}: ${Sefaria._v(title)}`}
+      >
+        <InterfaceText>currently_learning.card_continue.label</InterfaceText>
+        <span className="clIcon clArrow" aria-hidden="true" />
       </a>
     </li>
   );
@@ -115,10 +128,8 @@ const SampleRows = ({ count = SAMPLE_ROWS.length }) => (
             <span className="clTitle serif">
               <InterfaceText>{title}</InterfaceText>
             </span>
-            <span className="clMeta">
-              <span className="clPlace">
-                <InterfaceText>currently_learning.sample_row.place</InterfaceText>
-              </span>
+            <span className="clSamplePlace">
+              <InterfaceText>currently_learning.sample_row.place</InterfaceText>
             </span>
           </span>
         </span>
@@ -128,19 +139,27 @@ const SampleRows = ({ count = SAMPLE_ROWS.length }) => (
 );
 SampleRows.propTypes = { count: PropTypes.number };
 
-const EmptySlot = ({ as: Tag = 'div' }) => (
-  <Tag className="clEmptySlot">
-    <InterfaceText>currently_learning.empty_slot</InterfaceText>
+// The dashed placeholder for the next text. `columns`: how many of the homepage's card columns it fills.
+const EmptySlot = ({ as: Tag = 'div', className = '', columns }) => (
+  <Tag className={classNames('clEmptySlot', className)} style={columns && { '--cl-columns': columns }}>
+    <p className="clEmptySlotText">
+      <InterfaceText>currently_learning.empty_slot</InterfaceText>
+    </p>
   </Tag>
 );
-EmptySlot.propTypes = { as: PropTypes.string };
+EmptySlot.propTypes = { as: PropTypes.string, className: PropTypes.string, columns: PropTypes.number };
 
-const AllHistoryLink = ({ total }) => (
-  <a className="clAllHistory" href="/history">
-    <InterfaceText>currently_learning.all_history_link</InterfaceText>{' '}
-    <span className="clCount">({formatCount(total)})</span>
-  </a>
-);
+const AllHistoryLink = ({ total }) => {
+  const count = `(${formatCount(total)})`;
+  return (
+    <a className="clAllHistory" href="/history">
+      <InterfaceText>currently_learning.all_history_link</InterfaceText>
+      <span className="clCount">
+        <InterfaceText text={{ en: count, he: count }} />
+      </span>
+    </a>
+  );
+};
 AllHistoryLink.propTypes = { total: PropTypes.number.isRequired };
 
 const Message = ({ id }) => (
@@ -151,7 +170,7 @@ const Message = ({ id }) => (
 Message.propTypes = { id: PropTypes.string.isRequired };
 
 const HistoryOffNote = () => (
-  <p className="clHistoryOff">
+  <p className="clMessage clHistoryOff">
     <InterfaceText>currently_learning.history_off.before_link</InterfaceText>{' '}
     <a href="/settings/account">
       <InterfaceText>currently_learning.history_off.link</InterfaceText>
@@ -207,7 +226,6 @@ export {
   CurrentlyLearningCard,
   CurrentlyLearningRow,
   EmptySlot,
-  HistoryIcon,
   HistoryIconButton,
   HistoryOffNote,
   Message,

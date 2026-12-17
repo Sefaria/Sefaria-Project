@@ -22,48 +22,42 @@ import {
 
 const DROPDOWN_LIMIT = 5;
 
-const useRowsThatFit = (listRef, enabled) => {
-  // How many rows fit in `listRef` (the drawer's rows, which take the room above All history), measured again when it
-  // resizes. Rows are all the same height.
-  const [fit, setFit] = useState(null);
+const useRowsThatFit = (bodyRef, enabled, rowCount) => {
+  // How many of the `rowCount` rows fit in `bodyRef` (the drawer's body, which takes the room under its title) above
+  // the footer. Every row is rendered and measured, and again when the window resizes. Null until measured.
+  const [measured, setMeasured] = useState(null);
+  const fit = measured && measured.rowCount === rowCount ? measured.fit : null;
   useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!enabled || !list) return undefined;
-    const measure = () => {
-      const row = list.querySelector('.clRow');
-      if (row?.offsetHeight) setFit(Math.max(1, Math.floor(list.clientHeight / row.offsetHeight)));
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', measure);
-      return () => window.removeEventListener('resize', measure);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [listRef, enabled]);
+    const body = bodyRef.current;
+    if (!enabled || fit !== null || !body) return;
+    const room = body.getBoundingClientRect().bottom - (body.querySelector('.clFooter')?.offsetHeight || 0);
+    const fitting = Array.from(body.querySelectorAll('.clRow')).filter(
+      (row) => Math.floor(row.getBoundingClientRect().bottom) <= room
+    );
+    setMeasured({ rowCount, fit: Math.max(1, fitting.length) });
+  });
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const measureAgain = () => setMeasured(null);
+    window.addEventListener('resize', measureAgain);
+    return () => window.removeEventListener('resize', measureAgain);
+  }, [enabled]);
   return fit;
 };
 
 // The list's content in each state. `inDrawer`: the phone drawer, which shows as many rows as fit.
 const ListBody = ({ inDrawer = false }) => {
   const books = useRecentBooks(inDrawer ? Sefaria.RECENT_BOOKS_MAX : DROPDOWN_LIMIT, { fresh: true });
-  const listRef = useRef(null);
+  const bodyRef = useRef(null);
   const loggedIn = !!Sefaria._uid;
-  const fitsMany = inDrawer && loggedIn && books?.items.length > 1;
-  const fit = useRowsThatFit(listRef, fitsMany);
+  const rowCount = books?.items?.length;
+  const fitsMany = inDrawer && loggedIn && rowCount > 1;
+  const fit = useRowsThatFit(bodyRef, fitsMany, rowCount);
 
-  if (!Sefaria.is_history_enabled) {
+  if (!Sefaria.is_history_enabled || !books) {
     return (
       <div className="clPanelBody">
-        <HistoryOffNote />
-      </div>
-    );
-  }
-  if (!books) {
-    return (
-      <div className="clPanelBody">
-        <Message id="currently_learning.loading" />
+        {Sefaria.is_history_enabled ? <Message id="currently_learning.loading" /> : <HistoryOffNote />}
       </div>
     );
   }
@@ -81,29 +75,32 @@ const ListBody = ({ inDrawer = false }) => {
             <SampleRows count={1} />
           </>
         )}
-        <p className="clSignUpPrompt">
-          <InterfaceHtml id="currently_learning.logged_out_panel.signup_prompt" />
-        </p>
-        <SignInButtons />
+        <div className="clPitch">
+          <p className="clSignUpPrompt">
+            <InterfaceHtml id="currently_learning.logged_out_panel.signup_prompt" />
+          </p>
+          <SignInButtons />
+        </div>
       </div>
     );
   }
   if (!items.length) {
     return (
-      <div className="clPanelBody">
+      <div className="clPanelBody clEmpty">
         <Message id="currently_learning.empty_state" />
         <SampleRows />
       </div>
     );
   }
+  const shown = fitsMany ? (fit ?? items.length) : items.length;
   return (
-    <div className={classNames('clPanelBody', { clFitRows: fitsMany })}>
-      <ul className="clList" ref={listRef}>
-        {items.slice(0, fitsMany ? (fit ?? items.length) : items.length).map((item) => (
+    <div className={classNames('clPanelBody', { clFitRows: fitsMany })} ref={bodyRef}>
+      <ul className={classNames('clList', { clRowsCut: shown < items.length })}>
+        {items.slice(0, shown).map((item) => (
           <CurrentlyLearningRow key={item.book} item={item} />
         ))}
       </ul>
-      {items.length === 1 && <EmptySlot />}
+      {items.length === 1 && <EmptySlot className="clPanelSlot" />}
       <div className="clFooter">
         <AllHistoryLink total={total} />
       </div>
@@ -118,7 +115,7 @@ const CurrentlyLearningHeaderDropdown = () => {
   return (
     <DropdownMenu
       positioningClass="headerDropdownMenu clHeaderDropdown"
-      buttonComponent={<HistoryIconButton open={open} className="icon-only" />}
+      buttonComponent={<HistoryIconButton open={open} inSiteHeader />}
       onOpen={() => setListOpen(true)}
       onClose={() => setListOpen(false)}
     >

@@ -4,54 +4,44 @@
   --bp-desktop-min: 1087px;
 }
 
+.currentlyLearning .clHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-large);
+  margin-bottom: var(--spacing-medium);
+}
 .currentlyLearning .clHeading {
-  margin: 0 0 var(--spacing-medium);
+  margin: 0;
   font-size: var(--sans-serif-h3-font-size);
   font-weight: 500;
   color: var(--text-secondary);
   text-transform: none;
   letter-spacing: normal;
 }
-.currentlyLearning a.clRowLink,
-.currentlyLearning .clRowLink {
-  color: inherit;
-  text-decoration: none;
-}
-.currentlyLearning a.clRowLink:focus-visible,
-.currentlyLearning .clRowLink:focus-visible {
-  outline: var(--border-width-thick) solid var(--border-focus);
-  outline-offset: var(--spacing-2xsmall);
-}
-.currentlyLearning .clTitle {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: var(--serif-body-font-size);
-  color: var(--text-primary);
-}
-.currentlyLearning .clPlace {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  flex-shrink: 1;
-}
-.currentlyLearning .clMeta {
-  display: flex;
-  min-width: 0;
-  margin-top: var(--spacing-2xsmall);
+.currentlyLearning a.clAllHistory {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xsmall);
+  min-height: var(--spacing-5xlarge);
   font-size: var(--sans-serif-small-font-size);
-  color: var(--text-muted);
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: var(--spacing-2xsmall);
 }
-.currentlyLearning .clDay {
-  flex-shrink: 0;
+.currentlyLearning a.clAllHistory:hover {
+  color: var(--text-link-hover);
+}
+.currentlyLearning .clCount {
   white-space: nowrap;
 }
-.currentlyLearning .clDay:not(.sr-only, :empty)::before {
-  content: " · ";
+.currentlyLearning .clArrow {
+  flex-shrink: 0;
+  width: var(--icon-large);
+  height: var(--icon-large);
+}
+.interface-hebrew .currentlyLearning .clArrow {
+  transform: scaleX(-1);
 }
 .currentlyLearning .clList {
   list-style: none;
@@ -66,72 +56,146 @@
   align-items: stretch;
   gap: var(--spacing-medium);
   min-height: var(--spacing-5xlarge);
-  padding: var(--spacing-medium) 0;
+  padding: var(--spacing-small) 0;
+  color: var(--text-primary);
+  text-decoration: none;
 }
-.currentlyLearning .clRow a.clRowLink:hover {
-  background: var(--surface-hover);
+.currentlyLearning .clRow .clTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--serif-body-font-size);
+  color: var(--text-primary);
+}
+.currentlyLearning .clRow .clPlace {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.currentlyLearning .clRow .clDay {
+  flex: none;
+  white-space: nowrap;
+}
+.currentlyLearning .clRow .clDay:not(.sr-only, :empty)::before {
+  content: " · ";
 }
 .currentlyLearning .clStripe {
   width: var(--spacing-xsmall);
+  align-self: stretch;
   flex-shrink: 0;
 }
 .currentlyLearning .clRowText {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
 }
-.currentlyLearning .clSample {
-  opacity: 0.45;
-}
-.currentlyLearning .clMessage {
-  margin: var(--spacing-small) 0 var(--spacing-medium);
+.currentlyLearning .clMeta {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1lh;
+  overflow: hidden;
   font-size: var(--sans-serif-small-font-size);
+  line-height: 1.4;
   color: var(--text-muted);
 }
+.currentlyLearning .clRowArrow {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: var(--spacing-5xlarge);
+  height: var(--spacing-5xlarge);
+  margin-inline-end: calc(-1 * var(--spacing-small));
+  color: var(--action-primary);
+}
+.currentlyLearning .clSample {
+  opacity: 0.55;
+}
+.currentlyLearning .clSample .clTitle,
+.currentlyLearning .clSample .clSamplePlace {
+  color: var(--text-muted);
+}
+.currentlyLearning .clSample .clSamplePlace {
+  font-size: var(--sans-serif-small-font-size);
+}
 .currentlyLearning .clEmptySlot {
+  background: var(--surface-subtle);
+  border: var(--border-width-thin) dashed var(--border-default);
+  border-top: var(--spacing-xsmall) solid var(--border-default);
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--spacing-5xlarge);
-  padding: var(--spacing-medium);
-  border: var(--border-width-thin) dashed var(--border-default);
-  color: var(--text-muted);
+}
+.currentlyLearning .clEmptySlotText {
   font-size: var(--sans-serif-small-font-size);
+  line-height: 1.45;
+  color: var(--text-muted);
+  margin: 0;
+  padding-inline: var(--spacing-large);
   text-align: center;
 }
-.currentlyLearning .clList + .clEmptySlot {
-  margin-top: var(--spacing-medium);
-}
 .currentlyLearning .clSignUpLink {
+  padding-block: var(--spacing-medium);
+}
+
+.clMessage {
+  margin: var(--spacing-small) 0;
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-muted);
+}
+.clMessage.clHistoryOff {
+  font-size: var(--sans-serif-small-font-size);
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.clMessage.clHistoryOff a {
   color: var(--text-link);
   text-decoration: underline;
 }
-.currentlyLearning .clFooter {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: var(--spacing-xsmall);
-}
-.currentlyLearning a.clAllHistory {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--spacing-5xlarge);
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-link);
-}
-.currentlyLearning .clSignUpPrompt {
-  margin: var(--spacing-large) 0 var(--spacing-small);
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-secondary);
-  text-align: center;
-}
-.currentlyLearning .clLoadMore {
-  display: flex;
-  justify-content: center;
-  margin-top: var(--spacing-large);
+
+.clIcon {
+  display: inline-block;
+  flex-shrink: 0;
+  background-color: currentcolor;
 }
 
+.clHistoryIcon {
+  /* stylelint-disable property-no-vendor-prefix -- keep -webkit- fallbacks for older Safari */
+  -webkit-mask: url("/static/icons/lucide_history.svg") center/contain no-repeat;
+  mask: url("/static/icons/lucide_history.svg") center/contain no-repeat;
+  /* stylelint-enable property-no-vendor-prefix */
+}
+
+.clArrow {
+  /* stylelint-disable property-no-vendor-prefix -- keep -webkit- fallbacks for older Safari */
+  -webkit-mask: url("/static/icons/lucide_arrow_right.svg") center/contain no-repeat;
+  mask: url("/static/icons/lucide_arrow_right.svg") center/contain no-repeat;
+  /* stylelint-enable property-no-vendor-prefix */
+}
+
+.clCloseIcon {
+  /* stylelint-disable property-no-vendor-prefix -- keep -webkit- fallbacks for older Safari */
+  -webkit-mask: url("/static/icons/lucide_x.svg") center/contain no-repeat;
+  mask: url("/static/icons/lucide_x.svg") center/contain no-repeat;
+  /* stylelint-enable property-no-vendor-prefix */
+}
+
+@keyframes cl-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 .currentlyLearning.clHome {
   margin: 0 0 var(--spacing-4xlarge);
 }
@@ -152,80 +216,191 @@
   }
 }
 .currentlyLearning.clHome .clCard {
+  position: relative;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  justify-items: start;
+  align-content: start;
   min-width: 0;
+  padding: var(--spacing-medium) var(--spacing-large) var(--spacing-large);
   border: var(--border-width-thin) solid var(--border-default);
-  border-top: var(--global-border-width-400) solid var(--border-default);
+  border-top: var(--spacing-xsmall) solid var(--border-default);
   background: var(--surface-page);
 }
-.currentlyLearning.clHome .clCard .clRowLink {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  box-sizing: border-box;
-  padding: var(--spacing-medium) var(--spacing-large) var(--spacing-large);
-}
-.currentlyLearning.clHome .clCard .clRowLink:hover {
-  background: var(--surface-hover);
+.currentlyLearning.clHome .clCard:has(.clContinue:focus-visible) {
+  outline: var(--border-width-thick) solid var(--action-primary);
+  outline-offset: var(--spacing-2xsmall);
 }
 .currentlyLearning.clHome .clCard .clTitle {
-  font-size: var(--serif-h3-font-size);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  padding-top: var(--spacing-xsmall);
+  font-size: var(--serif-body-font-size);
+  font-weight: 400;
   line-height: 1.25;
+  color: var(--text-primary);
+  text-transform: none;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
 }
 .currentlyLearning.clHome .clCard .clPlace {
-  margin-top: var(--spacing-xsmall);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  justify-self: stretch;
+  margin: var(--spacing-xsmall) 0 0;
   font-size: var(--sans-serif-small-font-size);
   color: var(--text-secondary);
 }
 .currentlyLearning.clHome .clCard .clDay {
-  margin-top: var(--spacing-2xsmall);
-}
-.currentlyLearning.clHome .clCard .clDay::before {
-  content: none;
-}
-.currentlyLearning.clHome .clCard .clDay {
+  margin: var(--spacing-2xsmall) 0 0;
   font-size: var(--sans-serif-small-font-size);
   color: var(--text-muted);
+  white-space: nowrap;
 }
 .currentlyLearning.clHome .clCard .clContinue {
-  align-self: flex-start;
-  margin-top: var(--spacing-large);
-  padding: var(--spacing-small) var(--spacing-large);
-  border-radius: 6px;
-  background: var(--action-primary);
-  color: var(--text-inverse);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xsmall);
+  align-self: end;
+  min-height: var(--spacing-5xlarge);
+  padding: 0 var(--spacing-medium);
+  margin-top: var(--spacing-medium);
+  margin-inline-start: calc(-1 * var(--spacing-medium));
+  margin-bottom: calc(-1 * var(--spacing-medium));
+  border-radius: var(--radius-xsmall);
   font-size: var(--sans-serif-small-font-size);
+  font-weight: 600;
+  color: var(--action-primary);
+  white-space: nowrap;
+}
+.currentlyLearning.clHome .clCard .clContinue,
+.currentlyLearning.clHome .clCard .clContinue * {
+  text-decoration: none;
+}
+.currentlyLearning.clHome .clCard .clContinue::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--spacing-xsmall)) 0 0;
+}
+.currentlyLearning.clHome .clCard .clContinue:focus-visible {
+  outline: none;
+}
+.currentlyLearning.clHome .clCard .clContinue .clArrow {
+  width: var(--icon-medium);
+  height: var(--icon-medium);
+}
+.currentlyLearning.clHome .clCard:hover .clContinue {
+  color: var(--action-primary-hover);
+}
+.currentlyLearning.clHome .clCard:hover .clContinue span {
+  text-decoration: underline;
 }
 .currentlyLearning.clHome .clEmptySlot,
 .currentlyLearning.clHome .clSignUpSlot {
-  min-height: 100%;
-  box-sizing: border-box;
-}
-.currentlyLearning.clHome .clSignUpSlot {
-  padding: var(--spacing-medium) var(--spacing-large) var(--spacing-large);
   background: var(--surface-subtle);
   border: var(--border-width-thin) dashed var(--border-default);
-  border-top: var(--global-border-width-400) solid var(--border-default);
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-secondary);
+  border-top: var(--spacing-xsmall) solid var(--border-default);
+  display: flex;
+  grid-column: span var(--cl-columns, 1);
 }
-.currentlyLearning.clHome .clSignUpSlot p {
-  margin: var(--spacing-small) 0 0;
+@media (min-width: 843px) and (max-width: 1086px) {
+  .currentlyLearning.clHome .clEmptySlot,
+  .currentlyLearning.clHome .clSignUpSlot {
+    grid-column: auto;
+  }
+}
+.currentlyLearning.clHome .clSignUpSlot {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 .currentlyLearning.clHome .clSignUpSlotTitle {
-  font-size: var(--serif-h3-font-size);
+  margin: 0;
+  font-size: var(--serif-body-font-size);
   line-height: 1.25;
   color: var(--text-primary);
 }
+.currentlyLearning.clHome .clSignUpSlotLine,
 .currentlyLearning.clHome .clSignUpLine {
-  margin: var(--spacing-small) 0 0;
   font-size: var(--sans-serif-small-font-size);
+  line-height: 1.45;
   color: var(--text-secondary);
 }
-.currentlyLearning.clHome .clList {
-  border-top: var(--border-width-thin) solid var(--border-default);
+.currentlyLearning.clHome .clSignUpSlotLine a,
+.currentlyLearning.clHome .clSignUpLine a {
+  color: var(--text-link);
+  text-decoration: underline;
 }
-.currentlyLearning.clHome .clRow .clRowLink {
+.currentlyLearning.clHome .clSignUpSlotLine {
+  margin: var(--spacing-small) 0 0;
+}
+.currentlyLearning.clHome.clHomePhone {
+  margin: 0 calc(-1 * var(--spacing-large)) var(--spacing-3xlarge);
+  padding: var(--spacing-medium) var(--spacing-large) var(--spacing-xsmall);
+  background: var(--surface-subtle);
+}
+.currentlyLearning.clHome.clHomePhone .clHeader {
+  margin-bottom: var(--spacing-small);
+}
+.currentlyLearning.clHome.clHomePhone a.clAllHistory {
+  margin-block: calc((1lh - var(--spacing-5xlarge)) / 2);
+}
+.currentlyLearning.clHome.clHomePhone .clRow:last-of-type {
+  border-bottom: none;
+}
+.currentlyLearning.clHome.clHomePhone .clRow .clRowLink {
+  padding: 0 var(--spacing-small) 0 0;
+}
+.currentlyLearning.clHome.clHomePhone .clRow .clStripe {
+  margin-block: var(--spacing-small);
+}
+.currentlyLearning.clHome.clHomePhone .clRow .clRowText {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: baseline;
+  align-self: center;
+  gap: var(--spacing-small);
+  padding-block: var(--spacing-medium);
+  text-align: start;
+}
+.currentlyLearning.clHome.clHomePhone .clRow .clTitle {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+  flex: 0 1 auto;
+}
+.currentlyLearning.clHome.clHomePhone .clRow .clMeta {
+  flex: none;
+  max-width: calc(100% - var(--cl-title-kept, 8) * 10px - 10px - var(--spacing-small));
+  height: auto;
+}
+.currentlyLearning.clHome.clHomePhone .clSignUpLine {
+  margin: var(--spacing-xsmall) 0 0;
   padding: var(--spacing-small) 0;
+}
+
+.navTitleTab {
+  white-space: nowrap;
+}
+.navTitleTab:last-child {
+  margin-inline-end: 0;
+}
+
+.readerNavMenu h1 .navTitleTab img {
+  width: var(--icon-medium);
+  height: var(--icon-medium);
+  vertical-align: -0.15em;
 }
 
 .clHistoryTabs {
@@ -254,45 +429,113 @@
   outline-offset: var(--spacing-2xsmall);
 }
 
-.clHistoryOff {
-  margin: var(--spacing-small) 0;
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-secondary);
+.currentlyLearning.clHistory {
+  margin: 0 0 var(--spacing-4xlarge);
 }
-.clHistoryOff a {
-  color: var(--text-link);
-  text-decoration: underline;
+.currentlyLearning.clHistory .clRowLink {
+  padding-block: var(--spacing-medium);
+}
+.currentlyLearning.clHistory .clRowText {
+  gap: var(--spacing-2xsmall);
+}
+
+.clLoadMore {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--spacing-large);
+}
+
+.sefaria-common-button.clShowMore {
+  min-height: var(--spacing-5xlarge);
+  padding: 0 var(--spacing-large);
+  font-size: var(--sans-serif-small-font-size);
+  white-space: nowrap;
+}
+.sefaria-common-button.clShowMore:hover {
+  background-color: var(--action-primary-hover);
+}
+.sefaria-common-button.clShowMore:focus-visible {
+  outline: var(--border-width-thick) solid var(--border-focus);
+  outline-offset: var(--spacing-2xsmall);
 }
 
 .clHeaderButton {
-  min-width: var(--spacing-5xlarge);
-  min-height: var(--spacing-5xlarge);
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0;
   border: none;
   background: none;
-  padding: 0;
   cursor: pointer;
-  color: var(--icon-muted);
-  font-size: var(--icon-large);
+  transition: color 0.3s ease;
+}
+.clHeaderButton::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: var(--spacing-3xlarge);
+  height: var(--spacing-3xlarge);
   border-radius: 50%;
+  background: var(--surface-highlighted);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.clHeaderButton.clActive::before {
+  opacity: 1;
 }
 .header-icons .clHeaderButton {
-  min-width: var(--icon-medium);
-  min-height: var(--icon-medium);
+  width: var(--icon-medium);
+  height: var(--icon-medium);
 }
 .clHeaderButton img.button-icon {
   width: var(--icon-medium);
   height: var(--icon-medium);
   margin: 0;
+  transition: filter 0.3s ease;
 }
-.clHeaderButton.clActive {
-  background: var(--surface-selected);
+.clHeaderButton.clActive img.button-icon {
+  filter: brightness(0.25);
+}
+.clHeaderButton:not(.icon-only) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-5xlarge);
+  height: var(--spacing-5xlarge);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: var(--icon-large);
+  color: var(--icon-muted);
+}
+.clHeaderButton:not(.icon-only).clOpen, .clHeaderButton:not(.icon-only).clActive {
+  color: var(--icon-default);
+}
+.clHeaderButton .clHistoryIcon {
+  width: var(--icon-large);
+  height: var(--icon-large);
 }
 .clHeaderButton:focus-visible {
   outline: var(--border-width-thick) solid var(--border-focus);
   outline-offset: var(--spacing-2xsmall);
+}
+@media (prefers-reduced-motion: reduce) {
+  .clHeaderButton, .clHeaderButton::before,
+  .clHeaderButton img.button-icon {
+    transition: none;
+  }
+}
+
+.readerControls .clHeaderButton:not(.icon-only) {
+  margin: 0;
+  padding-top: 3px;
+}
+.readerControls .clHeaderButton:not(.icon-only) .clHistoryIcon {
+  width: var(--icon-medium);
+  height: var(--icon-medium);
 }
 
 @media (min-width: 843px) and (max-width: 1086px) {
@@ -305,10 +548,28 @@
     display: none;
   }
 }
+.readerApp.singlePanel .readerControls .leftButtons,
+.readerApp.singlePanel .readerControls .rightButtons {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+.readerApp.singlePanel .readerControls .rightButtons {
+  justify-content: flex-end;
+}
+
 .mobileHeaderRight {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: var(--spacing-xsmall);
+}
+.mobileHeaderRight .clHeaderButton {
+  margin-inline-end: calc((var(--icon-large) - var(--spacing-5xlarge)) / 2);
+}
+
+.header .headerInner.mobile > :first-child,
+.header .headerInner.mobile > .mobileHeaderRight {
+  flex: 1 1 0;
 }
 
 .clHeaderDropdown {
@@ -317,8 +578,8 @@
 
 .interface-english .header .headerDropdownMenu.clHeaderDropdown .dropdownLinks-menu,
 .interface-hebrew .header .headerDropdownMenu.clHeaderDropdown .dropdownLinks-menu {
-  width: 420px;
-  min-width: 420px;
+  width: 480px;
+  min-width: 480px;
   max-height: calc(100vh - 100px);
   overflow-y: auto;
 }
@@ -336,9 +597,95 @@
   cursor: default;
 }
 
+.currentlyLearning .clPanelBody .clList:not(.clRowsCut) .clRow:last-child {
+  border-bottom: none;
+}
+.currentlyLearning .clPanelBody .clRow .clRowLink {
+  padding: 0;
+}
+.currentlyLearning .clPanelBody .clRow .clStripe {
+  margin-block: var(--row-space);
+}
+.currentlyLearning .clPanelBody .clRow .clRowText {
+  padding-block: var(--row-space);
+}
+.currentlyLearning .clPanelBody .clPanelSlot {
+  min-height: calc(2 * var(--spacing-5xlarge));
+  margin-top: var(--spacing-small);
+  padding: var(--spacing-large);
+  border-top: var(--border-width-thin) dashed var(--border-default);
+  border-inline-start: var(--spacing-xsmall) solid var(--border-default);
+}
+.currentlyLearning .clPanelBody .clFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--spacing-xsmall);
+  border-top: var(--border-width-thin) solid var(--border-default);
+}
+.currentlyLearning .clPanelBody.clEmpty, .currentlyLearning .clPanelBody:has(.clPitch) {
+  padding-top: var(--spacing-large);
+}
+.currentlyLearning .clPanelBody.clEmpty .clMessage, .currentlyLearning .clPanelBody:has(.clPitch) .clMessage {
+  margin: 0 0 var(--spacing-xsmall);
+  font-size: var(--sans-serif-body-font-size);
+  color: var(--text-primary);
+}
+.currentlyLearning .clPanelBody.clEmpty .clSample .clStripe, .currentlyLearning .clPanelBody:has(.clPitch) .clSample .clStripe {
+  margin-block: var(--spacing-large);
+}
+.currentlyLearning .clPanelBody .clPitch {
+  margin-top: var(--spacing-large);
+  text-align: center;
+}
+.currentlyLearning .clPanelBody .clSignUpPrompt {
+  max-width: 34ch;
+  margin: var(--spacing-xsmall) auto 0;
+  font-size: var(--sans-serif-small-font-size);
+  line-height: 1.5;
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+.currentlyLearning .clPanelBody .sefaria-signup-options {
+  margin-top: var(--spacing-large);
+}
+
+.currentlyLearning.clDropdownPanel {
+  --row-space: var(--spacing-medium);
+  --lc-signup-option-size: var(--spacing-4xlarge);
+  --lc-signup-icon-size: var(--icon-medium);
+  --lc-signup-apple-icon-size: var(--icon-medium);
+}
+.currentlyLearning.clDropdownPanel .sefaria-signup-options-buttons {
+  gap: calc(var(--spacing-2xlarge) + var(--spacing-5xlarge) - var(--spacing-4xlarge));
+  padding: calc((var(--spacing-5xlarge) - var(--spacing-4xlarge)) / 2);
+}
+.currentlyLearning.clDropdownPanel .clHeading {
+  margin-bottom: var(--spacing-small);
+}
+.currentlyLearning.clDropdownPanel .clList:not(.clSamples) + .clPitch {
+  padding: var(--spacing-large);
+  background: var(--surface-subtle);
+  border-inline-start: var(--spacing-xsmall) solid var(--border-focus);
+}
+
+.header .currentlyLearning a.clRowLink {
+  color: var(--text-primary);
+}
 .header .currentlyLearning a.clAllHistory,
 .header .currentlyLearning .clHistoryOff a {
   color: var(--text-link);
+}
+.header .currentlyLearning a.clAllHistory:hover {
+  color: var(--text-link-hover);
+}
+
+.currentlyLearning .sefaria-provider-button--icon {
+  border-color: var(--core-navy-300);
+  background: var(--surface-page);
+}
+.currentlyLearning .sefaria-provider-button--icon:hover {
+  border-color: var(--core-navy-300);
+  background: var(--surface-hover-accent);
 }
 
 .clDrawerBox {
@@ -350,10 +697,20 @@
 .clDrawerScrim {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--surface-backdrop);
   animation: cl-fade-in 0.2s ease-out;
 }
 
+.currentlyLearning.clDrawer {
+  --row-space: var(--spacing-large);
+  --lc-signup-option-size: var(--spacing-6xlarge);
+  --lc-signup-icon-size: 22px;
+  --lc-signup-apple-icon-size: 22px;
+}
+.currentlyLearning.clDrawer .sefaria-signup-options-buttons {
+  gap: calc(var(--spacing-2xlarge) + var(--spacing-6xlarge) - var(--spacing-6xlarge));
+  padding: calc((var(--spacing-6xlarge) - var(--spacing-6xlarge)) / 2);
+}
 .currentlyLearning.clDrawer {
   position: absolute;
   inset-block: 0;
@@ -363,9 +720,9 @@
   width: 85%;
   max-width: 420px;
   box-sizing: border-box;
-  padding: var(--spacing-small) var(--spacing-large) var(--spacing-large);
+  padding: var(--spacing-small) var(--spacing-large) var(--spacing-2xlarge);
   background: var(--surface-page);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-medium);
   overflow-y: auto;
   animation: cl-slide-from-end 0.25s ease-out;
 }
@@ -373,18 +730,9 @@
   animation-name: cl-slide-from-start;
 }
 .currentlyLearning.clDrawer .clHeading {
-  margin: 0;
-}
-.currentlyLearning.clDrawer .clPanelBody {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  margin-bottom: var(--spacing-small);
 }
 .currentlyLearning.clDrawer .clFitRows {
-  overflow: hidden;
-}
-.currentlyLearning.clDrawer .clFitRows .clList {
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
@@ -401,100 +749,27 @@
   justify-content: space-between;
   gap: var(--spacing-small);
   margin-bottom: var(--spacing-xsmall);
+  border-bottom: var(--border-width-thin) solid var(--border-default);
 }
 
-.clDrawerClose,
-.clInterceptorClose {
-  min-width: var(--spacing-5xlarge);
-  min-height: var(--spacing-5xlarge);
+.clDrawerClose {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: var(--spacing-5xlarge);
+  height: var(--spacing-5xlarge);
+  padding: 0;
   border: none;
   background: none;
-  padding: 0;
   cursor: pointer;
-  color: var(--icon-muted);
   font-size: var(--icon-large);
+  color: var(--icon-muted);
   margin-inline-end: calc(-1 * var(--spacing-medium));
-  border-radius: 50%;
+  border-radius: var(--radius-xsmall);
 }
-.clDrawerClose:hover,
-.clInterceptorClose:hover {
-  background: var(--surface-hover);
-}
-.clDrawerClose:focus-visible,
-.clInterceptorClose:focus-visible {
+.clDrawerClose:focus-visible {
   outline: var(--border-width-thick) solid var(--border-focus);
   outline-offset: var(--spacing-2xsmall);
-}
-
-.currentlyLearning.clInterceptor {
-  position: fixed;
-  z-index: var(--z-overlay);
-  width: 320px;
-  max-width: calc(100vw - 2 * var(--spacing-small));
-  box-sizing: border-box;
-  padding: var(--spacing-large);
-  border-radius: 6px;
-  background: var(--surface-page);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
-  font-size: var(--sans-serif-small-font-size);
-  color: var(--text-secondary);
-  animation: cl-fade-in 0.2s ease-out;
-}
-.currentlyLearning.clInterceptor.clFading {
-  animation: cl-fade-out 0.6s ease-in forwards;
-}
-.currentlyLearning.clInterceptor p {
-  margin: 0;
-}
-.currentlyLearning.clInterceptor .clInterceptorPointer {
-  position: absolute;
-  top: -8px;
-  width: 0;
-  height: 0;
-  margin-inline: -8px;
-  border: 8px solid transparent;
-  border-top: none;
-  border-bottom-color: var(--surface-page);
-}
-.currentlyLearning.clInterceptor .clInterceptorHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-small);
-}
-.currentlyLearning.clInterceptor .clInterceptorTitle {
-  font-size: var(--sans-serif-body-font-size);
-  font-weight: 500;
-  color: var(--text-primary);
-}
-.currentlyLearning.clInterceptor .clInterceptorBody {
-  margin-top: var(--spacing-xsmall);
-}
-.currentlyLearning.clInterceptor .clInterceptorPlace {
-  color: var(--text-primary);
-}
-.currentlyLearning.clInterceptor .clGo {
-  margin-top: var(--spacing-medium);
-}
-.currentlyLearning.clInterceptor .clInterceptorHint {
-  margin-top: var(--spacing-medium);
-  color: var(--text-muted);
-}
-.currentlyLearning.clInterceptor .clInlineIcon {
-  width: var(--icon-small);
-  height: var(--icon-small);
-  vertical-align: middle;
-}
-.currentlyLearning.clInterceptor .sefaria-signup-options {
-  margin-top: var(--spacing-medium);
-}
-@media (prefers-reduced-motion: reduce) {
-  .currentlyLearning.clInterceptor.clFading {
-    animation-duration: 0.01s;
-  }
 }
 
 @keyframes cl-slide-from-end {
@@ -513,20 +788,243 @@
     transform: translateX(0);
   }
 }
-@keyframes cl-fade-in {
-  from {
-    opacity: 0;
+.currentlyLearning.clInterceptor {
+  --gap: 26px;
+  --icon-to-edge: 33px;
+  --min-inset: 0px;
+  --pointer-size: 18px;
+  --inset: max(var(--min-inset), var(--cl-icon-middle) - var(--icon-to-edge));
+  --title-size: var(--sans-serif-body-font-size);
+  --body-size: var(--sans-serif-small-font-size);
+  --hint-size: var(--sans-serif-small-font-size);
+  --body-space: var(--spacing-xsmall);
+  --button-space: var(--spacing-medium);
+  --close-icon-size: var(--icon-small);
+  --close-inset: var(--spacing-large);
+  --title-half-line: 10px;
+  --note-title-size: 14px;
+  --lc-signup-option-size: var(--spacing-4xlarge);
+  --lc-signup-icon-size: var(--icon-medium);
+  --lc-signup-apple-icon-size: var(--icon-medium);
+}
+.currentlyLearning.clInterceptor .sefaria-signup-options-buttons {
+  gap: calc(var(--spacing-2xlarge) + var(--spacing-5xlarge) - var(--spacing-4xlarge));
+  padding: calc((var(--spacing-5xlarge) - var(--spacing-4xlarge)) / 2);
+}
+.currentlyLearning.clInterceptor {
+  position: fixed;
+  top: calc(var(--cl-anchor-bottom) + var(--gap));
+  z-index: var(--z-overlay);
+  width: max-content;
+  max-width: 400px;
+  box-sizing: border-box;
+  padding: var(--spacing-large);
+  border: var(--border-width-thin) solid var(--border-focus);
+  border-radius: var(--radius-medium);
+  background: var(--surface-page);
+  box-shadow: var(--shadow-medium);
+  color: var(--text-primary);
+  text-align: start;
+}
+.currentlyLearning.clInterceptor[data-side=left] {
+  left: var(--inset);
+}
+.currentlyLearning.clInterceptor[data-side=right] {
+  right: var(--inset);
+}
+.currentlyLearning.clInterceptor[data-anchor=reader] {
+  --gap: var(--spacing-large);
+  --icon-to-edge: 62px;
+  --min-inset: var(--spacing-large);
+  --title-size: var(--sans-serif-h3-font-size);
+  --body-size: var(--serif-body-font-size);
+  --hint-size: var(--sans-serif-body-font-size);
+  --body-space: var(--spacing-small);
+  --button-space: var(--spacing-large);
+  --close-icon-size: var(--icon-medium);
+  --close-inset: var(--spacing-medium);
+  --title-half-line: 14px;
+  --note-title-size: 16px;
+  --lc-signup-option-size: var(--spacing-6xlarge);
+  --lc-signup-icon-size: 22px;
+  --lc-signup-apple-icon-size: 22px;
+}
+.currentlyLearning.clInterceptor[data-anchor=reader] .sefaria-signup-options-buttons {
+  gap: calc(var(--spacing-2xlarge) + var(--spacing-6xlarge) - var(--spacing-6xlarge));
+  padding: calc((var(--spacing-6xlarge) - var(--spacing-6xlarge)) / 2);
+}
+.currentlyLearning.clInterceptor[data-anchor=reader] {
+  max-width: calc(100vw - 2 * var(--spacing-large));
+}
+.currentlyLearning.clInterceptor[data-anchor=reader].clSpans {
+  --inset: var(--spacing-large);
+  right: var(--inset);
+  left: var(--inset);
+}
+.currentlyLearning.clInterceptor[data-anchor=reader]:not(.clFirstRead) {
+  width: auto;
+}
+.currentlyLearning.clInterceptor[data-anchor=reader] .clGo + .clInterceptorHint {
+  margin-top: calc(var(--spacing-small) + 4.5px);
+}
+.currentlyLearning.clInterceptor p {
+  margin: 0;
+}
+.currentlyLearning.clInterceptor .clInterceptorPointer {
+  --pointer-offset: calc(var(--cl-icon-middle) - var(--inset) - var(--pointer-size) / 2);
+  position: absolute;
+  top: -10px;
+  width: var(--pointer-size);
+  height: var(--pointer-size);
+  border-top: var(--border-width-thin) solid var(--border-focus);
+  border-left: var(--border-width-thin) solid var(--border-focus);
+  border-top-left-radius: 2px;
+  background: var(--surface-page);
+  transform: rotate(45deg);
+}
+.currentlyLearning.clInterceptor[data-side=left] .clInterceptorPointer {
+  left: var(--pointer-offset);
+}
+.currentlyLearning.clInterceptor[data-side=right] .clInterceptorPointer {
+  right: var(--pointer-offset);
+}
+.currentlyLearning.clInterceptor .clInterceptorHead {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--spacing-xlarge);
+}
+.currentlyLearning.clInterceptor .clInterceptorTitle {
+  font-size: var(--title-size);
+  font-weight: 500;
+  line-height: 1.25;
+}
+.currentlyLearning.clInterceptor .clInterceptorClose {
+  position: absolute;
+  top: calc(var(--spacing-large) + var(--title-half-line) - var(--spacing-5xlarge) / 2);
+  inset-inline-end: calc(var(--spacing-large) - (var(--spacing-5xlarge) - var(--close-inset)) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-5xlarge);
+  height: var(--spacing-5xlarge);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--icon-muted);
+  cursor: pointer;
+}
+.currentlyLearning.clInterceptor .clInterceptorClose:hover {
+  color: var(--action-primary);
+}
+.currentlyLearning.clInterceptor .clInterceptorClose:focus-visible {
+  outline: var(--border-width-thick) solid var(--action-primary);
+  outline-offset: calc(-1 * var(--spacing-xsmall));
+}
+.currentlyLearning.clInterceptor .clCloseIcon {
+  width: var(--close-icon-size);
+  height: var(--close-icon-size);
+}
+.currentlyLearning.clInterceptor .clInterceptorBody {
+  margin-top: var(--body-space);
+  font-size: var(--body-size);
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+.currentlyLearning.clInterceptor .clInterceptorPlace {
+  font-weight: 500;
+}
+.currentlyLearning.clInterceptor .clGo {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--button-space);
+  white-space: nowrap;
+}
+.currentlyLearning.clInterceptor .clGo:focus-visible {
+  outline: var(--border-width-thick) solid var(--action-primary);
+  outline-offset: var(--spacing-2xsmall);
+}
+.currentlyLearning.clInterceptor .clInterceptorHint {
+  margin-top: var(--spacing-small);
+  font-size: var(--hint-size);
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.currentlyLearning.clInterceptor .clInterceptorHint a {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: var(--spacing-2xsmall);
+}
+.currentlyLearning.clInterceptor .clInlineIcon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+  color: var(--icon-default);
+}
+.currentlyLearning.clInterceptor .sefaria-signup-options {
+  margin-top: var(--spacing-medium);
+}
+.currentlyLearning.clInterceptor.clFirstRead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-small);
+  padding-block: var(--spacing-small);
+  padding-inline: var(--spacing-large) var(--spacing-xsmall);
+}
+.currentlyLearning.clInterceptor.clFirstRead .clInterceptorText {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: var(--spacing-xsmall);
+}
+.currentlyLearning.clInterceptor.clFirstRead .clInterceptorTitle {
+  font-size: var(--note-title-size);
+  font-weight: 400;
+  line-height: 1.4;
+}
+.currentlyLearning.clInterceptor.clFirstRead .clInterceptorHint {
+  margin-top: var(--spacing-2xsmall);
+  font-size: var(--sans-serif-small-font-size);
+}
+.currentlyLearning.clInterceptor.clFirstRead .clInterceptorClose {
+  position: static;
+  flex-shrink: 0;
+  margin-top: calc(var(--spacing-xsmall) + var(--note-title-size) * 1.4 / 2 - var(--spacing-5xlarge) / 2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .currentlyLearning.clInterceptor.clFirstRead {
+    animation: cl-fade-in 0.2s ease-out;
   }
-  to {
-    opacity: 1;
+  .currentlyLearning.clInterceptor.clSignUpStep {
+    animation: cl-fade-in 0.3s ease-out;
   }
 }
+.currentlyLearning.clInterceptor.clFading {
+  animation: cl-fade-out 0.3s ease-in forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .currentlyLearning.clInterceptor.clFading {
+    animation-duration: 0.2s;
+  }
+}
+
 @keyframes cl-fade-out {
   from {
     opacity: 1;
+    transform: translateY(0);
   }
   to {
     opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes cl-fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
   }
 }
 
