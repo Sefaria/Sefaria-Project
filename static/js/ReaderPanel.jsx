@@ -1433,17 +1433,18 @@ class ReaderControls extends Component {
         .filter(Boolean)
         .join(' ');
       this.setState({ versionTooltip: text });
-      document.addEventListener('keydown', this.hideVersionTooltipOnEscape);
+      document.addEventListener('keydown', this.hideVersionTooltipOnEscape, true);
     }
   };
   hideVersionTooltip = () => {
-    document.removeEventListener('keydown', this.hideVersionTooltipOnEscape);
+    document.removeEventListener('keydown', this.hideVersionTooltipOnEscape, true);
     if (this.state.versionTooltip) {
       this.setState({ versionTooltip: null });
     }
   };
   hideVersionTooltipOnEscape = (e) => {
     if (e.key === 'Escape') {
+      e.stopPropagation(); // runs first (capture), so the panel's own Escape doesn't close the panel
       this.hideVersionTooltip();
     }
   };
@@ -1504,7 +1505,7 @@ class ReaderControls extends Component {
     if (this.state.runningQuery) {
       this.state.runningQuery.cancel();
     }
-    document.removeEventListener('keydown', this.hideVersionTooltipOnEscape);
+    document.removeEventListener('keydown', this.hideVersionTooltipOnEscape, true);
   }
   stopPropagation(e) {
     e.stopPropagation();

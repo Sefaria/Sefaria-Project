@@ -61,6 +61,7 @@
   max-width: min(320px, 90vw);
   line-height: 18px;
   white-space: normal;
+  z-index: var(--z-overlay);
 }
 .readerControls .readerTextToc .readerTextVersionTip.tooltip-toggle:hover::before {
   pointer-events: auto;
