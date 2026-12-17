@@ -51,6 +51,7 @@ def _advance_postgres_sequence(top):
         # A sequence cannot be locked, but nextval() runs inside inserts into auth_user, and this lock
         # blocks those inserts. So no signup can take an id between the re-check and setval().
         with transaction.atomic():
+            cursor.execute("SET LOCAL lock_timeout = '5s'")  # never stall startup behind a long transaction
             cursor.execute("LOCK TABLE auth_user IN SHARE ROW EXCLUSIVE MODE")
             if _next_id(cursor, seq) > top:
                 return None
@@ -59,16 +60,14 @@ def _advance_postgres_sequence(top):
 
 
 def _next_id(cursor, seq):
-    # pg_sequence_last_value is NULL until the first nextval; the sequence's own start value is then the next id.
-    cursor.execute(
-        "SELECT COALESCE(pg_sequence_last_value(%s::regclass) + 1, "
-        "(SELECT seqstart FROM pg_sequence WHERE seqrelid = %s::regclass))",
-        [seq, seq],
-    )
-    return cursor.fetchone()[0]
+    # pg_get_serial_sequence returns the name already quoted where needed, so it is safe to use as an identifier.
+    # auth_user.id is a plain serial: the increment is 1.
+    cursor.execute("SELECT last_value, is_called FROM " + seq)
+    last_value, is_called = cursor.fetchone()
+    return last_value + 1 if is_called else last_value
 
 
 def advance_user_id_sequence_past_profiles():
-    """Make the next auth_user id larger than every id in db.profiles. Returns the counter after the call, or None."""
+    """Make the next auth_user id larger than every id in db.profiles. Returns the new next id when it advanced the counter, otherwise None."""
     top = max_profile_id()
     return set_user_id_sequence_at_least(top) if top else None

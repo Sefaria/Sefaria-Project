@@ -1,3 +1,5 @@
+import unittest
+
 from django.contrib.auth.models import User
 from django.db import connection
 from django.test import TestCase
@@ -33,7 +35,12 @@ class UserIdSequenceTest(TestCase):
         db.profiles.insert_one(dict(self.existing))
 
     def tearDown(self):
-        _restore_sequence(self._seq)
+        try:
+            _restore_sequence(self._seq)
+        finally:
+            self._cleanup()
+
+    def _cleanup(self):
         db.profiles.delete_many({"slug": "seq-profile-test"})
 
     def _new_user(self, name):
@@ -43,6 +50,18 @@ class UserIdSequenceTest(TestCase):
         advance_user_id_sequence_past_profiles()
         user = self._new_user("seq-test-a@example.com")
         self.assertGreater(user.id, self.top)
+
+    def test_return_value_and_no_op_when_already_ahead(self):
+        self.assertEqual(set_user_id_sequence_at_least(self.top), self.top + 1)
+        self.assertIsNone(set_user_id_sequence_at_least(self.top))
+        self.assertIsNone(set_user_id_sequence_at_least(self.top - 10))
+
+    @unittest.skipUnless(connection.vendor == "postgresql", "needs setval(.., false)")
+    def test_uncalled_sequence_ahead_of_top_is_not_moved_back(self):
+        with connection.cursor() as c:
+            c.execute("SELECT setval('auth_user_id_seq', %s, false)", [self.top + 700])
+        self.assertIsNone(set_user_id_sequence_at_least(self.top))
+        self.assertEqual(self._new_user("seq-test-d@example.com").id, self.top + 700)
 
     def test_sequence_never_moves_backwards(self):
         advance_user_id_sequence_past_profiles()
@@ -68,7 +87,12 @@ class AdvanceUserIdSequenceCommandTest(TestCase):
         db.profiles.insert_one({"id": self.top, "slug": "seq-profile-test-2"})
 
     def tearDown(self):
-        _restore_sequence(self._seq)
+        try:
+            _restore_sequence(self._seq)
+        finally:
+            self._cleanup()
+
+    def _cleanup(self):
         db.profiles.delete_many({"slug": "seq-profile-test-2"})
 
     def test_next_user_id_is_above_existing_profiles(self):
