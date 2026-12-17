@@ -6,45 +6,8 @@ from unittest.mock import patch
 import pytest
 from django.test import RequestFactory
 
-from reader.views import _is_within_one_top_section, links_api
+from reader.views import links_api
 from sefaria.model import Ref
-
-
-class FakeNode:
-    def __init__(self, depth=None):
-        if depth is not None:
-            self.depth = depth
-
-
-class FakeRef:
-    def __init__(self, depth, sections, to_sections=None, book_level=False):
-        self.index_node = FakeNode(depth)
-        self.sections = sections
-        self.toSections = to_sections or sections
-        self._book_level = book_level
-
-    def is_book_level(self):
-        return self._book_level
-
-
-@pytest.mark.parametrize(
-    "ref, expected",
-    [
-        (FakeRef(2, [1]), True),  # a chapter
-        (FakeRef(2, [1, 3], [1, 5]), True),  # verses in one chapter
-        (FakeRef(3, [43]), True),  # a chapter of a depth 3 commentary
-        (FakeRef(1, [2], [4]), True),  # a range in a depth 1 text
-        (FakeRef(1, []), True),  # a whole depth 1 node
-        (FakeRef(2, [], book_level=True), False),  # a book
-        (FakeRef(2, []), False),  # a whole depth 2 node of a complex text
-        (FakeRef(None, []), False),  # a node that only holds other nodes
-        (FakeRef(2, [1], [6]), False),  # several chapters
-        (FakeRef(2, [1, 30], [2, 3]), False),  # crosses a chapter boundary
-        (FakeRef(2, [51], [52]), False),  # two sides of a daf
-    ],
-)
-def test_is_within_one_top_section(ref, expected):
-    assert _is_within_one_top_section(ref) is expected
 
 
 def _get(tref, query=""):

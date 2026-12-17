@@ -2882,19 +2882,6 @@ def revarnish_link(link):
             invalidate_ref(Ref(ref), purge=True)
 
 
-def _is_within_one_top_section(oref):
-    """
-    Is this ref no wider than one top-level section of its text?
-    "Genesis 1", "Genesis 1:3-5" and "Rashi on Genesis 43" are; "Genesis", "Genesis 1-2", "Genesis 1:30-2:3" and
-    "Arakhin 26" (two sides of a daf) are not. A depth 1 text is a single section.
-    """
-    if oref.is_book_level():
-        return False
-    if not oref.sections:
-        return getattr(oref.index_node, "depth", None) == 1
-    return oref.sections[0] == oref.toSections[0] or oref.index_node.depth == 1
-
-
 @catch_error_as_json
 @csrf_exempt
 def links_api(request, link_id_or_ref=None):
@@ -2939,8 +2926,8 @@ def links_api(request, link_id_or_ref=None):
         oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
         with_text = int(request.GET.get("with_text", 1))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
-        if with_text and not _is_within_one_top_section(oref):
-            error_msg = "with_text=1 supports up to one top-level section, such as a chapter or one side of a daf. Request a smaller ref, or set with_text to 0.  Alternatively, the whole database is available as a downloadable export."
+        if with_text and (oref.is_book_level() or oref.is_spanning()):
+            error_msg = "with_text=1 supports refs within one section, such as a chapter or one side of a daf. Request a smaller ref, or set with_text to 0.  Alternatively, the whole database is available as a downloadable export."
             return jsonResponse({"error": error_msg, "ref": oref.normal()}, callback, 400)
         categories = _get_requested_categories(request)
         return jsonResponse(

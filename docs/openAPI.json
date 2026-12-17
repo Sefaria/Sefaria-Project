@@ -6936,7 +6936,7 @@
         "parameters": [
           {
             "name": "with_text",
-            "description": "`with_text` is an optional parameter that determines whether or not the API response will include the text of any connected links. Defaults to `1`. Always pass it explicitly, and pass `0` unless you need the text: it is much faster. With `1`, `tref` can cover at most one top-level section, such as a chapter (`Genesis 1`) or one side of a daf (`Berakhot 2a`). A wider ref, such as a whole book or `Genesis 1-2`, returns a 400 error.",
+            "description": "`with_text` is an optional parameter that determines whether or not the API response will include the text of any connected links. Defaults to `1`. Always pass it explicitly, and pass `0` unless you need the text: it is much faster. With `1`, `tref` must stay within one section, such as a chapter (`Genesis 1`) or one side of a daf (`Berakhot 2a`). A ref that spans sections, such as a whole book or `Genesis 1-2`, returns a 400 error.",
             "schema": {
               "enum": ["0", "1"],
               "type": "string"
@@ -6989,7 +6989,7 @@
             }
           },
           "400": {
-            "description": "`with_text` is `1` (the default) and `tref` is wider than one top-level section. Request a smaller ref, or set `with_text` to `0`.",
+            "description": "`with_text` is `1` (the default) and `tref` spans more than one section. Request a smaller ref, or set `with_text` to `0`.",
             "content": {
               "application/json": {
                 "schema": {
