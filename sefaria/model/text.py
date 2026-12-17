@@ -216,10 +216,6 @@ class TocSerializationOptions:
     include_authors: bool = False
 
 
-def show_unreleased_content():
-    return abst.show_unreleased_content()
-
-
 def unreleased_index_titles(titles):
     """
     Which of `titles` (primary titles) belong to unreleased Indexes. Reads db.index directly,
@@ -240,12 +236,34 @@ def unreleased_category_path(path):
     return min(hidden, key=len) if hidden else None
 
 
-def is_unreleased_title(title):
-    """True if any unreleased Index uses `title` as its primary or alternate title."""
-    return (
-        db.index.find_one({"unreleased": True, "$or": [{"title": title}, {"schema.titles.text": title}]}, {"_id": 1})
-        is not None
-    )
+def is_unreleased_version(index, version_title, lang):
+    """
+    True if the version of `index` called `version_title` in `lang` (the legacy "en"/"he", which with the
+    title and versionTitle identifies a version), or the book itself, is unreleased. Reads db.texts
+    directly, so it works in public processes, where those versions are invisible.
+    """
+    if index.is_unreleased():
+        return True
+    query = {"title": index.title, "versionTitle": version_title, "language": lang, "unreleased": True}
+    return db.texts.find_one(query, {"_id": 1}) is not None
+
+
+def unreleased_full_titles(lang, exclude_id=None):
+    """
+    Every title in `lang` that an unreleased Index answers to: the full titles of all its nodes, as the library
+    would know them. Public processes can't see these books, so the library can't answer for them.
+    Builds each unreleased Index from db.index; there are few of them.
+    """
+    query = {"unreleased": True}
+    if exclude_id is not None:
+        query["_id"] = {"$ne": exclude_id}
+    titles = set()
+    for raw in db.index.find(query):
+        try:
+            titles.update(Index(raw).all_titles(lang))
+        except Exception:  # one broken hidden record must not block every public book save
+            logger.exception("Could not build unreleased Index for the title check", title=raw.get("title"))
+    return titles
 
 
 class Index(abst.AbstractMongoRecord, AbstractIndex):
@@ -879,6 +897,12 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
             # Make sure all titles are unique
             for lang in ["en", "he"]:
                 all_titles = self.all_titles(lang)
+                # Unreleased books are invisible to the library in public mode, so check their titles explicitly.
+                hidden_titles = (
+                    set()
+                    if abst.show_unreleased_content()
+                    else unreleased_full_titles(lang, exclude_id=getattr(self, "_id", None))
+                )
                 """
                 # Note: Because these titles come from the keys of TitledTreeNode.titleDict(), there's no possibility for name collision.
                 # todo: actually test for name collision
@@ -888,8 +912,7 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
                             raise InputError(u'The title {} occurs twice in this Index record'.format(title))
                 """
                 for title in all_titles:
-                    # unreleased books are invisible to the library in public mode, so check them explicitly
-                    if not show_unreleased_content() and is_unreleased_title(title):
+                    if title in hidden_titles:
                         raise InputError(f'A text called "{title}" already exists.')
                     existing = library.get_schema_node(title, lang)
                     existing_index = existing.index if existing else Index().load({"title": title})

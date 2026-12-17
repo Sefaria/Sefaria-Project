@@ -1938,7 +1938,7 @@ def _get_text_version_file(format, title, lang, versionTitle):
             assert not version.is_copyrighted(), "Cowardly refusing to export copyrighted text."
             content = export_version_csv(index, [version])
         else:
-            version_object = db.texts.find_one(version_query)
+            version_object = db.texts.find_one(public_query(version_query))
             assert version_object, f"Can not find version of {title} in {lang}: {versionTitle}"
             assert not text_is_copyright(version_object), "Cowardly refusing to export copyrighted text."
 

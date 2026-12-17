@@ -43,14 +43,6 @@ def diff_strings(old_string, new_string):
     return diff_html, revert_patch
 
 
-def _is_unreleased_text(oref, vtitle):
-    """True if the edited version, or its book, is unreleased. Reads db directly: works in either mode."""
-    title = oref.index.title
-    if oref.index.is_unreleased():
-        return True
-    return db.texts.find_one({"title": title, "versionTitle": vtitle, "unreleased": True}, {"_id": 1}) is not None
-
-
 def _is_unreleased_change(old_dict, new_dict):
     """True if the record is unreleased after the change (or, for a deletion, was before it)."""
     state = new_dict if new_dict is not None else old_dict
@@ -59,7 +51,9 @@ def _is_unreleased_change(old_dict, new_dict):
 
 def log_text(user, action, oref, lang, vtitle, old_text, new_text, **kwargs):
     if "_unreleased" not in kwargs:  # computed once, then passed down the per-segment recursion
-        kwargs["_unreleased"] = _is_unreleased_text(oref, vtitle)
+        from .text import is_unreleased_version
+
+        kwargs["_unreleased"] = is_unreleased_version(oref.index, vtitle, lang)
 
     if isinstance(new_text, list):
         if not isinstance(old_text, list):  # is this necessary? the TextChunk should handle it.

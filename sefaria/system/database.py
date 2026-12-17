@@ -159,6 +159,8 @@ def ensure_indices(active_db=None):
         ("history", ["old.ref"], {}),
         ("history", ["title"], {}),
         ("index", ["title"], {}),
+        # Unreleased records: only `unreleased: True` is ever stored, so partial indexes stay tiny.
+        ("index", ["unreleased"], {"partialFilterExpression": {"unreleased": True}}),
         (
             "index_queue",
             [[("lang", pymongo.ASCENDING), ("version", pymongo.ASCENDING), ("ref", pymongo.ASCENDING)]],
@@ -176,6 +178,7 @@ def ensure_indices(active_db=None):
         ("links", ["source_text_oid"], {}),
         ("links", ["is_first_comment"], {}),
         ("links", ["inline_citation"], {}),
+        ("links", ["unreleased"], {"partialFilterExpression": {"unreleased": True}}),
         ("metrics", ["timestamp"], {"unique": True}),
         ("media", ["ref.sefaria_ref"], {}),
         ("notes", [[("owner", pymongo.ASCENDING), ("ref", pymongo.ASCENDING), ("public", pymongo.ASCENDING)]], {}),
@@ -230,6 +233,7 @@ def ensure_indices(active_db=None):
         ("texts", [[("priority", pymongo.DESCENDING), ("_id", pymongo.ASCENDING)]], {}),
         ("texts", [[("versionTitle", pymongo.ASCENDING), ("language", pymongo.ASCENDING)]], {}),
         ("texts", ["actualLanguage"], {}),
+        ("texts", [[("actualLanguage", pymongo.ASCENDING), ("unreleased", pymongo.ASCENDING)]], {}),
         ("texts", [[("digitizedBySefaria", pymongo.ASCENDING), ("title", pymongo.ASCENDING)]], {}),
         ("topics", ["titles.text"], {}),
         ("topic_links", ["class"], {}),

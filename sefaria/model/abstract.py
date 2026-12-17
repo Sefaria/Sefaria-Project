@@ -102,7 +102,8 @@ class AbstractMongoRecord:
 
     def _apply_release_rules(self, is_new_obj):
         """
-        A new record under an unreleased parent is stamped unreleased, unless it explicitly says otherwise.
+        A new record under an unreleased parent that doesn't set the flag is stamped unreleased; one that
+        sets it to False is refused, like any public record under an unreleased parent.
         A record may go from unreleased to public, never back.
         """
         parent = self._unreleased_parent()

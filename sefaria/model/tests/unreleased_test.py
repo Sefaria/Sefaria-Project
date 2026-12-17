@@ -162,10 +162,34 @@ def test_hidden_version_of_public_book(hidden_genesis_version, public_mode):
 
 def test_raw_lookups_work_in_public_mode(hidden_book, public_mode):
     assert text_module.unreleased_index_titles([HIDDEN, "Genesis"]) == {HIDDEN}
-    assert text_module.is_unreleased_title(HIDDEN_ALT)
-    assert not text_module.is_unreleased_title("Genesis")
+    en_titles = text_module.unreleased_full_titles("en")
+    assert {HIDDEN, HIDDEN_ALT} <= en_titles and "Genesis" not in en_titles
+    assert "ספר נסתר" in text_module.unreleased_full_titles("he")
+    assert HIDDEN not in text_module.unreleased_full_titles("en", exclude_id=hidden_book["index"])
     assert text_module.unreleased_category_path(HIDDEN_CATEGORY + ["Sub"]) == HIDDEN_CATEGORY
     assert text_module.unreleased_category_path(["Tanakh", "Torah"]) is None
+
+
+def test_public_book_can_not_take_a_hidden_title(hidden_book, public_mode):
+    clash = Index(
+        {
+            "title": HIDDEN_ALT,
+            "categories": ["Tanakh"],
+            "schema": {
+                "nodeType": "JaggedArrayNode",
+                "key": HIDDEN_ALT,
+                "depth": 1,
+                "addressTypes": ["Integer"],
+                "sectionNames": ["Verse"],
+                "titles": [
+                    {"lang": "en", "text": HIDDEN_ALT, "primary": True},
+                    {"lang": "he", "text": "ספר גלוי", "primary": True},
+                ],
+            },
+        }
+    )
+    with pytest.raises(InputError, match="already exists"):
+        clash._validate()
 
 
 # ---- dependency rule: a child of an unreleased parent must be unreleased ---- #
@@ -248,6 +272,13 @@ def test_history_stamp_follows_state_after_change():
     assert not _is_unreleased_change({"unreleased": True}, {"title": "released"})  # a release is public
     assert _is_unreleased_change({"unreleased": True}, None)  # deleting a hidden record
     assert not _is_unreleased_change(None, {"title": "x"})
+
+
+def test_unreleased_version_check_matches_language(hidden_genesis_version, public_mode):
+    genesis = library.get_index("Genesis")
+    assert text_module.is_unreleased_version(genesis, "Zzz Hidden Genesis", "en")
+    # a public Hebrew version that happens to share the versionTitle is not the hidden one
+    assert not text_module.is_unreleased_version(genesis, "Zzz Hidden Genesis", "he")
 
 
 def test_text_edit_history_is_stamped(hidden_genesis_version, staff_mode):
@@ -355,80 +386,3 @@ def test_release_links_skips_links_to_hidden_books(hidden_book, monkeypatch, sta
         assert db.links.find_one({"_id": blocked})["unreleased"] is True
     finally:
         db.links.delete_many({"generated_by": "zzz_publish"})
-
-
-# ---- TEMPORARY (PR #3838 QA): copy tools. Remove with sefaria/helper/release_qa.py before merging. ---- #
-
-
-@pytest.fixture
-def qa_tools(monkeypatch):
-    monkeypatch.setattr(settings, "SHOW_UNRELEASED_CONTENT", True, raising=False)
-    monkeypatch.setattr(settings, "UNRELEASED_QA_TOOLS", True, raising=False)
-
-
-def test_qa_tools_are_off_by_default(staff_mode, monkeypatch):
-    from sefaria.helper import release_qa
-
-    monkeypatch.setattr(settings, "UNRELEASED_QA_TOOLS", False, raising=False)
-    with pytest.raises(InputError):
-        release_qa.copy_version(0, {"title": "Ruth", "versionTitle": "x", "language": "en", "newVersionTitle": "y"})
-
-
-def test_qa_copy_version_is_unreleased(qa_tools):
-    from sefaria.helper import release_qa
-
-    source = Version().load({"title": "Ruth", "language": "en"})
-    new_title = "Zzz QA Copy Of " + source.versionTitle
-    try:
-        release_qa.copy_version(
-            0, {"title": "Ruth", "versionTitle": source.versionTitle, "language": "en", "newVersionTitle": new_title}
-        )
-        copy = db.texts.find_one({"title": "Ruth", "versionTitle": new_title})
-        assert copy["unreleased"] is True and copy["isPrimary"] is False and copy["chapter"] == source.chapter
-    finally:
-        v = Version().load({"title": "Ruth", "versionTitle": new_title})
-        if v:
-            v.delete()
-
-
-def test_qa_copy_book_and_category(qa_tools):
-    from sefaria.helper import release_qa
-
-    category_path = ["Tanakh", "Zzz QA Copy Category"]
-    new_title = "Zzz QA Copy Of Ruth"
-    try:
-        release_qa.copy_category(0, {"path": ["Tanakh", "Torah"], "name": category_path[-1], "heName": "העתקה"})
-        assert db.category.find_one({"path": category_path})["unreleased"] is True
-
-        result = release_qa.copy_index(
-            0,
-            {
-                "title": "Ruth",
-                "newTitle": new_title,
-                "heTitle": "העתק רות",
-                "categories": category_path,
-                "maxLinks": 20,
-            },
-        )
-        assert db.index.find_one({"title": new_title})["unreleased"] is True
-        assert (
-            db.texts.count_documents({"title": new_title})
-            == db.texts.count_documents({"title": "Ruth"})
-            == len(result["versions"])
-        )
-        assert db.texts.count_documents({"title": new_title, "unreleased": {"$ne": True}}) == 0
-        links = list(db.links.find({"refs": {"$regex": "^" + new_title}}))
-        assert links and result["links"] == len(links) and all(l.get("unreleased") for l in links)
-        assert not any(r.startswith("Zzz QA Copy Of Ruth Rabbah") for l in links for r in l["refs"])
-
-        with pytest.raises(InputError):  # hyphens are refused before anything is written
-            release_qa.copy_index(0, {"title": "Ruth", "newTitle": "Zzz QA Ruth-Copy", "heTitle": "x"})
-    finally:
-        index = Index().load({"title": new_title})
-        if index:
-            index.delete()
-        LinkSet({"refs": {"$regex": "^" + new_title}}).delete()
-        category = Category().load({"path": category_path})
-        if category:
-            category.delete()
-        db.history.delete_many({"method": "Staff-only QA copy"})
