@@ -633,6 +633,11 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
   color: var(--theme-primary);
   font-size: 16px;
   font-weight: 600; /* en-system-body-strong */
+  /* Phones paint a grey box over the whole 44px tap area on press; the pressed state is only the underline */
+  -webkit-tap-highlight-color: transparent;
+}
+.mobileNavMenu .mobileAuthRow a:active {
+  text-decoration: underline;
 }
 .interface-hebrew .mobileNavMenu .mobileAuthRow a {
   font-weight: 700; /* he-system-body-strong */
@@ -674,8 +679,17 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
 .mobileInterfaceLanguageToggle .inactive {
   color: var(--medium-grey);
 }
+/* Log out stays the last item but shares the Sign up • Log in row's text style */
 .mobileNavMenu .logout {
-  color: var(--medium-grey);
+  color: var(--theme-primary);
+  font-weight: 600; /* en-system-body-strong */
+  -webkit-tap-highlight-color: transparent;
+}
+.mobileNavMenu .logout:active {
+  text-decoration: underline;
+}
+.interface-hebrew .mobileNavMenu .logout {
+  font-weight: 700; /* he-system-body-strong */
 }
 .ui-autocomplete .ui-menu-item.search-override {
   border-bottom: solid 1px #ccc;
