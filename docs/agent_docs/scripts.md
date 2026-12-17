@@ -67,6 +67,42 @@ The ~238 files at the root of `scripts/` are largely ad-hoc, one-off utilities. 
 - **`count_*` / `*_stats.py`** — reporting (`bavli_word_count.py`, `daf-yomi-stats.py`, `contributor_stats.py`)
 - **Book-specific importers** — e.g. `arukh_hashulchan.py`, `bootstrap_topics.py`, `ImportAshlagTopics.py`, `catch_refs_yerushalmi_translation.py`
 
+### Copying new books from a cauldron to prod: `copy_books_to_prod.py`
+
+Use this, not `move_draft_text.py` / `move_many_texts.sh`, to publish new books from a cauldron. Saving books
+through the API saves one Index at a time, and every save makes every prod web process and Celery worker
+rebuild its index maps and TOC at once; dozens in a row took every prod web pod down (2026-12-02).
+
+Run from a laptop. Logic in `sefaria/helper/book_copy.py` (plain pymongo plus the scripts it pipes into pods).
+
+1. **Validate on the cauldron with the ORM**, in a scratch pod cloned from its web pod (a second library
+   inside a live web container OOM-killed it): the books, their versions and link refs, and what they need
+   (terms from schema and alt structs, category terms, `collective_title`, category paths).
+2. **Check the destination** (raw pymongo; cauldron Mongo by `kubectl port-forward`, prod Mongo by SSH tunnel
+   through the jump host): a book is dropped if its index, texts, vstate or links exist there, a title
+   collides, or its base text is missing; terms and categories already there are skipped. Links whose other
+   ref is nowhere are skipped. Dry run stops here.
+3. **`--execute`**: raw inserts (term, category, index, vstate, texts, links, search-queue items), ids
+   recorded in `~/.sefaria/book_copy/<timestamp>/run.json`.
+4. **Refresh without a cache bump**: drop the shared-cache keys a starting process reads, restart the web
+   pods one at a time (each checked to serve the books from its own gunicorn, then 10 minutes to warm up --
+   ~70 minutes on prod), check every pod and the TOC, re-stamp `data.js`, ban the titles in Varnish.
+
+```bash
+export SEFARIA_PROD_JUMP=<user>@<jump host>        # not in the repo (public)
+python scripts/copy_books_to_prod.py --cauldron <name> -f <key, chmod 600> --category "A/B/C"   # dry run
+... --execute
+python scripts/copy_books_to_prod.py --undo <run dir> -f <key>    # remove what a run inserted, refresh
+python scripts/copy_books_to_prod.py --resume <run dir>           # finish a run that stopped part way
+... --to-cauldron <other cauldron>                                # rehearse anywhere but prod; no key
+```
+
+Gotchas: link queries must start with a plain `^title` prefix -- any `|` in a `$regex` makes Mongo scan all
+links. A sleeping (scaled-to-zero) cauldron has no web pod; open its URL first. Tasks and name-service pods
+are not restarted (they learn the books on their next restart). Not copied: topic links, marked-up chunks,
+manuscripts, history. Needs `SharedCacheMiddleware` adopting the shared `last_cached` (else browsers keep an
+old `data.js` TOC).
+
 ## Common Patterns
 
 Nearly every script begins with:

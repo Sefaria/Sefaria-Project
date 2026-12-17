@@ -1,0 +1,567 @@
+#!/usr/bin/env python3
+"""
+Copy new books from a cauldron to prod, then refresh prod's web pods one at a time.
+
+  export SEFARIA_PROD_JUMP=<user>@<jump host>     # prod Mongo's SSH jump host (not in the public repo)
+  python scripts/copy_books_to_prod.py --cauldron <name> -f <key file> --titles "A" "B"
+  python scripts/copy_books_to_prod.py --cauldron <name> -f <key file> --category "Mishnah/Modern Commentary on Mishnah/Kehati"
+  ... --execute                       # without it: a dry run that inserts nothing
+  python scripts/copy_books_to_prod.py --undo <run dir> -f <key file>   # remove the books a run copied
+  python scripts/copy_books_to_prod.py --resume <run dir>              # finish a run that stopped part way
+
+To rehearse without prod, add --to-cauldron <other cauldron>: the same run (insert, pod-by-pod restart,
+TOC check, undo) against that cauldron's Mongo and web pods. No key needed.
+
+Steps:
+  1. cauldron web pod (kubectl exec, ORM): validate the books; list their terms, categories,
+     links, versions and segments
+  2. laptop (pymongo; cauldron Mongo by port-forward, prod Mongo by SSH tunnel): check prod; drop
+     books that can't move, skip terms and categories prod already has
+  3. --execute: insert the raw documents into prod (+ search-queue items), record their ids
+  4. prod web pod: drop the shared-cache keys new processes read (nothing is bumped)
+  5. restart prod web pods one at a time: wait until Ready, check it serves the books, let it warm
+     up 10 minutes (a restarted pod is cold), next
+  6. prod web pod: check the rebuilt TOC, re-stamp data.js, ban the titles in Varnish
+
+Copies term, category, index, vstate, texts, links. Not topic links, marked-up chunks, manuscripts,
+history. Tasks and name-service pods are not restarted: they learn the books on their next restart.
+An executed run is recorded in ~/.sefaria/book_copy/<timestamp>/run.json -- what --undo and
+--resume work from. Records of finished runs are deleted automatically after 30 days.
+"""
+
+import argparse
+import contextlib
+import datetime
+import json
+import os
+import select
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+import pymongo
+from bson import json_util
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from sefaria.helper import book_copy  # noqa: E402 (plain pymongo; no Django setup)
+
+DEV_CONTEXT = "gke_development-205018_us-east1-b_cluster-1"
+PROD_CONTEXT = "gke_production-deployment_us-east1-b_cluster-1"
+PROD_WEB_PODS = "production-web-"
+PROD_DB = "sefaria"
+JUMP_PORT = 2968
+JUMP_MONGO_HOST = "mongo"  # prod Mongo as the jump host resolves it
+POD_WARMUP_SECONDS = 600  # a restarted pod is cold (empty Ref cache etc.); only one cold pod at a time
+RUNS_DIR = os.path.expanduser("~/.sefaria/book_copy")
+KEEP_RUNS_DAYS = 30
+
+
+# --- kubectl ---
+
+
+def kubectl(context, *args, **kwargs):
+    return subprocess.run(["kubectl", "--context", context, "-n", "default", *args], **kwargs)
+
+
+def pods(context, prefix, created=False):
+    """{name: ready?} -- or {name: (ready?, creation time)} -- for the pods whose name starts with `prefix`."""
+    items = json.loads(kubectl(context, "get", "pods", "-o", "json", capture_output=True, text=True, check=True).stdout)
+    result = {}
+    for pod in items["items"]:
+        name = pod["metadata"]["name"]
+        if not name.startswith(prefix) or pod["metadata"].get("deletionTimestamp"):
+            continue
+        statuses = pod["status"].get("containerStatuses", [])
+        ready = pod["status"].get("phase") == "Running" and bool(statuses) and all(c.get("ready") for c in statuses)
+        result[name] = (ready, pod["metadata"]["creationTimestamp"]) if created else ready
+    return result
+
+
+def no_ready_pod(prefix):
+    return (
+        f"no Ready pod starting with {prefix}. If that's a cauldron, it may be asleep (scaled to zero when idle):"
+        " open its URL, wait until its web pod is Ready, and run this again."
+    )
+
+
+def run_in_pod(context, prefix, script, args, marker, pod=None):
+    """Pipe `script` into python in `pod`, or else in the first Ready pod starting with `prefix`.
+    Only for scripts that don't load the library: in a live web container that would be a second
+    library beside gunicorn's (a cauldron web container was OOM-killed that way). Those use scratch_pod."""
+    if pod is None:
+        ready = [p for p, ok in pods(context, prefix).items() if ok]
+        if not ready:
+            raise SystemExit(no_ready_pod(prefix))
+        pod = ready[0]
+    out = kubectl(
+        context,
+        "exec",
+        "-i",
+        pod,
+        "-c",
+        "web",
+        "--",
+        "sh",
+        "-c",
+        'cd /app && python - "$0"',
+        json.dumps(args),
+        input=script,
+        capture_output=True,
+        text=True,
+    )
+    lines = [line for line in out.stdout.splitlines() if line.startswith(marker + " ")]
+    if out.returncode != 0 or not lines:
+        print(out.stdout[-3000:], out.stderr[-3000:], sep="\n", file=sys.stderr)
+        raise SystemExit(f"script in {pod} failed")
+    return json.loads(lines[-1][len(marker) + 1 :])
+
+
+def run_detached(context, pod, script, args, poll_seconds=15):
+    """Run `script` in `pod` in the background and poll for it, instead of holding one exec stream
+    open for the whole run (a long silent exec can be cut, and then the result is lost). Prints
+    progress from its TOTAL/BOOK lines; returns its stdout. Only for a scratch pod we own."""
+
+    def sh(command, **kwargs):
+        return kubectl(context, "exec", "-i", pod, "-c", "web", "--", "sh", "-c", command, **kwargs)
+
+    sh("cat > /tmp/job.py", input=script, text=True, check=True, capture_output=True)
+    start = (
+        'cd /app && (python /tmp/job.py "$0" > /tmp/job.out 2> /tmp/job.err; echo $? > /tmp/job.rc) > /dev/null 2>&1 &'
+    )
+    kubectl(
+        context, "exec", pod, "-c", "web", "--", "sh", "-c", start, json.dumps(args), check=True, capture_output=True
+    )
+    last = None
+    while True:
+        time.sleep(poll_seconds)
+        state = sh(
+            "cat /tmp/job.rc 2>/dev/null; echo; grep -m1 '^TOTAL ' /tmp/job.out 2>/dev/null; grep -c '^BOOK ' /tmp/job.out 2>/dev/null; true",
+            capture_output=True,
+            text=True,
+        )
+        if state.returncode != 0:  # a dropped exec while polling costs nothing; try again next round
+            continue
+        rc, *rest = state.stdout.split("\n")
+        total = next((r[6:] for r in rest if r.startswith("TOTAL ")), "?")
+        done = next((r for r in rest if r.strip().isdigit()), "0")
+        if (done, total) != last:
+            print(f"  validated {done}/{total} books")
+            last = (done, total)
+        if rc.strip():
+            break
+    out = sh("cat /tmp/job.out", capture_output=True, text=True, check=True).stdout
+    if rc.strip() != "0":
+        err = sh("tail -c 3000 /tmp/job.err", capture_output=True, text=True).stdout
+        killed = " (killed -- out of memory?)" if rc.strip() == "137" else ""
+        raise SystemExit(f"validation in {pod} exited with {rc.strip()}{killed}:\n{err}")
+    return out
+
+
+@contextlib.contextmanager
+def scratch_pod(context, prefix, name):
+    """A short-lived copy of a web pod -- same image, env, secrets and volumes -- that serves nothing:
+    no labels (so no Service routes to it and its rollout doesn't adopt it), no probes, sleeping until
+    we exec into it, gone within an hour even if this script dies. Deleted on exit."""
+    ready = [p for p, ok in pods(context, prefix).items() if ok]
+    if not ready:
+        raise SystemExit(no_ready_pod(prefix))
+    source = json.loads(
+        kubectl(context, "get", "pod", ready[0], "-o", "json", capture_output=True, text=True, check=True).stdout
+    )
+    spec = source["spec"]
+    web = next(c for c in spec["containers"] if c["name"] == "web")
+    web["command"] = ["sleep", "3600"]
+    web.pop("args", None)
+    for probe in ("livenessProbe", "readinessProbe", "startupProbe", "lifecycle"):
+        web.pop(probe, None)
+    spec["containers"] = [web]
+    for key in ("nodeName", "hostname", "subdomain"):
+        spec.pop(key, None)
+    spec["restartPolicy"] = "Never"
+    spec["activeDeadlineSeconds"] = 3600
+    manifest = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": name, "namespace": "default"}, "spec": spec}
+    kubectl(context, "apply", "-f", "-", input=json.dumps(manifest), text=True, check=True, capture_output=True)
+    try:
+        waited = kubectl(
+            context, "wait", "--for=condition=Ready", f"pod/{name}", "--timeout=300s", capture_output=True, text=True
+        )
+        if waited.returncode != 0:
+            raise SystemExit(f"scratch pod {name} didn't start: {waited.stderr.strip()}")
+        yield name
+    finally:
+        kubectl(context, "delete", "pod", name, "--wait=false", capture_output=True)
+
+
+def restart_one_by_one(context, prefix, older_than, check, timeout=900):
+    """Restart, one at a time, the pods created before `older_than` (so a resumed run skips the ones it
+    already restarted). After each: wait until all are Ready, `check(new pod)` (stops the run if it
+    fails), then let it warm up before the next."""
+    current = pods(context, prefix, created=True)
+    total = len(current)
+    todo = sorted(name for name, (_, created) in current.items() if created < older_than)
+    if not todo:
+        print("  every web pod was already restarted")
+    for i, name in enumerate(todo, 1):
+        print(f"  [{i}/{len(todo)}] restarting {name}")
+        before = set(current)
+        kubectl(context, "delete", "pod", name, "--wait=true", check=True, capture_output=True)
+        deadline = time.time() + timeout
+        while True:
+            current = pods(context, prefix, created=True)
+            if name not in current and sum(ready for ready, _ in current.values()) >= total:
+                break
+            if time.time() > deadline:
+                raise SystemExit(f"{prefix}*: not back to {total} Ready pods after {timeout}s; stopping here")
+            time.sleep(5)
+        for new in sorted(set(current) - before):
+            check(new)
+        if i < len(todo):
+            print(f"  letting it warm up for {POD_WARMUP_SECONDS // 60} minutes before the next pod")
+            time.sleep(POD_WARMUP_SECONDS)
+
+
+# --- Mongo connections ---
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Tunnels:
+    def __init__(self):
+        self.procs = []
+
+    def open(self, cmd, what, ready_text=None, attempts=1):
+        """Start a tunnel process and return a Mongo URI for its local port.
+        ready_text: wait for this in the process's output instead of test-connecting to the port --
+        kubectl port-forward ends the whole forward when a forwarded connection fails, and a probe
+        that connects and hangs up can do that."""
+        for attempt in range(1, attempts + 1):
+            port = free_port()
+            proc = subprocess.Popen(
+                [c.replace("{port}", str(port)) for c in cmd],
+                stdout=subprocess.PIPE if ready_text else subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            self.procs.append(proc)
+            error = self._wait_ready(proc, port, ready_text)
+            if error is None:
+                if ready_text:  # keep draining its per-connection log lines so it never blocks on a full pipe
+                    threading.Thread(target=proc.stdout.read, daemon=True).start()
+                return f"mongodb://127.0.0.1:{port}/?directConnection=true"
+            proc.terminate()
+            if attempt < attempts:
+                print(f"{what}: {error}; retrying ({attempt}/{attempts - 1})")
+                time.sleep(3)
+        raise SystemExit(f"{what}: {error}")
+
+    @staticmethod
+    def _wait_ready(proc, port, ready_text, timeout=45):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                return "exited: " + proc.stderr.read().strip()
+            if ready_text:
+                readable, _, _ = select.select([proc.stdout], [], [], 0.5)
+                if readable and ready_text in proc.stdout.readline():
+                    return None
+            else:
+                try:
+                    socket.create_connection(("127.0.0.1", port), timeout=1).close()
+                    return None
+                except OSError:
+                    time.sleep(0.5)
+        return f"port {port} never opened"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        for p in self.procs:
+            p.terminate()
+
+
+def target_for(name):
+    """Where books go: prod, or (to rehearse) another cauldron. Saved in the run record."""
+    if name in (None, "prod"):
+        return {"name": "prod", "context": PROD_CONTEXT, "web_pods": PROD_WEB_PODS, "host": "www.sefaria.org"}
+    return {"name": name, "context": DEV_CONTEXT, "web_pods": f"{name}-web-", "host": f"{name}.cauldron.sefaria.org"}
+
+
+def cauldron_db(tunnels, mongo):
+    """A cauldron's Mongo, from the settings its own web pod reports. MONGO_HOST may be a full
+    in-cluster name (x.default.svc.cluster.local); the service is its first label."""
+    service = mongo["host"].split(".")[0]
+    uri = tunnels.open(
+        [
+            "kubectl",
+            "--context",
+            DEV_CONTEXT,
+            "-n",
+            "default",
+            "port-forward",
+            f"svc/{service}",
+            f"{{port}}:{mongo['port']}",
+        ],
+        "cauldron Mongo port-forward",
+        ready_text="Forwarding from",
+        attempts=3,
+    )
+    client = pymongo.MongoClient(uri, serverSelectionTimeoutMS=20000)
+    return client, client[mongo["db"]]
+
+
+def target_db(target, args, tunnels):
+    if target["name"] == "prod":
+        return prod_db(args, tunnels)
+    mongo = run_in_pod(DEV_CONTEXT, target["web_pods"], book_copy.MONGO_INFO_SCRIPT, {}, "MONGO_INFO")
+    return cauldron_db(tunnels, mongo)
+
+
+def prod_db(args, tunnels):
+    jump = os.environ.get("SEFARIA_PROD_JUMP")
+    if not jump or not args.key_file:
+        raise SystemExit("set SEFARIA_PROD_JUMP=<user>@<jump host> and pass -f <key file>")
+    if not os.path.isfile(args.key_file):
+        raise SystemExit(f"no key file at {args.key_file}")
+    if os.stat(args.key_file).st_mode & 0o077:  # ssh ignores a private key others can read
+        raise SystemExit(f"the key file is readable by others, so ssh won't use it. Run: chmod 600 {args.key_file}")
+    uri = tunnels.open(
+        [
+            "ssh",
+            "-i",
+            args.key_file,
+            "-p",
+            str(JUMP_PORT),
+            "-o",
+            "IdentitiesOnly=yes",
+            "-o",
+            "IdentityAgent=none",
+            "-o",
+            "ExitOnForwardFailure=yes",
+            "-o",
+            "ServerAliveInterval=30",
+            "-o",
+            "BatchMode=yes",  # never prompt; fail instead
+            "-o",
+            "StrictHostKeyChecking=accept-new",  # remember the jump host the first time; refuse if its key changes
+            "-N",
+            "-L",
+            f"{{port}}:{JUMP_MONGO_HOST}:27017",
+            jump,
+        ],
+        "SSH tunnel to prod Mongo",
+    )
+    client = pymongo.MongoClient(uri, serverSelectionTimeoutMS=20000)
+    return client, client[PROD_DB]
+
+
+# --- run record ---
+
+
+def save_run(run_dir, run):
+    with open(os.path.join(run_dir, "run.json"), "w") as f:
+        f.write(json_util.dumps(run, indent=1, ensure_ascii=False))
+
+
+def load_run(run_dir):
+    with open(os.path.join(run_dir, "run.json")) as f:
+        return json_util.loads(f.read())
+
+
+def prune_old_runs():
+    """Delete records of finished runs (done or undone) older than KEEP_RUNS_DAYS.
+    Unfinished ones are kept: --undo and --resume need them."""
+    if not os.path.isdir(RUNS_DIR):
+        return
+    cutoff = time.time() - KEEP_RUNS_DAYS * 86400
+    for name in os.listdir(RUNS_DIR):
+        run_dir = os.path.join(RUNS_DIR, name)
+        try:
+            if os.path.getmtime(run_dir) < cutoff and load_run(run_dir).get("status") in ("done", "undone"):
+                shutil.rmtree(run_dir)
+        except (OSError, ValueError):
+            continue
+
+
+# --- steps ---
+
+
+def check_pod(target, run_dir, run, expect_present, pod):
+    """Does this pod's own gunicorn serve the books (or, after an undo, not)?"""
+    args = {"titles": run["books"], "expect_present": expect_present, "host": target["host"]}
+    result = run_in_pod(target["context"], None, book_copy.POD_CHECK_SCRIPT, args, "POD_CHECK", pod=pod)
+    if result["wrong"]:
+        raise SystemExit(f"{pod}: {result['wrong'][:5]}. Stopped before restarting more pods; --resume {run_dir}")
+    print(f"  {pod}: " + ("serves" if expect_present else "no longer serves") + f" all {len(run['books'])} books")
+
+
+def refresh(target, run_dir, run, expect_present, done_status):
+    # Recorded once, so --resume only restarts the pods this refresh hasn't restarted yet.
+    if not run.get("refresh_started"):
+        run["refresh_started"] = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        save_run(run_dir, run)
+    print("Dropping the shared-cache keys new processes read ...")
+    run_in_pod(
+        target["context"],
+        target["web_pods"],
+        book_copy.PREPARE_SCRIPT,
+        {"keys": book_copy.SHARED_CACHE_KEYS},
+        "PREPARE_RESULT",
+    )
+    print(f"Restarting {target['web_pods']}* one at a time, {POD_WARMUP_SECONDS // 60} minutes apart ...")
+    restart_one_by_one(
+        target["context"],
+        target["web_pods"],
+        run["refresh_started"],
+        lambda pod: check_pod(target, run_dir, run, expect_present, pod),
+    )
+    print("Checking every web pod ...")
+    for pod in sorted(pods(target["context"], target["web_pods"])):
+        check_pod(target, run_dir, run, expect_present, pod)
+    result = run_in_pod(
+        target["context"],
+        target["web_pods"],
+        book_copy.FINISH_SCRIPT,
+        {"titles": run["books"], "expect_present": expect_present},
+        "FINISH_RESULT",
+    )
+    print("Finished:", result)
+    if result["toc_wrong"]:
+        state = "missing from" if expect_present else "still in"
+        raise SystemExit(f"{state} the rebuilt TOC: {result['toc_wrong']}. Run again: --resume {run_dir}")
+    run["status"] = done_status
+    run.pop("refresh_started", None)  # an undo after this copy refreshes afresh
+    save_run(run_dir, run)
+
+
+def copy(args, tunnels):
+    target = target_for(args.to_cauldron)
+    print(f"Validating on {args.cauldron}, in a scratch pod (the ORM loads a whole library) ...")
+    scratch = f"{args.cauldron}-book-copy-{datetime.datetime.now().strftime('%H%M%S')}"
+    with scratch_pod(DEV_CONTEXT, f"{args.cauldron}-web-", scratch) as pod:
+        output = run_detached(
+            DEV_CONTEXT,
+            pod,
+            book_copy.SOURCE_SCRIPT,
+            {"titles": args.titles, "category": args.category.split("/") if args.category else None},
+        )
+    report = book_copy.parse_source_output(output)
+    print(f"Validated {len(report['books'])} books (peak memory {report.get('peak_memory_mb')} MB).")
+    _, src = cauldron_db(tunnels, report["mongo"])
+    client, dst = target_db(target, args, tunnels)
+    plan = book_copy.build_plan(report, src, dst, dest=target["name"])
+    print(plan.summary())
+
+    if plan.errors:
+        raise SystemExit("Fix the errors above first; nothing was inserted.")
+    if not args.execute:
+        print("Dry run: nothing was inserted. Rerun with --execute.")
+        return
+    if not plan.books:
+        raise SystemExit("Nothing to copy.")
+    if not client.admin.command("hello").get("isWritablePrimary"):
+        raise SystemExit(f"{target['name']} Mongo is not a writable primary here; nothing was inserted.")
+    if input(f"Insert {len(plan.books)} books into {target['name']}? type '{target['name']}': ") != target["name"]:
+        raise SystemExit("aborted")
+
+    # The record of an executed run is what --undo and --resume work from.
+    run_dir = os.path.join(RUNS_DIR, datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
+    os.makedirs(run_dir)
+    run = {
+        "status": "copying",
+        "cauldron": args.cauldron,
+        "target": target["name"],
+        "books": plan.books,
+        "dropped": plan.dropped,
+        "skipped_links": plan.skipped_links[:50],
+        "inserted": {},
+    }
+    save_run(run_dir, run)
+    print(f"Run record: {run_dir}")
+
+    def record(coll, ids):
+        run["inserted"][coll] = ids
+        save_run(run_dir, run)
+
+    try:
+        book_copy.execute(plan, dst, record)
+    except Exception as e:
+        raise SystemExit(f"Insert failed: {e}\nRemove what was inserted: --undo {run_dir}")
+    run["status"] = "copied, refreshing"
+    save_run(run_dir, run)
+    print("Inserted:", {c: len(ids) for c, ids in run["inserted"].items()})
+    refresh(target, run_dir, run, expect_present=True, done_status="done")
+    print(f"Done. If the books look wrong on the site: --undo {run_dir} (kept {KEEP_RUNS_DAYS} days)")
+
+
+def undo(args, tunnels):
+    run = load_run(args.undo)
+    if run["status"] == "undone":
+        raise SystemExit("this run was already undone")
+    target = target_for(run.get("target"))
+    _, dst = target_db(target, args, tunnels)
+    n = sum(len(ids) for ids in run["inserted"].values())
+    if input(f"Delete the {n} documents this run inserted into {target['name']}? type 'undo': ") != "undo":
+        raise SystemExit("aborted")
+    run["status"] = "undoing"
+    save_run(args.undo, run)
+    print("Deleted:", book_copy.undo(dst, run["inserted"]))
+    run["status"] = "undone, refreshing"
+    save_run(args.undo, run)
+    refresh(target, args.undo, run, expect_present=False, done_status="undone")
+
+
+def resume(run_dir):
+    """Finish a run that stopped part way: whatever its status says is left (today: the refresh)."""
+    run = load_run(run_dir)
+    status, target = run["status"], target_for(run.get("target"))
+    if status == "copied, refreshing":
+        refresh(target, run_dir, run, expect_present=True, done_status="done")
+    elif status == "undone, refreshing":
+        refresh(target, run_dir, run, expect_present=False, done_status="undone")
+    elif status in ("copying", "undoing"):
+        # Part of the inserts/deletes may not have happened; undo is exact either way (deletes by id).
+        raise SystemExit(f"stopped while {status}; run --undo {run_dir}")
+    else:
+        raise SystemExit(f"nothing to resume: the run is {status}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--titles", nargs="*", default=[])
+    p.add_argument("--category", help="slash-separated path: every index under it on the cauldron")
+    p.add_argument("--cauldron", help="cauldron name (its web pods are <name>-web-*)")
+    p.add_argument("-f", "--key-file", help="private key for prod's SSH jump host")
+    p.add_argument("--to-cauldron", metavar="NAME", help="rehearse: copy into this cauldron instead of prod")
+    p.add_argument("--execute", action="store_true", help="insert and refresh (default: dry run)")
+    p.add_argument("--undo", metavar="RUN_DIR", help="remove the books that run copied (deletes what it inserted)")
+    p.add_argument("--resume", metavar="RUN_DIR", help="finish a run that stopped part way")
+    args = p.parse_args()
+
+    prune_old_runs()
+
+    if args.resume:
+        resume(args.resume)
+
+    elif args.undo:
+        with Tunnels() as tunnels:
+            undo(args, tunnels)
+
+    else:  # the normal case: copy books
+        if not (args.cauldron and (args.titles or args.category)):
+            p.error("give --cauldron and --titles or --category")
+        if args.to_cauldron == args.cauldron:
+            p.error("--to-cauldron must be a different cauldron")
+        with Tunnels() as tunnels:
+            copy(args, tunnels)
+
+
+if __name__ == "__main__":
+    main()
