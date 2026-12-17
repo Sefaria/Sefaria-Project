@@ -26,20 +26,21 @@ data:
         exit 1
     fi
 
-    # Rotation: remove snapshots from 3 weeks ago
-    for COLLECTION in history linker_output webpages_text; do
-      gsutil rm "gs://${BUCKET}/${PREFIX}${COLLECTION}_${three_weeks_ago}.archive.gz" || true
-    done
-
-    # Upload each collection as its own archive; refuse empty or missing files.
+    # Upload each collection as its own archive; refuse missing or tiny files.
     for COLLECTION in history linker_output webpages_text; do
       FILE="${DATADIR}/extra/${COLLECTION}.archive.gz"
-      if [ ! -s "${FILE}" ]; then
-          echo "ERROR: ${FILE} missing or empty"
+      if [ ! -f "${FILE}" ] || [ "$(wc -c < "${FILE}")" -lt 1024 ]; then
+          echo "ERROR: ${FILE} missing or implausibly small"
           exit 1
       fi
       echo "Uploading ${COLLECTION} dump"
       gsutil cp "${FILE}" "gs://${BUCKET}/${PREFIX}${COLLECTION}_${today}.archive.gz"
+    done
+
+    # Rotation, only after every upload succeeded: remove snapshots from 3 weeks ago.
+    # Older files from skipped runs are not pruned here.
+    for COLLECTION in history linker_output webpages_text; do
+      gsutil rm "gs://${BUCKET}/${PREFIX}${COLLECTION}_${three_weeks_ago}.archive.gz" || true
     done
 
     echo "Extra backup upload complete"

@@ -50,13 +50,19 @@ data:
     mkdir -p "${DATADIR}/extra"
     for COLLECTION in history linker_output webpages_text; do
       echo "Dumping ${COLLECTION} collection"
+      attempt=1
       until mongodump --uri="$URI" -v -d "$DATABASE" \
         --collection="${COLLECTION}" \
         --archive="${DATADIR}/extra/${COLLECTION}.archive.gz" --gzip
       do
-        echo "mongodump failed, retrying in 5s..."
         rm -f "${DATADIR}/extra/${COLLECTION}.archive.gz"
-        sleep 5
+        if [ "${attempt}" -ge 3 ]; then
+          echo "ERROR: mongodump of ${COLLECTION} failed ${attempt} times"
+          exit 1
+        fi
+        attempt=$((attempt + 1))
+        echo "mongodump failed, retrying in 30s..."
+        sleep 30
       done
     done
 
