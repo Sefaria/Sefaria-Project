@@ -63,6 +63,10 @@ RULES = [
      rf"({BLANK}|\s*#.*|\s*map \$\S+ \$(uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d|request_uri_scrubbed|referer_scrubbed) \{{"
      r"|\s*\"~\*.*\" .*;|\s*default \$(request_uri|http_referer|uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d);|\s*\}|\s*log_format structured .*)"),
     ("staging sync-postgres CronJob", ("staging",), "CronJob", r"sync-postgres", r".*"),
+    # Prod only: the weekly extra Mongo backup (history, linker_output, webpages_text) is off in staging and preprod.
+    # Its two scripts switch from raw dumps plus tarballs to one gzip archive per collection, to fit the scratch volume.
+    # Only the script bodies may change; the CronJob that runs them must still render the same.
+    ("prod extra Mongo backup scripts", ("prod",), "ConfigMap", r"^(create|upload)-extra-backup-dumps-", r".*"),
     # Not in the plan's list: one comment line in the ClientTrafficPolicy, a no-op for Kubernetes.
     ("ClientTrafficPolicy comment", ENVS, "ClientTrafficPolicy", r".*", rf"({BLANK}|\s*# Port 80 still serves the site here.*)"),
     # Only where nginx.disableScraping is on; not prod, so the header showing up there still fails.
