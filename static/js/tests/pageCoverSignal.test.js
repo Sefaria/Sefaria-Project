@@ -45,6 +45,20 @@ const stubApp = (pageCovers = null) => {
   return stub;
 };
 
+describe("ReaderApp: My Siddur's login", () => {
+  test('the in-app login page with the panels closed, so the mobile header shows; source my_siddur', () => {
+    const path = '/login?next=%2Fapi%2Fsiddur%2Fsave-choice';
+    expect(ReaderApp.prototype.mySiddurLoginState(path)).toEqual({
+      panels: [],
+      showAuth: true,
+      authPath: path,
+      authSource: 'my_siddur',
+      authView: null,
+      showSignUpModal: false,
+    });
+  });
+});
+
 describe('ReaderApp page covers', () => {
   const covered = (stub) => ReaderApp.prototype.isPageCovered.call(stub);
 

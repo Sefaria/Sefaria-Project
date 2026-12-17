@@ -23,7 +23,6 @@ import CalendarsPage from './CalendarsPage';
 import MySiddurSheet, { MySiddurButton } from './MySiddurSheet';
 import {
   hasChoice,
-  goTo,
   isPickerSeen,
   isSiddurPersonalizationOn,
   markPickerSeen,
@@ -518,19 +517,12 @@ class ReaderPanel extends Component {
   loginWithMySiddurChoice(nusach, book) {
     // Login or registration with the choice chained: login's `next` is the save-on-login view,
     // whose own `next` is where the reader lands (the switched place when the siddur changes).
-    // The sheet stays up, its buttons off, until the browser leaves, so the siddur does not show
-    // again in between; and the login page is a full page load, the same page (header and all)
-    // that /login gives anywhere on the site.
+    // The sheet stays up, its buttons off, while the switch is looked up, so the siddur does not
+    // show again in between; then ReaderApp swaps the page for its login page in one step.
     setChoice(nusach, book);
     this.setState({ mySiddurLeaving: true });
-    // Back from login out of the browser's page cache: the choice is kept for the visit, so the
-    // sheet closes rather than staying frozen.
-    window.addEventListener(
-      'pageshow',
-      (e) => e.persisted && this.setState({ mySiddurLeaving: false, mySiddurOpener: null, mySiddurDismissed: true }),
-      { once: true }
-    );
-    const goToLogin = (landing) => goTo(withNext('/login', saveChoicePath(nusach, book, landing)));
+    const goToLogin = (landing) =>
+      this.props.onMySiddurLogin?.(withNext('/login', saveChoicePath(nusach, book, landing)));
     const here = Sefaria.util.currentPath();
     if (book === this.currentBook()) {
       goToLogin(here);
@@ -1479,6 +1471,7 @@ class ReaderPanel extends Component {
 }
 ReaderPanel.propTypes = {
   pageCovered: PropTypes.bool, // something (the promo modal) covers the page; null while unknown
+  onMySiddurLogin: PropTypes.func, // ReaderApp.handleMySiddurLogin(path): My Siddur's login page
   onMySiddurChange: PropTypes.func, // (open): My Siddur opened or closed, so ReaderApp holds the promo back
   onMySiddurSwitched: PropTypes.func, // (how, book): My Siddur switched siddur, for analytics
   initialState: PropTypes.object,
