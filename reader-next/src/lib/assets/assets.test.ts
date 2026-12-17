@@ -46,6 +46,7 @@ describe("the asset's messages", () => {
     expect(fromAssetSchema.parse({ ...command, word: 2, occurrence: 1 })).toMatchObject({ word: 2, occurrence: 1 });
     expect(fromAssetSchema.safeParse({ ...command, word: -1 }).success).toBe(false);
     expect(fromAssetSchema.safeParse({ type: "clear-highlight" }).success).toBe(true);
+    expect(fromAssetSchema.parse({ ...command, ref: " Genesis 45:4 " })).toMatchObject({ ref: "Genesis 45:4" });
   });
 
   it("drops an asset's messages beyond ten a second", () => {

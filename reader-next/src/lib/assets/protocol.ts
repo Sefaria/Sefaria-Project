@@ -36,19 +36,19 @@ export interface PlaceToAsset {
 }
 export type ToAsset = InitMessage | PlaceToAsset;
 
+const ref = z.string().trim().min(1).max(300);
+
 /** Exact, occurrence-aware source text. No HTML or arbitrary DOM selectors cross the port. */
 export const mediaHighlight = z.discriminatedUnion("type", [
   z.object({ type: z.literal("clear-highlight") }),
   z.object({
-    type: z.literal("highlight"), ref: z.string().min(1).max(500),
+    type: z.literal("highlight"), ref,
     quote: z.string().min(1).max(700),
     occurrence: z.number().int().min(0).max(100).default(0),
     word: z.number().int().min(0).max(150).optional(),
   }),
 ]);
 export type MediaHighlight = z.infer<typeof mediaHighlight>;
-
-const ref = z.string().trim().min(1).max(300);
 export const fromAssetSchema = z.discriminatedUnion("type", [...mediaHighlight.options, z.object({ type: z.literal("place"), ref }), z.object({ type: z.literal("open"), ref })]);
 export type FromAsset = z.infer<typeof fromAssetSchema>;
 
@@ -58,6 +58,8 @@ export const isReady = (data: unknown): boolean =>
 
 /** At most this many messages a second from an asset; the rest are dropped. */
 export const MAX_MESSAGES_PER_SECOND = 10;
+/** Highlight commands have their own budget, so stepping through words cannot starve place and open. */
+export const MAX_HIGHLIGHTS_PER_SECOND = 12;
 /** After the reader sends the asset a place, the asset's own place reports are ignored this long (its echo). */
 export const ECHO_WINDOW_MS = 400;
 

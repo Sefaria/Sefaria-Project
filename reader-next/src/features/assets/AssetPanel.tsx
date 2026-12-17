@@ -8,7 +8,7 @@
  * @feature SHL-093 Asset panel
  */
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { readManifest, htmlTitle } from "~/lib/assets/manifest";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { firstSegment } from "~/lib/text/link-map";
@@ -53,17 +53,27 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
   const highlighter = useMemo(createMediaHighlighter, []);
   const targetId = links.enabled ? leader() : undefined;
   const observer = useRef<MutationObserver | null>(null);
-  useEffect(() => () => {
+  const clearHighlight = useCallback(() => {
     observer.current?.disconnect();
+    observer.current = null;
     highlighter.clear();
-  }, [highlighter, targetId, allowedRefs, panel.asset]);
+  }, [highlighter]);
+  // a new target, manifest or asset drops the marks (targetId, allowedRefs and panel.asset only trigger it)
+  useEffect(() => clearHighlight, [clearHighlight, targetId, allowedRefs, panel.asset]);
+  /** Has this asset's page loaded once? A later load is the page reloading itself: its marks go with the old page. */
+  const loaded = useRef(false);
+  useEffect(() => { loaded.current = false; }, [panel.asset]);
+  const onFrameLoad = () => {
+    if (loaded.current) clearHighlight();
+    loaded.current = true;
+  };
   const channel = useAssetChannel({
     onHighlight: (command) => {
-      observer.current?.disconnect();
       if (command.type === "clear-highlight" || !targetId || !allowedRefs.includes(command.ref)) {
-        highlighter.clear();
+        clearHighlight();
         return;
       }
+      observer.current?.disconnect();
       void import("./media-highlight.css");
       highlighter.set(command);
       const refresh = () => highlighter.refresh(targetId, allowedRefs);
@@ -138,6 +148,7 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
               allow=""
               referrerPolicy="no-referrer"
               loading="eager"
+              onLoad={onFrameLoad}
               {...(srcDoc !== undefined ? { srcDoc } : { src: page?.kind === "url" ? page.url : undefined })}
             />
           </>

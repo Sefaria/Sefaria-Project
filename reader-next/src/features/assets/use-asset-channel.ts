@@ -5,7 +5,7 @@
  * @feature SHL-094 Asset protocol
  */
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
-import { ECHO_WINDOW_MS, fromAssetSchema, isReady, PROTOCOL_VERSION, rateLimiter, type InitMessage, type MediaHighlight, type PlaceCause, type ToAsset } from "~/lib/assets/protocol";
+import { ECHO_WINDOW_MS, fromAssetSchema, MAX_HIGHLIGHTS_PER_SECOND, isReady, PROTOCOL_VERSION, rateLimiter, type InitMessage, type MediaHighlight, type PlaceCause, type ToAsset } from "~/lib/assets/protocol";
 
 export interface AssetChannelOptions {
   frame: RefObject<HTMLIFrameElement | null>;
@@ -30,6 +30,7 @@ export function useAssetChannel(o: AssetChannelOptions) {
 
   useEffect(() => {
     const allow = rateLimiter();
+    const allowHighlight = rateLimiter(MAX_HIGHLIGHTS_PER_SECOND);
     const onWindow = (e: MessageEvent) => {
       const frame = opts.current.frame.current;
       // only our own frame's hello; a second hello (the shim retries) while connected is ignored
@@ -38,13 +39,16 @@ export function useAssetChannel(o: AssetChannelOptions) {
       const channel = new MessageChannel();
       port.current = channel.port1;
       channel.port1.onmessage = (m: MessageEvent) => {
-        if (!allow()) return;
+        const kind = m.data && typeof m.data === "object" ? (m.data as { type?: unknown }).type : undefined;
+        if (!(kind === "highlight" || kind === "clear-highlight" ? allowHighlight : allow)()) return;
         const parsed = fromAssetSchema.safeParse(m.data);
         if (!parsed.success) return;
-        if (parsed.data.type === "highlight" || parsed.data.type === "clear-highlight") {
-          if (!opts.current.driven()) opts.current.onHighlight?.(parsed.data);
+        // a clear is always honoured, so a replay can never leave a stale mark behind
+        if (parsed.data.type === "clear-highlight" || (parsed.data.type === "highlight" && !opts.current.driven())) {
+          opts.current.onHighlight?.(parsed.data);
           return;
         }
+        if (parsed.data.type === "highlight") return;
         if (parsed.data.type === "open") {
           opts.current.onOpen(parsed.data.ref);
           return;

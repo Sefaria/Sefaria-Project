@@ -49,10 +49,12 @@ export function createMediaHighlighter() {
   let current: Exclude<MediaHighlight, { type: "clear-highlight" }> | null = null;
   let lastRoot: Element | null = null;
   let lastKey = "";
-  const clear = () => { current = null; lastRoot = null; lastKey = ""; if (active.delete(id)) paint(); };
+  /** A new command scrolls its word into view once; a later repaint (the segment remounting as the reader scrolls) does not. */
+  let follow = false;
+  const clear = () => { current = null; lastRoot = null; lastKey = ""; follow = false; if (active.delete(id)) paint(); };
   return {
     clear,
-    set(command: MediaHighlight) { if (command.type === "clear-highlight") clear(); else current = command; },
+    set(command: MediaHighlight) { if (command.type === "clear-highlight") clear(); else { current = command; follow = true; } },
     refresh(panelId: string | undefined, allowedRefs: readonly string[]) {
       if (!current) return;
       if (!panelId || !allowedRefs.includes(current.ref)) { clear(); return; }
@@ -62,7 +64,7 @@ export function createMediaHighlighter() {
       if (!root) { lastRoot = null; if (active.delete(id)) paint(); return; }
       const key = JSON.stringify(current);
       const previous = active.get(id);
-      if (root === lastRoot && key === lastKey && previous?.phrase.startContainer.isConnected && !previous.phrase.collapsed) return;
+      if (root === lastRoot && key === lastKey && previous?.phrase.startContainer.isConnected && !previous.phrase.collapsed) { follow = false; return; }
       lastRoot = root; lastKey = key;
       const ranges = sourceRanges(root, current.quote, current.occurrence, current.word);
       if (ranges) active.set(id, ranges); else active.delete(id);
@@ -71,6 +73,8 @@ export function createMediaHighlighter() {
       // Move only the linked column; never scroll the outer page away from its media player.
       const scroller = panel?.querySelector<HTMLElement>("[data-reader-scroller]");
       const focus = ranges?.word ?? ranges?.phrase;
+      if (!focus || !follow) return;
+      follow = false;
       if (scroller && focus && /auto|scroll/.test(getComputedStyle(scroller).overflowY) && typeof focus.getBoundingClientRect === "function") {
         const bounds = scroller.getBoundingClientRect(), rect = focus.getBoundingClientRect();
         if (rect.height > 0 && (rect.top < bounds.top + 36 || rect.bottom > bounds.bottom - 36))
