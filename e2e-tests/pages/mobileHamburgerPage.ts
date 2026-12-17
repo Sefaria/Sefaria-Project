@@ -167,9 +167,9 @@ export class MobileHamburgerPage extends HelperBase {
   }
 
   /**
-   * Logout link rendered in place of the Sign up / Log in pair when
-   * `Sefaria._uid` is truthy. JSX (Header.jsx):
-   *   `<a className="logout" href={getLogoutUrl()}>… Logout</a>`
+   * Logout link, the last item of the menu when `Sefaria._uid` is truthy
+   * (logged-out users get the Sign up • Log in row at the top instead).
+   * JSX (Header.jsx): `<a className="logout" href={getLogoutUrl()}>…</a>`
    */
   private get logoutLink(): Locator {
     return this.navMenu.locator('a.logout');
@@ -541,8 +541,8 @@ export class MobileHamburgerPage extends HelperBase {
   // (provider buttons + "Continue with Email") before any email/password
   // form is on screen.
   //
-  // The Log in / Sign up links in the mobile menu are `AuthNavLink`
-  // (Header.jsx) — real `/login` / `/register` hrefs whose onClick calls
+  // The Sign up / Log in links in the mobile menu's top row are `AuthNavLink`s
+  // inside `MobileAuthRow` (Header.jsx) — real `/login` / `/register` hrefs whose onClick calls
   // `openURL` to swap in AuthPage as an in-app transition, not a full-page
   // navigation.
 

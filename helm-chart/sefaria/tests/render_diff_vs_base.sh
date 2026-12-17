@@ -55,6 +55,10 @@ RULES = [
      rf"({BLANK}|\s*#.*|\s*try:|\s*except Exception:|\s*pass|\s*if os\.path\.exists\(.*\):|\s*logger_class = .*)"),
     ("DEVELOPER_SETTINGS_* entries", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*DEVELOPER_SETTINGS_(ENABLED|STAFF_ONLY)\b.*)"),
+    ("POWERED_BY_SUBMISSION_EMAIL entry", ENVS, "ConfigMap", r"^local-settings-",
+     rf"({BLANK}|\s*POWERED_BY_SUBMISSION_EMAIL: \"[^\"]*\")"),
+    ("auth-service help URL", ENVS, "Deployment", r"-auth-service$",
+     rf"({BLANK}|\s*value: \"https://developers\.sefaria\.org/[^\"]*\")"),
     ("nginx log_format and scrub maps", ENVS, "ConfigMap", r"^nginx-conf-",
      rf"({BLANK}|\s*#.*|\s*map \$\S+ \$(uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d|request_uri_scrubbed|referer_scrubbed) \{{"
      r"|\s*\"~\*.*\" .*;|\s*default \$(request_uri|http_referer|uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d);|\s*\}|\s*log_format structured .*)"),
@@ -64,6 +68,12 @@ RULES = [
     # Only where nginx.disableScraping is on; not prod, so the header showing up there still fails.
     ("non-prod X-Robots-Tag noindex", ("staging", "preprod"), "ConfigMap", r"^nginx-conf-",
      rf"({BLANK}|\s*#.*|\s*add_header X-Robots-Tag \"noindex, nofollow\" always;)"),
+    # Prod only: staging and preprod serve "Disallow: /", and any change to that still fails.
+    # A bare "Disallow: /" is allowed because the AI-training group has one; this check sees lines, not
+    # groups, so it can't tell that one from a "Disallow: /" under "User-agent: *". Review such a diff by eye.
+    ("robots.txt crawler rules", ("prod",), "ConfigMap", r"^robots-txt-",
+     rf"({BLANK}|\s*#.*|\s*Disallow: /\S*|\s*Allow: /\S+|\s*User-agent: [\w-]+|\s*Crawl-delay: 2"
+     r"|\s*Sitemap: https://www\.sefaria\.org(\.il)?/static/sitemaps/(en|he)/sitemapindex\.xml)"),
 ]
 
 
