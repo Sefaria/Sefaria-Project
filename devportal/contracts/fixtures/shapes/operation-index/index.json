@@ -1,6 +1,6 @@
 {
   "contractVersion": 1,
-  "specSha": "c6e1f7e4227cef3af7c9c824f9b5d880b5af332f777adb989e1a6c10185ecfa4",
+  "specSha": "07594269625c84135a559dbfa2b5cee4a0bf1c940dee54aa7ff77668015ce622",
   "operations": [
     {
       "operationId": "get-v3-texts",

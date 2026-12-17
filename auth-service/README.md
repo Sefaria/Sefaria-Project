@@ -44,7 +44,7 @@ Later phases are specified in the Sefaria wiki page `wiki/meta/spec-2026-09-30-a
 
 Env vars (cmd/authsvc): HTTP_ADDR=:8080 GRPC_ADDR=:9090 AUTH_MODE=enforce|observe
 GATED_PATHS=/api/knn-search METERED_PATHS PG_DSN PG_NOTIFY_CHANNEL=sefaria_apikeys RELOAD_INTERVAL=60s
-SHUTDOWN_DRAIN=5s HELP_URL=https://developers.sefaria.org/#. An empty PG_NOTIFY_CHANNEL disables the listener and
+SHUTDOWN_DRAIN=5s HELP_URL=https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#. An empty PG_NOTIFY_CHANNEL disables the listener and
 leaves only the periodic reload. The chart sets METERED_PATHS and SHUTDOWN_DRAIN from its values.
 
 PG_DSN comes from the cluster Secret `auth-service-registry` (key `AUTH_PG_DSN`): a read-only role

@@ -106,6 +106,10 @@ A husky pre-commit hook and the `Linting` GitHub workflow enforce it. Run `npm r
 with explanatory comments. See [`docs/linting.md`](./docs/linting.md); the one-time bulk cleanup procedure is in
 [`docs/runbooks/linting-rollout.md`](./docs/runbooks/linting-rollout.md).
 
+### 11. UI Strings Are Added and Changed Only in Weblate
+
+Add a translatable UI string key, or change its text or translation, only in [Weblate](https://weblate.sefaria.org), never by editing `static/js/sefaria/i18n/interface/*.json` directly; Weblate opens its own `chore(i18n): Translations update` PRs from the `weblate` branch. If code needs a new key, the code references the ID and the product team creates the key in Weblate. Why: direct edits conflict with Weblate's copy and have to be resolved by hand.
+
 ## External References
 
 - **Public API docs**: https://developers.sefaria.org/docs/welcome

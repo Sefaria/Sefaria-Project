@@ -468,7 +468,8 @@ function Credentials() {
   const scheme = primaryScheme(op);
   if (scheme === null) return null;
   const id = `dp-api-key-${scheme.scheme}`;
-  const help = scheme.description.replace(/`/g, '');
+  // Plain text: the scheme's description is Markdown (code marks, links).
+  const help = scheme.description.replace(/`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
   return (
     <section className={`${styles.section} ${styles.credentials}`}>
       <header className={styles.sectionHeader}>

@@ -1,6 +1,6 @@
 {
   "contractVersion": 1,
-  "specSha": "c6e1f7e4227cef3af7c9c824f9b5d880b5af332f777adb989e1a6c10185ecfa4",
+  "specSha": "07594269625c84135a559dbfa2b5cee4a0bf1c940dee54aa7ff77668015ce622",
   "operationId": "post-find-refs",
   "method": "post",
   "path": "/api/find-refs",
@@ -123,6 +123,44 @@
                     "type": "object"
                   }
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "status": "403",
+      "description": "The `x-api-key` is limited to its project's website, and the request's `Origin` header is missing or not on that website's domain or its subdomains. Only returned when a key limited to a website is sent.",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "description": "Error returned by the API key check, before the request reaches the endpoint.",
+            "required": ["error", "code", "help"],
+            "properties": {
+              "error": {
+                "type": "string",
+                "description": "A readable explanation of the error."
+              },
+              "code": {
+                "type": "string",
+                "enum": ["api_key_required", "api_key_invalid", "origin_not_allowed"],
+                "description": "`api_key_required`: the endpoint requires a key and no `x-api-key` header was sent (a key sent in `Authorization` instead gets this code, with a hint in `error`). `api_key_invalid`: the `sfr_` key is unknown or revoked, `x-api-key` was sent more than once, or, on an endpoint that requires a key, the value doesn't start with `sfr_`. `origin_not_allowed`: the key is limited to a website and the request's `Origin` isn't it."
+              },
+              "help": {
+                "type": "string",
+                "format": "uri",
+                "description": "Link to the developer docs for this error."
+              }
+            }
+          },
+          "examples": {
+            "origin_not_allowed": {
+              "value": {
+                "error": "This key only accepts requests from its registered domain and its subdomains, and a request without an Origin header is not one. Turn the restriction off for keys used from a server, script, app or agent.",
+                "code": "origin_not_allowed",
+                "help": "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#origin_not_allowed"
               }
             }
           }

@@ -152,13 +152,15 @@ describe('B. Parameters', () => {
 
 describe('C. Responses', () => {
   it('reads "Response" for one status and "Responses" for several, with h3 > button toggles and one h1', () => {
-    const { unmount } = setup('get-v3-texts');
+    // Every operation of the API has several (each can answer 403 to a key limited to a website), so cut one down.
+    const op = operation('get-v3-texts');
+    const { unmount } = render(<Endpoint op={{ ...op, responses: op.responses.slice(0, 1) }} apiOrigin={ORIGIN} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Response' })).toBeInTheDocument();
     unmount();
     setup('post-find-refs');
     expect(screen.getByRole('heading', { level: 2, name: 'Responses' })).toBeInTheDocument();
     const toggles = screen.getAllByRole('heading', { level: 3 }).map((h) => within(h).getByRole('button'));
-    expect(toggles.map((t) => t.getAttribute('aria-expanded'))).toEqual(['true', 'false']);
+    expect(toggles.map((t) => t.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false']);
     expect(toggles[0]).toHaveAccessibleName(/^200/);
     expect(document.querySelectorAll('h1')).toHaveLength(1);
   });

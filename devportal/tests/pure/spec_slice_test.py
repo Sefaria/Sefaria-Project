@@ -1,6 +1,11 @@
-"""The per-path slice of devportal.spec equals the `# OpenAPI definition` block of live's endpoint `.md`
-page (research/reference/data/get-v3-texts.live.md), and is well formed for every operation."""
+"""The per-path slice of devportal.spec matches the `# OpenAPI definition` block of live's endpoint `.md`
+page (research/reference/data/get-v3-texts.live.md), and is well formed for every operation.
 
+docs/openAPI.json has changed since that page was captured (API keys, new responses), so the comparison with live
+runs on the captured block itself with unrelated paths, tags and components added back: slicing must return the block.
+"""
+
+import copy
 import json
 import re
 from pathlib import Path
@@ -12,6 +17,7 @@ from devportal.spec import Spec, load_spec
 REPO = Path(__file__).resolve().parents[3]
 LIVE_MD = REPO / "docs" / "dev-portal" / "research" / "reference" / "data" / "get-v3-texts.live.md"
 FENCE = re.compile(r"\n# OpenAPI definition\n\n```json\n(?P<json>.*)\n```\s*$", re.DOTALL)
+V3_TEXTS = "/api/v3/texts/{tref}"
 
 
 @pytest.fixture(scope="module")
@@ -26,26 +32,53 @@ def live_block():
     return match.group("json")
 
 
-def test_get_v3_texts_slice_equals_live(spec, live_block):
-    assert spec.slice_for_operation("get-v3-texts") == json.loads(live_block)
+@pytest.fixture(scope="module")
+def captured(live_block):
+    """A definition like the one live sliced: its block for v3 texts, plus things that path does not use."""
+    document = copy.deepcopy(json.loads(live_block))
+    document["tags"].append({"name": "Other", "description": "Not used by v3 texts"})
+    document["paths"]["/api/other"] = {
+        "get": {
+            "operationId": "get-other",
+            "tags": ["Other"],
+            "responses": {
+                "200": {
+                    "description": "OK",
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Other"}}},
+                }
+            },
+        }
+    }
+    document["components"]["schemas"]["Other"] = {"type": "object"}
+    document["x-internal"] = True
+    return Spec(document)
 
 
-def test_get_v3_texts_slice_text_equals_live_byte_for_byte(spec, live_block):
+def test_slice_equals_live(captured, live_block):
+    assert captured.slice_for_path(V3_TEXTS) == json.loads(live_block)
+
+
+def test_slice_text_equals_live_byte_for_byte(captured, live_block):
     # Not only the same data: the same key order and formatting, so the .md export can embed it as is.
-    assert spec.slice_json("get-v3-texts") == live_block
+    assert captured.dump_slice(captured.slice_for_path(V3_TEXTS)) == live_block
 
 
 def test_slice_shape(spec):
     sl = spec.slice_for_operation("get-v3-texts")
-    assert list(sl) == ["openapi", "info", "servers", "tags", "paths", "components"]
+    assert list(sl) == ["openapi", "info", "servers", "security", "tags", "paths", "components"]
     assert sl["tags"] == [{"name": "Text", "description": "Operations related to retrieving texts"}]
     # Transitive: `ref` is reached only through v3TextsJson; spec order is kept.
-    assert list(sl["components"]["schemas"]) == [
+    schemas = list(sl["components"]["schemas"])
+    assert [
+        name for name in schemas if name in ("ref", "v3TextsJson", "v3AvailableVersionsTextJson", "v3TextVersionsJSON")
+    ] == [
         "ref",
         "v3TextsJson",
         "v3AvailableVersionsTextJson",
         "v3TextVersionsJSON",
     ]
+    # The key every operation accepts comes with its scheme.
+    assert list(sl["components"]["securitySchemes"]) == ["ApiKeyAuth"]
 
 
 def _refs(node):

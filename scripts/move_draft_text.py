@@ -205,7 +205,6 @@ if __name__ == "__main__":
         help="Enter step size for link posting.  Size of 400 means links are posted 400 at a time.",
     )
     args = parser.parse_args()
-    print(args)
     if not args.apikey:
         raise argparse.ArgumentTypeError("The API key must be supplied or be present by default on the server")
     if args.versionlist:

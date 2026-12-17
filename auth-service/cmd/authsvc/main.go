@@ -74,7 +74,7 @@ func main() {
 
 	cfg := authz.Config{
 		Mode:    authz.Mode(envOr("AUTH_MODE", "enforce")),
-		HelpURL: envOr("HELP_URL", "https://developers.sefaria.org/#"),
+		HelpURL: envOr("HELP_URL", "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#"),
 	}
 	gatedPaths, err := parseGatedPaths(os.Getenv("GATED_PATHS"))
 	if err != nil {

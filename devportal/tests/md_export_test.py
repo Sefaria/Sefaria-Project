@@ -132,6 +132,14 @@ def expected_text(slug, path):
     for live, ours, _reason in DEVIATIONS.get(slug, []):
         assert live in text, f"{slug}: registered deviation {live!r} is no longer in live's text"
         text = text.replace(live, ours)
+    if path == LIVE_ENDPOINT_SAMPLE:
+        # docs/openAPI.json has changed since live's page was captured (API keys, new responses): the page is
+        # compared up to its definition block, which must be today's slice (spec_slice_test covers the slicing).
+        from devportal.spec import load_spec  # noqa: PLC0415
+
+        before, marker, _block = text.partition("\n# OpenAPI definition\n")
+        assert marker, "no OpenAPI definition block in live's endpoint page"
+        text = f"{before}{marker}\n```json\n{load_spec().slice_json(slug)}\n```"
     return without_updated_at(text)
 
 

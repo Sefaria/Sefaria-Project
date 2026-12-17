@@ -223,11 +223,13 @@ function requestBodyOf(root: JsonObject, raw: Json | undefined): OperationReques
 }
 
 /**
- * The apiKey-in-header schemes a security requirement list names, once each, in order (`security: []` and a missing
- * list require nothing). Other scheme kinds are skipped: the Sefaria API uses none.
+ * The apiKey-in-header schemes a security requirement list requires, once each, in order (`security: []`, a missing
+ * list and a list that allows no key require nothing). Other scheme kinds are skipped: the Sefaria API uses none.
  */
 function securityOf(root: JsonObject, raw: Json | undefined): OperationSecurity[] {
   if (!Array.isArray(raw)) return [];
+  // An empty requirement (`{}`) among the alternatives means the call also works with no key: nothing is required.
+  if (raw.some((requirement) => isObject(requirement) && Object.keys(requirement).length === 0)) return [];
   const components = isObject(root.components) ? root.components : {};
   const schemes = isObject(components.securitySchemes) ? components.securitySchemes : {};
   const out: OperationSecurity[] = [];

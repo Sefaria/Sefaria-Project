@@ -36,7 +36,7 @@ describe('buildSpec', () => {
         scheme: 'ApiKeyAuth',
         in: 'header',
         name: 'x-api-key',
-        description: expect.stringContaining('Developer Settings') as unknown as string,
+        description: expect.stringContaining('developer settings') as unknown as string,
       },
     ]);
   });
@@ -139,8 +139,8 @@ describe('buildSpec', () => {
   });
 
   it('keeps responses in the spec order, including integer-like status keys', () => {
-    expect(byId.get('post-find-refs')!.responses.map((r) => r.status)).toEqual(['202', '200']);
-    expect(byId.get('get-async-task-status')!.responses.map((r) => r.status)).toEqual(['202', '200', '500']);
+    expect(byId.get('post-find-refs')!.responses.map((r) => r.status)).toEqual(['202', '200', '403']);
+    expect(byId.get('get-async-task-status')!.responses.map((r) => r.status)).toEqual(['202', '200', '500', '403']);
   });
 
   it('parses JSON exactly as JSON.parse does', () => {
