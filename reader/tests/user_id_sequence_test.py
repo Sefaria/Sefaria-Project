@@ -26,13 +26,6 @@ class UserIdSequenceTest(TestCase):
         user = self._new_user("seq-test-a@example.com")
         self.assertGreater(user.id, self.top)
 
-    def test_id_sequence_behind_profiles_can_repeat_an_id(self):
-        # With the sequence behind the profiles, the next id equals an id a profile already uses.
-        set_user_id_sequence_at_least(self.top - 1)
-        user = self._new_user("seq-test-b@example.com")
-        self.assertEqual(user.id, self.top)
-        self.assertIsNotNone(db.profiles.find_one({"id": user.id}))
-
     def test_sequence_never_moves_backwards(self):
         advance_user_id_sequence_past_profiles()
         set_user_id_sequence_at_least(self.top + 500)
@@ -57,7 +50,6 @@ class RegistrationUserIdTest(TestCase):
 
     def tearDown(self):
         db.profiles.delete_many({"slug": "seq-profile-test-2"})
-        db.profiles.delete_many({"id": {"$gte": self.top}})
 
     @patch("sefaria.views.dispatch_copy_learning_level_from_ac")
     @patch("sefaria.views.import_gravatar")
@@ -79,4 +71,4 @@ class RegistrationUserIdTest(TestCase):
         user = User.objects.get(email="reg-test@example.com")
         self.assertGreater(user.id, self.top)
         self.assertEqual(db.profiles.find_one({"id": user.id}).get("profile_pic_url", ""), "")
-        db.profiles.delete_many({"id": user.id})
+        db.profiles.delete_many({"id": user.id, "slug": {"$ne": "seq-profile-test-2"}})

@@ -7,7 +7,7 @@ in use. Advancing the sequence only ever moves it forward, and where it is alrea
 (production) the call changes nothing.
 """
 
-from django.db import connection
+from django.db import connection, transaction
 
 from sefaria.system.database import db
 
@@ -18,25 +18,46 @@ def max_profile_id():
 
 
 def set_user_id_sequence_at_least(top):
-    """Move the auth_user id counter so the next id is above `top`. Never moves it back."""
-    with connection.cursor() as cursor:
-        if connection.vendor == "postgresql":
-            cursor.execute("SELECT pg_get_serial_sequence('auth_user', 'id')")
-            seq = cursor.fetchone()[0]
-            if not seq:
-                return None
-            # GREATEST keeps this safe when two requests race: the sequence never moves back.
-            cursor.execute("SELECT setval(%s, GREATEST(%s, (SELECT last_value FROM " + seq + ")))", [seq, top])
-            return cursor.fetchone()[0]
-        if connection.vendor == "sqlite":  # local test database
-            cursor.execute("SELECT seq FROM sqlite_sequence WHERE name = 'auth_user'")
-            row = cursor.fetchone()
-            if row is None:
-                cursor.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('auth_user', %s)", [top])
-            elif row[0] < top:
-                cursor.execute("UPDATE sqlite_sequence SET seq = %s WHERE name = 'auth_user'", [top])
-            return max(top, row[0] if row else 0)
+    """Make the next auth_user id larger than `top`. Never moves the counter back."""
+    if connection.vendor == "postgresql":
+        return _advance_postgres_sequence(top)
+    if connection.vendor == "sqlite":  # local test database
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT OR IGNORE INTO sqlite_sequence (name, seq) SELECT 'auth_user', 0 "
+                "WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'auth_user')"
+            )
+            cursor.execute("UPDATE sqlite_sequence SET seq = %s WHERE name = 'auth_user' AND seq < %s", [top, top])
     return None
+
+
+def _advance_postgres_sequence(top):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_get_serial_sequence('auth_user', 'id')")
+        seq = cursor.fetchone()[0]
+        if not seq:
+            return None
+        quoted = _quote_qualified(connection, seq)
+        # Common case (the sequence is already ahead): a plain read, no lock.
+        if _next_id(cursor, quoted) > top:
+            return None
+        # Otherwise lock the sequence so no nextval() runs between our read and setval(), and re-check.
+        with transaction.atomic():
+            cursor.execute("LOCK TABLE " + quoted + " IN ACCESS EXCLUSIVE MODE")
+            if _next_id(cursor, quoted) <= top:
+                cursor.execute("SELECT setval(%s, %s)", [seq, top])
+        return top
+
+
+def _next_id(cursor, quoted_seq):
+    cursor.execute("SELECT last_value, is_called FROM " + quoted_seq)
+    last_value, is_called = cursor.fetchone()
+    return last_value + 1 if is_called else last_value
+
+
+def _quote_qualified(conn, name):
+    # pg_get_serial_sequence returns schema.name already quoted where needed; re-quote defensively.
+    return name if '"' in name else ".".join(conn.ops.quote_name(part) for part in name.split("."))
 
 
 def advance_user_id_sequence_past_profiles():
