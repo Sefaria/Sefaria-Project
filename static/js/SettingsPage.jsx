@@ -35,6 +35,7 @@ import Select from './common/Select.jsx';
 import { DropdownMenu, DropdownMenuItemWithCallback } from './common/DropdownMenu.jsx';
 import ErrorBanner from './auth/ErrorBanner.jsx';
 import { requiredFieldValidate } from './auth/utils';
+import { useDialogKeys } from './common/useDialogKeys';
 
 /* Interface strings by Weblate key ("developer." keys). tK renders both languages; vK returns the current one. */
 const eBi = (id, params = {}) => {
@@ -284,11 +285,6 @@ const InfoTip = ({ fieldId, wide, icon = 'info', above = false, interactive = fa
   );
 };
 
-/* Escape closes, and the given button takes focus when the dialog opens. */
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/* A modal dialog: focus moves in on open and back on close, Tab stays inside, and Escape closes it. */
 /* True at the header's phone breakpoint (842px and below), updating on resize. It starts false and is set after
    load, so the first render matches the server's; false on the server and in tests. */
 const E_PHONE_QUERY = '(max-width: 842px)';
@@ -357,47 +353,6 @@ const ETipWrap = ({ children }) => {
       {children}
     </span>
   );
-};
-const useDialogKeys = (focusRef, onEscape) => {
-  useEffect(() => {
-    const opener = typeof document !== 'undefined' ? document.activeElement : null;
-    if (focusRef.current) {
-      focusRef.current.focus();
-    }
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        onEscape();
-        return;
-      }
-      if (e.key !== 'Tab' || !focusRef.current) {
-        return;
-      }
-      const dialog = focusRef.current.closest('[role="dialog"], [role="alertdialog"]');
-      const focusable = dialog ? Array.from(dialog.querySelectorAll(FOCUSABLE)) : [];
-      if (!focusable.length) {
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!dialog.contains(document.activeElement)) {
-        e.preventDefault();
-        first.focus();
-      } else if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      if (opener && opener.isConnected && typeof opener.focus === 'function') {
-        opener.focus();
-      }
-    };
-  }, []);
 };
 
 /* One entry per settings section; a new section also needs a panel in SettingsPage and a URL in urls_library.py and
