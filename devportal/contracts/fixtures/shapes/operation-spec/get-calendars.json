@@ -1,0 +1,147 @@
+{
+  "contractVersion": 1,
+  "specSha": "07594269625c84135a559dbfa2b5cee4a0bf1c940dee54aa7ff77668015ce622",
+  "operationId": "get-calendars",
+  "method": "get",
+  "path": "/api/calendars",
+  "server": "https://www.sefaria.org",
+  "tags": ["Calendars"],
+  "title": "Calendars",
+  "description": "Returns the daily or weekly learning schedule for a given date.",
+  "deprecated": false,
+  "parameters": [
+    {
+      "name": "diaspora",
+      "in": "query",
+      "required": false,
+      "description": "When this value is set to `diaspora=1`, the text returned is the weekly Torah reading for the diaspora. When this value is set to `diaspora=0`, the text returned is the Torah reading for Israel. ",
+      "deprecated": false,
+      "schema": {
+        "enum": ["0", "1"],
+        "type": "string"
+      }
+    },
+    {
+      "name": "custom",
+      "in": "query",
+      "required": false,
+      "description": "If available, the weekly _Haftarah_ will be returned for one of the selected customs.",
+      "deprecated": false,
+      "schema": {
+        "enum": ["ashkenazi", "sephardi", "edot%20hamizrach"],
+        "type": "string"
+      }
+    },
+    {
+      "name": "year",
+      "in": "query",
+      "required": false,
+      "description": "By default, the API returns learning for the current date. You can override it by using a combination of the `year`, `day`, and `month` params - all three of which must be used, or else the API will fall back to the default.",
+      "deprecated": false,
+      "schema": {
+        "type": "number"
+      }
+    },
+    {
+      "name": "month",
+      "in": "query",
+      "required": false,
+      "description": "By default, the API returns learning for the current date. You can override it by using a combination of the `year`, `day`, and `month` params - all three of which must be used, or else the API will fall back to the default.",
+      "deprecated": false,
+      "schema": {
+        "type": "number"
+      }
+    },
+    {
+      "name": "day",
+      "in": "query",
+      "required": false,
+      "description": "By default, the API returns learning for the current date. You can override it by using a combination of the `year`, `day`, and `month` params - all three of which must be used, or else the API will fall back to the default.",
+      "deprecated": false,
+      "schema": {
+        "type": "number"
+      }
+    },
+    {
+      "name": "timezone",
+      "in": "query",
+      "required": false,
+      "description": "By default, the API attempts to return the calendar for the client's timezone. If you want the timezone for another region, you can override it. Timezone names are in accordance with [IANA Standards](https://www.iana.org/time-zones)",
+      "deprecated": false,
+      "schema": {}
+    }
+  ],
+  "requestBody": null,
+  "responses": [
+    {
+      "status": "200",
+      "description": "Successful Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "title": "Root Type for CalendarAPIResponse",
+            "description": "A response from the Calendar API",
+            "type": "object",
+            "properties": {
+              "date": {
+                "format": "date",
+                "description": "The datestring for the calendars shown. It should match the values submitted in `year` `month` `day` or should be the current date.",
+                "type": "string"
+              },
+              "timezone": {
+                "description": "An IANA timezone name",
+                "type": "string"
+              },
+              "calendar_items": {
+                "type": "array",
+                "items": {
+                  "description": "A single learning schedule for the selected date",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "status": "403",
+      "description": "The `x-api-key` is limited to its project's website, and the request's `Origin` header is missing or not on that website's domain or its subdomains. Only returned when a key limited to a website is sent.",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "description": "Error returned by the API key check, before the request reaches the endpoint.",
+            "required": ["error", "code", "help"],
+            "properties": {
+              "error": {
+                "type": "string",
+                "description": "A readable explanation of the error."
+              },
+              "code": {
+                "type": "string",
+                "enum": ["api_key_required", "api_key_invalid", "origin_not_allowed"],
+                "description": "`api_key_required`: the endpoint requires a key and no `x-api-key` header was sent (a key sent in `Authorization` instead gets this code, with a hint in `error`). `api_key_invalid`: the `sfr_` key is unknown or revoked, `x-api-key` was sent more than once, or, on an endpoint that requires a key, the value doesn't start with `sfr_`. `origin_not_allowed`: the key is limited to a website and the request's `Origin` isn't it."
+              },
+              "help": {
+                "type": "string",
+                "format": "uri",
+                "description": "Link to the developer docs for this error."
+              }
+            }
+          },
+          "examples": {
+            "origin_not_allowed": {
+              "value": {
+                "error": "This key only accepts requests from its registered domain and its subdomains, and a request without an Origin header is not one. Turn the restriction off for keys used from a server, script, app or agent.",
+                "code": "origin_not_allowed",
+                "help": "https://developers.sefaria.org/docs/how-to-get-and-use-a-sefaria-api-key#origin_not_allowed"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "security": []
+}

@@ -1,0 +1,254 @@
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.new {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 32px;
+  padding: 0 0.625rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.new:hover {
+  background: #f3f4f6;
+}
+
+.newPrimary {
+  border-color: #612854;
+  background: #612854;
+  color: #fff;
+}
+
+.newPrimary:hover {
+  background: #4d1f43;
+}
+
+.newIcon {
+  width: 14px;
+  height: 14px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  border-radius: 6px;
+}
+
+.row:hover {
+  background: #f3f4f6;
+}
+
+.selected,
+.selected:hover {
+  background: #f3e8f0;
+}
+
+.dragging {
+  z-index: 2;
+  opacity: 0.7;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+}
+
+.category {
+  margin-top: 0.75rem;
+}
+
+.list > .category:first-child {
+  margin-top: 0;
+}
+
+.toggle,
+.toggleSpacer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.toggle {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: #e5e7eb;
+}
+
+.toggleIcon {
+  width: 14px;
+  height: 14px;
+}
+
+.title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: #1f2937;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.label {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category .title {
+  color: #4b5563;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kindIcon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: #6b7280;
+}
+
+/* Row actions appear on hover or keyboard focus and sit over the row's end, so they never squeeze the title.
+   #4b5563 keeps 4.5:1 on the hover and selected backgrounds; targets are 24px (DEV-EDIT-038). */
+.actions {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  padding-left: 0.5rem;
+  background: linear-gradient(to right, transparent, #f3f4f6 0.5rem);
+  opacity: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.selected .actions {
+  background: linear-gradient(to right, transparent, #f3e8f0 0.5rem);
+}
+
+.row:hover .actions,
+.row:focus-within .actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+.handle {
+  cursor: grab;
+}
+
+.actionIcon {
+  width: 15px;
+  height: 15px;
+}
+
+.method {
+  flex: none;
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: #e5e7eb;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.methodGet {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.methodPost {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.badge {
+  flex: none;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 0.6875rem;
+  line-height: 1.6;
+}
+
+.badgeDraft {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.empty {
+  color: #6b7280;
+}
+
+.toggle:focus-visible,
+.title:focus-visible,
+.action:focus-visible,
+.new:focus-visible {
+  outline: 2px solid #118cfd;
+  outline-offset: -2px;
+}
+
+.selected .label {
+  color: #4d1f43;
+  font-weight: 500;
+}
