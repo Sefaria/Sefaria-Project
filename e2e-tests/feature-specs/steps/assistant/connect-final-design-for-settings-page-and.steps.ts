@@ -229,7 +229,10 @@ Given('the {string} dialog is open', async ({ visitor }, title: string) => {
     .then((page) =>
       page.getByRole('button', { name: text(visitor, 'assistant_settings.profile.clear.button'), exact: true }).click()
     );
-  await (await settingsPage(visitor)).expectDialog(text(visitor, title));
+  const settings = await settingsPage(visitor);
+  await settings.expectDialog(text(visitor, title));
+  // The dialog takes focus and starts listening for Escape in the same moment: wait for it.
+  await settings.expectFocus(text(visitor, 'developer.common.cancel.button'));
 });
 
 When('I press Escape', async ({ visitor }) => {
