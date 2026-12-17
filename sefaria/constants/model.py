@@ -70,3 +70,9 @@ MIN_SOURCES_FOR_TOPIC_DISPLAY = 3
 # sefaria/helper/library_assistant.py as SETTING_KEY. Defined here, not there, to keep the
 # dependency one-way: that helper imports UserProfile, which writes this key on creation.
 LIBRARY_ASSISTANT_SETTING_KEY = "library_assistant"
+
+# Siddur personalization: the nusach keys an Index may carry in its `nusach` attribute and a
+# reader may store in profile.settings.siddur.nusach. The books of each nusach are SIDDUR_BOOKS in
+# sefaria/helper/siddur.py, which the client receives as siddurBooks.
+NUSACH_KEYS = ("ashkenaz", "sefard", "edot", "chabad")
+SIDDUR_SETTING_KEY = "siddur"

@@ -14,6 +14,8 @@ Each module is self-contained and solves one concern:
 - **`file.py`** — Pillow-based image resizing/thumbnailing to an in-memory `BytesIO`, plus a naive HTTP scrape helper. (Note: lives at `sefaria/helper/file.py`, not `helper/file/file.py`.)
 - **`webpages.py`** — URL normalization with per-domain rule overrides read from the `websites` Mongo collection. (Lives at `sefaria/helper/webpages.py`.)
 - **`linker_index_converter.py`** — Migration toolkit that walks existing `Index` documents and attaches `match_templates`, alt-structures, and dibur-hamatchil metadata consumed by Linker.v3.
+- **`siddur.py`** — My Siddur (siddur personalization): `SIDDUR_BOOKS`, the one list of siddurim offered (nusach, order, English and Hebrew nicknames, pinned versions), and the reader's saved choice `{nusach, book}` (`valid_choice`, `request_choice`, `set_choice`, `clean_settings_update`, `siddur_books_prop`, `is_enabled` for the `siddur_personalization` flag).
+- **`siddur_map.py`** — The only reader of the siddur section map (`data/siddur/siddur-section-map.json`, checked offline in CI by `data/siddur/check_section_map.py`). `resolve_switch(current_ref, target_book)` returns `(ref, how)`, `how` one of `same`, `prayer`, `fallback`, `service`, `book`; served at `/api/siddur/switch`. The map is loaded once per process and never sent to the browser. `Map.resolve_path` is a port of the checker's `Map.resolve` (a test compares them); the port parses the ref with `Ref` so a deep ref such as `..., Pirkei Avot 2:3` matches its section, and returns a parent node's first leaf section so every non-`book` result opens as a text.
 
 ## Key Components
 

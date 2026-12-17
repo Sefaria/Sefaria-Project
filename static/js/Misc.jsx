@@ -2388,10 +2388,16 @@ export const replaceNewLinesWithLinebreaks = (content, options = {}) => {
   return transformValues(content, (s) => s.replace(/\n(?!\n)/g, ' \n'));
 };
 
-const InterruptingMessage = ({ onClose }) => {
+const InterruptingMessage = ({ onClose, onCoverChange, held = false }) => {
   const [interruptingMessageShowDelayHasElapsed, setInterruptingMessageShowDelayHasElapsed] = useState(false);
   const [hasInteractedWithModal, setHasInteractedWithModal] = useState(false);
   const strapi = useContext(StrapiDataContext);
+  // Tells ReaderApp while the modal covers the page, so other overlays (My Siddur) wait for it to
+  // close. While `held` (My Siddur is open) the modal stays hidden; it shows once released.
+  const covering = interruptingMessageShowDelayHasElapsed && !hasInteractedWithModal && !held;
+  useEffect(() => {
+    onCoverChange && onCoverChange(covering);
+  }, [covering]);
 
   const markModalAsHasBeenInteractedWith = (modalName) => {
     localStorage.setItem('modal_' + modalName, 'true');
@@ -2447,7 +2453,7 @@ const InterruptingMessage = ({ onClose }) => {
     }
   }, [strapi.modal]); // execute useEffect when the modal changes
 
-  if (!interruptingMessageShowDelayHasElapsed) return null;
+  if (!interruptingMessageShowDelayHasElapsed || held) return null;
 
   if (!hasInteractedWithModal) {
     return (

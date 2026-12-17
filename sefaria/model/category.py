@@ -694,6 +694,7 @@ class TocTextIndex(TocNode):
         "base_text_order",
         "hidden",
         "corpus",
+        "nusach",
     ]
     title_attrs = {"en": "title", "he": "heTitle"}
 

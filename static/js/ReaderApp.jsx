@@ -160,7 +160,33 @@ class ReaderApp extends Component {
       // A logged-in user's "Hide Ask button" choice; null when logged out. Updated when they flip it,
       // so a remounted <lc-chatbot> gets the current value, not the one from page load.
       chatbotHideLauncher: props.chatbot_hide_launcher ?? null,
+      // What covers the page (the promo modal), keyed by source. Null until mounted: it is
+      // browser-only, so on the server and the first client render the covers are unknown and
+      // overlays that wait on them (My Siddur) stay hidden. The cookie notice is not a cover: My
+      // Siddur opens over it (product, 2026-12-14).
+      pageCovers: null,
+      // My Siddur is open in some panel: the promo modal is held back until it closes.
+      mySiddurOpen: false,
+      // The last siddur switch from My Siddur ({how, book, n}), announced and sent to analytics.
+      mySiddurSwitch: null,
     };
+  }
+  setPageCover = (source, covering) => {
+    this.setState((state) => {
+      const covers = state.pageCovers || {};
+      return covers[source] === !!covering ? null : { pageCovers: { ...covers, [source]: !!covering } };
+    });
+  };
+  setModalCover = (covering) => this.setPageCover('modal', covering);
+  setMySiddurOpen = (open) => {
+    this.setState((state) => (state.mySiddurOpen === !!open ? null : { mySiddurOpen: !!open }));
+  };
+  setMySiddurSwitched = (how, book) => {
+    this.setState((state) => ({ mySiddurSwitch: { how, book, n: ((state.mySiddurSwitch || {}).n || 0) + 1 } }));
+  };
+  isPageCovered() {
+    // null while unknown (server render, before mount), else whether anything covers the page.
+    return this.state.pageCovers === null ? null : Object.values(this.state.pageCovers).some(Boolean);
   }
   setEditorSaveState = (nextState) => {
     this.setState({ editorSaveState: nextState });
@@ -170,6 +196,20 @@ class ReaderApp extends Component {
     // given view (AuthPage's initialView; its choose card when null).
     this.setState({ showAuth: true, authPath: path, authSource: source, authView: view, showSignUpModal: false });
   };
+  handleMySiddurLogin = (path) => this.setState(this.mySiddurLoginState(path));
+  mySiddurLoginState(path) {
+    // My Siddur's login: the in-app auth page (tappable at once, and keeps the `my_siddur` source),
+    // with the panels closed as on a fresh /login, so the mobile header shows as it does there.
+    // Back returns to the siddur: its history entry keeps the panels.
+    return {
+      panels: [],
+      showAuth: true,
+      authPath: path,
+      authSource: 'my_siddur',
+      authView: null,
+      showSignUpModal: false,
+    };
+  }
   authNext() {
     // Where to return after logging in. If the auth page is already open, keep its own `next`
     // rather than nesting /login?next=... inside a new one.
@@ -294,6 +334,8 @@ class ReaderApp extends Component {
     }
 
     resumePendingAuthAttempt();
+    // Covers are now known: anything showing has reported itself during its own mount.
+    this.setState((state) => (state.pageCovers === null ? { pageCovers: {} } : null));
     if (sessionStorage.getItem('sa.reader_app_mounted') === null) {
       sessionStorage.setItem('sa.reader_app_mounted', 'true');
       sa_event('reader_app_mounted');
@@ -2820,6 +2862,10 @@ class ReaderApp extends Component {
         <div className={classes} style={style} key={key}>
           <ReaderPanel
             openPanelAt={this.openPanelAt}
+            onMySiddurLogin={this.handleMySiddurLogin}
+            pageCovered={this.isPageCovered()}
+            onMySiddurChange={this.setMySiddurOpen}
+            onMySiddurSwitched={this.setMySiddurSwitched}
             updateSearchState={updateSearchState}
             resetSearchFilters={resetSearchFilters}
             panelPosition={i}
@@ -2920,7 +2966,7 @@ class ReaderApp extends Component {
               <Button href="#main" className="skip-link">
                 {Sefaria._('reader_app.skip_to_main_content')}
               </Button>
-              <InterruptingMessage />
+              <InterruptingMessage onCoverChange={this.setModalCover} held={this.state.mySiddurOpen} />
               <Banner onClose={this.setContainerMode} />
               <GoogleOneTap googleClientId={Sefaria.googleClientId} />
               <div className={classes} onClick={this.handleInAppLinkClick}>
@@ -2973,6 +3019,20 @@ class ReaderApp extends Component {
                 </main>
                 {signUpModal}
                 <CookiesNotification />
+                {this.state.mySiddurSwitch ? (
+                  <div
+                    key={this.state.mySiddurSwitch.n}
+                    className="sr-only"
+                    role="status"
+                    data-testid="my-siddur-switched"
+                    data-anl-event="my_siddur_switch:scrollIntoView"
+                    data-anl-feature_name="my_siddur"
+                    data-anl-action={this.state.mySiddurSwitch.how}
+                    data-anl-to={this.state.mySiddurSwitch.book}
+                  >
+                    {Sefaria._('my_siddur.switched')}
+                  </div>
+                ) : null}
               </div>
               <BannerImpressionProbe />
             </div>
