@@ -1,8 +1,24 @@
 from django.contrib.auth.models import User
+from django.db import connection
 from django.test import TestCase
 
 from sefaria.helper.user_id_sequence import advance_user_id_sequence_past_profiles, set_user_id_sequence_at_least
 from sefaria.system.database import db
+
+
+def _save_sequence():
+    if connection.vendor != "postgresql":
+        return None
+    with connection.cursor() as c:
+        c.execute("SELECT last_value, is_called FROM auth_user_id_seq")
+        return c.fetchone()
+
+
+def _restore_sequence(saved):
+    # setval is not rolled back with the test transaction, so put the counter back by hand
+    if saved:
+        with connection.cursor() as c:
+            c.execute("SELECT setval('auth_user_id_seq', %s, %s)", list(saved))
 
 
 class UserIdSequenceTest(TestCase):
@@ -11,11 +27,13 @@ class UserIdSequenceTest(TestCase):
     databases = "__all__"
 
     def setUp(self):
+        self._seq = _save_sequence()
         self.top = 1_000_000
         self.existing = {"id": self.top, "slug": "seq-profile-test", "first_name": "Seq", "last_name": "Test"}
         db.profiles.insert_one(dict(self.existing))
 
     def tearDown(self):
+        _restore_sequence(self._seq)
         db.profiles.delete_many({"slug": "seq-profile-test"})
 
     def _new_user(self, name):
@@ -45,10 +63,12 @@ class AdvanceUserIdSequenceCommandTest(TestCase):
     databases = "__all__"
 
     def setUp(self):
+        self._seq = _save_sequence()
         self.top = 2_000_000
         db.profiles.insert_one({"id": self.top, "slug": "seq-profile-test-2"})
 
     def tearDown(self):
+        _restore_sequence(self._seq)
         db.profiles.delete_many({"slug": "seq-profile-test-2"})
 
     def test_next_user_id_is_above_existing_profiles(self):
