@@ -62,8 +62,8 @@ describe('MobileNavMenu Sign up • Log in row', () => {
     it('shows Sign up first, then Log in, with a hidden • between them', () => {
       render({ module });
       expect(links().map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-        ['header.sign_up', '/register'],
-        ['header.log_in', '/login'],
+        ['common.sign_up', '/register'],
+        ['auth.log_in_link', '/login'],
       ]);
       const separator = row().querySelector('.mobileAuthRowSeparator');
       expect(separator.textContent).toBe('•');

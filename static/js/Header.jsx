@@ -471,18 +471,19 @@ Header.propTypes = {
   libraryAssistant: PropTypes.bool,
 };
 
-// Sign up / Log in as one row at the top of the mobile menu, so logged-out users see them as soon as the menu opens
+// Sign up / Log in as one row at the top of the mobile menu, so logged-out users see them as soon as the menu opens.
+// common.sign_up + auth.log_in_link: a matching pair in both languages (Sign Up / Log In, להרשמה / להתחברות)
 const MobileAuthRow = ({ openURL, close }) => (
   <div className="mobileAuthRow">
     <img src="/static/icons/profile.svg" alt="" />
     <AuthNavLink flow="register" openURL={openURL} close={close} className="signupLink">
-      <InterfaceText>header.sign_up</InterfaceText>
+      <InterfaceText>common.sign_up</InterfaceText>
     </AuthNavLink>
     <span className="mobileAuthRowSeparator" aria-hidden="true">
       •
     </span>
     <AuthNavLink flow="login" openURL={openURL} close={close} className="loginLink">
-      <InterfaceText>header.log_in</InterfaceText>
+      <InterfaceText>auth.log_in_link</InterfaceText>
     </AuthNavLink>
   </div>
 );
@@ -679,8 +680,8 @@ const MobileNavMenu = ({
           <>
             <hr />
             <a href={Sefaria.getLogoutUrl()} className="logout">
-              <img src="/static/icons/logout.svg" alt={Sefaria._('header.logout')} />
-              <InterfaceText>header.logout</InterfaceText>
+              <img src="/static/icons/logout.svg" alt="" />
+              <InterfaceText>header.log_out</InterfaceText>
             </a>
           </>
         )}
