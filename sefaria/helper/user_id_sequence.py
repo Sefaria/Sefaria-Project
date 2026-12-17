@@ -7,7 +7,7 @@ in use. Advancing the sequence only ever moves it forward, and where it is alrea
 (production) the call changes nothing.
 """
 
-from django.db import connection, transaction
+from django.db import connection
 
 from sefaria.system.database import db
 
@@ -38,14 +38,11 @@ def _advance_postgres_sequence(top):
         if not seq:
             return None
         quoted = _quote_qualified(connection, seq)
-        # Common case (the sequence is already ahead): a plain read, no lock.
-        if _next_id(cursor, quoted) > top:
-            return None
-        # Otherwise lock the sequence so no nextval() runs between our read and setval(), and re-check.
-        with transaction.atomic():
-            cursor.execute("LOCK TABLE " + quoted + " IN ACCESS EXCLUSIVE MODE")
-            if _next_id(cursor, quoted) <= top:
-                cursor.execute("SELECT setval(%s, %s)", [seq, top])
+        # Sequences cannot be locked in Postgres, so this is check-then-set. It only ever sets the counter
+        # to `top` while the next id is still <= top; a concurrent signup in between can only have taken
+        # an id <= top, the situation this call exists to end, so the next call or the next signup sees it.
+        if _next_id(cursor, quoted) <= top:
+            cursor.execute("SELECT setval(%s, %s)", [seq, top])
         return top
 
 
