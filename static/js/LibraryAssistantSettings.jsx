@@ -144,7 +144,7 @@ const LibraryAssistantSettings = (props) => {
     // jQuery, so the page's CSRF setup applies; the endpoint takes a form field named "json".
     const request = $.ajax({
       url: '/api/profile',
-      method: 'POST',
+      type: 'POST',
       data: { json: JSON.stringify({ settings: { library_assistant: on } }) },
       timeout: MUTATION_TIMEOUT_MS,
       success: (data) => {

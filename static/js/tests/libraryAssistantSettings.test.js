@@ -75,7 +75,7 @@ describe('LibraryAssistantSettings', () => {
     await check(q('#laAssistant'), false);
     expect(global.$.ajax).toHaveBeenCalledTimes(1);
     expect(ajaxCall(0).url).toBe('/api/profile');
-    expect(ajaxCall(0).method).toBe('POST');
+    expect(ajaxCall(0).type).toBe('POST');
     expect(JSON.parse(ajaxCall(0).data.json)).toEqual({ settings: { library_assistant: false } });
     expect(q('.laSaveStatus').textContent).toBe('Saving changes…');
     await succeed(0);
