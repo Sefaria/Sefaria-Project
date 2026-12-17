@@ -145,6 +145,12 @@
   }
   w.SefariaLink = {
     info: null,
+    highlight: function (ref, quote, word, occurrence) {
+      if (port) port.postMessage({ type: "highlight", ref: ref, quote: quote, word: word, occurrence: occurrence });
+    },
+    clearHighlight: function () {
+      if (port) port.postMessage({ type: "clear-highlight" });
+    },
     connected: function () { return !!port; },
     onPlace: function (fn) { if (typeof fn === "function") handlers.push(fn); },
     setPlace: function (ref) {

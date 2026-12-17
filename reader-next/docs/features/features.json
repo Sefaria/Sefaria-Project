@@ -3354,12 +3354,13 @@
   "area": "reader-shell",
   "group": "Linked panels",
   "name": "Asset protocol",
-  "summary": "How an asset and the reader talk: the asset posts sefaria:ready to its parent; the reader answers sefaria:connect with a MessagePort; then init and place go to the asset, place and open come back. The asset inlines a ~1 kB shim (SefariaLink.onPlace / setPlace / open) that does nothing outside the reader.",
+  "summary": "How an asset and the reader talk: the asset posts sefaria:ready to its parent; the reader answers sefaria:connect with a MessagePort; then init and place go to the asset, place, open, highlight and clear-highlight come back. The asset inlines a SefariaLink shim that does nothing outside the reader.",
   "details": [
    "Manifest inside the file: <script type=\"application/json\" id=\"sefaria-asset\"> {v:1, title, description?, lang?, refs:[{ref,label?}]} (src/lib/assets/manifest.ts).",
-   "Reader side (src/features/assets/use-asset-channel.ts): hello accepted only from its own frame's window; messages validated with zod, at most 10 a second; the asset's place reports are ignored for 400 ms after the reader sent it one and while a replay drives the reader.",
+   "Reader side (src/features/assets/use-asset-channel.ts): hello accepted only from its own frame's window; messages validated with zod, at most 10 a second (highlight commands have their own 12 a second, and a clear is honoured even during a replay); the asset's place reports are ignored for 400 ms after the reader sent it one and while a replay drives the reader.",
    "Linked text → asset: every focus change of the text (reading, a link, a replay: owner decision D9 needs no new slice). Asset → text: place scrolls the text (another book: sends it there, replaced); open takes it to another text with a history entry of its own.",
-   "The shim (src/lib/assets/shim.ts) is the reference copy; the MCP skill ships the same text."
+   "For any linked page, use SefariaLink.highlight(ref, quote, word?, occurrence?) on an exact segment listed in the manifest. The phrase is matched in the primary text, ignoring vowel points. Word and occurrence are zero-based. Omit word for phrase only. Call SefariaLink.clearHighlight() to remove the marks. These commands do not change the linked ref.",
+   "The shim (src/lib/assets/shim.ts) is the reference copy. Earlier shims remain compatible for navigation."
   ],
   "src": "reader-next: src/lib/assets/protocol.ts, src/lib/assets/shim.ts, src/lib/assets/manifest.ts, src/features/assets/use-asset-channel.ts, src/features/workspace/links.tsx",
   "audience": "all",
@@ -4511,7 +4512,7 @@
   "details": [
    "highlightedRefs explicit -> highlight those segments or all if list contains section ref/first spanning ref; otherwise basetext highlights segments flagged by makeSegments.",
    "showHighlight toggles visible .highlight; .invisibleHighlight always set as scroll anchor. ReaderPanel showHighlight = state.showHighlight || highlightedRefs.length > 1.",
-   "CSS: .basetext .segment.highlight #F0F7FF (sepia #E3E3E1, dark #444); focus/active #f5faff.",
+   "Reader Next uses the Labs gold wash for selected and focused passages and the lighter gold tint on arrival.",
    "SSR highlights segment/range URLs.",
    "VERIFIED 2026-10-04: /Genesis.1.3 and /Genesis.1.3-5 with the sidebar closed show no .segment.highlight; with=all shows it (rgb(240,247,255)).",
    "VERIFIED 2026-10-04: the `highlightedRefs.length > 1` branch never shows a whole range in practice — the range URL collapses to its first segment about 1s after load (TXD-055), so with the sidebar open only that first segment is highlighted.",
@@ -4674,7 +4675,7 @@
   "area": "text-display",
   "group": "Scrolling",
   "name": "Current-segment highlight follows the reader",
-  "summary": "With the connections sidebar open, the light-blue highlight moves from segment to segment as you scroll, and the sidebar's content follows the highlighted segment.",
+  "summary": "With the connections sidebar open, the gold highlight moves from segment to segment as you scroll, and the sidebar's content follows the highlighted segment.",
   "details": [
    "VERIFIED 2026-10-04: /Genesis.1.3?with=all, scroll 400px → highlight moves to Genesis 1:8 and the URL to /Genesis.1.8; sidebar shows 1:8's connections.",
    "Same focus rule and 100ms debounce as TXD-055 (adjustHighlightedAndVisible → setTextListHighlight). Without the sidebar the focus is tracked (URL) but not painted.",
@@ -4737,7 +4738,7 @@
   "details": [
    "handleTextSelection on mouseup finds spanned .segments and highlights those refs; getNormalizedSelectionString removes .segmentNumber, .titleBox and hidden-language spans per panel class; calls setSelectedWords.",
    "Mousedown with detail > 1 at a different position than last click is prevented (avoids accidental multi-click selection).",
-   "Selection color #D2DCFF.",
+   "Reader Next uses the Labs gold phrase color for text selection.",
    "The click that ends a drag-selection is ignored (old TextRange.handleClick: window.getSelection().type === 'Range'); the rebuild does the same in Segment. Selection text excludes segment numbers, link dots, footnote markers and bodies.",
    "BUILT 2026-11-10 (legacy parity, VERIFIED 2026-11-10 on www.sefaria.org (Playwright, interfaceLang=english; lane-D report, legacy-ranges probe)): text selected across several segments highlights them (blue) with the sidebar open or closed and never opens it; with the sidebar open the address becomes the range (/Genesis.1.30-2.2?with=all) and the sidebar shows it; closed, the address becomes the range only when it lies in the section being read (/Genesis.1.3-5), otherwise it stays (/Genesis.1.29); the entry is replaced, not added. Choosing a verse or reading on drops it. Tests: e2e/ranges.spec.ts ('selecting text across segments').",
    "BUILT 2026-11-10: a selection made by keyboard (Shift+arrows) or touch (a long press and its handles) makes a range as a mouse one does: a debounced selectionchange reports it once (300 ms after a key, 700 ms for touch), only within 1 s of a selecting key or 10 s of a touch or pen going down, so a selection made by script or by find in page changes nothing; ignored while a mouse button is down (released on pointerup, pointercancel, contextmenu, blur) and outside the column. Deliberate difference: sefaria.org listens to mouseup only (static/js/TextColumn.jsx), so there such a selection makes no range (VERIFIED 2026-11-10 on www.sefaria.org (Playwright, read-only, interfaceLang=english; lane-R report)). Tests: src/features/reader/TextColumn.selection.test.ts, e2e/ranges.spec.ts (keyboard; a selection by script with no gesture changes nothing; phone context: a finger held 800 ms through CDP, then the selection made by script, as Playwright cannot long-press to select)."
@@ -11926,7 +11927,7 @@
    "TextRange.addHighlights wraps matches in <span class='queryTextHighlight'> tolerating inline HTML tags between words.",
    "Cleared via unsetTextHighlight when highlighted segment changes.",
    "Works only on in-app clicks (textHighlights passed via onResultClick).",
-   "Rebuild: words from the hit's highlight (highlightsOf) travel in router history state ({nav:'go', terms}), not the URL; the verse the result names wraps them in span.queryTextHighlight (pale blue #D2DCFF from s2.css). Matching ignores case, Hebrew vowels/cantillation, and tags between words (src/lib/text/highlight-terms.ts). Cleared by the next scroll-driven history update, a reload, or any other navigation.",
+   "Rebuild: words from the hit's highlight (highlightsOf) travel in router history state ({nav:'go', terms}), not the URL; the verse the result names wraps them in span.queryTextHighlight (Labs gold phrase highlight). Matching ignores case, Hebrew vowels/cantillation, and tags between words (src/lib/text/highlight-terms.ts). Cleared by the next scroll-driven history update, a reload, or any other navigation.",
    "Rebuild deviation: the blue padding is a box-shadow so removing the highlight never re-wraps the line (reading must not jump). Applies to both the search page and the sidebar search."
   ],
   "audience": "all",
