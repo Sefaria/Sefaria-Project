@@ -12,14 +12,23 @@
  * client's REAL query names its fields from the intercepted POST body, and
  * `strapi-payload-contract.spec.js` pins the builders to the factory's own declaration.
  *
- * Only `/api/strapi/**` is intercepted; the page HTML and every other Sefaria API still come from
- * the local/CI Django server, which must be running. `STRAPI_INSTANCE` must also be configured
- * server-side (any value) or `templates/base.html` never emits the fetch — see expectStrapiServed,
- * which turns that misconfiguration into an explicit failure instead of a silent one.
+ * Only the promotions endpoint (PROMOTIONS_URL_PATTERN) is intercepted; the page HTML and every
+ * other Sefaria API still come from the local/CI Django server, which must be running. Under
+ * SITE_CONTENT_SOURCE "strapi", `STRAPI_INSTANCE` must also be configured server-side (any value)
+ * or `templates/base.html` never emits the fetch — see expectStrapiServed, which turns that
+ * misconfiguration into an explicit failure instead of a silent one.
  */
 
-/** Every Strapi-driven surface (banners, modals, sidebar ads) arrives through this one endpoint. */
-const STRAPI_URL_GLOB = '**/api/strapi/**';
+/**
+ * Every promotion (banners, modals, sidebar ads) arrives through one endpoint per content source:
+ * the Strapi GraphQL proxy (`POST /api/strapi/graphql-cache`, SITE_CONTENT_SOURCE "strapi") or
+ * Sefaria's read API (`GET /api/site-content/promotions`, SITE_CONTENT_SOURCE "sefaria"). Both
+ * answer with the same body, so every spec runs against whichever source the server is set to.
+ */
+export const PROMOTIONS_URL_PATTERN = /\/api\/(?:strapi\/|site-content\/promotions(?:[?#]|$))/;
+
+/** Whether a request or response URL is the promotions endpoint of either content source. */
+export const isPromotionsUrl = (url) => PROMOTIONS_URL_PATTERN.test(String(url));
 
 /**
  * Fulfil every Strapi request with `payload`.
@@ -40,14 +49,17 @@ export async function routeWithStrapiPayload(context, payload, options = {}) {
 
   const served = [];
   const queries = [];
+  const requests = [];
 
-  await context.route(STRAPI_URL_GLOB, async (route) => {
+  await context.route(PROMOTIONS_URL_PATTERN, async (route) => {
     served.push(route.request().url());
+    requests.push({ url: route.request().url(), method: route.request().method() });
     // The POST body is the client's real GraphQL query. The route deliberately does NOT match on
     // it (URL-glob immunity is what freed the suite from recording invalidation), which means no
     // test fails just because the query changed — including a change that DROPS a field the
     // payload still fakes. Recording the body lets a spec assert on the query directly and close
-    // that hole; see "the client's real query asks Strapi for..." in the page-type spec.
+    // that hole; see "the client's real query asks Strapi for..." in the page-type spec. Under the
+    // Sefaria source the request is a bodiless GET and this records ''.
     queries.push(route.request().postData() || '');
     await route.fulfill({
       status,
@@ -56,7 +68,7 @@ export async function routeWithStrapiPayload(context, payload, options = {}) {
     });
   });
 
-  return { served, queries, synthetic: true };
+  return { served, queries, requests, synthetic: true };
 }
 
 /**
@@ -75,11 +87,13 @@ export function expectStrapiServed(handle) {
   if (handle?.served?.length) return;
 
   throw new Error(
-    `The page never requested /api/strapi/**, so no synthetic payload was delivered and any ` +
+    `The page never requested /api/strapi/** or /api/site-content/promotions, so no synthetic ` +
+      `payload was delivered and any ` +
       `"not visible" assertion in this test passed without testing anything.\n\n` +
       `Usual causes:\n` +
-      `  * STRAPI_LOCATION / STRAPI_PORT are unset in sefaria/local_settings.py, so ` +
-      `templates/base.html renders STRAPI_INSTANCE = null and StrapiDataProvider never fetches;\n` +
+      `  * SITE_CONTENT_SOURCE is "strapi" and STRAPI_LOCATION / STRAPI_PORT are unset in ` +
+      `sefaria/local_settings.py, so templates/base.html renders STRAPI_INSTANCE = null and ` +
+      `StrapiDataProvider never fetches (SITE_CONTENT_SOURCE = "sefaria" needs no Strapi);\n` +
       `  * the test used goToPageWithLang / goToPageWithUser, whose installOverlaySuppression() ` +
       `short-circuits this endpoint — synthetic Strapi specs must navigate with a bare page.goto ` +
       `(see e2e-tests/CLAUDE.md rule 22);\n` +
