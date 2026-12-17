@@ -280,9 +280,7 @@ class BookPage extends Component {
                         toggleButtonIDs={['section', 'edit']}
                         actionButtons={releaseBookButtons(
                           title,
-                          this.state.indexDetails && this.state.indexDetails.categories,
-                          this.state.indexDetails && this.state.indexDetails.unreleased,
-                          heTitle
+                          this.state.indexDetails && this.state.indexDetails.unreleased
                         )}
                         data={title}
                       >

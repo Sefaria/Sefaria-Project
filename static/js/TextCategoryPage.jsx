@@ -68,7 +68,7 @@ const TextCategoryPage = ({
     categoryToggle
   ) : (
     <div className="navTitle">
-      <CategoryHeader data={cats} type="cats" actionButtons={releaseCategoryButtons(cats, catUnreleased, heCatTitle)}>
+      <CategoryHeader data={cats} type="cats" actionButtons={releaseCategoryButtons(cats, catUnreleased)}>
         <h1>
           <ContentText text={{ en: catTitle, he: heCatTitle }} defaultToInterfaceOnBilingual={true} />
           <UnreleasedBadge unreleased={catUnreleased} />

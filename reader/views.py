@@ -111,7 +111,7 @@ from sefaria.image_generator import (
     normalize_social_image_module,
 )
 from sefaria.model import *
-from sefaria.model.abstract import SluggedAbstractMongoRecord, public_query
+from sefaria.model.abstract import SluggedAbstractMongoRecord, public_query, show_unreleased_content
 from sefaria.model.collection import CollectionSet
 from sefaria.model.following import general_follow_recommendations
 from sefaria.model.media import get_media_for_ref
@@ -412,11 +412,7 @@ def base_props(request):
             "slug": profile.slug if profile else "",
             "is_moderator": request.user.is_staff,
             # staff site (SHOW_UNRELEASED_CONTENT): moderators see unreleased badges and Release buttons
-            "show_unreleased": request.user.is_staff and bool(getattr(settings, "SHOW_UNRELEASED_CONTENT", False)),
-            # TEMPORARY (PR #3838 QA): "QA: copy as unreleased" buttons. Remove before merging.
-            "unreleased_qa_tools": request.user.is_staff
-            and bool(getattr(settings, "SHOW_UNRELEASED_CONTENT", False))
-            and bool(getattr(settings, "UNRELEASED_QA_TOOLS", False)),
+            "show_unreleased": request.user.is_staff and show_unreleased_content(),
             "is_editor": UserWrapper(user_obj=request.user).has_permission_group("Editors"),
             "is_sustainer": profile.is_sustainer,
             # Decoded here so a missing or unexpected stored value reaches the page as "unknown".
@@ -446,7 +442,6 @@ def base_props(request):
             "slug": "",
             "is_moderator": False,
             "show_unreleased": False,
-            "unreleased_qa_tools": False,
             "is_editor": False,
             "is_sustainer": False,
             "donor_status": DonorStatus.UNKNOWN.value,
@@ -5561,7 +5556,9 @@ def translations_api(request, lang=None):
     """
     bundle_commentaries_langs = ["en", "he"]
     if not lang:
-        res = db.texts.distinct("actualLanguage", public_query())
+        # The actualLanguage filter lets the {actualLanguage, unreleased} index cover this; with the
+        # unreleased filter alone Mongo reads every text document.
+        res = db.texts.distinct("actualLanguage", public_query({"actualLanguage": {"$type": "string"}}))
         return jsonResponse(res)
     # import time
     # t0 = time.time()

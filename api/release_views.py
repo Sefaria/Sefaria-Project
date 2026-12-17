@@ -1,7 +1,7 @@
 from django.views import View
 
 from sefaria.client.util import jsonResponse
-from sefaria.helper import release, release_qa
+from sefaria.helper import release
 from sefaria.system.exceptions import InputError
 
 from .views import StaffRequiredMixin, _load_json_body
@@ -49,21 +49,3 @@ class ReleaseVersionView(ReleaseAPIView):
 class ReleaseLinksView(ReleaseAPIView):
     def post(self, request):
         return self._handle(request, release.release_links)
-
-
-# TEMPORARY (PR #3838 QA): copy existing records as unreleased. Remove before merging, with sefaria/helper/release_qa.py.
-
-
-class ReleaseQACopyCategoryView(ReleaseAPIView):
-    def post(self, request):
-        return self._handle(request, release_qa.copy_category)
-
-
-class ReleaseQACopyIndexView(ReleaseAPIView):
-    def post(self, request):
-        return self._handle(request, release_qa.start_copy_index)
-
-
-class ReleaseQACopyVersionView(ReleaseAPIView):
-    def post(self, request):
-        return self._handle(request, release_qa.copy_version)

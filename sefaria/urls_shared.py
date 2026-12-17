@@ -152,10 +152,6 @@ shared_patterns = [
     path("_api/release/index", release_views.ReleaseIndexView.as_view()),
     path("_api/release/version", release_views.ReleaseVersionView.as_view()),
     path("_api/release/links", release_views.ReleaseLinksView.as_view()),
-    # TEMPORARY (PR #3838 QA): remove before merging.
-    path("_api/release/qa/copy-category", release_views.ReleaseQACopyCategoryView.as_view()),
-    path("_api/release/qa/copy-index", release_views.ReleaseQACopyIndexView.as_view()),
-    path("_api/release/qa/copy-version", release_views.ReleaseQACopyVersionView.as_view()),
     path("api/ref/<path:tref>", api_views.RefView.as_view()),
     re_path(r"^api/category/?(?P<path>.+)?$", reader_views.category_api),
     re_path(r"^api/tag-category/?(?P<path>.+)?$", reader_views.tag_category_api),

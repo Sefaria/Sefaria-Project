@@ -4433,7 +4433,6 @@ Sefaria.unpackBaseProps = function (props) {
     'slug',
     'is_moderator',
     'show_unreleased',
-    'unreleased_qa_tools',
     'is_editor',
     'is_sustainer',
     'donor_status',

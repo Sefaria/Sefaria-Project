@@ -389,8 +389,6 @@ SEARCH_INDEX_NAME_CATEGORY = "category"
 # Never override it per process or script: the environment's caches must only ever hold one
 # mode's view of the library.
 SHOW_UNRELEASED_CONTENT = os.getenv("SHOW_UNRELEASED_CONTENT", "false").lower() == "true"
-# TEMPORARY (PR #3838 QA): "QA: copy as unreleased" admin buttons. Only the QA cauldron turns this on. Remove before merging.
-UNRELEASED_QA_TOOLS = os.getenv("UNRELEASED_QA_TOOLS", "false").lower() == "true"
 
 # Grab environment specific settings from a file which
 # is left out of the repo.
