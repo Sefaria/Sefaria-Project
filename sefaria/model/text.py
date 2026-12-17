@@ -24,6 +24,7 @@ import bleach
 import re2 as re
 import regex
 from bs4 import BeautifulSoup
+from pymongo.errors import OperationFailure
 
 import sefaria.system.cache as scache
 from django_topics.models.topic import Topic as DjangoTopic
@@ -2271,6 +2272,87 @@ class TextChunk(AbstractTextRecord):
             available = bool(item[1])
             refs_available += [[ref, available]]
         return refs_available
+
+
+TOP_SECTIONS_PER_QUERY = 25
+# "BSON size limit hit while building Message" and "BufBuilder attempted to grow() ... past the 64MB limit"
+MONGO_RESULT_TOO_LARGE_CODES = {10334, 13548}
+
+
+def load_merged_top_sections(orefs, directions):
+    """
+    Load the merged text of many top-level sections of one book.
+    Equivalent to `oref.text(direction=direction)` for every ref and direction, but with one query per
+    TOP_SECTIONS_PER_QUERY sections, instead of a query (which reads every version of the book) for each.
+
+    :param orefs: list of refs from a single Index, each one top-level section or a whole node
+    :param directions: list of "rtl"/"ltr"
+    :return: list parallel to `orefs`, of dicts from direction to :class:`TextChunk`
+    """
+    chunks = [{d: TextChunk(oref, direction=d, merge_versions=True) for d in directions} for oref in orefs]
+    stored = []
+    virtual_versions = {}
+    for by_direction in chunks:
+        chunk_oref = next(iter(by_direction.values())).oref  # the default child, for a node that has one
+        if chunk_oref.index_node.is_virtual:
+            # Entries of a lexicon have no address of their own in the version, so they all share the same versions
+            for direction, chunk in by_direction.items():
+                chunk._version_candidates = virtual_versions.setdefault(direction, chunk._version_candidates)
+        else:
+            stored.append((chunk_oref, by_direction))
+
+    for start in range(0, len(stored), TOP_SECTIONS_PER_QUERY):
+        batch = stored[start : start + TOP_SECTIONS_PER_QUERY]
+        raw_versions = _find_top_sections([oref for oref, _ in batch])
+        for (_, by_direction), raws in zip(batch, raw_versions):
+            for direction, chunk in by_direction.items():
+                versions = chunk._version_candidates
+                versions.raw_records = [raw for raw in raws if raw.get("direction") == direction]
+    return chunks
+
+
+def _find_top_sections(orefs):
+    """
+    :return: list parallel to `orefs`. Each element lists the book's versions by priority, as raw documents whose
+        "chapter" holds only the content of that ref, in the shape that :meth:`Ref.part_projection` would return it.
+    """
+    projection = dict.fromkeys(Version.required_attrs + Version.optional_attrs, 1)
+    del projection[Version.content_attr]
+    for i, oref in enumerate(orefs):
+        content = f"${oref.storage_address()}"
+        if oref.sections:
+            # Same slice as in Ref.part_projection(). In a depth 1 text the ref can be a range of top-level elements.
+            offset = oref.sections[0] - 1
+            limit = 1 if oref.range_index() > 0 else oref.toSections[0] - oref.sections[0] + 1
+            content = {"$cond": [{"$isArray": content}, {"$slice": [content, offset, limit]}, content]}
+        projection[f"section_{i}"] = content
+    pipeline = [
+        {"$match": {"title": orefs[0].index.title}},
+        {"$project": projection},
+        {"$sort": {"priority": -1, "_id": 1}},
+    ]
+    try:
+        docs = list(db.texts.aggregate(pipeline))
+    except OperationFailure as e:
+        if e.code not in MONGO_RESULT_TOO_LARGE_CODES or len(orefs) == 1:
+            raise
+        middle = len(orefs) // 2
+        return _find_top_sections(orefs[:middle]) + _find_top_sections(orefs[middle:])
+
+    results = [[] for _ in orefs]
+    for doc in docs:
+        del doc["_id"]
+        contents = {i: doc.pop(f"section_{i}") for i in range(len(orefs)) if f"section_{i}" in doc}
+        for i, oref in enumerate(orefs):
+            raw = dict(doc)
+            keys = oref.storage_address(format="list")
+            if i in contents:
+                content = contents[i]
+                for key in reversed(keys[1:]):
+                    content = {key: content}
+                raw[keys[0]] = content
+            results[i].append(raw)
+    return results
 
 
 """
