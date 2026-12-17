@@ -259,7 +259,6 @@ def get_links(tref, with_text=True, with_sheet_links=False, categories=None, pub
 
     # for storing all the section level texts that need to be looked up
     texts = {}
-    loaded_titles = set()
     top_orefs_by_title = defaultdict(dict)
     links_to_fill = []
 
@@ -308,18 +307,16 @@ def get_links(tref, with_text=True, with_sheet_links=False, categories=None, pub
         else:
             links.append(com)
 
-    # The text is loaded only after all links were read, so that each book is queried once for all of its sections
+    # Load the linked sections book by book: one query per book for all of its sections
+    for top_orefs in top_orefs_by_title.values():
+        texts.update(_get_section_texts(list(top_orefs.values())))
+
     for link, com, com_orefs in links_to_fill:
         try:
             for com_oref in com_orefs:
-                top_oref = com_oref.top_section_ref()
-                top_nref = top_oref.normal()
-                title = top_oref.index.title
-                if title not in loaded_titles:
-                    texts.update(_get_section_texts(list(top_orefs_by_title[title].values())))
-                    loaded_titles.add(title)
+                top_nref = com_oref.top_section_ref().normal()
                 if top_nref not in texts:
-                    raise NoVersionFoundError(f"No text record found for '{title}'")
+                    raise NoVersionFoundError(f"No text record found for '{com_oref.index.title}'")
                 com_sections = [i - 1 for i in com_oref.sections]
                 com_toSections = [i - 1 for i in com_oref.toSections]
                 for lang, (attr, versionAttr, licenseAttr, vtitleInHeAttr) in (
