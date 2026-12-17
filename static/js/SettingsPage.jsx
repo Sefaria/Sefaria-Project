@@ -638,6 +638,9 @@ const eFieldError = (err) => {
   if (/^The website is not a valid web address/.test(raw)) {
     return { field: 'websiteUrl', error: E_SITE_INVALID };
   }
+  if (/^Add the project's website to make it public/.test(raw)) {
+    return { field: 'websiteUrl', error: 'auth.required_field' };
+  }
   if (/^Give the project a name/.test(raw)) {
     return { field: 'name', error: 'auth.required_field' };
   }
@@ -1370,7 +1373,8 @@ const eDroppedPath = (raw, domain) => {
     .toLowerCase();
   return !!domain && domain !== raw && text !== domain;
 };
-const EProjectFields = ({ fields, set, errors, check, showcase }) => {
+/* siteRequired: the project is public, so it is listed on Powered by Sefaria and needs its website. */
+const EProjectFields = ({ fields, set, errors, check, showcase, siteRequired }) => {
   const [domainNote, setDomainNote] = useState(null);
   return (
     <React.Fragment>
@@ -1425,10 +1429,12 @@ const EProjectFields = ({ fields, set, errors, check, showcase }) => {
       <Input
         id="devEProjSite"
         inputDir="ltr"
-        required={showcase}
+        required={showcase || siteRequired}
         label={tK('developer.project_form.website.label')}
         labelAddon={
-          showcase ? null : (
+          showcase ? null : siteRequired ? (
+            ESecRec
+          ) : (
             <React.Fragment>
               {EOpt}
               {ESecRec}
@@ -1491,7 +1497,10 @@ const E_FIELD_IDS = {
   label: 'devEKeyName',
 };
 
-const useEProjectForm = (initial, withKey, initialLabel) => {
+const E_PUBLIC_PROJECT_RULES = { ...E_PROJECT_RULES, websiteUrl: (f) => eSiteError(f.websiteUrl, true) };
+
+const useEProjectForm = (initial, withKey, initialLabel, siteRequired) => {
+  const rules = siteRequired ? E_PUBLIC_PROJECT_RULES : E_PROJECT_RULES;
   const [fields, setFields] = useState(() => {
     const start = {
       name: '',
@@ -1511,7 +1520,7 @@ const useEProjectForm = (initial, withKey, initialLabel) => {
       setErrors((e) => ({ ...e, [key]: null }));
     } // any change clears the error; blur checks again
   };
-  const check = (key) => setErrors((e) => ({ ...e, [key]: E_PROJECT_RULES[key](fields) }));
+  const check = (key) => setErrors((e) => ({ ...e, [key]: rules[key](fields) }));
   const setKeyLabel = (value) => {
     setLabel(value);
     if (errors.label && value.trim()) {
@@ -1521,8 +1530,8 @@ const useEProjectForm = (initial, withKey, initialLabel) => {
   /* action: report a rejected save as that action's failure (developerSettingsAnalytics.js); none to only check. */
   const validate = (needKey, action, item) => {
     const all = {};
-    Object.keys(E_PROJECT_RULES).forEach((k) => {
-      all[k] = E_PROJECT_RULES[k](fields);
+    Object.keys(rules).forEach((k) => {
+      all[k] = rules[k](fields);
     });
     if (needKey) {
       all.label = requiredFieldValidate(label);
@@ -2015,13 +2024,19 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
       el.focus({ preventScroll: false });
     }
   }, []);
-  const form = useEProjectForm({
-    name: project.name || '',
-    purpose: project.purpose || '',
-    description: project.description || '',
-    organization: project.organization || '',
-    websiteUrl: project.websiteUrl || '',
-  });
+  const isPublic = project.visibility === 'public';
+  const form = useEProjectForm(
+    {
+      name: project.name || '',
+      purpose: project.purpose || '',
+      description: project.description || '',
+      organization: project.organization || '',
+      websiteUrl: project.websiteUrl || '',
+    },
+    false,
+    '',
+    isPublic
+  );
   const [banner, setBanner] = useState(null);
   const [asking, setAsking] = useState(false);
   const [siteWarn, setSiteWarn] = useState(null); // { keys, newHost }: asking about removing or changing the website
@@ -2087,7 +2102,13 @@ const EEditProject = ({ project, onBack, backLabel, onSave, onDelete, dots, inSe
       ) : null}
       <form className="devE-form" onSubmit={submit} noValidate>
         <EErrorBanner error={banner} />
-        <EProjectFields fields={form.fields} set={form.set} errors={form.errors} check={form.check} />
+        <EProjectFields
+          fields={form.fields}
+          set={form.set}
+          errors={form.errors}
+          check={form.check}
+          siteRequired={isPublic}
+        />
         <EPrimary data-agent-action="save-project">
           {inSetup ? tK('developer.edit_project.save_continue.button') : tK('developer.edit_project.save.button')}
         </EPrimary>

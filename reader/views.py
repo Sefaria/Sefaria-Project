@@ -2415,7 +2415,7 @@ def complete_version_api(request):
         count_after = int(request.POST.get("count_after", 0))
         version_change = VersionChange(
             raw_version=data,
-            uid=request.user.id,
+            uid=uid,
             method=method,
             patch=patch,
             count_after=count_after,
@@ -2448,15 +2448,17 @@ def complete_version_api(request):
         return jsonResponse({"error": f"No index named: {title}"})
 
     if not request.user.is_authenticated:
-        key = body_data.get("apikey")[0]
+        key = (body_data.get("apikey") or [None])[0]
         if not key:
             return jsonResponse({"error": "You must be logged in or use an API key to save texts."})
         apikey = db.apikeys.find_one({"key": key})
         method = "API"
         if not apikey:
             return jsonResponse({"error": "Unrecognized API key."})
+        uid = apikey["uid"]
     else:
         method = None
+        uid = request.user.id
         internal_do_post = staff_member_required(csrf_protect(internal_do_post))
 
     return internal_do_post(request)
@@ -2923,7 +2925,7 @@ def links_api(request, link_id_or_ref=None):
         if link_id_or_ref is None:
             return jsonResponse({"error": "Missing text identifier"}, callback)
         # The Ref instantiation is also used to validate the Ref and let an error bubble up.
-        oref = Ref(link_id_or_ref)
+        oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
         with_text = int(request.GET.get("with_text", 1))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
         if with_text and oref.is_book_level():
@@ -2931,7 +2933,7 @@ def links_api(request, link_id_or_ref=None):
             return jsonResponse({"error": error_msg, "ref": oref.normal()}, callback, 400)
         categories = _get_requested_categories(request)
         return jsonResponse(
-            get_links(link_id_or_ref, with_text=with_text, with_sheet_links=with_sheet_links, categories=categories),
+            get_links(oref.normal(), with_text=with_text, with_sheet_links=with_sheet_links, categories=categories),
             callback,
         )
 
@@ -3111,6 +3113,7 @@ def related_api(request, tref):
     """
     Single API to bundle available content related to `tref`.
     """
+    tref = Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False).normal()
     if bool(int(request.GET.get("private", False))) and request.user.is_authenticated:
         oref = Ref(tref)
         response = {
@@ -3426,7 +3429,9 @@ def category_api(request, path=None):
         else:
             return jsonResponse({"error": "Only Sefaria Moderators can add or delete categories."})
 
-        j = request.body
+        # The admin UI sends a JSON body; API-key clients (e.g. scripts/move_draft_text.py) send it
+        # form-encoded as json=...&apikey=..., since the key is read from request.POST above.
+        j = request.POST.get("json") or request.body
         if not j:
             return jsonResponse({"error": "Missing data in POST request."})
         j = json.loads(j)
