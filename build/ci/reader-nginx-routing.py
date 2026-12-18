@@ -297,6 +297,53 @@ def main():
                             + ("" if ok else f" (expected {want})")
                         )
                 print(f"[{mode}] {len(social_cases)} Social routes checked")
+                # Reader Experiments: an active experiment (reader_exp=<slug>) and a try-link (?exp=<slug>) reach
+                # the new reader without the opt-in cookie in optin mode (the Experiments page comes with its route, in phase 1); never in legacy or with the kill switch; Django's paths and
+                # the Voices host are untouched. The follow-me cases above still pass with the two fields added after $arg_follow.
+                experiments_cases = [
+                    ("/Genesis.1", LIBRARY, "reader_exp=sample_reading_time", "reader" if to_reader else "varnish"),
+                    (
+                        "/Genesis.1",
+                        LIBRARY,
+                        "sessionid=x; reader_exp=sample_reading_time; csrftoken=y",
+                        "reader" if to_reader else "varnish",
+                    ),
+                    ("/Genesis.1", LIBRARY, "reader_exp=", "reader" if mode == "reader" else "varnish"),
+                    ("/experiments", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
+                    ("/experiments/", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
+                    ("/experiments/foo", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
+                    ("/experimentsx", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
+                    ("/Genesis.1?exp=sample_reading_time", LIBRARY, False, "reader" if to_reader else "varnish"),
+                    (
+                        "/Genesis.1?lang=en&exp=sample_reading_time",
+                        LIBRARY,
+                        False,
+                        "reader" if to_reader else "varnish",
+                    ),
+                    ("/Genesis.1?exp=", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
+                    ("/Genesis.1?xexp=a", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
+                    (
+                        f"/Genesis.1?follow={'A' * 43}&exp=",
+                        LIBRARY,
+                        "reader_exp=",
+                        "reader" if to_reader else "varnish",
+                    ),
+                    ("/api/experiments", LIBRARY, "reader_exp=sample_reading_time", "varnish"),
+                    ("/api/experiments?exp=sample_reading_time", LIBRARY, "reader_exp=sample_reading_time", "varnish"),
+                    ("/settings/account", LIBRARY, "reader_exp=sample_reading_time", "varnish"),
+                    ("/experiments", VOICES, "reader_exp=sample_reading_time", "varnish"),
+                    ("/Genesis.1?exp=sample_reading_time", VOICES, "reader_exp=sample_reading_time", "varnish"),
+                ]
+                for path, host, cookie, want in experiments_cases:
+                    got = ask(path, host, cookie)
+                    ok = got == want
+                    failures += not ok
+                    if table or not ok:
+                        print(
+                            f"  {'ok ' if ok else 'BAD'} experiments {host:32} {path[:60]:60} cookie {cookie or '-'!s:40} → {got}"
+                            + ("" if ok else f" (expected {want})")
+                        )
+                print(f"[{mode}] {len(experiments_cases)} Experiments routes checked")
                 if mode in ("optin", "reader"):
                     # nginx sets X-Forwarded-Host itself: a value the client sends never reaches the reader
                     seen = fetch("/Genesis.1", LIBRARY, True, headers={"X-Forwarded-Host": "evil.example"})[1]

@@ -8,3 +8,4 @@ export { readerAnalytics } from "./reader";
 export { searchFlow, tabLabel, type SearchApi } from "./search-flow";
 export { startWebVitals, vitalsEnabled } from "./web-vitals";
 export { readerChoiceAnalytics, type ReaderChoiceSource } from "./reader-choice";
+export { experimentAnalytics, type EntryVia, type ExitVia } from "./experiments";

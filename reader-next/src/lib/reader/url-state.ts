@@ -15,6 +15,7 @@
 import type { ContentLanguage } from "./settings";
 import type { VersionSelection } from "~/lib/text/queries";
 import { parseCtx } from "./ctx";
+import { parseReserved } from "./reserved-params";
 
 const LANG_PARAM: Record<string, ContentLanguage> = { bi: "bilingual", he: "hebrew", en: "english" };
 /** The old site's other spellings of a `lang` value (short_to_long_lang_code in sefaria/utils/util.py). */
@@ -45,6 +46,8 @@ export interface ReaderSearch {
   tab?: "contents" | "versions";
   /** The reserved context a surface put on the address (lib/reader/ctx.ts): kept when well formed, otherwise dropped. */
   ctx?: string;
+  /** An experiment try-link (lib/experiments/param.ts): kept when well formed until the reader resolves it, otherwise dropped. */
+  exp?: string;
   /** Further panels: p2, w2, lang2, aliyot2, ven2, vhe2, p3… (lib/workspace/url.ts). */
   [panelParam: `${"p" | "w" | "lang" | "aliyot" | "ven" | "vhe" | "vside" | "lookup"}${number}`]: string | undefined;
 }
@@ -62,6 +65,8 @@ export function validateReaderSearch(raw: Record<string, unknown>): ReaderSearch
   if (raw.tab === "contents" || raw.tab === "versions") out.tab = raw.tab;
   const ctx = parseCtx(raw.ctx);
   if (ctx) out.ctx = ctx;
+  const exp = parseReserved("exp", raw.exp);
+  if (exp) out.exp = exp;
   if (typeof raw.with === "string") out.with = raw.with;
   else if (typeof raw.with === "number" || typeof raw.with === "boolean") out.with = String(raw.with);
   for (const k of ["ven", "vhe"] as const) {

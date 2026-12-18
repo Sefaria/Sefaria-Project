@@ -107,8 +107,15 @@ export function linkedTo(ws: Workspace, id: PanelId): { other: PanelId; follower
     .map((l) => ({ other: l.follower === id ? l.leader : l.follower, follower: l.follower, away: l.away }));
 }
 
-/** The workspace's reserved context (Workspace.ctx) and the phone's sheet choice, to carry onto a workspace an operation builds afresh. */
-const ctxOf = (ws: Workspace): Pick<Workspace, "ctx" | "sheet"> => ({ ...(ws.ctx ? { ctx: ws.ctx } : {}), ...(ws.sheet ? { sheet: ws.sheet } : {}) });
+/**
+ * The workspace's reserved parameters (Workspace.ctx, Workspace.exp) and the phone's sheet choice, to carry onto a workspace an
+ * operation builds afresh.
+ */
+const ctxOf = (ws: Workspace): Pick<Workspace, "ctx" | "exp" | "sheet"> => ({
+  ...(ws.ctx ? { ctx: ws.ctx } : {}),
+  ...(ws.exp ? { exp: ws.exp } : {}),
+  ...(ws.sheet ? { sheet: ws.sheet } : {}),
+});
 
 function materialise(id: PanelId, p: NewPanel): PanelState {
   return { ...p, id, asides: (p.asides ?? []).map((a, i) => ({ ...a, id: `${id}a${i + 1}` as AsideId })) } as PanelState;
