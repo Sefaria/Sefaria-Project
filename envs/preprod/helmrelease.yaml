@@ -99,11 +99,9 @@ spec:
           memory: "18Gi"
           cpu: "1500m"
       tuning:
-        # The varnish store plus Varnish's ~24% allocator overhead must stay under the 18Gi
-        # limit. 14440m left only ~0.5GiB of headroom, so the kubelet OOMKilled the single
-        # varnish pod about daily and every restart returned origin 502/503/504 to readers.
-        # Same sizing as prod: with gzipJson, 13056m took prod to ~96% of the limit (see
-        # envs/prod/helmrelease.yaml), so 11776m.
+        # Same sizing as prod: malloc x 1.4 must stay under 90% of the memory limit, because the
+        # pod uses 26-39% more memory than the store. 13056m took prod to ~96% of the limit, so
+        # 11776m (see envs/prod/helmrelease.yaml).
         malloc: "11776m"
         nuke_limit: "400"
         thread_pools: 2
