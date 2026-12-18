@@ -21,7 +21,7 @@ from reader.views import menu_page
 from sefaria.client.util import jsonResponse
 from sefaria.system.exceptions import InputError
 
-from . import developer
+from . import developer, e2e_mailbox
 from .submission_email import send_submission_email
 
 MAX_BODY_BYTES = 16 * 1024
@@ -174,9 +174,11 @@ def confirmation_url(request, key):
 
 def send_confirmation_email(request, user):
     context = {"activate_url": confirmation_url(request, developer.confirmation_for(user).key)}
+    subject = render_to_string("developer/email_confirmation_subject.txt", context).strip()
+    body = render_to_string("developer/email_confirmation_message.txt", context)
     message = EmailMultiAlternatives(
-        render_to_string("developer/email_confirmation_subject.txt", context).strip(),
-        render_to_string("developer/email_confirmation_message.txt", context),
+        subject,
+        body,
         None,
         [user.email],
     )
@@ -189,6 +191,7 @@ def send_confirmation_email(request, user):
     )
     message.track_clicks = False  # the link must point at Sefaria, not at Mandrill's click redirect
     message.send()
+    e2e_mailbox.record([user.email], subject, body)
 
 
 LINK_PAGE_TITLES = {
