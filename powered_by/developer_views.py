@@ -12,6 +12,7 @@ from django.http import Http404
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import translation
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.views.decorators.clickjacking import xframe_options_deny
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -174,19 +175,16 @@ def confirmation_url(request, key):
 
 def send_confirmation_email(request, user):
     context = {"activate_url": confirmation_url(request, developer.confirmation_for(user).key)}
-    message = EmailMultiAlternatives(
-        render_to_string("developer/email_confirmation_subject.txt", context).strip(),
-        render_to_string("developer/email_confirmation_message.txt", context),
-        None,
-        [user.email],
-    )
-    message.attach_alternative(
-        render_to_string(
+    # /api/ requests skip the middleware that activates the interface language.
+    with translation.override(getattr(request, "LANGUAGE_CODE", None) or "en"):
+        subject = render_to_string("developer/email_confirmation_subject.txt", context).strip()
+        text = render_to_string("developer/email_confirmation_message.txt", context)
+        html = render_to_string(
             "developer/email_confirmation_message.html",
             {**context, "request": request},  # for its lang attribute
-        ),
-        "text/html",
-    )
+        )
+    message = EmailMultiAlternatives(subject, text, None, [user.email])
+    message.attach_alternative(html, "text/html")
     message.track_clicks = False  # the link must point at Sefaria, not at Mandrill's click redirect
     message.send()
 
