@@ -52,7 +52,7 @@ Each module is self-contained and solves one concern:
 - **`get_match_templates` callback supports three return values:** a list of `MatchTemplate` (set it), `None` (delete the attribute), or the sentinel string `"NO-OP"` (leave it alone). Missing the sentinel and returning `None` by mistake will wipe existing templates.
 - **`DiburHamatchilAdder.add_all_dibur_hamatchils`** _fully deletes_ `db.dibur_hamatchils` before re-inserting — never run partially.
 - **`LinkerCommentaryConverter` wraps the user's `get_match_templates`** with its own commentary-aware logic that uses `"NO-OP"` to defer to template-suffix defaults.
-- **`slack.send_message`** is fire-and-forget: it does not check the response, so Slack failures are invisible.
+- **`slack.send_message`** does not raise on a Slack error, but logs `slack:send_message_failed` (status + reason) on a non-2xx response. The webhook may ignore the `channel` argument and post to its own configured channel.
 
 ## Relationships
 

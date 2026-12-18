@@ -1078,5 +1078,6 @@
     "connections_panel.saved_to_favorites": "נשמר במועדפים",
     "user_history_panel.saved_empty.star_hint": "לחיצה על סמל הכוכב בתוך מקורות או דפי מקורות ישמור אותם כאן.",
     "reader_controls.change_translation": "החלפת תרגום",
-    "reader_controls.change_translation_short": "החלפה"
+    "reader_controls.change_translation_short": "החלפה",
+    "header.log_out": "ניתוק"
 }
