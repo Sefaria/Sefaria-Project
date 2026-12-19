@@ -1,11 +1,32 @@
+from contextlib import contextmanager
 from typing import Optional
 
 from django.contrib.postgres.fields import ArrayField
-from django.db import models
+from django.db import connections, models, router, transaction
 from pgvector.django import CosineDistance, VectorField
 
 DEFAULT_CHUNKING_SCHEME_ID = 1
 DEFAULT_EMBEDDING_MODEL_ID = 1
+
+
+@contextmanager
+def hnsw_iterative_scan(model):
+    """Turn on pgvector's HNSW iterative index scan for queries run inside this block.
+
+    Without it, Postgres pulls only `hnsw.ef_search` (default 40) candidates from the HNSW
+    index and applies the WHERE filters afterwards, so a filtered search (e.g. by language
+    or primary_category) returns at most ~40 rows and often 0. With iterative scan on, the
+    index keeps scanning until `limit` rows pass the filter (bounded by
+    `hnsw.max_scan_tuples`). `strict_order` keeps results sorted by exact distance.
+
+    `SET LOCAL` only lasts for the current transaction, so the setting never leaks onto the
+    pooled connection. Requires pgvector >= 0.8.0 on the server.
+    """
+    alias = router.db_for_read(model)
+    with transaction.atomic(using=alias):
+        with connections[alias].cursor() as cursor:
+            cursor.execute("SET LOCAL hnsw.iterative_scan = strict_order")
+        yield
 
 
 class SemanticTextChunk(models.Model):
@@ -67,9 +88,12 @@ class SemanticTextChunk(models.Model):
         self, embedding: list, limit: int = 10, filters: dict | None = None
     ) -> list["SemanticTextChunk"]:
         safe_filters = {k: v for k, v in (filters or {}).items() if k in self._ALLOWED_FILTER_FIELDS}
-        return list(
-            SemanticTextChunk.objects.filter(**safe_filters).order_by(CosineDistance("embedding", embedding))[:limit]
-        )
+        with hnsw_iterative_scan(SemanticTextChunk):
+            return list(
+                SemanticTextChunk.objects.filter(**safe_filters).order_by(CosineDistance("embedding", embedding))[
+                    :limit
+                ]
+            )
 
     def filter(self, **kwargs) -> list["SemanticTextChunk"]:
         return list(SemanticTextChunk.objects.filter(**kwargs))
@@ -226,11 +250,12 @@ class Vector(models.Model):
     ) -> list[ChunkMetadata]:
         safe_filters = {k: v for k, v in (filters or {}).items() if k in ChunkMetadata._ALLOWED_FILTER_FIELDS}
         chunk_filters = {f"chunk_metadata__{k}": v for k, v in safe_filters.items()}
-        results = list(
-            Vector.objects.filter(embedding_model_id=embedding_model_id, **chunk_filters)
-            .select_related("chunk_metadata")
-            .order_by(CosineDistance("embedding", embedding))[:limit]
-        )
+        with hnsw_iterative_scan(Vector):
+            results = list(
+                Vector.objects.filter(embedding_model_id=embedding_model_id, **chunk_filters)
+                .select_related("chunk_metadata")
+                .order_by(CosineDistance("embedding", embedding))[:limit]
+            )
         chunks = []
         for vector in results:
             chunk = vector.chunk_metadata

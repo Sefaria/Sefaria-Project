@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from django.test import override_settings
 
+from semantic_search import models as semantic_search_models
 from semantic_search.embedder import embed_query, l2_normalize_vector
 from semantic_search.linked_refs import (
     _is_dictionary_oref,
@@ -76,6 +77,60 @@ class TestSemanticSearchRouter:
 # ---------------------------------------------------------------------------
 # search_by_embedding filter allowlist
 # ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _no_hnsw_iterative_scan_db(request):
+    """search_by_embedding opens a vector_db transaction to SET LOCAL hnsw.iterative_scan.
+    There is no vector_db in unit tests, so swap in a no-op unless a test opts out."""
+    if getattr(request.cls, "use_real_hnsw_iterative_scan", False):
+        yield
+        return
+    with patch.object(semantic_search_models, "hnsw_iterative_scan", MagicMock()):
+        yield
+
+
+class TestHnswIterativeScan:
+    use_real_hnsw_iterative_scan = True
+
+    def test_sets_iterative_scan_inside_transaction_on_vector_db(self):
+        cursor = MagicMock()
+        connection = MagicMock()
+        connection.cursor.return_value.__enter__.return_value = cursor
+        with (
+            patch.object(semantic_search_models, "connections", {"vector_db": connection}),
+            patch.object(semantic_search_models.transaction, "atomic") as atomic,
+            semantic_search_models.hnsw_iterative_scan(Vector),
+        ):
+            pass
+        atomic.assert_called_once_with(using="vector_db")
+        cursor.execute.assert_called_once_with("SET LOCAL hnsw.iterative_scan = strict_order")
+
+    @pytest.mark.parametrize("model_cls", [Vector, SemanticTextChunk])
+    def test_search_by_embedding_runs_query_inside_iterative_scan(self, model_cls):
+        events = []
+
+        class _Scan:
+            def __init__(self, model):
+                events.append(("enter", model))
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                events.append(("exit",))
+
+        mock_objects = MagicMock()
+        qs = mock_objects.filter.return_value
+        if model_cls is Vector:
+            qs = qs.select_related.return_value
+        qs.order_by.return_value.__getitem__.side_effect = lambda _: events.append(("query",)) or []
+        with (
+            patch.object(semantic_search_models, "hnsw_iterative_scan", _Scan),
+            patch.object(model_cls, "objects", mock_objects),
+        ):
+            model_cls().search_by_embedding([0.0] * 1536, filters={"language": "en"})
+        assert events == [("enter", model_cls), ("query",), ("exit",)]
 
 
 class TestSearchByEmbeddingFilters:
