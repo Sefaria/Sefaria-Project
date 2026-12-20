@@ -242,6 +242,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.3-user-id-sequence-after-restore.1.tgz
     version: 0.98.3-user-id-sequence-after-restore.1
   - apiVersion: v2
+    appVersion: v7.28.2
+    created: "2026-12-20T10:47:25.661303094Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: a1bae03ce42fa0b0b682ae159c3dabb9579489e07499de97999e63df059895b7
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.3-sc-49661-web-keep-serving-when-node-ssr-7b15b31.1.tgz
+    version: 0.98.3-sc-49661-web-keep-serving-when-node-ssr-7b15b31.1
+  - apiVersion: v2
     appVersion: v7.26.16
     created: "2026-12-17T16:49:18.731550793Z"
     description: Chart to deploy complete Sefaria environment
@@ -28050,4 +28065,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-20T10:27:41.631934342Z"
+generated: "2026-12-20T10:47:25.657958744Z"
