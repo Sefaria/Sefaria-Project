@@ -261,3 +261,10 @@ Then('a switch that is on has its knob on the left', async ({ visitor }) => {
   // From: e2e-tests/feature-specs/features/assistant/connect-final-design-for-settings-page-and.feature:175:5
   throw new Error('Step not implemented yet: Then a switch that is on has its knob on the left');
 });
+
+// Stubs added by CI (build/ci/bdd-stubs) for e2e-tests/feature-specs/features/assistant/connect-final-design-for-settings-page-and.feature.
+When('I update the instructions', async ({ visitor }) => {
+  // Step: And I update the instructions
+  // From: e2e-tests/feature-specs/features/assistant/connect-final-design-for-settings-page-and.feature:132:5
+  throw new Error('Step not implemented yet: And I update the instructions');
+});
