@@ -862,15 +862,15 @@ def _is_submission(fields, was_public):
     return fields["poweredBy"] is not None and fields["visibility"] == "public" and not was_public
 
 
-def _after_submission(on_submitted, api_project, made_public=False):
+def _after_submission(on_submitted, api_project):
     """
-    Calls on_submitted(api_project_id, submitted_at, made_public) once the transaction commits. made_public marks
-    an existing project going from private to public.
+    Calls on_submitted(api_project_id, submitted_at) once the transaction commits. A new project submitted public
+    and an existing one made public are the same submission to the Powered by team.
     """
     if on_submitted is None:
         return
     api_project_id, submitted_at = api_project.id, timezone.now()
-    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at, made_public))
+    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at))
 
 
 @transaction.atomic
@@ -924,7 +924,7 @@ def update_project(user, project_id, data, on_submitted=None):
             api_key.allowed_origins = new_origins
             api_key.save(update_fields=["allowed_origins"])
     if fields["visibility"] == "public" and not was_public:
-        _after_submission(on_submitted, api_project, made_public=True)
+        _after_submission(on_submitted, api_project)
     return get_owned_project(user, project_id)
 
 

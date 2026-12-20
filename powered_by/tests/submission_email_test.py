@@ -1,4 +1,4 @@
-"""The email to the Powered by Sefaria team on each new submission, or project made public, from developer settings."""
+"""The email to the Powered by Sefaria team on each submission from developer settings: one email, new project or not."""
 
 import logging
 from types import SimpleNamespace
@@ -8,7 +8,7 @@ import sentry_sdk
 from django.core import mail
 from django.test import override_settings
 
-from powered_by.models import ApiProject
+from powered_by.models import ApiProject, Project, SubmissionSource
 from powered_by.submission_email import admin_change_path
 from powered_by.tests.developer_api_test import PROJECT, PUBLISH_ANSWERS, DeveloperApiTestCase
 from powered_by.tests.developer_security_test import CapturingTransport
@@ -47,10 +47,11 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.assertNotIn("//", admin_path)
         self.assertEqual(message.to, ["pb-team@example.org"])
         self.assertEqual(message.reply_to, [self.user.email])
-        self.assertEqual(message.subject, "Powered by Sefaria project made public: Daf Portal")
+        self.assertEqual(message.subject, "New Powered by Sefaria submission: Daf Portal")
         for text in (
-            "went from private to public",
-            "Made public: ",
+            "A project was submitted",
+            "already listed",
+            "Submitted: ",
             "Daf Portal",
             self.user.email,
             "team@dafportal.org",
@@ -73,9 +74,9 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.assertEqual(message.subject, "New Powered by Sefaria submission: Daf Portal")
         self.assertIn("A project was submitted", message.body)
         self.assertIn("Submitted: ", message.body)
-        self.assertNotIn("private to public", message.body)
+        self.assertIn("already listed", message.body)
 
-    def test_making_a_private_project_public_without_the_form_sends_the_made_public_email(self):
+    def test_making_a_private_project_public_without_the_form_sends_the_same_submission_email(self):
         url = self.private_project()
 
         self.save(url, visibility="public")
@@ -83,10 +84,27 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
         self.assertEqual(message.to, ["pb-team@example.org"])
-        self.assertEqual(message.subject, "Powered by Sefaria project made public: Daf Portal")
-        self.assertIn("went from private to public", message.body)
-        self.assertIn("went from private to public", message.alternatives[0][0])
+        self.assertEqual(message.subject, "New Powered by Sefaria submission: Daf Portal")
+        self.assertIn("A project was submitted", message.body)
+        self.assertIn("already listed", message.alternatives[0][0])
         self.assertIn("/powered_by/project/", message.body)
+
+    def test_a_linked_listing_made_public_says_it_is_not_listed_yet(self):
+        listing = Project.objects.create(
+            submission_source=SubmissionSource.FORMSTACK,
+            project_name="Tehillim Circle",
+            project_link="https://tehillimcircle.org",
+            request_not_to_publish=True,
+        )
+        url = f"projects/{ApiProject.objects.create(profile=listing, owner=self.user).id}"
+
+        self.submit(url)
+
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "New Powered by Sefaria submission: Daf Portal")
+        self.assertIn("not listed yet", message.body)
+        self.assertNotIn("already listed", message.body)
+        self.assertIn("not listed yet", message.alternatives[0][0])
 
     def test_making_a_public_project_private_sends_nothing(self):
         url = self.private_project()
@@ -147,7 +165,8 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.submit(url)
 
         self.assertEqual(len(mail.outbox), 2)
-        self.assertTrue(mail.outbox[1].subject.startswith("Powered by Sefaria project made public: "))
+        self.assertEqual(mail.outbox[1].subject, "New Powered by Sefaria submission: Daf Portal")
+        self.assertIn("not listed yet", mail.outbox[1].body, "consent was withdrawn, so staff publish it again")
 
     def test_a_failed_save_sends_nothing(self):
         url = self.private_project()
