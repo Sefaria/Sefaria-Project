@@ -6,6 +6,7 @@ refused even when it carries a logged-in staff session.
 """
 
 import hmac
+import json
 import re
 from functools import wraps
 
@@ -21,6 +22,9 @@ logger = structlog.get_logger(__name__)
 HUB_USER_DOMAIN = "@sefaria.org"
 REQUEST_ID_MAX_LENGTH = 100
 _REQUEST_ID_DISALLOWED = re.compile(r"[^A-Za-z0-9._:\-]")
+REFUSED_STATUSES = (400, 409, 413)
+LOGGED_ERROR_FIELDS_MAX = 20
+LOGGED_ERROR_FIELD_MAX_LENGTH = 100
 
 
 def sanitize_request_id(value):
@@ -52,7 +56,7 @@ def _bearer_token(request):
     return token.strip()
 
 
-def _refuse(request, status, error, reason, request_id):
+def _log_refusal(request, status, reason, request_id, **extra):
     logger.warning(
         "site_content_admin_refused",
         reason=reason,
@@ -60,7 +64,30 @@ def _refuse(request, status, error, reason, request_id):
         method=request.method,
         path=request.path,
         request_id=request_id,
+        **extra,
     )
+
+
+def _log_rejected_request(request, response):
+    """Log a 400, 409 or 413 from an authenticated request: the error code and field paths, no values."""
+    try:
+        body = json.loads(response.content)
+    except (ValueError, UnicodeDecodeError):
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    errors = body.get("errors")
+    if isinstance(errors, dict):
+        reason = "validation failed"
+        fields = sorted(str(key)[:LOGGED_ERROR_FIELD_MAX_LENGTH] for key in errors)[:LOGGED_ERROR_FIELDS_MAX]
+    else:
+        reason = str(body.get("error") or "refused")[:LOGGED_ERROR_FIELD_MAX_LENGTH]
+        fields = []
+    _log_refusal(request, response.status_code, reason, request.hub_request_id, actor=request.hub_user, fields=fields)
+
+
+def _refuse(request, status, error, reason, request_id):
+    _log_refusal(request, status, reason, request_id)
     response = JsonResponse({"error": error}, status=status)
     if status == 401:
         response["WWW-Authenticate"] = 'Bearer realm="site-content"'
@@ -71,7 +98,8 @@ def hub_token_required(view):
     """Allow a request only with the hub token and an @sefaria.org `X-Hub-User`.
 
     Sets `request.hub_user` and `request.hub_request_id`. Unset token setting → 503 for every
-    request; missing or wrong token → 401; missing or invalid `X-Hub-User` → 403.
+    request; missing or wrong token → 401; missing or invalid `X-Hub-User` → 403. Those refusals,
+    and the view's own 400, 409 and 413 responses, are logged as `site_content_admin_refused`.
     """
 
     @csrf_exempt
@@ -91,6 +119,9 @@ def hub_token_required(view):
             return _refuse(request, 403, "forbidden", "missing or invalid X-Hub-User", request_id)
         request.hub_user = hub_user
         request.hub_request_id = request_id
-        return view(request, *args, **kwargs)
+        response = view(request, *args, **kwargs)
+        if response.status_code in REFUSED_STATUSES:
+            _log_rejected_request(request, response)
+        return response
 
     return wrapped

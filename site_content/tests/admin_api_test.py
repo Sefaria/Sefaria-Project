@@ -156,6 +156,22 @@ def test_refusals_are_logged_without_secrets(client):
     assert "secret-guess" not in logged and TOKEN not in logged
 
 
+def test_validation_and_conflict_refusals_are_logged_without_values(client):
+    created = create(client, "job-postings", job_posting_item())
+    with mock.patch.object(auth, "logger") as logger:
+        call(client, "post", "messages/", banner_item(end_at="2000-01-01T00:00:00Z", secret_field="secret-value"))
+        call(client, "delete", f"job-postings/{created['id']}?version=7")
+        assert call(client, "get", "messages/").status_code == 200
+    assert [c.args[0] for c in logger.warning.call_args_list] == ["site_content_admin_refused"] * 2
+    invalid, conflict = (c.kwargs for c in logger.warning.call_args_list)
+    assert invalid["status"] == 400 and invalid["reason"] == "validation failed"
+    assert {"end_at", "secret_field"} <= set(invalid["fields"])
+    assert invalid["actor"] == EDITOR.lower() and invalid["request_id"] == "req-1"
+    assert conflict["status"] == 409 and conflict["reason"] == "conflict" and conflict["fields"] == []
+    logged = repr(logger.warning.call_args_list)
+    assert "secret-value" not in logged and TOKEN not in logged
+
+
 def test_csrf_is_not_required_with_the_token(client):
     assert call(client, "post", "job-postings/", job_posting_item()).status_code == 201
 

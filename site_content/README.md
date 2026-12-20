@@ -98,7 +98,11 @@ The hub writes through `/api/admin/site-content/` (`admin_api.py`, routes in `ad
 Every request needs `Authorization: Bearer <SITE_CONTENT_HUB_TOKEN>` and `X-Hub-User: <editor>@sefaria.org`;
 `X-Request-Id` is optional and lands in the audit row. Sessions and cookies are ignored, and CSRF
 does not apply. The token is compared in constant time. Responses: token setting unset → 503
-`{"error": "not_configured"}`; missing or wrong token → 401; missing or non-`@sefaria.org` user → 403. Every refusal is logged as `site_content_admin_refused` (never with the token).
+`{"error": "not_configured"}`; missing or wrong token → 401; missing or non-`@sefaria.org` user → 403.
+These refusals, and every 400 (validation), 409 (stale `version`) and 413 (too large) response, are
+logged as `site_content_admin_refused` with the method, path, status and request id; the last three
+also name the editor, and 400s list the failing field paths. The token and submitted values are
+never logged.
 
 | Request                                                          | Result                                             |
 | ---------------------------------------------------------------- | -------------------------------------------------- |
