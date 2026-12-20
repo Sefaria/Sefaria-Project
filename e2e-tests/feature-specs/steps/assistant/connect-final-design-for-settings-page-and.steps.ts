@@ -5,9 +5,9 @@
 // and "Given" steps set what it holds. Interface text in the specs is a Weblate key; the
 // steps look it up in the interface language (support/interfaceText.ts).
 import { expect } from '@playwright/test';
-import { Given, When, Then, Visitor } from '../fixtures';
+import { After, BeforeStep, Given, When, Then, Visitor } from '../fixtures';
 import { t } from '../../../globals';
-import { AssistantSettingsFake, MAX_INSTRUCTIONS } from '../../../support/assistantSettingsFake';
+import { AssistantSettingsFake, INSTRUCTIONS_SAVE_MS, MAX_INSTRUCTIONS } from '../../../support/assistantSettingsFake';
 import {
   interfacePattern,
   interfacePatternsUnder,
@@ -48,6 +48,24 @@ async function setup(visitor: Visitor): Promise<Setup> {
 }
 
 const fakeOf = async (visitor: Visitor) => (await setup(visitor)).fake;
+
+// The fake holds the answers that show an in-flight state ("Saving changes…", "Updating…").
+// A step that checks that state ("I see" one of these keys) keeps them held, so it sees the state
+// for certain; any other step lets them go first, so it sees what the answer brought.
+const IN_FLIGHT = ['assistant_settings.save_status.saving', 'assistant_settings.profile.edit.busy.button'];
+BeforeStep(async ({ $step, visitor }) => {
+  const setupDone = visitor.notes.assistant as Setup | undefined;
+  if (!setupDone || !setupDone.fake.holding) return;
+  if (IN_FLIGHT.some((key) => $step.title === `I see "${key}"`)) return;
+  setupDone.fake.releaseHeld();
+});
+After(async ({ visitor }) => {
+  (visitor.notes.assistant as Setup | undefined)?.fake.releaseHeld();
+});
+
+/** The writes (every action but get) the page has sent to the assistant's server. */
+const writesSent = async (visitor: Visitor) =>
+  (await AssistantSettingsFake.sentActions(await visitor.page())).filter((action) => action !== 'get').length;
 const text = (visitor: Visitor, key: string, params = {}) => interfaceText(key, visitor.lang, params);
 const ON_THE_TAB = '/settings/library-assistant';
 
@@ -156,6 +174,13 @@ Then('the {string} section is in view', async ({ visitor }, title: string) => {
 When('I turn off {string}', async ({ visitor }, name: string) => {
   const settings = await settingsPage(visitor);
   await settings.turnOff(text(visitor, name));
+  if (name === KEYS.assistantSwitch) {
+    // The assistant's switch is a Sefaria profile setting: the page sent it off.
+    const fake = await fakeOf(visitor);
+    await expect
+      .poll(() => fake.accountSaves, { timeout: t(10000) })
+      .toContainEqual({ settings: { library_assistant: false } });
+  }
 });
 
 Then("the {string} section is grayed out and can't be used", async ({ visitor }, title: string) => {
@@ -167,15 +192,13 @@ Then('the profile is grayed out', async ({ visitor }) => {
 });
 
 Then("I can't use {string}", async ({ visitor }, name: string) => {
-  const fake = await fakeOf(visitor);
   const settings = await settingsPage(visitor);
-  const writesBefore = fake.calls.filter((c) => c.action !== 'get').length;
+  const writesBefore = await writesSent(visitor);
   await settings.expectButtonUnusable(text(visitor, name));
-  // Out of use means a click does nothing: nothing is sent to the assistant's server.
+  // Out of use means a click does nothing: nothing is sent to the assistant's server. The page
+  // would send it from the click handler itself, so once the click has run, it would be recorded.
   await settings.clickDisabledButton(text(visitor, name));
-  await expect(async () => {
-    expect(fake.calls.filter((c) => c.action !== 'get').length).toBe(writesBefore);
-  }).toPass({ timeout: t(2000) });
+  expect(await writesSent(visitor), 'a click on the unusable button sent nothing').toBe(writesBefore);
 });
 
 Then("I can't type in {string}", async ({ visitor }, name: string) => {
@@ -284,10 +307,15 @@ Then('I see {string} with max {int}', async ({ visitor }, key: string, max: numb
 Then('the instructions are not saved', async ({ visitor }) => {
   const fake = await fakeOf(visitor);
   const settings = await settingsPage(visitor);
-  // The page saves 800 ms after typing stops; wait past that, then see that nothing was sent.
+  const page = await visitor.page();
+  // The page saves INSTRUCTIONS_SAVE_MS after typing stops, and on leaving the field. A timer the
+  // page sets now, as long, fires after the page's own save timer (both were set on the same clock,
+  // the page's later), so once it has fired, any save would have been sent.
+  await page.evaluate((ms) => new Promise((resolve) => setTimeout(resolve, ms)), INSTRUCTIONS_SAVE_MS);
   await settings.leaveField();
-  await (await visitor.page()).waitForTimeout(t(2000));
-  expect(fake.callsTo('set_instructions'), 'no save was sent for the long text').toHaveLength(0);
+  const sent = await AssistantSettingsFake.sentActions(page);
+  expect(sent, 'no save was sent for the long text').not.toContain('set_instructions');
+  expect(fake.callsTo('set_instructions'), 'the server got no save').toHaveLength(0);
   expect(fake.instructions.text, 'the stored instructions are unchanged').toBe('');
   expect(fake.instructions.text.length).toBeLessThanOrEqual(MAX_INSTRUCTIONS);
 });

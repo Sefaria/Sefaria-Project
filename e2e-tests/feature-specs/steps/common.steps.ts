@@ -4,7 +4,7 @@
 import { Page } from '@playwright/test';
 import { Given, When, Then, expect, Module } from './fixtures';
 import { LANGUAGES, t } from '../../globals';
-import { interfacePattern, interfaceText, isInterfaceKey } from '../../support/interfaceText';
+import { escapeRegExp, interfacePattern, interfaceText, isInterfaceKey } from '../../support/interfaceText';
 
 // ---- Who the visitor is ---------------------------------------------------------------
 
@@ -39,7 +39,7 @@ When('I click the {string} link', async ({ visitor }, name: string) => {
   const page = await visitor.page();
   // A link that opens a new tab says so after its name, so a key matches the start of its name.
   const link = isInterfaceKey(name)
-    ? page.getByRole('link', { name: named(name, visitor.lang) })
+    ? page.getByRole('link', { name: new RegExp('^' + escapeRegExp(named(name, visitor.lang))) })
     : page.getByRole('link', { name, exact: true });
   await link.first().click();
 });

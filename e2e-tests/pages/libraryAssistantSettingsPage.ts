@@ -34,11 +34,17 @@ export class LibraryAssistantSettingsPage extends HelperBase {
       if (route.request().resourceType() !== 'document') return route.fallback();
       const response = await route.fetch();
       let html = await response.text();
-      if (options.developerTab) html = html.replace('"initialDeveloper": null', '"initialDeveloper": {}');
+      if (options.developerTab) {
+        // An account with developer access already has a state: only a missing one is filled in.
+        if (!/"initialDeveloper":\s*/.test(html)) throw new Error('The settings page has no initialDeveloper prop');
+        html = html.replace(/"initialDeveloper":\s*null/, '"initialDeveloper": {}');
+      }
       if (options.language && options.language() === LANGUAGES.HE) {
+        if (!/"interfaceLang":\s*"(english|hebrew)"/.test(html))
+          throw new Error('The settings page has no interfaceLang prop');
         // The props, and the classes the server puts on the page (the css that shows Hebrew text hangs on them).
         html = html
-          .replace('"interfaceLang": "english"', '"interfaceLang": "hebrew"')
+          .replace(/"interfaceLang":\s*"english"/, '"interfaceLang": "hebrew"')
           .replace(/interface-english/g, 'interface-hebrew');
       }
       await route.fulfill({ response, body: html });
@@ -71,6 +77,7 @@ export class LibraryAssistantSettingsPage extends HelperBase {
   /** The drawn switch (track and knob) of a checkbox: its label. */
   private async knobOf(toggle: Locator): Promise<Locator> {
     const id = await toggle.getAttribute('id');
+    expect(id, 'the switch has an id for its label').toBeTruthy();
     return this.panel.locator(`label.toggle-switch-label[for="${id}"]`);
   }
   private field(name: Name): Locator {
@@ -207,10 +214,6 @@ export class LibraryAssistantSettingsPage extends HelperBase {
     await expect(button).toHaveAttribute('aria-disabled', 'true');
   }
 
-  async expectFieldUnusable(name: Name): Promise<void> {
-    await expect(this.field(name)).toBeDisabled({ timeout: t(10000) });
-  }
-
   async clickDisabledButton(name: Name): Promise<void> {
     await this.button(name).click({ force: true });
   }
@@ -281,10 +284,6 @@ export class LibraryAssistantSettingsPage extends HelperBase {
     }
   }
 
-  async expectButton(name: Name): Promise<void> {
-    await expect(this.button(name).first()).toBeVisible({ timeout: t(15000) });
-  }
-
   /** The time in the last-updated line is written in Hebrew, not in English letters. */
   async expectLastUpdatedTimeInHebrew(line: RegExp, timeOf: (line: string) => string | null): Promise<void> {
     const shown = (await this.panel.locator('.laMeta', { hasText: line }).first().innerText()).trim();
@@ -303,8 +302,9 @@ export class LibraryAssistantSettingsPage extends HelperBase {
     await expect
       .poll(
         async () => {
-          const t0 = (await track.boundingBox())!;
-          const k = (await knob.boundingBox())!;
+          const t0 = await track.boundingBox();
+          const k = await knob.boundingBox();
+          if (!t0 || !k) return false;
           return k.x + k.width / 2 < t0.x + t0.width / 2;
         },
         { timeout: t(10000), message: 'the knob of a switch that is on sits in the left half of its track' }

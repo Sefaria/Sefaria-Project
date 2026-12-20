@@ -110,4 +110,4 @@ export const Given = guarded('Given', bdd.Given);
 export const When = guarded('When', bdd.When);
 export const Then = guarded('Then', bdd.Then);
 export const Step = guarded('Step', bdd.Step);
-export const { Before, After, BeforeAll, AfterAll } = bdd;
+export const { Before, After, BeforeAll, AfterAll, BeforeStep } = bdd;

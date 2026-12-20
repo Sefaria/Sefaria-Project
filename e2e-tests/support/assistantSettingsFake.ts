@@ -7,15 +7,21 @@
 // edit_profile also answers { edit: { status, reason } }; too many writes in a row
 // answers 429 { error: "quota" }; a text over the limit answers 400 { error: "too_long", max }.
 // The Sefaria side is POST /api/profile (form field "json").
-import { BrowserContext, Route } from '@playwright/test';
+//
+// The answers to the calls that show an in-flight state ("Saving changes…", "Updating…") are held
+// until a step releases them (releaseHeld), so a step can see that state for as long as it needs,
+// with no sleep that a slow machine could outlast.
+import { BrowserContext, Page, Route } from '@playwright/test';
 
 export const MAX_INSTRUCTIONS = 300;
-/** Long enough to read "Saving changes…" / "Updating…" before the answer arrives. */
-const SLOW_MS = 1500;
+/** The page saves Instructions this long after typing stops (INSTRUCTIONS_SAVE_MS in LibraryAssistantSettings.jsx). */
+export const INSTRUCTIONS_SAVE_MS = 800;
 
 const WRITES = new Set(['toggle', 'set_instructions', 'clear_profile', 'edit_profile']);
 
 export type Author = 'la' | 'you_la' | 'you';
+/** What the page posts to /api/profile. */
+export type AccountSave = { settings?: Record<string, unknown> };
 
 export class AssistantSettingsFake {
   instructions = { text: '', enabled: true, updatedAt: null as string | null };
@@ -37,7 +43,30 @@ export class AssistantSettingsFake {
   /** What the page sent, in order. */
   readonly calls: { action: string; body: any }[] = [];
   /** POSTs to /api/profile, as the settings objects the page sent. */
-  readonly accountSaves: any[] = [];
+  readonly accountSaves: AccountSave[] = [];
+  /** Answers waiting for releaseHeld(). */
+  private held: (() => void)[] = [];
+
+  /** Lets every held answer go. Answers that arrive later are held again. */
+  releaseHeld(): void {
+    const waiting = this.held;
+    this.held = [];
+    waiting.forEach((release) => release());
+  }
+
+  get holding(): boolean {
+    return this.held.length > 0;
+  }
+
+  private hold(): Promise<void> {
+    return new Promise((resolve) => this.held.push(resolve));
+  }
+
+  /** The actions the page has sent to the assistant's server, read in the page itself, so a step can
+   *  tell that nothing was sent without waiting for the network. */
+  static async sentActions(page: Page): Promise<string[]> {
+    return page.evaluate(() => (window as any).__laSentActions || []);
+  }
 
   callsTo(action: string) {
     return this.calls.filter((c) => c.action === action);
@@ -53,13 +82,14 @@ export class AssistantSettingsFake {
   private state() {
     return {
       instructions: { ...this.instructions },
+      // The page reads only `text` (it parses the sections itself), so the fake leaves `sections` empty.
       profile: { ...this.profile, sections: [] },
       labEnabled: false,
       testing: { showPlainResponse: false, updateEveryMessage: false },
     };
   }
 
-  private handle(action: string, body: any): { status: number; json: any; delayMs?: number } {
+  private handle(action: string, body: any): { status: number; json: any; held?: boolean } {
     if (WRITES.has(action) && this.tooManyChanges) return { status: 429, json: { error: 'quota' } };
     switch (action) {
       case 'get':
@@ -89,12 +119,12 @@ export class AssistantSettingsFake {
           return {
             status: 200,
             json: { ...this.state(), edit: { status: 'refused', reason: 'not_specific' } },
-            delayMs: SLOW_MS,
+            held: true,
           };
         }
         const before = this.profile.text ? this.profile.text + '\n\n' : '';
         this.setProfile(`${before}# Requested change\n${request}`, 'you_la');
-        return { status: 200, json: { ...this.state(), edit: { status: 'applied', reason: null } }, delayMs: SLOW_MS };
+        return { status: 200, json: { ...this.state(), edit: { status: 'applied', reason: null } }, held: true };
       }
       default:
         return { status: 400, json: { error: 'bad_request' } };
@@ -103,6 +133,21 @@ export class AssistantSettingsFake {
 
   /** Answers both calls for every page of the context, including pages opened later. */
   async install(context: BrowserContext): Promise<void> {
+    // Records each personalization call's action in the page as it is made (see sentActions).
+    await context.addInitScript(() => {
+      const w = window as any;
+      const original = w.fetch;
+      w.__laSentActions = [];
+      w.fetch = function (input: any, init?: any) {
+        try {
+          const url = String((input && input.url) || input);
+          if (/\/v2\/personalization\/settings$/.test(url)) w.__laSentActions.push(JSON.parse(init.body).action);
+        } catch (e) {
+          // not a call to record
+        }
+        return original.apply(this, arguments as any);
+      };
+    });
     await context.route(/\/v2\/personalization\/settings$/, (route) => this.onAssistant(route));
     await context.route(/\/api\/profile$/, (route) => this.onAccount(route));
   }
@@ -124,8 +169,8 @@ export class AssistantSettingsFake {
     const body = request.postDataJSON() || {};
     this.calls.push({ action: body.action, body });
     const answer = this.handle(body.action, body);
-    if (answer.delayMs) await new Promise((resolve) => setTimeout(resolve, answer.delayMs));
-    return route.fulfill({
+    if (answer.held) await this.hold();
+    return this.fulfill(route, {
       status: answer.status,
       contentType: 'application/json',
       headers: { ...this.cors(route), 'cache-control': 'no-store' },
@@ -133,21 +178,38 @@ export class AssistantSettingsFake {
     });
   }
 
+  /** A held answer may outlive its page (the story ended): then there is nobody to answer. */
+  private async fulfill(route: Route, response: Parameters<Route['fulfill']>[0]): Promise<void> {
+    try {
+      await route.fulfill(response);
+    } catch (e) {
+      if (!/closed|already handled/i.test(String(e))) throw e;
+    }
+  }
+
   private async onAccount(route: Route) {
     const request = route.request();
     if (request.method() !== 'POST') return route.fallback();
     const form = new URLSearchParams(request.postData() || '');
-    let sent: any = null;
+    let sent: AccountSave | null = null;
     try {
       sent = JSON.parse(form.get('json') || 'null');
     } catch (e) {
-      // not a settings save: nothing to record
+      sent = null;
+    }
+    // Not a settings save: refused, and never passed on to the real server (the test account stays as it is).
+    if (!sent || typeof sent !== 'object') {
+      return this.fulfill(route, { status: 400, contentType: 'application/json', body: '{"error":"bad_request"}' });
     }
     this.accountSaves.push(sent);
-    await new Promise((resolve) => setTimeout(resolve, SLOW_MS));
+    await this.hold();
     if (this.accountSaveFails) {
-      return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'failed' }) });
+      return this.fulfill(route, {
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'failed' }),
+      });
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+    return this.fulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({}) });
   }
 }
