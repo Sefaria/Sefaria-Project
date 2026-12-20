@@ -19422,6 +19422,11 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 /* Blind-pass 29a (Penina, 2026-12-09): "We'll save just the domain" sits on its own line above the website hint, in the
    field's text colour. The empty live region takes no space. */
 .devPocPage .devE-domainNote:not(:empty) { display: block; margin-bottom: 4px; /* spacing-xs */ color: var(--darkest-grey, #000); }
+/* A long website wraps inside the project card instead of widening it past the screen. */
+.devPocPage .devE-chips { min-width: 0; max-width: 100%; }
+.devPocPage .devE-siteLink { height: auto; min-width: 0; max-width: 100%; }
+@media (min-width: 843px) { .devPocPage .devE-siteLink { min-height: 32px; } }
+.devPocPage .devE-siteLink bdi { min-width: 0; overflow-wrap: anywhere; }
 
 /* ==========================================================================
    Library Assistant settings tab. Semantic tokens of @sefaria/design-system; a raw or core value only where no
