@@ -36,8 +36,10 @@ class FakeTexts:
         self.max_sections = max_sections
         self.code = code
         self.projections = []
+        self.matches = []
 
     def aggregate(self, pipeline):
+        self.matches.append(pipeline[0]["$match"])
         projection = pipeline[1]["$project"]
         self.projections.append(projection)
         names = [k for k in projection if k.startswith("section_")]
@@ -63,6 +65,20 @@ def test_all_sections_are_read_in_one_query():
     assert _slice_of(texts.projections[0], 1) == ["$chapter", 6, 1]
     assert [len(r) for r in results] == [1, 1]
     assert set(results[0][0]) == {"versionTitle", "chapter"}
+
+
+@pytest.mark.parametrize(
+    "show_unreleased, expected",
+    [
+        (False, {"$and": [{"title": "Book"}, {"unreleased": {"$ne": True}}]}),
+        (True, {"title": "Book"}),
+    ],
+)
+def test_unreleased_versions_are_filtered_like_versionset(settings, show_unreleased, expected):
+    settings.SHOW_UNRELEASED_CONTENT = show_unreleased
+    texts = FakeTexts()
+    _run(texts, [FakeOref([1])])
+    assert texts.matches == [expected]
 
 
 def test_range_of_top_level_elements_is_read_whole():
