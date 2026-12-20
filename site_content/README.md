@@ -160,7 +160,7 @@ published keeps its published version; a locale that exists only as its draft is
 listed, since importing it would put it live. Call to actions and team members are read published
 only. It matches rows on `strapi_document_id` (re-running
 updates in place and saves only what changed), and prints counts, every default it applied to a
-null or invalid Strapi value, and every row it skipped. `--dry-run` runs the whole import and
+null or invalid Strapi value (links to `example.com` placeholders are blanked too), and every row it skipped. `--dry-run` runs the whole import and
 rolls it back, uploading nothing. Media files are copied to `SITE_CONTENT_IMAGE_BUCKET` under
 `site-content/`; `--skip-media` keeps the Strapi URLs. Hebrew-only team members are skipped,
 since the team page lists only members published in English. Job postings missing a start or end date

@@ -23,6 +23,7 @@ from site_content.strapi_import import (
     MediaHandler,
     SnapshotSource,
     StrapiImporter,
+    is_placeholder_url,
     known_media_urls,
 )
 
@@ -513,6 +514,41 @@ def test_bad_row_is_skipped_without_stopping_the_import(tmp_path):
     assert "no usable locale" in problems["b-notext"]
     assert "failed validation" in problems["b-long"]
     assert Message.objects.filter(strapi_document_id="b1").exists()
+
+
+@pytest.mark.parametrize(
+    "url, expected",
+    [
+        ("https://example.com", True),
+        ("https://www.example.com/x", True),
+        ("www.example.com", True),
+        ("HTTP://Example.COM/", True),
+        ("https://www.example.org/x", False),
+        ("https://notexample.com/", False),
+        ("/example.com", False),
+    ],
+)
+def test_is_placeholder_url(url, expected):
+    assert is_placeholder_url(url) is expected
+
+
+def test_placeholder_urls_are_blanked_and_reported(tmp_path):
+    files = snapshot_files()
+    data = files["cta-labels-published.json"]["data"]
+    data["en_ctaLabels"].append(cta("c-placeholder", "p1", url="https://example.com"))
+    data["he_ctaLabels"].append(cta("c-placeholder", "p1", "he", url="www.example.com"))
+    data["en_ctaLabels"].append(cta("c-half", "p1", url="https://www.example.com/x"))
+    data["he_ctaLabels"].append(cta("c-half", "p1", "he"))
+    report = run(SnapshotSource(write_snapshot(tmp_path / "s", files)))
+    assert not ProductCallToAction.objects.filter(strapi_document_id="c-placeholder").exists()
+    half = ProductCallToAction.objects.get(strapi_document_id="c-half")
+    assert list(half.locales.values_list("locale", flat=True)) == ["he"]
+    notes = {(d, loc): (raw, applied, note) for t, d, loc, f, raw, applied, note in report.defaults if f == "url"}
+    assert notes == {
+        ("c-placeholder", "en"): ("https://example.com", "", "placeholder URL"),
+        ("c-placeholder", "he"): ("www.example.com", "", "placeholder URL"),
+        ("c-half", "en"): ("https://www.example.com/x", "", "placeholder URL"),
+    }
 
 
 class FakeResponse:

@@ -44,6 +44,19 @@ logger = logging.getLogger(__name__)
 
 IMPORT_ACTOR = "strapi-import"
 STRAPI_LOCALES = ("en", "he")
+PLACEHOLDER_HOST = "example.com"
+
+
+def is_placeholder_url(value):
+    """True for links to example.com or a subdomain of it, with or without a scheme."""
+    if value.startswith("/") and not value.startswith("//"):
+        return False
+    try:
+        host = urlsplit(value if "://" in value else "//" + value).hostname or ""
+    except ValueError:
+        return False
+    return host == PLACEHOLDER_HOST or host.endswith("." + PLACEHOLDER_HOST)
+
 
 # ---------------------------------------------------------------------------
 # Sources
@@ -477,6 +490,9 @@ class StrapiImporter:
 
     def _url(self, type_key, doc_id, locale, strapi_name, value):
         if not value:
+            return ""
+        if is_placeholder_url(value):
+            self.report.default(type_key, doc_id, locale, strapi_name, value, "", "placeholder URL")
             return ""
         try:
             validate_content_url(value)
