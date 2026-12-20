@@ -8,6 +8,29 @@ type Name = string | RegExp;
 const SETTINGS_URL = /\/settings\/(account|library-assistant|developer)/;
 
 /**
+ * The page with its server-rendered markup (templates/base.html's <div id="s2">) swapped for the loading
+ * placeholder the site serves when server-side rendering is down, so static/js/client.jsx draws the page in the
+ * browser (ReactDOM.render) instead of hydrating the server's markup.
+ */
+function withoutServerMarkup(html: string): string {
+  const open = '<div id="s2">';
+  const start = html.indexOf(open);
+  if (start < 0) throw new Error('The settings page has no server-rendered markup (<div id="s2">)');
+  // The end of the div that opened at `start`: count the divs opened and closed inside it.
+  const tags = /<div\b|<\/div>/g;
+  tags.lastIndex = start + open.length;
+  let depth = 1;
+  let match: RegExpExecArray | null;
+  while ((match = tags.exec(html))) {
+    depth += match[0] === '</div>' ? -1 : 1;
+    if (depth === 0) {
+      return html.slice(0, start) + open + '<div id="appLoading"></div></div>' + html.slice(match.index + 6);
+    }
+  }
+  throw new Error('The settings page\'s server-rendered markup is not closed');
+}
+
+/**
  * The Settings page, mainly its Library Assistant tab (static/js/LibraryAssistantSettings.jsx,
  * tabs in static/js/SettingsPage.jsx). Every method takes interface text already looked up in
  * the interface language; the steps do the lookup (support/interfaceText.ts).
@@ -46,6 +69,10 @@ export class LibraryAssistantSettingsPage extends HelperBase {
         html = html
           .replace(/"interfaceLang":\s*"english"/, '"interfaceLang": "hebrew"')
           .replace(/interface-english/g, 'interface-hebrew');
+        // The server drew the page (server-side rendering) in the account's English. Hydrating that markup with
+        // Hebrew props keeps its English text (React does not patch text that differs), so the markup goes and the
+        // browser draws the page itself in Hebrew.
+        html = withoutServerMarkup(html);
       }
       await route.fulfill({ response, body: html });
     });
