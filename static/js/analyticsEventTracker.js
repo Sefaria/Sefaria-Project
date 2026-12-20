@@ -27,6 +27,12 @@ const AnalyticsEventTracker = (function () {
     'link_type',
     'form_name',
     'form_destination',
+    'flow',
+    'element_type',
+    'element_value',
+    'item_type',
+    'book',
+    'category',
   ]);
   const EVENT_ATTR = 'data-anl-event';
   const FIELD_ATTR_PREFIX = 'data-anl-';

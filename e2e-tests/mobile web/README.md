@@ -154,7 +154,7 @@ In priority order (per the project's `CLAUDE.md` §2 rule 5):
 2. **`getByLabel`** — search aria-label.
 3. **`href` anchor** — Texts (`/texts`), Topics (`/topics`), About (`/mobile-about-menu`), More from Sefaria (`/products`), Developers (`https://developers.sefaria.org`).
 4. **Visible text** — Donate, Voices on Sefaria, Sefaria Library (cross-module swap).
-5. **CSS class** — only where no semantic handle exists: `.mobileNavMenu`, `.mobileModuleSwitcher`, `.mobileInterfaceLanguageToggle`, `.int-en` / `.int-he`, `.login.signupLink` / `.login.loginLink`.
+5. **CSS class** — only where no semantic handle exists: `.mobileNavMenu`, `.mobileModuleSwitcher`, `.mobileInterfaceLanguageToggle`, `.int-en` / `.int-he`, `.mobileAuthRow a.signupLink` / `.mobileAuthRow a.loginLink`.
 
 All timeouts go through `t()` from `globals.ts`; nothing is hardcoded.
 

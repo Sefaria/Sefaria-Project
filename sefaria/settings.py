@@ -401,6 +401,13 @@ SEARCH_INDEX_NAME_CATEGORY = "category"
 # Changing it is the switchover and its rollback. Defaulted here for the same reason as above.
 SITE_CONTENT_SOURCE = "strapi"
 
+# Whether this process sees records marked `unreleased` (Categories, Indexes, Versions,
+# Links and their History). Set per environment, through local settings or the environment
+# variable (e.g. a deployment's `web.localsettings`): only the staff site (preprod) sets it True.
+# Never override it per process or script: the environment's caches must only ever hold one
+# mode's view of the library.
+SHOW_UNRELEASED_CONTENT = os.getenv("SHOW_UNRELEASED_CONTENT", "false").lower() == "true"
+
 # Grab environment specific settings from a file which
 # is left out of the repo.
 if os.getenv("CI_RUN"):
