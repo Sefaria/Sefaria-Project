@@ -19349,7 +19349,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .mySiddurOverlay {
   position: absolute;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.4); /* NO TOKEN: scrim */
+  background-color: var(--surface-backdrop);
 }
 .mySiddurSheet {
   position: relative;
@@ -19360,7 +19360,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   overflow-y: auto;
   padding: var(--spacing-xlarge) var(--spacing-2xlarge) var(--spacing-2xlarge);
   background-color: var(--surface-page);
-  border-radius: 12px; /* NO TOKEN: radius (dimension-150) */
+  border-radius: var(--radius-medium); /* 12px */
   box-shadow: var(--shadow-xlarge); /* modals and dialogs */
   color: var(--text-primary);
 }
@@ -19397,7 +19397,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   margin-block: calc(-1 * var(--spacing-small));
   padding: 0;
   border: none;
-  border-radius: 6px; /* NO TOKEN: radius, matches the shared icon buttons */
+  border-radius: var(--radius-small); /* 8px; shows only in the focus ring */
   background: none;
   color: var(--action-secondary);
   cursor: pointer;
@@ -19420,7 +19420,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 }
 .mySiddurNusach {
   border: var(--border-width-thin) solid var(--border-default);
-  border-radius: 8px; /* NO TOKEN: radius (dimension-100) */
+  border-radius: var(--radius-small); /* 8px */
 }
 .mySiddurNusach.selected {
   border-color: var(--border-strong);
@@ -19491,7 +19491,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   min-height: var(--spacing-5xlarge); /* 44px tap target */
   padding: 0 var(--spacing-medium);
   border: none;
-  border-radius: 6px; /* NO TOKEN: radius */
+  border-radius: var(--radius-small); /* 8px; shows only in the focus ring */
   background: none;
   color: var(--action-secondary);
   font-size: var(--sans-serif-body-font-size);
@@ -19535,7 +19535,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
     width: 100%;
     max-width: 100%;
     max-height: 85vh;
-    border-radius: 16px 16px 0 0; /* NO TOKEN: radius (dimension-200) */
+    border-radius: var(--radius-large) var(--radius-large) 0 0; /* 16px */
     padding: var(--spacing-large) var(--spacing-large) var(--spacing-2xlarge);
   }
   .mySiddurClose {
@@ -19597,7 +19597,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   flex-shrink: 0;
   padding: 0 var(--spacing-xsmall);
   border: none;
-  border-radius: 6px; /* NO TOKEN: radius */
+  border-radius: var(--radius-small); /* 8px; shows only in the focus ring */
   background: none;
   color: var(--text-link);
   font-size: var(--sans-serif-small-font-size); /* the same size as the version line it sits on */
@@ -19615,11 +19615,11 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 }
 @media (hover: hover) {
   .mySiddurMenuChange:hover {
-    color: var(--text-link-hover); /* design-system v1.2.0 (master since #4290) */
+    color: var(--text-link-hover); /* design-system v1.2.0+ */
   }
 }
 .mySiddurMenuChange:active {
-  color: var(--text-link-hover); /* design-system v1.2.0 (master since #4290) */
+  color: var(--text-link-hover); /* design-system v1.2.0+ */
 }
 
 /* Blind-pass finding 4 (Penina, 2026-12-09): the column widths stay as they were, so a shown key keeps its one line.
