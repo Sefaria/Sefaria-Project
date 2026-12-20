@@ -481,8 +481,9 @@ class ReaderPanel extends Component {
     this.setState({ mySiddurOpener: opener });
   }
   mySiddurButtonNusach() {
-    // The header button shows on every siddur text page, with or without a saved choice, labelled
-    // with the open book's nusach; null hides it (flag off, a table of contents, any other book).
+    // The open book's nusach on every siddur text page, with or without a saved choice: it turns on the header's
+    // settings-2 button and the display menu's My Siddur section. Null on anything else (flag off, a table of
+    // contents, any other book).
     return this.isSiddurText() ? nusachOfBook(this.currentBook()) : null;
   }
   openMySiddurFromButton() {

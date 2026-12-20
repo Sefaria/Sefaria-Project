@@ -126,14 +126,7 @@ describe('MySiddurSheet', () => {
     const h = handlers();
     act(() => {
       ReactDOM.render(
-        <MySiddurSheet
-          currentBook="Siddur Sefard"
-          opener="auto"
-          hasChoice={false}
-          loggedIn={false}
-          {...h}
-          {...props}
-        />,
+        <MySiddurSheet currentBook="Siddur Sefard" opener="auto" loggedIn={false} {...h} {...props} />,
         container
       );
     });
@@ -269,7 +262,7 @@ describe('MySiddurSheet', () => {
     act(() => {
       ReactDOM.render(
         <div onClick={appClick}>
-          <MySiddurSheet currentBook="Siddur Sefard" opener="auto" hasChoice={false} loggedIn={false} {...h} />
+          <MySiddurSheet currentBook="Siddur Sefard" opener="auto" loggedIn={false} {...h} />
         </div>,
         container
       );
