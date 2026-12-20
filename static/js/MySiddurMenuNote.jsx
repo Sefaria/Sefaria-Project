@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import PropTypes from 'prop-types';
 import Sefaria from './sefaria/sefaria';
 import { InterfaceText } from './Misc';
-import { hasChoice, isSiddurPersonalizationOn } from './sefaria/siddur';
+import { hasChoice, isSiddurPersonalizationOn, takeSavedAfterLogin } from './sefaria/siddur';
 
 // After the first "Save to my account" (logged in already, or back from login or registration), a note hangs from
 // the mobile menu button once: My Siddur now lives in that menu. It shows wherever the reader is, hanging from the
@@ -10,8 +10,10 @@ import { hasChoice, isSiddurPersonalizationOn } from './sefaria/siddur';
 // seconds (paused while touched or focused), with ✕, or when the menu button is tapped, and never shows again.
 // Look and behavior: Currently Learning's first-read note (CurrentlyLearning.jsx, CurrentlyLearningFirstRead).
 //
-// The state survives the trip through login: localStorage holds 'pending' from Save until the note has shown, then
-// 'done'. It shows only to a logged-in reader with a saved siddur, the same rule as the menu item it points at.
+// localStorage holds 'pending' from a save until the note has shown, then 'done'. A logged-in Save arms it at once.
+// A logged-out Save arms nothing until the save goes through: /api/siddur/save-choice sets a short cookie after
+// login, and the page it lands on arms the note from it, so backing out of login leaves nothing behind. It shows only
+// to a logged-in reader with a saved siddur, the same rule as the menu item it points at.
 
 const NOTE_KEY = 'mySiddurMenuNote'; // 'pending' | 'done'
 const NOTE_EVENT = 'mysiddur-menu-note';
@@ -82,6 +84,9 @@ const MySiddurMenuNote = ({ anchorSelector }) => {
 
   useEffect(() => {
     const check = () => setVisible(shouldShow());
+    if (takeSavedAfterLogin()) {
+      markMySiddurMenuNotePending(); // back from login with the choice saved
+    }
     check();
     window.addEventListener(NOTE_EVENT, check);
     return () => window.removeEventListener(NOTE_EVENT, check);

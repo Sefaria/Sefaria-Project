@@ -543,7 +543,6 @@ class ReaderPanel extends Component {
     // The sheet stays up, its buttons off, while the switch is looked up, so the siddur does not
     // show again in between; then ReaderApp swaps the page for its login page in one step.
     setChoice(nusach, book);
-    markMySiddurMenuNotePending(); // shows once they're back, logged in
     this.setState({ mySiddurLeaving: true });
     const goToLogin = (landing) =>
       this.props.onMySiddurLogin?.(withNext('/login', saveChoicePath(nusach, book, landing)));

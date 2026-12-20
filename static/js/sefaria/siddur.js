@@ -7,6 +7,8 @@ import $ from './sefariaJquery';
 export const NUSACH_COOKIE = 'siddur_nusach'; // session cookie, path /
 export const BOOK_COOKIE = 'siddur_book'; // session cookie, path /
 export const PICKER_SEEN_COOKIE = 'siddur_picker_seen'; // session cookie, path /
+// Set by /api/siddur/save-choice once a save after login went through (sefaria/helper/siddur.py, SAVED_COOKIE).
+export const SAVED_COOKIE = 'siddur_saved';
 export const FEATURE_FLAG = 'siddur_personalization'; // key inside Sefaria.remoteConfig
 export const SAVE_CHOICE_PATH = '/api/siddur/save-choice';
 export const SWITCH_PATH = '/api/siddur/switch';
@@ -128,3 +130,12 @@ export function switchUrl(result, book) {
 export const isPickerSeen = () => !!$.cookie(PICKER_SEEN_COOKIE);
 
 export const markPickerSeen = () => $.cookie(PICKER_SEEN_COOKIE, '1', { path: '/' });
+
+// True once, on the page a save after login lands on: reads and clears the server's signal.
+export function takeSavedAfterLogin() {
+  if (!$.cookie(SAVED_COOKIE)) {
+    return false;
+  }
+  $.removeCookie(SAVED_COOKIE, { path: '/' });
+  return true;
+}

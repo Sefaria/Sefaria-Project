@@ -156,3 +156,25 @@ class SaveSiddurChoiceViewTest(TestCase):
         )
 
         self.assertEqual(response.url, "/Siddur_Edot_HaMizrach?ven=english%7Cx&welcome=to-sefaria")
+
+    def test_a_save_that_went_through_tells_the_landing_page(self):
+        # My Siddur's menu note ("Your siddur is saved") is armed from this cookie on the landing page.
+        self.client.force_login(self.user)
+        self.visit("sefard", "Siddur Sefard")
+        response = self.client.get(self.url, {"nusach": "sefard", "book": "Siddur Sefard", "next": "/texts"})
+
+        cookie = response.cookies.get("siddur_saved")
+        self.assertIsNotNone(cookie)
+        self.assertEqual(cookie.value, "1")
+        self.assertEqual(cookie["path"], "/")
+        self.assertEqual(int(cookie["max-age"]), 300)
+
+    def test_no_save_no_signal(self):
+        # Nothing saved (no matching visit cookies, or not logged in yet): no note may follow.
+        params = {"nusach": "edot", "book": "Siddur Edot HaMizrach", "next": "/texts"}
+        anonymous = self.client.get(self.url, params)
+        self.assertNotIn("siddur_saved", anonymous.cookies)
+
+        self.client.force_login(self.user)
+        unmatched = self.client.get(self.url, params)
+        self.assertNotIn("siddur_saved", unmatched.cookies)
