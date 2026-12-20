@@ -9,9 +9,9 @@ import { useDialogKeys } from './common/useDialogKeys';
 
 // The Library Assistant tab of Settings. The assistant's on/off is a Sefaria profile setting; the Profile and the
 // Instructions live in the assistant's own service and are read and written over HTTP with the same signed user
-// token the widget gets (chatbotApi.laSettings). Every change saves on its own; the page header says
-// "Saving changes…", then "Changes saved". Strings are Weblate keys ("assistant_settings.*") in the interface
-// language.
+// token the widget gets (chatbotApi.laSettings). Switches save on their own, Instructions on Update or Clear; the
+// page header says "Saving changes…", then "Changes saved". Strings are Weblate keys ("assistant_settings.*") in the
+// interface language.
 const MAX_TEXT = 300;
 // A translated Help Center address is used only when it points at the Help Center.
 const HELP_CENTER_PREFIX = 'https://help.sefaria.org/';
@@ -23,8 +23,6 @@ export const LOAD_TIMEOUT_MS = 15000;
 // refreshes on returning to the tab.
 const PROFILE_CHECKS_MS = [5000, 15000, 30000, 60000];
 const PROFILE_RETURN_THROTTLE_MS = 5000;
-// Instructions save themselves this long after typing stops (and on leaving the field).
-export const INSTRUCTIONS_SAVE_MS = 800;
 // A write that gets no answer in this time fails, so the header does not stay on "Saving changes…".
 export const MUTATION_TIMEOUT_MS = 20000;
 
@@ -123,6 +121,12 @@ const STRINGS = {
   },
   get tooLong() {
     return L('assistant_settings.instructions.too_long.error', { max: MAX_TEXT });
+  },
+  get updateInstructions() {
+    return L('assistant_settings.instructions.update.button');
+  },
+  get clearInstructions() {
+    return L('assistant_settings.instructions.clear.button');
   },
   get notAvailable() {
     return L('assistant_settings.errors.not_available.error');
@@ -304,7 +308,7 @@ const Counter = ({ id, length }) => (
 );
 
 /* Top right of the page header. Nothing until the first change. `draft`: the Instructions text is 'clean',
-   'dirty' (typed, the save not started yet) or 'over' (too long, never sent: "Changes not saved"). A save running
+   'dirty' (typed, Update not clicked yet) or 'over' (too long, can't be sent: "Changes not saved"). A save running
    or a failed one is said even while typing; typing only holds back "Changes saved". The element stays in the
    page, so a screen reader announces the text whenever it appears. */
 const SaveStatus = ({ saving, saved, draft = 'clean' }) => (
@@ -445,6 +449,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   const [draft, setDraft] = useState('');
   const savedDraft = useRef('');
   const latestDraft = useRef('');
+  // The last Instructions text sent (queuedDraft), as state too, so Update and Clear know when there is nothing to do.
+  const [queued, setQueued] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [editRequest, setEditRequest] = useState('');
   const [editing, setEditing] = useState(false);
@@ -471,7 +477,6 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   };
   const chosen = (key, serverValue) => (key in wanted ? wanted[key] : serverValue);
   const mounted = useRef(true);
-  const saveTimer = useRef(null);
   // Every mutating action runs one after another through this chain, so replies land in the order the actions were
   // sent and an older State can never replace a newer one.
   const queue = useRef(Promise.resolve());
@@ -480,32 +485,18 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   // Goes up when a write or a quiet refresh starts. A refresh applies its answer only if nothing started after it,
   // so an older read never replaces the State a later write (or a later read) brought.
   const version = useRef(0);
-  // The last instructions text put on the queue (not the last one acknowledged): a save is queued whenever the
-  // field differs from it, which includes going back to the acknowledged text while a write is still out.
+  // The last instructions text put on the queue (not the last one acknowledged): Update sends the field whenever it
+  // differs from it, which includes going back to the acknowledged text while a write is still out.
   const queuedDraft = useRef('');
-  // Called when the tab goes away: a write of unqueued text goes behind any outstanding ones (the queue outlives
-  // the component). Every instructions write is keepalive, so one already running survives unload. Residual: on a
-  // full page unload, a write still waiting in the queue may never be sent; doing better needs server-side
-  // revisions. Kept in a ref so it sees the latest props.
-  const teardownSave = useRef(() => {});
-  teardownSave.current = (keepalive) => {
-    clearTimeout(saveTimer.current);
-    // A page kept in the back/forward cache comes back: a stale timer must not keep refresh() off the field.
-    saveTimer.current = null;
-    const text = latestDraft.current;
-    if (text === queuedDraft.current || text.length > MAX_TEXT) return;
-    if (onDirty) onDirty('clean');
-    enqueueDraft(text, keepalive ? { keepalive: true } : {});
+  const setQueuedDraft = (text) => {
+    queuedDraft.current = text;
+    setQueued(text);
   };
   useEffect(() => {
     // Set here too, so a StrictMode unmount and remount does not leave it false.
     mounted.current = true;
-    const onPageHide = () => teardownSave.current(true);
-    window.addEventListener('pagehide', onPageHide);
     return () => {
-      window.removeEventListener('pagehide', onPageHide);
       mounted.current = false;
-      teardownSave.current(false);
     };
   }, []);
 
@@ -537,7 +528,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
       try {
         let res;
         if (saves) {
-          // Nothing outstanding: send right now (a teardown cannot wait for a microtask hop).
+          // Nothing outstanding: send right now.
           const idle = outstanding.current === 0;
           outstanding.current += 1;
           const turn = idle ? Promise.resolve(send()) : queue.current.then(send);
@@ -574,7 +565,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
       setDraft(res.instructions.text || '');
       savedDraft.current = res.instructions.text || '';
       latestDraft.current = res.instructions.text || '';
-      queuedDraft.current = res.instructions.text || '';
+      setQueuedDraft(res.instructions.text || '');
     })();
     return () => {
       cancelled = true;
@@ -598,12 +589,12 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
     }
     if (!isState(res) || !mounted.current || outstanding.current > 0 || version.current !== mine) return;
     setData(res);
-    if (latestDraft.current === savedDraft.current && outstanding.current === 0 && !saveTimer.current) {
+    if (latestDraft.current === savedDraft.current && outstanding.current === 0) {
       const text = res.instructions.text || '';
       setDraft(text);
       savedDraft.current = text;
       latestDraft.current = text;
-      queuedDraft.current = text;
+      setQueuedDraft(text);
     }
     return res.profile.updatedAt;
   }, [base, token]);
@@ -681,26 +672,19 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   };
 
   // Queues one write of `text`. `savedDraft` moves only when the reply is a usable State; a write that fails frees
-  // its text to be queued again.
-  const enqueueDraft = async (text, sendOpts) => {
-    queuedDraft.current = text;
+  // its text to be sent again.
+  const enqueueDraft = async (text) => {
+    setQueuedDraft(text);
     // Every instructions write is keepalive (the text is at most MAX_TEXT characters), so one still running when
     // the page unloads is not cancelled.
-    const res = await act('set_instructions', { text }, isState, { ...sendOpts, keepalive: true });
+    const res = await act('set_instructions', { text }, isState, { keepalive: true });
     if (res) savedDraft.current = text;
-    else if (queuedDraft.current === text) queuedDraft.current = savedDraft.current;
+    else if (queuedDraft.current === text && mounted.current) {
+      setQueuedDraft(savedDraft.current);
+      reportDraft(latestDraft.current);
+    }
   };
-  const saveDraft = () => {
-    clearTimeout(saveTimer.current);
-    saveTimer.current = null;
-    const text = latestDraft.current;
-    // Reported before the write starts, so the header goes from "nothing" straight to "Saving changes…".
-    if (onDirty) onDirty(text.length > MAX_TEXT ? 'over' : 'clean');
-    if (text !== queuedDraft.current && text.length <= MAX_TEXT) enqueueDraft(text);
-    // Back to the saved text after a failed save: that failure no longer stands.
-    else if (text === savedDraft.current && text === queuedDraft.current) onSaving(0, 'settled', 'set_instructions');
-  };
-  // Tells the header whether the typed text is waiting to be saved ('dirty'), too long to be saved ('over'), or not.
+  // Tells the header whether the typed text is waiting for Update ('dirty'), too long to be saved ('over'), or not.
   const reportDraft = (text) => {
     if (!onDirty) return;
     onDirty(text.length > MAX_TEXT ? 'over' : text !== queuedDraft.current ? 'dirty' : 'clean');
@@ -709,8 +693,17 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
     setDraft(text);
     latestDraft.current = text;
     reportDraft(text);
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(saveDraft, INSTRUCTIONS_SAVE_MS);
+    // Back to the saved text after a failed save: that failure no longer stands.
+    if (text === savedDraft.current && text === queuedDraft.current) onSaving(0, 'settled', 'set_instructions');
+  };
+  // Update sends the field; Clear empties it and sends ''. Nothing is sent when the server already has (or is being
+  // sent) that text, so a double click sends one write.
+  const saveInstructions = (text) => {
+    if (text !== latestDraft.current) onDraft(text);
+    if (text === queuedDraft.current || text.length > MAX_TEXT) return;
+    // Reported before the write starts, so the header goes from "nothing" straight to "Saving changes…".
+    if (onDirty) onDirty('clean');
+    enqueueDraft(text);
   };
   const sendEdit = async () => {
     const request = editRequest.trim();
@@ -883,12 +876,33 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
             disabled={!instructionsOn}
             dir="auto"
             onChange={(e) => onDraft(e.target.value)}
-            onBlur={saveDraft}
             error={over ? STRINGS.tooLong : null}
             aria-describedby="laInstructionsText-count"
             fieldAddon={<Counter id="laInstructionsText-count" length={draft.length} />}
           />
-          <p className="laMeta">{lastUpdated(instructions.updatedAt, instructions.updatedAt && 'by_you')}</p>
+          <div className="laMetaRow">
+            <p className="laMeta">{lastUpdated(instructions.updatedAt, instructions.updatedAt && 'by_you')}</p>
+            <div className="laActions">
+              <button
+                type="button"
+                id="laInstructionsClear"
+                className="laButton laButtonDangerSecondary"
+                disabled={!instructionsOn || (!draft && !queued)}
+                onClick={() => saveInstructions('')}
+              >
+                <T>{STRINGS.clearInstructions}</T>
+              </button>
+              <button
+                type="button"
+                id="laInstructionsUpdate"
+                className="laButton laButtonPrimary"
+                aria-disabled={!instructionsOn || over || draft === queued ? 'true' : undefined}
+                onClick={() => instructionsOn && saveInstructions(latestDraft.current)}
+              >
+                <T>{STRINGS.updateInstructions}</T>
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 

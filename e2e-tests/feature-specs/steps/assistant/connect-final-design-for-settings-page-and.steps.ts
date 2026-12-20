@@ -7,7 +7,7 @@
 import { expect } from '@playwright/test';
 import { After, BeforeStep, Given, When, Then, Visitor } from '../fixtures';
 import { t } from '../../../globals';
-import { AssistantSettingsFake, INSTRUCTIONS_SAVE_MS, MAX_INSTRUCTIONS } from '../../../support/assistantSettingsFake';
+import { AssistantSettingsFake, MAX_INSTRUCTIONS } from '../../../support/assistantSettingsFake';
 import {
   interfacePattern,
   interfacePatternsUnder,
@@ -315,10 +315,9 @@ Then('the instructions are not saved', async ({ visitor }) => {
   const fake = await fakeOf(visitor);
   const settings = await settingsPage(visitor);
   const page = await visitor.page();
-  // The page saves INSTRUCTIONS_SAVE_MS after typing stops, and on leaving the field. A timer the
-  // page sets now, as long, fires after the page's own save timer (both were set on the same clock,
-  // the page's later), so once it has fired, any save would have been sent.
-  await page.evaluate((ms) => new Promise((resolve) => setTimeout(resolve, ms)), INSTRUCTIONS_SAVE_MS);
+  // Instructions are sent only by Update, which refuses text over the limit: click it anyway. The click
+  // runs the page's handler before it returns, so any save would have been sent by now.
+  await settings.clickInstructionsUpdate();
   await settings.leaveField();
   const sent = await AssistantSettingsFake.sentActions(page);
   expect(sent, 'no save was sent for the long text').not.toContain('set_instructions');

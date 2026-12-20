@@ -19502,7 +19502,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laBadge { font-size: 12px; line-height: 1.5; color: var(--text-muted); } /* "Just updated": no color change, no flash */
 .laTabPage .laEmpty { padding: var(--spacing-large) var(--spacing-xlarge); border: var(--border-width-thin) dashed var(--border-default); border-radius: var(--radius-xsmall); background: var(--surface-page); }
 .laTabPage .laEmpty .laProfileBody { font-size: 14px; color: var(--text-secondary); }
-.laTabPage .laProfileMetaRow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
+.laTabPage .laProfileMetaRow, .laTabPage .laMetaRow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
 .laTabPage .laEdit { display: flex; flex-direction: column; gap: var(--spacing-medium); }
 
 /* Inputs (common/Input) */

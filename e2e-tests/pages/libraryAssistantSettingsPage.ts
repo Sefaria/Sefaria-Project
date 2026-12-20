@@ -258,6 +258,11 @@ export class LibraryAssistantSettingsPage extends HelperBase {
     await this.lastField.blur();
   }
 
+  /** Clicks the Instructions card's Update, even when it is marked unavailable (aria-disabled). */
+  async clickInstructionsUpdate(): Promise<void> {
+    await this.page.locator('#laInstructionsUpdate').click();
+  }
+
   async expectFieldValue(fieldName: Name, text: string): Promise<void> {
     await expect(this.field(fieldName)).toHaveValue(text, { timeout: t(15000) });
   }
