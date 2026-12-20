@@ -60,10 +60,10 @@ class Command(BaseCommand):
 
         try:
             session = bigquery_sync.authorized_session(config["credentials_file"])
-        except (GoogleAuthError, OSError) as e:
+        except (GoogleAuthError, OSError, ValueError) as e:
             raise CommandError(
                 "Could not load Google credentials: check the REGISTRY_BIGQUERY_CREDENTIALS_FILE key file "
-                f"(exists and readable) or Application Default Credentials ({e})."
+                f"(exists, readable, valid JSON) or Application Default Credentials ({e})."
             )
         loader = bigquery_sync.Loader(session, config["project"], config["dataset"], config["location"])
         try:
