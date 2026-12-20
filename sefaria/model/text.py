@@ -217,6 +217,56 @@ class TocSerializationOptions:
     include_authors: bool = False
 
 
+def unreleased_index_titles(titles):
+    """
+    Which of `titles` (primary titles) belong to unreleased Indexes. Reads db.index directly,
+    so it works in public processes, where those Indexes are invisible.
+    """
+    titles = [t for t in titles if t]
+    if not titles:
+        return set()
+    return set(db.index.distinct("title", {"title": {"$in": titles}, "unreleased": True}))
+
+
+def unreleased_category_path(path):
+    """The topmost unreleased Category among `path` and its ancestors, or None. Reads db.category directly."""
+    paths = [list(path[:i]) for i in range(1, len(path or []) + 1)]
+    if not paths:
+        return None
+    hidden = [c["path"] for c in db.category.find({"path": {"$in": paths}, "unreleased": True}, {"path": 1})]
+    return min(hidden, key=len) if hidden else None
+
+
+def is_unreleased_version(index, version_title, lang):
+    """
+    True if the version of `index` called `version_title` in `lang` (the legacy "en"/"he", which with the
+    title and versionTitle identifies a version), or the book itself, is unreleased. Reads db.texts
+    directly, so it works in public processes, where those versions are invisible.
+    """
+    if index.is_unreleased():
+        return True
+    query = {"title": index.title, "versionTitle": version_title, "language": lang, "unreleased": True}
+    return db.texts.find_one(query, {"_id": 1}) is not None
+
+
+def unreleased_full_titles(lang, exclude_id=None):
+    """
+    Every title in `lang` that an unreleased Index answers to: the full titles of all its nodes, as the library
+    would know them. Public processes can't see these books, so the library can't answer for them.
+    Builds each unreleased Index from db.index; there are few of them.
+    """
+    query = {"unreleased": True}
+    if exclude_id is not None:
+        query["_id"] = {"$ne": exclude_id}
+    titles = set()
+    for raw in db.index.find(query):
+        try:
+            titles.update(Index(raw).all_titles(lang))
+        except Exception:  # one broken hidden record must not block every public book save
+            logger.exception("Could not build unreleased Index for the title check", title=raw.get("title"))
+    return titles
+
+
 class Index(abst.AbstractMongoRecord, AbstractIndex):
     """
     Index objects define the names and structure of texts stored in the system.
@@ -258,7 +308,18 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
         "dedication",  # (dict) Dedication texts, keyed by language
         "hidden",  # (bool) Default false.  If not present, Index is visible in all TOCs.  True value hides the text in the main TOC, but keeps it in the search toc.
         "corpora",  # (list[str]) List of corpora that this index is included in. Currently these are just strings without validation. First element is used to group texts for determining version preference within a corpus.
+        "unreleased",  # (bool) Default false.  True hides the book from every process where SHOW_UNRELEASED_CONTENT is False. Set it on the very first save; it can later be cleared (published), never set again.
     ]
+    has_release_flag = True
+
+    def _unreleased_parent(self):
+        hidden_bases = unreleased_index_titles(getattr(self, "base_text_titles", None) or [])
+        if hidden_bases:
+            return f"its base text {sorted(hidden_bases)[0]}"
+        hidden_path = unreleased_category_path(getattr(self, "categories", None) or [])
+        if hidden_path:
+            return "its category {}".format("/".join(hidden_path))
+        return None
 
     def __str__(self):
         return f"Index: {self.title}"
@@ -797,6 +858,11 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
             except BookNameError:
                 raise InputError("Base Text Titles must point to existing texts in the system.")
 
+        if self.is_unreleased():
+            for place_key in ["compPlace", "pubPlace"]:  # the Index save hook would write these to public Place records
+                if getattr(self, place_key, None):
+                    raise InputError(f"Unreleased books may not set {place_key}.")
+
         from sefaria.model import Category
 
         if not Category().load({"path": self.categories}):
@@ -832,6 +898,12 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
             # Make sure all titles are unique
             for lang in ["en", "he"]:
                 all_titles = self.all_titles(lang)
+                # Unreleased books are invisible to the library in public mode, so check their titles explicitly.
+                hidden_titles = (
+                    set()
+                    if abst.show_unreleased_content()
+                    else unreleased_full_titles(lang, exclude_id=getattr(self, "_id", None))
+                )
                 """
                 # Note: Because these titles come from the keys of TitledTreeNode.titleDict(), there's no possibility for name collision.
                 # todo: actually test for name collision
@@ -841,6 +913,8 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
                             raise InputError(u'The title {} occurs twice in this Index record'.format(title))
                 """
                 for title in all_titles:
+                    if title in hidden_titles:
+                        raise InputError(f'A text called "{title}" already exists.')
                     existing = library.get_schema_node(title, lang)
                     existing_index = existing.index if existing else Index().load({"title": title})
                     if (
@@ -1393,6 +1467,15 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
 
     history_noun = "text"
     collection = "texts"
+
+    has_release_flag = True
+
+    def _unreleased_parent(self):
+        title = getattr(self, "title", None)
+        if title and unreleased_index_titles([title]):
+            return f"its book {title}"
+        return None
+
     content_attr = "chapter"
     track_pkeys = True
     pkeys = ["title", "direction", "versionTitle"]
@@ -1433,6 +1516,7 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
         "purchaseInformationImage",
         "purchaseInformationURL",
         "hasManuallyWrappedRefs",  # true for texts where refs were manually wrapped in a-tags. no need to run linker at run-time.
+        "unreleased",  # (bool) unreleased version, hidden where SHOW_UNRELEASED_CONTENT is False. Set automatically for versions of unreleased books.
     ]
 
     def __str__(self):
@@ -5557,7 +5641,12 @@ class Library:
         :param old_ref:
         :return:
         """
-        self.get_toc_tree().update_title(indx, old_ref=old_ref, recount=False)
+        if self.get_toc_tree().update_title(indx, old_ref=old_ref, recount=False) is False:
+            # This process's tree is missing the index's category: rebuild the tree from Mongo
+            # (which picks up the category and this index) and publish it, instead of crashing
+            # after the index was already saved.
+            self.rebuild_toc()
+            return
         gen_cache.mark_fresh("toc_tree")
 
         self.rebuild_toc(skip_toc_tree=True)
@@ -6726,16 +6815,16 @@ def process_index_title_change_in_core_cache(indx, **kwargs):
 def process_index_change_in_core_cache(indx, **kwargs):
     if kwargs.get("is_new"):
         library.add_index_record_to_cache(indx)
-        library.reset_text_titles_cache()
-
     else:
         library.refresh_index_record_in_cache(indx)
-        library.reset_text_titles_cache()
+    library.reset_text_titles_cache()
 
-        if USE_VARNISH:
-            from sefaria.system.varnish.wrapper import invalidate_title
+    if USE_VARNISH:
+        # Also for a new index: any request for the title before it existed (a reader, or a
+        # script checking whether it exists) cached a "No book named ..." answer, served as 200.
+        from sefaria.system.varnish.wrapper import invalidate_title
 
-            invalidate_title(indx.title)
+        invalidate_title(indx.title)
 
 
 def process_index_change_in_toc(indx, **kwargs):

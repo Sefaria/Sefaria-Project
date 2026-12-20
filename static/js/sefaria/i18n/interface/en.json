@@ -1075,5 +1075,18 @@
     "connections_panel.saved_to_favorites": "Saved to Favorites",
     "user_history_panel.saved_empty.star_hint": "Click the star icon on texts or sheets to save them here.",
     "reader_controls.change_translation": "Change translation",
-    "reader_controls.change_translation_short": "Change"
+    "reader_controls.change_translation_short": "Change",
+    "header.log_out": "Log Out",
+    "my_siddur.preferences": "Preferences",
+    "my_siddur.menu_title": "Current Siddur",
+    "my_siddur.change": "Change",
+    "my_siddur.sheet_title": "My Siddur",
+    "my_siddur.sheet_subtitle": "Choose your nusach (custom)",
+    "my_siddur.save_to_my_account": "Save to my account",
+    "my_siddur.continue_without_saving": "Continue without saving",
+    "my_siddur.title": "My Siddur",
+    "my_siddur.versions": "Siddurim",
+    "my_siddur.switched": "Opened in your siddur",
+    "my_siddur.menu_note_title": "Your siddur is saved",
+    "my_siddur.menu_note_body": "Tap {name} in the menu to get back to your nusach anytime."
 }
