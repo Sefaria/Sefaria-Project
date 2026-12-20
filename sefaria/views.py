@@ -74,6 +74,7 @@ from sefaria.helper.texts.tasks import rename_version_title, run_version_rename
 from sefaria.helper.webpages import domain_for_url as webpage_domain_for_url
 from sefaria.helper.webpages import normalize_url as normalize_webpage_url
 from sefaria.model import *
+from sefaria.model.abstract import public_query
 from sefaria.model.collection import CollectionSet, process_sheet_deletion_in_collections
 from sefaria.model.notification import process_sheet_deletion_in_notifications
 from sefaria.model.user_profile import UserProfile, user_link
@@ -2052,7 +2053,7 @@ def _get_text_version_file(format, title, lang, versionTitle):
             assert not version.is_copyrighted(), "Cowardly refusing to export copyrighted text."
             content = export_version_csv(index, [version])
         else:
-            version_object = db.texts.find_one(version_query)
+            version_object = db.texts.find_one(public_query(version_query))
             assert version_object, f"Can not find version of {title} in {lang}: {versionTitle}"
             assert not text_is_copyright(version_object), "Cowardly refusing to export copyrighted text."
 
@@ -2108,7 +2109,7 @@ def version_indices_api(request):
     query = {"versionTitle": version_title}
     if language:
         query["language"] = language
-    indices = db.texts.distinct("title", query)
+    indices = db.texts.distinct("title", public_query(query))
     sorted_indices = sorted(indices)
 
     # Build metadata with categories for each index
@@ -2324,7 +2325,9 @@ def version_bulk_delete_api(request):
             # Capture language before delete since it's needed for history + varnish
             lang = version.language
             version.delete()
-            record_version_deletion(index_title, version_title, lang, request.user.id)
+            record_version_deletion(
+                index_title, version_title, lang, request.user.id, unreleased=version.is_unreleased()
+            )
 
             if USE_VARNISH:
                 try:
