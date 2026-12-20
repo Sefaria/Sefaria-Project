@@ -105,9 +105,7 @@ def main():
         text = e["inline"]
         assert '== "429"' in text, "Lua rewrite checks the 429 status"
         assert '"retry-after"' in text, "Lua rewrite checks retry-after"
-        assert 'h:get("content-length") == "0"' in text, (
-            'Lua rewrite checks content-length "0" (the gateway\'s empty reply)'
-        )
+        assert "b:length() == 0" in text, "Lua rewrite checks for an empty body (the gateway's own reply)"
     assert not lua_429_entries("authService.rateLimit.enabled=false"), "no 429 Lua rewrite when rate limiting is off"
     assert all("shadowMode" not in r for r in rs), "no shadowMode by default"
     assert all("xRateLimitHeaders" not in r for r in rs), "no xRateLimitHeaders by default"
