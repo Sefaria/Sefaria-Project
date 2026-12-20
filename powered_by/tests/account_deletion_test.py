@@ -24,6 +24,7 @@ from sefaria.utils.user import delete_user_account
 
 @pytest.mark.deep
 @patch("sefaria.utils.user.CrmMediator", MagicMock())
+@patch("sefaria.utils.chatbot.delete_chatbot_personalization", MagicMock(return_value=True))
 class DeleteAccountTest(TestCase):
     databases = "__all__"
 
