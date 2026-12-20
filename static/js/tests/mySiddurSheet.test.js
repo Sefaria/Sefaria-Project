@@ -324,7 +324,7 @@ const stubPanel = ({ book = 'Siddur Sefard', state = {}, props = {} } = {}) => {
       currentlyVisibleRef: `${book}, Weekday Mincha, Korbanot 3`,
       ...state,
     },
-    props: { pageCovered: false, openURL: jest.fn(), ...props },
+    props: { pageCovered: false, openURL: jest.fn(), onMySiddurLogin: jest.fn(), ...props },
     currentBook: () => book,
     setState(update) {
       stub.state = { ...stub.state, ...update };
@@ -461,15 +461,10 @@ describe('ReaderPanel: closing and choosing', () => {
 
 describe('ReaderPanel: the login link', () => {
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-  let goTo;
-  beforeEach(() => {
-    goTo = jest.spyOn(siddur, 'goTo').mockImplementation(() => {});
-  });
-  afterEach(() => goTo.mockRestore());
-  // A full page load of /login (the same page, header and all, as anywhere on the site).
-  const loginNext = () => {
-    expect(goTo).toHaveBeenCalledTimes(1);
-    const url = new URL(goTo.mock.calls[0][0], 'https://www.sefaria.org');
+  // ReaderApp's in-app login page (tappable at once), opened with the whole chain.
+  const loginNext = (stub) => {
+    expect(stub.props.onMySiddurLogin).toHaveBeenCalledTimes(1);
+    const url = new URL(stub.props.onMySiddurLogin.mock.calls[0][0], 'https://www.sefaria.org');
     expect(url.pathname).toBe('/login');
     const saveUrl = new URL(url.searchParams.get('next'), 'https://www.sefaria.org');
     expect(saveUrl.pathname).toBe('/api/siddur/save-choice');
@@ -482,7 +477,7 @@ describe('ReaderPanel: the login link', () => {
       .mockImplementation(() => '/Siddur_Sefard,_Weekday_Mincha,_Korbanot.3');
     const stub = stubPanel({ state: { mySiddurOpener: 'auto' } });
     panel.loginWithMySiddurChoice.call(stub, 'sefard', 'Siddur Sefard');
-    const params = loginNext();
+    const params = loginNext(stub);
     expect(params.get('nusach')).toBe('sefard');
     expect(params.get('book')).toBe('Siddur Sefard');
     expect(params.get('next')).toBe('/Siddur_Sefard,_Weekday_Mincha,_Korbanot.3');
@@ -503,22 +498,11 @@ describe('ReaderPanel: the login link', () => {
     expect(stub.state.mySiddurOpener).toBe('auto');
     expect(stub.state.mySiddurLeaving).toBe(true);
     await flush();
-    const params = loginNext();
+    const params = loginNext(stub);
     expect(params.get('book')).toBe('The Koren Shalem Siddur; Ashkenaz');
     expect(params.get('next')).toContain('/The_Koren_Shalem_Siddur;_Ashkenaz');
     expect(stub.props.openURL).not.toHaveBeenCalled();
     api.mockRestore();
-  });
-
-  test('back from login out of the page cache: the sheet closes instead of staying frozen', () => {
-    const stub = stubPanel({ state: { mySiddurOpener: 'auto' } });
-    panel.loginWithMySiddurChoice.call(stub, 'sefard', 'Siddur Sefard');
-    const pageshow = new Event('pageshow');
-    pageshow.persisted = true;
-    window.dispatchEvent(pageshow);
-    expect(stub.state.mySiddurLeaving).toBe(false);
-    expect(stub.state.mySiddurOpener).toBeNull();
-    expect(stub.state.mySiddurDismissed).toBe(true);
   });
 });
 

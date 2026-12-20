@@ -196,6 +196,20 @@ class ReaderApp extends Component {
     // given view (AuthPage's initialView; its choose card when null).
     this.setState({ showAuth: true, authPath: path, authSource: source, authView: view, showSignUpModal: false });
   };
+  handleMySiddurLogin = (path) => this.setState(this.mySiddurLoginState(path));
+  mySiddurLoginState(path) {
+    // My Siddur's login: the in-app auth page (tappable at once, and keeps the `my_siddur` source),
+    // with the panels closed as on a fresh /login, so the mobile header shows as it does there.
+    // Back returns to the siddur: its history entry keeps the panels.
+    return {
+      panels: [],
+      showAuth: true,
+      authPath: path,
+      authSource: 'my_siddur',
+      authView: null,
+      showSignUpModal: false,
+    };
+  }
   authNext() {
     // Where to return after logging in. If the auth page is already open, keep its own `next`
     // rather than nesting /login?next=... inside a new one.
@@ -2848,6 +2862,7 @@ class ReaderApp extends Component {
         <div className={classes} style={style} key={key}>
           <ReaderPanel
             openPanelAt={this.openPanelAt}
+            onMySiddurLogin={this.handleMySiddurLogin}
             pageCovered={this.isPageCovered()}
             onMySiddurChange={this.setMySiddurOpen}
             onMySiddurSwitched={this.setMySiddurSwitched}

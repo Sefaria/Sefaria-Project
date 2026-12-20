@@ -181,7 +181,7 @@ from sefaria.utils.util import (
 from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param
 
 if USE_VARNISH:
-    from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
+    from sefaria.system.varnish.wrapper import invalidate_ref
 
 import structlog
 
@@ -2396,7 +2396,6 @@ def texts_api(request, tref):
             record_version_deletion(tref, versionEn, "en", request.user.id, unreleased=v.is_unreleased())
 
             if USE_VARNISH:
-                invalidate_linked(oref)
                 invalidate_ref(oref, "en", versionEn)
         if versionHe:
             versionHe = versionHe.replace("_", " ")
@@ -2409,7 +2408,6 @@ def texts_api(request, tref):
             record_version_deletion(tref, versionHe, "he", request.user.id, unreleased=v.is_unreleased())
 
             if USE_VARNISH:
-                invalidate_linked(oref)
                 invalidate_ref(oref, "he", versionHe)
 
         return jsonResponse({"status": "ok"})

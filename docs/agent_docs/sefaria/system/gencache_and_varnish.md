@@ -39,7 +39,7 @@ Coordinates cache invalidation across multiple application server instances and 
   - If `purge=True`: PURGEs the specific section-level ref across multiple API endpoint patterns (v3/texts, links, related -- with various query param combinations).
   - Always BANs the ref and everything beneath it using regex patterns.
   - Normalizes refs to section level before invalidating.
-- **`invalidate_linked(oref)`**: Finds all refs linked to `oref` and invalidates each one. Handles UnicodeDecodeError gracefully.
+- There is no linked-refs invalidation. `invalidate_linked(oref)` banned every section linked to a book and was removed after it throttled Varnish on 2026-12-20 (~97k bans from a 13-book version delete). Version delete and rename ban only the book itself; linked responses that embed its text (e.g. `/api/links/...?with_text=1`) can stay stale until their TTL.
 - **`invalidate_counts(indx)`**: Purges preview, counts, and v2 index endpoints for a given index.
 - **`invalidate_index(indx)`**: Purges index API endpoints (v1, v2, v2/raw).
 - **`invalidate_title(title)`**: Combines `invalidate_index` + `invalidate_counts` + bans for texts and links APIs. The main entry point for title-level invalidation. Called directly from the write path (`sefaria.model.text.process_index_change_in_core_cache` and neighbors).
