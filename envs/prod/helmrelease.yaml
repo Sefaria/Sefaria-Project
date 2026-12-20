@@ -270,6 +270,19 @@ spec:
         enabled: true
       buildTopNGramsForSearchAutocorrect:
         enabled: true
+      # API key registry -> BigQuery (production-deployment.api_registry), ids and fixed choices only.
+      # The schedule never fires (31 Feb) until the hand-run checks pass; then it becomes "30 3 * * *".
+      # developer_profiles (per-user answers) stays out until its privacy sign-off.
+      registryBigquerySync:
+        enabled: true
+        schedule: "0 0 31 2 *"
+        project: "production-deployment"
+        dataset: "api_registry"
+        location: "US"
+        tables: "api_tiers,api_tier_meter_limits,projects,api_projects,api_keys"
+        workloadIdentity:
+          create: true
+          gcpServiceAccount: "registry-bigquery-sync@production-deployment.iam.gserviceaccount.com"
     secrets:
       localSettings:
         ref: local-settings-secrets-production
