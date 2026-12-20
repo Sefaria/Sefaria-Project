@@ -611,33 +611,11 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
 .mobileNavMenu .mobileAccountLinks img {
   opacity: 1;
 }
-.mobileNavMenu .mobileAccountLinks .login {
-  padding: 15px;
-}
-.mobileNavMenu .signupLink::after {
-  content: "•";
-  padding: 0px 4px;
-}
-.interface-english .mobileNavMenu .signupLink {
-  padding-right: 0px !important;
-}
-.interface-english .mobileNavMenu .loginLink {
-  padding-left: 0px !important;
-}
-.interface-hebrew .mobileNavMenu .signupLink {
-  padding-left: 0px !important;
-}
-.interface-hebrew .mobileNavMenu .loginLink {
-  padding-right: 0px !important;
-}
 .mobileNavMenu .profile-pic {
   display: inline-block;
   margin-inline-end: 11px;
   position: relative;
   top: 4px;
-}
-.mobileNavMenu .mobileAccountLinks .accountLinks {
-  display: block;
 }
 .header .mobileInterfaceLanguageToggle .int-en,
 .header .mobileInterfaceLanguageToggle .int-he {
@@ -653,9 +631,6 @@ div:has(#bannerMessage) + .readerApp.singlePanel .mobileNavMenu {
   font-size: 13px;
 }
 .mobileInterfaceLanguageToggle .inactive {
-  color: var(--medium-grey);
-}
-.mobileNavMenu .logout {
   color: var(--medium-grey);
 }
 .ui-autocomplete .ui-menu-item.search-override {
@@ -3675,6 +3650,25 @@ details .open-details::before {
   text-decoration: none;
 }
 .versionBlock .versionTitle a{
+}
+/* unreleased records, shown to moderators on the staff site: see ReleaseTools.jsx */
+.unreleasedBadge {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: #b33;
+  color: #fff;
+  font-family: "Roboto", "Helvetica Neue", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  vertical-align: middle;
+}
+.releaseVersionControls {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
 }
 .versionBlock .versionBlockHeading .versionEditIcon{
   display: none;
@@ -19859,3 +19853,8 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
     to { opacity: 0; }
   }
 }
+/* A long website wraps inside the project card instead of widening it past the screen. */
+.devPocPage .devE-chips { min-width: 0; max-width: 100%; }
+.devPocPage .devE-siteLink { height: auto; min-width: 0; max-width: 100%; }
+@media (min-width: 843px) { .devPocPage .devE-siteLink { min-height: 32px; } }
+.devPocPage .devE-siteLink bdi { min-width: 0; overflow-wrap: anywhere; }

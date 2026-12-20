@@ -3124,7 +3124,9 @@ class CookiesNotification extends Component {
     }
     const privacyPolicyLink = Sefaria.util.fullURL('/privacy-policy', Sefaria.LIBRARY_MODULE);
     return (
-      <div className="cookiesNotification" ref={this.bannerRef}>
+      // data-nosnippet keeps the banner's text out of Google's search snippets. Googlebot has no
+      // cookies, so it sees the banner on every page. Google reads it only on div, span and section.
+      <div className="cookiesNotification" ref={this.bannerRef} data-nosnippet="">
         <span className="int-en">
           <span>
             We use cookies to give you the best experience possible on our site. Click OK to continue using Sefaria.{' '}

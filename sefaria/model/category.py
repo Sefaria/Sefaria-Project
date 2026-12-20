@@ -53,10 +53,18 @@ class Category(abstract.AbstractMongoRecord, schema.AbstractTitledOrTermedObject
         "searchRoot",
         "order",
         "match_templates",
+        "unreleased",  # bool. unreleased category, hidden where SHOW_UNRELEASED_CONTENT is False. Set on creation; can be cleared, never set again.
     ]
+    has_release_flag = True
 
     def __str__(self):
         return "Category: {}".format(", ".join(self.path))
+
+    def _unreleased_parent(self):
+        from sefaria.model.text import unreleased_category_path
+
+        hidden_path = unreleased_category_path(getattr(self, "path", [])[:-1])
+        return "its parent category {}".format("/".join(hidden_path)) if hidden_path else None
 
     def __repr__(self):  # Wanted to use orig_tref, but repr can not include Unicode
         return "{}().load({{'path': [{}]}})".format(self.__class__.__name__, ", ".join([f'"{x}"' for x in self.path]))
@@ -495,8 +503,16 @@ class TocTree:
         toc_node.detach()
 
     def update_title(self, index, old_ref=None, recount=True):
+        """
+        :return: False if the index's category isn't in this tree (the tree is stale), else None.
+        """
         title = old_ref or index.title
         node = self.lookup(index.categories, title)
+        if not node and not self.lookup(index.categories):
+            # The category exists in Mongo (Index validation checks it) but not in this process's
+            # tree. Check before refreshing the VersionState, so the caller can rebuild the tree.
+            logger.warning(f"Failed to find category for {index.categories}")
+            return False
 
         if recount or not node:
             from .version_state import VersionState
@@ -505,7 +521,7 @@ class TocTree:
                 vs = VersionState(title)
             except BookNameError:
                 logger.warning(f"Failed to find VersionState for {title} in TocTree.update_title()")
-                return
+                return None
             vs.refresh()
             # sn = vs.state_node(index.nodes)
             self._vs_lookup[title] = {
@@ -518,10 +534,7 @@ class TocTree:
             node.replace(new_node)
         else:
             logger.info("Did not find TOC node to update: {} - adding.".format("/".join(index.categories + [title])))
-            cat = self.lookup(index.categories)
-            if not cat:
-                logger.warning(f"Failed to find category for {index.categories}")
-            cat.append(new_node)
+            self.lookup(index.categories).append(new_node)
 
         self._path_hash[tuple(index.categories + [index.title])] = new_node
 

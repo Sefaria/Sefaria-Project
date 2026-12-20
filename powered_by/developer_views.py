@@ -12,6 +12,7 @@ from django.http import Http404
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import translation
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.views.decorators.clickjacking import xframe_options_deny
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -22,6 +23,7 @@ from sefaria.client.util import jsonResponse
 from sefaria.system.exceptions import InputError
 
 from . import developer
+from .submission_email import send_submission_email
 
 MAX_BODY_BYTES = 16 * 1024
 
@@ -173,19 +175,16 @@ def confirmation_url(request, key):
 
 def send_confirmation_email(request, user):
     context = {"activate_url": confirmation_url(request, developer.confirmation_for(user).key)}
-    message = EmailMultiAlternatives(
-        render_to_string("developer/email_confirmation_subject.txt", context).strip(),
-        render_to_string("developer/email_confirmation_message.txt", context),
-        None,
-        [user.email],
-    )
-    message.attach_alternative(
-        render_to_string(
+    # /api/ requests skip the middleware that activates the interface language.
+    with translation.override(getattr(request, "LANGUAGE_CODE", None) or "en"):
+        subject = render_to_string("developer/email_confirmation_subject.txt", context).strip()
+        text = render_to_string("developer/email_confirmation_message.txt", context)
+        html = render_to_string(
             "developer/email_confirmation_message.html",
             {**context, "request": request},  # for its lang attribute
-        ),
-        "text/html",
-    )
+        )
+    message = EmailMultiAlternatives(subject, text, None, [user.email])
+    message.attach_alternative(html, "text/html")
     message.track_clicks = False  # the link must point at Sefaria, not at Mandrill's click redirect
     message.send()
 
@@ -239,12 +238,20 @@ def email_confirmed_page(request):
     )
 
 
+def submission_notifier(request):
+    return lambda api_project_id, submitted_at, made_public: send_submission_email(
+        request, api_project_id, submitted_at, made_public
+    )
+
+
 @requires_developer_settings
 @require_http_methods(["POST"])
 @developer_api
 def projects_api(request):
     developer.require_verified_developer(request)
-    project = developer.create_project(request.user, request.json.get("project"))
+    project = developer.create_project(
+        request.user, request.json.get("project"), on_submitted=submission_notifier(request)
+    )
     return state_response(request, projectId=str(project.id))
 
 
@@ -269,7 +276,7 @@ def project_api(request, project_id):
             developer.require_verified_developer(
                 request, "Confirm your email address to submit a project to Powered by."
             )
-        developer.update_project(request.user, project_id, project)
+        developer.update_project(request.user, project_id, project, on_submitted=submission_notifier(request))
     return state_response(request)
 
 

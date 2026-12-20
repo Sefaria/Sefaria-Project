@@ -293,7 +293,8 @@ def count_and_index(oref, lang, vtitle, to_count=1):
     if to_count:
         count_segments(oref.index)
 
-    if SEARCH_INDEX_ON_SAVE:
+    # unreleased texts must never reach shared search
+    if SEARCH_INDEX_ON_SAVE and not model.text.is_unreleased_version(oref.index, vtitle, lang):
         model.IndexQueue(
             {
                 "ref": oref.normal(),
