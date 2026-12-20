@@ -133,22 +133,23 @@ test.describe('My Siddur — logged out', () => {
   });
 });
 
-test.describe('My Siddur — the button', () => {
-  test('The button', async ({ context }) => {
+test.describe('My Siddur — the settings button', () => {
+  test('The settings button', async ({ context }) => {
     const [, pm] = await openAnonymous(context, PRAYER_URL);
     await skipUnlessFeatureIsLive(pm);
     const mySiddur = pm.onMySiddur();
-
-    // With no choice yet.
-    await expect(mySiddur.headerButton).toBeVisible({ timeout: t(15000) });
-    await expect(mySiddur.headerButton).toHaveText('Sefard');
-
-    // With a choice.
     await expect(mySiddur.sheet).toBeVisible({ timeout: t(15000) });
+
+    // With no choice yet: the display menu names the open book's siddur.
+    await mySiddur.close();
+    await expect(mySiddur.sheet).toHaveCount(0);
+    expect(await mySiddur.currentSiddurName()).toMatch(/^Sefard/);
+
+    // Change opens the sheet; with a choice, the menu still names it.
+    await mySiddur.openMySiddur();
     await mySiddur.continueWithoutSaving();
     await expect(mySiddur.sheet).toHaveCount(0);
-    await expect(mySiddur.headerButton).toBeVisible();
-    await expect(mySiddur.headerButton).toHaveText('Sefard');
+    expect(await mySiddur.currentSiddurName()).toMatch(/^Sefard/);
     await mySiddur.expectHeaderFits();
   });
 
@@ -167,7 +168,7 @@ test.describe('My Siddur — the button', () => {
       { timeout: t(30000) }
     );
     expect(await mySiddur.lastSwitchLanding()).toBe('prayer');
-    await expect(mySiddur.headerButton).toHaveText('Ashkenaz', { timeout: t(30000) });
+    await expect.poll(() => mySiddur.currentSiddurName(), { timeout: t(30000) }).toMatch(/^Ashkenaz/);
   });
 
   test('Switch, prayer missing', async ({ context }) => {
@@ -195,9 +196,9 @@ test.describe('My Siddur — the button', () => {
   });
 });
 
-test.describe('My Siddur — the button, Hebrew interface', () => {
+test.describe('My Siddur — the settings button, Hebrew interface', () => {
   // Not a behaviour: the plan's check that the header still fits on a phone in Hebrew.
-  test('the header fits with the button, in Hebrew', async ({ context }) => {
+  test('the header fits with the settings button, in Hebrew', async ({ context }) => {
     const page = await goToPageWithLang(context, `${MODULE_URLS.HE.LIBRARY}${PRAYER_PATH}`, LANGUAGES.HE);
     const pm = new PageManager(page, LANGUAGES.HE);
     await hideAllModalsAndPopups(page);
@@ -207,7 +208,7 @@ test.describe('My Siddur — the button, Hebrew interface', () => {
 
     await expect(mySiddur.sheet).toBeVisible({ timeout: t(15000) });
     await mySiddur.close();
-    await expect(mySiddur.headerButton).toHaveText('ספרד');
+    expect(await mySiddur.currentSiddurName()).toMatch(/^ספרד/);
     await mySiddur.expectHeaderFits();
   });
 });
@@ -253,6 +254,8 @@ test.describe('My Siddur — one account', () => {
     await mySiddur.save();
     await expect(mySiddur.sheet).toHaveCount(0);
     await expect(page).toHaveURL(PRAYER_URL_PATTERN);
+    // The first save points out My Siddur's place in the menu.
+    await expect(mySiddur.menuNote).toBeVisible({ timeout: t(10000) });
 
     await page.reload();
     await hideAllModalsAndPopups(page);
@@ -287,6 +290,6 @@ test.describe('My Siddur — flag off', () => {
     test.skip(await mySiddur.isFeatureOn(), 'siddur_personalization is on in this environment');
 
     await expect(mySiddur.sheet).toHaveCount(0);
-    await expect(mySiddur.headerButton).toHaveCount(0);
+    await expect(mySiddur.settingsButton).toHaveCount(0);
   });
 });
