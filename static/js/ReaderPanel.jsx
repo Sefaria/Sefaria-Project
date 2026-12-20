@@ -1444,6 +1444,7 @@ class ReaderPanel extends Component {
               toggleLanguage={this.toggleLanguage}
               interfaceLang={this.props.interfaceLang}
               mySiddurNusach={this.mySiddurButtonNusach()}
+              mySiddurBook={this.currentBook()}
               openMySiddur={this.openMySiddurFromButton}
               toggleSignUpModal={this.props.toggleSignUpModal}
               historyObject={this.props.getHistoryObject(this.state, this.props.hasSidebar)}
@@ -1753,7 +1754,7 @@ class ReaderControls extends Component {
         mySiddur={
           onSiddurPage
             ? {
-                label: mySiddurLabel(this.props.mySiddurNusach, this.props.currentBook()),
+                label: mySiddurLabel(this.props.mySiddurNusach, this.props.mySiddurBook),
                 onChange: this.props.openMySiddur,
               }
             : null
@@ -1828,6 +1829,7 @@ ReaderControls.propTypes = {
   onError: PropTypes.func.isRequired,
   closePanel: PropTypes.func,
   toggleLanguage: PropTypes.func,
+  mySiddurBook: PropTypes.string, // the open book, for My Siddur's menu label
   currentRef: PropTypes.string,
   currVersions: PropTypes.object,
   connectionsMode: PropTypes.string,
