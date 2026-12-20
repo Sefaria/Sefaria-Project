@@ -448,6 +448,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   const [confirmClear, setConfirmClear] = useState(false);
   const [editRequest, setEditRequest] = useState('');
   const [editing, setEditing] = useState(false);
+  // Set at once (state lags a render), so a double click or a second Enter cannot send the edit twice.
+  const editSending = useRef(false);
   const [refusal, setRefusal] = useState(null);
   const [changed, setChanged] = useState(null);
   // A switch stays clickable while something saves and shows what the reader chose until its own save, queued
@@ -712,12 +714,14 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   };
   const sendEdit = async () => {
     const request = editRequest.trim();
-    if (!request || busy || off || !data.profile.enabled) return;
+    if (!request || busy || off || !data.profile.enabled || editSending.current) return;
     const before = data.profile.text;
+    editSending.current = true;
     setEditing(true);
     setRefusal(null);
     setChanged(null);
     const res = await act('edit_profile', { request }, acceptEdit);
+    editSending.current = false;
     if (!mounted.current) return;
     setEditing(false);
     if (!res) return;
@@ -948,7 +952,8 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
     setPending((n) => Math.max(0, n + delta));
     if (!result) return;
     if (result === 'settled') {
-      if (failedKinds.current.delete(kind)) setSaved(failedKinds.current.size ? 'fail' : 'ok');
+      // Nothing new was saved: with no failure left the header says nothing, not "Changes saved".
+      if (failedKinds.current.delete(kind)) setSaved(failedKinds.current.size ? 'fail' : false);
       return;
     }
     if (result === 'fail') failedKinds.current.add(kind);

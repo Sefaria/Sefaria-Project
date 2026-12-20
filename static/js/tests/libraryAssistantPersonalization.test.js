@@ -550,6 +550,18 @@ describe('LibraryAssistantSettings', () => {
     }
   });
 
+  it('sends an edit once on a double click', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
+    await render();
+    global.fetch.mockImplementation(() => new Promise(() => {}));
+    await type(q('#laEdit'), 'Add C');
+    await act(async () => {
+      Simulate.click(byText('button', 'Update profile'));
+      Simulate.click(byText('button', 'Update profile'));
+    });
+    expect(actions().filter((a) => a === 'edit_profile')).toHaveLength(1);
+  });
+
   it('marks the part an edit changed as Just updated', async () => {
     global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nOne' } })));
     await render();
@@ -879,7 +891,7 @@ describe('LibraryAssistantSettings', () => {
     await type(q('#laInstructionsText'), '');
     await act(async () => Simulate.blur(q('#laInstructionsText')));
     await flush();
-    expect(q('.laSaveStatus').textContent).not.toBe('Changes not saved');
+    expect(q('.laSaveStatus').textContent).toBe('');
     expect(actions().filter((a) => a === 'set_instructions')).toHaveLength(1);
   });
 
