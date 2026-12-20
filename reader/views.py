@@ -6377,16 +6377,23 @@ def rollout_health_api(request):
     return http.HttpResponse("Unhealthy", status="500")
 
 
+# Seconds /healthz waits for NodeJS, so a hung Node service can't hang the probe.
+NODE_HEALTHCHECK_TIMEOUT = 2
+
+
 def application_health_api_nonlibrary(request):
     return http.HttpResponse("Healthy", status="200")
 
 
 def application_health_api(request):
     """
-    Defines the /healthz API endpoint which responds with
-        200 if the services Django depends on, Redis, and NodeJs
-            are available.
-        500 if any of the aforementioned services are not available
+    Defines the /healthz API endpoint (web readiness probe and Varnish backend probe), which responds with
+        200 if the services Django needs in order to serve, Redis and the database, are available.
+        503 if any of them is not available.
+
+    NodeJS is reported but doesn't affect the status: when it's slow or down, Django falls back to
+    client-side rendering (FAIL_IF_NODE_SSR_UNAVAILABLE is False), so failing here would only take
+    healthy web pods out of service.
 
     {
         allReady: (true|false)
@@ -6405,7 +6412,7 @@ def application_health_api(request):
     def isNodeJsReachable():
         url = NODE_HOST + "/healthz"
         try:
-            statusCode = urllib.request.urlopen(url).status
+            statusCode = urllib.request.urlopen(url, timeout=NODE_HEALTHCHECK_TIMEOUT).status
             return statusCode == 200
         except Exception as e:
             logger.warn(f"Failed node healthcheck. Error: {e}")
@@ -6419,12 +6426,14 @@ def application_health_api(request):
         except SystemError:
             return False
 
-    allReady = isRedisReachable() and isNodeJsReachable() and is_database_reachable()
+    redis_ready = isRedisReachable()
+    db_ready = is_database_reachable()
+    allReady = redis_ready and db_ready
 
     resp = {
         "allReady": allReady,
-        "dbConnected": f"Database Connection: {is_database_reachable()}",
-        "redisReady": isRedisReachable(),
+        "dbConnected": f"Database Connection: {db_ready}",
+        "redisReady": redis_ready,
         "nodejsReady": isNodeJsReachable(),
         "revisionNumber": os.getenv("HELM_REVISION"),
     }
