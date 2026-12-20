@@ -547,9 +547,10 @@ jobs:
       PLAYWRIGHT_USER_EMAIL: e2e-user@example.com
       PLAYWRIGHT_SUPERUSER_EMAIL: e2e-admin@example.com
       SANDBOX_URL: https://www.sefaria.test   # Voices is derived: voices.sefaria.test
-      # The runner serves no Hebrew domain. A host that resolves nowhere keeps Hebrew-domain URLs
-      # (and logins, if Hebrew accounts are ever added) failing fast here, never reaching production.
-      SANDBOX_URL_IL: https://www.sefaria-il.test
+      # The runner serves no Hebrew domain: like a local setup, its site serves the Hebrew interface
+      # on the same host (DOMAIN_MODULES["he"] in build/ci/local_settings_e2e.py), chosen by the
+      # interfaceLang cookie, where the test user's session also lives. Never production.
+      SANDBOX_URL_IL: https://www.sefaria.test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
