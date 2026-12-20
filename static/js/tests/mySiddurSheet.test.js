@@ -27,7 +27,8 @@ import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import Sefaria from '../sefaria/sefaria';
 import $ from '../sefaria/sefariaJquery';
-import MySiddurSheet, { MySiddurButton, initialSelection, versionTestId } from '../MySiddurSheet';
+import MySiddurSheet, { initialSelection, mySiddurLabel, versionTestId } from '../MySiddurSheet';
+import * as siddur from '../sefaria/siddur';
 
 global.ResizeObserver = class {
   observe() {}
@@ -125,14 +126,7 @@ describe('MySiddurSheet', () => {
     const h = handlers();
     act(() => {
       ReactDOM.render(
-        <MySiddurSheet
-          currentBook="Siddur Sefard"
-          opener="auto"
-          hasChoice={false}
-          loggedIn={false}
-          {...h}
-          {...props}
-        />,
+        <MySiddurSheet currentBook="Siddur Sefard" opener="auto" loggedIn={false} {...h} {...props} />,
         container
       );
     });
@@ -196,10 +190,17 @@ describe('MySiddurSheet', () => {
     expect(byTestId(versionTestId('Siddur Ashkenaz')).textContent).toBe('סידור אשכנז');
   });
 
-  test('logged out, no choice: Save (with a person icon) logs in; Continue without saving keeps it', () => {
-    const h = render({ loggedIn: false, hasChoice: false });
-    expect(byTestId('my-siddur-save').querySelector('svg')).not.toBeNull();
+  // One sheet, the same two buttons wherever it opens and whoever opens it (Mickey and Penina, 2026-12-14).
+  const twoButtons = () => {
+    expect(byTestId('my-siddur-save').textContent).toBe('Save to my account');
+    expect(byTestId('my-siddur-continue').textContent).toBe('Continue without saving');
     expect(byTestId('my-siddur-login')).toBeNull();
+    expect(document.querySelector('.mySiddurNote')).toBeNull();
+  };
+
+  test('logged out: Save to my account goes through login; Continue without saving keeps nothing', () => {
+    const h = render({ loggedIn: false });
+    twoButtons();
     click(radioIn(versionTestId('Weekday Siddur Sefard Linear')));
     click(byTestId('my-siddur-save'));
     expect(h.onLogin).toHaveBeenCalledWith('sefard', 'Weekday Siddur Sefard Linear');
@@ -208,31 +209,19 @@ describe('MySiddurSheet', () => {
     expect(h.onSave).not.toHaveBeenCalled();
   });
 
-  test('logged in, no choice: one Save button that saves', () => {
-    const h = render({ loggedIn: true, hasChoice: false });
-    expect(byTestId('my-siddur-continue')).toBeNull();
-    expect(byTestId('my-siddur-login')).toBeNull();
-    expect(byTestId('my-siddur-save').querySelector('svg')).toBeNull();
+  test('logged in: Save to my account saves; Continue without saving keeps nothing', () => {
+    const h = render({ loggedIn: true });
+    twoButtons();
     click(byTestId('my-siddur-save'));
     expect(h.onSave).toHaveBeenCalledWith('sefard', 'Siddur Sefard');
-  });
-
-  test('logged out with a choice: Save keeps it for the visit, with a login link and no note', () => {
-    const h = render({ loggedIn: false, hasChoice: true, opener: 'button' });
-    expect(document.body.textContent).not.toContain('this visit');
-    expect(byTestId('my-siddur-continue')).toBeNull();
-    click(byTestId('my-siddur-save'));
+    click(byTestId('my-siddur-continue'));
     expect(h.onContinue).toHaveBeenCalledWith('sefard', 'Siddur Sefard');
-    click(byTestId('my-siddur-login'));
-    expect(h.onLogin).toHaveBeenCalledWith('sefard', 'Siddur Sefard');
+    expect(h.onLogin).not.toHaveBeenCalled();
   });
 
-  test('logged in with a choice: Save only, no note', () => {
-    const h = render({ loggedIn: true, hasChoice: true, opener: 'button' });
-    expect(document.querySelector('.mySiddurNote')).toBeNull();
-    expect(byTestId('my-siddur-login')).toBeNull();
-    click(byTestId('my-siddur-save'));
-    expect(h.onSave).toHaveBeenCalled();
+  test('the same two buttons when opened from the menu', () => {
+    render({ loggedIn: false, opener: 'button' });
+    twoButtons();
   });
 
   test('× and Escape close', () => {
@@ -243,6 +232,26 @@ describe('MySiddurSheet', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });
     expect(h.onClose).toHaveBeenCalledTimes(2);
+  });
+
+  test('focus stays in the sheet: Shift+Tab from where it starts goes to its last control, Tab to its first', () => {
+    render();
+    const dialog = byTestId('my-siddur-sheet');
+    const sheetKey = (init) => {
+      const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, ...init });
+      act(() => {
+        document.activeElement.dispatchEvent(e);
+      });
+      return e;
+    };
+    // Where it starts: the dialog itself.
+    expect(document.activeElement).toBe(dialog);
+    const back = sheetKey({ shiftKey: true });
+    expect(back.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(byTestId('my-siddur-continue'));
+    dialog.focus();
+    sheetKey({});
+    expect(document.activeElement).toBe(byTestId('my-siddur-close'));
   });
 
   test('rendered into <body>, outside the panel, so nothing on the page sits over it', () => {
@@ -273,7 +282,7 @@ describe('MySiddurSheet', () => {
     act(() => {
       ReactDOM.render(
         <div onClick={appClick}>
-          <MySiddurSheet currentBook="Siddur Sefard" opener="auto" hasChoice={false} loggedIn={false} {...h} />
+          <MySiddurSheet currentBook="Siddur Sefard" opener="auto" loggedIn={false} {...h} />
         </div>,
         container
       );
@@ -285,12 +294,12 @@ describe('MySiddurSheet', () => {
     expect(appClick).not.toHaveBeenCalled();
   });
 
-  test('focus moves to the selected nusach on open and returns on close', () => {
+  test('focus moves to the dialog on open (no ring on a radio) and returns on close', () => {
     const opener = document.createElement('button');
     document.body.appendChild(opener);
     opener.focus();
     render();
-    expect(document.activeElement).toBe(radioIn('nusach-sefard'));
+    expect(document.activeElement).toBe(byTestId('my-siddur-sheet'));
     act(() => {
       ReactDOM.unmountComponentAtNode(container);
     });
@@ -350,6 +359,7 @@ const stubPanel = ({ book = 'Siddur Sefard', state = {}, props = {} } = {}) => {
     'mySiddurButtonNusach',
     'openMySiddur',
     'openMySiddurFromButton',
+    'switchMySiddurTo',
   ].forEach((m) => (stub[m] = panel[m].bind(stub)));
   return stub;
 };
@@ -516,55 +526,33 @@ describe('ReaderPanel: the login link', () => {
   });
 });
 
-/* ---------------------------------------------------------- the header button */
+/* --------------------------------------------------- the display menu's My Siddur line */
 
-describe('MySiddurButton', () => {
-  let container;
-  beforeEach(() => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
+// The header's own My Siddur button is gone: on siddur pages a settings-2 button opens the display menu,
+// whose My Siddur section names the open book's nusach and, when it has more than one, its siddur.
+describe('ReaderPanel: Escape while My Siddur is open', () => {
+  const escape = { keyCode: 27 };
+  test('closes the sheet only: the panel stays', () => {
+    const closePanel = jest.fn();
+    panel.handleKeyPress.call(stubPanel({ state: { mySiddurOpener: 'auto' }, props: { closePanel } }), escape);
+    expect(closePanel).not.toHaveBeenCalled();
   });
-  afterEach(() => {
-    ReactDOM.unmountComponentAtNode(container);
-    container.remove();
+  test('with the sheet closed, Escape still closes the panel', () => {
+    const closePanel = jest.fn();
+    panel.handleKeyPress.call(stubPanel({ props: { closePanel } }), escape);
+    expect(closePanel).toHaveBeenCalledTimes(1);
   });
-  const render = (props) => {
-    act(() => {
-      ReactDOM.render(<MySiddurButton nusach="sefard" onClick={jest.fn()} {...props} />, container);
-    });
-    return container.querySelector('[data-testid="my-siddur-button"]');
-  };
+});
 
-  test("is labelled with the open book's nusach, in the interface language", () => {
-    expect(render().textContent).toBe('Sefard');
-    expect(render({ nusach: 'edot' }).textContent).toBe('Edot HaMizrach');
+describe('mySiddurLabel', () => {
+  test("names the open book's nusach, and its siddur when the nusach has more than one", () => {
+    expect(mySiddurLabel('sefard', 'Weekday Siddur Sefard Linear')).toBe('Sefard · Weekday Linear');
+    expect(mySiddurLabel('edot', 'Siddur Edot HaMizrach')).toBe('Edot HaMizrach');
+  });
+
+  test('in the interface language', () => {
     Sefaria.interfaceLang = 'hebrew';
-    expect(render({ nusach: 'chabad' }).textContent).toBe('חב"ד');
-  });
-
-  test('opens the sheet, and its click goes no further', () => {
-    const onClick = jest.fn();
-    const parent = jest.fn();
-    act(() => {
-      ReactDOM.render(
-        <div onClick={parent}>
-          <MySiddurButton nusach="sefard" onClick={onClick} />
-        </div>,
-        container
-      );
-    });
-    act(() => {
-      container.querySelector('[data-testid="my-siddur-button"]').click();
-    });
-    expect(onClick).toHaveBeenCalledTimes(1);
-    expect(parent).not.toHaveBeenCalled();
-  });
-
-  test('is a button that opens a dialog, with the analytics event', () => {
-    const button = render();
-    expect(button.tagName).toBe('BUTTON');
-    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(button.getAttribute('data-anl-event')).toBe('my_siddur_button:click');
+    expect(mySiddurLabel('chabad', 'Weekday Siddur Chabad')).toBe('חב"ד');
   });
 });
 

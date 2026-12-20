@@ -3,13 +3,16 @@ import { HelperBase } from './helperBase';
 import { t } from '../globals';
 
 /**
- * My Siddur (siddur personalization): the sheet that chooses a nusach and siddur, and the
- * header button that opens it. Every action a reader takes is a method here, named for what the
+ * My Siddur (siddur personalization): the sheet that chooses a nusach and siddur, and how a reader
+ * gets to it. On siddur text pages the header has one settings-2 button (in place of the bookmark and
+ * the A/Aleph); it opens the display menu, whose My Siddur section names the current siddur and has a
+ * Change button that opens the sheet. Every action a reader takes is a method here, named for what the
  * reader does, so the Gherkin steps product adds later can bind to them without rewriting.
  *
- * Locators use the data-testid values set in static/js/MySiddurSheet.jsx and ReaderPanel.jsx:
- * my-siddur-sheet, nusach-<key>, versions-<key>, version-<title slug>, my-siddur-save,
- * my-siddur-continue, my-siddur-login, my-siddur-close, my-siddur-button.
+ * Locators use the data-testid values set in static/js/MySiddurSheet.jsx, ReaderDisplayOptionsMenu.jsx
+ * and Header.jsx: my-siddur-sheet, nusach-<key>, versions-<key>, version-<title slug>, my-siddur-save,
+ * my-siddur-continue, my-siddur-close, my-siddur-change, my-siddur-menu-link; and the class names
+ * mySiddurSettingsButton (the settings-2 button, which has no test id) and mySiddurMenuValue.
  */
 export class MySiddurPage extends HelperBase {
   constructor(page: Page, language: string) {
@@ -25,8 +28,18 @@ export class MySiddurPage extends HelperBase {
     return this.page.getByTestId('my-siddur-sheet');
   }
 
-  get headerButton(): Locator {
-    return this.page.getByTestId('my-siddur-button').first();
+  /** The header's settings-2 button, on siddur text pages only. Its label is the interface language's, so it is found by class. */
+  get settingsButton(): Locator {
+    return this.page.locator('.mySiddurSettingsButton').first();
+  }
+
+  /** The display menu's My Siddur section: the current siddur's name, and Change. */
+  get currentSiddur(): Locator {
+    return this.page.locator('.mySiddurMenuValue').first();
+  }
+
+  get changeButton(): Locator {
+    return this.page.getByTestId('my-siddur-change').first();
   }
 
   nusachCard(key: string): Locator {
@@ -47,6 +60,11 @@ export class MySiddurPage extends HelperBase {
 
   versionRadio(title: string): Locator {
     return this.version(title).locator('input[type="radio"]');
+  }
+
+  /** The note that points to My Siddur in the mobile menu, once, after the first Save to my account. */
+  get menuNote(): Locator {
+    return this.page.locator('.mySiddurMenuNote').first();
   }
 
   get saveButton(): Locator {
@@ -106,25 +124,44 @@ export class MySiddurPage extends HelperBase {
     await this.continueButton.tap();
   }
 
-  async logInToKeep(): Promise<void> {
-    await this.page.getByTestId('my-siddur-login').tap();
-  }
-
   async close(): Promise<void> {
     await this.page.getByTestId('my-siddur-close').tap();
   }
 
+  /** Opens the display menu from the settings-2 button, as far as its My Siddur section. */
+  async openDisplayMenu(): Promise<void> {
+    await expect(this.settingsButton).toBeVisible({ timeout: t(15000) });
+    await this.settingsButton.tap();
+    await expect(this.changeButton).toBeVisible({ timeout: t(10000) });
+  }
+
+  /** Closes the display menu: the settings-2 button toggles it. */
+  async closeDisplayMenu(): Promise<void> {
+    await this.settingsButton.tap();
+    await expect(this.changeButton).toBeHidden({ timeout: t(10000) });
+  }
+
+  /** The current siddur as the display menu names it, e.g. "Sefard · Siddur Shalem". Leaves the menu closed. */
+  async currentSiddurName(): Promise<string> {
+    await this.openDisplayMenu();
+    const name = (await this.currentSiddur.innerText()).trim();
+    await this.closeDisplayMenu();
+    return name;
+  }
+
+  /** Opens the sheet the way a reader does: settings-2, then Change in the display menu. */
   async openMySiddur(): Promise<void> {
-    await this.headerButton.tap();
+    await this.openDisplayMenu();
+    await this.changeButton.tap();
     await expect(this.sheet).toBeVisible({ timeout: t(10000) });
   }
 
   /**
-   * The header still fits with the button in it: the button, the title and every header control are
-   * on screen, and the button does not cover the title. Read in one evaluate, so it is atomic.
+   * The header still fits on a siddur page: the settings-2 button, the title and every header control
+   * are on screen, and the button does not cover the title. Read in one evaluate, so it is atomic.
    */
   async expectHeaderFits(): Promise<void> {
-    await expect(this.headerButton).toBeVisible({ timeout: t(15000) });
+    await expect(this.settingsButton).toBeVisible({ timeout: t(15000) });
     const layout = await this.page.evaluate(() => {
       const box = (el: Element | null) => {
         if (!el) return null;
@@ -135,7 +172,7 @@ export class MySiddurPage extends HelperBase {
       const controls = header ? [...header.querySelectorAll('.leftButtons > *, .rightButtons > *')] : [];
       return {
         viewport: window.innerWidth,
-        button: box(document.querySelector('[data-testid="my-siddur-button"]')),
+        button: box(document.querySelector('.mySiddurSettingsButton')),
         title: box(header?.querySelector('.readerTextToc') ?? null),
         controls: controls.map(box).filter((b) => b && b.width > 0),
       };
@@ -155,19 +192,17 @@ export class MySiddurPage extends HelperBase {
     expect(overlaps, 'the button does not cover the title').toBe(false);
   }
 
-  /** Chooses another siddur from the header button, part-way through a prayer (for a logged-out reader, for the visit). */
+  /**
+   * Chooses another siddur through settings-2 and Change, part-way through a prayer, with Continue without
+   * saving (a logged-out reader's Save goes through login).
+   */
   async switchTo(nusach: string, book?: string): Promise<void> {
     await this.openMySiddur();
     await this.chooseNusach(nusach);
     if (book) {
       await this.chooseVersion(book);
     }
-    // Logged out with no choice yet, Save would go through login: keep it for the visit instead.
-    if (await this.continueButton.isVisible()) {
-      await this.continueWithoutSaving();
-    } else {
-      await this.save();
-    }
+    await this.continueWithoutSaving();
     await expect(this.sheet).toHaveCount(0);
   }
 

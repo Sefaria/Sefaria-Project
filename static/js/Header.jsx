@@ -23,6 +23,8 @@ import {
 import Util from './sefaria/util';
 import Button from './common/Button';
 import LibraryAssistantStar from './LibraryAssistantStar';
+import { hasChoice, isSiddurPersonalizationOn, siddurUrl } from './sefaria/siddur';
+import MySiddurMenuNote from './MySiddurMenuNote';
 
 // The "✦ Library Assistant" pill in the header, just before search: opens the assistant widget
 const LibraryAssistantHeaderLink = () => {
@@ -404,6 +406,7 @@ const Header = (props) => {
         <button onClick={props.onMobileMenuButtonClick} aria-label={Sefaria._('header.menu')} className="menuButton">
           <i className="fa fa-bars"></i>
         </button>
+        <MySiddurMenuNote anchorSelector=".menuButton" />
       </div>
 
       <div className="mobileHeaderCenter">{Sefaria._siteSettings.TORAH_SPECIFIC && logo}</div>
@@ -495,6 +498,31 @@ MobileAuthRow.propTypes = {
   close: PropTypes.func,
 };
 
+// My Siddur in the mobile menu: for a logged-in reader who saved a siddur in the My Siddur sheet, the
+// siddur's first section (the book's table of contents until that is known). Null for anyone else,
+// including a logged-in reader who only continued without saving.
+const useMySiddurMenuHref = (visible) => {
+  const book = isSiddurPersonalizationOn() && Sefaria._uid && hasChoice() ? Sefaria.siddurBook : null;
+  const [firstSection, setFirstSection] = useState(null); // {book, ref}
+  useEffect(() => {
+    if (!visible || !book) {
+      return;
+    }
+    let current = true;
+    Sefaria.getIndexDetails(book).then(
+      (details) => current && details?.firstSectionRef && setFirstSection({ book, ref: details.firstSectionRef }),
+      () => {}
+    );
+    return () => {
+      current = false;
+    };
+  }, [visible, book]);
+  if (!book) {
+    return null;
+  }
+  return firstSection?.book === book ? siddurUrl(firstSection.ref, book) : '/' + Sefaria.normRef(book);
+};
+
 const MobileNavMenu = ({
   onRefClick,
   showSearch,
@@ -515,6 +543,7 @@ const MobileNavMenu = ({
     close();
     document.dispatchEvent(new CustomEvent('chatbot:open', { detail: { source: 'mobile_nav_menu' } }));
   };
+  const mySiddurHref = useMySiddurMenuHref(visible);
 
   return (
     <nav className={classes} aria-label="Mobile navigation menu">
@@ -535,6 +564,12 @@ const MobileNavMenu = ({
             <img src="/static/icons/book.svg" alt={Sefaria._('Texts')} />
             <InterfaceText>header.texts</InterfaceText>
           </a>
+          {mySiddurHref && (
+            <a href={mySiddurHref} onClick={close} className="mySiddurMenuLink" data-testid="my-siddur-menu-link">
+              <img src="/static/icons/book-bookmark.svg" alt={Sefaria._('my_siddur.title')} />
+              <InterfaceText>my_siddur.title</InterfaceText>
+            </a>
+          )}
           <a href={'/topics'} onClick={close}>
             <img src="/static/icons/topic.svg" alt={Sefaria._('common.topics')} />
             <InterfaceText>common.topics</InterfaceText>

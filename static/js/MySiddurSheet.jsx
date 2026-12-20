@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import Sefaria from './sefaria/sefaria';
+import Util from './sefaria/util';
 import { InterfaceText } from './Misc';
 import { booksForNusach, isValidChoice, nickname, nusachKeys, nusachName, nusachOfBook } from './sefaria/siddur';
 
@@ -23,50 +24,64 @@ export function initialSelection(currentBook) {
 
 const lang = () => (Sefaria.interfaceLang === 'hebrew' ? 'he' : 'en');
 
-const PersonIcon = () => (
-  <svg className="mySiddurPersonIcon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-    <circle cx="8" cy="5" r="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
-    <path d="M2.5 14.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+// Tab and Shift+Tab wrap inside the sheet (the shared Util.trapFocusWithTab, as DropdownMenu uses), and Escape
+// closes. From the dialog itself (where focus starts) or from outside it, Tab goes to its first control and
+// Shift+Tab to its last, so focus never leaves the sheet.
+function handleKey(e, dialog, close) {
+  const active = document.activeElement;
+  if (e.key === 'Tab' && dialog && (active === dialog || !dialog.contains(active))) {
+    const controls = Util.getFocusableElements(dialog);
+    if (controls.length) {
+      e.preventDefault();
+      controls[e.shiftKey ? controls.length - 1 : 0].focus();
+    }
+    return;
+  }
+  Util.trapFocusWithTab(e, { container: dialog, onClose: close });
+}
+
+// Lucide icons (our icon library), inline so they take the control's color.
+const LucideIcon = ({ className, children }) => (
+  <svg
+    className={className}
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    {children}
   </svg>
 );
-
-// The header button: on every siddur text page (ReaderPanel decides), labelled with the open
-// book's nusach, whether or not a choice is saved. It opens the sheet.
-export const MySiddurButton = ({ nusach, onClick }) => (
-  <button
-    type="button"
-    className="mySiddurButton sans-serif"
-    onClick={(e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onClick();
-    }}
-    aria-haspopup="dialog"
-    aria-label={`${Sefaria._('my_siddur.title')}: ${nusachName(nusach, lang())}`}
-    data-testid="my-siddur-button"
-    data-anl-event="my_siddur_button:click"
-    data-anl-feature_name="my_siddur"
-    data-anl-text={nusach}
-  >
-    {nusachName(nusach, lang())}
-  </button>
+const XIcon = () => (
+  <LucideIcon className="mySiddurCloseIcon">
+    <path d="M18 6 6 18" />
+    <path d="m6 6 12 12" />
+  </LucideIcon>
 );
-MySiddurButton.propTypes = {
-  nusach: PropTypes.string.isRequired, // the open book's nusach key
-  onClick: PropTypes.func.isRequired,
-};
+// settings-2: the reader header's one button on siddur pages (replaces the bookmark and the A/Aleph).
+export const Settings2Icon = ({ className }) => (
+  <LucideIcon className={className}>
+    <path d="M14 17H5" />
+    <path d="M19 7h-9" />
+    <circle cx="17" cy="17" r="3" />
+    <circle cx="7" cy="7" r="3" />
+  </LucideIcon>
+);
 
-const MySiddurSheet = ({
-  currentBook,
-  opener,
-  hasChoice,
-  loggedIn,
-  onSave,
-  onContinue,
-  onLogin,
-  onClose,
-  leaving = false,
-}) => {
+// The My Siddur line in the reader's display menu: a nusach, and its siddur's nickname when the nusach
+// has more than one (e.g. "Sefard · Linear Weekday").
+export function mySiddurLabel(nusach, book) {
+  const l = lang();
+  const name = nusachName(nusach, l);
+  return booksForNusach(nusach).length > 1 ? `${name} · ${nickname(book, l)}` : name;
+}
+
+const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLogin, onClose, leaving = false }) => {
   const [selection, setSelection] = useState(() => initialSelection(currentBook));
   const dialogRef = useRef(null);
   // On the way to login, the sheet stays up with every control off until the browser leaves.
@@ -76,21 +91,32 @@ const MySiddurSheet = ({
   const { nusach, book } = selection;
 
   useEffect(() => {
-    // Focus moves into the sheet on open and back to where it was on close; Escape closes.
+    // Focus moves into the sheet on open, to the dialog itself: no ring (a radio focused on open drew one on phones,
+    // though nobody had used the keyboard), and screen readers still announce the dialog by its title. Focus stays
+    // inside while it's open: Tab and Shift+Tab wrap (the shared Util.trapFocusWithTab, as DropdownMenu uses), and
+    // Escape closes. On close, focus goes back where it was; when that is gone or hidden (Change sits in the display
+    // menu, which closes as the sheet opens) or was nowhere (the sheet opened by itself), it goes to the header's
+    // settings-2 button, so keyboard and screen-reader users keep their place. Arrow keys move between the radios
+    // natively (each group shares a name).
     const returnFocusTo = document.activeElement;
-    const checked = dialogRef.current && dialogRef.current.querySelector('input[type="radio"]:checked');
-    (checked || dialogRef.current)?.focus();
+    dialogRef.current?.focus();
+    // Keys from inside the sheet are handled by its own onKeyDown below; this catches the rest (focus outside it).
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        closeRef.current();
+      if (!e.mySiddurHandled) {
+        handleKey(e, dialogRef.current, () => closeRef.current());
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      if (returnFocusTo && typeof returnFocusTo.focus === 'function' && document.contains(returnFocusTo)) {
-        returnFocusTo.focus();
-      }
+      const stillThere =
+        returnFocusTo &&
+        returnFocusTo !== document.body &&
+        typeof returnFocusTo.focus === 'function' &&
+        document.contains(returnFocusTo) &&
+        !returnFocusTo.closest('.dropdownLinks-menu.closed'); // the closed display menu stays in the page, hidden
+      const target = stillThere ? returnFocusTo : document.querySelector('.mySiddurSettingsButton');
+      target?.focus();
     };
   }, []);
 
@@ -104,9 +130,6 @@ const MySiddurSheet = ({
     fn(nusach, book);
   };
 
-  // Logged out with no choice yet, Save goes through login or registration; otherwise it keeps
-  // the choice (on the profile when logged in, for the visit when not).
-  const saveLogsIn = !loggedIn && !hasChoice;
   const l = lang();
 
   const sheet = (
@@ -115,6 +138,13 @@ const MySiddurSheet = ({
       data-anl-feature_name="my_siddur"
       data-anl-from={opener}
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        // The sheet is portaled, but React still passes its key events up to ReaderPanel, whose Escape closes the
+        // whole panel (back to the library). Handle them here and stop them.
+        handleKey(e, dialogRef.current, () => closeRef.current());
+        e.nativeEvent.mySiddurHandled = true;
+        e.stopPropagation();
+      }}
     >
       <div className="mySiddurOverlay" onClick={close} />
       <div
@@ -130,7 +160,7 @@ const MySiddurSheet = ({
       >
         <div className="mySiddurHeader">
           <h2 id="mySiddurTitle">
-            <InterfaceText>my_siddur.title</InterfaceText>
+            <InterfaceText>my_siddur.sheet_title</InterfaceText>
           </h2>
           <button
             type="button"
@@ -141,11 +171,11 @@ const MySiddurSheet = ({
             data-testid="my-siddur-close"
             data-anl-event="my_siddur_closed:click"
           >
-            ×
+            <XIcon />
           </button>
         </div>
         <div className="mySiddurPrompt" id="mySiddurPrompt">
-          <InterfaceText>my_siddur.choose_nusach</InterfaceText>
+          <InterfaceText>my_siddur.sheet_subtitle</InterfaceText>
         </div>
         <div className="mySiddurNusachim" role="radiogroup" aria-labelledby="mySiddurPrompt">
           {nusachKeys().map((key) => {
@@ -164,10 +194,13 @@ const MySiddurSheet = ({
                     data-anl-event="my_siddur_nusach_selected:click"
                     data-anl-text={key}
                   />
+                  {/* The Hebrew interface shows only the Hebrew name; the English one shows both. */}
                   <span className="mySiddurNusachName">
-                    <span className="mySiddurNusachNameEn" lang="en">
-                      {nusachName(key, 'en')}
-                    </span>
+                    {l === 'en' ? (
+                      <span className="mySiddurNusachNameEn" lang="en">
+                        {nusachName(key, 'en')}
+                      </span>
+                    ) : null}
                     <span className="mySiddurNusachNameHe" lang="he">
                       {nusachName(key, 'he')}
                     </span>
@@ -201,46 +234,34 @@ const MySiddurSheet = ({
             );
           })}
         </div>
+        {/* One sheet, the same two buttons wherever it opens and whoever opens it (Mickey and Penina,
+            2026-12-14). Save my preference keeps the nusach for next time: on the profile when logged in;
+            logged out, it goes through login with the choice chained, since there is no saving without an
+            account. Continue without saving opens the chosen siddur now and keeps nothing for next time. */}
         <div className="mySiddurButtons">
           <button
             type="button"
-            className="button mySiddurSave"
-            onClick={act(saveLogsIn ? onLogin : loggedIn ? onSave : onContinue)}
+            className="sefaria-common-button auth-primary fullwidth mySiddurSave"
+            onClick={act(loggedIn ? onSave : onLogin)}
             disabled={!book || leaving}
             data-testid="my-siddur-save"
             data-anl-event="my_siddur_save:click"
             data-anl-text={book || ''}
-            data-signup-source={saveLogsIn ? 'my_siddur' : undefined}
+            data-signup-source={loggedIn ? undefined : 'my_siddur'}
           >
-            {saveLogsIn ? <PersonIcon /> : null}
-            <InterfaceText>my_siddur.save</InterfaceText>
+            <InterfaceText>my_siddur.save_to_my_account</InterfaceText>
           </button>
-          {saveLogsIn ? (
-            <button
-              type="button"
-              className="mySiddurQuiet"
-              onClick={act(onContinue)}
-              disabled={!book || leaving}
-              data-testid="my-siddur-continue"
-              data-anl-event="my_siddur_continue:click"
-              data-anl-text={book || ''}
-            >
-              <InterfaceText>my_siddur.continue_without_saving</InterfaceText>
-            </button>
-          ) : null}
-          {hasChoice && !loggedIn ? (
-            <button
-              type="button"
-              className="mySiddurQuiet"
-              onClick={act(onLogin)}
-              disabled={!book || leaving}
-              data-testid="my-siddur-login"
-              data-anl-event="my_siddur_login:click"
-              data-signup-source="my_siddur"
-            >
-              <InterfaceText>my_siddur.log_in_to_keep</InterfaceText>
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="mySiddurQuiet"
+            onClick={act(onContinue)}
+            disabled={!book || leaving}
+            data-testid="my-siddur-continue"
+            data-anl-event="my_siddur_continue:click"
+            data-anl-text={book || ''}
+          >
+            <InterfaceText>my_siddur.continue_without_saving</InterfaceText>
+          </button>
         </div>
       </div>
     </div>
@@ -252,10 +273,9 @@ const MySiddurSheet = ({
 MySiddurSheet.propTypes = {
   currentBook: PropTypes.string, // the siddur the reader is in; preselected
   opener: PropTypes.oneOf(['auto', 'button']).isRequired, // opened by itself, or from the header button
-  hasChoice: PropTypes.bool.isRequired, // the reader already has a saved or visit choice
   loggedIn: PropTypes.bool.isRequired,
   onSave: PropTypes.func.isRequired, // (nusach, book): logged in, save to the profile
-  onContinue: PropTypes.func.isRequired, // (nusach, book): keep for this visit
+  onContinue: PropTypes.func.isRequired, // (nusach, book): open the chosen siddur, keep nothing for next time
   onLogin: PropTypes.func.isRequired, // (nusach, book): go to login or registration with the choice chained
   onClose: PropTypes.func.isRequired,
   leaving: PropTypes.bool, // on the way to login: everything off, nothing closes it

@@ -4957,8 +4957,9 @@ def save_siddur_choice(request):
     # them. Not Sec-Fetch-Site: after Google or Apple sign-in by redirect, the whole chain that
     # lands here counts as cross-site, and some browsers send no such header at all.
     nusach, book = request.GET.get("nusach"), request.GET.get("book")
+    saved = False
     if siddur_helper.valid_choice(nusach, book) and siddur_helper.visit_choice(request) == (nusach, book):
-        siddur_helper.set_choice(UserProfile(user_obj=request.user), nusach, book)
+        saved = siddur_helper.set_choice(UserProfile(user_obj=request.user), nusach, book)
 
     # The register flow appends ?welcome=to-sefaria to its redirect target; forward
     # it onto the final destination so the new-user welcome still shows after the hop.
@@ -4969,7 +4970,13 @@ def save_siddur_choice(request):
             parsed._replace(query=urllib.parse.urlencode(urllib.parse.parse_qsl(parsed.query) + [("welcome", welcome)]))
         )
 
-    return redirect(next_url)
+    response = redirect(next_url)
+    if saved:
+        # The landing page shows My Siddur's menu note from this (and clears it): only a save that went through.
+        response.set_cookie(
+            siddur_helper.SAVED_COOKIE, "1", max_age=300, path="/", samesite="Lax", secure=request.is_secure()
+        )
+    return response
 
 
 @catch_error_as_json

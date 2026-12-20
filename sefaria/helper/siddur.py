@@ -27,6 +27,9 @@ NUSACH_FIELD = "nusach"
 BOOK_FIELD = "book"
 NUSACH_COOKIE = "siddur_nusach"
 BOOK_COOKIE = "siddur_book"
+# Set for a few minutes by /api/siddur/save-choice once it has saved the choice after login: the page it lands on
+# arms My Siddur's menu note from it (MySiddurMenuNote.jsx), so backing out of login arms nothing.
+SAVED_COOKIE = "siddur_saved"
 FEATURE_FLAG = "siddur_personalization"
 
 # Marker returned by clean_settings_update when the update asks to remove the saved choice.

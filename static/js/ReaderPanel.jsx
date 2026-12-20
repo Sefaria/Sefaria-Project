@@ -20,7 +20,8 @@ import EditCollectionPage from './EditCollectionPage';
 import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
-import MySiddurSheet, { MySiddurButton } from './MySiddurSheet';
+import MySiddurSheet, { Settings2Icon, mySiddurLabel } from './MySiddurSheet';
+import MySiddurMenuNote, { markMySiddurMenuNotePending } from './MySiddurMenuNote';
 import {
   hasChoice,
   isPickerSeen,
@@ -479,8 +480,9 @@ class ReaderPanel extends Component {
     this.setState({ mySiddurOpener: opener });
   }
   mySiddurButtonNusach() {
-    // The header button shows on every siddur text page, with or without a saved choice, labelled
-    // with the open book's nusach; null hides it (flag off, a table of contents, any other book).
+    // The open book's nusach on every siddur text page, with or without a saved choice: it turns on the header's
+    // settings-2 button and the display menu's My Siddur section. Null on anything else (flag off, a table of
+    // contents, any other book).
     return this.isSiddurText() ? nusachOfBook(this.currentBook()) : null;
   }
   openMySiddurFromButton() {
@@ -498,11 +500,32 @@ class ReaderPanel extends Component {
     // The ref the reader is actually looking at.
     return this.state.currentlyVisibleRef || this.currentRef();
   }
+  saveMySiddurChoice(nusach, book) {
+    // Save to my account, logged in: save, then point out My Siddur's new place in the menu.
+    this.applyMySiddurChoice(nusach, book);
+    markMySiddurMenuNotePending(); // after the choice is set, which the note checks for
+  }
   applyMySiddurChoice(nusach, book) {
     // Save (logged in) or keep for the visit (logged out), then open the chosen siddur at the
     // reader's place if it is not the one open, through the app's own navigation.
     setChoice(nusach, book);
     this.closeMySiddur();
+    this.switchMySiddurTo(book);
+  }
+  continueWithoutSaving(nusach, book) {
+    // Continue without saving: open the chosen siddur now, keep nothing for next time. Logged in, the
+    // profile is left as it is; logged out, the choice lives only in this visit's session cookies
+    // (there is no saving without an account). Either way the sheet doesn't open by itself again.
+    markPickerSeen();
+    if (Sefaria._uid) {
+      this.closeMySiddur();
+      this.switchMySiddurTo(book);
+      return;
+    }
+    this.applyMySiddurChoice(nusach, book);
+  }
+  switchMySiddurTo(book) {
+    // Open `book` at the reader's place, through the app's own navigation.
     if (book === this.currentBook()) {
       return;
     }
@@ -819,7 +842,8 @@ class ReaderPanel extends Component {
     return this.state.settings[option];
   }
   handleKeyPress(e) {
-    if (e.keyCode === 27) {
+    // While My Siddur is open, Escape is the sheet's: it closes the sheet, never the panel.
+    if (e.keyCode === 27 && !this.state.mySiddurOpener) {
       this.props.closePanel(e);
     }
   }
@@ -1419,6 +1443,7 @@ class ReaderPanel extends Component {
               toggleLanguage={this.toggleLanguage}
               interfaceLang={this.props.interfaceLang}
               mySiddurNusach={this.mySiddurButtonNusach()}
+              mySiddurBook={this.currentBook()}
               openMySiddur={this.openMySiddurFromButton}
               toggleSignUpModal={this.props.toggleSignUpModal}
               historyObject={this.props.getHistoryObject(this.state, this.props.hasSidebar)}
@@ -1442,10 +1467,9 @@ class ReaderPanel extends Component {
             <MySiddurSheet
               currentBook={this.currentBook()}
               opener={this.state.mySiddurOpener}
-              hasChoice={hasChoice()}
               loggedIn={!!Sefaria._uid}
-              onSave={this.applyMySiddurChoice}
-              onContinue={this.applyMySiddurChoice}
+              onSave={this.saveMySiddurChoice}
+              onContinue={this.continueWithoutSaving}
               onLogin={this.loginWithMySiddurChoice}
               onClose={this.handleMySiddurClose}
               leaving={this.state.mySiddurLeaving}
@@ -1783,24 +1807,49 @@ class ReaderControls extends Component {
         <div className="leftButtons">
           {this.props.multiPanel ? <CloseButton onClick={this.props.closePanel} /> : null}
           {this.props.multiPanel ? null : <MenuButton onClick={this.props.openMobileNavMenu} />}
+          {this.props.multiPanel ? null : <MySiddurMenuNote anchorSelector=".readerNavMenuMenuButton" />}
           <SaveButton placeholder={true} />
         </div>
       );
 
-    const displaySettingsButton = <DisplaySettingsButton />;
-    let displaySettingsMenu = <ReaderDisplayOptionsMenu />;
+    // Siddur text pages (My Siddur on): one settings-2 button replaces the bookmark and the A/Aleph. It opens the
+    // same display menu, with a My Siddur section at the bottom whose Change opens the sheet (Mickey's mockup,
+    // 2026-12-14). A hidden bookmark keeps the title centred against the left buttons.
+    const onSiddurPage = !!this.props.mySiddurNusach;
+    const displaySettingsButton = onSiddurPage ? (
+      <DisplaySettingsButton
+        icon={<Settings2Icon className="mySiddurSettingsIcon" />}
+        altText={Sefaria._('my_siddur.preferences')}
+        className="mySiddurSettingsButton"
+      />
+    ) : (
+      <DisplaySettingsButton />
+    );
+    let displaySettingsMenu = (
+      <ReaderDisplayOptionsMenu
+        mySiddur={
+          onSiddurPage
+            ? {
+                label: mySiddurLabel(this.props.mySiddurNusach, this.props.mySiddurBook),
+                onChange: this.props.openMySiddur,
+              }
+            : null
+        }
+      />
+    );
     let rightControls =
       hideHeader || connectionsHeader ? null : (
         <div className="rightButtons">
           {this.props.showGuide && <GuideButton onShowGuide={this.props.showGuide} tooltip={true} />}
-          {this.props.mySiddurNusach ? (
-            <MySiddurButton nusach={this.props.mySiddurNusach} onClick={this.props.openMySiddur} />
-          ) : null}
-          <SaveButton
-            historyObject={this.props.historyObject}
-            tooltip={true}
-            toggleSignUpModal={this.props.toggleSignUpModal}
-          />
+          {onSiddurPage ? (
+            <SaveButton placeholder={true} />
+          ) : (
+            <SaveButton
+              historyObject={this.props.historyObject}
+              tooltip={true}
+              toggleSignUpModal={this.props.toggleSignUpModal}
+            />
+          )}
           <DropdownMenu positioningClass="readerDropdownMenu" buttonComponent={displaySettingsButton}>
             {displaySettingsMenu}
           </DropdownMenu>
@@ -1849,6 +1898,7 @@ ReaderControls.propTypes = {
   onError: PropTypes.func.isRequired,
   closePanel: PropTypes.func,
   toggleLanguage: PropTypes.func,
+  mySiddurBook: PropTypes.string, // the open book, for My Siddur's menu label
   currentRef: PropTypes.string,
   currVersions: PropTypes.object,
   connectionsMode: PropTypes.string,
@@ -1861,7 +1911,7 @@ ReaderControls.propTypes = {
   setTranslationLanguagePreference: PropTypes.func.isRequired,
   backButtonSettings: PropTypes.object,
   showTips: PropTypes.func,
-  mySiddurNusach: PropTypes.string, // set on siddur text pages: the open book's nusach, for the My Siddur button
+  mySiddurNusach: PropTypes.string, // set on siddur text pages: the open book's nusach (settings-2 button, My Siddur section)
   openMySiddur: PropTypes.func,
 };
 
