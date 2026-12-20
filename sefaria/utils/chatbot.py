@@ -5,11 +5,15 @@ import json
 import os
 from datetime import timedelta
 
+import requests
+import structlog
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from django.conf import settings
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+
+logger = structlog.get_logger(__name__)
 
 DEFAULT_TTL_HOURS = 72
 # MCP sign-in (api/mcp_auth_views.py). Both audiences use MCP_TOKEN_SECRET, shared with the
@@ -20,6 +24,13 @@ MCP_LOGIN_TOKEN_AUDIENCE = "mcp-login"
 MCP_LOGIN_TOKEN_TTL_MINUTES = 5
 MCP_TOKEN_AUDIENCE = "mcp"
 NONCE_SIZE_BYTES = 12
+# The token Sefaria sends the chatbot, server to server, when an account is deleted. The chatbot
+# accepts it only on its personalization-delete endpoint; the audience keeps it from working as a
+# chat token there, and from signing anyone in here (SessionIDAuthMiddleware wants no audience).
+LA_ACCOUNT_DELETE_AUDIENCE = "la-account-delete"
+LA_ACCOUNT_DELETE_TOKEN_TTL_MINUTES = 5
+# (connect, read) seconds: an account deletion waits at most this long for the chatbot.
+LA_ACCOUNT_DELETE_TIMEOUT = (2, 5)
 # Development-only default value; it is only accepted under DEBUG.
 INSECURE_DEFAULT_CHATBOT_USER_ID_SECRET = "secret"
 
@@ -138,3 +149,45 @@ def mark_chatbot_storage_for_clearing(request, response):
         secure=request.is_secure(),
     )
     return response
+
+
+def delete_chatbot_personalization(uid):
+    """
+    Ask the Library Assistant to delete the personalization data (Profile, Instructions, job rows)
+    of the deleted account `uid`. Chats are not deleted. Never raises and never waits more than
+    LA_ACCOUNT_DELETE_TIMEOUT: the account deletion must not fail because the chatbot is down.
+
+    Returns True when the chatbot confirmed. On failure it logs `chatbot_personalization_delete_failed`
+    with the uid (never the token or the user's email or name); retry with
+    `python manage.py delete_chatbot_personalization <uid> ...`, which is safe to repeat.
+    """
+    try:
+        base_url = getattr(settings, "CHATBOT_API_BASE_URL", None)
+        secret = getattr(settings, "CHATBOT_USER_ID_SECRET", None)
+        if not base_url or not is_usable_chatbot_user_id_secret(secret):
+            logger.warning("chatbot_personalization_delete_skipped", uid=uid, reason="not_configured")
+            return False
+        token = build_chatbot_user_token(
+            uid, secret, ttl_hours=LA_ACCOUNT_DELETE_TOKEN_TTL_MINUTES / 60, aud=LA_ACCOUNT_DELETE_AUDIENCE
+        )
+        response = requests.post(
+            f"{base_url.rstrip('/')}/v2/personalization/delete",
+            json={"userId": token},
+            timeout=LA_ACCOUNT_DELETE_TIMEOUT,
+            allow_redirects=False,  # a redirect is a misconfigured URL: never resend the token
+        )
+        if response.status_code == 200:
+            logger.info("chatbot_personalization_deleted", uid=uid)
+            return True
+        reason = f"http_{response.status_code}"
+    except requests.RequestException as e:
+        reason = type(e).__name__
+    except Exception as e:  # anything else must not break the account deletion either
+        reason = f"error_{type(e).__name__}"
+    logger.error(
+        "chatbot_personalization_delete_failed",
+        uid=uid,
+        reason=reason,
+        retry=f"python manage.py delete_chatbot_personalization {uid}",
+    )
+    return False
