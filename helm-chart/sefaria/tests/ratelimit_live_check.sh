@@ -2,16 +2,19 @@
 # Live check of the Envoy Gateway global rate limit on a dev cauldron.
 # Run it by hand against a cauldron whose chart has rateLimit.enabled: true; it is not part of CI.
 set -euo pipefail
+case $- in *x*) echo "refusing: xtrace would print the key" >&2; exit 2;; esac
 
 usage() {
   cat <<'USAGE'
-Usage: ratelimit_live_check.sh --host H --context C --key-file F [--only NAME] [--dry-run] [--help]
+Usage: ratelimit_live_check.sh --host H --context C --key-file F [--only NAME] [--no-headers] [--dry-run] [--help]
 
   --host H       cauldron host, e.g. www.limits.cauldron.sefaria.org (the apex redirects)
   --context C    kubectl context of the dev cluster
   --key-file F   mode-600 file holding one API key (test tier); never printed
   --only NAME    run one test: test_response_shape, test_shared_count, test_semantic_monthly,
                  test_redis_restart or test_shadow_mode
+  --no-headers   the cauldron has rateLimit.headers off: skip the x-ratelimit-* checks in test_response_shape
+                 (the JSON body, code rate_limited and numeric Retry-After are still checked)
   --dry-run      print what each test would send; send nothing, touch no cluster
   --help         this text
 
@@ -23,7 +26,7 @@ per month unless the rate-limit Redis is flushed.
 USAGE
 }
 
-HOST=""; CONTEXT=""; KEY_FILE=""; ONLY=""; DRY=0
+HOST=""; CONTEXT=""; KEY_FILE=""; ONLY=""; DRY=0; HEADERS=1
 FAILED=0
 WORK=""
 EG_NS="envoy-gateway-system"
@@ -34,6 +37,7 @@ while [ $# -gt 0 ]; do
     --context) CONTEXT="${2:-}"; shift 2 ;;
     --key-file) KEY_FILE="${2:-}"; shift 2 ;;
     --only) ONLY="${2:-}"; shift 2 ;;
+    --no-headers) HEADERS=0; shift ;;
     --dry-run) DRY=1; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
@@ -55,10 +59,19 @@ setup_work() {
   WORK="$(mktemp -d)"
   chmod 700 "$WORK"
   if [ "$DRY" -eq 0 ]; then
+    [ -f "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ] || { echo "key file must be a regular file" >&2; exit 2; }
     [ -r "$KEY_FILE" ] || { echo "cannot read key file" >&2; exit 2; }
+    [ "$(stat -c %U "$KEY_FILE")" = "$(id -un)" ] || { echo "key file must be owned by the current user" >&2; exit 2; }
+    local mode
+    mode="$(stat -c %a "$KEY_FILE")"
+    # mode 600 or stricter: no group or other bits, no execute for the owner.
+    case "$mode" in
+      600|400|200|0|000) ;;
+      *) echo "key file mode is $mode; it must be 600 or stricter" >&2; exit 2 ;;
+    esac
     umask 077
-    # curl -H @file keeps the key off every command line and out of the output.
-    printf 'x-api-key: %s\n' "$(tr -d '[:space:]' < "$KEY_FILE")" > "$WORK/keyhdr"
+    # curl -H @file keeps the key off every command line and out of the output; the key is never expanded into a word.
+    { printf 'x-api-key: '; tr -d '[:space:]' < "$KEY_FILE"; printf '\n'; } > "$WORK/keyhdr"
   fi
 }
 
@@ -79,7 +92,10 @@ code_of() {
   local mode="$1" path="$2"
   local -a h=()
   [ "$mode" = keyed ] && h=(-H "@$WORK/keyhdr")
-  curl -s -o /dev/null -w '%{http_code}' --max-time 30 -H 'Connection: close' "${h[@]}" "${BASE}${path}" || echo 000
+  local code
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -H 'Connection: close' "${h[@]}" "${BASE}${path}")" || code=000
+  [ -n "$code" ] || code=000
+  echo "$code"
 }
 
 # keyed semantic search call; prints "<code> <body-has-rate_limited:0|1>".
@@ -87,7 +103,8 @@ knn_call() {
   local body code limited=0
   body="$WORK/knn.body"
   code="$(curl -s -o "$body" -w '%{http_code}' --max-time 60 -H 'Connection: close' -H "@$WORK/keyhdr" \
-    -H 'Content-Type: application/json' -d '{"query":"Sabbath"}' "${BASE}/api/knn-search?rltest=$1" || echo 000)"
+    -H 'Content-Type: application/json' -d '{"query":"Sabbath"}' "${BASE}/api/knn-search?rltest=$1")" || code=000
+  [ -n "$code" ] || code=000
   grep -q '"code" *: *"rate_limited"' "$body" 2>/dev/null && limited=1
   echo "$code $limited"
 }
@@ -110,7 +127,7 @@ test_response_shape() {
   local name=test_response_shape marker="rltest=response_shape-$(date +%s)"
   if [ "$DRY" -eq 1 ]; then
     echo "DRY $name: up to 60 anonymous GET ${BASE}/api/texts/Genesis.1.1?${marker} until the first 429;"
-    echo "DRY $name: check JSON content-type, \"code\":\"rate_limited\", numeric Retry-After; then 1 keyed GET and check x-ratelimit-limit and x-ratelimit-remaining"
+    echo "DRY $name: check JSON content-type, \"code\":\"rate_limited\", numeric Retry-After; then (unless --no-headers) 1 keyed GET and check x-ratelimit-limit and x-ratelimit-remaining"
     return 0
   fi
   wait_fresh_minute
@@ -127,10 +144,12 @@ test_response_shape() {
   grep -qi '^content-type:.*json' "$WORK/hdr" || reason="$reason content-type-not-json"
   grep -q '"code" *: *"rate_limited"' "$WORK/body" || reason="$reason body-missing-rate_limited"
   grep -qiE '^retry-after: *[0-9]+' "$WORK/hdr" || reason="$reason retry-after-not-numeric"
-  wait_fresh_minute
-  curl -s -D "$WORK/hdr2" -o /dev/null -H 'Connection: close' -H "@$WORK/keyhdr" --max-time 30 "${BASE}/api/texts/Genesis.1.1?${marker}" || true
-  grep -qi '^x-ratelimit-limit:' "$WORK/hdr2" || reason="$reason missing-x-ratelimit-limit"
-  grep -qi '^x-ratelimit-remaining:' "$WORK/hdr2" || reason="$reason missing-x-ratelimit-remaining"
+  if [ "$HEADERS" -eq 1 ]; then
+    wait_fresh_minute
+    curl -s -D "$WORK/hdr2" -o /dev/null -H 'Connection: close' -H "@$WORK/keyhdr" --max-time 30 "${BASE}/api/texts/Genesis.1.1?${marker}" || true
+    grep -qi '^x-ratelimit-limit:' "$WORK/hdr2" || reason="$reason missing-x-ratelimit-limit"
+    grep -qi '^x-ratelimit-remaining:' "$WORK/hdr2" || reason="$reason missing-x-ratelimit-remaining"
+  fi
   if [ -z "$reason" ]; then
     pass "$name" "first_429_at_request=$first"
   else
@@ -142,7 +161,7 @@ test_shared_count() {
   local name=test_shared_count marker="rltest=shared_count-$(date +%s)"
   if [ "$DRY" -eq 1 ]; then
     echo "DRY $name: 40 keyed GET ${BASE}/api/texts/Genesis.1.1?${marker}, one curl process each; expect 30 x 200 and 10 x 429"
-    echo "DRY $name: kubectl --context $CONTEXT -n $EG_NS logs <each envoy pod> -c envoy; the marker must appear in both pods"
+    echo "DRY $name: kubectl --context $CONTEXT -n $EG_NS logs <each envoy pod> -c envoy; the marker must appear in at least two pods"
     return 0
   fi
   wait_fresh_minute
@@ -151,7 +170,7 @@ test_shared_count() {
     code="$(code_of keyed "/api/texts/Genesis.1.1?${marker}")"
     case "$code" in 200) ok=$((ok + 1)) ;; 429) refused=$((refused + 1)) ;; *) other=$((other + 1)) ;; esac
   done
-  local pod pods per="" missing=0 n
+  local pod pods per="" seen=0 n
   pods="$(envoy_pods)"
   if [ -z "$pods" ]; then
     fail "$name" "200=$ok 429=$refused other=$other no-envoy-pods-found"
@@ -160,12 +179,12 @@ test_shared_count() {
   for pod in $pods; do
     n="$(kc -n "$EG_NS" logs "$pod" -c envoy --since=5m 2>/dev/null | grep -c "$marker" || true)"
     per="$per $pod=$n"
-    [ "${n:-0}" -gt 0 ] || missing=1
+    [ "${n:-0}" -gt 0 ] && seen=$((seen + 1))
   done
-  if [ "$ok" -eq 30 ] && [ "$refused" -eq 10 ] && [ "$other" -eq 0 ] && [ "$missing" -eq 0 ]; then
+  if [ "$ok" -eq 30 ] && [ "$refused" -eq 10 ] && [ "$other" -eq 0 ] && [ "$seen" -ge 2 ]; then
     pass "$name" "200=$ok 429=$refused marker_hits:$per"
   else
-    fail "$name" "200=$ok 429=$refused other=$other (want 30/10/0) marker_hits:$per"
+    fail "$name" "200=$ok 429=$refused other=$other (want 30/10/0) pods_with_marker=$seen (want >= 2) marker_hits:$per"
   fi
 }
 
@@ -214,7 +233,13 @@ test_redis_restart() {
   local loop_pid=$!
   sleep 3
   kc -n "$EG_NS" rollout restart deployment/envoy-ratelimit-redis >/dev/null
-  kc -n "$EG_NS" rollout status deployment/envoy-ratelimit-redis --timeout=180s >/dev/null || true
+  local rollout_err
+  if ! rollout_err="$(kc -n "$EG_NS" rollout status deployment/envoy-ratelimit-redis --timeout=180s 2>&1 >/dev/null)"; then
+    touch "$stop"
+    wait "$loop_pid" 2>/dev/null || true
+    fail "$name" "kubectl rollout status failed or timed out: $(echo "$rollout_err" | tr '\n' ' ')"
+    return 0
+  fi
   sleep 3
   touch "$stop"
   wait "$loop_pid" 2>/dev/null || true

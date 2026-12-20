@@ -50,6 +50,22 @@ def lua_429_entries(*extra):
     ]
 
 
+def render(*extra):
+    cmd = ["helm", "template", "t", str(CHART)]
+    for v in BASE + list(extra):
+        cmd += ["--set", v]
+    out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+    return [d for d in yaml.safe_load_all(out) if d]
+
+
+def selects_429(match):
+    """True if a responseOverride statusCodes entry can select 429 (a value or a range)."""
+    if "value" in match and int(match["value"]) == 429:
+        return True
+    rng = match.get("range")
+    return bool(rng) and int(rng["start"]) <= 429 <= int(rng["end"])
+
+
 def rules(p):
     return p["spec"]["rateLimit"]["global"]["rules"]
 
@@ -79,9 +95,19 @@ def main():
     check_order(rs)
     assert all(r.get("shared") is True for r in rs), "every rule must be shared"
     for o in p["spec"].get("responseOverride", []):
-        codes = [c.get("value") for c in o.get("match", {}).get("statusCodes", [])]
-        assert 429 not in codes, "no responseOverride for 429 (it drops Envoy's Retry-After and x-ratelimit headers)"
-    assert lua_429_entries(), "EnvoyExtensionPolicy has the 429 Lua rewrite when rate limiting is on"
+        for c in o.get("match", {}).get("statusCodes", []):
+            assert not selects_429(c), (
+                "no responseOverride may match 429 (it drops Envoy's Retry-After and x-ratelimit headers)"
+            )
+    lua = lua_429_entries()
+    assert lua, "EnvoyExtensionPolicy has the 429 Lua rewrite when rate limiting is on"
+    for e in lua:
+        text = e["inline"]
+        assert '== "429"' in text, "Lua rewrite checks the 429 status"
+        assert '"retry-after"' in text, "Lua rewrite checks retry-after"
+        assert 'h:get("content-length") == "0"' in text, (
+            'Lua rewrite checks content-length "0" (the gateway\'s empty reply)'
+        )
     assert not lua_429_entries("authService.rateLimit.enabled=false"), "no 429 Lua rewrite when rate limiting is off"
     assert all("shadowMode" not in r for r in rs), "no shadowMode by default"
     assert all("xRateLimitHeaders" not in r for r in rs), "no xRateLimitHeaders by default"
@@ -91,8 +117,24 @@ def main():
     assert all(r.get("shadowMode") is True for r in shadow), "shadowMode true on every rule"
 
     hdr = rules(policy("authService.rateLimit.headers=true"))
-    with_hdr = [r for r in hdr if "xRateLimitHeaders" in r]
-    assert with_hdr, "xRateLimitHeaders present when headers=true"
+    # The template puts the headers on the per-minute rules only; the monthly meter rule (limit unit Month) has none.
+    per_minute = [r for r in hdr if r["limit"]["unit"] == "Minute"]
+    assert len(per_minute) == 3 and all(r.get("xRateLimitHeaders") == "DraftVersion03" for r in per_minute), (
+        "xRateLimitHeaders == DraftVersion03 on every per-minute rule when headers=true"
+    )
+    assert all("xRateLimitHeaders" not in r for r in hdr if r["limit"]["unit"] == "Month"), (
+        "no headers on the monthly rule"
+    )
+
+    off = render("authService.rateLimit.enabled=false")
+    assert not [
+        d for d in off if d.get("kind") == "BackendTrafficPolicy" and d["metadata"]["name"].endswith("-auth-ratelimit")
+    ], "no auth-ratelimit BackendTrafficPolicy when rate limiting is off"
+    for d in off:
+        if d.get("kind") == "EnvoyExtensionPolicy":
+            assert not any("envoy_on_response" in e["inline"] for e in d["spec"]["lua"]), (
+                "no envoy_on_response when off"
+            )
 
     print("OK: ratelimit render test")
 

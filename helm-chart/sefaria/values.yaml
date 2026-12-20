@@ -254,10 +254,14 @@ authService:
   rateLimit:
     enabled: false          # needs the controller's rateLimit.backend (infrastructure repo) and Envoy Gateway >= 1.9
     # One general counter per caller (per project when keyed, per client IP on /api/ when anonymous), plus the
-    # semantic-search monthly cap per project (Daniel Schreiber, 2026-12-20). Rule order is append-only: counter keys
+    # semantic-search monthly cap per project (decided 2026-12-20; see the wiki page
+    # projects/api-key-program/phase-2/choices-and-reasons). Rule order is append-only: counter keys
     # include the rule index. Retry-After and x-ratelimit-* on a 429 are computed by Envoy Gateway (1.10), not set here;
     # the 429 JSON body comes from a Lua rewrite in the EnvoyExtensionPolicy so those headers survive.
-    # shadowMode: count and report every rule without refusing anything (prod starts in shadow mode).
+    # The 429 body is {"error", "code": "rate_limited", "help"}. It carries no project, tier or meter because the Lua
+    # response handler cannot read the request headers.
+    # shadowMode: count and report every rule without refusing anything. The chart default is off; prod's env file
+    # turns it on when rate limiting is first enabled there.
     shadowMode: false
     # Per-rule x-ratelimit-* response headers (DraftVersion03). Needs Envoy Gateway >= 1.9.
     headers: false
