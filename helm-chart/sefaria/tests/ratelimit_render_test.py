@@ -77,11 +77,16 @@ def tier_regex(rule):
     return None
 
 
-def check_order(rs):
+def check_order(rs, shadow=False):
     assert len(rs) == 4, f"expected 4 rules, got {len(rs)}"
     r1, r2, r3, r4 = rs
-    assert r1["limit"]["unit"] == "Minute" and r1["limit"]["fromMetadata"]["key"] == "limit_minute", "rule 1"
-    assert r2["limit"]["unit"] == "Month" and r2["limit"]["fromMetadata"]["key"] == "limit_month_semantic", "rule 2"
+    assert r1["limit"]["unit"] == "Minute", "rule 1"
+    assert r2["limit"]["unit"] == "Month", "rule 2"
+    if shadow:
+        assert "fromMetadata" not in r1["limit"] and "fromMetadata" not in r2["limit"], "no fromMetadata in shadow"
+    else:
+        assert r1["limit"]["fromMetadata"]["key"] == "limit_minute", "rule 1 limit_minute"
+        assert r2["limit"]["fromMetadata"]["key"] == "limit_month_semantic", "rule 2 limit_month_semantic"
     for r, n in ((r3, 3), (r4, 4)):
         assert "sourceCIDR" in r["clientSelectors"][0], f"rule {n} is per client IP"
         assert r["limit"]["unit"] == "Minute", f"rule {n} unit"
@@ -111,8 +116,11 @@ def main():
     assert all("xRateLimitHeaders" not in r for r in rs), "no xRateLimitHeaders by default"
 
     shadow = rules(policy("authService.rateLimit.shadowMode=true"))
-    check_order(shadow)
+    check_order(shadow, shadow=True)
     assert all(r.get("shadowMode") is True for r in shadow), "shadowMode true on every rule"
+    rl_values = yaml.safe_load((CHART / "values.yaml").read_text())["authService"]["rateLimit"]
+    assert shadow[0]["limit"]["requests"] == rl_values["shadowKeyedPerMinute"], "keyed per-minute shadow limit"
+    assert shadow[1]["limit"]["requests"] == rl_values["shadowKeyedMonthly"], "keyed monthly shadow limit"
 
     hdr = rules(policy("authService.rateLimit.headers=true"))
     # The template puts the headers on the per-minute rules only; the monthly meter rule (limit unit Month) has none.

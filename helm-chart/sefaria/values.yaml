@@ -261,8 +261,15 @@ authService:
     # The 429 body is {"error", "code": "rate_limited", "help"}. It carries no project, tier or meter because the Lua
     # response handler cannot read the request headers.
     # shadowMode: count and report every rule without refusing anything. The chart default is off; prod's env file
-    # turns it on when rate limiting is first enabled there.
+    # turns it on when rate limiting is first enabled there. envoyproxy/ratelimit ignores shadow mode for limits the
+    # request supplies (fromMetadata), so while this is true the keyed rules use shadowKeyedPerMinute and
+    # shadowKeyedMonthly below instead of the per-tier limits.
     shadowMode: false
+    # Used only while shadowMode is true, because envoyproxy/ratelimit ignores shadow mode for request-supplied limits
+    # (fromMetadata), see wiki projects/api-key-program/phase-2/choices-and-reasons. Set them at or above the highest
+    # tier so the shadow data shows who would cross it.
+    shadowKeyedPerMinute: 6000
+    shadowKeyedMonthly: 1000000
     # Per-rule x-ratelimit-* response headers (DraftVersion03). Needs Envoy Gateway >= 1.9.
     headers: false
     # The limit of a keyed request comes from its project's tier (api_tier, api_tier_meter_limit) through ext_authz

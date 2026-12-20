@@ -33,11 +33,16 @@ spec:
           shadowMode: true
           {{- end }}
           limit:
+            {{- if $rl.shadowMode }}
+            requests: {{ int64 $rl.shadowKeyedPerMinute }}   # shadow: one fixed high limit; shadow mode is ignored for limits the request supplies
+            unit: Minute
+            {{- else }}
             requests: {{ $rl.defaults.perMinutePerProject }}
             unit: Minute
             fromMetadata:
               namespace: envoy.filters.http.ext_authz
               key: limit_minute
+            {{- end }}
           {{- if $rl.headers }}
           xRateLimitHeaders: DraftVersion03
           {{- end }}
@@ -58,11 +63,16 @@ spec:
           shadowMode: true
           {{- end }}
           limit:
+            {{- if $rl.shadowMode }}
+            requests: {{ int64 $rl.shadowKeyedMonthly }}
+            unit: Month
+            {{- else }}
             requests: {{ int64 $rl.defaults.monthlyPerProject }}
             unit: Month
             fromMetadata:
               namespace: envoy.filters.http.ext_authz
               key: limit_month_{{ $meter }}
+            {{- end }}
         {{- end }}
         - clientSelectors:                         # 3. unkeyed (anonymous and embed): best-effort per client IP, API requests only
             - headers:
