@@ -122,7 +122,7 @@ RemoteConfigEntry.objects.update_or_create(
 )
 print(f"{CLIENT_REMOTE_CONFIG_JSON}: {json.dumps(config)}")
 PY
-"$PYTHON" scripts/set_siddur_nusach.py --save
+PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" scripts/set_siddur_nusach.py --save
 done_phase "django"
 
 phase "Hosts, TLS certificate and nginx"
