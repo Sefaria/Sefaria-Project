@@ -3,12 +3,10 @@
 // in strings.js. The JSON wins when a key is in both. Kept out of the JSON so this branch doesn't conflict with Weblate.
 const PendingStrings = {
   en: {
-    'my_siddur.save_my_preference': 'Save my preference',
     'my_siddur.change': 'Change',
     'my_siddur.preferences': 'Preferences',
   },
   he: {
-    'my_siddur.save_my_preference': 'שמירת ההעדפה שלי',
     'my_siddur.change': 'שינוי',
     'my_siddur.preferences': 'העדפות',
   },

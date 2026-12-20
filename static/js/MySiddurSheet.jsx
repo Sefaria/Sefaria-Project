@@ -244,7 +244,7 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
             data-anl-text={book || ''}
             data-signup-source={loggedIn ? undefined : 'my_siddur'}
           >
-            <InterfaceText>my_siddur.save_my_preference</InterfaceText>
+            <InterfaceText>my_siddur.save_to_my_account</InterfaceText>
           </button>
           <button
             type="button"
