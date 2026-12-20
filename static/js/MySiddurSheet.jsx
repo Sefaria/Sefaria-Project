@@ -155,7 +155,7 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
       >
         <div className="mySiddurHeader">
           <h2 id="mySiddurTitle">
-            <InterfaceText>my_siddur.title</InterfaceText>
+            <InterfaceText>my_siddur.sheet_title</InterfaceText>
           </h2>
           <button
             type="button"
@@ -170,7 +170,7 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
           </button>
         </div>
         <div className="mySiddurPrompt" id="mySiddurPrompt">
-          <InterfaceText>my_siddur.choose_nusach</InterfaceText>
+          <InterfaceText>my_siddur.sheet_subtitle</InterfaceText>
         </div>
         <div className="mySiddurNusachim" role="radiogroup" aria-labelledby="mySiddurPrompt">
           {nusachKeys().map((key) => {

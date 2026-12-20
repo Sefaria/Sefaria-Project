@@ -212,7 +212,7 @@ const ReaderDisplayOptionsMenu = ({ mySiddur = null }) => {
           {(isSidePanel || showVowelsToggle() || showCantillationToggle() || showPunctuationToggle()) && borderLine}
           <div className="mySiddurMenuSection">
             <div className="mySiddurMenuTitle">
-              <InterfaceText>my_siddur.title</InterfaceText>
+              <InterfaceText>my_siddur.menu_title</InterfaceText>
             </div>
             {/* The version and Change share a row; when the version wraps, Change stays on its first line. */}
             <div className="mySiddurMenuRow">
@@ -227,7 +227,7 @@ const ReaderDisplayOptionsMenu = ({ mySiddur = null }) => {
                   mySiddur.onChange();
                 }}
                 aria-haspopup="dialog"
-                aria-label={`${Sefaria._('my_siddur.change')}: ${Sefaria._('my_siddur.title')}, ${mySiddur.label}`}
+                aria-label={`${Sefaria._('my_siddur.change')}: ${Sefaria._('my_siddur.menu_title')}, ${mySiddur.label}`}
                 data-testid="my-siddur-change"
                 data-anl-event="my_siddur_button:click"
                 data-anl-feature_name="my_siddur"
