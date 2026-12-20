@@ -1026,7 +1026,7 @@
     "assistant_settings.errors.too_many_changes.error": "יותר מדי שינויים. נסו שוב מאוחר יותר.",
     "assistant_settings.errors.unreachable.error": "לא הצלחנו להתחבר לעוזר הספרייה. נסו שוב.",
     "assistant_settings.errors.try_again.button": "נסו שוב",
-    "assistant_settings.personalized.learn_more.url": "https://help.sefaria.org/hc/he",
+    "assistant_settings.personalized.learn_more.url": "https://help.sefaria.org/hc/he/articles/32471321056412-%D7%94%D7%A0%D7%A4%D7%A7%D7%94-%D7%A9%D7%9C-%D7%9E%D7%A4%D7%AA%D7%97%D7%95%D7%AA-%D7%9C-API-%D7%A9%D7%9C-%D7%A1%D7%A4%D7%A8%D7%99%D7%90-%D7%95%D7%94%D7%A9%D7%99%D7%9E%D7%95%D7%A9-%D7%91%D7%94%D7%9D",
     "developer.common.confirm_email_to_publish": "אשרו את כתובת הדוא״ל בבאנר למעלה כדי לפרסם פרויקטים.",
     "developer.change_site_dialog.header": "לשנות את האתר?",
     "developer.change_site_dialog.consequence.body": "שינוי האתר יגביל את המפתחות האלה ל־{new_host}.",
