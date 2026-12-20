@@ -107,6 +107,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.99.0-featregistry-bigquery-sync-d2800f8.1.tgz
     version: 0.99.0-featregistry-bigquery-sync-d2800f8.1
   - apiVersion: v2
+    appVersion: v7.28.2
+    created: "2026-12-20T10:27:41.635670808Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 0a0e88609b68f608e0aa8ef662ea485dd592d0cfd841f1d8f09669c44fc6bad6
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.99.0-featphase2-general-limit-test-64d9d8c.1.tgz
+    version: 0.99.0-featphase2-general-limit-test-64d9d8c.1
+  - apiVersion: v2
     appVersion: v7.26.6
     created: "2026-12-14T19:03:19.687983077Z"
     description: Chart to deploy complete Sefaria environment
@@ -28035,4 +28050,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-20T08:38:58.121288464Z"
+generated: "2026-12-20T10:27:41.631934342Z"
