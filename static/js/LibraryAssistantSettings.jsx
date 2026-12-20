@@ -866,32 +866,23 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
           onChange={(enabled) => flip('instructions', enabled, 'toggle', { target: 'instructions', enabled })}
         />
         <div className={'laBody' + (instructionsOn ? '' : ' laBodyOff')}>
-          <Input
-            id="laInstructionsText"
-            multiline
-            rows={4}
-            aria-labelledby="laInstructions-label"
-            placeholder={STRINGS.instructionsPlaceholder}
-            value={draft}
-            disabled={!instructionsOn}
-            dir="auto"
-            onChange={(e) => onDraft(e.target.value)}
-            error={over ? STRINGS.tooLong : null}
-            aria-describedby="laInstructionsText-count"
-            fieldAddon={<Counter id="laInstructionsText-count" length={draft.length} />}
-          />
-          <div className="laMetaRow">
-            <p className="laMeta">{lastUpdated(instructions.updatedAt, instructions.updatedAt && 'by_you')}</p>
+          {/* As in the Profile card: Update under the field it sends, Clear beside the last-updated line. */}
+          <div className="laEdit">
+            <Input
+              id="laInstructionsText"
+              multiline
+              rows={4}
+              aria-labelledby="laInstructions-label"
+              placeholder={STRINGS.instructionsPlaceholder}
+              value={draft}
+              disabled={!instructionsOn}
+              dir="auto"
+              onChange={(e) => onDraft(e.target.value)}
+              error={over ? STRINGS.tooLong : null}
+              aria-describedby="laInstructionsText-count"
+              fieldAddon={<Counter id="laInstructionsText-count" length={draft.length} />}
+            />
             <div className="laActions">
-              <button
-                type="button"
-                id="laInstructionsClear"
-                className="laButton laButtonDangerSecondary"
-                disabled={!instructionsOn || (!draft && !queued)}
-                onClick={() => saveInstructions('')}
-              >
-                <T>{STRINGS.clearInstructions}</T>
-              </button>
               <button
                 type="button"
                 id="laInstructionsUpdate"
@@ -902,6 +893,18 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
                 <T>{STRINGS.updateInstructions}</T>
               </button>
             </div>
+          </div>
+          <div className="laMetaRow">
+            <p className="laMeta">{lastUpdated(instructions.updatedAt, instructions.updatedAt && 'by_you')}</p>
+            <button
+              type="button"
+              id="laInstructionsClear"
+              className="laButton laButtonDangerSecondary"
+              disabled={!instructionsOn || (!draft && !queued)}
+              onClick={() => saveInstructions('')}
+            >
+              <T>{STRINGS.clearInstructions}</T>
+            </button>
           </div>
         </div>
       </section>
