@@ -19429,8 +19429,6 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
    ========================================================================== */
 .settingsPanel > .laTabPage { max-width: 660px; }
 .laTabPage {
-  --la-radius-card: var(--global-dimension-150);   /* 12px. No token: radius */
-  --la-radius-control: var(--global-dimension-50); /* 4px. No token: radius */
   --la-focus: var(--core-blue-700);                 /* No token: focus ring; --border-focus is too light */
   font-family: var(--english-sans-serif-font-family);
   color: var(--text-primary);
@@ -19441,18 +19439,18 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 /* Page header: the title as Account and Developer, the save status at the end */
 .laTabPage .laPageHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
 .laTabPage .laPageHeader h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.4; color: var(--text-secondary); }
-.laTabPage .laSaveStatus { display: inline-flex; align-items: center; gap: var(--spacing-xsmall); min-height: 24px; margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-muted); white-space: nowrap; }
+.laTabPage .laSaveStatus { display: inline-flex; align-items: center; gap: var(--spacing-xsmall); min-height: var(--spacing-2xlarge); margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-muted); white-space: nowrap; }
 .laTabPage .laSaveStatus.laSaveStatusFail { color: var(--feedback-error-text); }
 .laTabPage .laSavedIcon { width: var(--icon-small); height: var(--icon-small); color: var(--feedback-success); }
 .laTabPage .laSpinner { width: var(--icon-small); height: var(--icon-small); box-sizing: border-box; border: var(--border-width-thick) solid var(--surface-highlighted); border-top-color: var(--action-primary); border-radius: 50%; animation: laSpin .8s linear infinite; }
 @keyframes laSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .laTabPage .laSpinner { animation-duration: 2.4s; } }
 
-.laTabPage .laMessage { margin: 0; padding: var(--spacing-small) var(--spacing-medium); border-radius: var(--la-radius-control); background: var(--surface-page); font-size: 14px; line-height: 1.5; color: var(--text-primary); overflow-wrap: anywhere; }
+.laTabPage .laMessage { margin: 0; padding: var(--spacing-small) var(--spacing-medium); border-radius: var(--radius-xsmall); background: var(--surface-page); font-size: 14px; line-height: 1.5; color: var(--text-primary); overflow-wrap: anywhere; }
 .laTabPage .laMessage.laError { background: var(--feedback-error-background); color: var(--feedback-error-text); }
 
 /* Cards: developer settings' project boxes (surface-selected fill, surface-highlighted border) */
-.laTabPage .laCard { display: flex; flex-direction: column; gap: var(--spacing-large); padding: var(--spacing-xlarge); border: var(--border-width-thin) solid var(--surface-highlighted); border-radius: var(--la-radius-card); background: var(--surface-selected); } /* No token: a surface token as a border */
+.laTabPage .laCard { display: flex; flex-direction: column; gap: var(--spacing-large); padding: var(--spacing-xlarge); border: var(--border-width-thin) solid var(--surface-highlighted); border-radius: var(--radius-medium); background: var(--surface-selected); } /* No token: a surface token as a border */
 
 /* Switch rows and the shared ToggleSwitch. The color fade between its states is .devPocPage's (the tab shares that root). */
 .laTabPage .laSwitchRow { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-large); }
@@ -19472,7 +19470,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laHint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
 .laTabPage .laMeta { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
 .laTabPage .laLink { color: var(--text-link); text-decoration: underline; }
-@media (hover: hover) { .laTabPage .laLink:hover { color: var(--text-link-hovered); } }
+@media (hover: hover) { .laTabPage .laLink:hover { color: var(--text-link-hover); } }
 
 /* Card heads and bodies. Off: what is under the switch is dimmed. */
 .laTabPage .laCardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--spacing-large); }
@@ -19491,13 +19489,13 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laGroupOff .laBodyOff { opacity: 1; } /* no double dimming */
 
 /* Profile: one white box, parts separated by space only */
-.laTabPage .laProfileList { list-style: none; margin: 0; display: flex; flex-direction: column; gap: var(--spacing-medium); padding: var(--spacing-xlarge) var(--spacing-2xlarge); border: var(--border-width-thin) solid var(--border-default); border-radius: var(--la-radius-control); background: var(--surface-page); }
+.laTabPage .laProfileList { list-style: none; margin: 0; display: flex; flex-direction: column; gap: var(--spacing-medium); padding: var(--spacing-xlarge) var(--spacing-2xlarge); border: var(--border-width-thin) solid var(--border-default); border-radius: var(--radius-xsmall); background: var(--surface-page); }
 .laTabPage .laProfileItem { display: flex; flex-direction: column; gap: var(--spacing-2xsmall); }
 .laTabPage .laProfileHeading { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--text-secondary); }
 .laTabPage .laProfileBody { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; } /* pre-wrap keeps single line breaks */
 .laTabPage .laProfileParagraph + .laProfileParagraph { margin-top: var(--spacing-medium); }
 .laTabPage .laBadge { font-size: 12px; line-height: 1.5; color: var(--text-muted); } /* "Just updated": no color change, no flash */
-.laTabPage .laEmpty { padding: var(--spacing-large) var(--spacing-xlarge); border: var(--border-width-thin) dashed var(--border-default); border-radius: var(--la-radius-control); background: var(--surface-page); }
+.laTabPage .laEmpty { padding: var(--spacing-large) var(--spacing-xlarge); border: var(--border-width-thin) dashed var(--border-default); border-radius: var(--radius-xsmall); background: var(--surface-page); }
 .laTabPage .laEmpty .laProfileBody { font-size: 14px; color: var(--text-secondary); }
 .laTabPage .laProfileMetaRow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
 .laTabPage .laEdit { display: flex; flex-direction: column; gap: var(--spacing-medium); }
@@ -19514,7 +19512,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 
 /* Buttons. Hover styles only where there is a mouse, so they do not stick after a tap */
 .laTabPage .laActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-small); }
-.laTabPage .laButton { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--spacing-small); min-height: 40px; padding: 0 var(--spacing-large); border-radius: var(--la-radius-control); font: 600 14px/1 var(--english-sans-serif-font-family); cursor: pointer; white-space: nowrap; }
+.laTabPage .laButton { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--spacing-small); min-height: var(--spacing-4xlarge); padding: 0 var(--spacing-large); border-radius: var(--radius-xsmall); font: 600 14px/1 var(--english-sans-serif-font-family); cursor: pointer; white-space: nowrap; }
 .laTabPage .laButtonPrimary { border: var(--border-width-medium) solid var(--action-primary); background: var(--action-primary); color: var(--text-inverse); }
 @media (hover: hover) { .laTabPage .laButtonPrimary:hover { background: var(--action-primary-hover); border-color: var(--action-primary-hover); } }
 .laTabPage .laButtonPrimary:active { background: var(--action-primary-pressed); border-color: var(--action-primary-pressed); }
@@ -19529,15 +19527,15 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laButtonDangerSecondary:disabled { border-color: var(--border-default); color: var(--text-disabled); background: var(--surface-page); cursor: not-allowed; }
 
 /* Clear profile dialog: developer settings' confirm window */
-.laTabPage .laDialogStage { background: rgb(0 0 0 / 0.4); } /* No token: overlay scrim */
-.laTabPage .laDialog { width: 440px; max-width: calc(100% - 2 * var(--spacing-large)); box-sizing: border-box; padding: var(--spacing-3xlarge) var(--spacing-2xlarge) var(--spacing-2xlarge); border-radius: var(--la-radius-card); background: var(--surface-page); box-shadow: var(--shadow-xlarge); color: var(--text-primary); }
+.laTabPage .laDialogStage { background: var(--surface-backdrop); }
+.laTabPage .laDialog { width: 440px; max-width: calc(100% - 2 * var(--spacing-large)); box-sizing: border-box; padding: var(--spacing-3xlarge) var(--spacing-2xlarge) var(--spacing-2xlarge); border-radius: var(--radius-medium); background: var(--surface-page); box-shadow: var(--shadow-xlarge); color: var(--text-primary); }
 .laTabPage .laDialog h3 { margin: 0 0 var(--spacing-small); font-size: 20px; font-weight: 600; line-height: 1.4; }
 .laTabPage .laDialog p { margin: 0 0 var(--spacing-2xlarge); font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
 .laTabPage .laDialogActions { display: flex; flex-direction: row-reverse; gap: var(--spacing-small); }
 
 /* Loading placeholder of the Profile and Instructions cards. The sizes stand in for a Profile with a few sections
    and its edit field, and for the Instructions field, so the page keeps its height when the data arrives. */
-.laTabPage .laSkeleton, .laTabPage .laSkeletonBlock, .laTabPage .laSkeletonLine { display: block; background: var(--surface-highlighted); border-radius: var(--la-radius-control); animation: laPulse 1.4s ease-in-out infinite; }
+.laTabPage .laSkeleton, .laTabPage .laSkeletonBlock, .laTabPage .laSkeletonLine { display: block; background: var(--surface-highlighted); border-radius: var(--radius-xsmall); animation: laPulse 1.4s ease-in-out infinite; }
 .laTabPage .laSkeleton { display: flex; flex-direction: column; gap: var(--spacing-medium); box-sizing: border-box; min-height: 76px; padding: var(--spacing-large) var(--spacing-xlarge); background: var(--surface-page); border: var(--border-width-thin) solid var(--border-default); animation: none; }
 .laTabPage .laSkeleton .laSkeletonLine { height: 16px; }
 .laTabPage .laSkeleton .laSkeletonLine:nth-child(3n) { width: 60%; }
@@ -19554,6 +19552,6 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   .laTabPage .laCard { padding: var(--spacing-large); }
   .laTabPage .laProfileList { padding: var(--spacing-large); }
   .laTabPage .laSkeleton { padding: var(--spacing-large); }
-  .laTabPage .laButton { min-height: 44px; }
+  .laTabPage .laButton { min-height: var(--spacing-5xlarge); }
   .laTabPage .laDialogActions { flex-direction: column; }
 }
