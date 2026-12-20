@@ -286,6 +286,11 @@ export class LibraryAssistantSettingsPage extends HelperBase {
     await this.lastField.blur();
   }
 
+  /** Clicks the Instructions card's Update, which sends the typed Instructions. */
+  async updateInstructions(): Promise<void> {
+    await this.panel.locator('#laInstructionsUpdate').click();
+  }
+
   /** The Instructions card's Update, named `name` and out of use (natively disabled, so no click can send). */
   async expectInstructionsUpdateDisabled(name: Name): Promise<void> {
     const update = this.panel.locator('#laInstructionsUpdate');

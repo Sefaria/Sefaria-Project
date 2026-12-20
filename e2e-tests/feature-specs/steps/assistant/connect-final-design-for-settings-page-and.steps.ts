@@ -295,6 +295,10 @@ When('I leave the field', async ({ visitor }) => {
   await (await settingsPage(visitor)).leaveField();
 });
 
+When('I update the instructions', async ({ visitor }) => {
+  await (await settingsPage(visitor)).updateInstructions();
+});
+
 Then('after reloading the page I see {string} in {string}', async ({ visitor }, typed: string, field: string) => {
   const settings = await settingsPage(visitor);
   await settings.reload();
