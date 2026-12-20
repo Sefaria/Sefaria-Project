@@ -29,6 +29,9 @@ spec:
                 - name: x-sefaria-project
                   type: Distinct
           shared: true                             # one counter per project across hosts and route matches
+          {{- if $rl.shadowMode }}
+          shadowMode: true
+          {{- end }}
           limit:
             requests: {{ $rl.defaults.perMinutePerProject }}
             unit: Minute
@@ -51,6 +54,9 @@ spec:
                 - name: x-sefaria-project
                   type: Distinct
           shared: true
+          {{- if $rl.shadowMode }}
+          shadowMode: true
+          {{- end }}
           limit:
             requests: {{ int64 $rl.defaults.monthlyPerProject }}
             unit: Month
@@ -69,6 +75,10 @@ spec:
               sourceCIDR:
                 type: Distinct
                 value: 0.0.0.0/0
+          shared: true                             # one counter per client IP across hosts and route matches
+          {{- if $rl.shadowMode }}
+          shadowMode: true
+          {{- end }}
           limit:
             requests: {{ $rl.anonymousPerIP }}
             unit: Minute
@@ -87,6 +97,10 @@ spec:
               sourceCIDR:                          # per client IP: during an auth outage nobody shares one bucket
                 type: Distinct
                 value: 0.0.0.0/0
+          shared: true
+          {{- if $rl.shadowMode }}
+          shadowMode: true
+          {{- end }}
           limit:
             requests: {{ $rl.anonymousShared }}
             unit: Minute
@@ -113,10 +127,6 @@ spec:
       response:
         contentType: application/json
         statusCode: 429
-        header:
-          set:
-            - name: Retry-After
-              value: {{ $rl.retryAfterSeconds | quote }}
         body:
           type: Inline
           inline: '{"error":"Too many requests for this project in the current window, or its monthly quota for this product is used up.","code":"rate_limited","help":"{{ .Values.authService.helpURL }}rate_limited","project":"%REQ(x-sefaria-project)%","tier":"%REQ(x-sefaria-tier)%","meter":"%REQ(x-sefaria-meter)%"}'

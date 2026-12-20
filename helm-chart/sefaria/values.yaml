@@ -253,7 +253,11 @@ authService:
     semantic: ["/api/knn-search"]
   rateLimit:
     enabled: false          # needs the controller's rateLimit.backend (infrastructure repo) and Envoy Gateway >= 1.9
-    retryAfterSeconds: 60
+    # One general counter per caller (per project when keyed, per client IP on /api/ when anonymous), plus the
+    # semantic-search monthly cap per project (Daniel Schreiber, 2026-12-20). Rule order is append-only: counter keys
+    # include the rule index. Retry-After on a 429 is computed by Envoy Gateway (1.10), not set here.
+    # shadowMode: count and report every rule without refusing anything (prod starts in shadow mode).
+    shadowMode: false
     # Per-rule x-ratelimit-* response headers (DraftVersion03). Needs Envoy Gateway >= 1.9.
     headers: false
     # The limit of a keyed request comes from its project's tier (api_tier, api_tier_meter_limit) through ext_authz

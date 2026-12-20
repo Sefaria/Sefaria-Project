@@ -63,6 +63,10 @@ jobs:
         run: |
           python -m pip install --quiet pyyaml
           python helm-chart/sefaria/tests/auth_service_render_test.py
+      - name: Test the rate-limit policy render
+        run: |
+          python -m pip install --quiet pyyaml
+          python helm-chart/sefaria/tests/ratelimit_render_test.py
       - name: Diff the rendered chart against the base branch (flag off, every environment)
         env:
           BASE_REF: ${{ github.base_ref }}
