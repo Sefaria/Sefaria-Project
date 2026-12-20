@@ -347,6 +347,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.3-fixdevsettings-staging-leftovers-3cccc68.1.tgz
     version: 0.98.3-fixdevsettings-staging-leftovers-3cccc68.1
   - apiVersion: v2
+    appVersion: v7.28.2
+    created: "2026-12-20T08:38:58.124407441Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: b1af770153342a733eae96ea8ad45361e6828c6cc9095ed84d17de77c6fe2a80
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.3-feattest-mailbox-25ea037.1.tgz
+    version: 0.98.3-feattest-mailbox-25ea037.1
+  - apiVersion: v2
     appVersion: v7.28.0
     created: "2026-12-17T13:49:54.883017769Z"
     description: Chart to deploy complete Sefaria environment
@@ -28020,4 +28035,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-20T07:54:07.474297359Z"
+generated: "2026-12-20T08:38:58.121288464Z"
