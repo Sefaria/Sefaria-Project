@@ -23,6 +23,13 @@ jest.mock('../sefaria/sefaria', () => {
     default: { interfaceLang: 'english', _: (k) => k, _keyedString: (id) => en[id], _v: (text) => text.en },
   };
 });
+// The component imports the page's jQuery; tests hand it the `global.$` each test sets up.
+jest.mock('../sefaria/sefariaJquery', () => ({
+  __esModule: true,
+  get default() {
+    return global.$;
+  },
+}));
 jest.mock('../Misc', () => ({
   __esModule: true,
   InterfaceText: ({ text, children }) => (text ? text.en : (children ?? null)),
@@ -474,6 +481,59 @@ describe('LibraryAssistantSettings', () => {
       'The assistant couldn’t make that change. Try describing one specific thing to add, remove or change.'
     );
     expect(q('#profile').textContent).not.toContain('That belongs in your instructions.');
+  });
+
+  it('does not say Changes saved for a refused edit', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
+    await render();
+    global.fetch.mockImplementation(() =>
+      reply({
+        ...state({ profile: { ...state().profile, text: '# A\nB' } }),
+        edit: { status: 'refused', reason: 'no' },
+      })
+    );
+    await type(q('#laEdit'), 'Only Ramban');
+    await act(async () => Simulate.click(byText('button', 'Update profile')));
+    await flush();
+    expect(q('#profile').textContent).toContain('The assistant couldn’t make that change.');
+    expect(q('.laSaveStatus').textContent).toBe('');
+  });
+
+  it('says what a too-long reply means even when the server leaves out the limit', async () => {
+    await render();
+    global.fetch.mockImplementation(() => reply({ error: 'too_long' }, 400));
+    await check(q('#laProfile'), false);
+    await flush();
+    expect(q('[role="alert"]').textContent).not.toContain('undefined');
+    expect(q('[role="alert"]').textContent).toContain('300');
+  });
+
+  it('reads the character count with its field instead of announcing every keystroke', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
+    await render();
+    expect(container.querySelector('.laCount[aria-live]')).toBeNull();
+    for (const id of ['laInstructionsText', 'laEdit']) {
+      const described = q('#' + id)
+        .getAttribute('aria-describedby')
+        .split(' ');
+      const count = described.map((d) => document.getElementById(d)).find((e) => e && e.closest('.laCount'));
+      expect(count.textContent).toMatch(/0.*300/);
+    }
+  });
+
+  it('measures the Profile card when its content changes, not on every keystroke', async () => {
+    global.fetch.mockImplementation(() => reply(state({ profile: { ...state().profile, text: '# A\nB' } })));
+    const rect = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ height: 300 });
+    try {
+      await render();
+      const before = rect.mock.calls.length;
+      await type(q('#laEdit'), 'a');
+      await type(q('#laEdit'), 'ab');
+      await type(q('#laInstructionsText'), 'x');
+      expect(rect.mock.calls.length).toBe(before);
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   it('marks the part an edit changed as Just updated', async () => {
@@ -1101,6 +1161,32 @@ describe('LibraryAssistantSettings', () => {
       expect(q('.laSaveStatus').textContent).toBe('Changes saved');
     });
 
+    it('keeps saying Saving changes… while typing during another save', async () => {
+      let finish;
+      await render();
+      global.fetch.mockImplementation(
+        () => new Promise((resolve) => (finish = () => resolve({ ok: true, status: 200, json: () => state() })))
+      );
+      await check(q('#laProfile'), false);
+      expect(q('.laSaveStatus').textContent).toBe('Saving changes…');
+      await type(q('#laInstructionsText'), 'Answer in English.');
+      expect(q('.laSaveStatus').textContent).toBe('Saving changes…');
+      await act(async () => finish());
+      await flush();
+      // Typed and not yet saved: "Changes saved" is held back.
+      expect(q('.laSaveStatus').textContent).toBe('');
+    });
+
+    it('says Changes not saved for a failed save even while typing, with the matching style', async () => {
+      await render();
+      global.fetch.mockImplementation(() => reply({}, 500));
+      await check(q('#laProfile'), false);
+      await flush();
+      await type(q('#laInstructionsText'), 'Answer in English.');
+      expect(q('.laSaveStatus').textContent).toBe('Changes not saved');
+      expect(q('.laSaveStatus').className).toContain('laSaveStatusFail');
+    });
+
     it('says Changes not saved only while the text is over the limit, then nothing again', async () => {
       await render();
       await type(q('#laInstructionsText'), 'x'.repeat(MAX_TEXT + 1));
@@ -1196,6 +1282,61 @@ describe('LibraryAssistantSettings', () => {
       await advance(0);
       await act(async () => refreshCall.answer(NEW));
       expect(q('#profile').textContent).not.toContain('New text');
+    });
+
+    it('does not apply a refresh that a write started and finished under', async () => {
+      await open();
+      const calls = [];
+      global.fetch.mockImplementation((url, init) => {
+        const body = JSON.parse(init.body);
+        return new Promise((resolve) =>
+          calls.push({ body, answer: (st) => resolve({ ok: true, status: 200, json: () => st }) })
+        );
+      });
+      await messageSent();
+      await advance(5000);
+      const refreshCall = calls.find((c) => c.body.action === 'get');
+      await check(q('#laProfile'), false);
+      const toggleCall = calls.find((c) => c.body.action === 'toggle');
+      // The write is answered first (nothing is outstanding any more), then the older read arrives.
+      await act(async () =>
+        toggleCall.answer(withProfile('# Old\nOld text', '2026-01-01T00:00:00Z', { enabled: false }))
+      );
+      await advance(0);
+      await act(async () => refreshCall.answer(OLD));
+      await advance(0);
+      expect(q('#laProfile').checked).toBe(false);
+    });
+
+    it('applies only the newer of two overlapping refreshes', async () => {
+      await open();
+      const calls = [];
+      global.fetch.mockImplementation(
+        () => new Promise((resolve) => calls.push((st) => resolve({ ok: true, status: 200, json: () => st })))
+      );
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      await rerender({ active: false });
+      await rerender({ active: true });
+      expect(calls).toHaveLength(2);
+      await act(async () => calls[1](NEW));
+      await advance(0);
+      await act(async () => calls[0](OLD));
+      await advance(0);
+      expect(q('#profile').textContent).toContain('New text');
+    });
+
+    it('syncs Instructions again after a pagehide flushed a pending save (back/forward cache)', async () => {
+      await open();
+      await type(q('#laInstructionsText'), 'typed');
+      await pagehide();
+      await advance(0);
+      expect(sent(global.fetch.mock.calls.length - 1)).toMatchObject({ action: 'set_instructions', text: 'typed' });
+      global.fetch.mockImplementation(() =>
+        reply(state({ instructions: { text: 'from elsewhere', enabled: true, updatedAt: null }, profile: NEW.profile }))
+      );
+      await messageSent();
+      await advance(5000);
+      expect(q('#laInstructionsText').value).toBe('from elsewhere');
     });
 
     it('sends nothing after unmount and logs no warning', async () => {

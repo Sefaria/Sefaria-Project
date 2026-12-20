@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { chatbotApiBaseUrl, laSettings } from './chatbotApi';
 import Sefaria from './sefaria/sefaria';
+import $ from './sefaria/sefariaJquery';
 import { InterfaceText } from './Misc';
 import Input from './common/Input.jsx';
 import ToggleSwitch from './common/ToggleSwitch.jsx';
@@ -152,7 +153,7 @@ const errorMessage = (e) => {
   if (e && e.status === 401) return STRINGS.signIn;
   if (e && e.status === 429) return STRINGS.quota;
   if (e && e.status === 400 && e.body && e.body.error === 'too_long')
-    return L('assistant_settings.errors.too_long.error', { max: e.body.max });
+    return L('assistant_settings.errors.too_long.error', { max: e.body.max ?? MAX_TEXT });
   return STRINGS.unreachable;
 };
 
@@ -292,16 +293,20 @@ const CardHead = ({ name, title, hint, on, disabled, onChange }) => (
   </div>
 );
 
-const Counter = ({ length }) => (
-  <span className={'laCount' + (length > MAX_TEXT ? ' laCountOver' : '')} aria-live="polite">
+/* The count is read with its field (aria-describedby), not announced on every keystroke. */
+const Counter = ({ id, length }) => (
+  <span className={'laCount' + (length > MAX_TEXT ? ' laCountOver' : '')}>
     <span aria-hidden="true">{`${length} / ${MAX_TEXT}`}</span>
-    <span className="sr-only">{L('assistant_settings.character_count.aria', { count: length, max: MAX_TEXT })}</span>
+    <span className="sr-only" id={id}>
+      {L('assistant_settings.character_count.aria', { count: length, max: MAX_TEXT })}
+    </span>
   </span>
 );
 
 /* Top right of the page header. Nothing until the first change. `draft`: the Instructions text is 'clean',
-   'dirty' (typed, the save not started yet: say nothing) or 'over' (too long, never sent: "Changes not saved"). The
-   element stays in the page, so a screen reader announces the text whenever it appears. */
+   'dirty' (typed, the save not started yet) or 'over' (too long, never sent: "Changes not saved"). A save running
+   or a failed one is said even while typing; typing only holds back "Changes saved". The element stays in the
+   page, so a screen reader announces the text whenever it appears. */
 const SaveStatus = ({ saving, saved, draft = 'clean' }) => (
   <p
     className={'laSaveStatus' + ((saved === 'fail' && !saving) || draft === 'over' ? ' laSaveStatusFail' : '')}
@@ -310,14 +315,14 @@ const SaveStatus = ({ saving, saved, draft = 'clean' }) => (
   >
     {draft === 'over' ? (
       <T>{STRINGS.notSaved}</T>
-    ) : draft === 'dirty' ? null : saving ? (
+    ) : saving ? (
       <>
         <span className="laSpinner" aria-hidden="true" />
         <T>{STRINGS.saving}</T>
       </>
     ) : saved === 'fail' ? (
       <T>{STRINGS.notSaved}</T>
-    ) : saved ? (
+    ) : saved && draft !== 'dirty' ? (
       <>
         <svg className="laSavedIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
@@ -470,6 +475,9 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   const queue = useRef(Promise.resolve());
   // Writes still waiting in, or running through, the queue.
   const outstanding = useRef(0);
+  // Goes up when a write or a quiet refresh starts. A refresh applies its answer only if nothing started after it,
+  // so an older read never replaces the State a later write (or a later read) brought.
+  const version = useRef(0);
   // The last instructions text put on the queue (not the last one acknowledged): a save is queued whenever the
   // field differs from it, which includes going back to the acknowledged text while a write is still out.
   const queuedDraft = useRef('');
@@ -480,8 +488,11 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   const teardownSave = useRef(() => {});
   teardownSave.current = (keepalive) => {
     clearTimeout(saveTimer.current);
+    // A page kept in the back/forward cache comes back: a stale timer must not keep refresh() off the field.
+    saveTimer.current = null;
     const text = latestDraft.current;
     if (text === queuedDraft.current || text.length > MAX_TEXT) return;
+    if (onDirty) onDirty('clean');
     enqueueDraft(text, keepalive ? { keepalive: true } : {});
   };
   useEffect(() => {
@@ -505,8 +516,12 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
         setError(null);
         setInFlight((n) => n + 1);
       }
-      if (saves) onSaving(1);
-      let ok = false;
+      if (saves) {
+        version.current += 1;
+        onSaving(1);
+      }
+      // 'ok', 'fail', or null when the server answered but made no change (a refused edit): neither saved nor failed.
+      let result = 'fail';
       const send = () =>
         laSettings(
           base,
@@ -528,7 +543,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
           res = await send();
         }
         if (!accept(res)) throw new Error('unexpected response');
-        ok = true;
+        result = res && res.edit && res.edit.status === 'refused' ? null : 'ok';
         return res;
       } catch (e) {
         if (!mounted.current) return null;
@@ -539,7 +554,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
       } finally {
         if (saves) outstanding.current -= 1;
         if (mounted.current) setInFlight((n) => Math.max(0, n - 1));
-        if (saves) onSaving(-1, ok ? 'ok' : 'fail', saveKey);
+        if (saves) onSaving(-1, result, saveKey);
       }
     },
     [base, token, onSaving, onUnavailable]
@@ -569,13 +584,15 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   dataRef.current = data;
   const refresh = useCallback(async () => {
     if (outstanding.current > 0 || !mounted.current) return;
+    version.current += 1;
+    const mine = version.current;
     let res;
     try {
       res = await laSettings(base, token, 'get', {}, { timeoutMs: LOAD_TIMEOUT_MS });
     } catch (e) {
       return;
     }
-    if (!isState(res) || !mounted.current || outstanding.current > 0) return;
+    if (!isState(res) || !mounted.current || outstanding.current > 0 || version.current !== mine) return;
     setData(res);
     if (latestDraft.current === savedDraft.current && outstanding.current === 0 && !saveTimer.current) {
       const text = res.instructions.text || '';
@@ -708,15 +725,15 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
     setEditRequest((current) => (current.trim() === request ? '' : current));
     setChanged(changedSectionIndex(before, res.profile.text));
   };
-  // After every render with data: the card's height is what the next visit's placeholder reserves.
+  // When what is in the Profile card changes: its height is what the next visit's placeholder reserves.
   useEffect(() => {
     if (data && profileCard.current) rememberProfileHeight(profileCard.current.getBoundingClientRect().height);
-  });
+  }, [data, active, refusal, changed]);
   if (!data) {
     return error ? (
       <div className="laCard">
         <p className="laMessage laError" role="alert">
-          {error}
+          <T>{error}</T>
         </p>
         <div className="laActions">
           <button
@@ -743,7 +760,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
     <>
       {error ? (
         <p className="laMessage laError" role="alert">
-          {error}
+          <T>{error}</T>
         </p>
       ) : null}
 
@@ -810,7 +827,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
                   value={editRequest}
                   disabled={!profileOn}
                   dir="auto"
-                  fieldAddon={<Counter length={editRequest.length} />}
+                  aria-describedby="laEdit-count"
+                  fieldAddon={<Counter id="laEdit-count" length={editRequest.length} />}
                   onChange={(e) => setEditRequest(e.target.value)}
                   onKeyDown={(e) => {
                     // Not the Enter that confirms an IME composition
@@ -859,7 +877,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
             onChange={(e) => onDraft(e.target.value)}
             onBlur={saveDraft}
             error={over ? STRINGS.tooLong : null}
-            fieldAddon={<Counter length={draft.length} />}
+            aria-describedby="laInstructionsText-count"
+            fieldAddon={<Counter id="laInstructionsText-count" length={draft.length} />}
           />
           <p className="laMeta">{lastUpdated(instructions.updatedAt, instructions.updatedAt && 'by_you')}</p>
         </div>
@@ -974,6 +993,8 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
         inFlight.current = false;
         acked.current = on;
         onSaving(-1, 'ok', 'assistant');
+        // A save sent after a failed one (a click made while it ran) clears that failure's message.
+        if (tabMounted.current) setSettingError(null);
         if (props.onAssistantChanged) props.onAssistantChanged(on);
         sendNextAssistant();
       },
@@ -1007,7 +1028,7 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
           />
           {settingError ? (
             <p className="laMessage laError" role="alert">
-              {settingError}
+              <T>{settingError}</T>
             </p>
           ) : null}
         </section>

@@ -14,6 +14,13 @@ jest.mock('../sefaria/sefaria', () => {
     default: { interfaceLang: 'english', _: (k) => k, _keyedString: (id) => en[id], _v: (text) => text.en },
   };
 });
+// The component imports the page's jQuery; tests hand it the `global.$` each test sets up.
+jest.mock('../sefaria/sefariaJquery', () => ({
+  __esModule: true,
+  get default() {
+    return global.$;
+  },
+}));
 jest.mock('../Misc', () => ({
   __esModule: true,
   InterfaceText: ({ text, children }) => (text ? text.en : (children ?? null)),
@@ -63,6 +70,29 @@ describe('LibraryAssistantSettings', () => {
     expect(q('#laAssistant').checked).toBe(true);
     expect(q('.laSaveStatus').textContent).toBe('');
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('names the assistant switch by its visible label', async () => {
+    await mount();
+    const toggle = q('#laAssistant');
+    expect(toggle.getAttribute('role')).toBe('switch');
+    const labelledBy = toggle.getAttribute('aria-labelledby');
+    expect(document.getElementById(labelledBy).textContent).toBe('Library Assistant');
+  });
+
+  it('clears the failure message once a save sent after it succeeds', async () => {
+    await mount();
+    await check(q('#laAssistant'), false);
+    // Clicked back on and off while the first save runs: off is sent again once the first one fails.
+    await check(q('#laAssistant'), true);
+    await check(q('#laAssistant'), false);
+    await act(async () => ajaxRequest(0).failFn());
+    expect(q('#libraryAssistantSetting').textContent).toContain('Could not save the setting. Try again.');
+    expect(global.$.ajax).toHaveBeenCalledTimes(2);
+    await succeed(1);
+    expect(q('#libraryAssistantSetting').textContent).not.toContain('Could not save the setting. Try again.');
+    expect(q('.laSaveStatus').textContent).toBe('Changes saved');
+    expect(q('#laAssistant').checked).toBe(false);
   });
 
   it('shows the switch as off for a user who has the assistant off', async () => {
