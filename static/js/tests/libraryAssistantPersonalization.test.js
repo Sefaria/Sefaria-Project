@@ -422,14 +422,14 @@ describe('LibraryAssistantSettings', () => {
 
   it('names the buttons with the Instructions keys once Weblate delivers them', async () => {
     const strings = Sefaria._i18nInterfaceStrings.en;
-    strings['assistant_settings.instructions.update.button'] = 'Update instructions';
+    strings['assistant_settings.instructions.edit.button'] = 'Update instructions';
     strings['assistant_settings.instructions.clear.button'] = 'Clear instructions';
     try {
       await render();
       expect(q('#laInstructionsUpdate').textContent).toBe('Update instructions');
       expect(q('#laInstructionsClear').textContent).toBe('Clear instructions');
     } finally {
-      delete strings['assistant_settings.instructions.update.button'];
+      delete strings['assistant_settings.instructions.edit.button'];
       delete strings['assistant_settings.instructions.clear.button'];
     }
   });

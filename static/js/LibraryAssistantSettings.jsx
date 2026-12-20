@@ -126,7 +126,7 @@ const STRINGS = {
   },
   // The Instructions card's own Weblate keys; until Weblate adds them, the existing "Save" and "Clear".
   get updateInstructions() {
-    return LOr('assistant_settings.instructions.update.button', 'common.save');
+    return LOr('assistant_settings.instructions.edit.button', 'common.save');
   },
   get clearInstructions() {
     return LOr('assistant_settings.instructions.clear.button', 'common.clear');
