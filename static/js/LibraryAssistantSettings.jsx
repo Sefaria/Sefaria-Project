@@ -169,7 +169,7 @@ const formatTime = (value) => {
       });
 };
 // Who last changed it, as a whole sentence per author so each translates as one string.
-const PROFILE_AUTHOR = { la: 'by_assistant', you_la: 'by_assistant_on_request' };
+const PROFILE_AUTHOR = { la: 'by_assistant', you_la: 'by_assistant_on_request', you: 'by_you' };
 const lastUpdated = (updatedAt, by) =>
   updatedAt
     ? L(`assistant_settings.last_updated.${by || 'no_author'}`, { time: formatTime(updatedAt) })

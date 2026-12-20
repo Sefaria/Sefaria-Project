@@ -328,6 +328,20 @@ describe('LibraryAssistantSettings', () => {
     expect(q('#instructions').textContent).toContain('Never updated');
   });
 
+  it.each([
+    ['la', 'by the assistant'],
+    ['you_la', 'by the assistant, at your request'],
+    ['you', 'by you'],
+  ])('says who last changed the Profile (%s)', async (updatedBy, words) => {
+    global.fetch.mockImplementation(() =>
+      reply(state({ profile: { ...state().profile, text: '# A\nB', updatedAt: '2026-01-01T10:00:00Z', updatedBy } }))
+    );
+    await render();
+    const line = q('#profile .laMeta').textContent;
+    expect(line.startsWith('Last updated ')).toBe(true);
+    expect(line.endsWith(' ' + words)).toBe(true);
+  });
+
   it('renders the Profile as text, never as HTML', async () => {
     global.fetch.mockImplementation(() =>
       reply(state({ profile: { ...state().profile, text: '# How you learn\n<b>Short</b> answers.' } }))
