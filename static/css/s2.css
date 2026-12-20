@@ -19434,6 +19434,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   box-sizing: border-box;
   padding: var(--spacing-medium) var(--spacing-large);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* no gray flash on tap: only the radio changes */
 }
 .mySiddurNusachName {
   flex: 1;
@@ -19464,6 +19465,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   line-height: 1.4; /* NO TOKEN: line-height */
   color: var(--text-primary);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* no gray flash on tap: only the radio changes */
 }
 .mySiddur input[type="radio"] {
   flex-shrink: 0;
