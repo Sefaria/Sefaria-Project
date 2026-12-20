@@ -126,6 +126,15 @@ def main():
         "no headers on the monthly rule"
     )
 
+    sh = rules(policy("authService.rateLimit.shadowMode=true", "authService.rateLimit.headers=true"))
+    assert all(r.get("shared") is True for r in sh), "every rule must stay shared with shadowMode and headers on"
+
+    splash = policy("keda.enabled=true", "keda.splash.enabled=true")
+    overrides = splash["spec"].get("responseOverride", [])
+    splash_codes = [c for o in overrides for c in o.get("match", {}).get("statusCodes", [])]
+    assert any(int(c.get("value", 0)) in (502, 503) for c in splash_codes), "the 502/503 splash entry is still present"
+    assert not any(selects_429(c) for c in splash_codes), "no responseOverride may select 429 with the splash on"
+
     off = render("authService.rateLimit.enabled=false")
     assert not [
         d for d in off if d.get("kind") == "BackendTrafficPolicy" and d["metadata"]["name"].endswith("-auth-ratelimit")

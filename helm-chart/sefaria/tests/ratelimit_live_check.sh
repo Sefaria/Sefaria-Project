@@ -12,13 +12,15 @@ Usage: ratelimit_live_check.sh --host H --context C --key-file F [--only NAME] [
   --context C    kubectl context of the dev cluster
   --key-file F   mode-600 file holding one API key (test tier); never printed
   --only NAME    run one test: test_response_shape, test_shared_count, test_semantic_monthly,
-                 test_redis_restart or test_shadow_mode
+                 test_redis_restart or test_shadow_mode (the last two run only this way)
   --no-headers   the cauldron has rateLimit.headers off: skip the x-ratelimit-* checks in test_response_shape
                  (the JSON body, code rate_limited and numeric Retry-After are still checked)
   --dry-run      print what each test would send; send nothing, touch no cluster
   --help         this text
 
-Default run: test_response_shape, test_shared_count, test_semantic_monthly, test_redis_restart.
+Default run: test_response_shape, test_shared_count, test_semantic_monthly.
+test_redis_restart runs only with --only test_redis_restart: it restarts the dev rate-limit Redis, which is shared
+by every rate-limited cauldron, so rate limiting fails open for all of them for a short while.
 test_shadow_mode runs only with --only test_shadow_mode, after the cauldron is switched to shadow mode.
 Windows are fixed: every test waits for the next minute boundary (+1 s) before sending.
 The semantic monthly counter does not reset in a minute: test_semantic_monthly runs once per test key
@@ -102,6 +104,7 @@ code_of() {
 knn_call() {
   local body code limited=0
   body="$WORK/knn.body"
+  : > "$body"
   code="$(curl -s -o "$body" -w '%{http_code}' --max-time 60 -H 'Connection: close' -H "@$WORK/keyhdr" \
     -H 'Content-Type: application/json' -d '{"query":"Sabbath"}' "${BASE}/api/knn-search?rltest=$1")" || code=000
   [ -n "$code" ] || code=000
@@ -133,20 +136,31 @@ test_response_shape() {
   wait_fresh_minute
   local i code first=0 reason=""
   for i in $(seq 1 60); do
+    : > "$WORK/hdr"; : > "$WORK/body"
     curl -s -D "$WORK/hdr" -o "$WORK/body" -H 'Connection: close' --max-time 30 "${BASE}/api/texts/Genesis.1.1?${marker}" >/dev/null || true
     code="$(awk 'NR==1{print $2}' "$WORK/hdr")"
+    [ -n "$code" ] || code=000
     if [ "$code" = 429 ]; then first=$i; break; fi
   done
   if [ "$first" -eq 0 ]; then
-    fail "$name" "anonymous requests=60 first_429=none (is rateLimit enabled and not in shadow mode?)"
+    fail "$name" "anonymous requests=60 first_429=none last_status=${code:-000} (is rateLimit enabled and not in shadow mode?)"
     return 0
   fi
   grep -qi '^content-type:.*json' "$WORK/hdr" || reason="$reason content-type-not-json"
   grep -q '"code" *: *"rate_limited"' "$WORK/body" || reason="$reason body-missing-rate_limited"
   grep -qiE '^retry-after: *[0-9]+' "$WORK/hdr" || reason="$reason retry-after-not-numeric"
+  local clen blen
+  clen="$(awk 'tolower($1)=="content-length:"{gsub(/\r/,"",$2); print $2}' "$WORK/hdr")"
+  blen="$(wc -c < "$WORK/body" | tr -d ' ')"
+  [ -n "$clen" ] && [ "$clen" = "$blen" ] || reason="$reason content-length-mismatch"
   if [ "$HEADERS" -eq 1 ]; then
     wait_fresh_minute
+    : > "$WORK/hdr2"
     curl -s -D "$WORK/hdr2" -o /dev/null -H 'Connection: close' -H "@$WORK/keyhdr" --max-time 30 "${BASE}/api/texts/Genesis.1.1?${marker}" || true
+    local code2
+    code2="$(awk 'NR==1{print $2}' "$WORK/hdr2")"
+    [ -n "$code2" ] || code2=000
+    [ "$code2" != 000 ] || reason="$reason keyed-request-status-000"
     grep -qi '^x-ratelimit-limit:' "$WORK/hdr2" || reason="$reason missing-x-ratelimit-limit"
     grep -qi '^x-ratelimit-remaining:' "$WORK/hdr2" || reason="$reason missing-x-ratelimit-remaining"
   fi
@@ -165,11 +179,17 @@ test_shared_count() {
     return 0
   fi
   wait_fresh_minute
-  local i code ok=0 refused=0 other=0
+  local i code ok=0 refused=0 other=0 minute_start minute_end
+  minute_start="$(date +%Y%m%d%H%M)"
   for i in $(seq 1 40); do
     code="$(code_of keyed "/api/texts/Genesis.1.1?${marker}")"
     case "$code" in 200) ok=$((ok + 1)) ;; 429) refused=$((refused + 1)) ;; *) other=$((other + 1)) ;; esac
   done
+  minute_end="$(date +%Y%m%d%H%M)"
+  if [ "$minute_start" != "$minute_end" ]; then
+    fail "$name" "crossed a minute boundary, rerun (200=$ok 429=$refused other=$other)"
+    return 0
+  fi
   local pod pods per="" seen=0 n
   pods="$(envoy_pods)"
   if [ -z "$pods" ]; then
@@ -293,7 +313,9 @@ test_shadow_mode() {
 main() {
   setup_work
   local t
-  local -a tests=(test_response_shape test_shared_count test_semantic_monthly test_redis_restart)
+  # Default order. test_redis_restart and test_shadow_mode are opt-in via --only: the first restarts the dev
+  # rate-limit Redis shared by every rate-limited cauldron; the second needs the cauldron in shadow mode.
+  local -a tests=(test_response_shape test_shared_count test_semantic_monthly)
   if [ -n "$ONLY" ]; then
     case "$ONLY" in
       test_response_shape|test_shared_count|test_semantic_monthly|test_redis_restart|test_shadow_mode) tests=("$ONLY") ;;
