@@ -234,6 +234,26 @@ describe('MySiddurSheet', () => {
     expect(h.onClose).toHaveBeenCalledTimes(2);
   });
 
+  test('focus stays in the sheet: Shift+Tab from where it starts goes to its last control, Tab to its first', () => {
+    render();
+    const dialog = byTestId('my-siddur-sheet');
+    const sheetKey = (init) => {
+      const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, ...init });
+      act(() => {
+        document.activeElement.dispatchEvent(e);
+      });
+      return e;
+    };
+    // Where it starts: the dialog itself.
+    expect(document.activeElement).toBe(dialog);
+    const back = sheetKey({ shiftKey: true });
+    expect(back.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(byTestId('my-siddur-continue'));
+    dialog.focus();
+    sheetKey({});
+    expect(document.activeElement).toBe(byTestId('my-siddur-close'));
+  });
+
   test('rendered into <body>, outside the panel, so nothing on the page sits over it', () => {
     render();
     const root = document.querySelector('.mySiddur');
@@ -510,6 +530,20 @@ describe('ReaderPanel: the login link', () => {
 
 // The header's own My Siddur button is gone: on siddur pages a settings-2 button opens the display menu,
 // whose My Siddur section names the open book's nusach and, when it has more than one, its siddur.
+describe('ReaderPanel: Escape while My Siddur is open', () => {
+  const escape = { keyCode: 27 };
+  test('closes the sheet only: the panel stays', () => {
+    const closePanel = jest.fn();
+    panel.handleKeyPress.call(stubPanel({ state: { mySiddurOpener: 'auto' }, props: { closePanel } }), escape);
+    expect(closePanel).not.toHaveBeenCalled();
+  });
+  test('with the sheet closed, Escape still closes the panel', () => {
+    const closePanel = jest.fn();
+    panel.handleKeyPress.call(stubPanel({ props: { closePanel } }), escape);
+    expect(closePanel).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('mySiddurLabel', () => {
   test("names the open book's nusach, and its siddur when the nusach has more than one", () => {
     expect(mySiddurLabel('sefard', 'Weekday Siddur Sefard Linear')).toBe('Sefard · Weekday Linear');

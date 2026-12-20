@@ -842,7 +842,8 @@ class ReaderPanel extends Component {
     return this.state.settings[option];
   }
   handleKeyPress(e) {
-    if (e.keyCode === 27) {
+    // While My Siddur is open, Escape is the sheet's: it closes the sheet, never the panel.
+    if (e.keyCode === 27 && !this.state.mySiddurOpener) {
       this.props.closePanel(e);
     }
   }

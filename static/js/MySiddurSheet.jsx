@@ -24,12 +24,17 @@ export function initialSelection(currentBook) {
 
 const lang = () => (Sefaria.interfaceLang === 'hebrew' ? 'he' : 'en');
 
-// Tab and Shift+Tab wrap inside the sheet (the shared Util.trapFocusWithTab, as DropdownMenu uses), Tab from outside
-// it comes back in, and Escape closes.
+// Tab and Shift+Tab wrap inside the sheet (the shared Util.trapFocusWithTab, as DropdownMenu uses), and Escape
+// closes. From the dialog itself (where focus starts) or from outside it, Tab goes to its first control and
+// Shift+Tab to its last, so focus never leaves the sheet.
 function handleKey(e, dialog, close) {
-  if (e.key === 'Tab' && dialog && !dialog.contains(document.activeElement)) {
-    e.preventDefault();
-    Util.focusFirstElement(dialog);
+  const active = document.activeElement;
+  if (e.key === 'Tab' && dialog && (active === dialog || !dialog.contains(active))) {
+    const controls = Util.getFocusableElements(dialog);
+    if (controls.length) {
+      e.preventDefault();
+      controls[e.shiftKey ? controls.length - 1 : 0].focus();
+    }
     return;
   }
   Util.trapFocusWithTab(e, { container: dialog, onClose: close });
