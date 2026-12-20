@@ -19518,6 +19518,8 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 /* Buttons. Hover styles only where there is a mouse, so they do not stick after a tap */
 .laTabPage .laActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-small); }
 .laTabPage .laButton { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--spacing-small); min-height: var(--spacing-4xlarge); padding: 0 var(--spacing-large); border-radius: var(--radius-xsmall); font: 600 14px/1 var(--english-sans-serif-font-family); cursor: pointer; white-space: nowrap; }
+/* The Hebrew interface takes the Hebrew sans-serif (the tab and its buttons name the English one). */
+.interface-hebrew .laTabPage, .interface-hebrew .laTabPage .laButton { font-family: var(--hebrew-sans-serif-font-family); }
 .laTabPage .laButtonPrimary { border: var(--border-width-medium) solid var(--action-primary); background: var(--action-primary); color: var(--text-inverse); }
 @media (hover: hover) { .laTabPage .laButtonPrimary:hover { background: var(--action-primary-hover); border-color: var(--action-primary-hover); } }
 .laTabPage .laButtonPrimary:active { background: var(--action-primary-pressed); border-color: var(--action-primary-pressed); }
@@ -19557,6 +19559,6 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   .laTabPage .laCard { padding: var(--spacing-large); }
   .laTabPage .laProfileList { padding: var(--spacing-large); }
   .laTabPage .laSkeleton { padding: var(--spacing-large); }
-  .laTabPage .laButton { min-height: var(--spacing-5xlarge); }
+  .laTabPage .laButton { min-height: var(--spacing-5xlarge); white-space: normal; } /* a long translated label wraps */
   .laTabPage .laDialogActions { flex-direction: column; }
 }
