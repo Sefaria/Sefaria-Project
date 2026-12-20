@@ -542,6 +542,7 @@ def test_health_counts_live_items_per_surface():
     SidebarAdLocale.objects.create(sidebar_ad=ad, locale="he", body_text="x")
     make(JobPosting, job_posting_item(start_at=None))
     make(TeamMember, team_member_item())
+    make(TeamMember, team_member_item(locales={"he": {"name": "ע", "title": ""}}))
     make(Product, product_item())
     make(Product, product_item(locales={"he": {"title": "ע", "description": "ת", "image_url": "https://e.org/x.png"}}))
     health = build_health(NOW, 42)

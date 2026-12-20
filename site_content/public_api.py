@@ -450,7 +450,7 @@ def build_health(now, content_version):
             "mobile": {locale: build_mobile_message(locale, now) is not None for locale in LOCALES},
         },
         "published": {
-            "teamMembers": TeamMember.objects.filter(enabled=True).count(),
+            "teamMembers": len(build_team()["data"]["teamMembers"]),
             "jobPostings": len(build_jobs(now)["data"]["jobPostings"]),
             # What /products serves: a switched-on product without an English row isn't listed.
             "products": len(build_products()["data"]["published"]),
