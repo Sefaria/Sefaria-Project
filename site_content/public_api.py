@@ -452,6 +452,7 @@ def build_health(now, content_version):
         "published": {
             "teamMembers": TeamMember.objects.filter(enabled=True).count(),
             "jobPostings": len(build_jobs(now)["data"]["jobPostings"]),
-            "products": Product.objects.filter(enabled=True).count(),
+            # What /products serves: a switched-on product without an English row isn't listed.
+            "products": len(build_products()["data"]["published"]),
         },
     }
