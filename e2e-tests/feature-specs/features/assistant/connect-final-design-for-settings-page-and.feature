@@ -69,6 +69,7 @@ Feature: Library Assistant settings: personalized answers
     And I see "Talmud and Jewish law"
 
   # SET-PROF-3
+  # Amended 2026-12-20 (sc-49404): removed the "me" example; learners don't edit the Profile directly, so it is never authored by them, approved by Penina Levy
   Scenario Outline: The last-updated line says who changed the profile
     Given my profile was last changed by <author>
     When I open the Library Assistant settings
@@ -78,7 +79,6 @@ Feature: Library Assistant settings: personalized answers
       | author                       | line                                                    |
       | the assistant                | assistant_settings.last_updated.by_assistant            |
       | the assistant, at my request | assistant_settings.last_updated.by_assistant_on_request |
-      | me                           | assistant_settings.last_updated.by_you                  |
 
   # SET-PROF-4
   Scenario: Turning the profile off grays it out
