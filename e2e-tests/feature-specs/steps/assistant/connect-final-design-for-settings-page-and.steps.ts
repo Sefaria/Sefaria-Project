@@ -20,6 +20,8 @@ const KEYS = {
   assistantSwitch: 'assistant_settings.assistant.label',
   editField: 'assistant_settings.profile.edit.label',
   editButton: 'assistant_settings.profile.edit.button',
+  // The Instructions card's Update reads "Save" (an existing Weblate string).
+  instructionsUpdate: 'common.save',
   learnMoreUrl: 'assistant_settings.personalized.learn_more.url',
   lastUpdated: 'assistant_settings.last_updated',
 };
@@ -315,9 +317,9 @@ Then('the instructions are not saved', async ({ visitor }) => {
   const fake = await fakeOf(visitor);
   const settings = await settingsPage(visitor);
   const page = await visitor.page();
-  // Instructions are sent only by Update, which refuses text over the limit: click it anyway. The click
-  // runs the page's handler before it returns, so any save would have been sent by now.
-  await settings.clickInstructionsUpdate();
+  // Instructions are sent only by Update, which is out of use while the text is over the limit, and
+  // nothing is sent on leaving the field.
+  await settings.expectInstructionsUpdateDisabled(text(visitor, KEYS.instructionsUpdate));
   await settings.leaveField();
   const sent = await AssistantSettingsFake.sentActions(page);
   expect(sent, 'no save was sent for the long text').not.toContain('set_instructions');

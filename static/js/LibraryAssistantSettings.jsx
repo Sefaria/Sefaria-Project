@@ -122,11 +122,12 @@ const STRINGS = {
   get tooLong() {
     return L('assistant_settings.instructions.too_long.error', { max: MAX_TEXT });
   },
+  // Existing Weblate strings ("Save", "Clear"), until the Instructions card gets keys of its own.
   get updateInstructions() {
-    return L('assistant_settings.instructions.update.button');
+    return L('common.save');
   },
   get clearInstructions() {
-    return L('assistant_settings.instructions.clear.button');
+    return L('common.clear');
   },
   get notAvailable() {
     return L('assistant_settings.errors.not_available.error');
@@ -492,6 +493,16 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
     queuedDraft.current = text;
     setQueued(text);
   };
+  // Instructions are sent only by Update or Clear: while the field holds text not sent, leaving the page asks first.
+  useEffect(() => {
+    if (draft === queued) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [draft, queued]);
   useEffect(() => {
     // Set here too, so a StrictMode unmount and remount does not leave it false.
     mounted.current = true;
@@ -887,8 +898,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
                 type="button"
                 id="laInstructionsUpdate"
                 className="laButton laButtonPrimary"
-                aria-disabled={!instructionsOn || over || draft === queued ? 'true' : undefined}
-                onClick={() => instructionsOn && saveInstructions(latestDraft.current)}
+                disabled={!instructionsOn || over || draft === queued}
+                onClick={() => saveInstructions(latestDraft.current)}
               >
                 <T>{STRINGS.updateInstructions}</T>
               </button>

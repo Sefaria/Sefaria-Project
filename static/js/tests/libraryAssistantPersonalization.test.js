@@ -19,7 +19,7 @@ jest.mock('../sefaria/sefaria', () => {
   const en = jest.requireActual('../sefaria/i18n/interface/en.json');
   return {
     __esModule: true,
-    // A key not in en.json yet (still to be added in Weblate) reads as its ID, as on the site.
+    // A key missing from en.json reads as its ID, as on the site; the button-name test catches one.
     default: { interfaceLang: 'english', _: (k) => k, _keyedString: (id) => en[id] ?? id, _v: (text) => text.en },
   };
 });
@@ -404,17 +404,57 @@ describe('LibraryAssistantSettings', () => {
     expect(q('.laSaveStatus').textContent).toBe('');
   });
 
+  it('names Update and Clear with the translated Save and Clear, in English and Hebrew', async () => {
+    const he = jest.requireActual('../sefaria/i18n/interface/he.json');
+    const en = jest.requireActual('../sefaria/i18n/interface/en.json');
+    await render();
+    expect(q('#laInstructionsUpdate').textContent).toBe('Save');
+    expect(q('#laInstructionsClear').textContent).toBe('Clear');
+    expect([en['common.save'], en['common.clear']]).toEqual(['Save', 'Clear']);
+    expect([he['common.save'], he['common.clear']]).toEqual(['שמירה', 'נקה']);
+  });
+
+  it('asks before leaving the page while the Instructions hold text not sent, and not once Update sent it', async () => {
+    await render();
+    const leave = () => {
+      const e = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+    await type(q('#laInstructionsText'), 'Short answers.');
+    expect(leave()).toBe(true);
+    await update();
+    await flush();
+    expect(leave()).toBe(false);
+    await type(q('#laInstructionsText'), 'x'.repeat(301));
+    expect(leave()).toBe(true);
+    await type(q('#laInstructionsText'), 'Short answers.');
+    expect(leave()).toBe(false);
+  });
+
+  it('asks again before leaving when the Update failed', async () => {
+    await render();
+    await type(q('#laInstructionsText'), 'Short answers.');
+    global.fetch.mockImplementation(() => reply({}, 500));
+    await update();
+    await flush();
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+  });
+
   it('Update is off until the text differs from what was saved, Clear until there is text', async () => {
     global.fetch.mockImplementation(() =>
       reply(state({ instructions: { text: 'A', enabled: true, updatedAt: null } }))
     );
     await render();
-    expect(q('#laInstructionsUpdate').getAttribute('aria-disabled')).toBe('true');
+    expect(q('#laInstructionsUpdate').disabled).toBe(true);
     expect(q('#laInstructionsClear').disabled).toBe(false);
     await type(q('#laInstructionsText'), 'AB');
-    expect(q('#laInstructionsUpdate').getAttribute('aria-disabled')).toBeNull();
+    expect(q('#laInstructionsUpdate').disabled).toBe(false);
     await type(q('#laInstructionsText'), 'A');
-    expect(q('#laInstructionsUpdate').getAttribute('aria-disabled')).toBe('true');
+    expect(q('#laInstructionsUpdate').disabled).toBe(true);
     await update();
     expect(actions()).not.toContain('set_instructions');
   });
@@ -450,7 +490,7 @@ describe('LibraryAssistantSettings', () => {
     expect(q('#instructions .laCount [aria-hidden="true"]').textContent).toBe('301 / 300');
     expect(q('#instructions .laCount .sr-only').textContent).toBe('301 of 300 characters');
     expect(q('#instructions').textContent).toContain('Keep it to 300 characters.');
-    expect(q('#laInstructionsUpdate').getAttribute('aria-disabled')).toBe('true');
+    expect(q('#laInstructionsUpdate').disabled).toBe(true);
     await update();
     await flush();
     expect(actions()).not.toContain('set_instructions');
@@ -697,7 +737,7 @@ describe('LibraryAssistantSettings', () => {
     await check(q('#laInstructions'), false);
     await flush();
     expect(q('#laInstructionsText').disabled).toBe(true);
-    expect(q('#laInstructionsUpdate').getAttribute('aria-disabled')).toBe('true');
+    expect(q('#laInstructionsUpdate').disabled).toBe(true);
     expect(q('#laInstructionsClear').disabled).toBe(true);
     global.fetch.mockImplementation(() => reply(state()));
     await check(q('#laInstructions'), true);
@@ -1266,7 +1306,9 @@ describe('LibraryAssistantSettings', () => {
       expect(gets()).toBe(5);
     });
 
-    it('keeps a pending typed edit, and takes the server text when nothing is pending', async () => {
+    // Instructions are sent only by Update: typed text not sent is kept; once the field is back to the saved text
+    // (here '') nothing is pending, so a refresh brings the text changed elsewhere.
+    it('keeps text typed but not sent by Update, and takes the server text once the field is back to the saved text', async () => {
       const newer = state({
         instructions: { text: 'server text', enabled: true, updatedAt: null },
         profile: NEW.profile,
