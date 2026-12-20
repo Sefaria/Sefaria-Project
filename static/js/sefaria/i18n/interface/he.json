@@ -1076,5 +1076,17 @@
     "user_history_panel.saved_empty.star_hint": "לחיצה על סמל הכוכב בתוך מקורות או דפי מקורות ישמור אותם כאן.",
     "reader_controls.change_translation": "החלפת תרגום",
     "reader_controls.change_translation_short": "החלפה",
-    "header.log_out": "ניתוק"
+    "header.log_out": "ניתוק",
+    "my_siddur.preferences": "העדפות",
+    "my_siddur.menu_title": "הסידור הנוכחי",
+    "my_siddur.change": "שינוי",
+    "my_siddur.sheet_title": "הסידור שלי",
+    "my_siddur.sheet_subtitle": "בחירת נוסח",
+    "my_siddur.save_to_my_account": "שמירה לחשבון שלי",
+    "my_siddur.continue_without_saving": "להמשיך בלי לשמור",
+    "my_siddur.title": "הסידור שלי",
+    "my_siddur.versions": "סידורים",
+    "my_siddur.switched": "נפתח בסידור שלך",
+    "my_siddur.menu_note_title": "הסידור שלך נשמר",
+    "my_siddur.menu_note_body": "לחיצה על {name} בתפריט תחזיר אותך בדיוק לנוסח שלך."
 }
