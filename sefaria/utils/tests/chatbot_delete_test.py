@@ -1,6 +1,7 @@
 """Account deletion asks the Library Assistant to delete the user's personalization data, and never
 fails or waits long because the chatbot is down."""
 
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -9,6 +10,8 @@ import structlog
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import override_settings
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from sefaria.utils import chatbot
 from sefaria.utils.chatbot import (
@@ -46,11 +49,14 @@ def test_posts_a_short_lived_delete_token_for_the_user(post):
     (url,), kwargs = post.call_args
     assert url == "https://chat.example.org/api/v2/personalization/delete"
     assert kwargs["timeout"] == LA_ACCOUNT_DELETE_TIMEOUT
+    assert kwargs["allow_redirects"] is False
     assert set(kwargs["json"]) == {"userId"}
     payload = _decrypt_chatbot_user_token(kwargs["json"]["userId"], SECRET)
     assert payload["id"] == _hash_user_id(UID)
     assert payload["user_id"] == UID
     assert payload["aud"] == LA_ACCOUNT_DELETE_AUDIENCE
+    life = parse_datetime(payload["expiration"]) - timezone.now()
+    assert timedelta(minutes=4) < life <= timedelta(minutes=5)
 
 
 def test_the_delete_token_does_not_sign_in_at_sefaria(post):
@@ -67,9 +73,10 @@ def test_the_delete_token_does_not_sign_in_at_sefaria(post):
         MagicMock(status_code=503),
         MagicMock(status_code=500),
         MagicMock(status_code=404),
+        MagicMock(status_code=302),
         ValueError("unexpected"),
     ],
-    ids=["timeout", "connection", "503", "500", "404", "other-error"],
+    ids=["timeout", "connection", "503", "500", "404", "redirect", "other-error"],
 )
 def test_a_failure_returns_false_and_logs_a_retry_without_the_token(post, outcome):
     if isinstance(outcome, Exception):

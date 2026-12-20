@@ -174,6 +174,7 @@ def delete_chatbot_personalization(uid):
             f"{base_url.rstrip('/')}/v2/personalization/delete",
             json={"userId": token},
             timeout=LA_ACCOUNT_DELETE_TIMEOUT,
+            allow_redirects=False,  # a redirect is a misconfigured URL: never resend the token
         )
         if response.status_code == 200:
             logger.info("chatbot_personalization_deleted", uid=uid)

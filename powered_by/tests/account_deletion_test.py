@@ -76,10 +76,17 @@ class DeleteAccountTest(TestCase):
 
     @override_settings(DEVELOPER_SETTINGS_ENABLED=False)
     def test_deleting_an_account_asks_the_library_assistant_to_delete_its_personalization(self):
-        with patch("sefaria.utils.chatbot.delete_chatbot_personalization", return_value=False) as delete:
+        account_existed = []
+
+        def chatbot_delete(uid):
+            account_existed.append(User.objects.filter(id=uid).exists())
+            return False  # the chatbot is down: the account is deleted all the same
+
+        with patch("sefaria.utils.chatbot.delete_chatbot_personalization", side_effect=chatbot_delete) as delete:
             self.assertTrue(delete_user_account(self.uid, confirm=False))
 
         delete.assert_called_once_with(self.uid)
+        self.assertEqual(account_existed, [False])  # called after the account is gone
         self.assert_account_gone()
 
     @override_settings(DEVELOPER_SETTINGS_ENABLED=False)
