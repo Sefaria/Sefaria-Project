@@ -37,6 +37,11 @@ export class Visitor {
     return new URL(path, base.endsWith('/') ? base : base + '/').toString();
   }
 
+  /** The page if one is open, without opening one. */
+  get openPage(): Page | undefined {
+    return this._page;
+  }
+
   /** The current page, opening the Library at `startPath` (the home page) if nothing is open yet. */
   async page(): Promise<Page> {
     if (!this._page) await this.goto(this.urlFor('Library', this.startPath));

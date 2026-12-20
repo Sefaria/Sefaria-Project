@@ -40,6 +40,8 @@ export class AssistantSettingsFake {
   refuseNextEdit = false;
   /** POST /api/profile (the assistant on/off switch) fails. */
   accountSaveFails = false;
+  /** Calls to the assistant's server that have reached the fake, answered or not (see sentActions). */
+  arrived = 0;
   /** What the page sent, in order. */
   readonly calls: { action: string; body: any }[] = [];
   /** POSTs to /api/profile, as the settings objects the page sent. */
@@ -54,18 +56,14 @@ export class AssistantSettingsFake {
     waiting.forEach((release) => release());
   }
 
-  get holding(): boolean {
-    return this.held.length > 0;
-  }
-
   private hold(): Promise<void> {
     return new Promise((resolve) => this.held.push(resolve));
   }
 
-  /** The actions the page has sent to the assistant's server, read in the page itself, so a step can
-   *  tell that nothing was sent without waiting for the network. */
+  /** The actions the page has sent to the assistant's server, in this tab and across its reloads, read
+   *  in the page itself, so a step can tell that nothing was sent without waiting for the network. */
   static async sentActions(page: Page): Promise<string[]> {
-    return page.evaluate(() => (window as any).__laSentActions || []);
+    return page.evaluate(() => JSON.parse(sessionStorage.getItem('laSentActions') || '[]'));
   }
 
   callsTo(action: string) {
@@ -133,15 +131,19 @@ export class AssistantSettingsFake {
 
   /** Answers both calls for every page of the context, including pages opened later. */
   async install(context: BrowserContext): Promise<void> {
-    // Records each personalization call's action in the page as it is made (see sentActions).
+    // Records each personalization call's action in the tab as it is made (see sentActions). Kept in
+    // sessionStorage, so the record survives a reload.
     await context.addInitScript(() => {
       const w = window as any;
       const original = w.fetch;
-      w.__laSentActions = [];
       w.fetch = function (input: any, init?: any) {
         try {
           const url = String((input && input.url) || input);
-          if (/\/v2\/personalization\/settings$/.test(url)) w.__laSentActions.push(JSON.parse(init.body).action);
+          if (/\/v2\/personalization\/settings$/.test(url)) {
+            const sent = JSON.parse(sessionStorage.getItem('laSentActions') || '[]');
+            sent.push(JSON.parse(init.body).action);
+            sessionStorage.setItem('laSentActions', JSON.stringify(sent));
+          }
         } catch (e) {
           // not a call to record
         }
@@ -165,6 +167,7 @@ export class AssistantSettingsFake {
   private async onAssistant(route: Route) {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: this.cors(route) });
+    this.arrived += 1;
     if (this.assistantServer === 'unreachable') return route.abort('failed');
     const body = request.postDataJSON() || {};
     this.calls.push({ action: body.action, body });

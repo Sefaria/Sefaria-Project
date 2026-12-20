@@ -51,13 +51,20 @@ const fakeOf = async (visitor: Visitor) => (await setup(visitor)).fake;
 
 // The fake holds the answers that show an in-flight state ("Saving changes…", "Updating…").
 // A step that checks that state ("I see" one of these keys) keeps them held, so it sees the state
-// for certain; any other step lets them go first, so it sees what the answer brought.
+// for certain; any other step lets them go first, so it sees what the answer brought. A click can
+// finish before its call reaches the fake, so the hook first waits until every call the page has
+// sent has arrived (the profile save is checked on arrival by the step that turns the switch off).
 const IN_FLIGHT = ['assistant_settings.save_status.saving', 'assistant_settings.profile.edit.busy.button'];
 BeforeStep(async ({ $step, visitor }) => {
   const setupDone = visitor.notes.assistant as Setup | undefined;
-  if (!setupDone || !setupDone.fake.holding) return;
-  if (IN_FLIGHT.some((key) => $step.title === `I see "${key}"`)) return;
-  setupDone.fake.releaseHeld();
+  const page = visitor.openPage;
+  if (!setupDone || !page || IN_FLIGHT.some((key) => $step.title === `I see "${key}"`)) return;
+  const { fake } = setupDone;
+  const sent = (await AssistantSettingsFake.sentActions(page)).length;
+  await expect
+    .poll(() => fake.arrived, { timeout: t(10000), message: 'every call the page sent reached the fake' })
+    .toBeGreaterThanOrEqual(sent);
+  fake.releaseHeld();
 });
 After(async ({ visitor }) => {
   (visitor.notes.assistant as Setup | undefined)?.fake.releaseHeld();
