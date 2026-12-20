@@ -1073,5 +1073,8 @@
     "currently_learning.welcome.book_lead": "You were last learning",
     "connections_panel.save_to_favorites": "Save to Favorites",
     "connections_panel.saved_to_favorites": "Saved to Favorites",
-    "user_history_panel.saved_empty.star_hint": "Click the star icon on texts or sheets to save them here."
+    "user_history_panel.saved_empty.star_hint": "Click the star icon on texts or sheets to save them here.",
+    "reader_controls.change_translation": "Change translation",
+    "reader_controls.change_translation_short": "Change",
+    "header.log_out": "Log Out"
 }

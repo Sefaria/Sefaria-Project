@@ -49,11 +49,14 @@ const LibraryAssistantHeaderLink = () => {
   );
 };
 
-const AuthNavLink = ({ flow, openURL, close, children }) => {
+// The desktop account dropdown's item classes; the mobile menu passes its own
+const AUTH_NAV_LINK_DROPDOWN_CLASSES = 'interfaceLinks-option int-bi dropdownItem';
+
+const AuthNavLink = ({ flow, openURL, close, className = AUTH_NAV_LINK_DROPDOWN_CLASSES, children }) => {
   const href = `/${flow}`;
   return (
     <a
-      className="interfaceLinks-option int-bi dropdownItem"
+      className={className}
       href={href}
       onClick={(e) => {
         e.preventDefault();
@@ -69,6 +72,7 @@ AuthNavLink.propTypes = {
   flow: PropTypes.oneOf(['login', 'register']).isRequired,
   openURL: PropTypes.func.isRequired,
   close: PropTypes.func,
+  className: PropTypes.string,
   children: PropTypes.node.isRequired,
 };
 
@@ -470,30 +474,25 @@ Header.propTypes = {
   libraryAssistant: PropTypes.bool,
 };
 
-const LoggedOutButtons = ({ mobile, loginOnly, openURL, close }) => {
-  const classes = classNames({ accountLinks: !mobile, anon: !mobile });
-
-  return (
-    <div className={classes}>
-      {loginOnly && (
-        <AuthNavLink flow="login" openURL={openURL} close={close}>
-          {mobile ? <img src="/static/icons/login.svg" alt={Sefaria._('header.login')} /> : null}
-          <InterfaceText>header.log_in</InterfaceText>
-        </AuthNavLink>
-      )}
-      {loginOnly ? null : (
-        <span>
-          <AuthNavLink flow="register" openURL={openURL} close={close}>
-            {mobile ? <img src="/static/icons/login.svg" alt={Sefaria._('header.login')} /> : null}
-            <InterfaceText>header.sign_up</InterfaceText>
-          </AuthNavLink>
-          <AuthNavLink flow="login" openURL={openURL} close={close}>
-            <InterfaceText>header.log_in</InterfaceText>
-          </AuthNavLink>
-        </span>
-      )}
-    </div>
-  );
+// Sign up / Log in as one row at the top of the mobile menu, so logged-out users see them as soon as the menu opens.
+// common.sign_up + auth.log_in_link: a matching pair in both languages (Sign Up / Log In, להרשמה / להתחברות)
+const MobileAuthRow = ({ openURL, close }) => (
+  <div className="mobileAuthRow">
+    <img src="/static/icons/profile.svg" alt="" />
+    <AuthNavLink flow="register" openURL={openURL} close={close} className="signupLink">
+      <InterfaceText>common.sign_up</InterfaceText>
+    </AuthNavLink>
+    <span className="mobileAuthRowSeparator" aria-hidden="true">
+      •
+    </span>
+    <AuthNavLink flow="login" openURL={openURL} close={close} className="loginLink">
+      <InterfaceText>auth.log_in_link</InterfaceText>
+    </AuthNavLink>
+  </div>
+);
+MobileAuthRow.propTypes = {
+  openURL: PropTypes.func.isRequired,
+  close: PropTypes.func,
 };
 
 const MobileNavMenu = ({
@@ -529,6 +528,7 @@ const MobileNavMenu = ({
           hideHebrewKeyboard={true}
         />
       </div>
+      {!Sefaria._uid && <MobileAuthRow openURL={openURL} close={close} />}
       {module === Sefaria.LIBRARY_MODULE && (
         <>
           <a href="/texts" onClick={close} className="textsPageLink">
@@ -679,15 +679,14 @@ const MobileNavMenu = ({
           <InterfaceText>header.more_from_sefaria</InterfaceText>
         </a>
 
-        <hr />
-
-        {Sefaria._uid ? (
-          <a href={Sefaria.getLogoutUrl()} className="logout">
-            <img src="/static/icons/logout.svg" alt={Sefaria._('header.logout')} />
-            <InterfaceText>header.logout</InterfaceText>
-          </a>
-        ) : (
-          <LoggedOutButtons mobile={true} loginOnly={false} openURL={openURL} close={close} />
+        {Sefaria._uid && (
+          <>
+            <hr />
+            <a href={Sefaria.getLogoutUrl()} className="logout">
+              <img src="/static/icons/logout.svg" alt="" />
+              <InterfaceText>header.log_out</InterfaceText>
+            </a>
+          </>
         )}
 
         <hr />

@@ -131,6 +131,32 @@ class VerificationTest(DeveloperApiTestCase):
         self.assertEqual(mimetype, "text/html")
         self.assertIn('href="%s"' % link, html)
 
+    def test_the_confirmation_email_uses_the_reading_pane_width(self):
+        self.call("post", "confirmation")
+
+        self.assertNotIn("max-width", mail.outbox[0].alternatives[0][0])
+
+    def test_the_confirmation_email_is_in_hebrew_for_a_hebrew_interface(self):
+        self.client.cookies["interfaceLang"] = "hebrew"
+
+        self.call("post", "confirmation")
+
+        message = mail.outbox[0]
+        html = message.alternatives[0][0]
+        self.assertEqual(message.subject, "אישור כתובת הדוא״ל להגדרות המפתחים בספריא")
+        self.assertIn("הקישור בתוקף ל־3 ימים.", message.body)
+        self.assertIn('<html lang="he" dir="rtl">', html)
+        self.assertIn("הקישור בתוקף ל־3 ימים.", html)
+
+    def test_the_confirmation_email_is_in_english_for_an_english_interface(self):
+        self.client.cookies["interfaceLang"] = "english"
+
+        self.call("post", "confirmation")
+
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "Confirm your email for Sefaria Developer Settings")
+        self.assertIn('<html lang="en" dir="ltr">', message.alternatives[0][0])
+
     def test_the_confirmation_email_turns_off_mandrill_click_tracking(self):
         self.call("post", "confirmation")
 
@@ -635,6 +661,54 @@ class ProjectTest(DeveloperApiTestCase):
         self.assertFalse(row.is_published, "going private unpublishes; staff republish if it goes public again")
         self.assertNotIn(row.id, gallery_ids())
         self.assertIsNotNone(state["projects"][0]["consentWithdrawnAt"])
+
+    def test_a_public_project_needs_a_website(self):
+        for fields in ({}, {"poweredBy": PUBLISH_ANSWERS}):
+            body = {"project": {**PROJECT, "visibility": "public", "websiteUrl": "", **fields}}
+            status, state = self.call("post", "projects", body)
+            self.assertEqual(status, 400, fields)
+            self.assertEqual(state["error"], developer.WEBSITE_REQUIRED_ERROR)
+        self.assertFalse(ApiProject.objects.filter(owner=self.user).exists())
+
+    def test_a_private_project_is_made_without_a_website(self):
+        project = self.create_project(websiteUrl="")
+
+        self.assertEqual(project["websiteUrl"], "")
+
+    def test_publishing_a_project_without_a_website_is_refused(self):
+        project = self.create_project(websiteUrl="")
+        body = {"project": {**PROJECT, "websiteUrl": "", "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+
+        status, state = self.call("post", "projects/" + project["id"], body)
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.WEBSITE_REQUIRED_ERROR)
+        row = ApiProject.objects.get(id=int(project["id"])).profile
+        self.assertTrue(row.request_not_to_publish)
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_the_website_of_a_public_project_cannot_be_removed(self):
+        project = self.create_project(visibility="public")
+        body = {"project": {**PROJECT, "name": "Renamed", "websiteUrl": "", "visibility": "public"}}
+
+        status, state = self.call("post", "projects/" + project["id"], body)
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.WEBSITE_REQUIRED_ERROR)
+        row = ApiProject.objects.get(id=int(project["id"])).profile
+        self.assertEqual((row.project_name, row.project_link), (PROJECT["name"], PROJECT["websiteUrl"]))
+        self.assertIn(row.id, gallery_ids())
+
+    def test_making_a_public_project_private_can_remove_its_website(self):
+        project = self.create_project(visibility="public")
+        body = {"project": {**PROJECT, "websiteUrl": "", "visibility": "private"}}
+
+        status, state = self.call("post", "projects/" + project["id"], body)
+
+        self.assertEqual(status, 200, state)
+        row = ApiProject.objects.get(id=int(project["id"])).profile
+        self.assertEqual(row.project_link, "")
+        self.assertTrue(row.request_not_to_publish)
 
     def publish(self, project_id):
         body = {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
@@ -1249,6 +1323,19 @@ def test_the_website_must_be_on_a_public_host_name():
         "https://example.xn--p1ai",
     ):
         assert clean_project_fields({**base, "websiteUrl": good})["websiteUrl"] == good
+
+
+def test_only_a_public_project_needs_a_website():
+    from powered_by.developer import WEBSITE_REQUIRED_ERROR, InputError, clean_project_fields
+
+    for website in ("", "   "):
+        with pytest.raises(InputError, match=re.escape(WEBSITE_REQUIRED_ERROR)):
+            clean_project_fields({"name": "Daf Portal", "visibility": "public", "websiteUrl": website})
+        assert (
+            clean_project_fields({"name": "Daf Portal", "visibility": "private", "websiteUrl": website})["websiteUrl"]
+            == ""
+        )
+    assert clean_project_fields({"name": "Daf Portal", "visibility": "private"})["websiteUrl"] == ""
 
 
 def test_check_restrictable_refuses_shared_hosts_and_single_labels():

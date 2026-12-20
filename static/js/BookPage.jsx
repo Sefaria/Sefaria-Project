@@ -36,6 +36,7 @@ import ReactTags from 'react-tag-autocomplete';
 import ReaderDisplayOptionsMenu from './ReaderDisplayOptionsMenu';
 import { DropdownMenu } from './common/DropdownMenu';
 import { getCsrfToken } from './sefaria/csrf';
+import { UnreleasedBadge, releaseBookButtons } from './ReleaseTools';
 
 class BookPage extends Component {
   // Menu for the Table of Contents for a single text
@@ -211,7 +212,7 @@ class BookPage extends Component {
 
     const tabs = [{ id: 'contents', title: { en: 'Contents', he: Sefaria._('common.contents') } }];
     if (this.isBookToc()) {
-      tabs.push({ id: 'versions', title: { en: 'Versions', he: Sefaria._('book_page.versions') } });
+      tabs.push({ id: 'versions', title: Sefaria._bilingual('book_page.versions_and_licenses') });
     }
     const renderTab = (t) => (
       <div className={classNames({ tab: 1, noselect: 1 })}>
@@ -274,8 +275,17 @@ class BookPage extends Component {
                 <div className="tocTop">
                   <div className="tocTitle" role="heading" aria-level="1">
                     <div className="tocTitleControls">
-                      <CategoryHeader type="books" toggleButtonIDs={['section', 'edit']} data={title}>
+                      <CategoryHeader
+                        type="books"
+                        toggleButtonIDs={['section', 'edit']}
+                        actionButtons={releaseBookButtons(
+                          title,
+                          this.state.indexDetails && this.state.indexDetails.unreleased
+                        )}
+                        data={title}
+                      >
                         <ContentText text={{ en: title, he: heTitle }} />
+                        <UnreleasedBadge unreleased={this.state.indexDetails && this.state.indexDetails.unreleased} />
                       </CategoryHeader>
                     </div>
                     {this.props.multiPanel &&
