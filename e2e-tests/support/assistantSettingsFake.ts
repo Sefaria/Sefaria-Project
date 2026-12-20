@@ -86,7 +86,9 @@ export class AssistantSettingsFake {
   }
 
   private handle(action: string, body: any): { status: number; json: any; held?: boolean } {
-    if (WRITES.has(action) && this.tooManyChanges) return { status: 429, json: { error: 'quota' } };
+    // Held like the other in-flight answers: a switch shows the reader's choice until its refusal arrives and then
+    // turns back, so the step that flips it can see the flip before the refusal undoes it.
+    if (WRITES.has(action) && this.tooManyChanges) return { status: 429, json: { error: 'quota' }, held: true };
     switch (action) {
       case 'get':
         return { status: 200, json: this.state() };
