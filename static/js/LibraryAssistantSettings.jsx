@@ -518,7 +518,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   // (a State by default). On failure, or a reply that is not usable, sets the message and returns null.
   // Writes count as saves for the header's status and run one after another; reads do not.
   // Analytics (assistantSettingsAnalytics.js): one action_completed per answer to a switch, Update profile or Clear
-  // profile. Instructions are reported by their own buttons.
+  // profile, and one per Instructions save (sent only by Update or Clear).
   const reportOutcome = useRef(() => {});
   reportOutcome.current = (action, body, res, failure) => {
     if (action === 'toggle' && body && (body.target === 'profile' || body.target === 'instructions')) {
@@ -528,6 +528,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
     } else if (action === 'edit_profile') {
       const refused = !!res && !!res.edit && res.edit.status === 'refused';
       AssistantAnalytics.completed('profile_updated', refused ? 'refused' : failure);
+    } else if (action === 'set_instructions') {
+      AssistantAnalytics.completed(body && body.text ? 'instructions_saved' : 'instructions_cleared', failure);
     }
   };
   const call = useCallback(
