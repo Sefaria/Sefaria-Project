@@ -107,9 +107,10 @@ spec:
           {{- if $rl.headers }}
           xRateLimitHeaders: DraftVersion03
           {{- end }}
-  responseOverride:                                # agent-readable 429 (product spec)
-    {{- if and .Values.keda.enabled .Values.keda.splash.enabled }}
+  {{- if and .Values.keda.enabled .Values.keda.splash.enabled }}
+  responseOverride:
     # The KEDA splash override rides here: two BackendTrafficPolicies on one HTTPRoute do not merge.
+    # The 429 body is rewritten in the EnvoyExtensionPolicy (Lua), not here: a 429 override here drops Envoy's Retry-After and x-ratelimit-* headers.
     - match:
         statusCodes:
           {{- toYaml .Values.keda.splash.statusCodes | nindent 10 }}
@@ -119,15 +120,5 @@ spec:
           type: Inline
           inline: |
 {{ .Values.keda.splash.body | nindent 12 }}
-    {{- end }}
-    - match:
-        statusCodes:
-          - type: Value
-            value: 429
-      response:
-        contentType: application/json
-        statusCode: 429
-        body:
-          type: Inline
-          inline: '{"error":"Too many requests for this project in the current window, or its monthly quota for this product is used up.","code":"rate_limited","help":"{{ .Values.authService.helpURL }}rate_limited","project":"%REQ(x-sefaria-project)%","tier":"%REQ(x-sefaria-tier)%","meter":"%REQ(x-sefaria-meter)%"}'
+  {{- end }}
 {{- end }}

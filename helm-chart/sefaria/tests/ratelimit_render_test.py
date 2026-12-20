@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Renders the auth rate-limit BackendTrafficPolicy and checks its four rules: order, one shared counter per caller,
-no fixed Retry-After (Envoy Gateway computes it), shadowMode only when asked, rate-limit headers only when asked.
+no 429 responseOverride (Envoy keeps its computed Retry-After; the body is a Lua rewrite), shadowMode only when asked, rate-limit headers only when asked.
 
 Needs helm and PyYAML. Run from the repository root: python3 helm-chart/sefaria/tests/ratelimit_render_test.py
 """
@@ -34,6 +34,22 @@ def policy(*extra):
     return found[0]
 
 
+def lua_429_entries(*extra):
+    cmd = ["helm", "template", "t", str(CHART)]
+    for v in BASE + list(extra):
+        cmd += ["--set", v]
+    out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+    docs = [d for d in yaml.safe_load_all(out) if d]
+    eps = [d for d in docs if d.get("kind") == "EnvoyExtensionPolicy"]
+    assert len(eps) == 1, f"expected one EnvoyExtensionPolicy, got {len(eps)}"
+    help_url = yaml.safe_load((CHART / "values.yaml").read_text())["authService"]["helpURL"]
+    return [
+        e
+        for e in eps[0]["spec"]["lua"]
+        if "envoy_on_response" in e["inline"] and '"rate_limited"' in e["inline"] and help_url in e["inline"]
+    ]
+
+
 def rules(p):
     return p["spec"]["rateLimit"]["global"]["rules"]
 
@@ -63,8 +79,10 @@ def main():
     check_order(rs)
     assert all(r.get("shared") is True for r in rs), "every rule must be shared"
     for o in p["spec"].get("responseOverride", []):
-        names = [h["name"].lower() for h in o.get("response", {}).get("header", {}).get("set", [])]
-        assert "retry-after" not in names, "no fixed Retry-After header"
+        codes = [c.get("value") for c in o.get("match", {}).get("statusCodes", [])]
+        assert 429 not in codes, "no responseOverride for 429 (it drops Envoy's Retry-After and x-ratelimit headers)"
+    assert lua_429_entries(), "EnvoyExtensionPolicy has the 429 Lua rewrite when rate limiting is on"
+    assert not lua_429_entries("authService.rateLimit.enabled=false"), "no 429 Lua rewrite when rate limiting is off"
     assert all("shadowMode" not in r for r in rs), "no shadowMode by default"
     assert all("xRateLimitHeaders" not in r for r in rs), "no xRateLimitHeaders by default"
 

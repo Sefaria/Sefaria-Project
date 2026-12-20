@@ -48,4 +48,18 @@ spec:
             request_handle:headers():remove("X-Original-Forwarded-For")
           end
         end
+{{- if and .Values.authService.enabled .Values.authService.rateLimit.enabled }}
+    - type: Inline
+      inline: |
+        -- The gateway's 429 keeps Envoy's computed Retry-After and x-ratelimit-* headers; a
+        -- BackendTrafficPolicy responseOverride would drop them (tested 2026-12-20). Only the body is rewritten here.
+        function envoy_on_response(response_handle)
+          local h = response_handle:headers()
+          if h:get(":status") == "429" and h:get("retry-after") then
+            local body = '{"error":"Too many requests for this caller in the current window, or its monthly quota is used up.","code":"rate_limited","help":"{{ .Values.authService.helpURL }}rate_limited"}'
+            response_handle:body(true):setBytes(body)
+            h:replace("content-type", "application/json")
+          end
+        end
+{{- end }}
 {{- end }}
