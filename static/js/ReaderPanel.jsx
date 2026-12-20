@@ -21,6 +21,7 @@ import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
 import MySiddurSheet, { Settings2Icon, mySiddurLabel } from './MySiddurSheet';
+import MySiddurMenuNote, { markMySiddurMenuNotePending } from './MySiddurMenuNote';
 import {
   hasChoice,
   goTo,
@@ -499,6 +500,11 @@ class ReaderPanel extends Component {
     // The ref the reader is actually looking at.
     return this.state.currentlyVisibleRef || this.currentRef();
   }
+  saveMySiddurChoice(nusach, book) {
+    // Save to my account, logged in: save, then point out My Siddur's new place in the menu.
+    this.applyMySiddurChoice(nusach, book);
+    markMySiddurMenuNotePending(); // after the choice is set, which the note checks for
+  }
   applyMySiddurChoice(nusach, book) {
     // Save (logged in) or keep for the visit (logged out), then open the chosen siddur at the
     // reader's place if it is not the one open, through the app's own navigation.
@@ -538,6 +544,7 @@ class ReaderPanel extends Component {
     // again in between; and the login page is a full page load, the same page (header and all)
     // that /login gives anywhere on the site.
     setChoice(nusach, book);
+    markMySiddurMenuNotePending(); // shows once they're back, logged in
     this.setState({ mySiddurLeaving: true });
     // Back from login out of the browser's page cache: the choice is kept for the visit, so the
     // sheet closes rather than staying frozen.
@@ -1469,7 +1476,7 @@ class ReaderPanel extends Component {
               currentBook={this.currentBook()}
               opener={this.state.mySiddurOpener}
               loggedIn={!!Sefaria._uid}
-              onSave={this.applyMySiddurChoice}
+              onSave={this.saveMySiddurChoice}
               onContinue={this.continueWithoutSaving}
               onLogin={this.loginWithMySiddurChoice}
               onClose={this.handleMySiddurClose}
@@ -1732,6 +1739,7 @@ class ReaderControls extends Component {
         <div className="leftButtons">
           {this.props.multiPanel ? <CloseButton onClick={this.props.closePanel} /> : null}
           {this.props.multiPanel ? null : <MenuButton onClick={this.props.openMobileNavMenu} />}
+          {this.props.multiPanel ? null : <MySiddurMenuNote anchorSelector=".readerNavMenuMenuButton" />}
           <SaveButton placeholder={true} />
         </div>
       );

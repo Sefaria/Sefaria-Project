@@ -19712,3 +19712,150 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 /* Blind-pass 29a (Penina, 2026-12-09): "We'll save just the domain" sits on its own line above the website hint, in the
    field's text colour. The empty live region takes no space. */
 .devPocPage .devE-domainNote:not(:empty) { display: block; margin-bottom: 4px; /* spacing-xs */ color: var(--darkest-grey, #000); }
+
+/* My Siddur's menu note: after the first Save to my account, a note hangs from the mobile menu button once.
+   Copied from Currently Learning's first-read note (currently-learning.css on design/currently-learning:
+   .clWelcome, .clWelcome-b, .clWelcomeCaret, .clToast*, .clWelcomeClose, the icon circle). PARALLEL COMPONENT:
+   once Currently Learning merges, both should share one set of classes. Only change: it hangs from the start side. */
+.mySiddurMenuNote {
+  position: absolute;
+  top: calc(100% + var(--spacing-large));
+  inset-inline-start: var(--spacing-small);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-small);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--spacing-large));
+  padding-block: var(--spacing-small);
+  padding-inline: var(--spacing-large) var(--spacing-xsmall);
+  background: var(--surface-page);
+  border: var(--border-width-thin) solid var(--border-focus);
+  border-radius: var(--global-dimension-150);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.14)); /* NO TOKEN: as Currently Learning */
+  color: var(--text-primary);
+  text-align: start;
+  line-height: normal; /* the reader bar sets 60px */
+  cursor: default;
+  z-index: 3;
+}
+.mySiddurMenuNote p {
+  margin: 0;
+}
+.mySiddurMenuNoteCaret {
+  position: absolute;
+  top: -10px;
+  inset-inline-start: var(--my-siddur-caret-start, 14px);
+  width: 18px;
+  height: 18px;
+  background: var(--surface-page);
+  border-top: var(--border-width-thin) solid var(--border-focus);
+  border-left: var(--border-width-thin) solid var(--border-focus);
+  border-top-left-radius: 2px;
+  transform: rotate(45deg);
+}
+.mySiddurMenuNoteBody {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: var(--spacing-xsmall);
+}
+.mySiddurMenuNoteTitle {
+  font-size: var(--sans-serif-body-font-size);
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+.mySiddurMenuNoteSub {
+  margin-top: var(--spacing-2xsmall) !important;
+  font-size: var(--sans-serif-small-font-size);
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.mySiddurMenuNoteClose {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-5xlarge);
+  height: var(--spacing-5xlarge);
+  margin-top: calc(var(--spacing-xsmall) + 11.2px - var(--spacing-5xlarge) / 2);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--icon-muted);
+  cursor: pointer;
+}
+.mySiddurMenuNoteClose svg {
+  width: var(--icon-small); /* 12px, as Currently Learning's desktop note; the tap area stays 44px */
+  height: var(--icon-small);
+}
+.mySiddurMenuNoteClose path {
+  stroke-width: 2.4px; /* NO TOKEN: as Currently Learning's desktop note, so the smaller ✕ doesn't look faint */
+}
+.mySiddurMenuNoteClose:hover {
+  color: var(--action-primary);
+}
+.mySiddurMenuNoteClose:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: -4px;
+}
+.mySiddurMenuNoteName {
+  font-weight: 600; /* NO TOKEN: the codebase's semibold */
+  white-space: nowrap; /* the icon stays with its name */
+  color: var(--text-primary); /* darker than the sentence around it, so the menu item stands out */
+}
+.mySiddurMenuNoteIcon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+  color: var(--text-primary); /* matches the name beside it */
+}
+.mySiddurMenuNoteIcon path {
+  stroke-width: 2.5px; /* NO TOKEN: a heavier line to match the semibold name */
+}
+/* The soft circle behind the menu button while the note shows */
+.leftButtons:has(.mySiddurMenuNote) .readerNavMenuMenuButton,
+.header .headerInner.mobile > div:first-child:has(.mySiddurMenuNote) .menuButton {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--icon-default);
+}
+.leftButtons:has(.mySiddurMenuNote) .readerNavMenuMenuButton::before,
+.header .headerInner.mobile > div:first-child:has(.mySiddurMenuNote) .menuButton::before {
+  content: "";
+  position: absolute;
+  width: var(--spacing-3xlarge);
+  height: var(--spacing-3xlarge);
+  border-radius: 50%;
+  background: var(--surface-highlighted);
+  z-index: -1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mySiddurMenuNote {
+    animation: my-siddur-note-fade-in 0.2s ease-out;
+  }
+}
+.mySiddurMenuNote.mySiddurMenuNoteFading {
+  animation: my-siddur-note-fade-out 0.3s ease-in forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mySiddurMenuNote.mySiddurMenuNoteFading {
+    animation-duration: 0.2s;
+  }
+}
+@keyframes my-siddur-note-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes my-siddur-note-fade-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes my-siddur-note-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+}

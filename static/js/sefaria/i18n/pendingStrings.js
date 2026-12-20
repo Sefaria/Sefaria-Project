@@ -13,6 +13,8 @@ const PendingStrings = {
     'my_siddur.title': 'My Siddur',
     'my_siddur.versions': 'Siddurim',
     'my_siddur.switched': 'Opened in your siddur',
+    'my_siddur.menu_note_title': 'Your siddur is saved',
+    'my_siddur.menu_note_body': 'Tap {name} in the menu to get back to your nusach anytime.', // {name}: the menu item's icon and bold name
   },
   he: {
     'my_siddur.preferences': 'העדפות',
@@ -25,6 +27,8 @@ const PendingStrings = {
     'my_siddur.title': 'הסידור שלי',
     'my_siddur.versions': 'סידורים',
     'my_siddur.switched': 'נפתח בסידור שלך',
+    'my_siddur.menu_note_title': 'הסידור שלך נשמר',
+    'my_siddur.menu_note_body': 'לחיצה על {name} בתפריט תחזיר אותך בדיוק לנוסח שלך.',
   },
 };
 

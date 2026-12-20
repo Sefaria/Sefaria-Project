@@ -24,6 +24,7 @@ import Util from './sefaria/util';
 import Button from './common/Button';
 import LibraryAssistantStar from './LibraryAssistantStar';
 import { hasChoice, isSiddurPersonalizationOn, siddurUrl } from './sefaria/siddur';
+import MySiddurMenuNote from './MySiddurMenuNote';
 
 // The "✦ Library Assistant" pill in the header, just before search: opens the assistant widget
 const LibraryAssistantHeaderLink = () => {
@@ -401,6 +402,7 @@ const Header = (props) => {
         <button onClick={props.onMobileMenuButtonClick} aria-label={Sefaria._('header.menu')} className="menuButton">
           <i className="fa fa-bars"></i>
         </button>
+        <MySiddurMenuNote anchorSelector=".menuButton" />
       </div>
 
       <div className="mobileHeaderCenter">{Sefaria._siteSettings.TORAH_SPECIFIC && logo}</div>
