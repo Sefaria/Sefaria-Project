@@ -20,7 +20,13 @@ jest.mock('../sefaria/sefaria', () => {
   return {
     __esModule: true,
     // A key missing from en.json reads as its ID, as on the site; the button-name test catches one.
-    default: { interfaceLang: 'english', _: (k) => k, _keyedString: (id) => en[id] ?? id, _v: (text) => text.en },
+    default: {
+      interfaceLang: 'english',
+      _: (k) => k,
+      _keyedString: (id) => en[id] ?? id,
+      _v: (text) => text.en,
+      _i18nInterfaceStrings: { en },
+    },
   };
 });
 // The component imports the page's jQuery; tests hand it the `global.$` each test sets up.
@@ -412,6 +418,20 @@ describe('LibraryAssistantSettings', () => {
     expect(q('#laInstructionsClear').textContent).toBe('Clear');
     expect([en['common.save'], en['common.clear']]).toEqual(['Save', 'Clear']);
     expect([he['common.save'], he['common.clear']]).toEqual(['שמירה', 'נקה']);
+  });
+
+  it('names the buttons with the Instructions keys once Weblate delivers them', async () => {
+    const strings = Sefaria._i18nInterfaceStrings.en;
+    strings['assistant_settings.instructions.update.button'] = 'Update instructions';
+    strings['assistant_settings.instructions.clear.button'] = 'Clear instructions';
+    try {
+      await render();
+      expect(q('#laInstructionsUpdate').textContent).toBe('Update instructions');
+      expect(q('#laInstructionsClear').textContent).toBe('Clear instructions');
+    } finally {
+      delete strings['assistant_settings.instructions.update.button'];
+      delete strings['assistant_settings.instructions.clear.button'];
+    }
   });
 
   it('asks before leaving the page while the Instructions hold text not sent, and not once Update sent it', async () => {
