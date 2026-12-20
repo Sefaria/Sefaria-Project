@@ -20,7 +20,7 @@ from sefaria.model import *
 from sefaria.settings import CELERY_ENABLED, USE_VARNISH
 
 if USE_VARNISH:
-    from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
+    from sefaria.system.varnish.wrapper import invalidate_ref
 
 logger = structlog.get_logger(__name__)
 
@@ -105,7 +105,6 @@ def _invalidate_version_title_rename(
         return
     try:
         oref = Ref(index_title)
-        invalidate_linked(oref)
         invalidate_ref(oref, lang, old_version_title)
         invalidate_ref(oref, lang, new_version_title)
     except Exception as e:
