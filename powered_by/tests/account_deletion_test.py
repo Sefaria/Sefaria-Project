@@ -75,6 +75,14 @@ class DeleteAccountTest(TestCase):
         self.assert_account_gone()
 
     @override_settings(DEVELOPER_SETTINGS_ENABLED=False)
+    def test_deleting_an_account_asks_the_library_assistant_to_delete_its_personalization(self):
+        with patch("sefaria.utils.chatbot.delete_chatbot_personalization", return_value=False) as delete:
+            self.assertTrue(delete_user_account(self.uid, confirm=False))
+
+        delete.assert_called_once_with(self.uid)
+        self.assert_account_gone()
+
+    @override_settings(DEVELOPER_SETTINGS_ENABLED=False)
     def test_deleting_an_account_removes_its_confirmation_throttle_document(self):
         db.developer_confirmation_throttle.insert_one({"uid": self.uid, "sends": []})
         db.developer_confirmation_throttle.insert_one({"uid": self.uid + 1, "sends": []})
