@@ -106,7 +106,6 @@ if USE_VARNISH:
         invalidate_all,
         invalidate_counts,
         invalidate_index,
-        invalidate_linked,
         invalidate_ref,
         invalidate_title,
     )
@@ -2331,9 +2330,7 @@ def version_bulk_delete_api(request):
 
             if USE_VARNISH:
                 try:
-                    oref = Ref(index_title)
-                    invalidate_linked(oref)
-                    invalidate_ref(oref, lang, version_title)
+                    invalidate_ref(Ref(index_title), lang, version_title)
                 except Exception as e:
                     logger.warning(f"Varnish invalidation failed for {index_title}: {e}")
 
