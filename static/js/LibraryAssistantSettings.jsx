@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { chatbotApiBaseUrl, laSettings } from './chatbotApi';
+import AssistantAnalytics, { errorCode, sourceFromLink } from './assistantSettingsAnalytics';
 import Sefaria from './sefaria/sefaria';
 import $ from './sefaria/sefariaJquery';
 import { InterfaceText } from './Misc';
@@ -512,6 +513,19 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   // Runs one action. On success returns the response; `accept` says what a usable reply looks like
   // (a State by default). On failure, or a reply that is not usable, sets the message and returns null.
   // Writes count as saves for the header's status and run one after another; reads do not.
+  // Analytics (assistantSettingsAnalytics.js): one action_completed per answer to a switch, Update profile or Clear
+  // profile. Instructions are reported by their own buttons.
+  const reportOutcome = useRef(() => {});
+  reportOutcome.current = (action, body, res, failure) => {
+    if (action === 'toggle' && body && (body.target === 'profile' || body.target === 'instructions')) {
+      AssistantAnalytics.completed(`${body.target}_${body.enabled ? 'enabled' : 'disabled'}`, failure);
+    } else if (action === 'clear_profile') {
+      AssistantAnalytics.completed('profile_cleared', failure);
+    } else if (action === 'edit_profile') {
+      const refused = !!res && !!res.edit && res.edit.status === 'refused';
+      AssistantAnalytics.completed('profile_updated', refused ? 'refused' : failure);
+    }
+  };
   const call = useCallback(
     async (action, body, accept = isState, sendOpts = {}) => {
       const saves = SAVE_ACTIONS.has(action);
@@ -526,6 +540,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
       }
       // 'ok', 'fail', or null when the server answered but made no change (a refused edit): neither saved nor failed.
       let result = 'fail';
+      let res;
+      let failure = null;
       const send = () =>
         laSettings(
           base,
@@ -535,7 +551,6 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
           action === 'get' ? { timeoutMs: LOAD_TIMEOUT_MS } : { timeoutMs: MUTATION_TIMEOUT_MS, ...sendOpts }
         );
       try {
-        let res;
         if (saves) {
           // Nothing outstanding: send right now (a teardown cannot wait for a microtask hop).
           const idle = outstanding.current === 0;
@@ -550,6 +565,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
         result = res && res.edit && res.edit.status === 'refused' ? null : 'ok';
         return res;
       } catch (e) {
+        failure = errorCode(e);
         if (!mounted.current) return null;
         // The server has not switched personalization on: there is nothing to show, and no error either.
         if (e && e.status === 404 && action === 'get') onUnavailable();
@@ -559,6 +575,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
         if (saves) outstanding.current -= 1;
         if (mounted.current) setInFlight((n) => Math.max(0, n - 1));
         if (saves) onSaving(-1, result, saveKey);
+        reportOutcome.current(action, body, result === 'fail' ? null : res, failure);
       }
     },
     [base, token, onSaving, onUnavailable]
@@ -820,7 +837,10 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
                   type="button"
                   className="laButton laButtonDangerSecondary"
                   disabled={off || busy}
-                  onClick={() => setConfirmClear(true)}
+                  onClick={() => {
+                    AssistantAnalytics.clicked('clear_profile');
+                    setConfirmClear(true);
+                  }}
                 >
                   <T>{STRINGS.clear}</T>
                 </button>
@@ -894,7 +914,10 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
 
       {confirmClear ? (
         <ClearDialog
-          onCancel={() => setConfirmClear(false)}
+          onCancel={() => {
+            AssistantAnalytics.clicked('cancel_clear_profile');
+            setConfirmClear(false);
+          }}
           onClear={async () => {
             setConfirmClear(false);
             setChanged(null);
@@ -983,7 +1006,12 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
   const sendAssistant = (on) => {
     inFlight.current = true;
     onSaving(1);
-    const fail = () => {
+    // `error`: a jqXHR when the request failed, or a code when the answer was not usable.
+    const fail = (error) => {
+      AssistantAnalytics.completed(
+        on ? 'assistant_enabled' : 'assistant_disabled',
+        typeof error === 'string' ? error : errorCode(error)
+      );
       inFlight.current = false;
       const waiting = wantedAssistant.current !== null;
       // Clicked back to the value the server has while this save ran: nothing is lost, so no failure to report.
@@ -1005,9 +1033,10 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
       timeout: MUTATION_TIMEOUT_MS,
       success: (data) => {
         if (!isJsonAnswer(data) || data.error) {
-          fail();
+          fail(isJsonAnswer(data) ? 'server_error' : 'logged_out');
           return;
         }
+        AssistantAnalytics.completed(on ? 'assistant_enabled' : 'assistant_disabled');
         inFlight.current = false;
         acked.current = on;
         onSaving(-1, 'ok', 'assistant');
@@ -1019,6 +1048,24 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
     });
     if (request && request.fail) request.fail(fail);
   };
+
+  // Analytics: one flow per visit to this tab. The tab stays mounted while hidden, so the flow follows `active`.
+  // The first visit came from the widget's link (?source=) or anything else (direct) when the page opened on this
+  // tab; every later one from a click on the tab.
+  const linkSource = useRef(undefined);
+  if (linkSource.current === undefined) linkSource.current = typeof window === 'undefined' ? null : sourceFromLink();
+  const openedOnTab = useRef(active);
+  const visits = useRef(0);
+  useEffect(() => {
+    if (!active) {
+      AssistantAnalytics.endFlow('settings_tab');
+      return;
+    }
+    const first = visits.current === 0 && openedOnTab.current;
+    visits.current += 1;
+    AssistantAnalytics.startFlow(first ? linkSource.current || 'direct' : 'settings_tab');
+  }, [active]);
+  useEffect(() => () => AssistantAnalytics.endFlow('navigated'), []);
 
   const off = !assistantOn;
   // The Personalized answers section: with no API base, or once the server said it has no personalization, there is
@@ -1060,7 +1107,13 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
               </h2>
               <p className="laHint" id="about-personalization">
                 <T>{STRINGS.personalizedAbout}</T>{' '}
-                <a className="laLink" href={STRINGS.learnMoreUrl} target="_blank" rel="noopener noreferrer">
+                <a
+                  className="laLink"
+                  href={STRINGS.learnMoreUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => AssistantAnalytics.clicked('learn_more', 'link')}
+                >
                   <T>{STRINGS.learnMore}</T>
                   <span className="sr-only">{STRINGS.newTab}</span>
                 </a>
