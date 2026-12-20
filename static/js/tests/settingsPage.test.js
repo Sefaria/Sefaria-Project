@@ -84,6 +84,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  delete global.laOnAssistantChanged;
   jest.clearAllTimers();
   jest.useRealTimers();
 });

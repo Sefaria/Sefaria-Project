@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -6,6 +6,9 @@ const FOCUSABLE =
 /* A modal dialog's keys: the given element takes focus when the dialog opens and focus returns to where it was on
    close, Tab stays inside the dialog, and Escape closes it. */
 export const useDialogKeys = (focusRef, onEscape) => {
+  // The latest onEscape, so the listener set up once on open never calls one from an earlier render.
+  const onEscapeRef = useRef(onEscape);
+  onEscapeRef.current = onEscape;
   useEffect(() => {
     const opener = typeof document !== 'undefined' ? document.activeElement : null;
     if (focusRef.current) {
@@ -13,7 +16,7 @@ export const useDialogKeys = (focusRef, onEscape) => {
     }
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onEscape();
+        onEscapeRef.current();
         return;
       }
       if (e.key !== 'Tab' || !focusRef.current) {

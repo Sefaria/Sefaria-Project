@@ -94,4 +94,12 @@ describe('useDialogKeys', () => {
     key('Escape');
     expect(onEscape).not.toHaveBeenCalled();
   });
+
+  it('calls the onEscape of the latest render, not the one from when it opened', () => {
+    const first = open(jest.fn());
+    const latest = open(jest.fn());
+    key('Escape');
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledTimes(1);
+  });
 });
