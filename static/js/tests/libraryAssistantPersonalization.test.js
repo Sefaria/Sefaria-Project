@@ -869,6 +869,27 @@ describe('LibraryAssistantSettings', () => {
     expect(q('.laSaveStatus').textContent).toBe('Changes saved');
   });
 
+  it('drops Changes not saved once the Instructions are back to the saved text', async () => {
+    await render();
+    global.fetch.mockImplementation(() => reply({}, 500));
+    await type(q('#laInstructionsText'), 'Short answers.');
+    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await flush();
+    expect(q('.laSaveStatus').textContent).toBe('Changes not saved');
+    await type(q('#laInstructionsText'), '');
+    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await flush();
+    expect(q('.laSaveStatus').textContent).not.toBe('Changes not saved');
+    expect(actions().filter((a) => a === 'set_instructions')).toHaveLength(1);
+  });
+
+  it('does not claim Changes saved when a field is left unchanged', async () => {
+    await render();
+    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await flush();
+    expect(q('.laSaveStatus').textContent).toBe('');
+  });
+
   it('sends every Instructions write with keepalive, so one running at unload is not cancelled', async () => {
     await render();
     const before = global.fetch.mock.calls.length;

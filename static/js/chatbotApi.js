@@ -26,6 +26,8 @@ export class ChatbotApiError extends Error {
 // Resolves to the parsed JSON; rejects with a ChatbotApiError {status, body} on an error status, or status 0 when
 // the server cannot be reached or does not answer within `timeoutMs` (when given).
 export const laSettings = async (base, token, action, body = {}, { timeoutMs, keepalive } = {}) => {
+  // No API base: nothing to call (a relative "null/v2/..." request would go to Sefaria itself).
+  if (!base) throw new ChatbotApiError(0);
   const controller = timeoutMs && typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {

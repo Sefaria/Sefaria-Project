@@ -95,6 +95,17 @@ describe('LibraryAssistantSettings', () => {
     expect(q('#laAssistant').checked).toBe(false);
   });
 
+  it('reports no failure when a save fails after the switch was clicked back to the saved value', async () => {
+    await mount();
+    await check(q('#laAssistant'), false);
+    await check(q('#laAssistant'), true);
+    await act(async () => ajaxRequest(0).failFn());
+    expect(global.$.ajax).toHaveBeenCalledTimes(1);
+    expect(q('#laAssistant').checked).toBe(true);
+    expect(q('#libraryAssistantSetting').textContent).not.toContain('Could not save the setting. Try again.');
+    expect(q('.laSaveStatus').textContent).not.toBe('Changes not saved');
+  });
+
   it('shows the switch as off for a user who has the assistant off', async () => {
     await mount({ libraryAssistantEnabled: false });
     expect(q('#laAssistant').checked).toBe(false);

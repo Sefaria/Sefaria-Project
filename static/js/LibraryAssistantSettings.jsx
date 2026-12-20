@@ -496,6 +496,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
     enqueueDraft(text, keepalive ? { keepalive: true } : {});
   };
   useEffect(() => {
+    // Set here too, so a StrictMode unmount and remount does not leave it false.
+    mounted.current = true;
     const onPageHide = () => teardownSave.current(true);
     window.addEventListener('pagehide', onPageHide);
     return () => {
@@ -693,6 +695,8 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
     // Reported before the write starts, so the header goes from "nothing" straight to "Saving changes…".
     if (onDirty) onDirty(text.length > MAX_TEXT ? 'over' : 'clean');
     if (text !== queuedDraft.current && text.length <= MAX_TEXT) enqueueDraft(text);
+    // Back to the saved text after a failed save: that failure no longer stands.
+    else if (text === savedDraft.current && text === queuedDraft.current) onSaving(0, 'settled', 'set_instructions');
   };
   // Tells the header whether the typed text is waiting to be saved ('dirty'), too long to be saved ('over'), or not.
   const reportDraft = (text) => {
@@ -917,12 +921,13 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
   const acked = useRef(!!props.libraryAssistantEnabled);
   const wantedAssistant = useRef(null);
   const tabMounted = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Set here too, so a StrictMode unmount and remount does not leave it false.
+    tabMounted.current = true;
+    return () => {
       tabMounted.current = false;
-    },
-    []
-  );
+    };
+  }, []);
   // Follow the acknowledged setting (a save that finished after this panel was remounted updates the page, not
   // this panel's own request), except while this panel's own optimistic change is in flight.
   useEffect(() => {
@@ -935,11 +940,17 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
   const onDirty = useCallback((state) => {
     if (tabMounted.current) setDraftState(state);
   }, []);
+  // 'settled': the reader is back at what the server holds, so an earlier failure of `kind` no longer stands (and
+  // nothing new is claimed as saved).
   const onSaving = useCallback((delta, result, kind = 'other') => {
     // A write queued at unmount finishes after the tab is gone.
     if (!tabMounted.current) return;
     setPending((n) => Math.max(0, n + delta));
     if (!result) return;
+    if (result === 'settled') {
+      if (failedKinds.current.delete(kind)) setSaved(failedKinds.current.size ? 'fail' : 'ok');
+      return;
+    }
     if (result === 'fail') failedKinds.current.add(kind);
     else failedKinds.current.delete(kind);
     setSaved(failedKinds.current.size ? 'fail' : 'ok');
@@ -969,10 +980,12 @@ const LibraryAssistantSettings = ({ active = true, ...props }) => {
     onSaving(1);
     const fail = () => {
       inFlight.current = false;
-      onSaving(-1, 'fail', 'assistant');
       const waiting = wantedAssistant.current !== null;
+      // Clicked back to the value the server has while this save ran: nothing is lost, so no failure to report.
+      const backToServer = waiting && wantedAssistant.current === acked.current;
+      onSaving(-1, backToServer ? 'settled' : 'fail', 'assistant');
       sendNextAssistant();
-      if (!tabMounted.current) return;
+      if (!tabMounted.current || backToServer) return;
       setSettingError(STRINGS.settingFailed);
       if (!waiting) setAssistantOn(acked.current);
     };

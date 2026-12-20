@@ -65,6 +65,11 @@ describe('laSettings', () => {
     expect(sent()).toEqual({ userId: 'tok', action: 'toggle', target: 'profile' });
   });
 
+  it('rejects with status 0 and calls nothing when there is no base', async () => {
+    await expect(laSettings(null, 'tok', 'get')).rejects.toMatchObject({ status: 0 });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('drops a trailing slash from the base', async () => {
     await laSettings(`${BASE}/`, 'tok', 'get');
     expect(global.fetch.mock.calls[0][0]).toBe(`${BASE}/v2/personalization/settings`);
