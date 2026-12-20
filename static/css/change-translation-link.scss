@@ -1,0 +1,142 @@
+// "Change translation" link beside the version title in the reader header
+// (replaces the "Want to change the translation?" banner).
+// The version title truncates; the link never does.
+// Loaded after s2.css, whose reader header rules these override.
+
+@import 'breakpoints';
+
+// Narrow layouts show the short label and a 44px tap area
+@mixin narrow-values {
+  --change-translation-long: none;
+  --change-translation-short: inline;
+  --change-translation-hit-area: -13px -4px; // 44px tall (house rule)
+  --change-translation-row-padding: 8px; // 4px tap-area overhang + 4px (DS spacing-xsmall) to the header icons
+}
+
+.readerControls {
+  // Side-by-side panels on desktop: each header is narrow though the window is wide,
+  // so the panel's own width decides too
+  &:has(.changeTranslationLink) {
+    container: reader-controls / inline-size;
+  }
+
+  .readerTextToc {
+    // Desktop values
+    --change-translation-long: inline;
+    --change-translation-short: none;
+    --change-translation-hit-area: -3px -2px; // 24px tall (WCAG 2.5.8)
+    --change-translation-row-padding: 0;
+
+    @include breakpoint(mobile) {
+      @include narrow-values;
+    }
+
+    // The reader's phone layout, which Django picks from the device rather than the window width
+    .singlePanel & {
+      @include narrow-values;
+    }
+
+    @container reader-controls (max-width: 600px) {
+      @include narrow-values;
+    }
+
+    // Only headers with the link, or a shown tooltip: keep the focus ring, tap area and tooltip from being clipped
+    .readerTextTocBox:has(.changeTranslationLink, .readerTextVersionTip.tooltip-toggle) {
+      overflow: visible;
+    }
+
+    .readerTextVersionRow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px; // DS spacing-small
+      max-width: 100%;
+      box-sizing: border-box;
+      padding-inline: var(--change-translation-row-padding);
+    }
+
+    // Holds the version line so its tooltip isn't clipped by the line's own overflow
+    .readerTextVersionTip {
+      position: relative;
+      display: block;
+      min-width: 0;
+      line-height: inherit;
+
+      // Full version name when it's cut off: the page's .tooltip-toggle tooltip, below the line, on hover
+      &.tooltip-toggle::before {
+        content: attr(data-tooltip);
+        top: calc(100% + 6px);
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: min(320px, 90vw);
+        line-height: 18px;
+        white-space: normal;
+        z-index: var(--z-overlay); // above the language-preference banner below the header (z-index 2)
+      }
+
+      // Can be hovered without disappearing (WCAG 1.4.13)
+      &.tooltip-toggle:hover::before {
+        pointer-events: auto;
+      }
+
+      // The whole line: category attribution and version title
+      > .readerTextVersionLine {
+        display: block;
+        font-size: 15px;
+        color: var(--medium-grey);
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .changeTranslationLink {
+      position: relative;
+      flex-shrink: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      cursor: pointer;
+
+      // Plain underlined link in the system font, like "Forgot password?" (.sefaria-input-trailingLink)
+      font-family: var(--english-sans-serif-font-family); // DS font-en-system
+      font-size: 14px; // DS en-system-small-compact: 400 14/18
+      line-height: 18px;
+      font-weight: 400;
+      color: var(--sefaria-blue); // DS text-link (navy-700); no hover change, like .sefaria-input-trailingLink
+      text-decoration: underline;
+      white-space: nowrap;
+
+      .interface-hebrew & {
+        font-family: var(--hebrew-sans-serif-font-family); // DS font-he-system
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--focus-blue); // DS functional-focus-blue
+        outline-offset: 1px;
+        border-radius: 2px;
+      }
+
+      // Invisible tap area, larger than the text, without moving the header or the focus ring
+      &::after {
+        content: '';
+        position: absolute;
+        inset: var(--change-translation-hit-area);
+      }
+
+      span {
+        font: inherit; // not the reader's text font
+      }
+    }
+
+    .changeTranslationLong {
+      display: var(--change-translation-long);
+    }
+
+    .changeTranslationShort {
+      display: var(--change-translation-short);
+    }
+  }
+}

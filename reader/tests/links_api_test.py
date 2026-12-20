@@ -16,7 +16,17 @@ def _get(tref, query=""):
 
 @patch("reader.views.get_links", return_value=[])
 class TestLinksApiSizeLimit:
-    @pytest.mark.parametrize("tref", ["Genesis", "Genesis 1-2", "Genesis 1:30-2:3"])
+    @pytest.mark.parametrize(
+        "tref",
+        [
+            "Genesis",
+            "Genesis 1-2",
+            "Genesis 1:30-2:3",
+            "Rashi on Genesis 43",  # above section level in a depth-3 text
+            "Rashi on Genesis 43:3-5",
+            "Pesach Haggadah, Magid",  # a whole node of a complex book
+        ],
+    )
     def test_wide_ref_with_text_is_refused(self, get_links, tref):
         response = _get(tref, "?with_text=1")
         assert response.status_code == 400
@@ -30,7 +40,17 @@ class TestLinksApiSizeLimit:
         assert _get("Genesis 1-2", query).status_code == 200
         get_links.assert_called_once()
 
-    @pytest.mark.parametrize("tref", ["Genesis 1", "Genesis 1:1", "Genesis 1:1-5"])
+    @pytest.mark.parametrize(
+        "tref",
+        [
+            "Genesis 1",
+            "Genesis 1:1",
+            "Genesis 1:1-5",
+            "Berakhot 2a",
+            "Rashi on Genesis 43:3",
+            "Rashi on Genesis 43:3:1",
+        ],
+    )
     def test_one_section_with_text_is_allowed(self, get_links, tref):
         assert _get(tref, "?with_text=1").status_code == 200
         get_links.assert_called_once()
