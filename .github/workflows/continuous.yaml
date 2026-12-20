@@ -555,6 +555,9 @@ jobs:
       # The runner serves no Hebrew domain. A host that resolves nowhere keeps Hebrew-domain URLs
       # (and logins, if Hebrew accounts are ever added) failing fast here, never reaching production.
       SANDBOX_URL_IL: https://www.sefaria-il.test
+      # build/ci/local_settings_e2e.py serves the Hebrew interface on the English host (chosen by the
+      # interfaceLang cookie), so BDD scenarios in the Hebrew interface run there.
+      HEBREW_ON_ENGLISH_HOST: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v4

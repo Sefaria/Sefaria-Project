@@ -1,6 +1,6 @@
-import { Locator, Page, expect } from '@playwright/test';
+import { BrowserContext, Locator, Page, expect } from '@playwright/test';
 import { HelperBase } from './helperBase';
-import { t } from '../globals';
+import { LANGUAGES, t } from '../globals';
 
 /**
  * My Siddur (siddur personalization): the sheet that chooses a nusach and siddur, and how a reader
@@ -198,10 +198,7 @@ export class MySiddurPage extends HelperBase {
    */
   async switchTo(nusach: string, book?: string): Promise<void> {
     await this.openMySiddur();
-    await this.chooseNusach(nusach);
-    if (book) {
-      await this.chooseVersion(book);
-    }
+    await this.choose(nusach, book);
     await this.continueWithoutSaving();
     await expect(this.sheet).toHaveCount(0);
   }
@@ -225,4 +222,212 @@ export class MySiddurPage extends HelperBase {
   async clearSavedChoice(): Promise<void> {
     await this.page.evaluate(() => (window as any).Sefaria.editProfileAPI({ settings: { siddur: '' } }));
   }
+
+  // ---- Names: the siddurim offered, as the server sends them (Sefaria.siddurBooks) ------------------
+
+  /** The nusachim and siddurim the page offers, from the one server list (SIDDUR_BOOKS). */
+  async catalog(): Promise<SiddurNusach[]> {
+    await this.page.waitForFunction(() => !!(window as any).Sefaria?.siddurBooks, null, { timeout: t(30000) });
+    return this.page.evaluate(() => (window as any).Sefaria.siddurBooks.nusachim);
+  }
+
+  /** A nusach's key from any of its names (English or Hebrew), e.g. "Edot HaMizrach" or "ספרד" -> "edot"/"sefard". */
+  async nusachKey(name: string): Promise<string> {
+    const n = (await this.catalog()).find((x) => x.key === name || Object.values(x.names).includes(name));
+    if (!n) throw new Error(`My Siddur offers no nusach named "${name}"`);
+    return n.key;
+  }
+
+  /** A siddur's book title and nusach from its title or a nickname in either language, e.g. "Metsuda". */
+  async book(name: string): Promise<{ title: string; nusach: string }> {
+    for (const n of await this.catalog()) {
+      const b = n.books.find((x) => x.title === name || Object.values(x.nickname).includes(name));
+      if (b) return { title: b.title, nusach: n.key };
+    }
+    throw new Error(`My Siddur offers no siddur named "${name}"`);
+  }
+
+  // ---- The sheet ------------------------------------------------------------------------------------
+
+  async expectOpen(): Promise<void> {
+    await expect(this.sheet).toBeVisible({ timeout: t(30000) });
+  }
+
+  /**
+   * The sheet stays closed on this page. It would open on its own once the page has loaded and nothing covers
+   * it, so after the page is up this waits a moment (deliberate pacing, not a state wait) before checking.
+   */
+  async expectStaysClosed(): Promise<void> {
+    await expect(this.page.locator('.readerControlsOuter, .bookPage').first()).toBeVisible({ timeout: t(30000) });
+    await this.page.waitForLoadState('load');
+    await this.page.waitForTimeout(t(2000));
+    await expect(this.sheet).toHaveCount(0);
+  }
+
+  /** The nusachim offered, by the name the interface language shows, in order. */
+  async offeredNusachNames(): Promise<string[]> {
+    const cls = this.language === LANGUAGES.HE ? '.mySiddurNusachNameHe' : '.mySiddurNusachNameEn';
+    await expect(this.sheet.locator('.mySiddurNusachLabel').first()).toBeVisible({ timeout: t(15000) });
+    return (await this.sheet.locator(`.mySiddurNusachLabel ${cls}`).allInnerTexts()).map((s) => s.trim());
+  }
+
+  /** How many English nusach names the sheet shows (the Hebrew interface shows none). */
+  englishNusachNames(): Locator {
+    return this.sheet.locator('.mySiddurNusachNameEn');
+  }
+
+  /** The siddurim listed under the selected nusach, by the nickname the interface language shows. */
+  async listedSiddurim(): Promise<string[]> {
+    await expect(this.sheet.locator('.mySiddurVersion').first()).toBeVisible({ timeout: t(10000) });
+    return (await this.sheet.locator('.mySiddurVersion span').allInnerTexts()).map((s) => s.trim());
+  }
+
+  /** Every list of siddurim in the sheet (shown only for a selected nusach with more than one). */
+  get siddurLists(): Locator {
+    return this.sheet.locator('.mySiddurVersions');
+  }
+
+  /** Closes the sheet with ✕ and waits for it to go. */
+  async closeSheet(): Promise<void> {
+    await this.close();
+    await expect(this.sheet).toHaveCount(0, { timeout: t(10000) });
+  }
+
+  /** Chooses a nusach and, when it has more than one siddur, the siddur, by title. */
+  async choose(nusach: string, book?: string): Promise<void> {
+    await this.chooseNusach(nusach);
+    if (book && (await this.catalog()).find((n) => n.key === nusach)!.books.length > 1) {
+      await this.chooseVersion(book);
+    }
+  }
+
+  // ---- Where the reader is --------------------------------------------------------------------------
+
+  /** The ref (or book) in the address bar, as text: "/Siddur_Sefard,_Weekday_Mincha,_Amidah.3" -> "Siddur Sefard, Weekday Mincha, Amidah.3". */
+  currentRefText(): string {
+    return decodeURIComponent(new URL(this.page.url()).pathname).replace(/^\//, '').replace(/_/g, ' ');
+  }
+
+  /** The reader is on `ref` or a section or segment inside it (not a longer title that starts the same). */
+  async expectReading(ref: string): Promise<void> {
+    await expect
+      .poll(
+        () => {
+          const here = this.currentRefText();
+          return here === ref || (here.startsWith(ref) && /^[.:\s]/.test(here.slice(ref.length)));
+        },
+        { message: `reading "${ref}"`, timeout: t(30000) },
+      )
+      .toBe(true);
+    await this.waitForReader();
+  }
+
+  /** The book's first section, where My Siddur in the menu opens it. */
+  async firstSectionRef(book: string): Promise<string> {
+    return this.page.evaluate(async (b) => (await (window as any).Sefaria.getIndexDetails(b)).firstSectionRef, book);
+  }
+
+  async expectTableOfContents(book: string): Promise<void> {
+    await expect.poll(() => this.currentRefText(), { timeout: t(30000) }).toBe(book);
+    await this.waitForTableOfContents();
+  }
+
+  // ---- The reader's choice --------------------------------------------------------------------------
+
+  /** Remembers a choice for this visit only, as Continue without saving does: the session cookies (test set-up). */
+  async chooseForVisit(nusach: string, book: string): Promise<void> {
+    const url = this.page.url();
+    await this.page.context().addCookies(
+      [
+        ['siddur_nusach', nusach],
+        ['siddur_book', book],
+        ['siddur_picker_seen', '1'],
+      ].map(([name, value]) => ({ name, value: encodeURIComponent(value), url })),
+    );
+  }
+
+  /** The siddur saved on the account, as the server reads it on a fresh request (the profile, not this page's copy). */
+  async savedBookOnServer(): Promise<string | null> {
+    const html = await (await this.page.request.get(new URL('/texts', this.page.url()).toString())).text();
+    const m = html.match(/"siddurBook":\s*("(?:[^"\\]|\\.)*"|null)/);
+    if (!m) throw new Error('The page has no siddurBook prop');
+    return JSON.parse(m[1]);
+  }
+
+  // ---- The page header ------------------------------------------------------------------------------
+
+  /** The reader header's Save (bookmark) button (the left buttons hold only a hidden placeholder for balance). */
+  get bookmarkButton(): Locator {
+    return this.page.locator('.readerControls .rightButtons .saveButton').first();
+  }
+
+  /** The reader header's usual text display (A/Aleph) button. */
+  get displaySettingsButton(): Locator {
+    return this.page.locator('.readerControls .readerOptionsTooltip').first();
+  }
+
+  // ---- The mobile menu ------------------------------------------------------------------------------
+
+  get menuLink(): Locator {
+    return this.page.getByTestId('my-siddur-menu-link');
+  }
+
+  /**
+   * Taps My Siddur in the open mobile menu, once its link points at the book's first section (it points at the
+   * book until that is looked up).
+   */
+  async openFromMenu(): Promise<void> {
+    await expect(this.menuLink).toBeVisible({ timeout: t(10000) });
+    await expect
+      .poll(
+        () =>
+          this.page.evaluate(() => {
+            const href = document.querySelector('[data-testid="my-siddur-menu-link"]')?.getAttribute('href') ?? '';
+            const S = (window as any).Sefaria;
+            return href !== '/' + S.normRef(S.siddurBook);
+          }),
+        { timeout: t(15000) },
+      )
+      .toBe(true);
+    await this.menuLink.tap();
+  }
+
+  async closeMenuNote(): Promise<void> {
+    await expect(this.menuNote).toBeVisible({ timeout: t(10000) });
+    await this.page.locator('.mySiddurMenuNoteClose').first().tap();
+    await expect(this.menuNote).toHaveCount(0, { timeout: t(10000) });
+  }
+
+  // ---- The feature flag in the test browser ---------------------------------------------------------
+
+  /**
+   * Turns siddur_personalization on or off in every page this browser context loads, by rewriting the remote
+   * config in the page's props. Nothing on the server changes. Turning it off also drops the server-rendered
+   * markup's hydration marker, so the client renders the page afresh with the flag as given (React 16 would
+   * otherwise keep the server's markup, rendered with the flag on).
+   */
+  static async forceFeature(context: BrowserContext, on: boolean): Promise<void> {
+    await context.route('**/*', async (route) => {
+      if (route.request().resourceType() !== 'document') return route.fallback();
+      const response = await route.fetch();
+      let body = await response.text();
+      if (!body.includes('var DJANGO_VARS')) return route.fulfill({ response, body });
+      const value = `"siddur_personalization": ${on}`;
+      if (/"siddur_personalization":\s*(true|false)/.test(body)) {
+        body = body.replace(/"siddur_personalization":\s*(true|false)/, value);
+      } else {
+        body = body.replace(/"remoteConfig":\s*\{(\s*\})?/, (m, empty) => `"remoteConfig": {${value}${empty ? '}' : ', '}`);
+      }
+      if (!on) {
+        body = body.replace(/ data-reactroot=""/g, '').replace('</body>', '<div id="appLoading"></div></body>');
+      }
+      return route.fulfill({ response, body });
+    });
+  }
 }
+
+export type SiddurNusach = {
+  key: string;
+  names: Record<string, string>;
+  books: { title: string; nickname: Record<string, string> }[];
+};

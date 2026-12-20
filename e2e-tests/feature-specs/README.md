@@ -63,6 +63,14 @@ npm run test:bdd -- --ui                      # Playwright UI mode
 Outside CI, `e2e-tests/.env` **overrides** your shell (same as the main suite), so set
 `SANDBOX_URL` there. A local dev server works: `SANDBOX_URL=http://localhost:8000`.
 
+Scenarios in the Hebrew interface ("the interface language is Hebrew") go to the Hebrew domain
+(`SANDBOX_URL_IL`). Where the server shows Hebrew on the English host instead, by the `interfaceLang`
+cookie, set `HEBREW_ON_ENGLISH_HOST=1`: a local dev server, and the CI runner, which has no Hebrew domain.
+
+A feature behind a remote-config flag needs the flag on wherever its scenarios run. The CI job's
+throwaway database turns on the flags its features need in `build/ci/start-e2e-app.sh` (today
+`siddur_personalization`, with the siddurim tagged); against any other server, turn them on there first.
+
 ## Writing steps
 
 1. **Start from the stub.** CI has already written one per new sentence (see "Step stubs"):
