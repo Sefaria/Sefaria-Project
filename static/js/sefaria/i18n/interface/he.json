@@ -1003,7 +1003,7 @@
     "assistant_settings.profile.just_updated.label": "עודכן עכשיו",
     "assistant_settings.profile.clear.button": "איפוס פרופיל",
     "assistant_settings.profile.edit.label": "רוצים לשנות משהו בפרופיל? כתבו לעוזר מה לשנות.",
-    "assistant_settings.profile.edit.button": "עדכון הפרופיל",
+    "assistant_settings.profile.edit.button": "עדכון פרופיל",
     "assistant_settings.profile.edit.busy.button": "העדכון מתבצע…",
     "assistant_settings.profile.edit.refused.error": "העוזר לא הצליח לבצע את השינוי. נסו לתאר דבר אחד מסוים להוסיף, להסיר או לשנות.",
     "assistant_settings.last_updated.never": "טרם עודכן",
@@ -1088,5 +1088,7 @@
     "my_siddur.versions": "סידורים",
     "my_siddur.switched": "נפתח בסידור שלך",
     "my_siddur.menu_note_title": "הסידור שלך נשמר",
-    "my_siddur.menu_note_body": "לחיצה על {name} בתפריט תחזיר אותך בדיוק לנוסח שלך."
+    "my_siddur.menu_note_body": "לחיצה על {name} בתפריט תחזיר אותך בדיוק לנוסח שלך.",
+    "assistant_settings.instructions.clear.button": "איפוס הוראות",
+    "assistant_settings.instructions.edit.button": "עדכון הוראות"
 }
