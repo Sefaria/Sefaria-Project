@@ -29,11 +29,12 @@ import pytest
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404, HttpResponse
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 
 from api import community_books as cb_views
 from api.community_books import CommunityBookStatus, can_view_community_book, is_community_book_publicly_readable
 from reader import views as reader_views
+from sefaria.community_books import service as cb_service
 from sefaria.community_books import storage as cb_storage
 from sefaria.community_books.parser import Chapter, ParseResult
 from sefaria.model import Category, Index, Ref, Version, VersionState, library
@@ -209,8 +210,13 @@ class CommunityBooksApiTestBase(TestCase):
             p.start()
             self.addCleanup(p.stop)
 
+    def _admin_ids(self, ids):
+        override = override_settings(COMMUNITY_BOOK_ADMIN_IDS=ids)
+        override.enable()
+        self.addCleanup(override.disable)
+
     def _mocked_parser(self):
-        p = mock.patch.object(cb_views, "parse_document", return_value=_fake_parse_result())
+        p = mock.patch.object(cb_service, "parse_document", return_value=_fake_parse_result())
         p.start()
         self.addCleanup(p.stop)
 
@@ -232,7 +238,7 @@ class AuthRequiredTests(CommunityBooksApiTestBase):
 
 @pytest.mark.needs_corpus
 class RateLimitBypassTests(CommunityBooksApiTestBase):
-    @mock.patch.object(cb_views, "MAX_DAILY_SUBMISSIONS", 1)
+    @mock.patch.object(cb_service, "MAX_DAILY_SUBMISSIONS", 1)
     def test_confirm_re_checks_rate_limit_after_upload_issued_extra_tokens(self):
         self._mocked_gcs()
         self._mocked_parser()
@@ -248,8 +254,8 @@ class RateLimitBypassTests(CommunityBooksApiTestBase):
 
         from django.core import signing
 
-        title_1 = signing.loads(token_1, salt="community-book-upload")["title_en"]
-        title_2 = signing.loads(token_2, salt="community-book-upload")["title_en"]
+        title_1 = signing.loads(token_1, salt="community-book-upload")["form"]["title_en"]
+        title_2 = signing.loads(token_2, salt="community-book-upload")["form"]["title_en"]
         self._track(title_1)
         self._track(title_2)
 
@@ -282,10 +288,10 @@ class OrphanIndexRollbackTests(CommunityBooksApiTestBase):
 
         from django.core import signing
 
-        title = signing.loads(token, salt="community-book-upload")["title_en"]
+        title = signing.loads(token, salt="community-book-upload")["form"]["title_en"]
         self._track(title)
 
-        with mock.patch.object(cb_views.Version, "save", side_effect=RuntimeError("boom")):
+        with mock.patch.object(cb_service.Version, "save", side_effect=RuntimeError("boom")):
             confirm_resp = self.client.post(
                 "/api/community-books/confirm",
                 data=json.dumps({"upload_token": token}),
@@ -322,14 +328,14 @@ class MalformedArchiveTests(CommunityBooksApiTestBase):
 
         # Upload succeeds with a mocked parser (so we can reach confirm()); confirm()
         # re-parses the file it fetches from GCS, which we make return the bad bytes.
-        with mock.patch.object(cb_views, "parse_document", return_value=_fake_parse_result()):
+        with mock.patch.object(cb_service, "parse_document", return_value=_fake_parse_result()):
             upload_resp = self.client.post("/api/community-books/upload", data=_upload_kwargs())
         self.assertEqual(upload_resp.status_code, 200)
         token = json.loads(upload_resp.content)["upload_token"]
 
         from django.core import signing
 
-        title = signing.loads(token, salt="community-book-upload")["title_en"]
+        title = signing.loads(token, salt="community-book-upload")["form"]["title_en"]
         self._track(title)
 
         with mock.patch.object(
@@ -379,9 +385,7 @@ class AdminScopeTests(CommunityBooksApiTestBase):
         return title
 
     def test_non_admin_cannot_approve(self):
-        original = list(cb_views.COMMUNITY_BOOK_ADMIN_IDS)
-        cb_views.COMMUNITY_BOOK_ADMIN_IDS[:] = []
-        self.addCleanup(lambda: cb_views.COMMUNITY_BOOK_ADMIN_IDS.__setitem__(slice(None), original))
+        self._admin_ids([])
 
         title = self._submitted_book(self.other_user)
         self.client.force_login(self.user)  # not in COMMUNITY_BOOK_ADMIN_IDS
@@ -392,9 +396,7 @@ class AdminScopeTests(CommunityBooksApiTestBase):
 
     def test_admin_cannot_approve_own_submission(self):
         title = self._submitted_book(self.admin_user)
-        original = list(cb_views.COMMUNITY_BOOK_ADMIN_IDS)
-        cb_views.COMMUNITY_BOOK_ADMIN_IDS[:] = [self.admin_user.id]
-        self.addCleanup(lambda: cb_views.COMMUNITY_BOOK_ADMIN_IDS.__setitem__(slice(None), original))
+        self._admin_ids([self.admin_user.id])
 
         self.client.force_login(self.admin_user)
         response = self.client.post(f"/api/community-books/{title}/approve")
@@ -404,9 +406,7 @@ class AdminScopeTests(CommunityBooksApiTestBase):
 
     def test_admin_can_approve_someone_elses_submission(self):
         title = self._submitted_book(self.other_user)
-        original = list(cb_views.COMMUNITY_BOOK_ADMIN_IDS)
-        cb_views.COMMUNITY_BOOK_ADMIN_IDS[:] = [self.admin_user.id]
-        self.addCleanup(lambda: cb_views.COMMUNITY_BOOK_ADMIN_IDS.__setitem__(slice(None), original))
+        self._admin_ids([self.admin_user.id])
 
         self.client.force_login(self.admin_user)
         response = self.client.post(f"/api/community-books/{title}/approve")
@@ -456,16 +456,12 @@ class ModerationGapHelperTests(TestCase):
         self.assertFalse(can_view_community_book(idx, anon))
 
     def test_rejected_book_visible_to_admin_but_not_stranger(self):
-        original = list(cb_views.COMMUNITY_BOOK_ADMIN_IDS)
-        cb_views.COMMUNITY_BOOK_ADMIN_IDS[:] = [42]
-        try:
+        with self.settings(COMMUNITY_BOOK_ADMIN_IDS=[42]):
             idx = self._FakeIndex({"status": CommunityBookStatus.REJECTED, "submittedBy": 1})
             admin = self._FakeUser(id=42)
             stranger = self._FakeUser(id=2)
             self.assertTrue(can_view_community_book(idx, admin))
             self.assertFalse(can_view_community_book(idx, stranger))
-        finally:
-            cb_views.COMMUNITY_BOOK_ADMIN_IDS[:] = original
 
     def test_non_community_book_always_visible(self):
         idx = self._FakeIndex(None)
@@ -621,9 +617,7 @@ class ReadGateTests(CommunityBooksApiTestBase):
 
     def test_admin_gets_404_from_text_api_on_submitted_book(self):
         title = self._make_book(self.other_user, status=CommunityBookStatus.SUBMITTED)
-        original = list(cb_views.COMMUNITY_BOOK_ADMIN_IDS)
-        cb_views.COMMUNITY_BOOK_ADMIN_IDS[:] = [self.admin_user.id]
-        self.addCleanup(lambda: cb_views.COMMUNITY_BOOK_ADMIN_IDS.__setitem__(slice(None), original))
+        self._admin_ids([self.admin_user.id])
 
         self.client.force_login(self.admin_user)
         response = self._get_text(title)
@@ -692,9 +686,7 @@ class ReadGateTests(CommunityBooksApiTestBase):
 
     def test_admin_is_not_gated_out_of_html_reader_on_submitted_book(self):
         title = self._make_book(self.other_user, status=CommunityBookStatus.SUBMITTED)
-        original = list(cb_views.COMMUNITY_BOOK_ADMIN_IDS)
-        cb_views.COMMUNITY_BOOK_ADMIN_IDS[:] = [self.admin_user.id]
-        self.addCleanup(lambda: cb_views.COMMUNITY_BOOK_ADMIN_IDS.__setitem__(slice(None), original))
+        self._admin_ids([self.admin_user.id])
 
         idx = Index().load({"title": title})
         self.assertTrue(can_view_community_book(idx, self.admin_user))
@@ -822,7 +814,7 @@ class LibraryCacheRegistrationTests(CommunityBooksApiTestBase):
 
         from django.core import signing
 
-        title = signing.loads(token, salt="community-book-upload")["title_en"]
+        title = signing.loads(token, salt="community-book-upload")["form"]["title_en"]
         self._track(title)
 
         confirm_resp = self.client.post(

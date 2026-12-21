@@ -1,0 +1,387 @@
+import copy
+from datetime import datetime, timedelta
+from io import BytesIO
+from types import SimpleNamespace
+
+import pytest
+from django.core import signing
+
+from sefaria.community_books.errors import (
+    BookNotFound,
+    Forbidden,
+    InvalidRequest,
+    InvalidTransition,
+    NotAuthenticated,
+    PersistenceError,
+    RateLimited,
+    TitleConflict,
+)
+from sefaria.community_books.parser import Chapter, ParseResult
+from sefaria.community_books.service import (
+    MAX_DAILY_SUBMISSIONS,
+    MAX_PENDING_SUBMISSIONS,
+    TOKEN_MAX_AGE,
+    TOKEN_SALT,
+    Action,
+    CommunityBookService,
+    UploadForm,
+)
+from sefaria.community_books.statuses import CommunityBookStatus
+from sefaria.community_books.storage import StoredFile
+
+START = datetime(2026, 12, 1, 12, 0, 0)
+
+
+class FakeClock:
+    def __init__(self, now=START):
+        self.current = now
+
+    def now(self):
+        return self.current
+
+    def advance(self, delta):
+        self.current += delta
+
+
+class FakeBook:
+    def __init__(self, title, community_book, hidden=True, **attrs):
+        self.title = title
+        self.communityBook = community_book
+        self.hidden = hidden
+        self.__dict__.update(attrs)
+
+    @property
+    def is_community_book(self):
+        return self.communityBook is not None
+
+
+class FakeRepository:
+    """In-memory books; load() hands out copies so only save() changes what is stored."""
+
+    def __init__(self):
+        self.books = {}
+        self.saves = 0
+        self.fail_saves = False
+
+    def add(self, book):
+        self.books[book.title] = copy.deepcopy(book)
+
+    def stored(self, title):
+        return self.books[title]
+
+    def load(self, title):
+        book = self.books.get(title)
+        return copy.deepcopy(book) if book else None
+
+    def count_submitted_since(self, user_id, since):
+        return sum(
+            1
+            for b in self.books.values()
+            if b.communityBook["submittedBy"] == user_id and b.communityBook["submittedAt"] > since
+        )
+
+    def count_pending(self, user_id):
+        return sum(
+            1
+            for b in self.books.values()
+            if b.communityBook["submittedBy"] == user_id and b.communityBook["status"] == CommunityBookStatus.SUBMITTED
+        )
+
+    def save(self, idx):
+        if self.fail_saves:
+            raise PersistenceError
+        self.saves += 1
+        self.books[idx.title] = copy.deepcopy(idx)
+
+    def save_submission(self, index_fields, version_attrs):
+        book = FakeBook(
+            index_fields["title"],
+            index_fields["communityBook"],
+            enDesc=index_fields["enDesc"],
+            heDesc=index_fields["heDesc"],
+            version=version_attrs,
+        )
+        self.save(book)
+        return book
+
+
+class FakeStorage:
+    def __init__(self):
+        self.files = {}
+
+    def save(self, file_obj, path):
+        file_obj.seek(0)
+        self.files[path] = file_obj.read()
+        return StoredFile(path=path, url=f"memory://{path}")
+
+    def open(self, path):
+        return BytesIO(self.files[path])
+
+
+class FakeUploadedFile(BytesIO):
+    def __init__(self, data, name="book.docx"):
+        super().__init__(data)
+        self.name = name
+        self.size = len(data)
+
+
+def _docx_bytes():
+    import zipfile
+
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("word/document.xml", "<w:document/>")
+    return buf.getvalue()
+
+
+def _parse_result():
+    chapter = Chapter(title="Chapter One", sections=[], content=["Some body text."], word_count=3)
+    return ParseResult(chapters=[chapter], total_words=3, structure_depth=1)
+
+
+def _user(uid, staff=False, name="Reader"):
+    return SimpleNamespace(id=uid, is_authenticated=True, is_staff=staff, first_name=name, username=f"user{uid}")
+
+
+ANONYMOUS = SimpleNamespace(id=None, is_authenticated=False, is_staff=False)
+SUBMITTER = _user(1)
+MODERATOR = _user(2)
+STRANGER = _user(3)
+
+
+def _book(title="A Book", status=CommunityBookStatus.SUBMITTED, submitted_by=SUBMITTER.id, submitted_at=START):
+    return FakeBook(
+        title,
+        {
+            "status": status,
+            "submittedBy": submitted_by,
+            "submittedAt": submitted_at,
+            "reviewedBy": None,
+            "rejectionReason": None,
+            "topics": [],
+        },
+        hidden=status != CommunityBookStatus.APPROVED,
+    )
+
+
+@pytest.fixture
+def repo():
+    return FakeRepository()
+
+
+@pytest.fixture
+def clock():
+    return FakeClock()
+
+
+@pytest.fixture
+def notifications():
+    return []
+
+
+@pytest.fixture
+def service(repo, clock, notifications):
+    settings = SimpleNamespace(COMMUNITY_BOOK_ADMIN_IDS=[MODERATOR.id])
+    return CommunityBookService(
+        repository=repo,
+        storage=FakeStorage(),
+        clock=clock,
+        settings=settings,
+        notifier=lambda uid, kind, content, date: notifications.append((uid, kind, content["title"], date)),
+        parser=lambda file_obj, fmt, depth: _parse_result(),
+    )
+
+
+def _upload(service, user=SUBMITTER, title="My Book"):
+    form = UploadForm(title_en=title, title_he=f"{title} he", description_en="desc")
+    return service.upload(user, FakeUploadedFile(_docx_bytes()), form)
+
+
+class TestTransitions:
+    @pytest.mark.parametrize(
+        ("action", "start", "user", "expected"),
+        [
+            (Action.APPROVE, CommunityBookStatus.SUBMITTED, MODERATOR, CommunityBookStatus.APPROVED),
+            (Action.REJECT, CommunityBookStatus.SUBMITTED, MODERATOR, CommunityBookStatus.REJECTED),
+            (Action.WITHDRAW, CommunityBookStatus.SUBMITTED, SUBMITTER, CommunityBookStatus.WITHDRAWN),
+            (Action.WITHDRAW, CommunityBookStatus.APPROVED, SUBMITTER, CommunityBookStatus.WITHDRAWN),
+        ],
+    )
+    def test_allowed_transition_stores_new_status(self, service, repo, action, start, user, expected):
+        repo.add(_book(status=start))
+        assert service.transition(user, "A Book", action, reason="Off topic") == expected
+        assert repo.stored("A Book").communityBook["status"] == expected
+
+    @pytest.mark.parametrize(
+        ("action", "start", "user"),
+        [
+            (Action.APPROVE, CommunityBookStatus.APPROVED, MODERATOR),
+            (Action.APPROVE, CommunityBookStatus.REJECTED, MODERATOR),
+            (Action.APPROVE, CommunityBookStatus.WITHDRAWN, MODERATOR),
+            (Action.REJECT, CommunityBookStatus.APPROVED, MODERATOR),
+            (Action.REJECT, CommunityBookStatus.WITHDRAWN, MODERATOR),
+            (Action.WITHDRAW, CommunityBookStatus.REJECTED, SUBMITTER),
+            (Action.WITHDRAW, CommunityBookStatus.WITHDRAWN, SUBMITTER),
+        ],
+    )
+    def test_disallowed_transition_raises_and_writes_nothing(self, service, repo, notifications, action, start, user):
+        repo.add(_book(status=start))
+        with pytest.raises(InvalidTransition):
+            service.transition(user, "A Book", action, reason="Off topic")
+        assert repo.stored("A Book").communityBook["status"] == start
+        assert repo.saves == 0
+        assert notifications == []
+
+    def test_approve_unhides_records_reviewer_and_notifies_submitter(self, service, repo, notifications, clock):
+        repo.add(_book())
+        service.transition(MODERATOR, "A Book", Action.APPROVE)
+        stored = repo.stored("A Book")
+        assert (stored.hidden, stored.communityBook["reviewedBy"]) == (False, MODERATOR.id)
+        assert notifications == [(SUBMITTER.id, "community_book_approved", "A Book", clock.now())]
+
+    def test_reject_stores_reason_and_hides(self, service, repo):
+        repo.add(_book())
+        service.transition(MODERATOR, "A Book", Action.REJECT, reason="Off topic")
+        stored = repo.stored("A Book")
+        assert (stored.hidden, stored.communityBook["rejectionReason"]) == (True, "Off topic")
+
+    def test_reject_without_reason_writes_nothing(self, service, repo):
+        repo.add(_book())
+        with pytest.raises(InvalidRequest, match="reason"):
+            service.transition(MODERATOR, "A Book", Action.REJECT, reason="")
+        assert repo.saves == 0
+
+    def test_withdraw_does_not_record_a_reviewer(self, service, repo, notifications):
+        repo.add(_book())
+        service.transition(SUBMITTER, "A Book", Action.WITHDRAW)
+        assert repo.stored("A Book").communityBook["reviewedBy"] is None
+        assert notifications == []
+
+    def test_moderator_cannot_review_own_submission(self, service, repo):
+        repo.add(_book(submitted_by=MODERATOR.id))
+        with pytest.raises(Forbidden):
+            service.transition(MODERATOR, "A Book", Action.APPROVE)
+        assert repo.stored("A Book").communityBook["status"] == CommunityBookStatus.SUBMITTED
+
+    def test_non_moderator_cannot_approve(self, service, repo):
+        repo.add(_book())
+        with pytest.raises(Forbidden):
+            service.transition(STRANGER, "A Book", Action.APPROVE)
+        assert repo.saves == 0
+
+    def test_non_owner_withdraw_is_not_found(self, service, repo):
+        repo.add(_book())
+        with pytest.raises(BookNotFound):
+            service.transition(STRANGER, "A Book", Action.WITHDRAW)
+        assert repo.stored("A Book").communityBook["status"] == CommunityBookStatus.SUBMITTED
+
+    def test_anonymous_transition_requires_authentication(self, service, repo):
+        repo.add(_book())
+        with pytest.raises(NotAuthenticated):
+            service.transition(ANONYMOUS, "A Book", Action.WITHDRAW)
+
+    def test_missing_book_is_not_found(self, service):
+        with pytest.raises(BookNotFound):
+            service.transition(MODERATOR, "No Such Book", Action.APPROVE)
+
+    def test_failed_save_sends_no_notification(self, service, repo, notifications):
+        repo.add(_book())
+        repo.fail_saves = True
+        with pytest.raises(PersistenceError):
+            service.transition(MODERATOR, "A Book", Action.APPROVE)
+        assert repo.stored("A Book").communityBook["status"] == CommunityBookStatus.SUBMITTED
+        assert notifications == []
+
+    def test_admin_ids_are_read_at_call_time(self, service, repo):
+        repo.add(_book())
+        service.settings.COMMUNITY_BOOK_ADMIN_IDS = [STRANGER.id]
+        service.transition(STRANGER, "A Book", Action.APPROVE)
+        assert repo.stored("A Book").communityBook["reviewedBy"] == STRANGER.id
+
+
+class TestUploadAndConfirm:
+    def test_upload_then_confirm_creates_a_submitted_book(self, service, repo, clock, notifications):
+        token = _upload(service)["upload_token"]
+        result = service.confirm(SUBMITTER, token)
+        stored = repo.stored("My Book")
+        assert (result.title, result.created) == ("My Book", True)
+        assert stored.communityBook["status"] == CommunityBookStatus.SUBMITTED
+        assert stored.communityBook["submittedAt"] == clock.now()
+        assert stored.version["chapter"] == ["Some body text."]
+        assert notifications[0] == (SUBMITTER.id, "community_book_submitted", "My Book", clock.now())
+
+    def test_upload_preview_describes_the_parse(self, service):
+        preview = _upload(service)["preview"]
+        assert preview == {
+            "chapters": [{"title": "Chapter One", "section_count": 0, "word_count": 3}],
+            "total_chapters": 1,
+            "total_words": 3,
+            "depth": 1,
+        }
+
+    def test_token_expires_by_the_injected_clock(self, service, repo, clock):
+        token = _upload(service)["upload_token"]
+        clock.advance(TOKEN_MAX_AGE + timedelta(seconds=1))
+        with pytest.raises(InvalidRequest, match="expired"):
+            service.confirm(SUBMITTER, token)
+        assert repo.books == {}
+
+    def test_tampered_token_is_rejected(self, service, repo):
+        token = _upload(service)["upload_token"]
+        with pytest.raises(InvalidRequest):
+            service.confirm(SUBMITTER, token[:-2] + "xx")
+        assert repo.books == {}
+
+    def test_token_of_another_user_is_not_found(self, service, repo):
+        token = _upload(service)["upload_token"]
+        with pytest.raises(BookNotFound):
+            service.confirm(STRANGER, token)
+        assert repo.books == {}
+
+    def test_confirm_rechecks_title_conflict(self, service, repo):
+        token = _upload(service)["upload_token"]
+        repo.add(_book(title="My Book", submitted_by=STRANGER.id))
+        with pytest.raises(TitleConflict):
+            service.confirm(SUBMITTER, token)
+        assert repo.stored("My Book").communityBook["submittedBy"] == STRANGER.id
+
+    def test_upload_requires_english_title(self, service):
+        with pytest.raises(InvalidRequest, match="English title"):
+            _upload(service, title="")
+
+    def test_upload_rejects_non_docx(self, service):
+        with pytest.raises(InvalidRequest, match=r"\.docx"):
+            service.upload(SUBMITTER, FakeUploadedFile(b"plain", name="book.txt"), UploadForm(title_en="X"))
+
+    def test_token_payload_is_signed_with_the_upload_salt(self, service):
+        token = _upload(service)["upload_token"]
+        assert signing.loads(token, salt=TOKEN_SALT)["form"]["title_en"] == "My Book"
+
+
+class TestRateLimits:
+    def test_daily_cap_blocks_upload(self, service, repo):
+        for i in range(MAX_DAILY_SUBMISSIONS):
+            repo.add(_book(title=f"Book {i}", status=CommunityBookStatus.APPROVED))
+        with pytest.raises(RateLimited, match="per day"):
+            _upload(service)
+
+    def test_daily_cap_window_follows_the_clock(self, service, repo, clock):
+        for i in range(MAX_DAILY_SUBMISSIONS):
+            repo.add(_book(title=f"Book {i}", status=CommunityBookStatus.APPROVED))
+        clock.advance(timedelta(days=1, seconds=1))
+        token = _upload(service)["upload_token"]
+        assert signing.loads(token, salt=TOKEN_SALT)["user_id"] == SUBMITTER.id
+
+    def test_pending_cap_blocks_upload(self, service, repo):
+        for i in range(MAX_PENDING_SUBMISSIONS):
+            repo.add(_book(title=f"Book {i}", submitted_at=START - timedelta(days=2)))
+        with pytest.raises(RateLimited, match="pending"):
+            _upload(service)
+
+    def test_confirm_rechecks_the_daily_cap(self, service, repo):
+        token = _upload(service)["upload_token"]
+        for i in range(MAX_DAILY_SUBMISSIONS):
+            repo.add(_book(title=f"Book {i}", status=CommunityBookStatus.APPROVED))
+        with pytest.raises(RateLimited):
+            service.confirm(SUBMITTER, token)
+        assert "My Book" not in repo.books
