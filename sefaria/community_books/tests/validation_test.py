@@ -192,3 +192,40 @@ class TestValidDocx:
         upload.read(10)
         validate_docx_upload(upload)
         assert upload.tell() == 0
+
+
+class TestLyingEntryHeader:
+    """A part whose header declares far fewer bytes than its stream holds (a zip bomb python-docx
+    would open as styles.xml). zipfile never hands back more than the declared size, so the
+    declared-size checks above bound what python-docx can inflate; the lie only shows as a CRC error."""
+
+    REAL_SIZE = 4 * 1024 * 1024
+    DECLARED_SIZE = 1000
+
+    def _archive_with_lying_styles(self) -> bytes:
+        import struct
+
+        data = bytearray(_zip_bytes({DOCUMENT_ENTRY: "<w:document/>", "word/styles.xml": b"A" * self.REAL_SIZE}))
+        real = struct.pack("<I", self.REAL_SIZE)
+        at = data.find(real)
+        while at >= 0:
+            data[at : at + 4] = struct.pack("<I", self.DECLARED_SIZE)
+            at = data.find(real, at + 4)
+        return bytes(data)
+
+    def test_no_read_returns_more_than_the_declared_size(self):
+        with zipfile.ZipFile(BytesIO(self._archive_with_lying_styles())) as archive:
+            assert archive.getinfo("word/styles.xml").file_size == self.DECLARED_SIZE
+            got = 0
+            with pytest.raises(zipfile.BadZipFile, match="CRC"), archive.open("word/styles.xml") as entry:
+                while chunk := entry.read(1024):
+                    got += len(chunk)
+            assert got <= self.DECLARED_SIZE
+
+    def test_parser_path_maps_the_lie_to_a_client_error(self):
+        from sefaria.community_books.errors import InvalidRequest
+        from sefaria.community_books.service import CommunityBookService
+
+        service = CommunityBookService(repository=None, storage=None, clock=None, ledger=None, settings=None)
+        with pytest.raises(InvalidRequest, match="valid .docx"):
+            service._parse(BytesIO(self._archive_with_lying_styles()), 1)
