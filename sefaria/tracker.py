@@ -17,7 +17,7 @@ from sefaria.settings import CELERY_ENABLED, USE_VARNISH
 from sefaria.system.exceptions import InputError
 
 if USE_VARNISH:
-    from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
+    from sefaria.system.varnish.wrapper import invalidate_ref
 
 
 def modify_text(user, oref, vtitle, lang, text, vsource=None, direction=None, **kwargs):
@@ -293,7 +293,8 @@ def count_and_index(oref, lang, vtitle, to_count=1):
     if to_count:
         count_segments(oref.index)
 
-    if SEARCH_INDEX_ON_SAVE:
+    # unreleased texts must never reach shared search
+    if SEARCH_INDEX_ON_SAVE and not model.text.is_unreleased_version(oref.index, vtitle, lang):
         model.IndexQueue(
             {
                 "ref": oref.normal(),

@@ -9,7 +9,7 @@ spec:
   chart:
     spec:
       chart: sefaria
-      version: "0.97.0"
+      version: "0.98.3"
       sourceRef:
         kind: HelmRepository
         name: sefaria-project-helm-repo
@@ -30,7 +30,7 @@ spec:
     web:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-web
-        tag: "v7.24.0"
+        tag: "v7.28.9"
       resources:
         web:
           resources:
@@ -54,7 +54,7 @@ spec:
     nodejs:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-node
-        tag: "v7.24.0"
+        tag: "v7.28.9"
       resources:
         requests:
           memory: "400Mi"
@@ -96,7 +96,7 @@ spec:
       image:
         # Release image, built by scripts/release-prepare.sh; deploy-static.yaml writes the tag on each release.
         repository: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-auth-service
-        tag: "v7.24.0"
+        tag: "v7.28.9"
       extAuth:
         # Fail open: if the auth service is down or slower than the timeout, the request goes through as the anonymous tier.
         failOpen: true
@@ -119,7 +119,7 @@ spec:
     nginx:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-asset
-        tag: "v7.24.0"
+        tag: "v7.28.9"
     monitor:
       containerImage:
         imageRegistry: us-east1-docker.pkg.dev/production-deployment/containers/sefaria-web
@@ -166,10 +166,10 @@ spec:
         ref: backup-manager
     localSettings:
       DEBUG: true
-      # API keys phase 1, R5 of the staging rehearsal: the developer settings tab and its routes, for staff (is_staff) only.
+      # Developer settings open to every logged-in user, as on prod.
       # Staging's database is restored from prod every Sunday, so projects and keys made here do not survive the week.
       DEVELOPER_SETTINGS_ENABLED: "True"
-      DEVELOPER_SETTINGS_STAFF_ONLY: "True"
+      DEVELOPER_SETTINGS_STAFF_ONLY: "False"
       DOMAIN_LANGUAGE:
         "https://sefariastaging.org": "english"
         "https://voices.sefariastaging.org": "english"

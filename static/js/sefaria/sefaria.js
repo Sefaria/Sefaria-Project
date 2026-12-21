@@ -1756,15 +1756,6 @@ Sefaria = extend(Sefaria, {
     }
     return ref ? this.getRefFromCache(ref) : null;
   },
-  openTransBannerApplies: (book, textLanguage) => {
-    /**
-     * Should we display OpenTransBanner?
-     * Return `true` if `book`s corpus is Tanakh, Mishnah or Bavli AND textLanguage isn't Hebrew
-     */
-    const applicableCorpora = ['Tanakh', 'Mishnah', 'Bavli'];
-    const currCorpus = Sefaria.index(book)?.corpus;
-    return textLanguage !== 'hebrew' && applicableCorpora.indexOf(currCorpus) !== -1;
-  },
   _lookups: {},
   buildQueryString(params) {
     // params is an object where value is string or array of strings
@@ -3071,6 +3062,10 @@ Sefaria = extend(Sefaria, {
     // Returns the TOC items that correspond to the list of categories 'cats'
     const object = Sefaria.tocObjectByCategories(cats);
     return object ? Sefaria.util.clone(object.contents) : [];
+  },
+  isSiddur: function (categories) {
+    // The Siddurim (Liturgy > Siddur) have Siddur as their last category
+    return categories?.slice(-1)[0] === 'Siddur';
   },
   categoryAttribution: function (categories) {
     var attributions = [
@@ -4462,6 +4457,7 @@ Sefaria.unpackBaseProps = function (props) {
     '_email',
     'slug',
     'is_moderator',
+    'show_unreleased',
     'is_editor',
     'is_sustainer',
     'donor_status',

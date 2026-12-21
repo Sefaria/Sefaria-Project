@@ -4,6 +4,7 @@
  */
 import {
   READY,
+  SSO_NEW,
   button,
   choose,
   cleanup,
@@ -686,6 +687,31 @@ describe('editing a project', () => {
     );
   });
 
+  it('requires the website of a public project and does not save without it', async () => {
+    await openEdit({ visibility: 'public', keys: [key(1)] });
+    const site = field(/^Website/);
+    expect(site.required).toBe(true);
+    type(site, '');
+    await click(button('Save project'));
+    expect(site.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(server.count('POST', 'projects/p1')).toBe(0);
+  });
+
+  it('keeps the website optional on a private project', async () => {
+    await openEdit();
+    expect(field(/^Website/).required).toBe(false);
+  });
+
+  it("shows the server's refusal of a public project without a website on the website field", async () => {
+    await openEdit({ visibility: 'public' });
+    server.fail('POST', 'projects/p1', 400, "Add the project's website to make it public.");
+    await click(button('Save project'));
+    expect(field(/^Website/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getAllByRole('alert').map((a) => a.id)).toEqual(['devEProjSite-error']);
+    expect(heading('Edit Project 1')).toBeTruthy();
+  });
+
   it("keeps the form open with the server's reason when saving fails", async () => {
     await openEdit();
     server.fail('POST', 'projects/p1', 400, 'The website is not a valid web address.');
@@ -1172,6 +1198,40 @@ describe('Back in Developer Settings', () => {
     await back();
     expect(screen.queryByText(/Create an API key for/)).toBeNull();
     expect(within(projectSection('Project 1')).getByRole('button', { name: 'Add key' })).toBeTruthy();
+  });
+
+  const fillProject = async () => {
+    type(field(/Project name/), 'Daf Tracker');
+    await choose('What are you building?', 'A personal project');
+    type(field(/Short description/), 'Tracks the daf');
+  };
+
+  it("goes from the new project's key step back to the projects, not to an empty New project form", async () => {
+    openHome({ projects: [project(1)] });
+    await click(button('New project'));
+    await fillProject();
+    await click(button('Continue'));
+    expect(heading(/Create an API key for Daf Tracker/)).toBeTruthy();
+    await back();
+    expect(screen.queryByRole('heading', { name: 'New project' })).toBeNull();
+    expect(projectSection('Daf Tracker')).toBeTruthy();
+    expect(server.count('POST', 'projects')).toBe(1);
+  });
+
+  it("goes from the setup key step back to editing the saved project, like the step's own Back", async () => {
+    server = fakeServer(SSO_NEW);
+    renderSettings('developer', SSO_NEW);
+    await click(button('Get started'));
+    await choose('What best describes you?', 'Very technical');
+    await click(button('Continue'));
+    await fillProject();
+    await click(button('Continue'));
+    expect(heading(/Create an API key for Daf Tracker/)).toBeTruthy();
+    await back();
+    expect(field(/Project name/).value).toBe('Daf Tracker');
+    await click(button('Save and continue'));
+    expect(server.count('POST', 'projects')).toBe(1);
+    expect(heading(/Create an API key for Daf Tracker/)).toBeTruthy();
   });
 
   it('leaves a partly filled form without asking', async () => {
