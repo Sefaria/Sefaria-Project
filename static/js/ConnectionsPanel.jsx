@@ -34,6 +34,7 @@ import TranslationsBox from './TranslationsBox';
 import LinkerAdminBox from './LinkerAdminBox';
 import LexiconHeadwordEditBox from './LexiconHeadwordEditBox';
 import LexiconContentEditBox from './LexiconContentEditBox';
+import { useIsLexiconBook } from './LexiconEntryEditBox';
 import ExtendedNotes from './ExtendedNotes';
 import classNames from 'classnames';
 import Component from 'react-class';
@@ -113,7 +114,7 @@ class ConnectionsPanel extends Component {
       if (this.isScrollReset()) {
         this.props.setSideScrollPosition(null);
       } else if (this.props.scrollPosition && this.isScrollMonitored()) {
-        $('.content').scrollTop(this.props.scrollPosition).trigger('scroll');
+        $(ReactDOM.findDOMNode(this)).find('.content').scrollTop(this.props.scrollPosition).trigger('scroll');
       }
 
       this.addScrollListener();
@@ -126,7 +127,7 @@ class ConnectionsPanel extends Component {
     return ['Resources'].includes(this.props.mode);
   }
   addScrollListener() {
-    this.$scrollView = $('.connectionsPanel .texts');
+    this.$scrollView = $(ReactDOM.findDOMNode(this)).find('.texts');
     if (this.$scrollView[0]) {
       this.$scrollView[0].addEventListener('scroll', this.handleScroll);
     }
@@ -266,6 +267,7 @@ class ConnectionsPanel extends Component {
       this.setState({
         currObjectVersions: { en: null, he: null },
       });
+      return;
     }
     const [primary, translation] = Sefaria.getPrimaryAndTranslationFromVersions(data.versions);
     this.setState({
@@ -1290,9 +1292,11 @@ const AdvancedToolsList = ({
   toggleSignUpModal,
 }) => {
   const { textsData } = useContext(ReaderPanelContext);
-  const isDictionaryBook = Sefaria.ref(currentlyVisibleRef)?.categories?.includes('Dictionary');
+  // Lexicon books get the lexicon tools alongside Edit Text. On a ref that isn't a lexicon entry
+  // (e.g. a preface) the lexicon tools fail from the server; on an entry, Edit Text fails on save.
+  const isLexiconBook = useIsLexiconBook(currentlyVisibleRef);
   const editText =
-    canEditText && textsData && !isDictionaryBook
+    canEditText && textsData
       ? function () {
           const isTranslation = masterPanelLanguage === 'english';
           const versionType = isTranslation ? 'translation' : 'primary';
@@ -1348,7 +1352,7 @@ const AdvancedToolsList = ({
       {Sefaria.is_moderator && (
         <ToolsButton en="Linker Admin Tools" he="כלי ניהול לינקר" icon="wrench" onClick={openLinkerAdminTools} />
       )}
-      {Sefaria.is_moderator && isDictionaryBook && (
+      {Sefaria.is_moderator && isLexiconBook && (
         <ToolsButton
           en="Change Lexicon Headword"
           he="שינוי ערך ראשי במילון"
@@ -1356,7 +1360,7 @@ const AdvancedToolsList = ({
           onClick={() => setConnectionsMode('LexiconHeadwordEdit')}
         />
       )}
-      {Sefaria.is_moderator && isDictionaryBook && (
+      {Sefaria.is_moderator && isLexiconBook && (
         <ToolsButton
           en="Edit Lexicon Content"
           he="עריכת תוכן ערך מילוני"

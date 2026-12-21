@@ -31,10 +31,12 @@ from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import Resolver404, resolve
 from django.utils import timezone
+from django.utils.cache import patch_cache_control
 from django.utils.encoding import iri_to_uri
 from django.utils.html import strip_tags
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.views.decorators.clickjacking import xframe_options_deny
 from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie, requires_csrf_token
 from django_hosts.resolvers import get_host
 from django_recaptcha.constants import TEST_PUBLIC_KEY as TEST_RECAPTCHA_PUBLIC_KEY
@@ -44,6 +46,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
 import sefaria.tracker as tracker
+from powered_by.developer import developer_state, drop_developer_settings, session_login
+from powered_by.developer import settings_enabled as developer_settings_enabled
 from reader.models import UserExperimentSettings, _set_user_experiments, user_has_experiments
 from remote_config import remoteConfigCache
 from remote_config.keys import (
@@ -107,7 +111,7 @@ from sefaria.image_generator import (
     normalize_social_image_module,
 )
 from sefaria.model import *
-from sefaria.model.abstract import SluggedAbstractMongoRecord
+from sefaria.model.abstract import SluggedAbstractMongoRecord, public_query, show_unreleased_content
 from sefaria.model.collection import CollectionSet
 from sefaria.model.following import general_follow_recommendations
 from sefaria.model.media import get_media_for_ref
@@ -156,6 +160,7 @@ from sefaria.utils.calendars import (
     parashat_hashavua_and_haftara,
 )
 from sefaria.utils.chatbot import build_chatbot_user_token
+from sefaria.utils.design_system import design_system_preview
 from sefaria.utils.domains_and_languages import (
     current_domain_lang,
     get_cookie_domain,
@@ -175,7 +180,7 @@ from sefaria.utils.util import (
 from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param
 
 if USE_VARNISH:
-    from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
+    from sefaria.system.varnish.wrapper import invalidate_ref
 
 import structlog
 
@@ -367,6 +372,7 @@ def chatbot_access_props(request, profile):
         if library_assistant.is_enabled(profile):
             props["chatbot_user_token"] = build_chatbot_user_token(request.user.id, CHATBOT_USER_ID_SECRET)
             props["chatbot_enabled"] = True
+            props["chatbot_hide_launcher"] = library_assistant.is_floating_button_hidden(profile)
         # TEMPORARY (goes with the experiments framework): `in_chatbot_experiment`
         # suppresses the "try the Library Assistant" promo banner for users who have
         # already made a choice about the assistant — whether they are using it or
@@ -377,6 +383,14 @@ def chatbot_access_props(request, profile):
         props["chatbot_enabled"] = True
         props["chatbot_anon_free_answers"] = library_assistant.anonymous_free_answers()
     return props
+
+
+def requested_chatbot_version(request):
+    """The chatbot preview build to use, or None. The query param wins over the session, so the
+    first visit with ?chatbot_version= already talks to that build's server (the context processor
+    saves it to the session only while the template renders, after these props are built)."""
+    chatbot_version = request.GET.get("chatbot_version", "").strip() or request.session.get("chatbot_version")
+    return chatbot_version if is_int(chatbot_version) else None
 
 
 def base_props(request):
@@ -397,6 +411,8 @@ def base_props(request):
             "_email": request.user.email,
             "slug": profile.slug if profile else "",
             "is_moderator": request.user.is_staff,
+            # staff site (SHOW_UNRELEASED_CONTENT): moderators see unreleased badges and Release buttons
+            "show_unreleased": request.user.is_staff and show_unreleased_content(),
             "is_editor": UserWrapper(user_obj=request.user).has_permission_group("Editors"),
             "is_sustainer": profile.is_sustainer,
             # Decoded here so a missing or unexpected stored value reaches the page as "unknown".
@@ -418,9 +434,6 @@ def base_props(request):
                     saved=True, secondary=False, serialized=True, annotate=False, sheets_only=sheets_only
                 ),
             },  # saved is initially loaded without text annotations so it can quickly immediately mark any texts/sheets as saved, but marks as `loaded: false` so the full annotated data will be requested if the user visits the saved/history page
-            "last_place": profile.get_history(
-                last_place=True, secondary=False, sheets_only=sheets_only, serialized=True
-            ),
         }
     else:
         user_data = {
@@ -428,6 +441,7 @@ def base_props(request):
             "_email": "",
             "slug": "",
             "is_moderator": False,
+            "show_unreleased": False,
             "is_editor": False,
             "is_sustainer": False,
             "donor_status": DonorStatus.UNKNOWN.value,
@@ -475,13 +489,14 @@ def base_props(request):
         }
     )
 
-    chatbot_version = request.session.get("chatbot_version")
-    chatbot_version = chatbot_version if is_int(chatbot_version) else None
+    chatbot_version = requested_chatbot_version(request)
 
     # Chatbot props (passed through base_props for ReaderApp)
     chatbot_data = {
         "chatbot_api_base_url": CHATBOT_API_BASE_URL,
         "chatbot_version": chatbot_version,
+        # The Library Assistant previews this design-system version too (its design-system-preview attribute).
+        "design_system_preview": design_system_preview(request),
         "chatbot_max_input_chars": remoteConfigCache.get(CHATBOT_MAX_INPUT_CHARS, default=10000),
         "chatbot_max_prompts": remoteConfigCache.get(CHATBOT_MAX_PROMPTS, default=100),
         "chatbot_promo_learn_more_urls": remoteConfigCache.get(CHATBOT_PROMO_LEARN_MORE_URLS, default=None),
@@ -966,6 +981,11 @@ def _classify_social_image_path(tref: str, module: str) -> SocialImagePageType:
     return SocialImagePageType.MODULE_FALLBACK
 
 
+# Highest `pN` param text_panels reads. The client shows one panel per 360px of window width
+# (ReaderApp.MIN_PANEL_WIDTH), so 10 covers screens up to about 3600px.
+MAX_PANEL_PARAM = 10
+
+
 @sanitize_get_params
 def text_panels(request, ref, version=None, lang=None, sheet=None):
     """
@@ -1028,8 +1048,9 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
         )
 
     # Handle any panels after 1 which are identified with params like `p2`, `v2`, `l2`.
+    # Stop after MAX_PANEL_PARAM: each panel loads a whole section, and a URL could otherwise ask for any number.
     i = 2
-    while True:
+    while i <= MAX_PANEL_PARAM:
         ref = request.GET.get(f"p{i}")
 
         if not ref:
@@ -1760,22 +1781,27 @@ def linker_editor(request):
     return menu_page(request, props, page="linkerEditor", title=title)
 
 
+# Query params that change what a page shows (a specific translation). Every other param only changes
+# the display (language, open panels, sidebar, tracking, app-link markers), so it stays out of the
+# canonical URL and crawlers treat those variants as the plain page.
+CANONICAL_QUERY_PARAMS = ("ven", "vhe")
+
+
 def canonical_url(request):
     if not SITE_SETTINGS["TORAH_SPECIFIC"]:
         return None
 
-    path = request.get_full_path()
-    if request.interfaceLang == "hebrew":
-        host = "https://www.sefaria.org.il"
-        # Default params for texts, text toc, and text category
-        path = re.sub(r"\?lang=he(&aliyot=0)?$", "", path)
-    else:
-        host = "https://www.sefaria.org"
-        # Default params for texts, text toc, and text category
-        path = re.sub(r"\?lang=bi(&aliyot=0)?$", "", path)
+    # This interface language's domain for the current module (DOMAIN_MODULES), e.g. www.sefaria.org.il
+    # for Hebrew library pages and the voices subdomain for voices pages.
+    host = get_redirect_domain_for_language(request, request.interfaceLang)
+    if not host:
+        return None
+    path, _, query = request.get_full_path().partition("?")
+    # Keep the kept params exactly as they were sent, so their encoding doesn't change.
+    kept = [part for part in query.split("&") if part.partition("=")[0] in CANONICAL_QUERY_PARAMS]
 
-    path = "" if path == "/" else path
-    return host + path
+    path = "" if path == "/" and not kept else path
+    return host + path + ("?" + "&".join(kept) if kept else "")
 
 
 """
@@ -2359,10 +2385,9 @@ def texts_api(request, tref):
                 return jsonResponse({"error": "Text version not found."})
 
             v.delete()
-            record_version_deletion(tref, versionEn, "en", request.user.id)
+            record_version_deletion(tref, versionEn, "en", request.user.id, unreleased=v.is_unreleased())
 
             if USE_VARNISH:
-                invalidate_linked(oref)
                 invalidate_ref(oref, "en", versionEn)
         if versionHe:
             versionHe = versionHe.replace("_", " ")
@@ -2372,10 +2397,9 @@ def texts_api(request, tref):
                 return jsonResponse({"error": "Text version not found."})
 
             v.delete()
-            record_version_deletion(tref, versionHe, "he", request.user.id)
+            record_version_deletion(tref, versionHe, "he", request.user.id, unreleased=v.is_unreleased())
 
             if USE_VARNISH:
-                invalidate_linked(oref)
                 invalidate_ref(oref, "he", versionHe)
 
         return jsonResponse({"status": "ok"})
@@ -2387,12 +2411,12 @@ def texts_api(request, tref):
 @csrf_exempt
 def complete_version_api(request):
 
-    def internal_do_post():
+    def internal_do_post(request):
         skip_links = bool(int(request.POST.get("skip_links", 0)))
         count_after = int(request.POST.get("count_after", 0))
         version_change = VersionChange(
             raw_version=data,
-            uid=request.user.id,
+            uid=uid,
             method=method,
             patch=patch,
             count_after=count_after,
@@ -2425,18 +2449,20 @@ def complete_version_api(request):
         return jsonResponse({"error": f"No index named: {title}"})
 
     if not request.user.is_authenticated:
-        key = body_data.get("apikey")[0]
+        key = (body_data.get("apikey") or [None])[0]
         if not key:
             return jsonResponse({"error": "You must be logged in or use an API key to save texts."})
         apikey = db.apikeys.find_one({"key": key})
         method = "API"
         if not apikey:
             return jsonResponse({"error": "Unrecognized API key."})
+        uid = apikey["uid"]
     else:
         method = None
-        internal_do_post = csrf_protect(internal_do_post())
+        uid = request.user.id
+        internal_do_post = staff_member_required(csrf_protect(internal_do_post))
 
-    return internal_do_post()
+    return internal_do_post(request)
 
 
 @catch_error_as_json
@@ -2630,8 +2656,9 @@ def index_api(request, title, raw=False):
             return jsonResponse({"error": "Only moderators can delete indices."})
 
         title = title.replace("_", " ")
-        library.get_index(title).delete()
-        record_index_deletion(title, request.user.id)
+        index = library.get_index(title)
+        index.delete()
+        record_index_deletion(title, request.user.id, unreleased=index.is_unreleased())
 
         return jsonResponse({"status": "ok"})
 
@@ -2900,7 +2927,7 @@ def links_api(request, link_id_or_ref=None):
         if link_id_or_ref is None:
             return jsonResponse({"error": "Missing text identifier"}, callback)
         # The Ref instantiation is also used to validate the Ref and let an error bubble up.
-        oref = Ref(link_id_or_ref)
+        oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
         with_text = int(request.GET.get("with_text", 1))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
         if with_text and oref.is_book_level():
@@ -2908,7 +2935,7 @@ def links_api(request, link_id_or_ref=None):
             return jsonResponse({"error": error_msg, "ref": oref.normal()}, callback, 400)
         categories = _get_requested_categories(request)
         return jsonResponse(
-            get_links(link_id_or_ref, with_text=with_text, with_sheet_links=with_sheet_links, categories=categories),
+            get_links(oref.normal(), with_text=with_text, with_sheet_links=with_sheet_links, categories=categories),
             callback,
         )
 
@@ -3088,6 +3115,7 @@ def related_api(request, tref):
     """
     Single API to bundle available content related to `tref`.
     """
+    tref = Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False).normal()
     if bool(int(request.GET.get("private", False))) and request.user.is_authenticated:
         oref = Ref(tref)
         response = {
@@ -3097,12 +3125,19 @@ def related_api(request, tref):
     elif bool(int(request.GET.get("private", False))) and not request.user.is_authenticated:
         response = {"error": "You must be logged in to access private content."}
     else:
-        sheets = get_sheets_for_ref(tref)
+        with_sheet_links = bool(int(request.GET.get("with_sheet_links", False)))
+        # with_sheet_links is used here as a marker for "the request comes from our web reader", the only client that
+        # sends it. The reader only counts the public sheets, so slim ones are enough. Other clients (the mobile app,
+        # third parties) still get full sheets: we don't know whether they use them at all (probably not), so we keep
+        # the response they had. We don't add a slim param, because changing the reader's URL would make every
+        # chapter start uncached in Varnish, and heavy chapters time out when uncached.
+        slim_sheets = with_sheet_links
+        sheets = get_sheets_for_ref(tref, slim=slim_sheets)
         response = {
             "links": get_links(
                 tref,
                 with_text=False,
-                with_sheet_links=bool(int(request.GET.get("with_sheet_links", False))),
+                with_sheet_links=with_sheet_links,
                 public_sheets=sheets,
             ),
             "sheets": sheets,
@@ -3396,7 +3431,9 @@ def category_api(request, path=None):
         else:
             return jsonResponse({"error": "Only Sefaria Moderators can add or delete categories."})
 
-        j = request.body
+        # The admin UI sends a JSON body; API-key clients (e.g. scripts/move_draft_text.py) send it
+        # form-encoded as json=...&apikey=..., since the key is read from request.POST above.
+        j = request.POST.get("json") or request.body
         if not j:
             return jsonResponse({"error": "Missing data in POST request."})
         j = json.loads(j)
@@ -4011,7 +4048,7 @@ def texts_history_api(request, tref, lang=None, version=None):
         query = {"ref": {"$regex": refRe}, "language": lang, "version": version.replace("_", " ")}
     else:
         query = {"ref": {"$regex": refRe}}
-    history = db.history.find(query)
+    history = db.history.find(public_query(query))
 
     summary = {"copiers": set(), "translators": set(), "editors": set(), "reviewers": set()}
     updated = history[0]["date"].isoformat() if len(history) else "Unknown"
@@ -4807,13 +4844,16 @@ def profile_api(request, slug=None):
         if "experiments" in profileUpdate and not user_has_experiments(request.user):
             profileUpdate.pop("experiments", None)
 
-        la_key = library_assistant.SETTING_KEY
-        if la_key in profileUpdate.get("settings", {}):
-            # Public endpoint — coerce so a posted "false" can't read as truthy.
-            profileUpdate["settings"][la_key] = library_assistant.normalize(profileUpdate["settings"][la_key])
+        drop_developer_settings(profileUpdate.get("settings"))
+        for la_key in (library_assistant.SETTING_KEY, library_assistant.FLOATING_BUTTON_HIDDEN_KEY):
+            if la_key in profileUpdate.get("settings", {}):
+                # Public endpoint — coerce so a posted "false" can't read as truthy.
+                profileUpdate["settings"][la_key] = library_assistant.normalize(profileUpdate["settings"][la_key])
 
         profile = UserProfile(id=request.user.id)
+        la_was_enabled = library_assistant.is_enabled(profile)
         profile.update(profileUpdate)
+        library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
 
         error = profile.errors()
         # TODO: should validation not need to be called manually? maybe inside the save
@@ -5035,6 +5075,7 @@ def profile_sync_api(request):
             field_data = json.loads(post[field])
             if field == "settings":
                 settings_time_stamp = field_data.pop("time_stamp")  # don't save time_stamp as a field of profile
+                drop_developer_settings(field_data)
                 try:
                     # mobile app is sending time_stamps as strings. for now, patch by casting server-side. can be None if user hasn't updated settings yet.
                     settings_time_stamp = 0 if settings_time_stamp is None else int(settings_time_stamp)
@@ -5049,9 +5090,11 @@ def profile_sync_api(request):
                 if settings_time_stamp > profile.attr_time_stamps[field]:
                     # this change happened after other changes in the db
                     profile.attr_time_stamps.update({field: settings_time_stamp})
+                    la_was_enabled = library_assistant.is_enabled(profile)
                     settingsInDB = profile.settings
                     settingsInDB.update(field_data)
                     profile.update({field: settingsInDB, "attr_time_stamps": profile.attr_time_stamps})
+                    library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
                     profile_updated = True
             elif field == "user_history":
                 if len(field_data) > MAX_LEN_USER_HISTORY:
@@ -5060,7 +5103,7 @@ def profile_sync_api(request):
                             "error": f"Length of user history sync too large. Maximum supported is {MAX_LEN_USER_HISTORY}."
                         }
                     )
-                # loop thru `field_data` reversed to apply `last_place` to the last item read in each book
+                # oldest first (clients send newest first), so each book's newest item becomes its UserLastPlace
                 for hist in reversed(field_data):
                     if "ref" not in hist:
                         logger.warning(f"Ref not in hist. History item: {hist}. User ID: {request.user.id}")
@@ -5083,7 +5126,7 @@ def profile_sync_api(request):
             else:
                 last_sync = json.loads(post.get("last_sync", str(profile.last_sync_web)))
 
-            uhs = UserHistory.get_sync_items(request.user.id, last_sync)
+            uhs = profile.get_sync_history(last_sync)
             ret["last_sync"] = now
             ret["user_history"] = [uh.contents(for_api=True, annotate=False) for uh in uhs]
             ret["settings"] = profile.settings
@@ -5148,7 +5191,8 @@ def get_url_params_user_history(request):
         last_place = bool(int(last_place))
     tref = request.GET.get("tref", None)
     oref = Ref(tref) if tref else None
-    return saved, secondary, last_place, oref
+    book = request.GET.get("book", None)
+    return saved, secondary, last_place, book, oref
 
 
 def saved_history_for_ref(request):
@@ -5157,7 +5201,7 @@ def saved_history_for_ref(request):
     :tref: Ref associated with history item
     """
     if request.method == "GET":
-        _, _, _, oref = get_url_params_user_history(request)
+        _, _, _, _, oref = get_url_params_user_history(request)
         if oref is None:
             return jsonResponse({"error": "Must specify 'tref' param"})
         return jsonResponse(UserHistory.get_user_history(oref=oref, saved=True, serialized=True))
@@ -5175,11 +5219,12 @@ def user_history_api(request):
     :saved: bool. True if you only want saved items. None if you dont care
     :secondary: bool. True if you only want secondary items. None if you dont care
     :tref: Ref associated with history item
+    :book: index title, to only get items of this book
     """
     if request.method == "GET":
         if not request.user.is_authenticated:
             return jsonResponse(_get_anonymous_user_history(request))
-        saved, secondary, last_place, oref = get_url_params_user_history(request)
+        saved, secondary, last_place, book, oref = get_url_params_user_history(request)
         user = UserProfile(id=request.user.id)
         if "reading_history" in user.settings and not user.settings["reading_history"] and not saved:
             return jsonResponse([])
@@ -5187,6 +5232,9 @@ def user_history_api(request):
         limit = int(request.GET.get("limit", 100))
         annotate = bool(int(request.GET.get("annotate", 0)))
         sheets_only = bool(int(request.GET.get("sheets_only", 0)))
+        if last_place:
+            places = user.get_last_places(book=book)[skip : skip + limit]
+            return jsonResponse([uh.contents(for_api=True, annotate=annotate) for uh in places])
         return jsonResponse(
             user.get_history(
                 oref=oref,
@@ -5198,6 +5246,7 @@ def user_history_api(request):
                 last_place=last_place,
                 skip=skip,
                 limit=limit,
+                book=book,
             )
         )
     return jsonResponse({"error": "Unsupported HTTP method."})
@@ -5243,43 +5292,66 @@ def edit_profile(request):
     )
 
 
+def _account_settings_props(request, profile):
+    """
+    The values the account tab of the settings page renders.
+    """
+    translation_languages = [
+        {"code": lang, "name": Locale(lang).languages[lang].capitalize()}
+        for lang in SITE_SETTINGS["SUPPORTED_TRANSLATION_LANGUAGES"]
+    ]
+    return {
+        "emailNotifications": profile.settings.get("email_notifications"),
+        "interfaceLanguage": profile.settings.get("interface_language"),
+        "translationLanguagePreference": profile.settings.get("translation_language_preference")
+        or request.COOKIES.get("translation_language_preference", None),
+        "translationLanguages": translation_languages,
+        "readingHistory": profile.settings.get("reading_history", True),
+        "textualCustom": profile.settings.get("textual_custom"),
+        # The toggle must render the *effective* value: a user who is on through the
+        # legacy rule has no setting key yet, and must still see "On".
+        "libraryAssistantEnabled": library_assistant.is_enabled(profile),
+        # TEMPORARY (goes with the experiments framework): only gates the parked
+        # Experiments toggle.
+        "experimentsAvailable": user_has_experiments(request.user),
+        "email": request.user.email,
+        "socialProviders": list(request.user.socialaccount_set.values_list("provider", flat=True)),
+        "sheetsExport": {"gauthEmail": profile.gauth_email or None},
+        "torahSpecific": SITE_SETTINGS["TORAH_SPECIFIC"],
+        "diaspora": request.diaspora,
+    }
+
+
+@xframe_options_deny
 @login_required
 @ensure_csrf_cookie
-def account_settings(request):
+def settings_page(request, tab="account", project_id=None):
     """
-    Page for managing a user's account settings.
+    Account and developer settings, as one React page. Without DEVELOPER_SETTINGS_ENABLED
+    (or for non-staff, with DEVELOPER_SETTINGS_STAFF_ONLY) there is no developer tab: its URLs are a 404 (gated in urls_library.py, before the login
+    check) and the page gets no developer state.
     """
+    developer_on = developer_settings_enabled(request.user)
     profile = UserProfile(id=request.user.id)
-    # TEMPORARY (goes with the experiments framework): only gates the parked
-    # Experiments toggle in the template, not the Library Assistant one.
-    experiments_available = user_has_experiments(request.user)
-    return render_template(
-        request,
-        "account_settings.html",
-        {"headerMode": True},
-        {
-            "user": request.user,
-            "profile": profile,
-            "experiments_available": experiments_available,
-            "social_providers": list(request.user.socialaccount_set.values_list("provider", flat=True)),
-            # The toggle must render the *effective* value: a user who is on through the
-            # legacy rule has no setting key yet, and must still see "On".
-            "library_assistant_enabled": library_assistant.is_enabled(profile),
-            "lang_names_and_codes": zip(
-                [
-                    Locale(lang).languages[lang].capitalize()
-                    for lang in SITE_SETTINGS["SUPPORTED_TRANSLATION_LANGUAGES"]
-                ],
-                SITE_SETTINGS["SUPPORTED_TRANSLATION_LANGUAGES"],
-            ),
-            "translation_language_preference": (
-                profile is not None and profile.settings.get("translation_language_preference", None)
-            )
-            or request.COOKIES.get("translation_language_preference", None),
-            "diaspora": request.diaspora,
-            "renderStatic": True,
-        },
-    )
+    props = {
+        "initialSettingsTab": tab,
+        "initialDeveloperProjectId": project_id,
+        "initialAccountSettings": _account_settings_props(request, profile),
+        "initialDeveloper": developer_state(request) if developer_on and session_login(request) else None,
+    }
+    titles = {
+        "account": "Account Settings",
+        "developer": "Developer Settings",
+    }
+    descs = {
+        "account": "Manage your Sefaria account settings.",
+        "developer": "Register your projects and manage keys for the Sefaria API.",
+    }
+    response = menu_page(request, props=props, page="settings", title=titles[tab], desc=descs[tab])
+    if props["initialDeveloper"] is not None:
+        # The page embeds the developer state (key display prefixes, never values), private to the account: no HTTP cache may keep it.
+        patch_cache_control(response, private=True, no_store=True)
+    return response
 
 
 @ensure_csrf_cookie
@@ -5500,12 +5572,14 @@ def translations_api(request, lang=None):
     """
     bundle_commentaries_langs = ["en", "he"]
     if not lang:
-        res = db.texts.distinct("actualLanguage")
+        # The actualLanguage filter lets the {actualLanguage, unreleased} index cover this; with the
+        # unreleased filter alone Mongo reads every text document.
+        res = db.texts.distinct("actualLanguage", public_query({"actualLanguage": {"$type": "string"}}))
         return jsonResponse(res)
     # import time
     # t0 = time.time()
     aggregation_query = [
-        {"$match": {"actualLanguage": lang}},
+        {"$match": public_query({"actualLanguage": lang})},
         {"$lookup": {"from": "index", "localField": "title", "foreignField": "title", "as": "index"}},
         {"$lookup": {"from": "vstate", "localField": "title", "foreignField": "title", "as": "vstate"}},
     ]

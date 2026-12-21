@@ -11,6 +11,7 @@ import $ from './sefaria/sefariaJquery';
 import EditCollectionPage from './EditCollectionPage';
 import SearchState from './sefaria/searchState';
 import SearchAnalytics from './sefaria/searchAnalytics';
+import DeveloperAnalytics from './developerSettingsAnalytics';
 import {
   ReaderPanelContext,
   AdContext,
@@ -95,6 +96,11 @@ class ReaderApp extends Component {
         translationsSlug: props.initialTranslationsSlug,
         collectionData: props.initialCollectionData,
         linkerEditorBook: props.initialLinkerEditorBook,
+        settingsTab: props.initialSettingsTab,
+        developerProjectId: props.initialDeveloperProjectId,
+        accountSettings: props.initialAccountSettings,
+        developer: props.initialDeveloper,
+        developerEmailLink: props.initialDeveloperEmailLink,
       };
     }
 
@@ -151,6 +157,9 @@ class ReaderApp extends Component {
       // A direct/typed-URL/bookmarked arrival at /register has no clicked element and
       // legitimately has no attributable source.
       authSource: null,
+      // A logged-in user's "Hide Ask button" choice; null when logged out. Updated when they flip it,
+      // so a remounted <lc-chatbot> gets the current value, not the one from page load.
+      chatbotHideLauncher: props.chatbot_hide_launcher ?? null,
     };
   }
   setEditorSaveState = (nextState) => {
@@ -201,6 +210,11 @@ class ReaderApp extends Component {
       collectionTag: state.collectionTag || null,
       translationsSlug: state.translationsSlug || null,
       collectionData: state.collectionData || null,
+      settingsTab: state.settingsTab || 'account',
+      developerProjectId: state.developerProjectId || null,
+      accountSettings: state.accountSettings || null,
+      developer: state.developer || null,
+      developerEmailLink: state.developerEmailLink || null,
       searchQuery: state.searchQuery || null,
       // Set by "Search instead for <query>": search the query exactly as typed.
       searchDisableAutocorrect: state.searchDisableAutocorrect || false,
@@ -249,6 +263,7 @@ class ReaderApp extends Component {
     window.addEventListener('popstate', this.handlePopState);
     window.addEventListener('resize', this.setPanelCap);
     window.addEventListener('beforeprint', this.handlePrint);
+    window.addEventListener('pagehide', this.flushPendingHistorySavesOnPageHide);
     document.addEventListener('copy', this.handleCopyEvent);
     this.setPanelCap();
     if (this.props.headerMode) {
@@ -264,6 +279,7 @@ class ReaderApp extends Component {
     document.addEventListener('click', this.handleInAppClickWithModifiers, { capture: true });
     document.addEventListener('sefaria:bootstrap-url', this.handleBootstrapUrlEvent);
     document.addEventListener('sefaria:settings-updated', this.handleSettingsUpdatedEvent);
+    document.addEventListener('chatbot:launcher_visibility', this.handleChatbotLauncherVisibility);
 
     // Handle right-clicks on links with data-target-module to ensure correct domain
     document.addEventListener('contextmenu', this.handleModuleLinkRightClick);
@@ -296,9 +312,11 @@ class ReaderApp extends Component {
     window.removeEventListener('popstate', this.handlePopState);
     window.removeEventListener('resize', this.setPanelCap);
     window.removeEventListener('beforeprint', this.handlePrint);
+    window.removeEventListener('pagehide', this.flushPendingHistorySavesOnPageHide);
     document.removeEventListener('copy', this.handleCopyEvent);
     document.removeEventListener('sefaria:bootstrap-url', this.handleBootstrapUrlEvent);
     document.removeEventListener('sefaria:settings-updated', this.handleSettingsUpdatedEvent);
+    document.removeEventListener('chatbot:launcher_visibility', this.handleChatbotLauncherVisibility);
     document.removeEventListener('contextmenu', this.handleModuleLinkRightClick);
   }
   componentDidUpdate(prevProps, prevState) {
@@ -372,6 +390,12 @@ class ReaderApp extends Component {
       // must not set the hint (it would mislabel some later flow).
       if (state.panels[0]?.menuOpen === 'search' && this.state.panels[0]?.menuOpen !== 'search') {
         SearchAnalytics.setNextFlowSource('back_click');
+      }
+      // Likewise for Developer Settings: going back into its tab (from another page, or from another settings tab)
+      // starts a new flow there. Popping between its own steps keeps the tab, so it sets nothing.
+      const onDeveloperTab = (p) => p?.menuOpen === 'settings' && p?.settingsTab === 'developer';
+      if (onDeveloperTab(state.panels[0]) && !onDeveloperTab(this.state.panels[0])) {
+        DeveloperAnalytics.setNextSource('back_click');
       }
 
       // need to clone state and panels; if we don't clone them, when we run setState, it will make it so that
@@ -510,6 +534,8 @@ class ReaderApp extends Component {
         prev.searchQuery != next.searchQuery ||
         !!prev.searchDisableAutocorrect !== !!next.searchDisableAutocorrect ||
         prev.tab !== next.tab ||
+        prev.settingsTab !== next.settingsTab ||
+        (next.menuOpen === 'settings' && prev.developerProjectId !== next.developerProjectId) ||
         prev.topicSort !== next.topicSort ||
         prev.collectionName !== next.collectionName ||
         prev.collectionTag !== next.collectionTag ||
@@ -628,7 +654,9 @@ class ReaderApp extends Component {
             var bookTitle =
               state.mode === 'Connections' ? Sefaria.parseRef(state.currentlyVisibleRef).index : state.bookRef;
             hist.currVersions = state.currVersions;
-            hist.url = `${Sefaria.util.encodeTitleForUrl(bookTitle)}&notes${i > 1 ? i : ''}=1`;
+            // The panel-number suffix is added by the merge loop below, which rewrites every `=`
+            // for the panel's position, so this literal stays unsuffixed.
+            hist.url = `${Sefaria.util.encodeTitleForUrl(bookTitle)}&notes=1`;
             hist.mode = 'extended notes';
             break;
           case 'search': {
@@ -720,6 +748,19 @@ class ReaderApp extends Component {
             hist.url = 'calendars';
             hist.mode = 'calendars';
             break;
+          case 'settings':
+            if (state.settingsTab === 'developer') {
+              /* Blind-pass N11 (Penina, 2026-12-09): the tab titles use the settings tabs' own strings, so they're in
+                 Hebrew in the Hebrew interface. */
+              hist.title = Sefaria.getPageTitle('developer.frame.developer_tab.label');
+              hist.url =
+                'settings/developer' + (state.developerProjectId ? '/projects/' + state.developerProjectId : '');
+            } else {
+              hist.title = Sefaria.getPageTitle('developer.frame.account_tab.label');
+              hist.url = 'settings/account';
+            }
+            hist.mode = 'settings';
+            break;
           case 'sheets':
             hist.url = '';
             hist.mode = 'sheets';
@@ -742,6 +783,17 @@ class ReaderApp extends Component {
             if (state.linkerEditorBook) {
               hist.url += '&book=' + encodeURIComponent(state.linkerEditorBook);
             }
+            break;
+          case 'developerEmailConfirmed':
+            hist.title = Sefaria.getPageTitle('developer.frame.developer_tab.label'); // N11: reuses the tab's string (Penina, 2026-12-09)
+            hist.url = 'settings/developer/email-confirmed';
+            hist.mode = 'developerEmailConfirmed';
+            break;
+          case 'developerEmailLink':
+            hist.title = Sefaria.getPageTitle('Email confirmation');
+            hist.url =
+              'settings/developer/confirm-email/' + (state.developerEmailLink ? state.developerEmailLink.key : '');
+            hist.mode = 'developerEmailLink';
             break;
           case 'user_stats':
             hist.title = Sefaria.getPageTitle('user_stats.torah_tracker');
@@ -913,6 +965,12 @@ class ReaderApp extends Component {
     if (Sefaria._debug_mode === 'linker') {
       url += '&debug_mode=linker';
     }
+    // SettingsPage keeps the settings, not history: Back must not bring back stale values, and API keys stay out of history.
+    // Null rather than absent, because ReaderPanel merges a restored state into the one it has.
+    states.forEach((panelState) => {
+      panelState.accountSettings = null;
+      panelState.developer = null;
+    });
     hist = { state: { panels: states, showAuth: false }, url: url, title: title, mode: histories[0].mode };
     let isMobileConnectionsOpen = histories[0].mode === 'TextAndConnections';
     for (var i = 1; i < histories.length || (isMobileConnectionsOpen && i === 1); i++) {
@@ -930,7 +988,7 @@ class ReaderApp extends Component {
             hist.url += '&lang=' + histories[0].lang;
           }
           if ('aliyot' in histories[0]) {
-            url += '&aliyot=' + histories[0].aliyot;
+            hist.url += '&aliyot=' + histories[0].aliyot;
           }
           if (connectionsHistory.versionFilter) {
             hist.url += '&vside=' + Sefaria.util.encodeVtitle(connectionsHistory.versionFilter);
@@ -942,7 +1000,7 @@ class ReaderApp extends Component {
             hist.url += '&namedEntity=' + connectionsHistory.selectedNamedEntity;
           }
           if (connectionsHistory.sidebarSearchQuery) {
-            hist.url += '&sbsq=' + connectionsHistory.sidebarSearchQuery;
+            hist.url += '&sbsq=' + encodeURIComponent(connectionsHistory.sidebarSearchQuery);
           }
           if (connectionsHistory.selectedNamedEntityText) {
             hist.url += '&namedEntityText=' + encodeURIComponent(connectionsHistory.selectedNamedEntityText);
@@ -971,7 +1029,7 @@ class ReaderApp extends Component {
             hist.url += `&lookup${i}=${encodeURIComponent(histories[i].selectedWords)}`;
           }
           if (histories[i].sidebarSearchQuery) {
-            hist.url += `&sbsq{i}=${histories[i].sidebarSearchQuery}`;
+            hist.url += `&sbsq${i}=${encodeURIComponent(histories[i].sidebarSearchQuery)}`;
           }
           if (histories[i].selectedNamedEntity) {
             hist.url += `&namedEntity${i}=${histories[i].selectedNamedEntity}`;
@@ -1066,16 +1124,46 @@ class ReaderApp extends Component {
     });
   }
   checkPanelScrollIntentAndSaveRecent(state, n) {
-    // Record current state of panel refs, and check if it has changed after some delay.  If it remains the same, track analytics.
+    // Saves the place panel `n` moved to (`state`) once the reader has stayed on it for a few seconds, so places
+    // scrolled past aren't saved. A place still waiting is saved right away when the reader moves on to another
+    // book or sheet, or leaves the page (flushPendingHistorySaves).
     this.panelScrollIntentTimer = this.panelScrollIntentTimer || [];
-    this.panelScrollIntentTimer[n] = this.checkIntentTimer(this.panelScrollIntentTimer[n], () => {
-      if (!this.didPanelRefChange(state, this.state.panels[n])) {
-        //const ref  = (state.highlightedRefs && state.highlightedRefs.length) ? Sefaria.normRef(state.highlightedRefs) : (state.currentlyVisibleRef || state.refs.slice(-1)[0]);  // Will currentlyVisibleRef ever not be available?
-        //console.log("Firing last viewed " + ref + " in panel " + n);
-        this.saveLastPlace(this.state.panels[n], n);
-      }
-      this.panelScrollIntentTimer[n] = null;
-    });
+    this.pendingHistoryPanels = this.pendingHistoryPanels || [];
+    const pending = this.pendingHistoryPanels[n];
+    if (pending && this.historyBookKey(pending) !== this.historyBookKey(state)) {
+      this.savePendingHistory(n);
+    }
+    this.pendingHistoryPanels[n] = state;
+    this.panelScrollIntentTimer[n] = this.checkIntentTimer(this.panelScrollIntentTimer[n], () =>
+      this.savePendingHistory(n)
+    );
+  }
+  historyBookKey(panel) {
+    // The book or sheet `panel` is in, to tell when the reader moves to another one.
+    if (panel.mode === 'Sheet') {
+      return `Sheet ${panel.sheetID}`;
+    }
+    return panel.refs?.length ? Sefaria.parseRef(panel.refs[0]).index : null;
+  }
+  savePendingHistory(n, { beacon = false } = {}) {
+    // Saves panel `n`'s place that is waiting out its intent delay, if any. The panel may have moved on since
+    // (e.g. to the homepage), so the place saved is the one recorded when the delay started.
+    const panel = this.pendingHistoryPanels?.[n];
+    if (!panel) {
+      return;
+    }
+    clearTimeout(this.panelScrollIntentTimer[n]);
+    this.panelScrollIntentTimer[n] = null;
+    this.pendingHistoryPanels[n] = null;
+    this.saveLastPlace(panel, n, false, { beacon });
+  }
+  flushPendingHistorySaves({ beacon = false } = {}) {
+    // Saves every place still waiting out its intent delay. On pagehide, with a beacon so the request survives the
+    // unload.
+    (this.pendingHistoryPanels || []).forEach((panel, n) => this.savePendingHistory(n, { beacon }));
+  }
+  flushPendingHistorySavesOnPageHide() {
+    this.flushPendingHistorySaves({ beacon: true });
   }
   checkIntentTimer(timer, cb, intentDelay) {
     intentDelay = intentDelay || 3000; // Number of milliseconds to demonstrate intent
@@ -1389,6 +1477,14 @@ class ReaderApp extends Component {
     const replaceHistory = typeof detail === 'object' ? detail.replaceHistory : false;
     this.bootstrapUrl(url, { replaceHistory: replaceHistory });
   }
+  // The Library Assistant's "Hide Ask button" switch: save a logged-in user's choice to their
+  // account, so every device starts with it (passed back as <lc-chatbot hide-launcher>).
+  // Logged out, the assistant keeps it in that browser on its own.
+  handleChatbotLauncherVisibility = (event) => {
+    if (!Sefaria._uid || typeof event?.detail?.hidden !== 'boolean') return;
+    this.setState({ chatbotHideLauncher: event.detail.hidden });
+    Sefaria.editProfileAPI({ settings: { library_assistant_floating_button_hidden: event.detail.hidden } });
+  };
   handleSettingsUpdatedEvent(event) {
     const detail = event?.detail;
     if (!detail) return;
@@ -2359,14 +2455,14 @@ class ReaderApp extends Component {
   doesPanelHaveSidebar(n) {
     return this.state.panels.length > n + 1 && this.state.panels[n + 1].mode == 'Connections';
   }
-  saveLastPlace(panel, n, openingSidebar) {
-    //openingSidebar is true when you call `saveLastPlace` at the time you're opening the sidebar. In this case, `doesPanelHaveSidebar` will be false
-    const hasSidebar = this.doesPanelHaveSidebar(n) || openingSidebar;
+  saveLastPlace(panel, n, openingSidebar, { beacon = false } = {}) {
     // if panel is sheet, panel.refs isn't set
     if ((panel.mode !== 'Sheet' && !panel.refs.length) || panel.mode === 'Connections') {
       return;
     }
-    Sefaria.saveUserHistory(this.getHistoryObject(panel, hasSidebar));
+    // History records the segment at the reading line, which TextColumn keeps in highlightedRefs whether or not
+    // the sidebar is open, so it's read as if the sidebar were open.
+    Sefaria.saveUserHistory(this.getHistoryObject(panel, true), { beacon });
   }
   currentlyConnecting() {
     // returns true if there is currently an "Add Connections" Panel open
@@ -2854,6 +2950,11 @@ class ReaderApp extends Component {
                       max-prompts={this.props.chatbot_max_prompts}
                       interface-lang={Sefaria._getShortInterfaceLang()}
                       anon-free-answers={this.props.chatbot_anon_free_answers ?? undefined}
+                      // A logged-in user's saved "Hide Ask button" choice; absent when logged out
+                      hide-launcher={
+                        this.state.chatbotHideLauncher == null ? undefined : String(this.state.chatbotHideLauncher)
+                      }
+                      design-system-preview={this.props.design_system_preview || undefined}
                     >
                       {!Sefaria._uid && (
                         // Shown in the assistant's login prompt (its signup-options slot). They stay in

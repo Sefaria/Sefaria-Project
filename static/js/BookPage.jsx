@@ -36,6 +36,7 @@ import ReactTags from 'react-tag-autocomplete';
 import ReaderDisplayOptionsMenu from './ReaderDisplayOptionsMenu';
 import { DropdownMenu } from './common/DropdownMenu';
 import { getCsrfToken } from './sefaria/csrf';
+import { UnreleasedBadge, releaseBookButtons } from './ReleaseTools';
 
 class BookPage extends Component {
   // Menu for the Table of Contents for a single text
@@ -48,6 +49,7 @@ class BookPage extends Component {
       currentVersion: null,
       currObjectVersions: { en: null, he: null },
       indexDetails: Sefaria.getIndexDetailsFromCache(props.title),
+      lastPlaceLoaded: !Sefaria._uid,
       dlVersionTitle: null,
       dlVersionLanguage: null,
       dlVersionFormat: null,
@@ -77,6 +79,10 @@ class BookPage extends Component {
   loadData() {
     // Ensures data this text is in cache, rerenders after data load if needed
     Sefaria.getIndexDetails(this.props.title).then((data) => this.setState({ indexDetails: data }));
+    // If the request fails, the read button still shows, as "Start Reading".
+    Sefaria.loadLastPlaceForText(this.props.title)
+      .catch(() => {})
+      .then(() => this.setState({ lastPlaceLoaded: true }));
 
     if (this.isBookToc() && !this.props.compare) {
       if (!this.state.versionsLoaded) {
@@ -183,8 +189,10 @@ class BookPage extends Component {
       catUrl = '/texts/' + category;
     }
 
+    const hideReadButton = !this.state.indexDetails || !this.state.lastPlaceLoaded || this.props.compare;
     const readButton =
-      !this.state.indexDetails || this.props.compare ? null : Sefaria.lastPlaceForText(title) ? (
+      !hideReadButton &&
+      (Sefaria.lastPlaceForText(title) ? (
         <a
           className="button small readButton"
           href={'/' + Sefaria.normRef(Sefaria.lastPlaceForText(title).ref)}
@@ -200,11 +208,11 @@ class BookPage extends Component {
         >
           <InterfaceText>book_page.start_reading</InterfaceText>
         </a>
-      );
+      ));
 
     const tabs = [{ id: 'contents', title: { en: 'Contents', he: Sefaria._('common.contents') } }];
     if (this.isBookToc()) {
-      tabs.push({ id: 'versions', title: { en: 'Versions', he: Sefaria._('book_page.versions') } });
+      tabs.push({ id: 'versions', title: Sefaria._bilingual('book_page.versions_and_licenses') });
     }
     const renderTab = (t) => (
       <div className={classNames({ tab: 1, noselect: 1 })}>
@@ -267,8 +275,17 @@ class BookPage extends Component {
                 <div className="tocTop">
                   <div className="tocTitle" role="heading" aria-level="1">
                     <div className="tocTitleControls">
-                      <CategoryHeader type="books" toggleButtonIDs={['section', 'edit']} data={title}>
+                      <CategoryHeader
+                        type="books"
+                        toggleButtonIDs={['section', 'edit']}
+                        actionButtons={releaseBookButtons(
+                          title,
+                          this.state.indexDetails && this.state.indexDetails.unreleased
+                        )}
+                        data={title}
+                      >
                         <ContentText text={{ en: title, he: heTitle }} />
+                        <UnreleasedBadge unreleased={this.state.indexDetails && this.state.indexDetails.unreleased} />
                       </CategoryHeader>
                     </div>
                     {this.props.multiPanel &&

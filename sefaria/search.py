@@ -31,6 +31,7 @@ from sefaria.model import *
 
 # Aliased on import: this module already defines an unrelated `get_search_categories(oref,
 # categories)` (the text index's category-path helper, below), which would shadow it.
+from sefaria.model.abstract import public_query
 from sefaria.model.autospell import get_search_categories as get_searchable_toc_categories
 from sefaria.model.collection import CollectionSet
 from sefaria.model.text import AbstractIndex, AbstractTextRecord
@@ -41,6 +42,7 @@ from sefaria.system.exceptions import InputError
 from sefaria.utils.hebrew import strip_cantillation
 from sefaria.utils.util import strip_markdown, strip_tags
 
+from .search_index_shards import primary_shard_count
 from .settings import (
     SEARCH_INDEX_NAME_BOOK,
     SEARCH_INDEX_NAME_CATEGORY,
@@ -369,6 +371,8 @@ def create_index(index_name, type, force=False):
     :param force: If False (default), will not recreate an index with documents (safety check)
     """
     logger.debug(f"Creating new Elasticsearch index - index_name: {index_name}, type: {type}, force: {force}")
+    # Validate config before anything is deleted: a bad value must not leave the cluster without this index.
+    number_of_shards = primary_shard_count(type, os.environ)
 
     # Check if index already exists and has documents
     exists_before = index_client.exists(index=index_name)
@@ -397,6 +401,7 @@ def create_index(index_name, type, force=False):
 
     settings = {
         "index": {
+            "number_of_shards": number_of_shards,
             "blocks": {"read_only_allow_delete": False},
             "analysis": {
                 "analyzer": {
@@ -1210,7 +1215,7 @@ class TextIndexer:
             # same budget/pattern as get_all_versions and _index_size_map above.
             for attempt in range(MAX_RETRY_ATTEMPTS + 1):
                 try:
-                    for v in db.texts.find({}, {"title": 1, "versionTitle": 1, "language": 1}):
+                    for v in db.texts.find(public_query(), {"title": 1, "versionTitle": 1, "language": 1}):
                         if (v.get("title"), v.get("versionTitle"), v.get("language")) in cls.version_priority_map:
                             keys.add((v.get("title"), v.get("language")))
                     break
@@ -2549,7 +2554,7 @@ def add_recent_to_queue(ndays):
     """
     cutoff = datetime.now() - timedelta(days=ndays)
     query = {"date": {"$gt": cutoff}, "rev_type": {"$in": ["add text", "edit text"]}}
-    activity = db.history.find(query)
+    activity = db.history.find(public_query(query))
     refs = set()
     for a in activity:
         refs.add((a.get("ref"), a.get("version"), a.get("language")))

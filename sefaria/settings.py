@@ -80,11 +80,26 @@ STATICFILES_FINDERS = (
 
 STATICFILES_DIRS = [
     relative_to_abs_path("../static/"),
+    # Sefaria design system tokens (Sefaria/design-system), installed by npm and served as
+    # static/design-system/core.css and semantic.css. Pinned in package.json.
+    ("design-system", relative_to_abs_path("../node_modules/@sefaria/design-system")),
+]
+
+# Hosts where ?design_system=<branch or commit> previews an unreleased design-system version
+# (sefaria/utils/design_system.py). Never production. Entries starting with "." match subdomains.
+DESIGN_SYSTEM_PREVIEW_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    ".cauldron.sefaria.org",
+    "sefariastaging.org",
+    ".sefariastaging.org",
+    "sefariastaging-il.org",
+    ".sefariastaging-il.org",
 ]
 
 # Make this unique, and don't share it with anybody.
 SECRET_KEY = ""
-CHATBOT_USER_ID_SECRET = "secret"
+CHATBOT_USER_ID_SECRET = None  # Must be set in local_settings / env; 'secret' is rejected outside DEBUG
 SESSION_ID_AUTH_HEADER = "HTTP_X_SESSION_ID"
 # Secret shared with the AI chatbot for MCP sign-in (see api/mcp_auth_views.py and
 # SessionIDAuthMiddleware). Unset disables MCP sign-in and MCP token access. Read from the
@@ -119,6 +134,7 @@ TEMPLATES = [
                 "sefaria.system.context_processors.large_data",
                 "sefaria.system.context_processors.body_flags",
                 "sefaria.system.context_processors.chatbot_user_token",
+                "sefaria.system.context_processors.design_system",
                 "sefaria.system.context_processors.base_props",
                 "sefaria.system.context_processors.module_context",
             ],
@@ -132,6 +148,7 @@ TEMPLATES = [
 
 MIDDLEWARE = [
     "django_hosts.middleware.HostsRequestMiddleware",  # must be first
+    "sefaria.system.middleware.ApiCorsPreflightMiddleware",
     "sefaria.system.middleware.SessionCookieDomainMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -346,6 +363,18 @@ CACHES = {
 }
 
 
+# The developer tab in settings and its routes (/api/developer/*, the email confirmation link).
+# Off: the tab is absent and the routes return 404.
+DEVELOPER_SETTINGS_ENABLED = False
+
+# With DEVELOPER_SETTINGS_ENABLED on, limits developer settings to staff (is_staff); everyone else
+# gets what they would with it off.
+DEVELOPER_SETTINGS_STAFF_ONLY = False
+
+# Who is told by email about each new Powered by Sefaria submission from developer settings, and each existing
+# project made public there. Empty sends nothing; only prod sets it (envs/prod/helmrelease.yaml).
+POWERED_BY_SUBMISSION_EMAIL = os.getenv("POWERED_BY_SUBMISSION_EMAIL", "")
+
 # Elasticsearch index names, defaulted here (before local_settings is imported) so that a
 # deployment whose local_settings.py predates one of these constants still boots. Without a
 # default, an omitted name is simply undefined, and `global_settings`
@@ -357,6 +386,13 @@ SEARCH_INDEX_NAME_SHEET = "sheet"
 SEARCH_INDEX_NAME_TOPIC = "topic"
 SEARCH_INDEX_NAME_BOOK = "book"
 SEARCH_INDEX_NAME_CATEGORY = "category"
+
+# Whether this process sees records marked `unreleased` (Categories, Indexes, Versions,
+# Links and their History). Set per environment, through local settings or the environment
+# variable (e.g. a deployment's `web.localsettings`): only the staff site (preprod) sets it True.
+# Never override it per process or script: the environment's caches must only ever hold one
+# mode's view of the library.
+SHOW_UNRELEASED_CONTENT = os.getenv("SHOW_UNRELEASED_CONTENT", "false").lower() == "true"
 
 # Grab environment specific settings from a file which
 # is left out of the repo.
