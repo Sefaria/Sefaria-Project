@@ -1,5 +1,5 @@
 // The pieces the homepage section, the history list, the history page and the prompts are built from.
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import Sefaria from '../sefaria/sefaria';
@@ -22,6 +22,71 @@ import { useIconState } from './iconState';
 const HISTORY_ICON = '/static/icons/lucide_history.svg';
 const SIGNUP_SOURCE = 'currently_learning';
 const TITLE_CHARACTERS_KEPT = 8; // of a title cut short to make room for a long place
+
+// The longest start of `text` that fits `room` px once it ends in "…", with no space or comma left before the "…"
+const fitWithEllipsis = (context, text, room) => {
+  const cut = (n) => `${text.slice(0, n).replace(/[\s,;:]+$/u, '')}…`;
+  let [low, high] = [0, text.length - 1];
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (context.measureText(cut(mid)).width <= room) low = mid;
+    else high = mid - 1;
+  }
+  return cut(low);
+};
+
+// A place that's cut short ends right after its last letter: CSS's own "…" keeps a space before it when the cut
+// falls after one (Penina, design QA). The full place stays for screen readers; CSS's "…" is the fallback.
+const TrimmedPlace = ({ text }) => {
+  const isHebrew = Sefaria.interfaceLang === 'hebrew';
+  const full = (isHebrew ? text.he || text.en : text.en || text.he) || '';
+  const ref = useRef(null);
+  const [shown, setShown] = useState(full);
+  const [measures, setMeasures] = useState(0); // each one measures again from the full place
+  useEffect(() => {
+    // Measured again whenever the room for the place changes width, and once the fonts are in
+    const area = ref.current?.closest('.clPlace')?.parentElement;
+    const measureAgain = () => {
+      setShown(full);
+      setMeasures((count) => count + 1);
+    };
+    measureAgain();
+    document.fonts?.ready.then(measureAgain);
+    if (!area || typeof ResizeObserver === 'undefined') return undefined;
+    let width = area.getBoundingClientRect().width;
+    const observer = new ResizeObserver(([entry]) => {
+      if (Math.abs(entry.contentRect.width - width) < 1) return;
+      width = entry.contentRect.width;
+      measureAgain();
+    });
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [full]);
+  useLayoutEffect(() => {
+    const span = ref.current;
+    const box = span?.closest('.clPlace');
+    if (shown !== full || !box || box.scrollWidth <= box.clientWidth) return;
+    const style = getComputedStyle(span);
+    const boxStyle = getComputedStyle(box);
+    const context = document.createElement('canvas').getContext('2d');
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const [outer, inner] = [box.getBoundingClientRect(), span.getBoundingClientRect()];
+    const room =
+      boxStyle.direction === 'rtl'
+        ? inner.right - outer.left - parseFloat(boxStyle.paddingLeft)
+        : outer.right - parseFloat(boxStyle.paddingRight) - inner.left;
+    setShown(fitWithEllipsis(context, full, room - 1));
+  }, [shown, full, measures]);
+  return (
+    <>
+      {shown !== full && <span className="sr-only">{full}</span>}
+      <span className={isHebrew ? 'int-he' : 'int-en'} ref={ref} aria-hidden={shown !== full || undefined}>
+        {shown}
+      </span>
+    </>
+  );
+};
+TrimmedPlace.propTypes = { text: PropTypes.shape({ en: PropTypes.string, he: PropTypes.string }).isRequired };
 
 // The history icon as a button. `inSiteHeader`: the desktop site header's, an image like the header's other icons.
 const HistoryIconButton = React.forwardRef(({ open, inSiteHeader = false, ...props }, ref) => {
@@ -68,7 +133,7 @@ const CurrentlyLearningRow = ({ item, compact = false }) => {
               <span className={classNames('clPlaceLabel', { 'sr-only': compact })}>
                 <InterfaceText>currently_learning.place_label</InterfaceText>{' '}
               </span>
-              <InterfaceText text={getPlaceInBook(item)} />
+              <TrimmedPlace text={getPlaceInBook(item)} />
             </span>
             <span className={classNames('clDay', { 'sr-only': compact })}>{mounted && formatDay(item.time_stamp)}</span>
           </span>
@@ -96,7 +161,7 @@ const CurrentlyLearningCard = ({ item }) => {
         <InterfaceText text={title} />
       </h3>
       <p className="clPlace">
-        <InterfaceText>currently_learning.place_label</InterfaceText> <InterfaceText text={getPlaceInBook(item)} />
+        <InterfaceText>currently_learning.place_label</InterfaceText> <TrimmedPlace text={getPlaceInBook(item)} />
       </p>
       <p className="clDay">{mounted ? formatDay(item.time_stamp) : ' '}</p>
       <a
@@ -153,14 +218,30 @@ const AllHistoryLink = ({ total }) => {
   const count = `(${formatCount(total)})`;
   return (
     <a className="clAllHistory" href="/history">
-      <InterfaceText>currently_learning.all_history_link</InterfaceText>
-      <span className="clCount">
-        <InterfaceText text={{ en: count, he: count }} />
+      {/* One run of text with a real space, so the underline runs unbroken from "All" through ")" (Penina, design QA) */}
+      <span>
+        <InterfaceText>currently_learning.all_history_link</InterfaceText>{' '}
+        <span className="clCount">
+          <InterfaceText text={{ en: count, he: count }} />
+        </span>
       </span>
     </a>
   );
 };
 AllHistoryLink.propTypes = { total: PropTypes.number.isRequired };
+
+// Shown when the reader's history can't load: a short message and Try again (Penina, design QA)
+const LoadError = ({ onRetry }) => (
+  <div className="clLoadError" role="status">
+    <p className="clLoadErrorText">
+      <InterfaceText>currently_learning.load_error</InterfaceText>
+    </p>
+    <button type="button" className="clTryAgain" onClick={onRetry}>
+      <InterfaceText>currently_learning.try_again</InterfaceText>
+    </button>
+  </div>
+);
+LoadError.propTypes = { onRetry: PropTypes.func.isRequired };
 
 const Message = ({ id }) => (
   <p className="clMessage">
@@ -223,6 +304,7 @@ ShowMoreButton.propTypes = { onClick: PropTypes.func.isRequired, disabled: PropT
 
 export {
   AllHistoryLink,
+  LoadError,
   CurrentlyLearningCard,
   CurrentlyLearningRow,
   EmptySlot,

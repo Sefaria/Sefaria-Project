@@ -1,6 +1,9 @@
 // The history page: the Saved / History / Notes tabs, Texts / All activity, the Texts view's rows and "Show more".
 
 .navTitleTab {
+  // The icon sits centered on its word, not on the text's baseline (Penina, design QA)
+  display: inline-flex;
+  align-items: center;
   white-space: nowrap; // an icon and its word stay together
 
   &:last-child {
@@ -11,7 +14,6 @@
 .readerNavMenu h1 .navTitleTab img {
   width: var(--icon-medium);
   height: var(--icon-medium);
-  vertical-align: -0.15em;
 }
 
 .clHistoryTabs {
@@ -44,6 +46,17 @@
 .currentlyLearning.clHistory {
   margin: 0 0 var(--spacing-4xlarge);
 
+  // The page's own messages (loading, nothing read yet, history off) at body size (Penina, design QA)
+  .clMessage {
+    margin: 0;
+    font-size: var(--sans-serif-body-font-size);
+  }
+
+  // Under the Texts / All activity tabs, a little more room above it than the rows get
+  .clHistoryTabs + & .clMessage {
+    padding-top: var(--spacing-large);
+  }
+
   .clRowLink {
     padding-block: var(--spacing-medium);
   }
@@ -73,4 +86,17 @@
   &:focus-visible {
     @include focus-ring;
   }
+}
+
+// All activity: the tabs' line is the top line, so the first item doesn't draw a second one under it (Penina, design QA)
+.clHistoryTabs + .savedHistoryList > .story:first-child {
+  border-top: none;
+}
+
+// Saved, History and Notes say they're empty the same way: body size, muted, regular, like the History page's
+// own messages (Penina, design QA). Notes uses the site's loading message, which is otherwise 14px italic.
+.savedHistoryMessage.sans-serif {
+  font-size: var(--sans-serif-body-font-size);
+  font-style: normal;
+  color: var(--text-muted);
 }

@@ -15,6 +15,7 @@ import {
   EmptySlot,
   HistoryIconButton,
   HistoryOffNote,
+  LoadError,
   Message,
   SampleRows,
   SignInButtons,
@@ -58,6 +59,13 @@ const ListBody = ({ inDrawer = false }) => {
     return (
       <div className="clPanelBody">
         {Sefaria.is_history_enabled ? <Message id="currently_learning.loading" /> : <HistoryOffNote />}
+      </div>
+    );
+  }
+  if (books.failed) {
+    return (
+      <div className="clPanelBody">
+        <LoadError onRetry={books.retry} />
       </div>
     );
   }

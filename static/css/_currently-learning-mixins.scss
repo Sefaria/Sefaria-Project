@@ -20,6 +20,7 @@ $category-bar: var(--spacing-xsmall); // the bar in a text's category color, on 
   text-overflow: ellipsis;
 }
 
+// Known, left as is for now (Penina, design QA 2026-12-21): a cut-off serif title ends in the font's own wide "…"
 @mixin two-lines {
   display: -webkit-box;
   -webkit-box-orient: vertical;

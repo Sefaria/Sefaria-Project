@@ -4,14 +4,20 @@
 .currentlyLearning.clInterceptor {
   --gap: 26px; // under the anchor
   --icon-to-edge: 33px; // from the icon's middle out to the prompt's near side
-  --min-inset: 0px;
+  // Never flush with the window's edge, even with the icon in the corner (Penina, design QA)
+  --min-inset: var(--spacing-large);
   --pointer-size: 18px;
   --inset: max(var(--min-inset), var(--cl-icon-middle) - var(--icon-to-edge));
   --title-size: var(--sans-serif-body-font-size);
   --body-size: var(--sans-serif-small-font-size);
   --hint-size: var(--sans-serif-small-font-size);
-  --body-space: var(--spacing-xsmall);
-  --button-space: var(--spacing-medium);
+
+  // Roomier card, smaller button (Penina, design QA): 20px padding, more space above a 40px / 14px button
+  --pad: var(--spacing-xlarge);
+  --body-space: var(--spacing-small);
+  --button-space: var(--spacing-large);
+  --button-height: var(--spacing-4xlarge);
+  --button-size: var(--sans-serif-small-font-size);
   --close-icon-size: var(--icon-small);
   --close-inset: var(--spacing-large);
   --title-half-line: 10px;
@@ -25,11 +31,14 @@
   width: max-content;
   max-width: 400px;
   box-sizing: border-box;
-  padding: var(--spacing-large);
+  padding: var(--pad);
   border: var(--border-width-thin) solid var(--border-focus);
   border-radius: var(--radius-medium);
   background: var(--surface-page);
-  box-shadow: var(--shadow-medium);
+
+  // A drop-shadow filter, not box-shadow, so the caret gets the shadow too and stands out from the reader's top bar
+  // (Penina, design QA; the design's value). NO TOKEN: the shadow tokens are box-shadows, which skip the caret
+  filter: drop-shadow(0 2px 8px rgb(0 0 0 / 14%));
   color: var(--text-primary);
   text-align: start;
 
@@ -45,14 +54,19 @@
     --gap: var(--spacing-large);
     --icon-to-edge: 62px;
     --min-inset: var(--spacing-large);
-    --title-size: var(--sans-serif-h3-font-size);
+
+    // 18px, the same as the line under it: 22px read too large on phones (Penina, design QA). NO TOKEN: the design
+    // system has no 18px sans-serif size
+    --title-size: 18px;
     --body-size: var(--serif-body-font-size);
     --hint-size: var(--sans-serif-body-font-size);
     --body-space: var(--spacing-small);
-    --button-space: var(--spacing-large);
+    --button-space: var(--spacing-xlarge);
+    --button-height: #{$tap-target};
+    --button-size: var(--sans-serif-body-font-size);
     --close-icon-size: var(--icon-medium);
     --close-inset: var(--spacing-medium);
-    --title-half-line: 14px;
+    --title-half-line: 11px;
     --note-title-size: 16px;
 
     @include sign-in-sizes(var(--spacing-6xlarge), 22px);
@@ -116,8 +130,8 @@
   // In the corner, centered on the title's line, the X's edge in line with the prompt's padding
   .clInterceptorClose {
     position: absolute;
-    top: calc(var(--spacing-large) + var(--title-half-line) - #{$tap-target} / 2);
-    inset-inline-end: calc(var(--spacing-large) - (#{$tap-target} - var(--close-inset)) / 2);
+    top: calc(var(--pad) + var(--title-half-line) - #{$tap-target} / 2);
+    inset-inline-end: calc(var(--pad) - (#{$tap-target} - var(--close-inset)) / 2);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -154,11 +168,19 @@
     font-weight: 500;
   }
 
+  // The sign-up step's line sits centered over the centered sign-in circles (Penina, design QA)
+  &.clSignUpStep .clInterceptorBody {
+    text-align: center;
+  }
+
   .clGo {
     position: relative;
     align-items: center;
     justify-content: center;
+    height: var(--button-height);
+    padding-block: 0;
     margin-top: var(--button-space);
+    font-size: var(--button-size);
     white-space: nowrap;
 
     &:focus-visible {
