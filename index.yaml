@@ -257,6 +257,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.99.0-choremerge-master-into-reader-next-d6c863f.1.tgz
     version: 0.99.0-choremerge-master-into-reader-next-d6c863f.1
   - apiVersion: v2
+    appVersion: v7.28.8
+    created: "2026-12-21T15:01:01.008210855Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 011cddc780eebc8253a51e8fc0cb6dd7b477fef54c3778e1863c6a1a5fd87aa9
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.3.tgz
+    version: 0.98.3
+  - apiVersion: v2
     appVersion: v7.26.16
     created: "2026-12-17T16:13:19.748729833Z"
     description: Chart to deploy complete Sefaria environment
@@ -28200,4 +28215,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-21T14:43:26.347340662Z"
+generated: "2026-12-21T15:01:01.003786974Z"
