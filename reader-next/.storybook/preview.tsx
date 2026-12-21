@@ -1,6 +1,8 @@
 import type { Preview } from "@storybook/react-vite";
 import { InterfaceLangProvider, type InterfaceLang } from "../src/lib/i18n/interface-lang";
 import "../src/ui/tokens/fonts.css";
+import "@sefaria/design-system/core.css";
+import "@sefaria/design-system/semantic.css";
 import "../src/ui/tokens/tokens.css";
 import "../src/ui/tokens/base.css";
 

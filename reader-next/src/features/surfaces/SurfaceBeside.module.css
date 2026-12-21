@@ -4,7 +4,7 @@
    where the panel header has the menu instead of a close button. */
 .pane {
   position: relative; flex: 0 0 clamp(360px, 36%, 540px); min-width: 0; min-height: 0; height: 100%;
-  border-inline-end: 1px solid var(--sefaria-color-border); background: var(--sefaria-color-surface);
+  border-inline-end: 1px solid var(--sefaria-color-border); background: var(--surface-page);
   view-transition-name: social-feed;
 }
 .close { display: none; }
@@ -15,10 +15,10 @@
 :global([data-beside="collapsed"]) > .pane { flex: 0 0 0; inline-size: 0; border-inline-end: 0; overflow: hidden; visibility: hidden; view-transition-name: none; }
 .collapse, .rail {
   display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--sefaria-color-border);
-  background: var(--sefaria-color-surface); color: var(--sefaria-color-text-secondary, var(--sefaria-color-text)); font: inherit;
+  background: var(--surface-page); color: var(--text-muted, var(--text-primary)); font: inherit;
   cursor: pointer;
 }
-.collapse:hover, .rail:hover { color: var(--sefaria-color-text); background: var(--sefaria-color-surface-muted, var(--sefaria-color-surface)); }
+.collapse:hover, .rail:hover { color: var(--text-primary); background: var(--surface-subtle, var(--surface-page)); }
 .collapse:focus-visible, .rail:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 .collapse svg, .rail svg { inline-size: 14px; block-size: 14px; flex: none; }
 .collapse {
@@ -42,8 +42,8 @@
   .close {
     position: fixed; z-index: 9001; inset-block-end: calc(16px + var(--bottom-bar-height, 0px)); inset-inline-start: 16px;
     display: inline-flex; align-items: center; gap: 8px; block-size: 44px; padding: 0 18px 0 14px; padding-inline: 14px 18px;
-    border: 1px solid var(--sefaria-color-border); border-radius: 22px; background: var(--sefaria-color-surface);
-    color: var(--sefaria-color-text); font: inherit; font-size: 16px; cursor: pointer; box-shadow: var(--sefaria-shadow-1);
+    border: 1px solid var(--sefaria-color-border); border-radius: 22px; background: var(--surface-page);
+    color: var(--text-primary); font: inherit; font-size: 16px; cursor: pointer; box-shadow: var(--sefaria-shadow-1);
     view-transition-name: social-beside-close;
   }
   .close:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }

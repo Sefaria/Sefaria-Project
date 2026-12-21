@@ -7,7 +7,7 @@
   z-index: 1;
   box-sizing: border-box;
   padding: 10px;
-  background: var(--sefaria-color-surface);
+  background: var(--surface-page);
   color: var(--sefaria-color-text-strong);
   font-family: var(--sefaria-font-ui-en);
   font-size: 13px;

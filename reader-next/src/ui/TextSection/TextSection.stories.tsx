@@ -18,7 +18,7 @@ const meta = {
     },
   },
   args: { passage: PASSAGES.genesis1, settings: DEFAULT_SETTINGS },
-  decorators: [(Story) => <div style={{ padding: "0 var(--sefaria-space-6)" }}><Story /></div>],
+  decorators: [(Story) => <div style={{ padding: "0 var(--spacing-2xlarge)" }}><Story /></div>],
 } satisfies Meta<typeof TextSection>;
 export default meta;
 type Story = StoryObj<typeof meta>;

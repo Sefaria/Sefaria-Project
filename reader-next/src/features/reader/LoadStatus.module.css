@@ -1,8 +1,8 @@
 .part {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sefaria-space-3);
+  gap: var(--spacing-medium);
   align-items: center;
-  margin: var(--sefaria-space-4) 0 0;
-  color: var(--sefaria-color-text-secondary);
+  margin: var(--spacing-large) 0 0;
+  color: var(--text-muted);
 }

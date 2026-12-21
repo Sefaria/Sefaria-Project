@@ -1,7 +1,7 @@
 /* A small pill under the site header, centred, out of the text's way. Fixed so it stays put while the reader scrolls. */
 .bar {
   position: fixed;
-  top: calc(var(--sefaria-header-height) + var(--sefaria-space-2));
+  top: calc(var(--sefaria-header-height) + var(--spacing-small));
   /* centred on the screen in vw, with its own width (see RecordingUi.module.css: in %, it ran off a phone's right edge) */
   left: 50vw;
   transform: translateX(-50%);
@@ -9,37 +9,37 @@
   z-index: var(--sefaria-z-sheet);
   display: flex;
   align-items: center;
-  gap: var(--sefaria-space-3);
-  max-width: calc(100vw - 2 * var(--sefaria-space-4));
+  gap: var(--spacing-medium);
+  max-width: calc(100vw - 2 * var(--spacing-large));
   box-sizing: border-box;
-  padding: var(--sefaria-space-1) var(--sefaria-space-2) var(--sefaria-space-1) var(--sefaria-space-4);
-  background: var(--sefaria-color-surface);
-  color: var(--sefaria-color-text);
-  border: 1px solid var(--sefaria-color-border-light);
-  border-radius: var(--sefaria-radius-pill);
+  padding: var(--spacing-xsmall) var(--spacing-small) var(--spacing-xsmall) var(--spacing-large);
+  background: var(--surface-page);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
   box-shadow: var(--sefaria-shadow-card);
   font-family: var(--sefaria-font-ui-en);
   font-size: var(--sefaria-text-sans-small);
   line-height: var(--sefaria-leading-ui);
 }
-:global([dir="rtl"]) .bar { padding: var(--sefaria-space-1) var(--sefaria-space-4) var(--sefaria-space-1) var(--sefaria-space-2); }
+:global([dir="rtl"]) .bar { padding: var(--spacing-xsmall) var(--spacing-large) var(--spacing-xsmall) var(--spacing-small); }
 
 .message { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.actions { display: inline-flex; gap: var(--sefaria-space-1); flex-shrink: 0; }
+.actions { display: inline-flex; gap: var(--spacing-xsmall); flex-shrink: 0; }
 
 .action {
-  padding: var(--sefaria-space-1) var(--sefaria-space-3);
+  padding: var(--spacing-xsmall) var(--spacing-medium);
   border: 1px solid var(--sefaria-color-border);
-  border-radius: var(--sefaria-radius-pill);
-  background: var(--sefaria-color-surface);
-  color: var(--sefaria-color-text-secondary);
+  border-radius: var(--radius-full);
+  background: var(--surface-page);
+  color: var(--text-muted);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
 }
-.action:hover { color: var(--sefaria-color-text); border-color: var(--sefaria-color-border-strong); }
-.primary { background: var(--sefaria-color-brand); border-color: var(--sefaria-color-brand); color: var(--sefaria-color-on-brand); }
-.primary:hover { background: var(--sefaria-color-brand-hover); border-color: var(--sefaria-color-brand-hover); color: var(--sefaria-color-on-brand); }
+.action:hover { color: var(--text-primary); border-color: var(--sefaria-color-border-strong); }
+.primary { background: var(--action-primary); border-color: var(--action-primary); color: var(--text-inverse); }
+.primary:hover { background: var(--action-primary-hover); border-color: var(--action-primary-hover); color: var(--text-inverse); }
 .action:focus-visible, .face:focus-visible, .menuItem:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 
 /* Presence: overlapping round faces with initials. */
@@ -55,31 +55,31 @@
   padding: 0;
   border: 2px solid var(--sefaria-color-surface);
   border-radius: var(--sefaria-radius-round);
-  background: var(--sefaria-color-surface-muted);
-  color: var(--sefaria-color-text-secondary);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
   font: inherit;
   font-size: var(--sefaria-text-micro);
   font-weight: 600;
   cursor: pointer;
 }
 span.face { cursor: default; }
-.face:hover { color: var(--sefaria-color-text); }
-.leading { background: var(--sefaria-color-brand); color: var(--sefaria-color-on-brand); }
-.leading:hover { color: var(--sefaria-color-on-brand); }
-.followed { box-shadow: 0 0 0 2px var(--sefaria-color-brand); }
+.face:hover { color: var(--text-primary); }
+.leading { background: var(--action-primary); color: var(--text-inverse); }
+.leading:hover { color: var(--text-inverse); }
+.followed { box-shadow: 0 0 0 2px var(--action-primary); }
 /* Away (tab hidden): a dashed outline instead of fading, so the initials keep their contrast. */
-.away, .away:hover { background: var(--sefaria-color-surface); color: var(--sefaria-color-text-secondary); border-style: dashed; border-color: var(--sefaria-color-border-strong); }
+.away, .away:hover { background: var(--surface-page); color: var(--text-muted); border-style: dashed; border-color: var(--sefaria-color-border-strong); }
 /* The leader's mark: a small dot at the face's corner, so it reads without colour too. */
 .badge { position: absolute; inset-block-end: -2px; inset-inline-end: -2px; width: 8px; height: 8px; border: 2px solid var(--sefaria-color-surface); border-radius: var(--sefaria-radius-round); background: var(--sefaria-color-success); }
-.more { padding-inline: var(--sefaria-space-2); color: var(--sefaria-color-text-muted); font-size: var(--sefaria-text-caption); }
+.more { padding-inline: var(--spacing-small); color: var(--sefaria-color-text-muted); font-size: var(--sefaria-text-caption); }
 
-.menu { display: flex; flex-direction: column; gap: var(--sefaria-space-1); }
-.menuItem { padding: var(--sefaria-space-2); border: 0; border-radius: var(--sefaria-radius-sm); background: none; color: var(--sefaria-color-text); font: inherit; text-align: start; cursor: pointer; }
+.menu { display: flex; flex-direction: column; gap: var(--spacing-xsmall); }
+.menuItem { padding: var(--spacing-small); border: 0; border-radius: var(--radius-xsmall); background: none; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; }
 .menuItem:hover { background: var(--sefaria-color-surface-subtle); }
 
 @media (max-width: 540px) {
   /* A phone: the pill becomes a card that wraps, faces on their own line, rather than hiding presence. */
-  .bar { flex-wrap: wrap; justify-content: center; gap: var(--sefaria-space-2); width: calc(100vw - 2 * var(--sefaria-space-4)); border-radius: var(--sefaria-radius-lg); padding: var(--sefaria-space-2) var(--sefaria-space-3); }
-  :global([dir="rtl"]) .bar { padding: var(--sefaria-space-2) var(--sefaria-space-3); }
+  .bar { flex-wrap: wrap; justify-content: center; gap: var(--spacing-small); width: calc(100vw - 2 * var(--spacing-large)); border-radius: var(--radius-small); padding: var(--spacing-small) var(--spacing-medium); }
+  :global([dir="rtl"]) .bar { padding: var(--spacing-small) var(--spacing-medium); }
   .message { white-space: normal; text-align: center; }
 }

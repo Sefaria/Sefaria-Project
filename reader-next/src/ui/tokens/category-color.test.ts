@@ -4,8 +4,8 @@ import { bookColor, categoryColor } from "./category-color";
 // @feature LIB-019 @feature GUI-013
 describe("categoryColor", () => {
   it("maps known categories to their token", () => {
-    expect(categoryColor("Tanakh")).toBe("var(--sefaria-cat-tanakh)");
-    expect(categoryColor("Talmud")).toBe("var(--sefaria-cat-talmud)");
+    expect(categoryColor("Tanakh")).toBe("var(--category-tanakh-teal)");
+    expect(categoryColor("Talmud")).toBe("var(--category-talmud-gold)");
     expect(categoryColor("Quoting Commentary")).toBe(categoryColor("Responsa"));
     expect(categoryColor("Sheet")).toBe(categoryColor("Sheets"));
   });
@@ -24,8 +24,8 @@ describe("categoryColor", () => {
 
 describe("bookColor", () => {
   it("prefers primary category, then first category, then Other", () => {
-    expect(bookColor({ primary_category: "Mishnah", categories: ["Tanakh"] })).toBe("var(--sefaria-cat-mishnah)");
-    expect(bookColor({ categories: ["Midrash", "Aggadah"] })).toBe("var(--sefaria-cat-midrash)");
+    expect(bookColor({ primary_category: "Mishnah", categories: ["Tanakh"] })).toBe("var(--category-mishnah-blue)");
+    expect(bookColor({ categories: ["Midrash", "Aggadah"] })).toBe("var(--category-midrash-green)");
     expect(bookColor(undefined)).toBe(categoryColor("Other"));
   });
 });

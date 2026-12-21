@@ -125,7 +125,7 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
         label={r.label}
         icon={r.icon}
         count={r.count ? r.count : undefined}
-        color="var(--sefaria-color-text-secondary)"
+        color="var(--text-muted)"
         tool
         href={r.external ?? href_(r.view!)}
         external={Boolean(r.external)}
@@ -155,7 +155,7 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
           label={e.title}
           contentLang={lang}
           icon="file"
-          color="var(--sefaria-cat-targum)"
+          color="var(--category-essay-links-green)"
           href={href_({ view: "texts", filter: `${e.title.en}|Essay` })}
           onNavigate={onNavigate}
         />

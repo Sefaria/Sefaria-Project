@@ -1,5 +1,5 @@
 /* Desktop: the panel fills its workspace cell; the text column and each side panel scroll on their own. */
-.panel { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; background: var(--sefaria-color-surface, #fff); }
+.panel { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; background: var(--surface-page, #fff); }
 .text { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .aside { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 
@@ -21,7 +21,7 @@
   .aside {
     position: fixed; inset-inline: 0; bottom: 0; height: 54vh; height: 54dvh; z-index: var(--sefaria-z-sheet);
     /* the same height as an asset's sheet (Workspace.module.css), so switching between them (PhoneSheet.tsx) moves nothing */
-    background: var(--sefaria-color-surface, #fff); border-block-start: 1px solid var(--sefaria-color-border);
+    background: var(--surface-page, #fff); border-block-start: 1px solid var(--sefaria-color-border);
     box-shadow: 0 -2px 12px rgb(0 0 0 / 0.08);
   }
 }
@@ -43,7 +43,7 @@
 
 /* The "Aa" menu card, as the old .texts-properties-menu (VERIFIED on sefaria.org 1280px, 2026-10-29): 256px inside a 1px #ededec
    border, radius 5, a soft #ededec shadow below, hung from the bottom of the 56px button, flush with its end */
-.displayMenu { position: absolute; top: 100%; inset-inline-end: 0; z-index: var(--sefaria-z-overlay); width: 258px; box-sizing: border-box; background: var(--sefaria-color-surface); border: 1px solid var(--sefaria-color-border-light); border-radius: 5px; box-shadow: var(--sefaria-shadow-menu); color: var(--sefaria-color-text-strong); }
+.displayMenu { position: absolute; top: 100%; inset-inline-end: 0; z-index: var(--sefaria-z-overlay); width: 258px; box-sizing: border-box; background: var(--surface-page); border: 1px solid var(--border-default); border-radius: 5px; box-shadow: var(--sefaria-shadow-menu); color: var(--sefaria-color-text-strong); }
 /* While the phone's menu is open the suggestion steps aside: over the menu it hid the menu's search box (on sefaria.org too). Hidden,
    not removed: its 60px stay, so the text does not move under the menu (and Back from the menu finds it where it was). */
 :global([data-menu="open"]) .bannerBox { visibility: hidden; }

@@ -13,7 +13,7 @@
   padding: 0;
   border-radius: 50%;
   border: 1px solid var(--sefaria-color-border-strong);
-  background: var(--sefaria-color-surface);
+  background: var(--surface-page);
   color: var(--sefaria-color-text-muted);
   cursor: pointer;
   box-shadow: var(--sefaria-shadow-raised);
@@ -23,11 +23,11 @@
 .toggle[data-side="start"][data-adjacent] { inset-inline-start: -14px; }
 .toggle[data-side="end"][data-adjacent] { inset-inline-end: -14px; }
 .toggle[data-linked="true"] {
-  background: var(--sefaria-color-brand);
-  border-color: var(--sefaria-color-brand);
-  color: var(--sefaria-color-on-brand);
+  background: var(--action-primary);
+  border-color: var(--border-strong);
+  color: var(--text-inverse);
 }
-.toggle:hover { border-color: var(--sefaria-color-brand); }
+.toggle:hover { border-color: var(--border-strong); }
 .toggle:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 
 /* One panel at a time on a phone: nothing to be linked beside. */

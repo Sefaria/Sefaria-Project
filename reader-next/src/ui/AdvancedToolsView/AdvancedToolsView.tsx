@@ -23,11 +23,11 @@ export interface AdvancedToolsViewProps {
 export function AdvancedToolsView({ onAddTranslation, onAddConnection, onEditText, onLexiconHeadword, onLexiconContent }: AdvancedToolsViewProps) {
   return (
     <div>
-      <FilterRow label={{ en: "Add Translation", he: "הוספת תרגום" }} icon="translate" color="var(--sefaria-color-text-secondary)" href="#add-translation" onNavigate={onAddTranslation} />
-      <FilterRow label={{ en: "Add Connection", he: "הוספת קישור לטקסט אחר" }} icon="link" color="var(--sefaria-color-text-secondary)" href="#add-connection" onNavigate={onAddConnection} />
-      {onEditText ? <FilterRow label={{ en: "Edit Text", he: "עריכת טקסט" }} icon="pencil" color="var(--sefaria-color-text-secondary)" href="#edit-text" onNavigate={onEditText} /> : null}
-      {onLexiconHeadword ? <FilterRow label={{ en: "Change Lexicon Headword", he: "שינוי ערך ראשי במילון" }} icon="pencil" color="var(--sefaria-color-text-secondary)" href="#lexicon-headword" onNavigate={onLexiconHeadword} /> : null}
-      {onLexiconContent ? <FilterRow label={{ en: "Edit Lexicon Content", he: "עריכת תוכן ערך מילוני" }} icon="pencil" color="var(--sefaria-color-text-secondary)" href="#lexicon-content" onNavigate={onLexiconContent} /> : null}
+      <FilterRow label={{ en: "Add Translation", he: "הוספת תרגום" }} icon="translate" color="var(--text-muted)" href="#add-translation" onNavigate={onAddTranslation} />
+      <FilterRow label={{ en: "Add Connection", he: "הוספת קישור לטקסט אחר" }} icon="link" color="var(--text-muted)" href="#add-connection" onNavigate={onAddConnection} />
+      {onEditText ? <FilterRow label={{ en: "Edit Text", he: "עריכת טקסט" }} icon="pencil" color="var(--text-muted)" href="#edit-text" onNavigate={onEditText} /> : null}
+      {onLexiconHeadword ? <FilterRow label={{ en: "Change Lexicon Headword", he: "שינוי ערך ראשי במילון" }} icon="pencil" color="var(--text-muted)" href="#lexicon-headword" onNavigate={onLexiconHeadword} /> : null}
+      {onLexiconContent ? <FilterRow label={{ en: "Edit Lexicon Content", he: "עריכת תוכן ערך מילוני" }} icon="pencil" color="var(--text-muted)" href="#lexicon-content" onNavigate={onLexiconContent} /> : null}
     </div>
   );
 }
