@@ -19493,6 +19493,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   font-size: var(--sans-serif-body-font-size);
   line-height: 1.4; /* NO TOKEN: line-height */
   text-decoration: underline;
+  text-decoration-skip-ink: none; /* one unbroken line, also under the g of "saving" */
   text-underline-offset: var(--spacing-2xsmall);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
