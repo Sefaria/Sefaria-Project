@@ -18683,13 +18683,13 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 
 
 /* Website and Share chips on one row under the project's name and buttons (2026-11-08). */
-.devPocPage .devE-projExtras { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: -6px; }
+.devPocPage .devE-projExtras { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; margin-top: -6px; }
 .devPocPage .devE-projExtras .devE-chips { margin-top: 0; }
 
 /* Usage, Penina's option D: Website and Share chips, then the usage line all the way on the right, on one row under
-   the project's name and buttons; on narrow cards it wraps under the chips. A red chip by the name near the limit. */
-.devPocPage .devE-usageLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; font-size: 14px; line-height: 20px; color: #575757; font-variant-numeric: tabular-nums; /* text-secondary */ }
-@media (max-width: 842px) { .devPocPage .devE-usageLine { margin-inline-start: 0; } }
+   the project's name and buttons; where it wraps under the chips it starts at their edge. A red chip by the name near
+   the limit. */
+.devPocPage .devE-usageLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: #575757; font-variant-numeric: tabular-nums; /* text-secondary */ }
 .devPocPage .devE-usageMini { display: inline-block; flex: none; width: 40px; height: 4px; border-radius: 2px; background: #cccccc; overflow: hidden; /* gray-300 */ }
 .devPocPage .devE-usageMini > span { display: block; height: 100%; background: #3fa26a; /* green-700 */ }
 .devPocPage .devE-usageLine.is-mid .devE-usageMini > span { background: #e6b624; /* feedback-warning */ }
@@ -19201,7 +19201,10 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   .devPocPage .devE-projInfo .devE-siteLink { margin-top: 4px; padding: 0; align-self: flex-start; }
   .devPocPage .devE-projMenuWrap { position: absolute; top: -10px; inset-inline-end: -10px; }
   .devPocPage .devE-projMenuBtn { width: 44px; height: 44px; color: var(--darker-grey); /* action-secondary */ }
-  .devPocPage .devE-projExtras, .devPocPage .devE-actions > .devE-quiet { display: none; }
+  .devPocPage .devE-projExtras .devE-chips, .devPocPage .devE-projExtras:not(:has(.devE-usageLine)), .devPocPage .devE-actions > .devE-quiet { display: none; }
+  /* The usage line reads as one of the project's facts, above the full-width Add key. */
+  .devPocPage .devE-projExtras { margin-top: -4px; }
+  .devPocPage .devE-projSide { order: 1; }
   .devPocPage .devE-projSide, .devPocPage .devE-actions, .devPocPage .devE-actions .devE-tipWrap { width: 100%; }
   .devPocPage .devE-actions .devE-pill { width: 100%; justify-content: center; }
   .devPocPage .devE-projMenu { position: relative; }

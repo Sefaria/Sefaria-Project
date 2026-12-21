@@ -2456,7 +2456,8 @@ const eTestUsageOf = (project, index, choice) => {
   };
 };
 const EUsageTestPanel = ({ choice, onChoose }) => {
-  const [open, setOpen] = useState(true);
+  /* Collapsed on phones, where the open panel would cover the projects. */
+  const [open, setOpen] = useState(() => !(window.matchMedia && window.matchMedia(E_PHONE_QUERY).matches));
   return (
     <div className="devPocPanel" data-open={open ? 'true' : 'false'} lang="en">
       <button type="button" className="devPocPanelPill" aria-expanded={open} onClick={() => setOpen(true)}>
