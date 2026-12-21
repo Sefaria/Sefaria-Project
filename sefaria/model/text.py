@@ -364,6 +364,8 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
     def contents(self, raw=False, with_content_counts=False, with_related_topics=False, **kwargs):
         if raw:
             contents = super().contents()
+            if contents.get("communityBook"):
+                contents["communityBook"] = self._community_book_contents()
         else:
             # adds a set of legacy fields like 'titleVariants', expands alt structures with preview, etc.
             contents = self.nodes.as_index_contents()
@@ -427,11 +429,15 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
         contents["heCategories"] = list(map(hebrew_term, self.categories))
         contents = self.time_period_and_place_contents(contents)
         if getattr(self, "communityBook", None):
-            cb = dict(self.communityBook)
-            if hasattr(cb.get("submittedAt"), "isoformat"):
-                cb["submittedAt"] = cb["submittedAt"].isoformat()
-            contents["communityBook"] = cb
+            contents["communityBook"] = self._community_book_contents()
         return contents
+
+    def _community_book_contents(self):
+        """A JSON-serializable copy of communityBook: submittedAt as an ISO string."""
+        cb = dict(self.communityBook)
+        if hasattr(cb.get("submittedAt"), "isoformat"):
+            cb["submittedAt"] = cb["submittedAt"].isoformat()
+        return cb
 
     def time_period_and_place_contents(self, contents):
         """Used to expand contents for date and time info"""

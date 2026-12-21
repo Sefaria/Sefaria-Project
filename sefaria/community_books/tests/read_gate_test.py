@@ -42,8 +42,7 @@ CACHED_PATHS = [
     "/api/links/{u}.1",
     "/api/related/{u}.1",
 ]
-# Also cached. Not in the approved control: the raw index of any community book fails to
-# serialize communityBook.submittedAt (a datetime), so it answers 500 whatever the gate does.
+# Also cached. In the approved control too: it must serialize communityBook.submittedAt (a datetime).
 RAW_INDEX_PATH = "/api/v2/raw/index/{u}"
 # Served from api/views.py and sefaria/views.py.
 V3_TEXTS_PATH = "/api/v3/texts/{u}.1"
@@ -137,7 +136,7 @@ def test_gate_hides_pending_book_on_api_path(books, template, user):
     assert _get(_url(PENDING, template), user) == 404
 
 
-@pytest.mark.parametrize("template", CACHED_PATHS + UNGATED_CACHED_PATHS + UNCACHED_PATHS)
+@pytest.mark.parametrize("template", CACHED_PATHS + [RAW_INDEX_PATH] + UNGATED_CACHED_PATHS + UNCACHED_PATHS)
 def test_gate_serves_approved_book_on_api_path(books, template):
     assert _get(_url(APPROVED, template), AnonymousUser()) == 200
 
