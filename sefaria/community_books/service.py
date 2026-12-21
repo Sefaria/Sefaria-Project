@@ -250,7 +250,13 @@ class ListQuery:
 
 
 def ensure_community_category(category_class=Category) -> bool:
-    """Create the Community category through the model save path unless it exists; True if created.
+    """Create the Community category unless it exists; True if created.
+
+    The save skips the Category "save" observers (sefaria/model/dependencies.py), which rebuild the
+    whole library and TOC in the request: on the full library that copies about 450 MB into the
+    worker and OOM-killed the web container. An Index only needs the Category record to validate,
+    and the TOC learns the category when an approved book is listed: library.update_index_in_toc
+    rebuilds the tree from Mongo when the tree lacks the book's category, in the listing task.
 
     Two first confirms can race: the loser's save finds the winner's record and is not an error."""
     path = [COMMUNITY_CATEGORY]
@@ -262,7 +268,7 @@ def ensure_community_category(category_class=Category) -> bool:
     category.depth = 1
     category.add_primary_titles(COMMUNITY_CATEGORY, COMMUNITY_CATEGORY_HE)
     try:
-        category.save()
+        category.save(override_dependencies=True)
     except DuplicateRecordError:
         return False
     return True

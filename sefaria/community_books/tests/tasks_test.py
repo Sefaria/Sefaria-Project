@@ -174,7 +174,7 @@ class FakeCategory:
     def add_primary_titles(self, en, he):
         self.titles = (en, he)
 
-    def save(self):
+    def save(self, override_dependencies=False):
         if self.fail_with:
             raise self.fail_with
         self.store.append(self)
@@ -199,6 +199,25 @@ def test_category_created_by_a_concurrent_confirm_is_not_an_error(fake_category)
     fake_category.fail_with = DuplicateRecordError("Category with path ['Community'] already exists")
 
     assert (ensure_community_category(fake_category), fake_category.store) == (False, [])
+
+
+def test_creating_the_category_does_not_rebuild_the_library(monkeypatch):
+    """The Category "save" observers rebuild the whole library and TOC: on the full library that
+    copies about 450 MB into the worker and OOM-killed a 3Gi web container on the first confirm."""
+    original = db.category.find_one({"path": [COMMUNITY_CATEGORY]})
+    db.category.delete_many({"path": [COMMUNITY_CATEGORY]})
+    rebuilds = []
+    monkeypatch.setattr(library, "rebuild", lambda *args, **kwargs: rebuilds.append("rebuild"))
+    monkeypatch.setattr(library, "rebuild_toc", lambda *args, **kwargs: rebuilds.append("rebuild_toc"))
+    try:
+        created = ensure_community_category()
+        stored = db.category.count_documents({"path": [COMMUNITY_CATEGORY]})
+    finally:
+        db.category.delete_many({"path": [COMMUNITY_CATEGORY]})
+        if original:
+            db.category.insert_one(original)
+
+    assert (created, stored, rebuilds) == (True, 1, [])
 
 
 def test_category_that_exists_is_left_as_it_is():
