@@ -244,8 +244,11 @@ def is_unreleased_version(index, version_title, lang):
     True if the version of `index` called `version_title` in `lang` (the legacy "en"/"he", which with the
     title and versionTitle identifies a version), or the book itself, is unreleased. Reads db.texts
     directly, so it works in public processes, where those versions are invisible.
+    A community book counts as unreleased until it is approved, so its text is kept out of search.
     """
     if index.is_unreleased():
+        return True
+    if index.is_community_book and index.communityBook.get("status") != CommunityBookStatus.APPROVED:
         return True
     query = {"title": index.title, "versionTitle": version_title, "language": lang, "unreleased": True}
     return db.texts.find_one(query, {"_id": 1}) is not None
