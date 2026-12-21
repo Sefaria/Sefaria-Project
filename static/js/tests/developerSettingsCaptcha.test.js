@@ -151,6 +151,21 @@ describe('the publish form captcha', () => {
     expect(scripts[0].src).toContain('render=explicit');
   });
 
+  it('renders the widget as soon as a slow script loads, not only from the poll', async () => {
+    const grecaptcha = window.grecaptcha;
+    delete window.grecaptcha;
+    await openPublish();
+    // The load event renders at once, whether or not the 8-second poll is still waiting.
+    const script = document.querySelector('script[src^="https://www.google.com/recaptcha/api.js"]');
+    window.grecaptcha = grecaptcha;
+    const { act } = require('react-dom/test-utils');
+    act(() => {
+      script.dispatchEvent(new Event('load'));
+    });
+    expect(grecaptcha.render).toHaveBeenCalledTimes(1);
+    expect(widget.slot).toBe(document.getElementById('devEShareCaptchaSlot'));
+  });
+
   it('shows no captcha and sends no token where no site key is set', async () => {
     require('../sefaria/sefaria').default.recaptchaSiteKey = null;
     await openPublish();

@@ -5,20 +5,22 @@ import { whenReady } from '../auth/utils.js';
 const RECAPTCHA_SCRIPT = 'https://www.google.com/recaptcha/api.js';
 
 /* base.html loads the reCAPTCHA script only for logged-out visitors (the sign-in pages). A form for logged-in
-   people, such as the Powered by publish form, loads it here, once. */
+   people, such as the Powered by publish form, loads it here, once. Returns the script element while it may still
+   be loading (ours or base.html's), or null once grecaptcha is there. */
 const ensureRecaptchaScript = () => {
-  if (
-    typeof document === 'undefined' ||
-    window.grecaptcha ||
-    document.querySelector(`script[src^="${RECAPTCHA_SCRIPT}"]`)
-  ) {
-    return;
+  if (typeof document === 'undefined' || window.grecaptcha) {
+    return null;
+  }
+  const existing = document.querySelector(`script[src^="${RECAPTCHA_SCRIPT}"]`);
+  if (existing) {
+    return existing;
   }
   const script = document.createElement('script');
   script.src = `${RECAPTCHA_SCRIPT}?render=explicit&hl=${Sefaria.interfaceLang === 'hebrew' ? 'he' : 'en'}`;
   script.async = true;
   script.defer = true;
   document.head.appendChild(script);
+  return script;
 };
 
 /**
@@ -44,7 +46,7 @@ const useRecaptcha = (siteKey, slotId, onChange) => {
       token.current = '';
       return undefined;
     }
-    ensureRecaptchaScript();
+    const script = ensureRecaptchaScript();
 
     // reCAPTCHA always renders a 304×78 px widget; scale the slot itself to fill its
     // container. Scaling the slot (not an inner div) guarantees the origin is always
@@ -95,16 +97,18 @@ const useRecaptcha = (siteKey, slotId, onChange) => {
       }
     };
 
-    const cancel = whenReady(
-      () => window.grecaptcha?.render,
-      () => {
-        if (window.grecaptcha.ready) window.grecaptcha.ready(renderWidget);
-        else renderWidget();
-      }
-    );
+    const startRender = () => {
+      if (window.grecaptcha?.ready) window.grecaptcha.ready(renderWidget);
+      else if (window.grecaptcha?.render) renderWidget();
+    };
+    // The poll covers a script that is already there; the load event covers one that takes longer than the poll
+    // waits (whenReady stops after about 8 seconds), so a slow network still gets its widget.
+    const cancel = whenReady(() => window.grecaptcha?.render, startRender);
+    script?.addEventListener('load', startRender);
 
     return () => {
       cancel();
+      script?.removeEventListener('load', startRender);
       observer.current?.disconnect();
       observer.current = null;
       // The slot goes with the component, so a remount renders a new widget into the new slot.

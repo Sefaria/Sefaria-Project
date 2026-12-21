@@ -720,6 +720,20 @@ def recaptcha_site_key():
     return getattr(settings, "RECAPTCHA_PUBLIC_KEY", TEST_PUBLIC_KEY if settings.DEBUG else None)
 
 
+def submits_to_powered_by(data, currently_private=None):
+    """
+    True when a project save sends it to Powered by, which needs a confirmed email and the publish captcha: the
+    publish form's poweredBy answers, or a save that turns a project public. currently_private is a function that
+    says whether an existing project is private now; it is only called for a public save. Without it (a new project)
+    a public save always counts.
+    """
+    if not isinstance(data, dict):
+        return False
+    if "poweredBy" in data:
+        return True
+    return data.get("visibility") == "public" and (currently_private is None or bool(currently_private()))
+
+
 def verify_publish_captcha(request, token):
     """
     The publish form's reCAPTCHA, checked with Google as /register checks its own. Skipped where no site key is
@@ -730,13 +744,12 @@ def verify_publish_captcha(request, token):
         return
     if not isinstance(token, str) or not token:
         raise InputError(CAPTCHA_FAILED_MESSAGE)
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    remote_ip = forwarded.split(",")[0].strip() if forwarded else request.META.get("REMOTE_ADDR", "")
     try:
         result = recaptcha_client.submit(
             recaptcha_response=token,
             private_key=getattr(settings, "RECAPTCHA_PRIVATE_KEY", TEST_PRIVATE_KEY),
-            remoteip=remote_ip,
+            # Only a hint to Google. Never X-Forwarded-For, which the client can set to anything.
+            remoteip=request.META.get("REMOTE_ADDR", ""),
         )
     except (URLError, OSError, ValueError, KeyError):
         logger.warning("Could not verify the Powered by publish captcha", exc_info=True)

@@ -252,7 +252,7 @@ def submission_notifier(request):
 def projects_api(request):
     developer.require_verified_developer(request)
     project = request.json.get("project")
-    if isinstance(project, dict) and "poweredBy" in project:
+    if developer.submits_to_powered_by(project):
         # The publish form creating a project and submitting it to Powered by in one call.
         developer.verify_publish_captcha(request, request.json.get("captcha"))
     project = developer.create_project(request.user, project, on_submitted=submission_notifier(request))
@@ -268,20 +268,17 @@ def project_api(request, project_id):
         developer.delete_project(request.user, project_id)
     else:
         project = request.json.get("project")
-        if isinstance(project, dict) and (
-            "poweredBy" in project
-            or (
-                project.get("visibility") == "public"
-                and developer.get_owned_project(request.user, project_id).profile.request_not_to_publish
-            )
+        if developer.submits_to_powered_by(
+            project,
+            currently_private=lambda: (
+                developer.get_owned_project(request.user, project_id).profile.request_not_to_publish
+            ),
         ):
             # Submitting to Powered by (the publish form's poweredBy, or making a private project public) needs a
-            # confirmed email. Saves that keep a public project public pass.
+            # confirmed email and the publish captcha. Saves that keep a public project public pass.
             developer.require_verified_developer(
                 request, "Confirm your email address to submit a project to Powered by."
             )
-        if isinstance(project, dict) and "poweredBy" in project:
-            # Only the publish form sends poweredBy, and it carries the captcha.
             developer.verify_publish_captcha(request, request.json.get("captcha"))
         developer.update_project(request.user, project_id, project, on_submitted=submission_notifier(request))
     return state_response(request)

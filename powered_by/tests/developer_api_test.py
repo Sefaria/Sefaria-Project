@@ -1033,6 +1033,64 @@ class PublishCaptchaTest(DeveloperApiTestCase):
         self.assertEqual(status, 200, state)
         self.assertEqual(checker.calls, [])
 
+    def test_making_a_private_project_public_without_answers_needs_the_captcha(self):
+        body = {"project": {**PROJECT, "visibility": "public"}}
+        checker, patched = self.check()
+        with patched:
+            status, response = self.call("post", "projects/" + self.project["id"], body)
+
+        self.assertEqual(status, 400)
+        self.assertEqual(response["error"], developer.CAPTCHA_FAILED_MESSAGE)
+        self.assertEqual(checker.calls, [])
+        self.assertTrue(self.row().request_not_to_publish)
+        self.assertEqual(mail.outbox, [])
+
+        with patched:
+            status, state = self.call("post", "projects/" + self.project["id"], {**body, "captcha": "good"})
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(len(checker.calls), 1)
+        self.assertFalse(self.row().request_not_to_publish)
+
+    def test_creating_a_public_project_without_answers_needs_the_captcha(self):
+        checker, patched = self.check()
+        with patched:
+            status, response = self.call("post", "projects", {"project": {**PROJECT, "visibility": "public"}})
+
+        self.assertEqual(status, 400)
+        self.assertEqual(response["error"], developer.CAPTCHA_FAILED_MESSAGE)
+        self.assertEqual(ApiProject.objects.filter(owner=self.user).count(), 1)
+        self.assertEqual(checker.calls, [])
+
+    def test_editing_a_project_that_is_already_public_needs_no_captcha(self):
+        profile = self.row()
+        profile.request_not_to_publish = False
+        profile.save()
+        checker, patched = self.check(valid=False)
+        with patched:
+            status, state = self.call(
+                "post",
+                "projects/" + self.project["id"],
+                {"project": {**PROJECT, "name": "Renamed", "visibility": "public"}},
+            )
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(checker.calls, [])
+
+    def test_google_is_given_the_connection_address_not_a_forwarded_one(self):
+        checker, patched = self.check()
+        with patched:
+            body = {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}, "captcha": "t"}
+            response = self.client.post(
+                "/api/developer/projects/" + self.project["id"],
+                json.dumps(body),
+                content_type="application/json",
+                HTTP_X_FORWARDED_FOR="203.0.113.9",
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(checker.calls[0]["ip"], "127.0.0.1")
+
     @override_settings(DEBUG=False)
     def test_no_captcha_is_asked_for_where_no_site_key_is_set(self):
         from django.conf import settings
