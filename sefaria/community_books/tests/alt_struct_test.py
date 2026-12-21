@@ -114,6 +114,43 @@ def test_alt_struct_english_book_with_a_heading_that_has_no_ascii_falls_back_to_
     ]
 
 
+UNSAFE_HEADINGS = ["Hello, World", "Mr. Smith: a/b", "a_b", "...", " , : / "]
+
+
+def test_alt_struct_english_headings_lose_punctuation_a_title_cannot_carry():
+    result = _result(*(_chapter(h) for h in UNSAFE_HEADINGS))
+    assert [_titles(n)[0] for n in _chapter_nodes(build_alt_structs(result, TITLE, is_hebrew=False))] == [
+        "Hello World",
+        "Mr Smith a b",
+        "a b",
+        "Chapter 4",
+        "Chapter 5",
+    ]
+
+
+def test_alt_struct_hebrew_headings_lose_punctuation_a_title_cannot_carry():
+    result = _result(_chapter("שלום, עולם"), _chapter("א:ב-ג"), _chapter(",.:"))
+    assert [_titles(n)[1] for n in _chapter_nodes(build_alt_structs(result, TITLE, is_hebrew=True))] == [
+        "שלום עולם",
+        "א ב ג",
+        "פרק ג",
+    ]
+
+
+@pytest.mark.parametrize("is_hebrew", [False, True])
+def test_alt_struct_punctuated_headings_save_and_their_alt_refs_resolve(clean_book, repo, is_hebrew):
+    headings = ["שלום, עולם", "א:ב/ג"] if is_hebrew else ["Hello, World", "Mr. Smith: a/b"]
+    alt = build_alt_structs(_result(*(_chapter(h) for h in headings)), TITLE, is_hebrew=is_hebrew)
+
+    fields = _index_fields()
+    fields["schema"] = build_schema(2, TITLE, "ספר בדיקה")
+    repo.save_submission(fields, _version_attrs(), alt)
+
+    base = "ספר בדיקה" if is_hebrew else TITLE
+    names = [_titles(n)[1 if is_hebrew else 0] for n in _chapter_nodes(alt)]
+    assert [Ref(f"{base}, {name}").normal() for name in names] == [f"{TITLE} 1", f"{TITLE} 2"]
+
+
 def test_alt_struct_duplicate_titles_within_a_level_get_a_numeric_suffix():
     result = _result(_chapter("Part-A"), _chapter("Part A"), _chapter("Part A 2"), _chapter("Part\u2013A"))
 

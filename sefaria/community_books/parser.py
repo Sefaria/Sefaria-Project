@@ -90,7 +90,9 @@ def build_jagged_array(parse_result: ParseResult) -> list:
 ALT_STRUCT_NAME = "Chapters"
 CHAPTER_FALLBACK = ("Chapter", "פרק")
 SECTION_FALLBACK = ("Section", "סעיף")
-_DASHES = re.compile(r"[-\u2010-\u2015\u2212]")
+# Characters a node title cannot carry: Index forbids ":.-\\/", a comma splits an alt ref ("Title, Chapter"),
+# and an underscore is read back as a space. The dashes (and the Hebrew maqaf) read as a range.
+_TITLE_UNSAFE = re.compile(r"[-\u2010-\u2015\u2212\u05be/\\.:,_]")
 
 
 def build_alt_structs(parse_result: ParseResult, title_en: str, is_hebrew: bool) -> dict:
@@ -121,12 +123,12 @@ def _array_map_node(titles: list, ref: str) -> dict:
 def _level_titles(headings: list[str], fallback: tuple[str, str], is_hebrew: bool) -> list[list[dict]]:
     """Primary English and Hebrew titles for the headings of one level, unique within the level.
 
-    English: the heading in ASCII with hyphens replaced, or "Chapter N" when that is empty or the book
+    English: the heading in ASCII with unsafe punctuation replaced, or "Chapter N" when that is empty or the book
     is Hebrew. Hebrew: the heading of a Hebrew book, otherwise (or when empty) "פרק" and a Hebrew numeral."""
     en_word, he_word = fallback
     en = [("" if is_hebrew else english_alt_title(h)) or f"{en_word} {n}" for n, h in enumerate(headings, start=1)]
     he = [
-        ((h or "").strip() if is_hebrew else "") or f"{he_word} {encode_hebrew_numeral(n, punctuation=False)}"
+        (_title_safe(h) if is_hebrew else "") or f"{he_word} {encode_hebrew_numeral(n, punctuation=False)}"
         for n, h in enumerate(headings, start=1)
     ]
     return [
@@ -136,10 +138,14 @@ def _level_titles(headings: list[str], fallback: tuple[str, str], is_hebrew: boo
 
 
 def english_alt_title(heading: str) -> str:
-    """A heading as an Index node accepts a primary English title: ASCII, no hyphens, single spaces."""
-    spaced = _DASHES.sub(" ", unicodedata.normalize("NFKD", heading or ""))
-    ascii_only = spaced.encode("ascii", "ignore").decode("ascii")
-    return " ".join(ascii_only.split())
+    """A heading as an Index node accepts a primary English title: ASCII, no unsafe punctuation, single spaces."""
+    spaced = _TITLE_UNSAFE.sub(" ", unicodedata.normalize("NFKD", heading or ""))
+    return " ".join(spaced.encode("ascii", "ignore").decode("ascii").split())
+
+
+def _title_safe(heading: str) -> str:
+    """The heading with each character a node title cannot carry turned into a space, spaces collapsed."""
+    return " ".join(_TITLE_UNSAFE.sub(" ", heading or "").split())
 
 
 def _unique(titles: list[str]) -> list[str]:
