@@ -18,6 +18,9 @@ Usage: ratelimit_live_check.sh --host H --context C --key-file F [--only NAME] [
   --dry-run      print what each test would send; send nothing, touch no cluster
   --help         this text
 
+The cauldron needs test-sized limits, not the chart defaults: authService.rateLimit.anonymousPerIP=20 and
+anonymousShared=40, and the test key's tier at 30 a minute with a semantic monthly cap of 15.
+
 Default run: test_response_shape, test_shared_count, test_semantic_monthly.
 test_redis_restart runs only with --only test_redis_restart: it restarts the dev rate-limit Redis, which is shared
 by every rate-limited cauldron, so rate limiting fails open for all of them for a short while.

@@ -274,16 +274,18 @@ authService:
     headers: false
     # The limit of a keyed request comes from its project's tier (api_tier, api_tier_meter_limit) through ext_authz
     # dynamic metadata, so a tier limit changes without a deploy. The numbers below are the static fallbacks Envoy
-    # uses when the auth service is down (fail-open) or sends no metadata. Test-sized placeholders; production
-    # numbers come from the tier tables.
+    # uses when the auth service is down (fail-open) or sends no metadata: the developer tier's starting numbers
+    # (agreed with Daniel on 2026-12-21, to revisit with the shadow-mode data). Production numbers come from the tier tables.
     defaults:
-      perMinutePerProject: 60
+      perMinutePerProject: 600
       monthlyPerProject: 100000
     # Rules 3 and 4 (per client IP) count only requests under this path prefix: pages, /static/ and other assets are not
     # rate limited. Rules 1 and 2 count keyed requests wherever they go.
     apiPathPrefix: /api/
-    anonymousPerIP: 20       # anonymous: best-effort per client IP
-    anonymousShared: 40      # anything with a missing or unknown tier, at the anonymous limits
+    # Starting numbers agreed with Daniel on 2026-12-21: high, because schools and offices share one IP. The live
+    # check (tests/ratelimit_live_check.sh) needs test-sized values on its cauldron instead (anonymousPerIP 20).
+    anonymousPerIP: 300      # anonymous: best-effort per client IP
+    anonymousShared: 300     # anything with a missing or unknown tier, at the anonymous limits
   # Adds sefariaProject, sefariaTier and sefariaAuthResult to the nginx access log, next to the caller-classification fields.
   nginxLogFields: true
   monitoring:
