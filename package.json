@@ -66,6 +66,8 @@
     "test:assistant": "playwright test --project=chrome-assistant",
     "test:resource-panel": "playwright test --project=chrome-resource-panel",
     "test:voices-topics": "playwright test --project=chrome-voices-topics",
+    "test:community-books": "playwright test --project=chrome-community-books",
+    "community-books:cleanup": "python scripts/community_books_e2e_cleanup.py",
     "scss": "sass --watch static/css:static/css",
     "scss-compile": "sass static/css:static/css",
     "prepare": "husky install",
