@@ -45,6 +45,11 @@ class TitleConflict(CommunityBookError):
     default_message = "A text with this title already exists."
 
 
+class ConfirmInProgress(CommunityBookError):
+    status = 409
+    default_message = "This upload is already being confirmed"
+
+
 class InvalidTransition(CommunityBookError):
     status = 409
     default_message = "This book cannot move to that status from its current one"

@@ -5,6 +5,7 @@ requests and calls it. Persistence, file storage, notifications and the clock
 are injected, so the rules can be tested without Mongo, GCS or real time."""
 
 import copy
+import uuid
 import zipfile
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -14,10 +15,12 @@ from enum import StrEnum
 import structlog
 from django.core import signing
 from docx.opc.exceptions import PackageNotFoundError
+from pymongo.errors import DuplicateKeyError
 
 from sefaria.community_books.clock import Clock
 from sefaria.community_books.errors import (
     BookNotFound,
+    ConfirmInProgress,
     Forbidden,
     InvalidRequest,
     InvalidTransition,
@@ -48,6 +51,8 @@ MAX_PAGE_SIZE = 100
 COMMUNITY_CATEGORY = "Community"
 HEBREW_LANGUAGE_CODES = ("he", "heb", "hebrew")
 MALFORMED_ARCHIVE_ERRORS = (PackageNotFoundError, zipfile.BadZipFile, KeyError)
+CONFIRM_PENDING = "pending"
+CONFIRM_DONE = "done"
 RESUBMITTABLE_STATUSES = (CommunityBookStatus.REJECTED, CommunityBookStatus.WITHDRAWN)
 
 
@@ -310,6 +315,42 @@ def _register_index_for_reads(idx, is_new):
     create_version_state_on_index_creation(idx)
 
 
+class ConfirmationLedger:
+    """Which upload tokens have been confirmed, in the community_book_confirmations collection.
+
+    claim() inserts a pending record keyed by the upload id. The unique _id makes
+    the insert atomic: of two concurrent confirms only one inserts, and the other
+    gets back the record that is already there."""
+
+    collection_name = "community_book_confirmations"
+
+    def _collection(self):
+        from sefaria.system.database import db
+
+        return db[self.collection_name]
+
+    def claim(self, upload_id: str, user_id: int, now: datetime) -> dict | None:
+        try:
+            self._collection().insert_one(
+                {"_id": upload_id, "userId": user_id, "state": CONFIRM_PENDING, "claimedAt": now}
+            )
+        except DuplicateKeyError:
+            return self._collection().find_one({"_id": upload_id}) or {"state": CONFIRM_PENDING}
+        return None
+
+    def complete(self, upload_id: str, title: str) -> None:
+        self._collection().update_one({"_id": upload_id}, {"$set": {"state": CONFIRM_DONE, "title": title}})
+
+    def release(self, upload_id: str) -> None:
+        self._collection().delete_one({"_id": upload_id, "state": CONFIRM_PENDING})
+
+
+def _previous_confirmation(record: dict) -> "ConfirmResult":
+    if record.get("state") == CONFIRM_DONE:
+        return ConfirmResult(title=record["title"], created=False)
+    raise ConfirmInProgress
+
+
 def notify_user(user_id: int, kind: str, content: dict, date: datetime) -> None:
     Notification(
         {"type": kind, "uid": user_id, "date": date, "content": content, "read": False, "is_global": False}
@@ -325,11 +366,15 @@ class CommunityBookService:
         repository,
         storage: CommunityBookStorage,
         clock: Clock,
+        ledger,
         settings=None,
         notifier: Callable = notify_user,
         parser: Callable | None = None,
+        id_factory: Callable[[], str] = lambda: uuid.uuid4().hex,
     ):
         self.repository = repository
+        self.ledger = ledger
+        self.id_factory = id_factory
         self.storage = storage
         self.clock = clock
         self.settings = settings
@@ -354,9 +399,24 @@ class CommunityBookService:
         return {"preview": _preview(result, form.depth), "upload_token": token}
 
     def confirm(self, user, token: str) -> ConfirmResult:
+        """Create the book a token describes, once.
+
+        The token's upload id is claimed atomically in the ledger before any
+        write, so a repeated or concurrent confirm cannot create a second book:
+        a repeat after success returns the same book, and a repeat while the
+        first is still running is refused. A failed confirm releases its claim."""
         _require_user(user)
         payload = self._read_token(token, user)
-        idx = self._submit(user, payload)
+        upload_id = payload["upload_id"]
+        previous = self.ledger.claim(upload_id, user.id, self.clock.now())
+        if previous is not None:
+            return _previous_confirmation(previous)
+        try:
+            idx = self._submit(user, payload)
+        except BaseException:
+            self.ledger.release(upload_id)
+            raise
+        self.ledger.complete(upload_id, idx.title)
         self._notify_submitted(user, idx.title)
         return ConfirmResult(title=idx.title, created=True)
 
@@ -377,6 +437,7 @@ class CommunityBookService:
     def _token_payload(self, user_id: int, stored, form: UploadForm) -> dict:
         return {
             "user_id": user_id,
+            "upload_id": self.id_factory(),
             "issued_at": self.clock.now().isoformat(),
             "file_url": stored.url,
             "file_path": stored.path,
@@ -391,7 +452,7 @@ class CommunityBookService:
             issued_at = datetime.fromisoformat(payload["issued_at"])
         except (signing.BadSignature, KeyError, TypeError, ValueError) as e:
             raise InvalidRequest("Invalid or expired upload token") from e
-        if self.clock.now() - issued_at > TOKEN_MAX_AGE:
+        if not payload.get("upload_id") or self.clock.now() - issued_at > TOKEN_MAX_AGE:
             raise InvalidRequest("Invalid or expired upload token")
         if payload.get("user_id") != user.id:
             raise BookNotFound("Upload not found")

@@ -1,4 +1,5 @@
 import copy
+import threading
 from datetime import datetime, timedelta
 from io import BytesIO
 from types import SimpleNamespace
@@ -8,6 +9,7 @@ from django.core import signing
 
 from sefaria.community_books.errors import (
     BookNotFound,
+    ConfirmInProgress,
     Forbidden,
     InvalidRequest,
     InvalidTransition,
@@ -105,6 +107,29 @@ class FakeRepository:
         return book
 
 
+class FakeLedger:
+    """Same contract as ConfirmationLedger, with a lock standing in for the unique _id."""
+
+    def __init__(self):
+        self.records = {}
+        self.lock = threading.Lock()
+
+    def claim(self, upload_id, user_id, now):
+        with self.lock:
+            if upload_id in self.records:
+                return dict(self.records[upload_id])
+            self.records[upload_id] = {"state": "pending", "userId": user_id, "claimedAt": now}
+            return None
+
+    def complete(self, upload_id, title):
+        self.records[upload_id] = {**self.records[upload_id], "state": "done", "title": title}
+
+    def release(self, upload_id):
+        with self.lock:
+            if self.records.get(upload_id, {}).get("state") == "pending":
+                del self.records[upload_id]
+
+
 class FakeStorage:
     def __init__(self):
         self.files = {}
@@ -180,12 +205,18 @@ def notifications():
 
 
 @pytest.fixture
-def service(repo, clock, notifications):
+def ledger():
+    return FakeLedger()
+
+
+@pytest.fixture
+def service(repo, clock, notifications, ledger):
     settings = SimpleNamespace(COMMUNITY_BOOK_ADMIN_IDS=[MODERATOR.id])
     return CommunityBookService(
         repository=repo,
         storage=FakeStorage(),
         clock=clock,
+        ledger=ledger,
         settings=settings,
         notifier=lambda uid, kind, content, date: notifications.append((uid, kind, content["title"], date)),
         parser=lambda file_obj, fmt, depth: _parse_result(),
@@ -356,6 +387,62 @@ class TestUploadAndConfirm:
     def test_token_payload_is_signed_with_the_upload_salt(self, service):
         token = _upload(service)["upload_token"]
         assert signing.loads(token, salt=TOKEN_SALT)["form"]["title_en"] == "My Book"
+
+
+class TestIdempotentConfirm:
+    def test_idempotent_repeat_confirm_returns_the_same_book(self, service, repo, notifications):
+        token = _upload(service)["upload_token"]
+        first = service.confirm(SUBMITTER, token)
+        second = service.confirm(SUBMITTER, token)
+        assert (first.title, first.created) == ("My Book", True)
+        assert (second.title, second.created) == ("My Book", False)
+        assert (repo.saves, len(repo.books)) == (1, 1)
+        assert [n[1] for n in notifications] == ["community_book_submitted", "community_book_submitted"]
+
+    def test_idempotent_repeat_skips_rate_limits(self, service, repo):
+        token = _upload(service)["upload_token"]
+        service.confirm(SUBMITTER, token)
+        for i in range(MAX_DAILY_SUBMISSIONS):
+            repo.add(_book(title=f"Book {i}"))
+        assert service.confirm(SUBMITTER, token).title == "My Book"
+
+    def test_idempotent_failed_confirm_releases_the_claim(self, service, repo, ledger):
+        token = _upload(service)["upload_token"]
+        repo.fail_saves = True
+        with pytest.raises(PersistenceError):
+            service.confirm(SUBMITTER, token)
+        assert (ledger.records, repo.books) == ({}, {})
+        repo.fail_saves = False
+        assert service.confirm(SUBMITTER, token).created is True
+
+    def test_concurrent_confirms_of_one_token_create_one_book(self, service, repo):
+        token = _upload(service)["upload_token"]
+        entered, release = threading.Event(), threading.Event()
+        original = repo.save_submission
+
+        def slow_save_submission(index_fields, version_attrs):
+            entered.set()
+            release.wait(timeout=5)
+            return original(index_fields, version_attrs)
+
+        repo.save_submission = slow_save_submission
+        outcomes = []
+        first = threading.Thread(target=lambda: outcomes.append(service.confirm(SUBMITTER, token)))
+        first.start()
+        entered.wait(timeout=5)
+        with pytest.raises(ConfirmInProgress):
+            service.confirm(SUBMITTER, token)
+        release.set()
+        first.join(timeout=5)
+        assert [(o.title, o.created) for o in outcomes] == [("My Book", True)]
+        assert (repo.saves, list(repo.books)) == (1, ["My Book"])
+
+    def test_tokens_from_two_uploads_are_confirmed_independently(self, service, repo):
+        first = _upload(service, title="Book One")["upload_token"]
+        second = _upload(service, title="Book Two")["upload_token"]
+        service.confirm(SUBMITTER, first)
+        service.confirm(SUBMITTER, second)
+        assert sorted(repo.books) == ["Book One", "Book Two"]
 
 
 class TestRateLimits:

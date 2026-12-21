@@ -15,6 +15,7 @@ from sefaria.community_books.errors import CommunityBookError, InvalidRequest, M
 from sefaria.community_books.service import (
     Action,
     CommunityBookService,
+    ConfirmationLedger,
     IndexRepository,
     ListQuery,
     UploadForm,
@@ -42,6 +43,7 @@ def get_service() -> CommunityBookService:
         repository=IndexRepository(),
         storage=get_storage(),
         clock=SystemClock(),
+        ledger=ConfirmationLedger(),
         settings=settings,
     )
 

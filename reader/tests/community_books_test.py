@@ -791,6 +791,35 @@ class SearchIndexingExclusionTests(TestCase):
 
 
 @pytest.mark.needs_corpus
+class IdempotentConfirmTests(CommunityBooksApiTestBase):
+    def _confirm(self, token):
+        return self.client.post(
+            "/api/community-books/confirm",
+            data=json.dumps({"upload_token": token}),
+            content_type="application/json",
+        )
+
+    def test_idempotent_repeat_confirm_returns_the_same_book(self):
+        self._mocked_gcs()
+        self._mocked_parser()
+        self.client.force_login(self.user)
+        upload_resp = self.client.post("/api/community-books/upload", data=_upload_kwargs())
+        token = json.loads(upload_resp.content)["upload_token"]
+
+        from django.core import signing
+
+        title = self._track(signing.loads(token, salt="community-book-upload")["form"]["title_en"])
+
+        first = self._confirm(token)
+        second = self._confirm(token)
+
+        self.assertEqual(first.status_code, 201, first.content)
+        self.assertEqual(second.status_code, 200, second.content)
+        self.assertEqual(json.loads(second.content)["index_title"], title)
+        self.assertEqual(db.texts.count_documents({"title": title}), 1)
+
+
+@pytest.mark.needs_corpus
 class LibraryCacheRegistrationTests(CommunityBooksApiTestBase):
     """
     Guards against a newly created community book being saved with
