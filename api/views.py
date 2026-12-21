@@ -8,6 +8,7 @@ from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
 from sefaria.client.util import jsonResponse
+from sefaria.community_books.service import is_community_book_publicly_readable
 from sefaria.model import *
 from sefaria.model.text_request_adapter import TextRequestAdapter
 from sefaria.system.exceptions import ComplexBookLevelRefError, DictionaryEntryNotFoundError, InputError
@@ -37,6 +38,9 @@ class Text(View):
             if not isinstance(e, InputError):
                 error_logger.exception("Unexpected error parsing ref in v3 texts view", tref=kwargs.get("tref"))
             return jsonResponse({"error": getattr(e, "message", str(e))}, status=404)
+        # Varnish caches this path on the URL alone, so the gate must not look at the user.
+        if not is_community_book_publicly_readable(self.oref.index):
+            return jsonResponse({"error": f"We have no text for {self.oref}."}, status=404)
         return super().dispatch(request, *args, **kwargs)
 
     @staticmethod

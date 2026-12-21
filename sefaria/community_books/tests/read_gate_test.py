@@ -45,11 +45,11 @@ CACHED_PATHS = [
 # Also cached. Not in the approved control: the raw index of any community book fails to
 # serialize communityBook.submittedAt (a datetime), so it answers 500 whatever the gate does.
 RAW_INDEX_PATH = "/api/v2/raw/index/{u}"
-# The same paths, served from modules outside this step's file scope (api/views.py, sefaria/views.py).
-UNGATED_CACHED_PATHS = [
-    "/api/v3/texts/{u}.1",
-    "/api/bulktext/{u}.1:1",
-]
+# Served from api/views.py and sefaria/views.py.
+V3_TEXTS_PATH = "/api/v3/texts/{u}.1"
+# Answers 200 for any batch of refs, with {"error": 1} for each one it cannot serve, exactly as for a ref that does not exist.
+BULKTEXT_PATH = "/api/bulktext/{u}.1:1"
+UNGATED_CACHED_PATHS = [V3_TEXTS_PATH, BULKTEXT_PATH]
 # Not cached, but they answer for any visitor, so they must not tell an unapproved book apart either.
 UNCACHED_PATHS = [
     "/api/texts/versions/{u}.1",
@@ -142,10 +142,65 @@ def test_gate_serves_approved_book_on_api_path(books, template):
     assert _get(_url(APPROVED, template), AnonymousUser()) == 200
 
 
-@pytest.mark.xfail(strict=True, reason="api/views.py and sefaria/views.py are outside this step's file scope")
-@pytest.mark.parametrize("template", UNGATED_CACHED_PATHS)
-def test_gate_hides_pending_book_on_path_outside_scope(books, template):
-    assert _get(_url(PENDING, template), AnonymousUser()) == 404
+@pytest.mark.parametrize("user", [AnonymousUser(), UPLOADER], ids=["anonymous", "uploader"])
+def test_gate_hides_pending_book_on_v3_texts(books, user):
+    assert _get(_url(PENDING, V3_TEXTS_PATH), user) == 404
+
+
+def _get_json(path: str, user) -> dict:
+    request = RequestFactory().get(path)
+    request.user = user
+    request.interfaceLang = "english"
+    request.contentLang = "bilingual"
+    match = resolve(path.split("?")[0], urlconf="sefaria.urls_library")
+    return json.loads(match.func(request, *match.args, **match.kwargs).content)
+
+
+@pytest.mark.parametrize("user", [AnonymousUser(), UPLOADER], ids=["anonymous", "uploader"])
+def test_gate_bulktext_answers_for_pending_book_as_for_unknown_ref(books, user):
+    path = _url(PENDING, BULKTEXT_PATH)
+    body = _get_json(path, user)
+    assert body == {f"{PENDING.replace(' ', '_')}.1:1": {"error": 1}}
+    assert "secret" not in json.dumps(body)
+
+
+def test_gate_bulktext_still_serves_approved_book_beside_pending_one(books):
+    path = f"/api/bulktext/{_url(PENDING, '{u}.1:1')}|{_url(APPROVED, '{u}.1:1')}"
+    body = _get_json(path, AnonymousUser())
+    assert body[_url(PENDING, "{u}.1:1")] == {"error": 1}
+    assert "First secret segment" in body[_url(APPROVED, "{u}.1:1")]["en"]
+
+
+class FakeCompleter:
+    """The real autocompleter needs an aggregation mongomock lacks; it lists both titles, as the library does."""
+
+    def _objects(self):
+        return [{"title": t, "key": t, "type": "ref", "is_primary": True, "order": 1} for t in TITLES]
+
+    def complete(self, name, limit, **kwargs):
+        return list(TITLES), self._objects()
+
+    def get_object(self, name):
+        return next((o for o in self._objects() if o["title"] == name), None)
+
+
+@pytest.fixture
+def fake_completer(monkeypatch):
+    monkeypatch.setattr(library, "full_auto_completer", lambda lang: FakeCompleter())
+
+
+@pytest.mark.parametrize("user", [AnonymousUser(), UPLOADER], ids=["anonymous", "uploader"])
+def test_gate_name_api_does_not_resolve_or_complete_pending_book(books, fake_completer, user):
+    for name in ("Read Gate", PENDING):
+        body = _get_json(f"/api/name/{name.replace(' ', '%20')}", user)
+        assert PENDING not in json.dumps(body)
+        assert APPROVED in body["completions"]
+    assert _get_json(f"/api/name/{PENDING}.1", user)["is_ref"] is False
+
+
+def test_gate_name_api_still_resolves_approved_book(books, fake_completer):
+    body = _get_json(f"/api/name/{APPROVED}.1", AnonymousUser())
+    assert (body["is_ref"], body["index"]) == (True, APPROVED)
 
 
 def test_gate_hides_pending_book_page_from_anonymous(books):

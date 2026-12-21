@@ -3757,6 +3757,12 @@ def get_name_completions(
         )
         object_data = completer.get_object(name)
 
+    # Cached on the URL alone: a title that is not approved must not complete or resolve for anyone.
+    if ref is not None and not is_community_book_publicly_readable(ref.index):
+        ref = None
+    completions, completion_objects, object_data = _without_unpublished_community_titles(
+        completions, completion_objects, object_data
+    )
     return {
         "completions": completions,
         "completion_objects": completion_objects,
@@ -3765,6 +3771,23 @@ def get_name_completions(
         "ref": ref,
         "topic": topic,
     }
+
+
+def _is_unpublished_completion(completion_object) -> bool:
+    if not isinstance(completion_object, dict) or completion_object.get("type") != "ref":
+        return False
+    return _is_unpublished_community_book(completion_object.get("key", ""))
+
+
+def _without_unpublished_community_titles(completions, completion_objects, object_data):
+    hidden = [o for o in completion_objects if _is_unpublished_completion(o)]
+    if hidden:
+        hidden_titles = {o.get("title") for o in hidden}
+        completions = [c for c in completions if c not in hidden_titles]
+        completion_objects = [o for o in completion_objects if not _is_unpublished_completion(o)]
+    if isinstance(object_data, dict) and _is_unpublished_completion(object_data):
+        object_data = None
+    return completions, completion_objects, object_data
 
 
 @catch_error_as_json
