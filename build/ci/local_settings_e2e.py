@@ -66,3 +66,12 @@ CACHES = {
 
 # Google's reCAPTCHA test keys (from the example settings) fail a system check when DEBUG is off.
 SILENCED_SYSTEM_CHECKS = ["django_recaptcha.recaptcha_test_key_error"]
+
+# Community books: uploaded originals go to the work directory, not GCS, and Celery stays off so
+# the listing refresh runs inline. The ids are the Playwright accounts that
+# build/ci/start-e2e-app.sh creates (PLAYWRIGHT_USER, then PLAYWRIGHT_SUPERUSER); the regular user
+# is exempt from the daily upload cap so a run of upload specs is not stopped by it.
+COMMUNITY_BOOKS_STORAGE = "local"
+COMMUNITY_BOOKS_LOCAL_ROOT = os.path.join(WORK, "community-books")
+COMMUNITY_BOOK_RATE_LIMIT_EXEMPT_IDS = [900000001]
+CELERY_ENABLED = False
