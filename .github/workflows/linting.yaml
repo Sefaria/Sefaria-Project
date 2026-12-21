@@ -23,7 +23,7 @@ jobs:
   design-system-pin:
     name: "Design system is pinned to a release"
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration')
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the base branch, to compare versions
@@ -38,7 +38,7 @@ jobs:
   lint-python:
     name: "Lint: Python (Ruff)"
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration')
     steps:
       - uses: actions/checkout@v4
       # Pin Ruff to the version in requirements.txt. Without `version:` the action cannot parse one from
@@ -56,7 +56,7 @@ jobs:
   lint-js:
     name: "Lint: JavaScript (ESLint)"
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration')
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,7 +71,7 @@ jobs:
   lint-css:
     name: "Lint: CSS/SCSS (Stylelint)"
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration')
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -86,7 +86,7 @@ jobs:
   lint-format:
     name: "Lint: Formatting (Prettier)"
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false || github.head_ref == 'local/site-content-integration')
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

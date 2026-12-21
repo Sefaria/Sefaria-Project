@@ -10,6 +10,7 @@ const sefariaGlobals = {
   DJANGO_VARS: "readonly",
   GLOBALS: "readonly",
   STRAPI_INSTANCE: "readonly",
+  SITE_CONTENT_SOURCE: "readonly",
   LANGUAGES_DICT: "readonly",
   CKEDITOR: "readonly",
   gtag: "readonly",
