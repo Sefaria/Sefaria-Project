@@ -1,6 +1,6 @@
 /* Testing done using Jest */
 // The Library Assistant tab of Settings: Personalized answers (Profile, Instructions) read and written over HTTP
-// with the user's token. Every change saves on its own.
+// with the user's token. Switches save on their own; Instructions save on Update or Clear.
 // No React testing library here: react-dom/test-utils only.
 import React from 'react';
 import ReactDOM from 'react-dom';
@@ -8,7 +8,6 @@ import { act, Simulate } from 'react-dom/test-utils';
 import Sefaria from '../sefaria/sefaria';
 import LibraryAssistantSettings, {
   changedSectionIndex,
-  INSTRUCTIONS_SAVE_MS,
   LOAD_TIMEOUT_MS,
   MUTATION_TIMEOUT_MS,
   parseSections,
@@ -20,7 +19,14 @@ jest.mock('../sefaria/sefaria', () => {
   const en = jest.requireActual('../sefaria/i18n/interface/en.json');
   return {
     __esModule: true,
-    default: { interfaceLang: 'english', _: (k) => k, _keyedString: (id) => en[id], _v: (text) => text.en },
+    // A key missing from en.json reads as its ID, as on the site; the button-name test catches one.
+    default: {
+      interfaceLang: 'english',
+      _: (k) => k,
+      _keyedString: (id) => en[id] ?? id,
+      _v: (text) => text.en,
+      _i18nInterfaceStrings: { en },
+    },
   };
 });
 // The component imports the page's jQuery; tests hand it the `global.$` each test sets up.
@@ -87,6 +93,9 @@ const check = (el, checked) =>
   act(async () => {
     Simulate.change(el, { target: { checked } });
   });
+// The Instructions card's buttons.
+const update = () => act(async () => Simulate.click(q('#laInstructionsUpdate')));
+const clear = () => act(async () => Simulate.click(q('#laInstructionsClear')));
 
 beforeEach(() => {
   global.fetch = jest.fn(() => reply(state()));
@@ -358,26 +367,116 @@ describe('LibraryAssistantSettings', () => {
     expect(cards.indexOf('profile')).toBeLessThan(cards.indexOf('instructions'));
   });
 
-  it('saves Instructions on its own once typing stops, and says so in the header', async () => {
+  it('saves Instructions on Update, and says so in the header', async () => {
     let finish;
     await render();
     global.fetch.mockImplementation(
       () => new Promise((resolve) => (finish = () => resolve({ ok: true, status: 200, json: () => state() })))
     );
-    jest.useFakeTimers();
     await type(q('#laInstructionsText'), 'Answer in English.');
     expect(global.fetch).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      jest.advanceTimersByTime(INSTRUCTIONS_SAVE_MS);
-    });
+    await update();
     expect(sent(1)).toEqual({ userId: 'tok', action: 'set_instructions', text: 'Answer in English.' });
     expect(q('.laSaveStatus').textContent).toBe('Saving changes…');
-    jest.useRealTimers();
     await act(async () => {
       finish();
     });
     await flush();
     expect(q('.laSaveStatus').textContent).toBe('Changes saved');
+  });
+
+  it('Clear sends empty Instructions and empties the field', async () => {
+    global.fetch.mockImplementation(() =>
+      reply(state({ instructions: { text: 'Short answers.', enabled: true, updatedAt: null } }))
+    );
+    await render();
+    expect(q('#laInstructionsText').value).toBe('Short answers.');
+    global.fetch.mockImplementation(() => reply(state()));
+    await clear();
+    await flush();
+    expect(sent(1)).toEqual({ userId: 'tok', action: 'set_instructions', text: '' });
+    expect(q('#laInstructionsText').value).toBe('');
+    expect(q('.laSaveStatus').textContent).toBe('Changes saved');
+    expect(q('#laInstructionsClear').disabled).toBe(true);
+  });
+
+  it('Clear only empties the field when the server holds no Instructions', async () => {
+    await render();
+    await type(q('#laInstructionsText'), 'never sent');
+    await clear();
+    await flush();
+    expect(q('#laInstructionsText').value).toBe('');
+    expect(actions()).not.toContain('set_instructions');
+    expect(q('.laSaveStatus').textContent).toBe('');
+  });
+
+  it('names Update and Clear with the translated Save and Clear, in English and Hebrew', async () => {
+    const he = jest.requireActual('../sefaria/i18n/interface/he.json');
+    const en = jest.requireActual('../sefaria/i18n/interface/en.json');
+    await render();
+    expect(q('#laInstructionsUpdate').textContent).toBe('Save');
+    expect(q('#laInstructionsClear').textContent).toBe('Clear');
+    expect([en['common.save'], en['common.clear']]).toEqual(['Save', 'Clear']);
+    expect([he['common.save'], he['common.clear']]).toEqual(['שמירה', 'נקה']);
+  });
+
+  it('names the buttons with the Instructions keys once Weblate delivers them', async () => {
+    const strings = Sefaria._i18nInterfaceStrings.en;
+    strings['assistant_settings.instructions.edit.button'] = 'Update instructions';
+    strings['assistant_settings.instructions.clear.button'] = 'Clear instructions';
+    try {
+      await render();
+      expect(q('#laInstructionsUpdate').textContent).toBe('Update instructions');
+      expect(q('#laInstructionsClear').textContent).toBe('Clear instructions');
+    } finally {
+      delete strings['assistant_settings.instructions.edit.button'];
+      delete strings['assistant_settings.instructions.clear.button'];
+    }
+  });
+
+  it('asks before leaving the page while the Instructions hold text not sent, and not once Update sent it', async () => {
+    await render();
+    const leave = () => {
+      const e = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+    await type(q('#laInstructionsText'), 'Short answers.');
+    expect(leave()).toBe(true);
+    await update();
+    await flush();
+    expect(leave()).toBe(false);
+    await type(q('#laInstructionsText'), 'x'.repeat(301));
+    expect(leave()).toBe(true);
+    await type(q('#laInstructionsText'), 'Short answers.');
+    expect(leave()).toBe(false);
+  });
+
+  it('asks again before leaving when the Update failed', async () => {
+    await render();
+    await type(q('#laInstructionsText'), 'Short answers.');
+    global.fetch.mockImplementation(() => reply({}, 500));
+    await update();
+    await flush();
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+  });
+
+  it('Update is off until the text differs from what was saved, Clear until there is text', async () => {
+    global.fetch.mockImplementation(() =>
+      reply(state({ instructions: { text: 'A', enabled: true, updatedAt: null } }))
+    );
+    await render();
+    expect(q('#laInstructionsUpdate').disabled).toBe(true);
+    expect(q('#laInstructionsClear').disabled).toBe(false);
+    await type(q('#laInstructionsText'), 'AB');
+    expect(q('#laInstructionsUpdate').disabled).toBe(false);
+    await type(q('#laInstructionsText'), 'A');
+    expect(q('#laInstructionsUpdate').disabled).toBe(true);
+    await update();
+    expect(actions()).not.toContain('set_instructions');
   });
 
   it('says Changes not saved when a save fails', async () => {
@@ -389,11 +488,18 @@ describe('LibraryAssistantSettings', () => {
     expect(q('.laSaveStatus').className).toContain('laSaveStatusFail');
   });
 
-  it('saves Instructions on leaving the field, and not twice', async () => {
+  it('does not save Instructions by itself, and sends one save on a double click of Update', async () => {
     await render();
+    jest.useFakeTimers();
     await type(q('#laInstructionsText'), 'Short answers.');
     await act(async () => Simulate.blur(q('#laInstructionsText')));
-    await act(() => new Promise((r) => setTimeout(r, INSTRUCTIONS_SAVE_MS + 50)));
+    await act(async () => {
+      jest.advanceTimersByTime(60000);
+    });
+    jest.useRealTimers();
+    expect(actions()).not.toContain('set_instructions');
+    await update();
+    await update();
     await flush();
     expect(actions().filter((a) => a === 'set_instructions')).toHaveLength(1);
   });
@@ -404,7 +510,8 @@ describe('LibraryAssistantSettings', () => {
     expect(q('#instructions .laCount [aria-hidden="true"]').textContent).toBe('301 / 300');
     expect(q('#instructions .laCount .sr-only').textContent).toBe('301 of 300 characters');
     expect(q('#instructions').textContent).toContain('Keep it to 300 characters.');
-    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    expect(q('#laInstructionsUpdate').disabled).toBe(true);
+    await update();
     await flush();
     expect(actions()).not.toContain('set_instructions');
   });
@@ -650,21 +757,23 @@ describe('LibraryAssistantSettings', () => {
     await check(q('#laInstructions'), false);
     await flush();
     expect(q('#laInstructionsText').disabled).toBe(true);
+    expect(q('#laInstructionsUpdate').disabled).toBe(true);
+    expect(q('#laInstructionsClear').disabled).toBe(true);
     global.fetch.mockImplementation(() => reply(state()));
     await check(q('#laInstructions'), true);
     await flush();
     expect(q('#laInstructionsText').disabled).toBe(false);
   });
 
-  it('retries an Instructions save that failed when the same text is left again', async () => {
+  it('retries an Instructions save that failed on the next Update', async () => {
     await render();
     await type(q('#laInstructionsText'), 'Short answers.');
     global.fetch.mockImplementation(() => reply({}, 500));
-    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await update();
     await flush();
     expect(q('.laSaveStatus').textContent).toBe('Changes not saved');
     global.fetch.mockImplementation(() => reply(state()));
-    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await update();
     await flush();
     expect(actions().filter((a) => a === 'set_instructions')).toHaveLength(2);
     expect(q('.laSaveStatus').textContent).toBe('Changes saved');
@@ -692,11 +801,11 @@ describe('LibraryAssistantSettings', () => {
       const calls = deferred();
       const field = q('#laInstructionsText');
       await type(field, 'A');
-      await act(async () => Simulate.blur(field));
+      await update();
       await settle();
       expect(calls.map((c) => c.body.text)).toEqual(['A']);
       await type(field, '');
-      await act(async () => Simulate.blur(field));
+      await update();
       await settle();
       expect(calls).toHaveLength(1); // not sent while A is still running
       await act(async () => calls[0].answer(state({ instructions: { text: 'A', enabled: true, updatedAt: null } })));
@@ -714,7 +823,7 @@ describe('LibraryAssistantSettings', () => {
       const calls = deferred();
       const field = q('#laInstructionsText');
       await type(field, 'A');
-      await act(async () => Simulate.blur(field));
+      await update();
       await settle();
       await check(q('#laProfile'), false);
       await settle();
@@ -731,16 +840,17 @@ describe('LibraryAssistantSettings', () => {
     const text = (t) => state({ instructions: { text: t, enabled: true, updatedAt: null } });
     const startWrite = async (field, value) => {
       await type(field, value);
-      await act(async () => Simulate.blur(field));
+      await update();
       await settle();
     };
 
-    it('unmount while a write is out: the flush is queued behind it, and goes when the write is answered', async () => {
+    it('an Update queued behind a running write still goes after unmount, with keepalive', async () => {
       await render();
       const calls = deferred();
       const field = q('#laInstructionsText');
       await startWrite(field, 'A');
       await type(field, 'AB');
+      await update();
       unmount();
       expect(calls.map((c) => c.body.text)).toEqual(['A']);
       await act(async () => calls[0].answer(text('A')));
@@ -752,64 +862,20 @@ describe('LibraryAssistantSettings', () => {
       expect(calls).toHaveLength(2);
     });
 
-    it('unmount after the write was answered: the flush is sent at once', async () => {
-      await render();
-      const calls = deferred();
-      const field = q('#laInstructionsText');
-      await startWrite(field, 'A');
-      await type(field, 'AB');
-      await act(async () => calls[0].answer(text('A')));
-      await settle();
-      unmount();
-      expect(calls.map((c) => c.body.text)).toEqual(['A', 'AB']);
-    });
-
-    it('unmount with the field reverted to the acknowledged text while a write is out: the revert is queued', async () => {
-      await render();
-      const calls = deferred();
-      const field = q('#laInstructionsText');
-      await startWrite(field, 'A');
-      await type(field, '');
-      unmount();
-      expect(calls).toHaveLength(1);
-      await act(async () => calls[0].answer(text('A')));
-      await settle();
-      expect(calls.map((c) => c.body.text)).toEqual(['A', '']);
-    });
-
-    it('pagehide while a write is out: queued with keepalive behind it, never sent twice', async () => {
+    it('text typed after the last Update is not sent on unmount or pagehide', async () => {
       await render();
       const calls = deferred();
       const field = q('#laInstructionsText');
       await startWrite(field, 'A');
       await type(field, 'AB');
       pagehide();
-      pagehide();
       unmount();
-      expect(calls).toHaveLength(1);
       await act(async () => calls[0].answer(text('A')));
       await settle();
-      expect(calls.map((c) => c.body.text)).toEqual(['A', 'AB']);
-      expect(calls[1].init.keepalive).toBe(true);
-      await act(async () => calls[1].answer(text('AB')));
-      await settle();
-      expect(calls).toHaveLength(2);
+      expect(calls.map((c) => c.body.text)).toEqual(['A']);
     });
 
-    it('pagehide after the write was answered: sent directly with keepalive', async () => {
-      await render();
-      const calls = deferred();
-      const field = q('#laInstructionsText');
-      await startWrite(field, 'A');
-      await type(field, 'AB');
-      await act(async () => calls[0].answer(text('A')));
-      await settle();
-      pagehide();
-      expect(calls.map((c) => c.body.text)).toEqual(['A', 'AB']);
-      expect(calls[1].init.keepalive).toBe(true);
-    });
-
-    it('a write that fails after unmount does not throw, and a later pagehide does not resend the failed text', async () => {
+    it('a write that fails after unmount does not throw, and nothing is resent', async () => {
       await render();
       const calls = deferred();
       const field = q('#laInstructionsText');
@@ -818,18 +884,6 @@ describe('LibraryAssistantSettings', () => {
       await act(async () => calls[0].answer({ not: 'a state' }));
       await settle();
       expect(calls).toHaveLength(1);
-    });
-
-    it('a best-effort flush that gets no usable reply does not count the text as saved', async () => {
-      await render();
-      global.fetch.mockImplementation(() => reply({}, 500));
-      await type(q('#laInstructionsText'), 'Short answers.');
-      pagehide();
-      await settle();
-      global.fetch.mockImplementation(() => reply(state()));
-      await act(async () => Simulate.blur(q('#laInstructionsText')));
-      await settle();
-      expect(actions().filter((a) => a === 'set_instructions')).toHaveLength(2);
     });
   });
 
@@ -869,14 +923,14 @@ describe('LibraryAssistantSettings', () => {
     await render();
     await type(q('#laInstructionsText'), 'Short answers.');
     global.fetch.mockImplementation(() => reply({}, 500));
-    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await update();
     await flush();
     expect(q('.laSaveStatus').textContent).toBe('Changes not saved');
     global.fetch.mockImplementation(() => reply(state()));
     await check(q('#laProfile'), false);
     await flush();
     expect(q('.laSaveStatus').textContent).toBe('Changes not saved');
-    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await update();
     await flush();
     expect(q('.laSaveStatus').textContent).toBe('Changes saved');
   });
@@ -885,20 +939,19 @@ describe('LibraryAssistantSettings', () => {
     await render();
     global.fetch.mockImplementation(() => reply({}, 500));
     await type(q('#laInstructionsText'), 'Short answers.');
-    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await update();
     await flush();
     expect(q('.laSaveStatus').textContent).toBe('Changes not saved');
     await type(q('#laInstructionsText'), '');
-    await act(async () => Simulate.blur(q('#laInstructionsText')));
-    await flush();
     expect(q('.laSaveStatus').textContent).toBe('');
     expect(actions().filter((a) => a === 'set_instructions')).toHaveLength(1);
   });
 
-  it('does not claim Changes saved when a field is left unchanged', async () => {
+  it('does not claim Changes saved when Update is clicked with nothing changed', async () => {
     await render();
-    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await update();
     await flush();
+    expect(actions()).not.toContain('set_instructions');
     expect(q('.laSaveStatus').textContent).toBe('');
   });
 
@@ -906,7 +959,7 @@ describe('LibraryAssistantSettings', () => {
     await render();
     const before = global.fetch.mock.calls.length;
     await type(q('#laInstructionsText'), 'Short answers.');
-    await act(async () => Simulate.blur(q('#laInstructionsText')));
+    await update();
     await flush();
     expect(global.fetch.mock.calls[before][1].keepalive).toBe(true);
   });
@@ -949,26 +1002,13 @@ describe('LibraryAssistantSettings', () => {
     expect(actions()).not.toContain('clear_profile');
   });
 
-  it('sends Instructions still waiting to save when the tab unmounts, as a normal write', async () => {
-    await render();
-    await type(q('#laInstructionsText'), 'Short answers.');
-    const before = global.fetch.mock.calls.length;
-    unmount();
-    expect(global.fetch.mock.calls.length).toBe(before + 1);
-    expect(sent(before)).toEqual({ userId: 'tok', action: 'set_instructions', text: 'Short answers.' });
-    expect(global.fetch.mock.calls[before][1].keepalive).toBe(true);
-  });
-
-  it('sends Instructions still waiting to save on pagehide, once, with keepalive', async () => {
+  it('does not send Instructions that were typed without Update on pagehide or unmount', async () => {
     await render();
     await type(q('#laInstructionsText'), 'Short answers.');
     const before = global.fetch.mock.calls.length;
     pagehide();
-    pagehide();
-    expect(actions().slice(before)).toEqual(['set_instructions']);
-    expect(global.fetch.mock.calls[before][1].keepalive).toBe(true);
     unmount();
-    expect(actions().slice(before)).toEqual(['set_instructions']);
+    expect(global.fetch.mock.calls.length).toBe(before);
   });
 
   it('sends nothing on unmount when the Instructions are already saved', async () => {
@@ -984,13 +1024,9 @@ describe('LibraryAssistantSettings', () => {
     global.fetch.mockImplementation(
       () => new Promise((resolve) => finishers.push(() => resolve({ ok: true, status: 200, json: () => state() })))
     );
-    jest.useFakeTimers();
     await type(q('#laInstructionsText'), 'Short answers.');
     await check(q('#laProfile'), false);
-    await act(async () => {
-      jest.advanceTimersByTime(INSTRUCTIONS_SAVE_MS);
-    });
-    jest.useRealTimers();
+    await update();
     // Saves run one at a time: the second is sent only once the first has been answered. The switch stays
     // clickable and shows the reader's choice meanwhile.
     expect(finishers).toHaveLength(1);
@@ -1071,7 +1107,7 @@ describe('LibraryAssistantSettings', () => {
       await render();
       jest.useFakeTimers();
       await type(q('#laInstructionsText'), 'A');
-      await act(async () => Simulate.blur(q('#laInstructionsText')));
+      await update();
       await check(q('#laProfile'), false);
       expect(calls).toHaveLength(1);
       await act(async () => {
@@ -1185,22 +1221,18 @@ describe('LibraryAssistantSettings', () => {
   });
 
   describe('header while typing Instructions', () => {
-    it('is empty from the first keystroke until the save starts, then saves', async () => {
+    it('is empty from the first keystroke until Update, then saves', async () => {
       let finish;
       await render();
       global.fetch.mockImplementation(
         () => new Promise((resolve) => (finish = () => resolve({ ok: true, status: 200, json: () => state() })))
       );
-      jest.useFakeTimers();
       await type(q('#laInstructionsText'), 'A');
       expect(q('.laSaveStatus').textContent).toBe('');
       await type(q('#laInstructionsText'), 'Answer in English.');
       expect(q('.laSaveStatus').textContent).toBe('');
-      await act(async () => {
-        jest.advanceTimersByTime(INSTRUCTIONS_SAVE_MS);
-      });
+      await update();
       expect(q('.laSaveStatus').textContent).toBe('Saving changes…');
-      jest.useRealTimers();
       await act(async () => {
         finish();
       });
@@ -1294,7 +1326,9 @@ describe('LibraryAssistantSettings', () => {
       expect(gets()).toBe(5);
     });
 
-    it('keeps a pending typed edit, and takes the server text when nothing is pending', async () => {
+    // Instructions are sent only by Update: typed text not sent is kept; once the field is back to the saved text
+    // (here '') nothing is pending, so a refresh brings the text changed elsewhere.
+    it('keeps text typed but not sent by Update, and takes the server text once the field is back to the saved text', async () => {
       const newer = state({
         instructions: { text: 'server text', enabled: true, updatedAt: null },
         profile: NEW.profile,
@@ -1307,7 +1341,6 @@ describe('LibraryAssistantSettings', () => {
       expect(q('#laInstructionsText').value).toBe('typing');
       expect(q('#profile').textContent).toContain('New text');
       await type(q('#laInstructionsText'), '');
-      await advance(INSTRUCTIONS_SAVE_MS);
       await messageSent();
       await advance(5000);
       expect(q('#laInstructionsText').value).toBe('server text');
@@ -1372,10 +1405,10 @@ describe('LibraryAssistantSettings', () => {
       expect(q('#profile').textContent).toContain('New text');
     });
 
-    it('syncs Instructions again after a pagehide flushed a pending save (back/forward cache)', async () => {
+    it('takes Instructions changed elsewhere once an Update has been answered', async () => {
       await open();
       await type(q('#laInstructionsText'), 'typed');
-      await pagehide();
+      await update();
       await advance(0);
       expect(sent(global.fetch.mock.calls.length - 1)).toMatchObject({ action: 'set_instructions', text: 'typed' });
       global.fetch.mockImplementation(() =>

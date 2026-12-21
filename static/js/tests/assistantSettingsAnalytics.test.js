@@ -1,7 +1,7 @@
 /* Testing done using Jest */
 // Analytics of the Library Assistant tab of Settings (assistantSettingsAnalytics.js): one flow per visit
 // (flow = assistant_settings), action_completed for every server answer, element_clicked for the clicks with no
-// outcome of their own. Instructions are reported by their Update and Clear buttons, not here. Spec: "Personalized LA Responses: Analytics Events" (Dec 2026).
+// outcome of their own. Spec: "Personalized LA Responses: Analytics Events" (Dec 2026).
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
@@ -217,5 +217,49 @@ describe('action_completed', () => {
       'clear_profile',
     ]);
     expect(actionsSent()).toEqual([{ action: 'profile_cleared', status: 'success', error: undefined }]);
+  });
+});
+
+describe('Instructions (sent only by Update or Clear)', () => {
+  const withSaved = (text) =>
+    global.fetch.mockImplementation(() => reply(state({ instructions: { text, enabled: true, updatedAt: null } })));
+
+  it('Update: one instructions_saved, without the text', async () => {
+    await render();
+    await type(q('#laInstructionsText'), 'Short');
+    await type(q('#laInstructionsText'), 'Short answers.');
+    await flush();
+    expect(actionsSent()).toEqual([]); // typing sends nothing
+    await act(async () => Simulate.click(q('#laInstructionsUpdate')));
+    await flush();
+    expect(actionsSent()).toEqual([{ action: 'instructions_saved', status: 'success', error: undefined }]);
+    expect(JSON.stringify(events)).not.toContain('Short');
+  });
+
+  it('Clear: instructions_cleared', async () => {
+    withSaved('Old');
+    await render();
+    await act(async () => Simulate.click(q('#laInstructionsClear')));
+    await flush();
+    expect(actionsSent()).toEqual([{ action: 'instructions_cleared', status: 'success', error: undefined }]);
+  });
+
+  it('a save the server rejects as too long: failure, instructions_too_long', async () => {
+    await render();
+    global.fetch.mockImplementation(() => reply({ error: 'too_long', max: 300 }, 400));
+    await type(q('#laInstructionsText'), 'Short answers.');
+    await act(async () => Simulate.click(q('#laInstructionsUpdate')));
+    await flush();
+    expect(actionsSent()).toEqual([
+      { action: 'instructions_saved', status: 'failure', error: 'instructions_too_long' },
+    ]);
+  });
+
+  it('Clear on a box the server already has empty sends nothing', async () => {
+    await render();
+    await type(q('#laInstructionsText'), 'x'.repeat(301));
+    await act(async () => Simulate.click(q('#laInstructionsClear')));
+    await flush();
+    expect(actionsSent()).toEqual([]);
   });
 });

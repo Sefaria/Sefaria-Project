@@ -14,8 +14,6 @@
 import { BrowserContext, Page, Route } from '@playwright/test';
 
 export const MAX_INSTRUCTIONS = 300;
-/** The page saves Instructions this long after typing stops (INSTRUCTIONS_SAVE_MS in LibraryAssistantSettings.jsx). */
-export const INSTRUCTIONS_SAVE_MS = 800;
 
 const WRITES = new Set(['toggle', 'set_instructions', 'clear_profile', 'edit_profile']);
 

@@ -27,7 +27,7 @@ function withoutServerMarkup(html: string): string {
       return html.slice(0, start) + open + '<div id="appLoading"></div></div>' + html.slice(match.index + 6);
     }
   }
-  throw new Error('The settings page\'s server-rendered markup is not closed');
+  throw new Error("The settings page's server-rendered markup is not closed");
 }
 
 /**
@@ -238,7 +238,8 @@ export class LibraryAssistantSettingsPage extends HelperBase {
   async expectButtonUnusable(name: Name): Promise<void> {
     const button = this.button(name);
     await expect(button).toBeVisible({ timeout: t(15000) });
-    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    // Playwright's disabled covers both the disabled attribute and aria-disabled="true".
+    await expect(button).toBeDisabled();
   }
 
   async clickDisabledButton(name: Name): Promise<void> {
@@ -283,6 +284,18 @@ export class LibraryAssistantSettingsPage extends HelperBase {
   async leaveField(): Promise<void> {
     if (!this.lastField) throw new Error('No field was typed in yet');
     await this.lastField.blur();
+  }
+
+  /** Clicks the Instructions card's Update, which sends the typed Instructions. */
+  async updateInstructions(): Promise<void> {
+    await this.panel.locator('#laInstructionsUpdate').click();
+  }
+
+  /** The Instructions card's Update, named `name` and out of use (natively disabled, so no click can send). */
+  async expectInstructionsUpdateDisabled(name: Name): Promise<void> {
+    const update = this.panel.locator('#laInstructionsUpdate');
+    await expect(update).toHaveAccessibleName(name, { timeout: t(15000) });
+    await expect(update).toBeDisabled();
   }
 
   async expectFieldValue(fieldName: Name, text: string): Promise<void> {

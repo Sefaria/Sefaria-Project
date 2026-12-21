@@ -7,7 +7,7 @@
 import { expect } from '@playwright/test';
 import { After, BeforeStep, Given, When, Then, Visitor } from '../fixtures';
 import { t } from '../../../globals';
-import { AssistantSettingsFake, INSTRUCTIONS_SAVE_MS, MAX_INSTRUCTIONS } from '../../../support/assistantSettingsFake';
+import { AssistantSettingsFake, MAX_INSTRUCTIONS } from '../../../support/assistantSettingsFake';
 import {
   interfacePattern,
   interfacePatternsUnder,
@@ -20,6 +20,8 @@ const KEYS = {
   assistantSwitch: 'assistant_settings.assistant.label',
   editField: 'assistant_settings.profile.edit.label',
   editButton: 'assistant_settings.profile.edit.button',
+  // The Instructions card's Update reads "Save" (an existing Weblate string).
+  instructionsUpdate: 'common.save',
   learnMoreUrl: 'assistant_settings.personalized.learn_more.url',
   lastUpdated: 'assistant_settings.last_updated',
 };
@@ -293,6 +295,10 @@ When('I leave the field', async ({ visitor }) => {
   await (await settingsPage(visitor)).leaveField();
 });
 
+When('I update the instructions', async ({ visitor }) => {
+  await (await settingsPage(visitor)).updateInstructions();
+});
+
 Then('after reloading the page I see {string} in {string}', async ({ visitor }, typed: string, field: string) => {
   const settings = await settingsPage(visitor);
   await settings.reload();
@@ -315,10 +321,9 @@ Then('the instructions are not saved', async ({ visitor }) => {
   const fake = await fakeOf(visitor);
   const settings = await settingsPage(visitor);
   const page = await visitor.page();
-  // The page saves INSTRUCTIONS_SAVE_MS after typing stops, and on leaving the field. A timer the
-  // page sets now, as long, fires after the page's own save timer (both were set on the same clock,
-  // the page's later), so once it has fired, any save would have been sent.
-  await page.evaluate((ms) => new Promise((resolve) => setTimeout(resolve, ms)), INSTRUCTIONS_SAVE_MS);
+  // Instructions are sent only by Update, which is out of use while the text is over the limit, and
+  // nothing is sent on leaving the field.
+  await settings.expectInstructionsUpdateDisabled(text(visitor, KEYS.instructionsUpdate));
   await settings.leaveField();
   const sent = await AssistantSettingsFake.sentActions(page);
   expect(sent, 'no save was sent for the long text').not.toContain('set_instructions');
