@@ -35,6 +35,39 @@ function _csrfHeaders(isJson = true) {
   return headers;
 }
 
+/**
+ * Parse a JSON response. The backend answers every failure with `{ error: <message> }` and an HTTP
+ * status, so the message is thrown as an Error; a body without one falls back to `fallback`.
+ */
+async function _parseJson(response, fallback) {
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.error || fallback + ': ' + response.statusText);
+  }
+  const json = await response.json();
+  if (json.error) {
+    throw new Error(json.error);
+  }
+  return json;
+}
+
+/** Map the upload endpoint's snake_case preview onto the camelCase shape the UI renders. */
+function _normalizeUploadResponse(json) {
+  const p = json.preview || {};
+  return {
+    preview: {
+      chapters: (p.chapters || []).map((ch) => ({
+        title: ch.title,
+        sectionCount: ch.section_count ?? ch.sectionCount ?? 0,
+        wordCount: ch.word_count ?? ch.wordCount ?? 0,
+      })),
+      totalWordCount: p.total_words ?? p.totalWordCount ?? 0,
+      detectedDepth: p.depth ?? p.detectedDepth ?? 1,
+    },
+    uploadToken: json.upload_token ?? json.uploadToken,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // License options — shared by upload form and display components
 // ---------------------------------------------------------------------------
@@ -81,7 +114,6 @@ function _mockUploadResponse(formData) {
       : 'uploaded_book.pdf';
 
   return {
-    success: true,
     preview: {
       chapters: [
         { title: 'Introduction', sectionCount: 5, wordCount: 1200 },
@@ -93,17 +125,15 @@ function _mockUploadResponse(formData) {
       totalWordCount: 14700,
       detectedDepth: 2,
     },
-    gcsUrl: `https://storage.googleapis.com/mock-community-books/${encodeURIComponent(fileName)}`,
+    uploadToken: `mock-token-${encodeURIComponent(fileName)}`,
   };
 }
 
 function _mockConfirmResponse(bookData) {
   const bookId = `mock-book-${Date.now()}`;
   return {
-    success: true,
-    bookId,
-    title: bookData.title || 'My Community Book',
-    url: `/texts/Community/${encodeURIComponent(bookData.title || bookId)}`,
+    status: 'submitted',
+    index_title: bookData.title || bookId,
   };
 }
 
@@ -200,7 +230,7 @@ const _MOCK_BULK_BOOKS = {
  * Upload a community book file.
  *
  * @param {FormData} formData — must include a "file" field with the book file.
- * @returns {Promise<{success: boolean, preview: {chapters: Array, totalWordCount: number, detectedDepth: number}, gcsUrl: string}>}
+ * @returns {Promise<{preview: {chapters: Array<{title, sectionCount, wordCount}>, totalWordCount: number, detectedDepth: number}, uploadToken: string}>}
  */
 export async function uploadCommunityBook(formData) {
   if (USE_MOCKS) {
@@ -214,23 +244,14 @@ export async function uploadCommunityBook(formData) {
     credentials: 'same-origin',
     body: formData,
   });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || 'Upload failed: ' + response.statusText);
-  }
-  const json = await response.json();
-  if (json.error) {
-    throw new Error(json.error);
-  }
-  return json;
+  return _normalizeUploadResponse(await _parseJson(response, 'Upload failed'));
 }
 
 /**
  * Confirm / submit a community book after the user reviews the upload preview.
  *
- * @param {Object} bookData — metadata to finalize submission (title, heTitle, license, etc.)
- * @returns {Promise<{success: boolean, bookId: string, title: string, url: string}>}
+ * @param {{upload_token: string}} bookData — the token the upload endpoint returned
+ * @returns {Promise<{status: string, index_title: string}>}
  */
 export async function confirmCommunityBook(bookData) {
   if (USE_MOCKS) {
@@ -243,28 +264,20 @@ export async function confirmCommunityBook(bookData) {
     credentials: 'same-origin',
     body: JSON.stringify(bookData),
   });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || 'Confirm failed: ' + response.statusText);
-  }
-  const json = await response.json();
-  if (json.error) {
-    throw new Error(json.error);
-  }
-  return json;
+  return _parseJson(response, 'Confirm failed');
 }
 
 /**
- * Fetch the list of approved community books.
+ * Fetch one page of community books, newest first.
  *
- * @param {Object} [params] — optional query params (e.g. { category, topic, offset, limit })
- * @returns {Promise<Array<{title, heTitle, description, heDescription, submittedBy, submitterName,
- *           submittedAt, submissionStatus, license, categories, topics, url}>>}
+ * @param {Object} [params] — optional query params ({ mine, status, cursor, limit }); pass the previous
+ *   page's nextCursor as `cursor` to get the next page.
+ * @returns {Promise<{books: Array<{title, heTitle, description, heDescription, submittedBy, submitterName,
+ *           submittedAt, submissionStatus, license, categories, topics, url}>, nextCursor: string|null}>}
  */
 export async function getCommunityBooks(params = {}) {
   if (USE_MOCKS) {
-    return Promise.resolve([..._MOCK_BOOKS]);
+    return Promise.resolve({ books: [..._MOCK_BOOKS], nextCursor: null });
   }
 
   const queryString = Object.keys(params).length ? '?' + new URLSearchParams(params).toString() : '';
@@ -273,15 +286,8 @@ export async function getCommunityBooks(params = {}) {
     headers: { 'X-CSRFToken': Cookies.get('csrftoken') },
     credentials: 'same-origin',
   });
-
-  if (!response.ok) {
-    throw new Error('getCommunityBooks failed: ' + response.statusText);
-  }
-  const json = await response.json();
-  if (json.error) {
-    throw new Error(json.error);
-  }
-  return json;
+  const json = await _parseJson(response, 'getCommunityBooks failed');
+  return { books: json.books, nextCursor: json.next_cursor };
 }
 
 /**
@@ -312,13 +318,5 @@ export async function getBulkCommunityBooks(ids) {
     headers: { 'X-CSRFToken': Cookies.get('csrftoken') },
     credentials: 'same-origin',
   });
-
-  if (!response.ok) {
-    throw new Error('getBulkCommunityBooks failed: ' + response.statusText);
-  }
-  const json = await response.json();
-  if (json.error) {
-    throw new Error(json.error);
-  }
-  return json;
+  return _parseJson(response, 'getBulkCommunityBooks failed');
 }
