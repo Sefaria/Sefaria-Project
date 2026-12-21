@@ -33,6 +33,7 @@ from sefaria.community_books.errors import (
 )
 from sefaria.community_books.parser import (
     ParseError,
+    build_alt_structs,
     build_jagged_array,
     build_schema,
     parse_document,
@@ -332,17 +333,21 @@ class IndexRepository:
         purge_cached_urls(idx.title)
         self.publisher(idx.title)
 
-    def save_submission(self, index_fields: dict, version_attrs: dict):
+    def save_submission(self, index_fields: dict, version_attrs: dict, alt_structs: dict | None = None):
         """Create the hidden Index (or reuse a rejected/withdrawn one) and write its Version through the tracker.
 
-        A Version failure removes the partly written Version; a new book loses its new Index too, and a
-        resubmitted one gets its previous Index fields and Version back, so nothing is left half-made."""
+        alt_structs (the author's titled chapters) is saved on the Index once the Version exists, so its
+        refs resolve. A failure in either write removes the partly written Version; a new book loses its
+        new Index too, and a resubmitted one gets its previous Index fields, alt structure and Version
+        back, so nothing is left half-made."""
         ensure_community_category()
         existing = self.load(index_fields["title"])
         previous = _snapshot(existing) if existing else None
         idx = self._resubmit(existing, index_fields) if existing else self._create(index_fields)
         try:
             _write_version(index_fields["communityBook"]["submittedBy"], idx.title, version_attrs)
+            if alt_structs:
+                _save_alt_structs(idx, alt_structs)
         except Exception as e:
             VersionSet({"title": idx.title}).delete()
             if not existing:
@@ -355,9 +360,12 @@ class IndexRepository:
 
     def _restore(self, idx, previous: dict) -> None:
         """Put a resubmitted book back as it was before the failed attempt, text included."""
-        for name, value in previous["fields"].items():
+        fields = previous["fields"]
+        for name, value in fields.items():
             setattr(idx, name, copy.deepcopy(value))
+        _set_alt_structs(idx, copy.deepcopy(fields.get("alt_structs")))
         idx.save(override_dependencies=True)
+        _register_index_for_reads(idx, is_new=False)
         for attrs in previous["versions"]:
             Version(copy.deepcopy(attrs)).save()
 
@@ -375,16 +383,20 @@ class IndexRepository:
     def _resubmit(self, idx, index_fields: dict):
         original_cb = copy.deepcopy(idx.communityBook)
         original_schema = copy.deepcopy(getattr(idx, "schema", None))
+        original_alt_structs = copy.deepcopy(getattr(idx, "alt_structs", None))
         idx.schema = index_fields["schema"]
         idx.enDesc = index_fields["enDesc"]
         idx.heDesc = index_fields["heDesc"]
         idx.communityBook = index_fields["communityBook"]
         idx.hidden = True
+        # The old titled chapters may point past the new text; the new ones are saved after it is written.
+        _set_alt_structs(idx, None)
         try:
             idx.save(override_dependencies=True)
         except InputError as e:
             idx.communityBook = original_cb
             idx.schema = original_schema
+            _set_alt_structs(idx, original_alt_structs)
             idx.save(override_dependencies=True)
             logger.warning("Index update refused, restored original state", error=str(e), title=idx.title)
             raise InvalidRequest(str(e)) from e
@@ -427,11 +439,13 @@ class IndexRepository:
         return {u.id: (u.first_name or u.username) for u in User.objects.filter(id__in=ids)}
 
 
+SNAPSHOT_FIELDS = ("schema", "alt_structs", "enDesc", "heDesc", "communityBook", "hidden")
+
+
 def _snapshot(idx) -> dict:
     """The Index fields a resubmission overwrites, and its Versions' contents, to restore on failure."""
-    names = ("schema", "enDesc", "heDesc", "communityBook", "hidden")
     return {
-        "fields": {name: copy.deepcopy(getattr(idx, name)) for name in names if hasattr(idx, name)},
+        "fields": {name: copy.deepcopy(getattr(idx, name)) for name in SNAPSHOT_FIELDS if hasattr(idx, name)},
         "versions": [v.contents() for v in VersionSet({"title": idx.title})],
     }
 
@@ -448,6 +462,22 @@ def _topic_page_entry(record, names: dict) -> dict:
         "is_community_book": True,
         "url": "/" + record.title.replace(" ", "_"),
     }
+
+
+def _set_alt_structs(idx, alt_structs: dict | None) -> None:
+    """Replace the Index's alt structures (None removes them); Index saves them from struct_objs."""
+    if alt_structs:
+        idx.alt_structs = alt_structs
+    elif hasattr(idx, "alt_structs"):
+        del idx.alt_structs
+    idx._set_struct_objs()
+
+
+def _save_alt_structs(idx, alt_structs: dict) -> None:
+    """Store the titled chapters on the Index and register the new titles for reads."""
+    _set_alt_structs(idx, copy.deepcopy(alt_structs))
+    idx.save(override_dependencies=True)
+    _register_index_for_reads(idx, is_new=False)
 
 
 def _write_version(user_id: int, title: str, version_attrs: dict) -> None:
@@ -615,7 +645,8 @@ class CommunityBookService:
             "enDesc": form.description_en,
             "heDesc": form.description_he,
         }
-        return self.repository.save_submission(index_fields, _version_attrs(form, payload, result, user))
+        alt_structs = build_alt_structs(result, form.title_en, form.language in HEBREW_LANGUAGE_CODES)
+        return self.repository.save_submission(index_fields, _version_attrs(form, payload, result, user), alt_structs)
 
     def _token_payload(self, user_id: int, stored, form: UploadForm) -> dict:
         return {

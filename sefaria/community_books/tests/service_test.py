@@ -115,13 +115,14 @@ class FakeRepository:
     def languages_by_title(self, titles):
         return dict.fromkeys(titles, "en")
 
-    def save_submission(self, index_fields, version_attrs):
+    def save_submission(self, index_fields, version_attrs, alt_structs=None):
         book = FakeBook(
             index_fields["title"],
             index_fields["communityBook"],
             enDesc=index_fields["enDesc"],
             heDesc=index_fields["heDesc"],
             version=version_attrs,
+            alt_structs=alt_structs,
         )
         self.save(book)
         return book
@@ -487,10 +488,10 @@ class TestIdempotentConfirm:
         entered, release = threading.Event(), threading.Event()
         original = repo.save_submission
 
-        def slow_save_submission(index_fields, version_attrs):
+        def slow_save_submission(index_fields, version_attrs, alt_structs=None):
             entered.set()
             release.wait(timeout=5)
-            return original(index_fields, version_attrs)
+            return original(index_fields, version_attrs, alt_structs)
 
         repo.save_submission = slow_save_submission
         outcomes = []
