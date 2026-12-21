@@ -564,6 +564,39 @@ class TestRateLimits:
         with pytest.raises(RateLimited, match="pending"):
             _upload(service)
 
+    def _fill_daily_cap(self, repo):
+        for i in range(MAX_DAILY_SUBMISSIONS):
+            repo.add(_book(title=f"Book {i}", status=CommunityBookStatus.APPROVED))
+
+    def test_exempt_user_is_not_held_to_the_daily_cap(self, service, repo):
+        self._fill_daily_cap(repo)
+        service.settings.COMMUNITY_BOOK_RATE_LIMIT_EXEMPT_IDS = [SUBMITTER.id]
+        token = _upload(service)["upload_token"]
+        assert service.confirm(SUBMITTER, token).title == "My Book"
+
+    def test_exempt_user_is_still_held_to_the_pending_cap(self, service, repo):
+        for i in range(MAX_PENDING_SUBMISSIONS):
+            repo.add(_book(title=f"Book {i}"))
+        service.settings.COMMUNITY_BOOK_RATE_LIMIT_EXEMPT_IDS = [SUBMITTER.id]
+        with pytest.raises(RateLimited, match="pending"):
+            _upload(service)
+
+    def test_exemption_of_another_user_does_not_apply(self, service, repo):
+        self._fill_daily_cap(repo)
+        service.settings.COMMUNITY_BOOK_RATE_LIMIT_EXEMPT_IDS = [STRANGER.id]
+        with pytest.raises(RateLimited, match="per day"):
+            _upload(service)
+
+    @pytest.mark.parametrize(
+        "exempt_setting",
+        [{}, {"COMMUNITY_BOOK_RATE_LIMIT_EXEMPT_IDS": None}, {"COMMUNITY_BOOK_RATE_LIMIT_EXEMPT_IDS": []}],
+    )
+    def test_exemption_fails_closed_when_unset(self, service, repo, exempt_setting):
+        self._fill_daily_cap(repo)
+        service.settings = SimpleNamespace(COMMUNITY_BOOK_ADMIN_IDS=[MODERATOR.id], **exempt_setting)
+        with pytest.raises(RateLimited, match="per day"):
+            _upload(service)
+
     def test_confirm_rechecks_the_daily_cap(self, service, repo):
         token = _upload(service)["upload_token"]
         for i in range(MAX_DAILY_SUBMISSIONS):

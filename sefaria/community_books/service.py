@@ -68,6 +68,13 @@ def community_book_admin_ids(settings=None) -> list:
     return list(getattr(settings, "COMMUNITY_BOOK_ADMIN_IDS", []) or [])
 
 
+def is_rate_limit_exempt(user_id: int, settings=None) -> bool:
+    """COMMUNITY_BOOK_RATE_LIMIT_EXEMPT_IDS, read when called; unset or empty exempts no one."""
+    if settings is None:
+        from django.conf import settings
+    return user_id in (getattr(settings, "COMMUNITY_BOOK_RATE_LIMIT_EXEMPT_IDS", None) or [])
+
+
 def is_moderator(user, settings=None) -> bool:
     """Staff, or a user listed in COMMUNITY_BOOK_ADMIN_IDS, may review community books."""
     if not user.is_authenticated:
@@ -481,8 +488,10 @@ class CommunityBookService:
             raise InvalidRequest("depth must be 1 or 2")
 
     def _check_rate_limits(self, user_id: int) -> None:
+        """The daily cap (lifted for exempt users) and the pending cap (never lifted)."""
         since = self.clock.now() - timedelta(days=1)
-        if self.repository.count_submitted_since(user_id, since) >= MAX_DAILY_SUBMISSIONS:
+        daily_capped = not is_rate_limit_exempt(user_id, self.settings)
+        if daily_capped and self.repository.count_submitted_since(user_id, since) >= MAX_DAILY_SUBMISSIONS:
             raise RateLimited(f"Maximum {MAX_DAILY_SUBMISSIONS} submissions per day")
         if self.repository.count_pending(user_id) >= MAX_PENDING_SUBMISSIONS:
             raise RateLimited(f"Maximum {MAX_PENDING_SUBMISSIONS} pending submissions")
