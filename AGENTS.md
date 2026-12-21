@@ -16,7 +16,11 @@ Sefaria is a Django + MongoDB + React web application serving a digital library 
 ## Documentation Tree
 
 ```
-agent_docs/
+docs/
+├── README.md        # Index of everything below
+├── arch_docs/       # Architecture write-ups
+├── runbooks/        # Operational runbooks
+├── decisions/       # Decision records
 ├── model/           # MongoDB ORM + domain models (29 docs)
 ├── sefaria/         # Backend package: views, business logic, helpers, infra
 │   ├── helper/      # Business logic layer
@@ -31,21 +35,21 @@ agent_docs/
 
 | Working on...                                       | Start here                                                                                   |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Any data model, Ref, Index, Version, schema         | [`agent_docs/model/README.md`](./agent_docs/model/README.md)                                 |
-| Django views, URL routing, subdomains               | [`agent_docs/sefaria/views_and_routing.md`](./agent_docs/sefaria/views_and_routing.md)       |
-| Source sheets                                       | [`agent_docs/sefaria/sheets.md`](./agent_docs/sefaria/sheets.md)                             |
-| Search / Elasticsearch                              | [`agent_docs/sefaria/search.md`](./agent_docs/sefaria/search.md)                             |
-| Text mutations, history, diffs                      | [`agent_docs/sefaria/tracker_and_history.md`](./agent_docs/sefaria/tracker_and_history.md)   |
-| Helper layer (text edits, topics, linker, LLM, CRM) | [`agent_docs/sefaria/helper/README.md`](./agent_docs/sefaria/helper/README.md)               |
-| DB, caching, middleware, multi-server, Varnish      | [`agent_docs/sefaria/system/README.md`](./agent_docs/sefaria/system/README.md)               |
-| Linker / find-refs / citation resolution            | [`agent_docs/model/linker/README.md`](./agent_docs/model/linker/README.md)                   |
-| React components                                    | [`agent_docs/frontend/README.md`](./agent_docs/frontend/README.md)                           |
-| The `Sefaria` JS singleton                          | [`agent_docs/frontend/sefaria_js.md`](./agent_docs/frontend/sefaria_js.md)                   |
-| Reader views (the main reading app)                 | [`agent_docs/reader/README.md`](./agent_docs/reader/README.md)                               |
-| API, sourcesheets, chatbot, guides, etc.            | [`agent_docs/apps/README.md`](./agent_docs/apps/README.md)                                   |
-| Scripts / one-off jobs                              | [`agent_docs/scripts.md`](./agent_docs/scripts.md)                                           |
+| Any data model, Ref, Index, Version, schema         | [`docs/model/README.md`](./docs/model/README.md)                                 |
+| Django views, URL routing, subdomains               | [`docs/sefaria/views_and_routing.md`](./docs/sefaria/views_and_routing.md)       |
+| Source sheets                                       | [`docs/sefaria/sheets.md`](./docs/sefaria/sheets.md)                             |
+| Search / Elasticsearch                              | [`docs/sefaria/search.md`](./docs/sefaria/search.md)                             |
+| Text mutations, history, diffs                      | [`docs/sefaria/tracker_and_history.md`](./docs/sefaria/tracker_and_history.md)   |
+| Helper layer (text edits, topics, linker, LLM, CRM) | [`docs/sefaria/helper/README.md`](./docs/sefaria/helper/README.md)               |
+| DB, caching, middleware, multi-server, Varnish      | [`docs/sefaria/system/README.md`](./docs/sefaria/system/README.md)               |
+| Linker / find-refs / citation resolution            | [`docs/model/linker/README.md`](./docs/model/linker/README.md)                   |
+| React components                                    | [`docs/frontend/README.md`](./docs/frontend/README.md)                           |
+| The `Sefaria` JS singleton                          | [`docs/frontend/sefaria_js.md`](./docs/frontend/sefaria_js.md)                   |
+| Reader views (the main reading app)                 | [`docs/reader/README.md`](./docs/reader/README.md)                               |
+| API, sourcesheets, chatbot, guides, etc.            | [`docs/apps/README.md`](./docs/apps/README.md)                                   |
+| Scripts / one-off jobs                              | [`docs/scripts.md`](./docs/scripts.md)                                           |
 | Production slowness / performance incidents         | [`docs/runbooks/performance-triage.md`](./docs/runbooks/performance-triage.md)               |
-| Config, exports, stats, sitemap, image gen          | [`agent_docs/sefaria/config_and_utilities.md`](./agent_docs/sefaria/config_and_utilities.md) |
+| Config, exports, stats, sitemap, image gen          | [`docs/sefaria/config_and_utilities.md`](./docs/sefaria/config_and_utilities.md) |
 
 ## Core Conventions Every Agent Should Know
 
@@ -64,7 +68,7 @@ Never call `Version.save()` directly to change text. Use `sefaria.tracker.modify
 
 ### 3. The `library` Singleton
 
-`from sefaria.model import library` — the TOC tree, title maps, autocompleters. Call sites often `import` it inside functions to avoid circular imports, but the singleton itself eagerly builds index maps during its second init stage at module import (not on first access). See [`agent_docs/model/text.md`](./agent_docs/model/text.md) for the three-stage init.
+`from sefaria.model import library` — the TOC tree, title maps, autocompleters. Call sites often `import` it inside functions to avoid circular imports, but the singleton itself eagerly builds index maps during its second init stage at module import (not on first access). See [`docs/model/text.md`](./docs/model/text.md) for the three-stage init.
 
 ### 4. Multi-Server Cache Invalidation
 
@@ -75,7 +79,7 @@ Model.save() → notify() → in-process cache update + gen_cache.publish()/mark
             → (optional) Cloudflare purge
 ```
 
-Details in [`agent_docs/sefaria/system/gencache_and_varnish.md`](./agent_docs/sefaria/system/gencache_and_varnish.md). A peer can lag by up to `GENCACHE_CHECK_INTERVAL_SECONDS` (2s by default) before noticing a change -- by design.
+Details in [`docs/sefaria/system/gencache_and_varnish.md`](./docs/sefaria/system/gencache_and_varnish.md). A peer can lag by up to `GENCACHE_CHECK_INTERVAL_SECONDS` (2s by default) before noticing a change -- by design.
 
 ### 5. Ref Is Cached Aggressively
 
@@ -87,7 +91,7 @@ The `RefCacheType` metaclass intercepts `Ref(...)` construction and returns a ca
 
 ### 7. Frontend State
 
-No Redux. State lives in React component state, a few Contexts, and the global `Sefaria` JS singleton (caches + API wrapper). Django SSR renders initial props into the page; React hydrates from them. See [`agent_docs/frontend/sefaria_js.md`](./agent_docs/frontend/sefaria_js.md).
+No Redux. State lives in React component state, a few Contexts, and the global `Sefaria` JS singleton (caches + API wrapper). Django SSR renders initial props into the page; React hydrates from them. See [`docs/frontend/sefaria_js.md`](./docs/frontend/sefaria_js.md).
 
 ### 8. Async Work Goes Through Celery
 
@@ -112,7 +116,7 @@ Add a translatable UI string key, or change its text or translation, only in [We
 ## External References
 
 - **Public API docs**: https://developers.sefaria.org/docs/welcome
-- **Codebase**: this repo. Source lives alongside the `agent_docs/` mirror — every doc cites its source file path.
+- **Codebase**: this repo. Source lives alongside the `docs/` mirror — every doc cites its source file path.
 
 ## When Docs and Code Disagree
 
@@ -120,12 +124,12 @@ Add a translatable UI string key, or change its text or translation, only in [We
 
 ## Keeping These Docs Fresh
 
-The docs in `AGENTS.md` and `agent_docs/` are stamped to a specific commit in [`agent_docs/.stamp`](./agent_docs/.stamp). Everything between that commit and `HEAD` is unaudited — trust the docs less in areas where source has changed.
+The docs in `AGENTS.md` and `docs/` are stamped to a specific commit in [`docs/.stamp`](./docs/.stamp). Everything between that commit and `HEAD` is unaudited — trust the docs less in areas where source has changed.
 
 ### Check for drift
 
 ```bash
-STAMP=$(grep '^commit=' agent_docs/.stamp | cut -d= -f2)
+STAMP=$(grep '^commit=' docs/.stamp | cut -d= -f2)
 # What source has changed since the stamp?
 git diff --name-only "$STAMP"..HEAD -- sefaria/ reader/ static/js/ api/ \
     sourcesheets/ chatbot/ guides/ remote_config/ django_topics/ \
@@ -140,7 +144,7 @@ Each changed path maps to a doc via the navigation table above. If a changed fil
 
 ### When to update the stamp
 
-Bump `commit=` and `date=` in `agent_docs/.stamp` (and update `note=` with a one-line summary) after:
+Bump `commit=` and `date=` in `docs/.stamp` (and update `note=` with a one-line summary) after:
 
 - A full re-audit of the tree, or
 - A targeted update that refreshes every doc touched by the diff since the last stamp.
