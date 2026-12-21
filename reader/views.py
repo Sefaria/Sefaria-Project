@@ -2606,9 +2606,30 @@ def opensearch_suggestions_api(request):
     return jsonResponse(ret_data, callback=request.GET.get("callback", None))
 
 
+def _is_unpublished_community_book(tref) -> bool:
+    """True if tref names a community book that is not approved. For Varnish-cached GET paths, which
+    must answer the same for every visitor (see is_community_book_publicly_readable())."""
+    try:
+        oref = Ref(tref)
+    except InputError:
+        return False
+    return not is_community_book_publicly_readable(oref.index)
+
+
+def _community_book_not_found(request):
+    return jsonResponse({"error": "Text not found."}, callback=request.GET.get("callback", None), status=404)
+
+
 @catch_error_as_json
 def text_titles_api(request):
-    return jsonResponse({"books": library.full_title_list()}, callback=request.GET.get("callback", None))
+    unpublished = {
+        title
+        for index in library.all_index_records()
+        if not is_community_book_publicly_readable(index)
+        for title in index.nodes.title_dict("en")
+    }
+    titles = [title for title in library.full_title_list() if title not in unpublished]
+    return jsonResponse({"books": titles}, callback=request.GET.get("callback", None))
 
 
 @catch_error_as_json
@@ -2755,6 +2776,8 @@ def counts_api(request, title):
     title = title.replace("_", " ")
 
     if request.method == "GET":
+        if _is_unpublished_community_book(title):
+            return _community_book_not_found(request)
         return jsonResponse(StateNode(title).contents(), callback=request.GET.get("callback", None))
 
     if request.method == "POST":
@@ -2851,6 +2874,8 @@ def shape_api(request, title):
     title = title.replace("_", " ")
 
     if request.method == "GET":
+        if _is_unpublished_community_book(title):
+            return _community_book_not_found(request)
         sn = library.get_schema_node(title, "en")
 
         # Leaf Node
@@ -2894,6 +2919,8 @@ def text_preview_api(request, title):
     for text 'title'
     """
     oref = Ref(title)
+    if not is_community_book_publicly_readable(oref.index):
+        return _community_book_not_found(request)
     response = oref.index.contents()
     response["node_title"] = oref.index_node.full_title()
 
@@ -2966,6 +2993,8 @@ def links_api(request, link_id_or_ref=None):
             return jsonResponse({"error": "Missing text identifier"}, callback)
         # The Ref instantiation is also used to validate the Ref and let an error bubble up.
         oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
+        if not is_community_book_publicly_readable(oref.index):
+            return _community_book_not_found(request)
         with_text = int(request.GET.get("with_text", 1))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
         if with_text and oref.is_book_level():
@@ -3153,7 +3182,10 @@ def related_api(request, tref):
     """
     Single API to bundle available content related to `tref`.
     """
-    tref = Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False).normal()
+    oref = Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False)
+    if not is_community_book_publicly_readable(oref.index):
+        return _community_book_not_found(request)
+    tref = oref.normal()
     if bool(int(request.GET.get("private", False))) and request.user.is_authenticated:
         oref = Ref(tref)
         response = {
@@ -3212,6 +3244,8 @@ def versions_api(request, tref):
     API for retrieving available text versions list of a ref.
     """
     oref = Ref(tref)
+    if not is_community_book_publicly_readable(oref.index):
+        return _community_book_not_found(request)
     versions = oref.version_list()
 
     return jsonResponse(versions, callback=request.GET.get("callback", None))
