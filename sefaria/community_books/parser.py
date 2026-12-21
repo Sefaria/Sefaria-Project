@@ -170,6 +170,76 @@ def _validate_chapters(chapters: list[Chapter], declared_depth: int, has_h3: boo
             )
 
 
+class _DocxBuilder:
+    """Accumulates chapters and sections while walking docx paragraphs."""
+
+    def __init__(self, declared_depth: int):
+        self.declared_depth = declared_depth
+        self.chapters: list[Chapter] = []
+        self.has_h3 = False
+        self.chapter_title: str = None
+        self.chapter_paragraphs: list[str] = []
+        self.chapter_sections: list[Section] = []
+        self.section_title: str = None
+        self.section_paragraphs: list[str] = []
+
+    def flush_section(self):
+        if self.section_title is not None:
+            self.chapter_sections.append(_make_section(self.section_title, self.section_paragraphs))
+        self.section_title = None
+        self.section_paragraphs = []
+
+    def flush_chapter(self):
+        if self.chapter_title is not None:
+            self.flush_section()
+            self.chapters.append(
+                _make_chapter(
+                    self.chapter_title,
+                    self.chapter_paragraphs,
+                    self.chapter_sections,
+                    self.declared_depth,
+                )
+            )
+        self.chapter_title = None
+        self.chapter_paragraphs = []
+        self.chapter_sections = []
+
+    def add_chapter_heading(self, text: str):
+        title = text[3:] if text.startswith("## ") else text
+        self.flush_chapter()
+        self.chapter_title = title
+
+    def add_section_heading(self, text: str):
+        if self.chapter_title is None:
+            raise ParseError(
+                f"Section heading '{text}' appears before any chapter heading. "
+                "Add a chapter heading (Heading 2 style or ## prefix) first."
+            )
+        if self.declared_depth == 1:
+            raise ParseError(
+                f"Section heading '{text}' (Heading 3 style or ### prefix) found, "
+                "but this book was declared as a single-level structure. Remove "
+                "the section heading or re-upload as a two-level book."
+            )
+        self.has_h3 = True
+        title = text[4:] if text.startswith("### ") else text
+        self.flush_section()
+        self.section_title = title
+
+    def add_body(self, text: str):
+        if not text.strip():
+            return
+        if self.chapter_title is None:
+            raise ParseError(
+                "Body text found before the first chapter heading. Add a chapter "
+                "heading (Heading 2 style or ## prefix) before any body text."
+            )
+        if self.section_title is not None:
+            self.section_paragraphs.append(text)
+        else:
+            self.chapter_paragraphs.append(text)
+
+
 def _parse_docx(file_obj, declared_depth: int) -> ParseResult:
     from docx import Document as DocxDocument
 
@@ -177,87 +247,21 @@ def _parse_docx(file_obj, declared_depth: int) -> ParseResult:
     _check_forbidden_content(doc)
 
     use_markdown_fallback = not _has_real_heading_styles(doc)
-
-    chapters: list[Chapter] = []
-    has_h3 = False
-
-    # Current chapter state
-    current_chapter_title: str = None
-    current_chapter_paragraphs: list[str] = []
-    current_chapter_sections: list[Section] = []
-
-    # Current section state (for depth-2)
-    current_section_title: str = None
-    current_section_paragraphs: list[str] = []
-
-    def flush_section():
-        nonlocal current_section_title, current_section_paragraphs
-        if current_section_title is not None:
-            current_chapter_sections.append(_make_section(current_section_title, current_section_paragraphs))
-        current_section_title = None
-        current_section_paragraphs = []
-
-    def flush_chapter():
-        nonlocal current_chapter_title, current_chapter_paragraphs, current_chapter_sections
-        if current_chapter_title is not None:
-            flush_section()
-            chapters.append(
-                _make_chapter(
-                    current_chapter_title,
-                    current_chapter_paragraphs,
-                    current_chapter_sections,
-                    declared_depth,
-                )
-            )
-        current_chapter_title = None
-        current_chapter_paragraphs = []
-        current_chapter_sections = []
+    builder = _DocxBuilder(declared_depth)
 
     for para in doc.paragraphs:
         level = _detect_heading_level(para, use_markdown_fallback)
-        text = para.text
-
         if level == 2:
-            # Strip markdown prefix if needed
-            title = text[3:] if text.startswith("## ") else text
-            flush_chapter()
-            current_chapter_title = title
-
+            builder.add_chapter_heading(para.text)
         elif level == 3:
-            if current_chapter_title is None:
-                raise ParseError(
-                    f"Section heading '{text}' appears before any chapter heading. "
-                    "Add a chapter heading (Heading 2 style or ## prefix) first."
-                )
-            if declared_depth == 1:
-                raise ParseError(
-                    f"Section heading '{text}' (Heading 3 style or ### prefix) found, "
-                    "but this book was declared as a single-level structure. Remove "
-                    "the section heading or re-upload as a two-level book."
-                )
-            has_h3 = True
-            title = text[4:] if text.startswith("### ") else text
-            flush_section()
-            current_section_title = title
-
+            builder.add_section_heading(para.text)
         else:
-            # Regular paragraph — skip if empty
-            if not text.strip():
-                continue
-            if current_chapter_title is None:
-                raise ParseError(
-                    "Body text found before the first chapter heading. Add a chapter "
-                    "heading (Heading 2 style or ## prefix) before any body text."
-                )
-            if current_section_title is not None:
-                current_section_paragraphs.append(text)
-            else:
-                current_chapter_paragraphs.append(text)
+            builder.add_body(para.text)
 
-    flush_chapter()
+    builder.flush_chapter()
+    chapters = builder.chapters
 
-    _validate_chapters(chapters, declared_depth, has_h3)
-
+    _validate_chapters(chapters, declared_depth, builder.has_h3)
     total_words = sum(ch.word_count for ch in chapters)
     return ParseResult(
         chapters=chapters,
