@@ -17,6 +17,7 @@ from django.core import signing
 from docx.opc.exceptions import PackageNotFoundError
 from pymongo.errors import DuplicateKeyError
 
+from sefaria import tracker
 from sefaria.community_books.clock import Clock
 from sefaria.community_books.errors import (
     BookNotFound,
@@ -32,12 +33,14 @@ from sefaria.community_books.errors import (
 from sefaria.community_books.parser import ParseError, build_jagged_array, build_schema, parse_document
 from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
 from sefaria.community_books.storage import CommunityBookStorage, generate_path
+from sefaria.community_books.tasks import queue_refresh_listing
 from sefaria.community_books.validation import INVALID_DOCX_MESSAGE, UploadValidationError, validate_docx_upload
 from sefaria.model import Index, IndexSet, Version, VersionSet
+from sefaria.model.category import Category
 from sefaria.model.notification import Notification
 from sefaria.model.text import process_index_change_in_core_cache
 from sefaria.model.version_state import create_version_state_on_index_creation
-from sefaria.system.exceptions import InputError
+from sefaria.system.exceptions import DuplicateRecordError, InputError
 
 logger = structlog.get_logger(__name__)
 
@@ -51,6 +54,7 @@ MAX_TITLE_LENGTH = 500
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 COMMUNITY_CATEGORY = "Community"
+COMMUNITY_CATEGORY_HE = "קהילה"
 HEBREW_LANGUAGE_CODES = ("he", "heb", "hebrew")
 MALFORMED_ARCHIVE_ERRORS = (PackageNotFoundError, zipfile.BadZipFile, KeyError)
 CONFIRM_PENDING = "pending"
@@ -222,8 +226,33 @@ class ListQuery:
 # --- Persistence ---
 
 
+def ensure_community_category(category_class=Category) -> bool:
+    """Create the Community category through the model save path unless it exists; True if created.
+
+    Two first confirms can race: the loser's save finds the winner's record and is not an error."""
+    path = [COMMUNITY_CATEGORY]
+    if category_class().load({"path": path}):
+        return False
+    category = category_class()
+    category.path = path
+    category.lastPath = COMMUNITY_CATEGORY
+    category.depth = 1
+    category.add_primary_titles(COMMUNITY_CATEGORY, COMMUNITY_CATEGORY_HE)
+    try:
+        category.save()
+    except DuplicateRecordError:
+        return False
+    return True
+
+
 class IndexRepository:
-    """Index/Version persistence through the model layer."""
+    """Index/Version persistence through the model layer and sefaria.tracker.
+
+    publisher receives a title after a moderation save; by default it runs the
+    TOC and search work as a Celery task (see tasks.refresh_listing)."""
+
+    def __init__(self, publisher: Callable[[str], None] = queue_refresh_listing):
+        self.publisher = publisher
 
     def load(self, title: str):
         return Index().load({"title": title})
@@ -237,21 +266,27 @@ class IndexRepository:
         ).count()
 
     def save(self, idx) -> None:
+        """Save a moderation change; the TOC rebuild and search indexing follow in publisher."""
         try:
-            idx.save()
+            idx.save(override_dependencies=True)
         except InputError as e:
             logger.error("Community book save failed", error=str(e), title=idx.title)
             raise PersistenceError from e
+        _register_index_for_reads(idx, is_new=False)
+        self.publisher(idx.title)
 
     def save_submission(self, index_fields: dict, version_attrs: dict):
-        """Create the hidden Index (or reuse a rejected/withdrawn one) and its Version.
+        """Create the hidden Index (or reuse a rejected/withdrawn one) and write its Version through the tracker.
 
-        A Version failure on a new book deletes the new Index, so nothing is left half-made."""
+        A Version failure removes the partly written Version, and on a new book the new Index too,
+        so nothing is left half-made."""
+        ensure_community_category()
         existing = self.load(index_fields["title"])
         idx = self._resubmit(existing, index_fields) if existing else self._create(index_fields)
         try:
-            Version({**version_attrs, "title": idx.title}).save()
+            _write_version(index_fields["communityBook"]["submittedBy"], idx.title, version_attrs)
         except Exception as e:
+            VersionSet({"title": idx.title}).delete()
             if not existing:
                 idx.delete()
             logger.error("Version save failed", error=str(e), title=idx.title, resubmission=bool(existing))
@@ -321,6 +356,32 @@ class IndexRepository:
         return {u.id: (u.first_name or u.username) for u in User.objects.filter(id__in=ids)}
 
 
+def _write_version(user_id: int, title: str, version_attrs: dict) -> None:
+    """Create the Version empty, then fill it segment by segment through sefaria.tracker.
+
+    modify_bulk_text logs a history entry per segment, purges Varnish and queues
+    search (which skips books that are not approved, see is_unreleased_version).
+    skip_toc_refresh keeps the global TOC rebuild out of the confirm request."""
+    chapter = version_attrs["chapter"]
+    version = tracker.add(user_id, Version, {**version_attrs, "title": title, "chapter": []})
+    errors = tracker.modify_bulk_text(
+        user_id, version, _segment_texts(title, chapter), type="add", skip_links=True, skip_toc_refresh=True
+    )
+    if errors:
+        raise PersistenceError(f"Could not write {len(errors)} segments")
+
+
+def _segment_texts(title: str, chapter: list, address: tuple = ()) -> dict:
+    """{"Title 1:2": text} for every segment of a jagged array."""
+    texts = {}
+    for i, item in enumerate(chapter, start=1):
+        if isinstance(item, list):
+            texts.update(_segment_texts(title, item, (*address, i)))
+        else:
+            texts[f"{title} {':'.join(str(n) for n in (*address, i))}"] = item
+    return texts
+
+
 def _register_index_for_reads(idx, is_new):
     """
     The Index is saved with override_dependencies=True to skip the "save"
@@ -329,7 +390,7 @@ def _register_index_for_reads(idx, is_new):
     enough to make confirm() blow through the gateway's ~15s timeout. A
     community book is hidden and not yet approved at this point, so it must not
     appear in the public TOC anyway; the TOC gets built for real when the book
-    is approved (the approve transition saves without override_dependencies).
+    is approved, by the tasks.refresh_listing task that IndexRepository.save queues.
     The other two "save" observers still have to run so the book is reachable:
     registering the title in the in-memory library cache (without this, Ref()
     raises InputError and the book 404s) and ensuring its VersionState exists.

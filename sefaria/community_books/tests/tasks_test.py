@@ -1,0 +1,247 @@
+"""Persistence through sefaria.tracker, the Community category, and the listing task.
+
+These run the real model layer on the mocked Mongo; each test removes the
+book it created."""
+
+from datetime import datetime
+
+import pytest
+
+from sefaria import tracker
+from sefaria.celery_setup.config import CeleryQueue
+from sefaria.community_books import tasks
+from sefaria.community_books.errors import PersistenceError
+from sefaria.community_books.parser import build_schema
+from sefaria.community_books.service import COMMUNITY_CATEGORY, IndexRepository, ensure_community_category
+from sefaria.community_books.statuses import CommunityBookStatus
+from sefaria.model import Category, Index, library
+from sefaria.system.database import db
+from sefaria.system.exceptions import DuplicateRecordError
+
+TITLE = "Tasks Test Community Book"
+SUBMITTER_ID = 9201
+CHAPTER = [["One one", "One two"], ["Two one"]]
+SEGMENT_REFS = [f"{TITLE} 1:1", f"{TITLE} 1:2", f"{TITLE} 2:1"]
+
+
+def _index_fields(title=TITLE) -> dict:
+    return {
+        "title": title,
+        "schema": build_schema(2, title, f"{title} he"),
+        "communityBook": {
+            "status": CommunityBookStatus.SUBMITTED,
+            "submittedBy": SUBMITTER_ID,
+            "submittedAt": datetime(2026, 12, 1),
+            "reviewedBy": None,
+            "rejectionReason": None,
+            "topics": [],
+        },
+        "enDesc": "",
+        "heDesc": "",
+    }
+
+
+def _version_attrs() -> dict:
+    return {
+        "language": "en",
+        "versionTitle": "Author Submission - Tester",
+        "versionSource": "memory://tasks",
+        "chapter": CHAPTER,
+        "actualLanguage": "en",
+        "isSource": True,
+        "isPrimary": True,
+        "direction": "ltr",
+    }
+
+
+def _purge(title=TITLE) -> None:
+    if title in library._index_map:
+        library.remove_index_record_from_cache(library._index_map[title])
+    db.index.delete_many({"title": title})
+    db.texts.delete_many({"title": title})
+    db.vstate.delete_many({"title": title})
+    db.history.delete_many({"ref": {"$regex": f"^{title}"}})
+    db.index_queue.delete_many({"ref": {"$regex": f"^{title}"}})
+
+
+@pytest.fixture
+def clean_book():
+    _purge()
+    yield
+    _purge()
+    library.rebuild_toc()
+
+
+@pytest.fixture
+def search_on(monkeypatch, settings):
+    """Search indexing on, with Elasticsearch replaced by a list of the book documents it would get."""
+    monkeypatch.setattr("sefaria.settings.SEARCH_INDEX_ON_SAVE", True)
+    settings.SEARCH_INDEX_ON_SAVE = True
+    indexed_books = []
+    monkeypatch.setattr("sefaria.search.index_book_doc", lambda idx: indexed_books.append(idx.title))
+    return indexed_books
+
+
+def _queued_refs() -> list:
+    return sorted(doc["ref"] for doc in db.index_queue.find({"ref": {"$regex": f"^{TITLE}"}}))
+
+
+def _toc_titles(nodes) -> set:
+    titles = set()
+    for node in nodes:
+        titles |= {node["title"]} if "title" in node and "contents" not in node else set()
+        titles |= _toc_titles(node.get("contents", []))
+    return titles
+
+
+# --- Version through the tracker ---
+
+
+def test_submission_writes_text_with_a_history_entry_per_segment(clean_book):
+    IndexRepository(publisher=lambda title: None).save_submission(_index_fields(), _version_attrs())
+
+    history = sorted(
+        (doc["ref"], doc["rev_type"], doc["user"]) for doc in db.history.find({"ref": {"$regex": f"^{TITLE} "}})
+    )
+    stored = db.texts.find_one({"title": TITLE})
+    assert (history, stored["chapter"]) == ([(ref, "add text", SUBMITTER_ID) for ref in SEGMENT_REFS], CHAPTER)
+
+
+def test_submission_history_keeps_unapproved_text_out_of_the_search_queue(clean_book, search_on):
+    IndexRepository(publisher=lambda title: None).save_submission(_index_fields(), _version_attrs())
+
+    assert _queued_refs() == []
+
+
+def test_failed_text_write_leaves_no_book_and_no_version(clean_book, monkeypatch):
+    def fail(*args, **kwargs):
+        raise RuntimeError("segment write failed")
+
+    monkeypatch.setattr(tracker, "modify_bulk_text", fail)
+
+    with pytest.raises(PersistenceError):
+        IndexRepository(publisher=lambda title: None).save_submission(_index_fields(), _version_attrs())
+    assert (db.index.count_documents({"title": TITLE}), db.texts.count_documents({"title": TITLE})) == (0, 0)
+
+
+# --- Community category ---
+
+
+class FakeCategory:
+    """Category's load/save contract over a shared in-memory store."""
+
+    store: list = []
+    fail_with = None
+
+    def load(self, query):
+        return next((c for c in self.store if c.path == query["path"]), None)
+
+    def add_primary_titles(self, en, he):
+        self.titles = (en, he)
+
+    def save(self):
+        if self.fail_with:
+            raise self.fail_with
+        self.store.append(self)
+        return self
+
+
+@pytest.fixture
+def fake_category():
+    FakeCategory.store = []
+    FakeCategory.fail_with = None
+    return FakeCategory
+
+
+def test_category_is_created_on_first_confirm_and_reused_after(fake_category):
+    created = [ensure_community_category(fake_category), ensure_community_category(fake_category)]
+
+    stored = [(c.path, c.lastPath, c.depth, c.titles) for c in fake_category.store]
+    assert (created, stored) == ([True, False], [([COMMUNITY_CATEGORY], COMMUNITY_CATEGORY, 1, ("Community", "קהילה"))])
+
+
+def test_category_created_by_a_concurrent_confirm_is_not_an_error(fake_category):
+    fake_category.fail_with = DuplicateRecordError("Category with path ['Community'] already exists")
+
+    assert (ensure_community_category(fake_category), fake_category.store) == (False, [])
+
+
+def test_category_that_exists_is_left_as_it_is():
+    before = Category().load({"path": [COMMUNITY_CATEGORY]})
+
+    created = ensure_community_category()
+
+    after = Category().load({"path": [COMMUNITY_CATEGORY]})
+    assert (created, after._id, db.category.count_documents({"path": [COMMUNITY_CATEGORY]})) == (False, before._id, 1)
+
+
+# --- Listing task on approve ---
+
+
+class RecordingTask:
+    def __init__(self):
+        self.queued = []
+        self.ran = []
+
+    def apply_async(self, args, queue):
+        self.queued.append((args, queue))
+
+    def __call__(self, title):
+        self.ran.append(title)
+
+
+def test_celery_on_queues_the_listing_task_on_the_tasks_queue():
+    task = RecordingTask()
+
+    tasks.queue_refresh_listing(TITLE, celery_enabled=True, task=task)
+
+    assert (task.queued, task.ran) == ([([TITLE], CeleryQueue.TASKS.value)], [])
+
+
+def test_celery_off_runs_the_listing_task_in_process_sync():
+    task = RecordingTask()
+
+    tasks.queue_refresh_listing(TITLE, celery_enabled=False, task=task)
+
+    assert (task.queued, task.ran) == ([], [TITLE])
+
+
+def test_moderation_save_hands_the_title_to_the_publisher_sync(clean_book):
+    published = []
+    repo = IndexRepository(publisher=published.append)
+    repo.save_submission(_index_fields(), _version_attrs())
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = CommunityBookStatus.APPROVED
+    idx.hidden = False
+
+    repo.save(idx)
+
+    assert (published, library.get_index(TITLE).communityBook["status"]) == ([TITLE], CommunityBookStatus.APPROVED)
+
+
+def test_sync_listing_task_lists_an_approved_book_and_queues_its_text_for_search(clean_book, search_on):
+    repo = IndexRepository(publisher=tasks.refresh_listing)
+    repo.save_submission(_index_fields(), _version_attrs())
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = CommunityBookStatus.APPROVED
+    idx.hidden = False
+
+    repo.save(idx)
+
+    assert (TITLE in _toc_titles(library.get_toc()), search_on, _queued_refs()) == (True, [TITLE], SEGMENT_REFS)
+
+
+def test_sync_listing_task_takes_a_withdrawn_book_out_of_the_toc(clean_book, search_on):
+    repo = IndexRepository(publisher=tasks.refresh_listing)
+    repo.save_submission(_index_fields(), _version_attrs())
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = CommunityBookStatus.APPROVED
+    idx.hidden = False
+    repo.save(idx)
+    db.index_queue.delete_many({"ref": {"$regex": f"^{TITLE}"}})
+
+    idx.communityBook["status"] = CommunityBookStatus.WITHDRAWN
+    idx.hidden = True
+    repo.save(idx)
+
+    assert (TITLE in _toc_titles(library.get_toc()), search_on, _queued_refs()) == (False, [TITLE], [])

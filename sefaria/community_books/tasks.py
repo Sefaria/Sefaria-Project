@@ -1,0 +1,58 @@
+"""Listing work that follows a moderation change, run off the request.
+
+A moderation save skips the Index "save" observers (the TOC one can take
+longer than the gateway timeout). refresh_listing does that work afterwards:
+it updates the TOC, where TocTree.update_title lists only approved books, and
+for an approved book it indexes the book and queues its text for search."""
+
+from collections.abc import Callable
+
+import structlog
+
+from sefaria.celery_setup.app import app
+from sefaria.celery_setup.config import CeleryQueue
+from sefaria.community_books.statuses import CommunityBookStatus
+
+logger = structlog.get_logger(__name__)
+
+
+@app.task(name="community_books.refresh_listing", acks_late=True, ignore_result=True)
+def refresh_listing(title: str) -> None:
+    from sefaria.model import Index, library
+
+    idx = Index().load({"title": title})
+    if idx is None:
+        logger.warning("Community book to refresh no longer exists", title=title)
+        return
+    # This process's cached Index may predate the moderation change.
+    library.refresh_index_record_in_cache(idx)
+    library.update_index_in_toc(idx)
+    if idx.is_community_book and idx.communityBook.get("status") == CommunityBookStatus.APPROVED:
+        _index_for_search(idx)
+
+
+def _index_for_search(idx) -> None:
+    from sefaria.helper.search import process_index_save_in_book_search
+    from sefaria.model import IndexQueue, VersionSet
+    from sefaria.settings import SEARCH_INDEX_ON_SAVE
+
+    process_index_save_in_book_search(idx)
+    if not SEARCH_INDEX_ON_SAVE:
+        return
+    for version in VersionSet({"title": idx.title}):
+        segments = []
+        version.walk_thru_contents(lambda text, tref, he_tref, v: segments.append(tref) if text else None)
+        for tref in segments:
+            IndexQueue({"ref": tref, "lang": version.language, "version": version.versionTitle, "type": "ref"}).save()
+
+
+def queue_refresh_listing(title: str, celery_enabled: bool | None = None, task: Callable = refresh_listing) -> None:
+    """Send refresh_listing to the Celery tasks queue, or run it here when Celery is off."""
+    if celery_enabled is None:
+        from sefaria import settings
+
+        celery_enabled = settings.CELERY_ENABLED
+    if celery_enabled:
+        task.apply_async(args=[title], queue=CeleryQueue.TASKS.value)
+    else:
+        task(title)
