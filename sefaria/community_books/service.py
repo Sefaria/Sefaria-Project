@@ -62,6 +62,7 @@ MAX_PAGE_SIZE = 100
 COMMUNITY_CATEGORY = "Community"
 COMMUNITY_CATEGORY_HE = "קהילה"
 HEBREW_LANGUAGE_CODES = ("he", "heb", "hebrew")
+SUPPORTED_LANGUAGE_CODES = ("en", *HEBREW_LANGUAGE_CODES)
 MALFORMED_ARCHIVE_ERRORS = (PackageNotFoundError, zipfile.BadZipFile, KeyError)
 CONFIRM_PENDING = "pending"
 CONFIRM_DONE = "done"
@@ -579,6 +580,8 @@ class CommunityBookService:
             raise InvalidRequest(e.args[0]) from e
         if form.depth not in (1, 2):
             raise InvalidRequest("depth must be 1 or 2")
+        if form.language not in SUPPORTED_LANGUAGE_CODES:
+            raise InvalidRequest("language must be English or Hebrew")
 
     def _check_rate_limits(self, user_id: int) -> None:
         """The daily cap (lifted for exempt users) and the pending cap (never lifted)."""
@@ -782,7 +785,7 @@ def _version_attrs(form: UploadForm, payload: dict, result, user) -> dict:
         "versionTitle": f"Author Submission - {user.first_name or user.username}",
         "versionSource": payload["file_url"],
         "chapter": build_jagged_array(result),
-        "actualLanguage": form.language,
+        "actualLanguage": "he" if is_hebrew else "en",
         "isSource": True,
         "isPrimary": True,
         "direction": "rtl" if is_hebrew else "ltr",

@@ -428,6 +428,25 @@ class TestUploadAndConfirm:
             service.confirm(SUBMITTER, token)
         assert (raised.value.status, repo.books) == (400, {})
 
+    @pytest.mark.parametrize("language", ["other", "xx", ""])
+    def test_upload_rejects_an_unsupported_language(self, service, repo, language):
+        form = UploadForm(title_en="My Book", language=language)
+        with pytest.raises(InvalidRequest, match="language"):
+            service.upload(SUBMITTER, FakeUploadedFile(_docx_bytes()), form)
+        assert (repo.books, service.storage.files) == ({}, {})
+
+    def test_confirm_rejects_an_unsupported_language_in_the_token(self, service, repo):
+        payload = signing.loads(_upload(service)["upload_token"], salt=TOKEN_SALT)
+        payload["form"]["language"] = "other"
+        with pytest.raises(InvalidRequest, match="language") as raised:
+            service.confirm(SUBMITTER, signing.dumps(payload, salt=TOKEN_SALT))
+        assert (raised.value.status, repo.books) == (400, {})
+
+    @pytest.mark.parametrize("language", ["en", "he", "heb", "hebrew"])
+    def test_supported_languages_are_accepted(self, service, language):
+        form = UploadForm(title_en="My Book", language=language)
+        assert service.upload(SUBMITTER, FakeUploadedFile(_docx_bytes()), form)["upload_token"]
+
     def test_upload_rejects_non_docx(self, service):
         with pytest.raises(InvalidRequest, match=r"\.docx"):
             service.upload(SUBMITTER, FakeUploadedFile(b"plain", name="book.txt"), UploadForm(title_en="X"))

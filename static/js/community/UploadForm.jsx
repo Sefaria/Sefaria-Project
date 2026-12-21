@@ -116,7 +116,6 @@ const UploadForm = ({
           <select id="language" value={values.language} onChange={(e) => setters.setLanguage(e.target.value)}>
             <option value="en">English</option>
             <option value="he">Hebrew / עברית</option>
-            <option value="other">Other</option>
           </select>
         </div>
 
