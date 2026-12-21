@@ -12,6 +12,7 @@ from django.core import signing
 from django.http import JsonResponse
 from docx.opc.exceptions import PackageNotFoundError
 
+from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
 from sefaria.google_storage_manager import GoogleStorageManager
 from sefaria.helper.community_book_parser import (
     ParseError,
@@ -33,14 +34,6 @@ MAX_PENDING_SUBMISSIONS = 10
 TOKEN_MAX_AGE = 3600  # 1 hour
 DOCX_MAGIC = b"PK\x03\x04"
 MALFORMED_ARCHIVE_ERRORS = (PackageNotFoundError, zipfile.BadZipFile, KeyError)
-
-
-class CommunityBookStatus:
-    SUBMITTED = "submitted"
-    APPROVED = "approved"
-    REJECTED = "rejected"
-    WITHDRAWN = "withdrawn"
-    ALL = [SUBMITTED, APPROVED, REJECTED, WITHDRAWN]
 
 
 try:
@@ -555,7 +548,7 @@ def list_books(request):
             return JsonResponse({"error": "Authentication required to view your books"}, status=401)
         query["communityBook.submittedBy"] = request.user.id
     elif request.user.is_authenticated and request.user.is_staff and status_filter:
-        if status_filter not in CommunityBookStatus.ALL:
+        if status_filter not in ALL_STATUSES:
             return JsonResponse({"error": "Invalid status filter"}, status=400)
         query["communityBook.status"] = status_filter
     elif not (request.user.is_authenticated and request.user.is_staff):

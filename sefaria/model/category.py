@@ -2,6 +2,7 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
+from sefaria.community_books.statuses import CommunityBookStatus
 from sefaria.helper.skip_tracking import bad_record_guard, log_skip
 from sefaria.system.database import db
 from sefaria.system.exceptions import BookNameError, DuplicateRecordError, InputError
@@ -315,7 +316,7 @@ class TocTree:
                 if i.categories and i.categories[0] == "_unlisted":  # For the dummy sheet Index record
                     continue
                 cb = getattr(i, "communityBook", None)
-                if cb is not None and (cb.get("status") != "approved" or getattr(i, "hidden", False)):
+                if cb is not None and (cb.get("status") != CommunityBookStatus.APPROVED or getattr(i, "hidden", False)):
                     continue
                 node = self._make_index_node(i, mobile=mobile)
                 cat = self.lookup(i.categories)

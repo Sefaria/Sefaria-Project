@@ -23,9 +23,9 @@ from elasticsearch.exceptions import ApiError, NotFoundError
 from elasticsearch.helpers import bulk
 
 import sefaria.model.queue as qu
-from api.community_books import CommunityBookStatus
 from django_topics.models import PoolType
 from django_topics.models import Topic as DjangoTopic
+from sefaria.community_books.statuses import CommunityBookStatus
 from sefaria.constants.model import get_direction_from_legacy_lang
 from sefaria.helper.search import get_elasticsearch_client, get_elasticsearch_client_for_indexer
 from sefaria.model import *

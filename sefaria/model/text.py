@@ -28,6 +28,7 @@ from pymongo.errors import OperationFailure
 
 import sefaria.system.cache as scache
 from django_topics.models.topic import Topic as DjangoTopic
+from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
 from sefaria.helper.skip_tracking import bad_record_guard, build_pathway, log_skip
 from sefaria.system.cache import gen_cache
 from sefaria.system.database import db
@@ -957,12 +958,11 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
             cb = self.communityBook
             if not isinstance(cb, dict):
                 raise InputError("communityBook must be a dict")
-            valid_statuses = ["submitted", "approved", "rejected", "withdrawn"]
-            if cb.get("status") not in valid_statuses:
-                raise InputError("communityBook.status must be one of: {}".format(", ".join(valid_statuses)))
+            if cb.get("status") not in ALL_STATUSES:
+                raise InputError("communityBook.status must be one of: {}".format(", ".join(ALL_STATUSES)))
             if not cb.get("submittedBy") or not cb.get("submittedAt"):
                 raise InputError("communityBook requires submittedBy and submittedAt")
-            if cb.get("status") == "rejected" and not cb.get("rejectionReason"):
+            if cb.get("status") == CommunityBookStatus.REJECTED and not cb.get("rejectionReason"):
                 raise InputError("Rejected community books must have a rejectionReason")
 
         return True
