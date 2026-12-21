@@ -5,6 +5,7 @@ requests and calls it. Persistence, file storage, notifications and the clock
 are injected, so the rules can be tested without Mongo, GCS or real time."""
 
 import copy
+import re
 import uuid
 import zipfile
 from collections.abc import Callable, Iterable
@@ -252,6 +253,40 @@ def ensure_community_category(category_class=Category) -> bool:
     return True
 
 
+# URL prefixes Varnish caches on the URL alone (helm-chart/sefaria/templates/configmap/varnish-config.yaml)
+# that answer for a single book, followed by its slug.
+CACHED_BOOK_API_PREFIXES = (
+    "/api/texts/",
+    "/api/v3/texts/",
+    "/api/links/",
+    "/api/related/",
+    "/api/preview/",
+    "/api/counts/",
+    "/api/shape/",
+    "/api/index/",
+    "/api/v2/index/",
+    "/api/v2/raw/index/",
+)
+
+
+def purge_cached_urls(title: str) -> None:
+    """Ban every cached API URL of a book, so a status change shows at once.
+
+    A moderation save skips the Index "save" observers, which include the Varnish ones, so a book
+    that stops being approved would otherwise stay readable from the cache, and one that becomes
+    approved would stay a cached 404."""
+    from sefaria.settings import USE_VARNISH
+
+    if not USE_VARNISH:
+        return
+    from sefaria.system.varnish import common
+
+    slug = re.escape(title.replace(" ", "_"))
+    for prefix in CACHED_BOOK_API_PREFIXES:
+        common.ban_url(f"^{prefix}{slug}([./?:].*)?$")
+    common.ban_url(f"^/api/bulktext/.*{slug}")
+
+
 class IndexRepository:
     """Index/Version persistence through the model layer and sefaria.tracker.
 
@@ -280,6 +315,7 @@ class IndexRepository:
             logger.error("Community book save failed", error=str(e), title=idx.title)
             raise PersistenceError from e
         _register_index_for_reads(idx, is_new=False)
+        purge_cached_urls(idx.title)
         self.publisher(idx.title)
 
     def save_submission(self, index_fields: dict, version_attrs: dict):

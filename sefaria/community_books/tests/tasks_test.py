@@ -280,6 +280,41 @@ def test_moderation_save_hands_the_title_to_the_publisher_sync(clean_book):
     assert (published, library.get_index(TITLE).communityBook["status"]) == ([TITLE], CommunityBookStatus.APPROVED)
 
 
+@pytest.fixture
+def bans(monkeypatch):
+    """The Varnish bans a save sends, with Varnish on."""
+    sent = []
+    monkeypatch.setattr("sefaria.settings.USE_VARNISH", True)
+    monkeypatch.setattr("sefaria.system.varnish.common.ban_url", sent.append)
+    return sent
+
+
+@pytest.mark.parametrize("status", [CommunityBookStatus.APPROVED, CommunityBookStatus.WITHDRAWN])
+def test_moderation_save_bans_the_books_cached_urls(clean_book, bans, status):
+    repo = IndexRepository(publisher=lambda title: None)
+    repo.save_submission(_index_fields(), _version_attrs())
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = status
+
+    repo.save(idx)
+
+    slug = TITLE.replace(" ", "_")
+    assert {f"^/api/texts/{slug}([./?:].*)?$", f"^/api/v2/raw/index/{slug}([./?:].*)?$"} <= set(bans)
+    assert f"^/api/bulktext/.*{slug}" in bans
+
+
+def test_moderation_save_sends_no_bans_when_varnish_is_off(clean_book, monkeypatch):
+    sent = []
+    monkeypatch.setattr("sefaria.system.varnish.common.ban_url", sent.append)
+    monkeypatch.setattr("sefaria.settings.USE_VARNISH", False)
+    repo = IndexRepository(publisher=lambda title: None)
+    repo.save_submission(_index_fields(), _version_attrs())
+
+    repo.save(Index().load({"title": TITLE}))
+
+    assert sent == []
+
+
 def test_sync_listing_task_lists_an_approved_book_and_queues_its_text_for_search(clean_book, search_on):
     repo = IndexRepository(publisher=tasks.refresh_listing)
     repo.save_submission(_index_fields(), _version_attrs())
