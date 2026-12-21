@@ -3,6 +3,8 @@ from io import BytesIO
 import pytest
 from docx import Document as DocxDocument
 from docx.enum.style import WD_STYLE_TYPE
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 from sefaria.community_books.parser import (
     Chapter,
@@ -514,3 +516,65 @@ class TestParseDocxForbiddenContent:
         buf.seek(0)
         with pytest.raises(ParseError, match="Images are not allowed"):
             parse_document(buf, "docx", 1)
+
+
+# --- Property: any chapter/section tree round-trips through the parser ---
+
+_WORD = st.text(alphabet="abcdefghijklmnopqrstuvwxyzABCXYZ0123456789אבגדהוזחטיכלמנ", min_size=1, max_size=8)
+_LINE = st.lists(_WORD, min_size=1, max_size=6).map(" ".join)
+_PARAGRAPHS = st.lists(_LINE, min_size=0, max_size=4)
+
+
+def _unique_titled(children, min_size, max_size):
+    return st.lists(st.tuples(_LINE, children), min_size=min_size, max_size=max_size, unique_by=lambda pair: pair[0])
+
+
+_DEPTH_1_TREE = _unique_titled(_PARAGRAPHS, min_size=2, max_size=5)
+_DEPTH_2_TREE = _unique_titled(_unique_titled(_PARAGRAPHS, min_size=1, max_size=4), min_size=2, max_size=4)
+
+
+def _docx_from_tree(tree, depth):
+    rows = []
+    for chapter_title, children in tree:
+        rows.append(("Heading 2", chapter_title))
+        if depth == 1:
+            rows.extend(("Normal", text) for text in children)
+            continue
+        for section_title, paragraphs in children:
+            rows.append(("Heading 3", section_title))
+            rows.extend(("Normal", text) for text in paragraphs)
+    return _make_docx(rows)
+
+
+def _expected_jagged_array(tree, depth):
+    if depth == 1:
+        return ["<br>".join(paragraphs) for _, paragraphs in tree]
+    return [["<br>".join(paragraphs) for _, paragraphs in sections] for _, sections in tree]
+
+
+_PROPERTY_SETTINGS = settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+
+
+class TestTreeRoundTripProperty:
+    @_PROPERTY_SETTINGS
+    @given(tree=_DEPTH_1_TREE)
+    def test_depth_1_tree_round_trips(self, tree):
+        result = parse_document(_docx_from_tree(tree, 1), "docx", 1)
+        schema = build_schema(1, "Round Trip", "סבב")
+        jagged = build_jagged_array(result)
+        assert [ch.title for ch in result.chapters] == [title for title, _ in tree]
+        assert jagged == _expected_jagged_array(tree, 1)
+        assert _array_nesting_depth(jagged) == schema["depth"] == len(schema["addressTypes"])
+
+    @_PROPERTY_SETTINGS
+    @given(tree=_DEPTH_2_TREE)
+    def test_depth_2_tree_round_trips(self, tree):
+        result = parse_document(_docx_from_tree(tree, 2), "docx", 2)
+        schema = build_schema(2, "Round Trip", "סבב")
+        jagged = build_jagged_array(result)
+        assert [ch.title for ch in result.chapters] == [title for title, _ in tree]
+        assert [[s.title for s in ch.sections] for ch in result.chapters] == [
+            [title for title, _ in sections] for _, sections in tree
+        ]
+        assert jagged == _expected_jagged_array(tree, 2)
+        assert _array_nesting_depth(jagged) == schema["depth"] == len(schema["addressTypes"])
