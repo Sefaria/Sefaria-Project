@@ -10,6 +10,7 @@ If you're testing how the merge steps work together against real data, write
 the test in user_integration_test.py instead. If you're testing the staff web
 form, use sefaria/tests/account_merge_view_test.py.
 """
+
 import pytest
 
 from sefaria.system.exceptions import InputError
@@ -22,6 +23,7 @@ SOURCE, DESTINATION, OTHER = 1, 2, 99
 # ============================================================================
 # Input checks
 # ============================================================================
+
 
 class TestParseUid:
     """Tests for _parse_uid, which turns an account ID into an int"""
@@ -41,12 +43,15 @@ class TestParseUid:
 class TestProfileMode:
     """Tests for _profile_mode, which turns the two public booleans into one mode"""
 
-    @pytest.mark.parametrize("fill,override,expected", [
-        (True, False, ProfileMode.FILL),
-        (True, True, ProfileMode.OVERRIDE),
-        (False, True, ProfileMode.OVERRIDE),
-        (False, False, ProfileMode.KEEP_DESTINATION),
-    ])
+    @pytest.mark.parametrize(
+        "fill,override,expected",
+        [
+            (True, False, ProfileMode.FILL),
+            (True, True, ProfileMode.OVERRIDE),
+            (False, True, ProfileMode.OVERRIDE),
+            (False, False, ProfileMode.KEEP_DESTINATION),
+        ],
+    )
     def test_override_wins_over_fill(self, fill, override, expected):
         """Override is chosen whenever it is True, even if fill is True too"""
         assert user_utils._profile_mode(fill, override) is expected
@@ -55,6 +60,7 @@ class TestProfileMode:
 # ============================================================================
 # Profile data
 # ============================================================================
+
 
 class TestProfileUpdates:
     """Tests for _profile_updates, which builds the $set document for the destination profile"""
@@ -73,8 +79,9 @@ class TestProfileUpdates:
 
     def test_override_copies_over_existing_values(self):
         """OVERRIDE copies a field even when the destination already has a value"""
-        updates = user_utils._profile_updates({"location": "source"}, {"location": "personal"},
-                                              ProfileMode.OVERRIDE, now=1)
+        updates = user_utils._profile_updates(
+            {"location": "source"}, {"location": "personal"}, ProfileMode.OVERRIDE, now=1
+        )
         assert updates == {"location": "source"}
 
     @pytest.mark.parametrize("profile_mode", [ProfileMode.FILL, ProfileMode.OVERRIDE])
@@ -107,7 +114,9 @@ class TestProfileUpdates:
         source = {"profile_pic_url": "source-large", "profile_pic_url_small": ""}
         destination = {"profile_pic_url": "personal-large", "profile_pic_url_small": "personal-small"}
         assert user_utils._profile_updates(source, destination, ProfileMode.OVERRIDE, now=1) == {
-            "profile_pic_url": "source-large", "profile_pic_url_small": ""}
+            "profile_pic_url": "source-large",
+            "profile_pic_url_small": "",
+        }
 
     def test_override_keeps_the_destination_picture_when_the_source_has_none(self):
         """A source with no picture never erases the destination's picture"""
@@ -123,15 +132,17 @@ class TestProfileUpdates:
 
     def test_only_reading_settings_are_copied(self):
         """Reading settings move; privacy and email settings stay as the destination set them"""
-        source = {"settings": {"interface_language": "hebrew", "reading_history": False,
-                               "email_notifications": "never"}}
+        source = {
+            "settings": {"interface_language": "hebrew", "reading_history": False, "email_notifications": "never"}
+        }
         updates = user_utils._profile_updates(source, {"settings": {}}, ProfileMode.OVERRIDE, now=1)
         assert updates["settings"] == {"interface_language": "hebrew"}
 
     def test_changed_settings_record_the_time(self):
         """When settings change, the settings time stamp is set to `now` so apps re-sync"""
-        updates = user_utils._profile_updates({"settings": {"interface_language": "hebrew"}}, {},
-                                              ProfileMode.FILL, now=123)
+        updates = user_utils._profile_updates(
+            {"settings": {"interface_language": "hebrew"}}, {}, ProfileMode.FILL, now=123
+        )
         assert updates["attr_time_stamps.settings"] == 123
 
     def test_unchanged_settings_leave_the_time_stamp_alone(self):
@@ -163,28 +174,32 @@ class TestCombinePreferences:
 
     def test_nested_dicts_are_merged_not_replaced(self):
         """A nested dict gains the missing keys instead of being replaced whole"""
-        combined = user_utils._combine_preferences({"Tanakh": {"en": "personal"}},
-                                                   {"Tanakh": {"en": "source", "he": "source-he"}},
-                                                   replace_existing=False)
+        combined = user_utils._combine_preferences(
+            {"Tanakh": {"en": "personal"}}, {"Tanakh": {"en": "source", "he": "source-he"}}, replace_existing=False
+        )
         assert combined == {"Tanakh": {"en": "personal", "he": "source-he"}}
 
     def test_replace_existing_overwrites_values(self):
         """With replace_existing, the incoming value wins for keys both sides have"""
-        combined = user_utils._combine_preferences({"Tanakh": {"en": "personal"}},
-                                                   {"Tanakh": {"en": "source"}}, replace_existing=True)
+        combined = user_utils._combine_preferences(
+            {"Tanakh": {"en": "personal"}}, {"Tanakh": {"en": "source"}}, replace_existing=True
+        )
         assert combined == {"Tanakh": {"en": "source"}}
 
     def test_blank_incoming_values_never_replace_existing_ones(self):
         """Even with replace_existing, an empty incoming value leaves the existing one alone"""
-        combined = user_utils._combine_preferences({"translation_language_preference": "en", "textual_custom": "sephardi"},
-                                                   {"translation_language_preference": None, "textual_custom": ""},
-                                                   replace_existing=True)
+        combined = user_utils._combine_preferences(
+            {"translation_language_preference": "en", "textual_custom": "sephardi"},
+            {"translation_language_preference": None, "textual_custom": ""},
+            replace_existing=True,
+        )
         assert combined == {"translation_language_preference": "en", "textual_custom": "sephardi"}
 
     def test_false_and_zero_are_kept(self):
         """False and 0 are real choices, so they are not filled in"""
-        combined = user_utils._combine_preferences({"flag": False, "count": 0}, {"flag": True, "count": 5},
-                                                   replace_existing=False)
+        combined = user_utils._combine_preferences(
+            {"flag": False, "count": 0}, {"flag": True, "count": 5}, replace_existing=False
+        )
         assert combined == {"flag": False, "count": 0}
 
 
@@ -199,6 +214,7 @@ class TestOrderedUnion:
 # ============================================================================
 # Sheet collections and follows
 # ============================================================================
+
 
 class TestMergedRoles:
     """Tests for _merged_roles, which rewrites one collection's role lists"""
@@ -216,8 +232,7 @@ class TestMergedRoles:
 
     def test_admin_is_not_also_listed_as_member(self):
         """An admin already has member rights, so the member entry is dropped"""
-        roles = user_utils._merged_roles({"admins": [SOURCE], "members": [DESTINATION, OTHER]},
-                                         SOURCE, DESTINATION)
+        roles = user_utils._merged_roles({"admins": [SOURCE], "members": [DESTINATION, OTHER]}, SOURCE, DESTINATION)
         assert roles == {"admins": [DESTINATION], "members": [OTHER]}
 
     def test_null_role_lists_are_left_as_they_are(self):
@@ -235,16 +250,19 @@ class TestDuplicateEdgeIds:
 
     def test_returns_every_copy_after_the_first(self):
         """The first (oldest) edge is kept; later copies of the same pair are returned"""
-        edges = [{"_id": "a", "follower": 1, "followee": 2},
-                 {"_id": "b", "follower": 1, "followee": 2},
-                 {"_id": "c", "follower": 2, "followee": 1},
-                 {"_id": "d", "follower": 1, "followee": 2}]
+        edges = [
+            {"_id": "a", "follower": 1, "followee": 2},
+            {"_id": "b", "follower": 1, "followee": 2},
+            {"_id": "c", "follower": 2, "followee": 1},
+            {"_id": "d", "follower": 1, "followee": 2},
+        ]
         assert user_utils._duplicate_edge_ids(edges, "follower", "followee") == ["b", "d"]
 
 
 # ============================================================================
 # Reading history
 # ============================================================================
+
 
 class TestBookmarkKey:
     """Tests for _bookmark_key, which decides when two bookmarks are the same"""
@@ -289,15 +307,22 @@ class TestChooseWinners:
 # Sheets
 # ============================================================================
 
+
 class TestReassignSources:
     """Tests for _reassign_sources, which moves source credits on a sheet"""
 
     def test_credits_move_at_every_nesting_level(self):
         """addedBy changes at any depth, and the saved userLink is removed"""
-        sources = [{"addedBy": SOURCE, "userLink": "old", "subsources": [
-            {"subsources": [{"addedBy": SOURCE, "userLink": "old"}]}]}]
+        sources = [
+            {
+                "addedBy": SOURCE,
+                "userLink": "old",
+                "subsources": [{"subsources": [{"addedBy": SOURCE, "userLink": "old"}]}],
+            }
+        ]
         assert user_utils._reassign_sources(sources, SOURCE, DESTINATION) == [
-            {"addedBy": DESTINATION, "subsources": [{"subsources": [{"addedBy": DESTINATION}]}]}]
+            {"addedBy": DESTINATION, "subsources": [{"subsources": [{"addedBy": DESTINATION}]}]}
+        ]
 
     def test_other_users_credits_are_untouched(self):
         """Sources added by someone else come back unchanged"""
@@ -323,9 +348,11 @@ class TestSheetChanges:
     def test_like_moves_without_duplicates(self):
         """The source's like becomes the destination's, and a sheet both liked keeps one like"""
         assert user_utils._sheet_changes({"likes": [OTHER, SOURCE]}, SOURCE, DESTINATION) == {
-            "$set": {"likes": [OTHER, DESTINATION]}}
+            "$set": {"likes": [OTHER, DESTINATION]}
+        }
         assert user_utils._sheet_changes({"likes": [SOURCE, DESTINATION]}, SOURCE, DESTINATION) == {
-            "$set": {"likes": [DESTINATION]}}
+            "$set": {"likes": [DESTINATION]}
+        }
 
     def test_source_credits_move(self):
         """A source the old account added is credited to the new account"""
