@@ -69,7 +69,10 @@ def community_book_admin_ids(settings=None) -> list:
 
 
 def is_moderator(user, settings=None) -> bool:
-    return bool(user.is_authenticated and user.id in community_book_admin_ids(settings))
+    """Staff, or a user listed in COMMUNITY_BOOK_ADMIN_IDS, may review community books."""
+    if not user.is_authenticated:
+        return False
+    return bool(getattr(user, "is_staff", False)) or user.id in community_book_admin_ids(settings)
 
 
 def is_community_book_publicly_readable(idx) -> bool:
@@ -558,7 +561,7 @@ class CommunityBookService:
         if query.mine:
             _require_user(user, "Authentication required to view your books")
             mongo_query["communityBook.submittedBy"] = user.id
-        elif user.is_authenticated and user.is_staff:
+        elif is_moderator(user, self.settings):
             if query.status:
                 if query.status not in ALL_STATUSES:
                     raise InvalidRequest("Invalid status filter")

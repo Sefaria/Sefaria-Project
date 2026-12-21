@@ -404,6 +404,17 @@ class AdminScopeTests(CommunityBooksApiTestBase):
         idx = Index().load({"title": title})
         self.assertEqual(idx.communityBook["status"], CommunityBookStatus.SUBMITTED)
 
+    def test_staff_can_approve_without_being_listed(self):
+        self._admin_ids([])
+        self.admin_user.is_staff = True
+        self.admin_user.save()
+        title = self._submitted_book(self.other_user)
+
+        self.client.force_login(self.admin_user)
+        response = self.client.post(f"/api/community-books/{title}/approve")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Index().load({"title": title}).communityBook["status"], CommunityBookStatus.APPROVED)
+
     def test_admin_can_approve_someone_elses_submission(self):
         title = self._submitted_book(self.other_user)
         self._admin_ids([self.admin_user.id])

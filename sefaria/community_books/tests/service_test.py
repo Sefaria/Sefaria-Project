@@ -343,6 +343,18 @@ class TestTransitions:
         assert repo.stored("A Book").communityBook["status"] == CommunityBookStatus.SUBMITTED
         assert notifications == []
 
+    def test_staff_can_approve_without_being_listed(self, service, repo):
+        staff = _user(4, staff=True)
+        repo.add(_book())
+        assert service.transition(staff, "A Book", Action.APPROVE) == CommunityBookStatus.APPROVED
+        assert repo.stored("A Book").communityBook["reviewedBy"] == staff.id
+
+    def test_listed_moderator_can_filter_the_list_by_status(self, service, repo):
+        repo.add(_book(title="Pending"))
+        repo.add(_book(title="Approved", status=CommunityBookStatus.APPROVED))
+        result = service.list_books(MODERATOR, ListQuery(status=CommunityBookStatus.SUBMITTED))
+        assert [b["title"] for b in result["books"]] == ["Pending"]
+
     def test_admin_ids_are_read_at_call_time(self, service, repo):
         repo.add(_book())
         service.settings.COMMUNITY_BOOK_ADMIN_IDS = [STRANGER.id]
