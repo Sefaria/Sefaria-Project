@@ -402,6 +402,11 @@ class TestValidationGaps:
         with pytest.raises(ParseError):
             build_schema(1, "Chapter,One", "ספר בדיקה")
 
+    @pytest.mark.parametrize("title", ["My-Book", "Back\\Slash", "Caf\u00e9", "\u05e1\u05e4\u05e8"])
+    def test_title_en_index_refuses_raises(self, title):
+        with pytest.raises(ParseError):
+            build_schema(1, title, "ספר בדיקה")
+
     def test_title_en_is_stripped(self):
         schema = build_schema(1, "  Test Book  ", "ספר בדיקה")
         assert schema["key"] == "Test Book"

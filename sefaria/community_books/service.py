@@ -30,7 +30,13 @@ from sefaria.community_books.errors import (
     RateLimited,
     TitleConflict,
 )
-from sefaria.community_books.parser import ParseError, build_jagged_array, build_schema, parse_document
+from sefaria.community_books.parser import (
+    ParseError,
+    build_jagged_array,
+    build_schema,
+    parse_document,
+    validate_title_en,
+)
 from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
 from sefaria.community_books.storage import CommunityBookStorage, generate_path
 from sefaria.community_books.tasks import queue_refresh_listing
@@ -298,15 +304,15 @@ class IndexRepository:
         try:
             idx.save(override_dependencies=True)
         except InputError as e:
-            logger.error("Index creation failed", error=str(e), title=index_fields["title"])
-            raise PersistenceError from e
+            # Index refuses a title or schema the caller supplied: theirs to fix, not a server fault.
+            logger.warning("Index creation refused", error=str(e), title=index_fields["title"])
+            raise InvalidRequest(str(e)) from e
         _register_index_for_reads(idx, is_new=True)
         return idx
 
     def _resubmit(self, idx, index_fields: dict):
         original_cb = copy.deepcopy(idx.communityBook)
         original_schema = copy.deepcopy(getattr(idx, "schema", None))
-        VersionSet({"title": idx.title}).delete()
         idx.schema = index_fields["schema"]
         idx.enDesc = index_fields["enDesc"]
         idx.heDesc = index_fields["heDesc"]
@@ -318,8 +324,11 @@ class IndexRepository:
             idx.communityBook = original_cb
             idx.schema = original_schema
             idx.save(override_dependencies=True)
-            logger.error("Index update failed, restored original state", error=str(e), title=idx.title)
-            raise PersistenceError from e
+            logger.warning("Index update refused, restored original state", error=str(e), title=idx.title)
+            raise InvalidRequest(str(e)) from e
+        # Only now that the new Index is saved are the old versions dropped, so a refused
+        # resubmission leaves the book as it was, text included.
+        VersionSet({"title": idx.title}).delete()
         _register_index_for_reads(idx, is_new=False)
         return idx
 
@@ -508,10 +517,15 @@ class CommunityBookService:
         form = UploadForm(**payload["form"])
         self._check_rate_limits(user.id)
         self._check_titles_available(form, user.id)
+        self._check_form(form)
         result = self._parse(self._open_stored(payload["file_path"]), form.depth)
+        try:
+            schema = build_schema(form.depth, form.title_en, form.title_he or form.title_en)
+        except ParseError as e:
+            raise InvalidRequest(e.args[0]) from e
         index_fields = {
             "title": form.title_en,
-            "schema": build_schema(form.depth, form.title_en, form.title_he or form.title_en),
+            "schema": schema,
             "communityBook": self._new_community_book(user.id, form.topics),
             "enDesc": form.description_en,
             "heDesc": form.description_he,
@@ -545,6 +559,10 @@ class CommunityBookService:
     def _check_form(self, form: UploadForm) -> None:
         if not form.title_en:
             raise InvalidRequest("English title is required")
+        try:
+            validate_title_en(form.title_en)
+        except ParseError as e:
+            raise InvalidRequest(e.args[0]) from e
         if form.depth not in (1, 2):
             raise InvalidRequest("depth must be 1 or 2")
 

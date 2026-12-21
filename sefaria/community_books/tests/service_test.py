@@ -412,6 +412,22 @@ class TestUploadAndConfirm:
         with pytest.raises(InvalidRequest, match="English title"):
             _upload(service, title="")
 
+    @pytest.mark.parametrize(
+        "title", ["My-Book", "Foo/Bar", "Back\\Slash", "A. Book", "Hello: World", "One, Two", "Caf\u00e9"]
+    )
+    def test_upload_rejects_a_title_index_would_refuse(self, service, repo, title):
+        with pytest.raises(InvalidRequest, match="English title"):
+            _upload(service, title=title)
+        assert (repo.books, service.storage.files) == ({}, {})
+
+    def test_confirm_maps_a_bad_title_in_the_token_to_a_client_error(self, service, repo):
+        payload = signing.loads(_upload(service)["upload_token"], salt=TOKEN_SALT)
+        payload["form"]["title_en"] = "Foo/Bar"
+        token = signing.dumps(payload, salt=TOKEN_SALT)
+        with pytest.raises(InvalidRequest, match="cannot contain '/'") as raised:
+            service.confirm(SUBMITTER, token)
+        assert (raised.value.status, repo.books) == (400, {})
+
     def test_upload_rejects_non_docx(self, service):
         with pytest.raises(InvalidRequest, match=r"\.docx"):
             service.upload(SUBMITTER, FakeUploadedFile(b"plain", name="book.txt"), UploadForm(title_en="X"))

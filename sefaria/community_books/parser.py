@@ -36,21 +36,26 @@ def parse_document(file_obj, file_type: str, declared_depth: int) -> ParseResult
     raise ParseError(f"Unsupported file type: {file_type}")
 
 
-FORBIDDEN_TITLE_CHARS = ["/", ".", ":", ","]
+# The characters Index._validate rejects in a title (":.-\\/"), plus the comma, which would make
+# "Title, 1" ambiguous with a citation. Index also requires ASCII, and a hyphen in the primary English title.
+FORBIDDEN_TITLE_CHARS = ["/", "\\", ".", ":", ",", "-"]
 
 
-def _validate_title_en(title_en: str) -> str:
+def validate_title_en(title_en: str) -> str:
+    """The stripped title, or ParseError if Index would refuse to save a book with it."""
     stripped = (title_en or "").strip()
     if not stripped:
         raise ParseError("The English title cannot be empty.")
     for char in FORBIDDEN_TITLE_CHARS:
         if char in stripped:
             raise ParseError(f"The English title cannot contain '{char}'.")
+    if not stripped.isascii():
+        raise ParseError("The English title may contain only simple English characters.")
     return stripped
 
 
 def build_schema(depth: int, title_en: str, title_he: str) -> dict:
-    title_en = _validate_title_en(title_en)
+    title_en = validate_title_en(title_en)
 
     if depth == 1:
         address_types = ["Integer"]

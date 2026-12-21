@@ -10,7 +10,7 @@ import pytest
 from sefaria import tracker
 from sefaria.celery_setup.config import CeleryQueue
 from sefaria.community_books import tasks
-from sefaria.community_books.errors import PersistenceError
+from sefaria.community_books.errors import InvalidRequest, PersistenceError
 from sefaria.community_books.parser import build_schema
 from sefaria.community_books.service import COMMUNITY_CATEGORY, IndexRepository, ensure_community_category
 from sefaria.community_books.statuses import CommunityBookStatus
@@ -122,6 +122,41 @@ def test_failed_text_write_leaves_no_book_and_no_version(clean_book, monkeypatch
     with pytest.raises(PersistenceError):
         IndexRepository(publisher=lambda title: None).save_submission(_index_fields(), _version_attrs())
     assert (db.index.count_documents({"title": TITLE}), db.texts.count_documents({"title": TITLE})) == (0, 0)
+
+
+def _hyphenated_fields() -> dict:
+    """What an upload of "Bad-Title" would reach Index with if the form check were skipped."""
+    fields = _index_fields()
+    fields["title"] = "Bad-Title"
+    fields["schema"]["key"] = "Bad-Title"
+    fields["schema"]["titles"][0]["text"] = "Bad-Title"
+    return fields
+
+
+def test_index_refusing_a_title_is_a_client_error_not_a_server_one(clean_book):
+    with pytest.raises(InvalidRequest, match="hyphens") as raised:
+        IndexRepository(publisher=lambda title: None).save_submission(_hyphenated_fields(), _version_attrs())
+    assert (raised.value.status, db.index.count_documents({"title": "Bad-Title"})) == (400, 0)
+
+
+def test_refused_resubmission_keeps_the_old_text_and_state(clean_book):
+    repo = IndexRepository(publisher=lambda title: None)
+    repo.save_submission(_index_fields(), _version_attrs())
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = CommunityBookStatus.REJECTED
+    idx.communityBook["rejectionReason"] = "No"
+    repo.save(idx)
+    refused = _index_fields()
+    refused["communityBook"]["status"] = "not-a-status"
+
+    with pytest.raises(InvalidRequest):
+        repo.save_submission(refused, _version_attrs())
+
+    kept = Index().load({"title": TITLE})
+    assert (kept.communityBook["status"], db.texts.find_one({"title": TITLE})["chapter"]) == (
+        CommunityBookStatus.REJECTED,
+        CHAPTER,
+    )
 
 
 # --- Community category ---
