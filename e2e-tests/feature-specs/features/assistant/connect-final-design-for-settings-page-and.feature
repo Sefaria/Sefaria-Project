@@ -133,14 +133,43 @@ Feature: Library Assistant settings: personalized answers
     Then I see "assistant_settings.save_status.saved"
     And after reloading the page I see "Answer briefly" in "assistant_settings.instructions.title"
 
-  # Amended 2026-12-20 (sc-49404): added, Clear empties the instructions and saves (Mickey's design), approved by Penina Levy
+  # Amended 2026-12-21 (sc-49404): Clear now asks first when instructions are saved, approved by Penina Levy
   # SET-INST-5
-  Scenario: Clear removes my instructions
+  Scenario: Clear instructions asks first
     When I type "Answer briefly" in "assistant_settings.instructions.title"
     And I update the instructions
     And I click the "assistant_settings.instructions.clear.button" button
+    Then I see a dialog "assistant_settings.clear_instructions_dialog.title"
+    And "developer.common.cancel.button" has focus
+
+  # Amended 2026-12-21 (sc-49404): added, cancelling the Clear instructions dialog keeps them, approved by Penina Levy
+  # SET-INST-6
+  Scenario: Cancelling keeps my instructions
+    When I type "Answer briefly" in "assistant_settings.instructions.title"
+    And I update the instructions
+    And I click the "assistant_settings.instructions.clear.button" button
+    And I press Escape
+    Then the dialog is closed
+    And after reloading the page I see "Answer briefly" in "assistant_settings.instructions.title"
+
+  # Amended 2026-12-21 (sc-49404): added, confirming the dialog empties and saves the instructions, approved by Penina Levy
+  # SET-INST-7
+  Scenario: Clearing removes my instructions
+    When I type "Answer briefly" in "assistant_settings.instructions.title"
+    And I update the instructions
+    And I click the "assistant_settings.instructions.clear.button" button
+    And I click the "assistant_settings.clear_instructions_dialog.confirm.button" button in the dialog
     Then I see "assistant_settings.save_status.saved"
     And after reloading the page I see "" in "assistant_settings.instructions.title"
+
+  # Amended 2026-12-21 (sc-49404): added, text never saved clears without asking, approved by Penina Levy
+  # SET-INST-8
+  Scenario: Clearing text I never saved doesn't ask
+    When I type "Answer briefly" in "assistant_settings.instructions.title"
+    And I click the "assistant_settings.instructions.clear.button" button
+    Then I see no dialog
+    And "assistant_settings.instructions.title" is empty
+    And the instructions are not saved
 
   # SET-INST-2
   Scenario: Instructions over the limit are not saved
