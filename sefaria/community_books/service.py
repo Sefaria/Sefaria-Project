@@ -131,6 +131,20 @@ def can_view_community_book(idx, user, settings=None) -> bool:
     return is_moderator(user, settings)
 
 
+def can_preview_community_book(idx, user, settings=None) -> bool:
+    """
+    Gate for the uncached preview route (sefaria/community_books/preview.py):
+    a community book that is not approved, read by its submitter or a
+    moderator. False for an approved book (read it through the public APIs)
+    and for anything that is not a community book.
+    """
+    if not idx.is_community_book or is_community_book_publicly_readable(idx):
+        return False
+    if user.is_authenticated and idx.communityBook.get("submittedBy") == user.id:
+        return True
+    return is_moderator(user, settings)
+
+
 # --- Moderation state machine ---
 
 
