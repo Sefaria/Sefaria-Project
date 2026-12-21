@@ -2,8 +2,9 @@
 
 A moderation save skips the Index "save" observers (the TOC one can take
 longer than the gateway timeout). refresh_listing does that work afterwards:
-it updates the TOC, where TocTree.update_title lists only approved books, and
-for an approved book it indexes the book and queues its text for search."""
+it updates the TOC, where TocTree.update_title lists only approved books; an
+approved book is indexed and its text queued for search, and any other book is
+deleted from Elasticsearch, so a withdrawn or rejected book stops being found."""
 
 from collections.abc import Callable
 
@@ -27,8 +28,12 @@ def refresh_listing(title: str) -> None:
     # This process's cached Index may predate the moderation change.
     library.refresh_index_record_in_cache(idx)
     library.update_index_in_toc(idx)
-    if idx.is_community_book and idx.communityBook.get("status") == CommunityBookStatus.APPROVED:
+    if not idx.is_community_book:
+        return
+    if idx.communityBook.get("status") == CommunityBookStatus.APPROVED:
         _index_for_search(idx)
+    else:
+        _remove_from_search(idx)
 
 
 def _index_for_search(idx) -> None:
@@ -44,6 +49,19 @@ def _index_for_search(idx) -> None:
         version.walk_thru_contents(lambda text, tref, he_tref, v: segments.append(tref) if text else None)
         for tref in segments:
             IndexQueue({"ref": tref, "lang": version.language, "version": version.versionTitle, "type": "ref"}).save()
+
+
+def _remove_from_search(idx) -> None:
+    """Take a book that is no longer approved out of Elasticsearch: its book doc and the doc of every segment."""
+    from sefaria.model import VersionSet
+    from sefaria.search import delete_book_doc, delete_version
+    from sefaria.settings import SEARCH_INDEX_ON_SAVE
+
+    if not SEARCH_INDEX_ON_SAVE:
+        return
+    delete_book_doc(idx.title)
+    for version in VersionSet({"title": idx.title}):
+        delete_version(idx, version.versionTitle, version.language)
 
 
 def queue_refresh_listing(title: str, celery_enabled: bool | None = None, task: Callable = refresh_listing) -> None:

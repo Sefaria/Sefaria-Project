@@ -280,3 +280,48 @@ def test_sync_listing_task_takes_a_withdrawn_book_out_of_the_toc(clean_book, sea
     repo.save(idx)
 
     assert (TITLE in _toc_titles(library.get_toc()), search_on, _queued_refs()) == (False, [TITLE], [])
+
+
+@pytest.fixture
+def search_deletes(search_on, monkeypatch):
+    """Elasticsearch deletes the task would send, as ("book", title) and ("version", title, versionTitle, lang)."""
+    deletes = []
+    monkeypatch.setattr("sefaria.search.delete_book_doc", lambda title: deletes.append(("book", title)))
+    monkeypatch.setattr(
+        "sefaria.search.delete_version",
+        lambda index, vtitle, lang, old_title=None: deletes.append(("version", index.title, vtitle, lang)),
+    )
+    return deletes
+
+
+def _approve_then(repo, status, **cb_fields):
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = CommunityBookStatus.APPROVED
+    idx.hidden = False
+    repo.save(idx)
+    idx.communityBook.update(status=status, **cb_fields)
+    idx.hidden = True
+    repo.save(idx)
+
+
+@pytest.mark.parametrize(
+    ("status", "fields"),
+    [(CommunityBookStatus.WITHDRAWN, {}), (CommunityBookStatus.REJECTED, {"rejectionReason": "Off topic"})],
+)
+def test_listing_task_deletes_a_book_that_leaves_approved_from_search(clean_book, search_deletes, status, fields):
+    repo = IndexRepository(publisher=tasks.refresh_listing)
+    repo.save_submission(_index_fields(), _version_attrs())
+    _approve_then(repo, status, **fields)
+
+    assert search_deletes[-2:] == [("book", TITLE), ("version", TITLE, "Author Submission - Tester", "en")]
+
+
+def test_listing_task_deletes_nothing_from_search_while_a_book_is_approved(clean_book, search_deletes):
+    repo = IndexRepository(publisher=tasks.refresh_listing)
+    repo.save_submission(_index_fields(), _version_attrs())
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = CommunityBookStatus.APPROVED
+    idx.hidden = False
+    repo.save(idx)
+
+    assert search_deletes == []
