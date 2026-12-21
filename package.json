@@ -181,7 +181,6 @@
     "husky": "^8.0.0",
     "jest": "^24.9.0",
     "lint-staged": "^16.4.0",
-    "md-to-slack": "^1.1.7",
     "nodemon": "^1.9.2",
     "playwright": "^1.62.1",
     "playwright-bdd": "9.2.1",
