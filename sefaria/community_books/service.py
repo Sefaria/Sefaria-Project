@@ -43,12 +43,12 @@ from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
 from sefaria.community_books.storage import CommunityBookStorage, generate_path
 from sefaria.community_books.tasks import queue_refresh_listing
 from sefaria.community_books.validation import INVALID_DOCX_MESSAGE, UploadValidationError, validate_docx_upload
-from sefaria.model import Index, IndexSet, Version, VersionSet
+from sefaria.model import Index, IndexSet, Version, VersionSet, library
 from sefaria.model.category import Category
 from sefaria.model.notification import Notification
 from sefaria.model.text import process_index_change_in_core_cache
 from sefaria.model.version_state import create_version_state_on_index_creation
-from sefaria.system.exceptions import DuplicateRecordError, InputError
+from sefaria.system.exceptions import BookNameError, DuplicateRecordError, InputError
 
 logger = structlog.get_logger(__name__)
 
@@ -113,7 +113,22 @@ def is_community_book_publicly_readable(idx) -> bool:
     """
     if not idx.is_community_book:
         return True
-    return idx.communityBook.get("status") == CommunityBookStatus.APPROVED
+    return _current_index(idx).communityBook.get("status") == CommunityBookStatus.APPROVED
+
+
+def _current_index(idx):
+    """The library's current copy of idx, which a moderation change elsewhere may have replaced.
+
+    Callers hand in oref.index, and Ref() serves a cached Ref without asking GenCache whether
+    the index maps changed: in a process that did not make the moderation save, that Index keeps
+    the old status until something else refreshes the maps. library.get_index() checks the
+    "index_map" generation first (at most every GENCACHE_CHECK_INTERVAL_SECONDS), so a status
+    change reaches every worker and server within seconds."""
+    try:
+        current = library.get_index(getattr(idx, "title", None))
+    except BookNameError:
+        return idx
+    return current if current.is_community_book else idx
 
 
 def can_view_community_book(idx, user, settings=None) -> bool:
@@ -302,10 +317,40 @@ def purge_cached_urls(title: str) -> None:
         return
     from sefaria.system.varnish import common
 
-    slug = re.escape(title.replace(" ", "_"))
-    for prefix in CACHED_BOOK_API_PREFIXES:
-        common.ban_url(f"^{prefix}{slug}([./?:].*)?$")
-    common.ban_url(f"^/api/bulktext/.*{slug}")
+    for pattern in cached_url_patterns(title):
+        common.ban_url(pattern)
+
+
+def cached_url_patterns(title: str) -> list[str]:
+    """The Varnish ban regexes that match every cached API URL of a book.
+
+    Varnish bans on obj.http.url, which is the request URL exactly as the client sent it
+    (helm-chart/sefaria/templates/configmap/varnish-config.yaml sets it from bereq.url and
+    never normalizes it). Clients write the same book as "Some_Book.1", "Some%20Book%201" or
+    "Some+Book", so each character of the title matches its percent-encoded form too, a space
+    also matches "_" and "+", and the title may be followed by any separator. A pattern that
+    also catches another book starting with this title costs that book one cache miss."""
+    title_re = "(?i:" + "".join(_url_char_pattern(char) for char in title) + ")"
+    end = "([^A-Za-z0-9].*)?$"
+    patterns = [f"^{prefix}{title_re}{end}" for prefix in CACHED_BOOK_API_PREFIXES]
+    patterns.append(f"^/api/bulktext/.*{title_re}")
+    return patterns
+
+
+# Characters a regex character class cannot hold without a backslash, which the varnishadm
+# command line would read as an escape: these match only in percent-encoded form.
+_UNSAFE_IN_CHAR_CLASS = set('\\]^"')
+
+
+def _url_char_pattern(char: str) -> str:
+    """A regex, free of backslashes and spaces, for one title character as a URL may carry it."""
+    if char.isascii() and char.isalnum():
+        return char
+    encoded = "".join(f"%{byte:02X}" for byte in char.encode("utf-8"))
+    forms = ["_", "%20", "[+]"] if char == " " else [encoded]
+    if char != " " and char not in _UNSAFE_IN_CHAR_CLASS:
+        forms.insert(0, f"[{char}]")
+    return f"({'|'.join(forms)})"
 
 
 class IndexRepository:

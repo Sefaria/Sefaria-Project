@@ -3,16 +3,25 @@
 These run the real model layer on the mocked Mongo; each test removes the
 book it created."""
 
+import re
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
 from sefaria import tracker
+from sefaria.celery_setup.app import TASK_PACKAGES
 from sefaria.celery_setup.config import CeleryQueue
 from sefaria.community_books import tasks
 from sefaria.community_books.errors import InvalidRequest, PersistenceError
 from sefaria.community_books.parser import build_schema
-from sefaria.community_books.service import COMMUNITY_CATEGORY, IndexRepository, ensure_community_category
+from sefaria.community_books.service import (
+    COMMUNITY_CATEGORY,
+    IndexRepository,
+    cached_url_patterns,
+    ensure_community_category,
+    is_community_book_publicly_readable,
+)
 from sefaria.community_books.statuses import CommunityBookStatus
 from sefaria.model import Category, Index, library
 from sefaria.system.database import db
@@ -308,8 +317,29 @@ def bans(monkeypatch):
     return sent
 
 
+# Every form a client sends a book's cached URL in: Varnish bans on the URL exactly as sent.
+SLUG = TITLE.replace(" ", "_")
+ENCODED = TITLE.replace(" ", "%20")
+CACHED_URLS = [
+    f"/api/texts/{ENCODED}%201?context=0",
+    f"/api/texts/{SLUG}.1",
+    f"/api/v3/texts/{SLUG}.1?version=primary&return_format=wrap_all_entities",
+    f"/api/links/{ENCODED}.1",
+    f"/api/related/{TITLE.replace(' ', '+')}.1",
+    f"/api/index/{ENCODED}",
+    f"/api/v2/index/{SLUG}?with_content_counts=1",
+    f"/api/v2/raw/index/{SLUG}",
+    f"/api/bulktext/Genesis.1|{ENCODED}.1:1",
+]
+OTHER_BOOKS_URLS = ["/api/texts/Genesis.1", f"/api/texts/{SLUG}let.1", f"/api/texts/Other_{SLUG}.1"]
+
+
+def _unbanned(urls, bans) -> list:
+    return [url for url in urls if not any(re.search(ban, url) for ban in bans)]
+
+
 @pytest.mark.parametrize("status", [CommunityBookStatus.APPROVED, CommunityBookStatus.WITHDRAWN])
-def test_moderation_save_bans_the_books_cached_urls(clean_book, bans, status):
+def test_moderation_save_bans_the_books_cached_urls_in_every_encoding(clean_book, bans, status):
     repo = IndexRepository(publisher=lambda title: None)
     repo.save_submission(_index_fields(), _version_attrs())
     idx = Index().load({"title": TITLE})
@@ -317,9 +347,82 @@ def test_moderation_save_bans_the_books_cached_urls(clean_book, bans, status):
 
     repo.save(idx)
 
-    slug = TITLE.replace(" ", "_")
-    assert {f"^/api/texts/{slug}([./?:].*)?$", f"^/api/v2/raw/index/{slug}([./?:].*)?$"} <= set(bans)
-    assert f"^/api/bulktext/.*{slug}" in bans
+    assert (_unbanned(CACHED_URLS, bans), _unbanned(OTHER_BOOKS_URLS, bans)) == ([], OTHER_BOOKS_URLS)
+
+
+def test_ban_patterns_match_a_title_with_punctuation_encoded_or_not():
+    title = "Rabbi's Book, Part-2 (Notes)"
+    urls = [
+        "/api/texts/Rabbi%27s%20Book%2C%20Part-2%20(Notes)%201?context=0",
+        "/api/texts/Rabbi's_Book,_Part-2_(Notes).1",
+        "/api/v3/texts/rabbi%27s%20book%2c%20part-2%20%28notes%29.1",
+    ]
+
+    patterns = cached_url_patterns(title)
+
+    assert (_unbanned(urls, patterns), [p for p in patterns if "\\" in p or " " in p]) == ([], [])
+
+
+def test_listing_task_bans_the_books_cached_urls_again_after_the_refresh(clean_book, bans):
+    repo = IndexRepository(publisher=lambda title: None)
+    repo.save_submission(_index_fields(), _version_attrs())
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = CommunityBookStatus.APPROVED
+    idx.hidden = False
+    repo.save(idx)
+    bans.clear()
+
+    tasks.refresh_listing(TITLE)
+
+    assert _unbanned(CACHED_URLS, bans) == []
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "readable"),
+    [
+        (CommunityBookStatus.SUBMITTED, CommunityBookStatus.APPROVED, True),
+        (CommunityBookStatus.APPROVED, CommunityBookStatus.WITHDRAWN, False),
+    ],
+)
+def test_read_gate_follows_a_moderation_change_made_after_its_index_was_cached(clean_book, before, after, readable):
+    """A Ref cached before the change still holds the old Index; the gate must answer from the current one."""
+    repo = IndexRepository(publisher=lambda title: None)
+    repo.save_submission(_index_fields(), _version_attrs())
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = before
+    repo.save(idx)
+    held_by_a_cached_ref = library.get_index(TITLE)
+
+    idx.communityBook["status"] = after
+    repo.save(idx)
+
+    assert (
+        held_by_a_cached_ref.communityBook["status"],
+        is_community_book_publicly_readable(held_by_a_cached_ref),
+    ) == (
+        before,
+        readable,
+    )
+
+
+def _task_packages_in_source() -> set:
+    """The package of every module that defines a Celery task, as autodiscover_tasks names it."""
+    root = Path(__file__).resolve().parents[3]
+    skip = {"venv", "node_modules", "static", "e2e-tests", ".claude", ".git"}
+    packages = set()
+    for path in root.rglob("*.py"):
+        relative = path.relative_to(root)
+        if skip & set(relative.parts) or "tests" in relative.parts:
+            continue
+        if "@app.task" not in path.read_text(encoding="utf-8", errors="ignore"):
+            continue
+        module = ".".join(relative.with_suffix("").parts)
+        packages.add(module.split(".tasks")[0])
+    return packages
+
+
+def test_the_worker_discovers_every_package_that_defines_a_task():
+    assert _task_packages_in_source() - set(TASK_PACKAGES) == set()
 
 
 def test_moderation_save_sends_no_bans_when_varnish_is_off(clean_book, monkeypatch):
