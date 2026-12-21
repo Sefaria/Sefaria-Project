@@ -274,6 +274,15 @@ Then('the dialog is closed', async ({ visitor }) => {
   await (await settingsPage(visitor)).expectDialogClosed();
 });
 
+// Clearing text that was never saved has nothing to ask about: no dialog opens.
+Then('I see no dialog', async ({ visitor }) => {
+  await (await settingsPage(visitor)).expectDialogClosed();
+});
+
+Then('{string} is empty', async ({ visitor }, field: string) => {
+  await (await settingsPage(visitor)).expectFieldValue(text(visitor, field), '');
+});
+
 When('I click the {string} button in the dialog', async ({ visitor }, name: string) => {
   await (await settingsPage(visitor)).clickInDialog(text(visitor, name));
 });

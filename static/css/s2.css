@@ -19502,8 +19502,14 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .laTabPage .laBadge { font-size: 12px; line-height: 1.5; color: var(--text-muted); } /* "Just updated": no color change, no flash */
 .laTabPage .laEmpty { padding: var(--spacing-large) var(--spacing-xlarge); border: var(--border-width-thin) dashed var(--border-default); border-radius: var(--radius-xsmall); background: var(--surface-page); }
 .laTabPage .laEmpty .laProfileBody { font-size: 14px; color: var(--text-secondary); }
-.laTabPage .laProfileMetaRow, .laTabPage .laMetaRow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
+.laTabPage .laProfileMetaRow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
 .laTabPage .laEdit { display: flex; flex-direction: column; gap: var(--spacing-medium); }
+/* Instructions: the last-updated line sits close under the field; the buttons a step further down */
+.laTabPage .laInstructionsEdit { gap: var(--spacing-large); }
+.laTabPage .laFieldGroup { display: flex; flex-direction: column; gap: var(--spacing-xsmall); }
+/* Under the Instructions field: last updated at the start, the count at the end (alone, it stays at the end) */
+.laTabPage .laFieldMeta { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
+.laTabPage .laFieldMeta .laCount { margin-inline-start: auto; line-height: 1.5; }
 
 /* Inputs (common/Input) */
 .laTabPage .sefaria-input-label { color: var(--text-primary); }
@@ -19517,6 +19523,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 
 /* Buttons. Hover styles only where there is a mouse, so they do not stick after a tap */
 .laTabPage .laActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-small); }
+.laTabPage .laInstructionsActions { justify-content: space-between; } /* Update at the start, Clear at the end */
 .laTabPage .laButton { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--spacing-small); min-height: var(--spacing-4xlarge); padding: 0 var(--spacing-large); border-radius: var(--radius-xsmall); font: 600 14px/1 var(--english-sans-serif-font-family); cursor: pointer; white-space: nowrap; }
 /* The Hebrew interface takes the Hebrew sans-serif (the tab and its buttons name the English one). */
 .interface-hebrew .laTabPage, .interface-hebrew .laTabPage .laButton { font-family: var(--hebrew-sans-serif-font-family); }
@@ -19560,5 +19567,10 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   .laTabPage .laProfileList { padding: var(--spacing-large); }
   .laTabPage .laSkeleton { padding: var(--spacing-large); }
   .laTabPage .laButton { min-height: var(--spacing-5xlarge); white-space: normal; } /* a long translated label wraps */
+  .laTabPage .laInstructionsActions .laButton { padding-inline: var(--spacing-medium); } /* Update and Clear fit side by side on a phone */
   .laTabPage .laDialogActions { flex-direction: column; }
+}
+/* Narrower than a 375px phone, Update and Clear would nearly touch: one above the other */
+@media (max-width: 374px) {
+  .laTabPage .laInstructionsActions { flex-direction: column; align-items: flex-start; }
 }

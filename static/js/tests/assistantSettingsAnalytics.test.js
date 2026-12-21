@@ -240,6 +240,7 @@ describe('Instructions (sent only by Update or Clear)', () => {
     withSaved('Old');
     await render();
     await act(async () => Simulate.click(q('#laInstructionsClear')));
+    await act(async () => Simulate.click(q('[role="alertdialog"] .laButtonDanger')));
     await flush();
     expect(actionsSent()).toEqual([{ action: 'instructions_cleared', status: 'success', error: undefined }]);
   });

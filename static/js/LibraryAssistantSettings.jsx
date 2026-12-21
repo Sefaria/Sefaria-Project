@@ -97,6 +97,18 @@ const STRINGS = {
   get clearText() {
     return L('assistant_settings.clear_profile_dialog.body');
   },
+  get clearConfirm() {
+    return L('assistant_settings.clear_profile_dialog.confirm.button');
+  },
+  get clearInstructionsTitle() {
+    return L('assistant_settings.clear_instructions_dialog.title');
+  },
+  get clearInstructionsText() {
+    return L('assistant_settings.clear_instructions_dialog.body');
+  },
+  get clearInstructionsConfirm() {
+    return L('assistant_settings.clear_instructions_dialog.confirm.button');
+  },
   get cancel() {
     return L('developer.common.cancel.button');
   },
@@ -339,8 +351,9 @@ const SaveStatus = ({ saving, saved, draft = 'clean' }) => (
   </p>
 );
 
-/* Developer settings' delete dialog: the same keys and focus (Cancel first, Escape closes). */
-const ClearDialog = ({ onClear, onCancel }) => {
+/* Developer settings' delete dialog: the same keys and focus (Cancel first, Escape closes). Clear profile and
+   Clear instructions each pass their own title, text and confirm label. */
+const ClearDialog = ({ title, text, confirm, onClear, onCancel }) => {
   const cancelRef = useRef(null);
   useDialogKeys(cancelRef, onCancel);
   return (
@@ -358,14 +371,14 @@ const ClearDialog = ({ onClear, onCancel }) => {
     >
       <section className="laDialog">
         <h3 id="laClearTitle">
-          <T>{STRINGS.clearTitle}</T>
+          <T>{title}</T>
         </h3>
         <p id="laClearText">
-          <T>{STRINGS.clearText}</T>
+          <T>{text}</T>
         </p>
         <div className="laDialogActions">
           <button type="button" className="laButton laButtonDanger" onClick={onClear}>
-            <T>{L('assistant_settings.clear_profile_dialog.confirm.button')}</T>
+            <T>{confirm}</T>
           </button>
           <button type="button" className="laButton laButtonSecondary" ref={cancelRef} onClick={onCancel}>
             <T>{STRINGS.cancel}</T>
@@ -454,6 +467,7 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   // The last Instructions text sent (queuedDraft), as state too, so Update and Clear know when there is nothing to do.
   const [queued, setQueued] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmClearInstructions, setConfirmClearInstructions] = useState(false);
   const [editRequest, setEditRequest] = useState('');
   const [editing, setEditing] = useState(false);
   // Set at once (state lags a render), so a double click or a second Enter cannot send the edit twice.
@@ -692,7 +706,10 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
   }, [active]);
   // A dialog left open on a tab that was switched away from would keep taking the Tab key.
   useEffect(() => {
-    if (!active) setConfirmClear(false);
+    if (!active) {
+      setConfirmClear(false);
+      setConfirmClearInstructions(false);
+    }
   }, [active]);
 
   const act = async (action, body, accept, sendOpts) => {
@@ -899,23 +916,29 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
           onChange={(enabled) => flip('instructions', enabled, 'toggle', { target: 'instructions', enabled })}
         />
         <div className={'laBody' + (instructionsOn ? '' : ' laBodyOff')}>
-          {/* As in the Profile card: Update under the field it sends, Clear beside the last-updated line. */}
-          <div className="laEdit">
-            <Input
-              id="laInstructionsText"
-              multiline
-              rows={4}
-              aria-labelledby="laInstructions-label"
-              placeholder={STRINGS.instructionsPlaceholder}
-              value={draft}
-              disabled={!instructionsOn}
-              dir="auto"
-              onChange={(e) => onDraft(e.target.value)}
-              error={over ? STRINGS.tooLong : null}
-              aria-describedby="laInstructionsText-count"
-              fieldAddon={<Counter id="laInstructionsText-count" length={draft.length} />}
-            />
-            <div className="laActions">
+          {/* Right under the field, one line: when it was last updated at the start, the count at the end (the count
+              is read with the field). Under that, Update and Clear side by side. */}
+          <div className="laEdit laInstructionsEdit">
+            <div className="laFieldGroup">
+              <Input
+                id="laInstructionsText"
+                multiline
+                rows={4}
+                aria-labelledby="laInstructions-label"
+                placeholder={STRINGS.instructionsPlaceholder}
+                value={draft}
+                disabled={!instructionsOn}
+                dir="auto"
+                onChange={(e) => onDraft(e.target.value)}
+                error={over ? STRINGS.tooLong : null}
+                aria-describedby="laInstructionsText-count"
+              />
+              <div className="laFieldMeta">
+                <p className="laMeta">{lastUpdated(instructions.updatedAt, instructions.updatedAt && 'by_you')}</p>
+                <Counter id="laInstructionsText-count" length={draft.length} />
+              </div>
+            </div>
+            <div className="laActions laInstructionsActions">
               <button
                 type="button"
                 id="laInstructionsUpdate"
@@ -925,25 +948,26 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
               >
                 <T>{STRINGS.updateInstructions}</T>
               </button>
+              <button
+                type="button"
+                id="laInstructionsClear"
+                className="laButton laButtonDangerSecondary"
+                disabled={!instructionsOn || (!draft && !queued)}
+                // Saved instructions are asked about first; text only typed, never sent, just empties.
+                onClick={() => (queued ? setConfirmClearInstructions(true) : saveInstructions(''))}
+              >
+                <T>{STRINGS.clearInstructions}</T>
+              </button>
             </div>
-          </div>
-          <div className="laMetaRow">
-            <p className="laMeta">{lastUpdated(instructions.updatedAt, instructions.updatedAt && 'by_you')}</p>
-            <button
-              type="button"
-              id="laInstructionsClear"
-              className="laButton laButtonDangerSecondary"
-              disabled={!instructionsOn || (!draft && !queued)}
-              onClick={() => saveInstructions('')}
-            >
-              <T>{STRINGS.clearInstructions}</T>
-            </button>
           </div>
         </div>
       </section>
 
       {confirmClear ? (
         <ClearDialog
+          title={STRINGS.clearTitle}
+          text={STRINGS.clearText}
+          confirm={STRINGS.clearConfirm}
           onCancel={() => {
             AssistantAnalytics.clicked('cancel_clear_profile');
             setConfirmClear(false);
@@ -952,6 +976,18 @@ const Personalization = ({ base, token, off, onSaving, onDirty, onUnavailable, a
             setConfirmClear(false);
             setChanged(null);
             await act('clear_profile');
+          }}
+        />
+      ) : null}
+      {confirmClearInstructions ? (
+        <ClearDialog
+          title={STRINGS.clearInstructionsTitle}
+          text={STRINGS.clearInstructionsText}
+          confirm={STRINGS.clearInstructionsConfirm}
+          onCancel={() => setConfirmClearInstructions(false)}
+          onClear={() => {
+            setConfirmClearInstructions(false);
+            saveInstructions('');
           }}
         />
       ) : null}

@@ -96,6 +96,8 @@ const check = (el, checked) =>
 // The Instructions card's buttons.
 const update = () => act(async () => Simulate.click(q('#laInstructionsUpdate')));
 const clear = () => act(async () => Simulate.click(q('#laInstructionsClear')));
+// Saved Instructions are asked about first: the dialog's own Clear instructions button sends them.
+const confirmClear = () => act(async () => Simulate.click(q('[role="alertdialog"] .laButtonDanger')));
 
 beforeEach(() => {
   global.fetch = jest.fn(() => reply(state()));
@@ -393,7 +395,11 @@ describe('LibraryAssistantSettings', () => {
     expect(q('#laInstructionsText').value).toBe('Short answers.');
     global.fetch.mockImplementation(() => reply(state()));
     await clear();
+    expect(q('[role="alertdialog"]')).not.toBeNull();
+    expect(actions()).not.toContain('set_instructions');
+    await confirmClear();
     await flush();
+    expect(q('[role="alertdialog"]')).toBeNull();
     expect(sent(1)).toEqual({ userId: 'tok', action: 'set_instructions', text: '' });
     expect(q('#laInstructionsText').value).toBe('');
     expect(q('.laSaveStatus').textContent).toBe('Changes saved');
@@ -405,6 +411,7 @@ describe('LibraryAssistantSettings', () => {
     await type(q('#laInstructionsText'), 'never sent');
     await clear();
     await flush();
+    expect(q('[role="alertdialog"]')).toBeNull();
     expect(q('#laInstructionsText').value).toBe('');
     expect(actions()).not.toContain('set_instructions');
     expect(q('.laSaveStatus').textContent).toBe('');
