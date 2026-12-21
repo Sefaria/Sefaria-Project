@@ -12,14 +12,14 @@ from django.core import signing
 from django.http import JsonResponse
 from docx.opc.exceptions import PackageNotFoundError
 
-from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
-from sefaria.google_storage_manager import GoogleStorageManager
-from sefaria.helper.community_book_parser import (
+from sefaria.community_books.parser import (
     ParseError,
     build_jagged_array,
     build_schema,
     parse_document,
 )
+from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
+from sefaria.google_storage_manager import GoogleStorageManager
 from sefaria.model import Index, IndexSet, Version, VersionSet, library
 from sefaria.model.notification import Notification
 from sefaria.model.text import process_index_change_in_core_cache

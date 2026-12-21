@@ -34,7 +34,7 @@ from django.test import RequestFactory, TestCase
 from api import community_books as cb_views
 from api.community_books import CommunityBookStatus, can_view_community_book, is_community_book_publicly_readable
 from reader import views as reader_views
-from sefaria.helper.community_book_parser import Chapter, ParseResult
+from sefaria.community_books.parser import Chapter, ParseResult
 from sefaria.model import Category, Index, Ref, Version, VersionState, library
 from sefaria.search import TextIndexer
 from sefaria.system.database import db

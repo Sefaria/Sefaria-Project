@@ -4,7 +4,7 @@ import pytest
 from docx import Document as DocxDocument
 from docx.enum.style import WD_STYLE_TYPE
 
-from sefaria.helper.community_book_parser import (
+from sefaria.community_books.parser import (
     Chapter,
     ParseError,
     ParseResult,
