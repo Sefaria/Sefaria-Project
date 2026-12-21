@@ -118,6 +118,29 @@ test.describe('Community books — upload, moderation and hostile files', () => 
     await anonymous.dispose();
   });
 
+  test('CB-002b: the uploader reads the unapproved book and its status banner; anonymous sees no text', async ({
+    context,
+    browser,
+  }) => {
+    test.setTimeout(t(120000));
+    const bookUrl = `${LIBRARY}${bookPath(BOOK_TITLE)}`;
+    const sectionUrl = `${LIBRARY}${bookPath(`${BOOK_TITLE} 1`)}`;
+
+    const uploader = await goToPageWithUser(context, bookUrl, BROWSER_SETTINGS.enUser);
+    const errors: string[] = [];
+    uploader.on('pageerror', (error) => errors.push(error.message));
+    await expect(uploader.locator('.communityBookStatusBanner')).toContainText('Pending Review', { timeout: t(30000) });
+    await uploader.goto(sectionUrl);
+    await expect(uploader.getByText(SECTION_TEXTS[0]).first()).toBeVisible({ timeout: t(30000) });
+    expect(errors).toEqual([]);
+
+    const anonymousContext = await browser.newContext({ ignoreHTTPSErrors: true });
+    const anonymous = await anonymousContext.newPage();
+    await anonymous.goto(sectionUrl);
+    await expect(anonymous.getByText(SECTION_TEXTS[0])).toHaveCount(0);
+    await anonymousContext.close();
+  });
+
   test('CB-003: after the uploader fetched the same URL, an anonymous fetch still gets no text', async () => {
     const uploader = await apiAs(BROWSER_SETTINGS.enUser);
     await uploader.get(sectionApiPath(BOOK_TITLE));
