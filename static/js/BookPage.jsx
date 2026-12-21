@@ -171,7 +171,8 @@ class BookPage extends Component {
   render() {
     const title = this.props.title;
     const index = Sefaria.index(title);
-    const communityStatus = index ? index.submissionStatus : null;
+    // The Index record the TOC gives the client has no community fields; the index details (/api/v2/index) do.
+    const communityBook = (this.state.indexDetails && this.state.indexDetails.communityBook) || null;
     const heTitle = index ? index.heTitle : title;
     const category = this.props.category;
     const isDictionary = this.state.indexDetails && !!this.state.indexDetails.lexiconName;
@@ -244,11 +245,11 @@ class BookPage extends Component {
     return (
       <div className={classes}>
         <CategoryColorLine category={category} />
-        {communityStatus && (
+        {communityBook && (
           <CommunityBookStatusBanner
-            submissionStatus={communityStatus}
-            rejectionReason={index.rejectionReason}
-            submittedBy={index.submittedBy}
+            submissionStatus={communityBook.status}
+            rejectionReason={communityBook.rejectionReason}
+            submittedBy={communityBook.submittedBy}
           />
         )}
         {this.props.compare ? (

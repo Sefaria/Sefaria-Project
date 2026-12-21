@@ -203,6 +203,15 @@ def test_gate_name_api_still_resolves_approved_book(books, fake_completer):
     assert (body["is_ref"], body["index"]) == (True, APPROVED)
 
 
+def test_approved_index_details_carry_the_status_the_book_page_banner_reads(books):
+    # static/js/BookPage.jsx reads communityBook from the index details, not from the TOC's Index.
+    body = _get_json(_url(APPROVED, "/api/v2/index/{u}"), AnonymousUser())
+    assert (body["communityBook"]["status"], body["communityBook"]["submittedBy"]) == (
+        CommunityBookStatus.APPROVED,
+        UPLOADER.id,
+    )
+
+
 def test_gate_hides_pending_book_page_from_anonymous(books):
     assert _get(_url(PENDING, "/{u}.1"), AnonymousUser()) == 404
 
