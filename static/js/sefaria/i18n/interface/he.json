@@ -1090,5 +1090,8 @@
     "my_siddur.menu_note_title": "הסידור שלך נשמר",
     "my_siddur.menu_note_body": "לחיצה על {name} בתפריט תחזיר אותך בדיוק לנוסח שלך.",
     "assistant_settings.instructions.clear.button": "איפוס הוראות",
-    "assistant_settings.instructions.edit.button": "עדכון הוראות"
+    "assistant_settings.instructions.edit.button": "עדכון הוראות",
+    "assistant_settings.clear_instructions_dialog.title": "לאפס את ההוראות?",
+    "assistant_settings.clear_instructions_dialog.body": "ההוראות יימחקו, והעוזר יפסיק לפעול לפיהן מהשאלה הבאה. אי אפשר לבטל פעולה זו.",
+    "assistant_settings.clear_instructions_dialog.confirm.button": "איפוס הוראות"
 }
