@@ -11,7 +11,7 @@
 # Needs the one-time root prep (hosts www.sefaria.test and voices.sefaria.test -> 127.0.0.1, certutil)
 # and $HOME/sefaria-e2e/e2e.env (mode 600, untracked); the first run writes it with local test values.
 # build/ci/start-e2e-app.sh overwrites sefaria/local_settings.py; the original is kept in
-# $E2E_HOME/local_settings.original.py and put back by `down`.
+# $E2E_HOME/local_settings.original.py and put back once the app is up (it preloads its settings) and by `down`.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -59,6 +59,7 @@ SHIM
   chmod +x "$shim/tar"
   WORK="$MONGO_WORK" PATH="$shim:$PATH" bash build/ci/restore-test-mongo.sh
   rm -rf "$shim"
+  restore_settings
 }
 
 ensure_mongo() {
@@ -120,6 +121,7 @@ up() {
   ensure_mongo
   if stack_is_up; then
     echo "stack already up: https://www.sefaria.test, https://voices.sefaria.test"
+    restore_settings
     return
   fi
   if [ -f "$SETTINGS" ] && ! grep -q 'E2E_WORK' "$SETTINGS"; then
@@ -133,12 +135,18 @@ up() {
   rm -rf "$shim"
 }
 
+# gunicorn preloads the app, so it keeps the e2e settings it loaded; putting the original back lets
+# pytest and manage.py run in this checkout without E2E_WORK/E2E_SECRET_KEY in the environment.
+restore_settings() {
+  if [ -f "$SETTINGS_BACKUP" ]; then cp "$SETTINGS_BACKUP" "$SETTINGS"; fi
+}
+
 down() {
   if [ -f "$APP_WORK/gunicorn.pid" ]; then kill "$(cat "$APP_WORK/gunicorn.pid")" 2>/dev/null || true; fi
   if [ -f "$APP_WORK/node.pid" ]; then kill "$(cat "$APP_WORK/node.pid")" 2>/dev/null || true; fi
   docker rm -f e2e-nginx e2e-redis >/dev/null 2>&1 || true
   docker stop test-mongo >/dev/null 2>&1 || true
-  if [ -f "$SETTINGS_BACKUP" ]; then cp "$SETTINGS_BACKUP" "$SETTINGS"; fi
+  restore_settings
   echo "stack down (the restored Mongo data stays in $MONGO_WORK/data)"
 }
 
