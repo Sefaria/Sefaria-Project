@@ -44,6 +44,9 @@ import { loadGoogleIdentity } from "~/lib/auth/sdk";
 import { SSO_CONFIG } from "~/lib/config";
 import { collectGarbage, persistHydrated } from "~/lib/cache/persisters";
 import appCss from "~/features/shell/App.module.css";
+// Sefaria/design-system (pinned in package.json): core values, then the semantic names components use
+import dsCore from "@sefaria/design-system/core.css?url";
+import dsSemantic from "@sefaria/design-system/semantic.css?url";
 import tokens from "~/ui/tokens/tokens.css?url";
 import fonts from "~/ui/tokens/fonts.css?url";
 import base from "~/ui/tokens/base.css?url";
@@ -117,7 +120,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   notFoundComponent: NotFoundPage,
   head: ({ matches }) => {
     // a standalone page (compare.html) has no viewport meta and loads no site fonts: the browser's own Times, laid out 980px wide on a phone
-    if (isStandalonePage(matches[matches.length - 1]?.pathname ?? "")) return { meta: [{ charSet: "utf-8" }, { title: "Sefaria Reader" }], links: [{ rel: "stylesheet", href: tokens }, { rel: "stylesheet", href: base }] };
+    if (isStandalonePage(matches[matches.length - 1]?.pathname ?? "")) return { meta: [{ charSet: "utf-8" }, { title: "Sefaria Reader" }], links: [{ rel: "stylesheet", href: dsCore }, { rel: "stylesheet", href: dsSemantic }, { rel: "stylesheet", href: tokens }, { rel: "stylesheet", href: base }] };
     return {
     meta: [
       { charSet: "utf-8" },
@@ -138,6 +141,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // Talmud's bold opening words are Taamey Frank Bold: arriving late it would re-wrap the text under the reader
       { rel: "preload", href: "/fonts/Taamey-Frank/TaameyFrankCLM-Bold.ttf", as: "font", type: "font/ttf", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: fonts },
+      { rel: "stylesheet", href: dsCore },
+      { rel: "stylesheet", href: dsSemantic },
       { rel: "stylesheet", href: tokens },
       { rel: "stylesheet", href: base },
       // the Sefaria Labs skin: inert until <html data-skin="labs"> (lab labs_skin)

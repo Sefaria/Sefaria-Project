@@ -74,7 +74,7 @@ const items: LinkedTextItem[] = rashi.segments.map((s) => ({
 export const RashiTextList: Story = {
   render: () => (
     <ConnectionsPanel label="Rashi" back={{ href: `${BASE}?with=Commentary+ConnectionsList`, label: "Commentary" }} onClose={() => {}}>
-      <TextList title={{ en: "Rashi", he: 'רש"י' }} color="var(--sefaria-cat-commentary)" language="english" hideItemTitles items={items} />
+      <TextList title={{ en: "Rashi", he: 'רש"י' }} color="var(--category-commentary-blue)" language="english" hideItemTitles items={items} />
     </ConnectionsPanel>
   ),
 };
@@ -82,7 +82,7 @@ export const RashiTextList: Story = {
 export const RashiTextListHebrew: Story = {
   render: () => (
     <ConnectionsPanel label="Rashi" back={{ href: BASE, label: "Resources" }}>
-      <TextList title={{ en: "Rashi", he: 'רש"י' }} color="var(--sefaria-cat-commentary)" language="hebrew" hideItemTitles items={items} />
+      <TextList title={{ en: "Rashi", he: 'רש"י' }} color="var(--category-commentary-blue)" language="hebrew" hideItemTitles items={items} />
     </ConnectionsPanel>
   ),
 };
@@ -90,7 +90,7 @@ export const RashiTextListHebrew: Story = {
 export const TalmudTextListWithTitles: Story = {
   render: () => (
     <ConnectionsPanel label="Talmud" back={{ href: BASE, label: "Resources" }}>
-      <TextList title={{ en: "Talmud", he: "תלמוד" }} color="var(--sefaria-cat-talmud)" language="english" hideItemTitles={false} items={items.slice(0, 2).map((i) => ({ ...i, sourceRef: "Chagigah 11b:5" }))} />
+      <TextList title={{ en: "Talmud", he: "תלמוד" }} color="var(--category-talmud-gold)" language="english" hideItemTitles={false} items={items.slice(0, 2).map((i) => ({ ...i, sourceRef: "Chagigah 11b:5" }))} />
     </ConnectionsPanel>
   ),
 };

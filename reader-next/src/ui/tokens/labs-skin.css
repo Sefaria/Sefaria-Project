@@ -51,4 +51,17 @@
   --sefaria-color-highlight-soft: var(--sefaria-labs-gold-wash);
   --sefaria-color-border-title: var(--sefaria-labs-gold-bright);
   --sefaria-radius-md: 8px;
+
+  /* The same skin on the design-system names the reader's components use (Sefaria/design-system semantic.css) */
+  --surface-page: var(--sefaria-labs-paper);
+  --text-primary: var(--sefaria-labs-ink);
+  --text-muted: var(--sefaria-labs-ink-muted);
+  --action-primary: var(--sefaria-labs-blue);
+  --action-primary-hover: var(--sefaria-labs-blue-hover);
+  --text-link: var(--sefaria-labs-blue);
+  --border-strong: var(--sefaria-labs-blue);
+  --chatbot-entry: var(--sefaria-labs-spark);
+  --chatbot-entry-hover: var(--sefaria-labs-spark-deep);
+  --surface-selected-accent: var(--sefaria-labs-highlight);
+  --surface-hover-accent: var(--sefaria-labs-gold-wash);
 }

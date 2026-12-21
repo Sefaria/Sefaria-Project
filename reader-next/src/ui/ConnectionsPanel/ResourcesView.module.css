@@ -1,8 +1,8 @@
-.more { display: flex; align-items: center; gap: var(--sefaria-space-3); padding: var(--sefaria-space-2) 0; border: 0; background: none; font: inherit; color: var(--sefaria-color-text); cursor: pointer; }
+.more { display: flex; align-items: center; gap: var(--spacing-medium); padding: var(--spacing-small) 0; border: 0; background: none; font: inherit; color: var(--text-primary); cursor: pointer; }
 .more:hover { text-decoration: underline; }
-.moreIcon { color: var(--sefaria-color-brand); }
-.empty { color: var(--sefaria-color-text-secondary); margin: var(--sefaria-space-4) 0; }
-.topTools { padding-block: var(--sefaria-space-2) var(--sefaria-space-3); }
+.moreIcon { color: var(--action-primary); }
+.empty { color: var(--text-muted); margin: var(--spacing-large) 0; }
+.topTools { padding-block: var(--spacing-small) var(--spacing-medium); }
 
 /* VERIFIED on sefaria.org (1280px): the first tool's text 30px under the header, the headings placed by FilterRow's .heading; "More" in #666 */
 .topTools { padding-block: 0; margin-top: -5px; }

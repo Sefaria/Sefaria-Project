@@ -16,7 +16,7 @@
   line-height: normal;
   color-scheme: light;
   /* the card is always light (the old login card), so its text must resolve in its own scheme, not inherit the page's */
-  color: var(--sefaria-color-text);
+  color: var(--text-primary);
 }
 .card a { text-decoration: underline; }
 .card[data-size="choose"] { min-height: 535px; }
@@ -57,7 +57,7 @@
 }
 
 .sub { text-align: center; font-size: 16px; color: #121212; }
-.sub a { color: var(--sefaria-color-brand, #18345d); }
+.sub a { color: var(--text-link, #18345d); }
 
 .loading { display: inline-flex; align-items: center; gap: 6px; color: #18345d; }
 .spinner {

@@ -10,7 +10,7 @@
 .current { color: var(--sefaria-color-text-dark-grey); pointer-events: none; }
 
 .list { display: block; }
-.story { border-top: 1px solid var(--sefaria-color-border-light); padding: 20px 0; font-family: var(--sefaria-font-text-en); }
+.story { border-top: 1px solid var(--border-default); padding: 20px 0; font-family: var(--sefaria-font-text-en); }
 .titleLine { display: flex; align-items: center; margin-block-end: 10px; }
 .storyTitle { font-size: 18px; color: var(--sefaria-color-text-strong); text-decoration: none; }
 .storyTitle [lang="he"] { font-family: var(--sefaria-font-text-he); font-size: 122%; }

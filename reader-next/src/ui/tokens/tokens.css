@@ -18,10 +18,8 @@
   --sefaria-color-text-list: light-dark(#333333, #d6d6d3);
   --sefaria-color-text-dark-grey: light-dark(#666666, #a3a3a0);
   /* Secondary text on the grey panel-header band. The old #707070 on #e6e6e6 is 3.96:1; this is ≥ 4.5:1 (WCAG AA). */
-  --sefaria-color-text-on-band: light-dark(#575757, #c9c9c5);
   --sefaria-color-surface: light-dark(#ffffff, #1c1c1b);
   --sefaria-color-surface-subtle: light-dark(#fbfbfa, #242423);
-  --sefaria-color-surface-muted: light-dark(#fafafa, #2a2a29);
   --sefaria-color-surface-disabled: light-dark(#f5f5f5, #2f2f2e);
   --sefaria-color-page: light-dark(#ffffff, #121211);
   --sefaria-color-border: light-dark(#e6e6e6, #3a3a38);
@@ -35,7 +33,6 @@
   /* ── Colour: brand & interaction ──────────────────── */
   --sefaria-color-brand: light-dark(#18345d, #8fb4e3);
   --sefaria-color-brand-hover: light-dark(#132b4c, #b3cdee);
-  --sefaria-color-on-brand: light-dark(#ffffff, #0f151c);
   --sefaria-color-voices: light-dark(#518159, #86bd8f);
   --sefaria-color-purple: light-dark(#7c416f, #c58bb8);
   /* the Library Assistant promo: Design's hard-coded purple (#653259, not --sefaria-color-purple) on the old banner strip */
@@ -102,23 +99,6 @@
   --sefaria-color-attention: #cb6158;
 
   /* ── Colour: category palette (use categoryColor() in TS, never these directly) ── */
-  --sefaria-cat-tanakh: #004e5f;
-  --sefaria-cat-commentary: #4b71b7;
-  --sefaria-cat-mishnah: #5a99b7;
-  --sefaria-cat-talmud: #ccb479;
-  --sefaria-cat-midrash: #5d956f;
-  --sefaria-cat-halakhah: #802f3e;
-  --sefaria-cat-kabbalah: #594176;
-  --sefaria-cat-liturgy: #ab4e66;
-  --sefaria-cat-jewish-thought: #7f85a9;
-  --sefaria-cat-tosefta: #00827f;
-  --sefaria-cat-chasidut: #97b386;
-  --sefaria-cat-musar: #7c416f;
-  --sefaria-cat-responsa: #cb6158;
-  --sefaria-cat-second-temple: #c6a7b4;
-  --sefaria-cat-modern-commentary: #b8d4d3;
-  --sefaria-cat-reference: #d4896c;
-  --sefaria-cat-targum: #3b5849;
   --sefaria-cat-sheets: #18345d;
   --sefaria-cat-default: #7f85a9;
 
@@ -187,23 +167,12 @@
   --sefaria-shadow-card: 0 1px 3px rgb(0 0 0 / 0.2);
 
   /* ── Spacing ──────────────────────────────────────── */
-  --sefaria-space-0: 0;
-  --sefaria-space-1: 4px;
-  --sefaria-space-2: 8px;
-  --sefaria-space-3: 12px;
-  --sefaria-space-4: 16px;
-  --sefaria-space-5: 20px;
-  --sefaria-space-6: 24px;
   --sefaria-space-8: 30px;
-  --sefaria-space-10: 44px;
   --sefaria-space-12: 60px;
 
   /* ── Radii & shadows ──────────────────────────────── */
   --sefaria-radius-xs: 2px;
-  --sefaria-radius-sm: 4px;
   --sefaria-radius-md: 6px;
-  --sefaria-radius-lg: 8px;
-  --sefaria-radius-pill: 9999px;
   --sefaria-radius-round: 50%;
   --sefaria-shadow-1: 0 1px 3px rgb(0 0 0 / 0.25);
   --sefaria-shadow-legacy: 0 1px 3px rgb(0 0 0 / 0.2); /* the old site's bar and tooltip shadow (s2.css .readerControls, .tooltip-toggle) */
@@ -225,6 +194,32 @@
   --sefaria-z-toast: 10001;
 }
 
+/*
+ * Dark mode for the Sefaria/design-system names the components use. The design system has no dark values yet, so until it does the
+ * reader keeps its own: each light value is the design system's (its core token), each dark value the one the reader's old token had.
+ * The page is pinned light today (__root.tsx), so this matters only to the dark and sepia themes. Remove each line once the design
+ * system ships its dark value.
+ */
+:root {
+  --text-primary: light-dark(var(--core-neutral-gray-1000), #ededec);
+  --text-secondary: light-dark(var(--core-neutral-gray-700), #c9c9c5);
+  --text-muted: light-dark(var(--core-neutral-gray-550), #a3a3a0);
+  --text-inverse: light-dark(var(--core-base-white), #0f151c);
+  --text-link: light-dark(var(--core-navy-700), #8fb4e3);
+  --action-primary: light-dark(var(--core-navy-700), #8fb4e3);
+  --action-primary-hover: light-dark(var(--core-navy-800), #b3cdee);
+  --surface-page: light-dark(var(--core-base-white), #1c1c1b);
+  --surface-subtle: light-dark(var(--core-neutral-gray-50), #2a2a29);
+  --surface-hover-accent: light-dark(var(--core-blue-100), #1f2b38);
+  --surface-selected-accent: light-dark(var(--core-blue-200), #243649);
+  --border-default: light-dark(var(--core-neutral-gray-200), #333331);
+  --border-strong: light-dark(var(--core-navy-700), #8fb4e3);
+  --feedback-error-text: light-dark(var(--core-validation-red-700), #f0897a);
+  --feedback-error-border: light-dark(var(--core-validation-red-700), #f0897a);
+  --chatbot-entry: light-dark(var(--core-brand-purple-700), #c58bb8);
+  --chatbot-entry-hover: light-dark(var(--core-brand-purple-800), #4a2541);
+}
+
 /* Explicit theme choices win over the OS preference. */
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -234,4 +229,6 @@
   --sefaria-color-page: #fbfbfa;
   --sefaria-color-surface-subtle: #f3f3f1;
   --sefaria-color-highlight-soft: #e3e3e1;
+  --surface-page: #f7f7f7;
+  --surface-hover-accent: #e3e3e1;
 }

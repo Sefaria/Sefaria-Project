@@ -1,4 +1,4 @@
-.header { line-height: normal; position: relative; z-index: 110; background: var(--sefaria-color-surface); box-shadow: 0 1px 3px rgb(0 0 0 / 20%); font-family: var(--sefaria-font-ui-en); }
+.header { line-height: normal; position: relative; z-index: 110; background: var(--surface-page); box-shadow: 0 1px 3px rgb(0 0 0 / 20%); font-family: var(--sefaria-font-ui-en); }
 .header[lang="he"] { font-family: var(--sefaria-font-ui-he); }
 .inner { display: flex; align-items: center; justify-content: space-between; height: 60px; padding-inline: 30px; box-sizing: border-box; }
 .nav { display: flex; align-items: center; gap: 60px; }
@@ -9,22 +9,22 @@
 .logo img[src*="hebrew"] { width: 141px; }
 .links { display: flex; align-items: center; gap: 30px; }
 .link { display: flex; align-items: center; padding: 0; font-size: 16px; font-weight: 500; color: var(--sefaria-color-text-dark-grey); text-decoration: none; }
-.link:hover { color: var(--sefaria-color-text); }
+.link:hover { color: var(--text-primary); }
 /* the old .textLinks .int-en / .int-he nudge */
 .link > span { transform: translateY(0.15em); }
 .header[lang="he"] .link > span { transform: translateY(0.1em); }
 .right { display: flex; align-items: center; gap: 20px; }
 .search { display: flex; align-items: center; gap: 8px; width: 250px; height: 34px; padding-inline: 10px; box-sizing: border-box; background: var(--sefaria-color-border-light); border-radius: 17px; }
-.search input { flex: 1; min-width: 0; border: 0; background: none; font-family: var(--sefaria-font-text-en); font-size: 17px; color: var(--sefaria-color-text); }
+.search input { flex: 1; min-width: 0; border: 0; background: none; font-family: var(--sefaria-font-text-en); font-size: 17px; color: var(--text-primary); }
 .search input:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 4px; }
 .searchBtn { display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; color: var(--sefaria-color-text-dark-grey); font-size: 1.15rem; }
-.signup { display: inline-flex; align-items: center; height: 28px; padding: 6px 12px; box-sizing: border-box; border: 1px solid transparent; border-radius: 6px; line-height: 14px; background: var(--sefaria-color-brand); color: var(--sefaria-color-on-brand); font-size: 14px; text-decoration: none; white-space: nowrap; }
+.signup { display: inline-flex; align-items: center; height: 28px; padding: 6px 12px; box-sizing: border-box; border: 1px solid transparent; border-radius: 6px; line-height: 14px; background: var(--action-primary); color: var(--text-inverse); font-size: 14px; text-decoration: none; white-space: nowrap; }
 .signup:hover { opacity: 0.9; }
 .icons { display: flex; align-items: center; gap: 20px; }
 .icons { color: var(--sefaria-color-text-dark-grey); }
 .icons button { color: inherit; }
-.iconLink { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -3px; padding: 0; border-radius: 6px; color: var(--sefaria-color-text-secondary); }
-.iconLink:hover { color: var(--sefaria-color-text); }
+.iconLink { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -3px; padding: 0; border-radius: 6px; color: var(--text-muted); }
+.iconLink:hover { color: var(--text-primary); }
 .iconLink { color: var(--sefaria-color-text-dark-grey); }
 .mobileBar { display: none; }
 
@@ -60,12 +60,12 @@
   .links { gap: 24px; }
   .icons { gap: 16px; }
   .desktop .logo img { display: none; }
-  .desktop .samech { display: block; width: 19px; height: 25px; background-color: var(--sefaria-color-brand); -webkit-mask: url("/brand/samech-logo.svg") no-repeat; mask: url("/brand/samech-logo.svg") no-repeat; -webkit-mask-size: cover; mask-size: cover; }
+  .desktop .samech { display: block; width: 19px; height: 25px; background-color: var(--action-primary); -webkit-mask: url("/brand/samech-logo.svg") no-repeat; mask: url("/brand/samech-logo.svg") no-repeat; -webkit-mask-size: cover; mask-size: cover; }
 }
 /* The "✦ Library Assistant" pill before the search box (static/css/library-assistant.scss, sefaria.org #3934): white on the assistant's
    purple, as tall as the search box, darker on hover; the full label, then "Ask" below 1159px, hidden below 900px */
-.assistantPill { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border-radius: 250px; background: var(--sefaria-color-purple); color: var(--sefaria-color-on-brand); font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; }
-.assistantPill:hover, .assistantPill:active { background: var(--sefaria-color-promo); color: var(--sefaria-color-on-brand); text-decoration: none; }
+.assistantPill { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border-radius: 250px; background: var(--chatbot-entry); color: var(--text-inverse); font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; }
+.assistantPill:hover, .assistantPill:active { background: var(--chatbot-entry-hover); color: var(--text-inverse); text-decoration: none; }
 .assistantPill:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 .assistantShort { display: none; }
 @media (width <= 1158px) { .assistantLabel { display: none; } .assistantShort { display: inline; } }

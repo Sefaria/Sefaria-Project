@@ -11,8 +11,8 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   font-size: 18px;
   font-family: var(--sefaria-font-text-en, "adobe-garamond-pro", "Crimson Text", Georgia, serif);
-  background: var(--sefaria-color-surface);
-  color: var(--sefaria-color-text);
+  background: var(--surface-page);
+  color: var(--text-primary);
   resize: vertical;
 }
 .view[lang="he"] .noteText { font-family: var(--sefaria-font-text-he, "Taamey Frank", serif); }
@@ -20,7 +20,7 @@
 .deleteNote {
   text-align: center;
   padding: 18px 0;
-  color: var(--sefaria-color-text-secondary, #999);
+  color: var(--text-muted, #999);
   font-size: 15px;
   cursor: pointer;
   font-family: var(--sefaria-font-ui-en);
