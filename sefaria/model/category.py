@@ -314,6 +314,9 @@ class TocTree:
             with skip_bad_record("reset_toc,startup", "TocTree index", record=getattr(i, "title", None), level="error"):
                 if i.categories and i.categories[0] == "_unlisted":  # For the dummy sheet Index record
                     continue
+                cb = getattr(i, "communityBook", None)
+                if cb is not None and (cb.get("status") != "approved" or getattr(i, "hidden", False)):
+                    continue
                 node = self._make_index_node(i, mobile=mobile)
                 cat = self.lookup(i.categories)
                 if not cat:

@@ -23,6 +23,7 @@ from elasticsearch.exceptions import ApiError, NotFoundError
 from elasticsearch.helpers import bulk
 
 import sefaria.model.queue as qu
+from api.community_books import CommunityBookStatus
 from django_topics.models import PoolType
 from django_topics.models import Topic as DjangoTopic
 from sefaria.constants.model import get_direction_from_legacy_lang
@@ -1353,6 +1354,15 @@ class TextIndexer:
                 failed += len(vlist)
                 for v in vlist:
                     cls._add_failed_version(v, "Index missing title", "ValidationError")
+                continue
+
+            if (
+                cls.curr_index.is_community_book
+                and cls.curr_index.communityBook.get("status") != CommunityBookStatus.APPROVED
+            ):
+                skipped += len(vlist)
+                for v in vlist:
+                    cls._add_skipped_version(v, "community_book_not_approved")
                 continue
 
             if for_es:

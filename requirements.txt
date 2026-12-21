@@ -417,3 +417,4 @@ mongomock==4.3.0
 sentinels==1.1.1
     # via mongomock
 ruff==0.17.0
+python-docx==1.2.0

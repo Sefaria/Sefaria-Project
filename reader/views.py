@@ -46,6 +46,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
 import sefaria.tracker as tracker
+from api.community_books import can_view_community_book, is_community_book_publicly_readable
 from powered_by.developer import developer_state, drop_developer_settings, session_login
 from powered_by.developer import settings_enabled as developer_settings_enabled
 from reader.models import UserExperimentSettings, _set_user_experiments, user_has_experiments
@@ -625,6 +626,9 @@ def catchall(request, tref, sheet=None):
         try:
             oref = Ref.instantiate_ref_with_legacy_parse_fallback(tref)
         except InputError:
+            raise Http404
+
+        if not can_view_community_book(oref.index, request.user):
             raise Http404
 
         # If on wrong module, redirect to library module
@@ -1669,6 +1673,20 @@ def menu_page(request, props=None, page="", title="", desc=""):
     )
 
 
+@login_required
+@ensure_csrf_cookie
+def community_upload_page(request):
+    title = _("Upload Your Book")
+    desc = _("Upload your book to Sefaria's community library.")
+    return menu_page(request, page="communityUpload", title=title, desc=desc)
+
+
+def community_upload_guide_page(request):
+    title = _("Community Upload Formatting Guide")
+    desc = _("Learn how to format your book for upload to Sefaria.")
+    return menu_page(request, page="communityUploadGuide", title=title, desc=desc)
+
+
 def _get_user_calendar_params(request):
     if request.user.is_authenticated:
         profile = UserProfile(user_obj=request.user)
@@ -2150,6 +2168,15 @@ def modify_bulk_text_api(request, title):
 @csrf_exempt
 def texts_api(request, tref):
     oref = Ref.instantiate_ref_with_legacy_parse_fallback(tref)
+    if request.method == "GET":
+        # GET is the path Varnish caches keyed on URL alone (cookies stripped --
+        # see helm-chart/sefaria/templates/configmap/varnish-config.yaml), so it
+        # must use the strict, user-agnostic gate. POST/DELETE below are never
+        # cached and carry the real session, so the per-user gate is safe there.
+        if not is_community_book_publicly_readable(oref.index):
+            return jsonResponse({"error": "Text not found."}, status=404)
+    elif not can_view_community_book(oref.index, request.user):
+        return jsonResponse({"error": "Text not found."}, status=404)
     tref = oref.url()
 
     if request.method == "GET":
@@ -2597,8 +2624,19 @@ def index_api(request, title, raw=False):
     ADMIN_TYPE = "ADMIN"
 
     def handle_get_request(request, title, raw):
+        # /api/index, /api/v2/index, and /api/v2/raw/index (all routed here) are
+        # Varnish-cached and cookie-stripped GET paths (see helm-chart/sefaria/
+        # templates/configmap/varnish-config.yaml), so they must use the strict,
+        # user-agnostic community-book gate -- see is_community_book_publicly_readable().
+        try:
+            index = library.get_index(title)
+        except BookNameError:
+            return jsonResponse({"error": "Index not found."}, status=404)
+        if not is_community_book_publicly_readable(index):
+            return jsonResponse({"error": "Index not found."}, status=404)
+
         with_content_counts = bool(int(request.GET.get("with_content_counts", False)))
-        index_record = library.get_index(title).contents(raw=raw, with_content_counts=with_content_counts)
+        index_record = index.contents(raw=raw, with_content_counts=with_content_counts)
 
         if bool(int(request.GET.get("with_related_topics", False))):
             index_record["relatedTopics"] = get_topics_for_book(title, annotate=True)
