@@ -1090,5 +1090,8 @@
     "my_siddur.menu_note_title": "Your siddur is saved",
     "my_siddur.menu_note_body": "Tap {name} in the menu to get back to your nusach anytime.",
     "assistant_settings.instructions.clear.button": "Clear instructions",
-    "assistant_settings.instructions.edit.button": "Update instructions"
+    "assistant_settings.instructions.edit.button": "Update instructions",
+    "assistant_settings.clear_instructions_dialog.title": "Clear your instructions?",
+    "assistant_settings.clear_instructions_dialog.body": "Your instructions will be deleted, and the assistant will stop following them from your next question. This can’t be undone.",
+    "assistant_settings.clear_instructions_dialog.confirm.button": "Clear instructions"
 }
