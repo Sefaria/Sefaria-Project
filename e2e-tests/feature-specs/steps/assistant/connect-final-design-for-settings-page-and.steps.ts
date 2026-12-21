@@ -268,3 +268,16 @@ When('I update the instructions', async ({ visitor }) => {
   // From: e2e-tests/feature-specs/features/assistant/connect-final-design-for-settings-page-and.feature:132:5
   throw new Error('Step not implemented yet: And I update the instructions');
 });
+
+// Stubs added by CI (build/ci/bdd-stubs) for e2e-tests/feature-specs/features/assistant/connect-final-design-for-settings-page-and.feature.
+Then('I see no dialog', async ({ visitor }) => {
+  // Step: Then I see no dialog
+  // From: e2e-tests/feature-specs/features/assistant/connect-final-design-for-settings-page-and.feature:170:5
+  throw new Error('Step not implemented yet: Then I see no dialog');
+});
+
+Then('{string} is empty', async ({ visitor }, arg: string) => {
+  // Step: And "assistant_settings.instructions.title" is empty
+  // From: e2e-tests/feature-specs/features/assistant/connect-final-design-for-settings-page-and.feature:171:5
+  throw new Error('Step not implemented yet: And "assistant_settings.instructions.title" is empty');
+});
