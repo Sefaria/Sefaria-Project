@@ -1012,7 +1012,7 @@
     "assistant_settings.last_updated.by_assistant_on_request": "Last updated {time} by the assistant, at your request",
     "assistant_settings.last_updated.by_you": "Last updated {time} by you",
     "assistant_settings.clear_profile_dialog.title": "Clear your profile?",
-    "assistant_settings.clear_profile_dialog.body": "The assistant forgets everything it has learned about you and starts again from your next question. This can’t be undone.",
+    "assistant_settings.clear_profile_dialog.body": "The assistant will forget everything it has learned about you and will start again from your next question. This can’t be undone.",
     "assistant_settings.clear_profile_dialog.confirm.button": "Clear profile",
     "assistant_settings.instructions.title": "Your instructions",
     "assistant_settings.instructions.hint": "The Library Assistant will keep these in mind as it responds to you.",
