@@ -320,3 +320,15 @@ export async function getBulkCommunityBooks(ids) {
   });
   return _parseJson(response, 'getBulkCommunityBooks failed');
 }
+
+/**
+ * Read an unapproved book as its uploader or a moderator. The payload is per user and uncached; it is kept in
+ * Sefaria's separate preview store, never in the shared text or index caches.
+ *
+ * @param {string} title — the book's title
+ * @param {string} [ref] — a ref inside the book; without one only the index details are served
+ * @returns {Promise<{index: Object, text: Object|null}>} — rejects with the 404 for anyone who may not read it
+ */
+export function getCommunityBookPreview(title, ref) {
+  return Sefaria._fetchCommunityPreview(title, ref);
+}

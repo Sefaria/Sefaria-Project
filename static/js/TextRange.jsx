@@ -417,7 +417,7 @@ class TextRange extends Component {
     const displaySidebarNumber =
       this.props.inlineReference &&
       this.props.inlineReference['data-commentator'] ===
-        Sefaria.index(Sefaria.parseRef(this.props.sref).index).collectiveTitle;
+        Sefaria.index(Sefaria.parseRef(this.props.sref).index)?.collectiveTitle;
     if (displaySidebarNumber) {
       let enDisplayValue, heDisplayValue;
       if (this.props.inlineReference['data-label']) {
