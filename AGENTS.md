@@ -33,8 +33,8 @@ docs/
 
 ## Navigation — "Load this doc when working on X"
 
-| Working on...                                       | Start here                                                                                   |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Working on...                                       | Start here                                                                       |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Any data model, Ref, Index, Version, schema         | [`docs/model/README.md`](./docs/model/README.md)                                 |
 | Django views, URL routing, subdomains               | [`docs/sefaria/views_and_routing.md`](./docs/sefaria/views_and_routing.md)       |
 | Source sheets                                       | [`docs/sefaria/sheets.md`](./docs/sefaria/sheets.md)                             |
@@ -48,7 +48,7 @@ docs/
 | Reader views (the main reading app)                 | [`docs/reader/README.md`](./docs/reader/README.md)                               |
 | API, sourcesheets, chatbot, guides, etc.            | [`docs/apps/README.md`](./docs/apps/README.md)                                   |
 | Scripts / one-off jobs                              | [`docs/scripts.md`](./docs/scripts.md)                                           |
-| Production slowness / performance incidents         | [`docs/runbooks/performance-triage.md`](./docs/runbooks/performance-triage.md)               |
+| Production slowness / performance incidents         | [`docs/runbooks/performance-triage.md`](./docs/runbooks/performance-triage.md)   |
 | Config, exports, stats, sitemap, image gen          | [`docs/sefaria/config_and_utilities.md`](./docs/sefaria/config_and_utilities.md) |
 
 ## Core Conventions Every Agent Should Know
