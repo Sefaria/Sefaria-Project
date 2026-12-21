@@ -111,6 +111,9 @@ def main():
         assert '== "429"' in text, "Lua rewrite checks the 429 status"
         assert '"retry-after"' in text, "Lua rewrite checks retry-after"
         assert "b:length() == 0" in text, "Lua rewrite checks for an empty body (the gateway's own reply)"
+        assert "Retry-After header" in text and "developers@sefaria.org" in text, (
+            "429 body tells the caller when to retry and whom to ask about limits"
+        )
     assert not lua_429_entries("authService.rateLimit.enabled=false"), "no 429 Lua rewrite when rate limiting is off"
     assert all("shadowMode" not in r for r in rs), "no shadowMode by default"
     assert all("xRateLimitHeaders" not in r for r in rs), "no xRateLimitHeaders by default"

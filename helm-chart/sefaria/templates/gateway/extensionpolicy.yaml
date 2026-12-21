@@ -62,7 +62,7 @@ spec:
           if h:get(":status") == "429" and retry_after and retry_after ~= "" then
             local b = response_handle:body()
             if b == nil or b:length() == 0 then
-              local body = '{"error":"Too many requests for this caller in the current window, or its monthly quota is used up.","code":"rate_limited","help":"{{ .Values.authService.helpURL }}rate_limited"}'
+              local body = '{"error":"Too many requests. You\'ve reached your rate limit; try again after the time in the Retry-After header. To ask about limits, contact developers@sefaria.org.","code":"rate_limited","help":"{{ .Values.authService.helpURL }}rate_limited"}'
               response_handle:body(true):setBytes(body)
               h:replace("content-type", "application/json")
               h:remove("content-encoding")
