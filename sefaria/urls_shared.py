@@ -229,6 +229,7 @@ shared_patterns = [
     path("api/community-books/<path:title>/approve", community_book_views.approve, name="community_books_approve"),
     path("api/community-books/<path:title>/reject", community_book_views.reject, name="community_books_reject"),
     path("api/community-books/<path:title>/withdraw", community_book_views.withdraw, name="community_books_withdraw"),
+    path("api/community-books/<path:title>/preview", community_book_views.preview, name="community_books_preview"),
     path("api/collections/user-collections/<int:user_id>", sheets_views.user_collections_api),
     path("api/collections/upload", sefaria_views.collections_image_upload),
     path("api/collections/for-sheet/<int:sheet_id>", sheets_views.collections_for_sheet_api),

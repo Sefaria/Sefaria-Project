@@ -7,11 +7,19 @@ status and user-facing message."""
 import json
 from functools import wraps
 
+import structlog
 from django.conf import settings
 from django.http import JsonResponse
 
 from sefaria.community_books.clock import SystemClock
-from sefaria.community_books.errors import CommunityBookError, InvalidRequest, MethodNotAllowed, NotAuthenticated
+from sefaria.community_books.errors import (
+    BookNotFound,
+    CommunityBookError,
+    InvalidRequest,
+    MethodNotAllowed,
+    NotAuthenticated,
+)
+from sefaria.community_books.preview import CommunityBookPreview, PreviewRequest
 from sefaria.community_books.service import (
     Action,
     CommunityBookService,
@@ -24,7 +32,12 @@ from sefaria.community_books.service import (
 )
 from sefaria.community_books.statuses import CommunityBookStatus
 from sefaria.community_books.storage import get_storage
+from sefaria.model import Ref
+from sefaria.model.text_request_adapter import TextRequestAdapter
 from sefaria.system.decorators import catch_error_as_json
+from sefaria.system.exceptions import InputError
+
+logger = structlog.get_logger(__name__)
 
 __all__ = [
     "approve",
@@ -33,6 +46,7 @@ __all__ = [
     "confirm",
     "is_community_book_publicly_readable",
     "list_books",
+    "preview",
     "reject",
     "upload",
     "withdraw",
@@ -47,6 +61,51 @@ def get_service() -> CommunityBookService:
         ledger=ConfirmationLedger(),
         settings=settings,
     )
+
+
+def get_preview() -> CommunityBookPreview:
+    return CommunityBookPreview(
+        repository=IndexRepository(),
+        settings=settings,
+        read_index=_read_index,
+        resolve_ref=_resolve_ref,
+        read_text=_read_text,
+    )
+
+
+def _read_index(idx) -> dict:
+    """The /api/v2/index body (index_api in reader/views.py)."""
+    return idx.contents()
+
+
+def _resolve_ref(tref: str):
+    """Parses a ref as /api/v3/texts does; any failure is the caller's bad ref."""
+    try:
+        return Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False)
+    except InputError:
+        raise
+    except Exception as e:
+        raise InputError(str(e)) from e
+
+
+def _read_text(oref, request: PreviewRequest) -> dict:
+    """The /api/v3/texts body, built as api.views.Text.get builds it."""
+    from api.views import Text
+
+    if oref.is_empty() and not oref.index_node.is_virtual:
+        raise BookNotFound(f"We have no text for {oref}.")
+    if request.return_format not in Text.RETURN_FORMATS:
+        raise InvalidRequest(f"return_format should be one of those formats: {Text.RETURN_FORMATS}.")
+    versions_params = [Text.split_piped_params(v) for v in request.versions or ("primary",)]
+    adapter = TextRequestAdapter(oref, versions_params, request.fill_in_missing_segments, request.return_format)
+    try:
+        data = adapter.get_versions_for_query()
+    except Exception as e:
+        logger.exception("community_book_preview_text_failed", ref=oref.normal())
+        raise InvalidRequest("Could not read this text") from e
+    text_view = Text()
+    text_view.oref = oref
+    return text_view._handle_warnings(data)
 
 
 def _error_response(error: CommunityBookError) -> JsonResponse:
@@ -159,3 +218,31 @@ def reject(request, title):
 def withdraw(request, title):
     status = get_service().transition(request.user, title, Action.WITHDRAW)
     return JsonResponse({"status": status})
+
+
+def _no_store(view):
+    """Every preview response is per user: never cached by Varnish, a CDN or the browser."""
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        response = view(request, *args, **kwargs)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    return wrapper
+
+
+@_no_store
+@endpoint("GET", require_auth=False)
+def preview(request, title):
+    """An unapproved book for its uploader or a moderator; the same 404 for anyone else."""
+    preview_request = PreviewRequest(
+        title=title,
+        ref=request.GET.get("ref") or None,
+        versions=tuple(request.GET.getlist("version")),
+        fill_in_missing_segments=bool(
+            _int_param(request.GET.get("fill_in_missing_segments"), 0, "fill_in_missing_segments")
+        ),
+        return_format=request.GET.get("return_format", "default"),
+    )
+    return JsonResponse(get_preview().read(request.user, preview_request))
