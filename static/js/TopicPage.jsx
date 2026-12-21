@@ -74,17 +74,19 @@ const fetchBulkSheet = (inSheets) => {
   });
 };
 
+const COMMUNITY_BOOK_REF_PREFIX = 'CommunityBook ';
+
+const communityBookTitle = (ref) =>
+  ref.startsWith(COMMUNITY_BOOK_REF_PREFIX) ? ref.slice(COMMUNITY_BOOK_REF_PREFIX.length) : ref;
+
 const fetchBulkCommunityBook = (inBooks) => {
-  const ids = inBooks.map((x) => {
-    if (isNaN(x.ref)) {
-      return parseInt(x.ref.replace('CommunityBook ', ''));
-    }
-    return x.ref;
-  });
-  return getBulkCommunityBooks(ids).then((outBooks) => {
+  // Books are identified by title, so the id is the ref without its "CommunityBook " prefix.
+  const titles = inBooks.map((x) => communityBookTitle(String(x.ref)));
+  return getBulkCommunityBooks(titles).then((outBooks) => {
     for (let tempBook of inBooks) {
-      if (outBooks[tempBook.ref]) {
-        outBooks[tempBook.ref].order = tempBook.order;
+      const found = outBooks[communityBookTitle(String(tempBook.ref))];
+      if (found) {
+        found.order = tempBook.order;
       }
     }
     return Object.values(outBooks);

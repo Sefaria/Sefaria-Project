@@ -28,6 +28,7 @@ from sefaria.system.decorators import catch_error_as_json
 
 __all__ = [
     "approve",
+    "bulk_books",
     "can_view_community_book",
     "confirm",
     "is_community_book_publicly_readable",
@@ -133,6 +134,12 @@ def list_books(request):
         limit=_int_param(request.GET.get("limit"), ListQuery.limit, "limit"),
     )
     return JsonResponse(get_service().list_books(request.user, query))
+
+
+@endpoint("GET", require_auth=False)
+def bulk_books(request):
+    titles = [t.strip() for t in request.GET.get("titles", "").split(",") if t.strip()]
+    return JsonResponse(get_service().bulk_books(titles))
 
 
 @endpoint("POST")

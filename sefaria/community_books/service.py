@@ -365,6 +365,20 @@ class IndexRepository:
         return {u.id: (u.first_name or u.username) for u in User.objects.filter(id__in=ids)}
 
 
+def _topic_page_entry(record, names: dict) -> dict:
+    submitter = record.communityBook.get("submittedBy")
+    description = getattr(record, "enDesc", "") or getattr(record, "heDesc", "")
+    return {
+        "sheet_id": record.title,
+        "sheet_title": record.title,
+        "sheet_summary": description,
+        "publisher_name": names.get(submitter, "Unknown"),
+        "publisher_id": submitter,
+        "is_community_book": True,
+        "url": "/" + record.title.replace(" ", "_"),
+    }
+
+
 def _write_version(user_id: int, title: str, version_attrs: dict) -> None:
     """Create the Version empty, then fill it segment by segment through sefaria.tracker.
 
@@ -677,6 +691,20 @@ class CommunityBookService:
                 }
             )
         return books
+
+    def bulk_books(self, titles: list[str]) -> dict:
+        """The approved books among titles, keyed by title, in the shape the topic page's tab reads.
+
+        Never answers for a book that is not approved, whoever asks: the route is cached on its URL."""
+        if len(titles) > MAX_PAGE_SIZE:
+            raise InvalidRequest(f"At most {MAX_PAGE_SIZE} titles may be requested at once")
+        records = []
+        for title in dict.fromkeys(titles):
+            record = self.repository.load(title) if title and len(title) <= MAX_TITLE_LENGTH else None
+            if record and is_community_book_publicly_readable(record) and record.is_community_book:
+                records.append(record)
+        names = self.repository.submitter_names(r.communityBook.get("submittedBy") for r in records)
+        return {r.title: _topic_page_entry(r, names) for r in records}
 
     # Moderation
 

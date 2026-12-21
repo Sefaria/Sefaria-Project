@@ -34,6 +34,7 @@ ENDPOINTS = {
     "upload": (views.upload, "POST", "/api/community-books/upload", ()),
     "confirm": (views.confirm, "POST", "/api/community-books/confirm", ()),
     "list_books": (views.list_books, "GET", "/api/community-books/", ()),
+    "bulk_books": (views.bulk_books, "GET", "/api/community-books/bulk/", ()),
     "approve": (views.approve, "POST", f"/api/community-books/{TITLE}/approve", (TITLE,)),
     "reject": (views.reject, "POST", f"/api/community-books/{TITLE}/reject", (TITLE,)),
     "withdraw": (views.withdraw, "POST", f"/api/community-books/{TITLE}/withdraw", (TITLE,)),
@@ -173,3 +174,39 @@ def test_storage_error_text_is_not_returned(service, repo):
         {"error": "File upload failed. Please try again."},
     )
     assert list(repo.books) == [TITLE]
+
+
+def test_bulk_route_is_registered_ahead_of_the_title_routes():
+    from django.urls import resolve
+
+    match = resolve("/api/community-books/bulk/", urlconf="sefaria.urls_library")
+    assert match.func is views.bulk_books
+
+
+def test_bulk_serves_approved_books_keyed_by_title_to_anyone(repo):
+    repo.add(_book("Approved One", status=CommunityBookStatus.APPROVED, submitted_by=SUBMITTER.id))
+    status, body = _call("bulk_books", AnonymousUser(), query={"titles": "Approved One,Nope"})
+    assert status == 200
+    assert body == {
+        "Approved One": {
+            "sheet_id": "Approved One",
+            "sheet_title": "Approved One",
+            "sheet_summary": "",
+            "publisher_name": f"user{SUBMITTER.id}",
+            "publisher_id": SUBMITTER.id,
+            "is_community_book": True,
+            "url": "/Approved_One",
+        }
+    }
+
+
+@pytest.mark.parametrize("user", [AnonymousUser(), SUBMITTER, MODERATOR], ids=["anonymous", "submitter", "moderator"])
+def test_bulk_never_returns_a_book_that_is_not_approved(user):
+    status, body = _call("bulk_books", user, query={"titles": TITLE})
+    assert (status, body) == (200, {})
+
+
+def test_bulk_caps_the_number_of_titles():
+    status, body = _call("bulk_books", AnonymousUser(), query={"titles": ",".join(f"T{i}" for i in range(101))})
+    assert status == 400
+    assert "At most" in body["error"]
