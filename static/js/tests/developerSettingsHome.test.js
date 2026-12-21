@@ -134,6 +134,14 @@ describe('the home page', () => {
     expect(screen.queryByText(/monthly limit/i)).toBeNull();
     expect(screen.queryByText(/%/)).toBeNull();
   });
+
+  it('shows the monthly usage the API sends, with a chip near the limit', () => {
+    const usage = { semanticSearch: { used: 94000, limit: 100000, resetsAt: '2027-01-10T00:00:00Z' } };
+    openHome({ projects: [project(1, { keys: [key(1)], usage })] });
+    expect(screen.getByText('94% of monthly limit')).toBeTruthy();
+    expect(screen.getByText('Almost at the limit')).toBeTruthy();
+    expect(screen.queryByText(/Cauldron test settings/i)).toBeNull();
+  });
 });
 
 describe('a new project', () => {

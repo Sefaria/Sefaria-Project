@@ -2341,104 +2341,158 @@ const EKeyName = ({ name }) => {
 
 /* The home: a page header, then each project as a section with its keys in a plain table. */
 
-/* Rate limits per project: the tier, its per-minute limit, and the month's semantic searches as a bar that turns
-   yellow from 70% and red from 90%; the words carry the same state, so color is never the only signal. Reads
-   project.limits ({tier, semanticUsed, resetsAt}) when the API sends it. ?limits shows sample tiers and usage so the
-   design can be reviewed before the API has usage. */
-const E_LIMITS_PREVIEW = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('limits');
-const E_TIERS = {
-  developer: { perMinute: 600, semanticPerMonth: 100000 },
-  partner: { perMinute: 6000, semanticPerMonth: 1000000 },
-  mcp: { perMinute: 6000, semanticPerMonth: 1000000 },
-  internal: { perMinute: 60000, semanticPerMonth: 100000000 },
-};
-const E_LIMITS_SAMPLES = [
-  { tier: 'developer', share: 0.36 },
-  { tier: 'developer', share: 0.78 },
-  { tier: 'partner', share: 0.94 },
-  { tier: 'developer', share: 1 },
-];
-const eLimitsOf = (project, index) => {
-  if (project.limits) {
-    return project.limits;
-  }
-  if (!E_LIMITS_PREVIEW) {
-    return null;
-  }
-  const sample = E_LIMITS_SAMPLES[index % E_LIMITS_SAMPLES.length];
-  const used = project.keys.length ? Math.round(E_TIERS[sample.tier].semanticPerMonth * sample.share) : 0;
-  return {
-    tier: sample.tier,
-    semanticUsed: used,
-    resetsAt: new Date(Date.now() + (5 + index * 6) * 86400000).toISOString(),
-  };
-};
-const eLimitsState = (limits) => {
-  const tier = E_TIERS[limits.tier] || E_TIERS.developer;
-  const pct = Math.min(100, Math.round((limits.semanticUsed / tier.semanticPerMonth) * 100));
+/* Usage against the project's monthly limit, Penina's option D: one quiet line under the chips, a small bar and "36% of
+   monthly limit · Resets Dec 26", green, yellow from 70%, red from 90%. It only gets loud near the limit, as a red chip
+   beside the project name; the words carry the state too, so color is never the only signal. */
+
+/* Which of the project's limits the bar measures. Semantic search is the only limit with a monthly cap; the general
+   limit is per minute. The API sends project.usage[E_USAGE_BAR.usageKey] = {used, limit, resetsAt}. */
+const E_USAGE_BAR = { usageKey: 'semanticSearch', sampleLimit: 100000 };
+
+const eUsageOf = (project) => (project.usage && project.usage[E_USAGE_BAR.usageKey]) || null;
+const eUsageLevel = (usage) => {
+  const pct = usage.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
   const he = Sefaria.interfaceLang === 'hebrew';
-  const date = new Date(limits.resetsAt).toLocaleDateString(he ? 'he-IL' : 'en-US', { month: 'short', day: 'numeric' });
-  return { tier, pct, date, level: pct >= 100 ? 'reached' : pct >= 90 ? 'high' : pct >= 70 ? 'mid' : 'low' };
+  const date = new Date(usage.resetsAt).toLocaleDateString(he ? 'he-IL' : 'en-US', { month: 'short', day: 'numeric' });
+  return { pct, date, level: pct >= 90 ? 'high' : pct >= 70 ? 'mid' : 'low' };
 };
-const ELimitsChip = ({ limits }) => {
-  const { level } = eLimitsState(limits);
-  if (level !== 'high' && level !== 'reached') {
+/* Shown once the project has a key, or has used part of its limit even with no keys now: deleting every key doesn't
+   reset usage. */
+const eShowUsage = (project, usage) => !!usage && ((project.keys && project.keys.length > 0) || usage.used > 0);
+
+const EUsageChip = ({ usage }) => {
+  const { pct } = eUsageLevel(usage);
+  if (pct < 90) {
     return null;
   }
   return (
     <span className="devE-usageChip">
-      {tK(level === 'reached' ? 'developer.home.limits.reached.chip' : 'developer.home.limits.near.chip')}
+      {tK(pct >= 100 ? 'developer.home.limits.reached.chip' : 'developer.home.limits.near.chip')}
     </span>
   );
 };
-const ELimits = ({ limits, projectName }) => {
-  const { tier, pct, date, level } = eLimitsState(limits);
-  const fmt = (n) => n.toLocaleString(Sefaria.interfaceLang === 'hebrew' ? 'he-IL' : 'en-US');
-  const email = (
-    <a className="devE-inlineLink" href={'mailto:' + vK('developer.common.developers_email.address')}>
-      {vK('developer.common.developers_email.address')}
-    </a>
-  );
+const EUsage = ({ usage, projectName }) => {
+  const { pct, date, level } = eUsageLevel(usage);
   return (
-    <div className={'devE-limits is-' + level}>
-      <div className="devE-usageLine">
-        <span className="devE-tier">{tK('developer.home.limits.tier.' + limits.tier)}</span>
-        <span className="devE-usageDot" aria-hidden="true">
-          ·
-        </span>
-        <span>{tK('developer.home.limits.per_minute', { count: fmt(tier.perMinute) })}</span>
-        <span className="devE-usageDot" aria-hidden="true">
-          ·
-        </span>
-        <span
-          className="devE-usageMini"
-          role="meter"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-          aria-label={vK('developer.home.limits.meter.aria', { project_name: projectName })}
-          aria-valuetext={vK('developer.home.limits.meter.value.aria', { pct, date })}
-        >
-          <span style={{ width: pct + '%' }} />
-        </span>
-        <span aria-hidden="true">
-          {tK('developer.home.limits.semantic.used', { pct, count: fmt(tier.semanticPerMonth) })}
-        </span>
-        <span className="devE-usageDot" aria-hidden="true">
-          ·
-        </span>
-        <span className="devE-usageReset" aria-hidden="true">
-          {tK('developer.home.limits.resets', { date })}
-        </span>
+    <div className={'devE-usageLine is-' + level}>
+      <span
+        className="devE-usageMini"
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-label={vK('developer.home.limits.meter.aria', { project_name: projectName })}
+        aria-valuetext={vK('developer.home.limits.meter.value.aria', { pct, date })}
+      >
+        <span style={{ width: pct + '%' }} />
+      </span>
+      <span aria-hidden="true">{tK('developer.home.limits.used', { pct })}</span>
+      <span className="devE-usageDot" aria-hidden="true">
+        ·
+      </span>
+      <span className="devE-usageReset" aria-hidden="true">
+        {tK('developer.home.limits.resets', { date })}
+      </span>
+    </div>
+  );
+};
+
+/* Test settings for reviewing the usage line on cauldrons, never on sefaria.org: a floating panel in
+   colours the site never uses, English only. The choice lives in this browser (localStorage) and only changes what
+   this page draws; no data is written. */
+const E_USAGE_TEST_KEY = 'sefariaDeveloperUsageTest';
+const E_USAGE_TEST_CHOICES = [
+  { id: 'real', label: 'Real data' },
+  { id: '0', label: '0%', share: 0 },
+  { id: '36', label: '36%', share: 0.36 },
+  { id: '78', label: '78% (warning)', share: 0.78 },
+  { id: '94', label: '94% (almost at limit)', share: 0.94 },
+  { id: '100', label: '100% (limit reached)', share: 1 },
+  { id: 'mix', label: 'One of each, by project' },
+];
+const eIsTestHost = () => {
+  const host = typeof window !== 'undefined' && window.location && window.location.hostname;
+  return !!host && host.endsWith('.cauldron.sefaria.org');
+};
+const eReadUsageTest = () => {
+  try {
+    return window.localStorage.getItem(E_USAGE_TEST_KEY) || 'real';
+  } catch (e) {
+    return 'real';
+  }
+};
+/* The test host check runs after mount, so the server-rendered page and the first client render agree. */
+const useUsageTest = () => {
+  const [testHost, setTestHost] = useState(false);
+  const [choice, setChoice] = useState('real');
+  useEffect(() => {
+    if (eIsTestHost()) {
+      setTestHost(true);
+      setChoice(eReadUsageTest());
+    }
+  }, []);
+  const choose = (id) => {
+    setChoice(id);
+    try {
+      window.localStorage.setItem(E_USAGE_TEST_KEY, id);
+    } catch (e) {
+      /* ignore */
+    }
+  };
+  return { testHost, choice, choose };
+};
+const eTestUsageOf = (project, index, choice) => {
+  if (choice === 'real') {
+    return eUsageOf(project);
+  }
+  const shares = E_USAGE_TEST_CHOICES.filter((c) => c.share !== undefined).map((c) => c.share);
+  const share =
+    choice === 'mix' ? shares[index % shares.length] : E_USAGE_TEST_CHOICES.find((c) => c.id === choice).share;
+  const limit = E_USAGE_BAR.sampleLimit;
+  return {
+    used: Math.round(limit * share),
+    limit,
+    resetsAt: new Date(Date.now() + 5 * 86400000).toISOString(),
+  };
+};
+const EUsageTestPanel = ({ choice, onChoose }) => {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="devPocPanel" data-open={open ? 'true' : 'false'} lang="en">
+      <button type="button" className="devPocPanelPill" aria-expanded={open} onClick={() => setOpen(true)}>
+        Cauldron test settings
+      </button>
+      <div className="devPocPanelBody">
+        <div className="devPocPanelHeader">
+          <div>
+            <p className="devPocPanelTitle">CAULDRON TEST SETTINGS</p>
+            <p className="devPocPanelSub">
+              Only on test servers, never on sefaria.org. Changes what this page shows in this browser; nothing is
+              saved.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="devPocPanelClose"
+            aria-label="Collapse test settings"
+            onClick={() => setOpen(false)}
+          >
+            Hide
+          </button>
+        </div>
+        <div className="devPocPanelGroup" role="radiogroup" aria-label="Sample usage">
+          <div className="devPocPanelGroupLabel">Monthly usage on every project</div>
+          {E_USAGE_TEST_CHOICES.map((c) => (
+            <label key={c.id} className="devPocPanelChoice">
+              <input type="radio" name="devUsageTest" checked={choice === c.id} onChange={() => onChoose(c.id)} />
+              <span>{c.label}</span>
+            </label>
+          ))}
+          <p className="devPocPanelNote">
+            Projects without keys show the line only above 0%. Sample numbers reset in 5 days.
+          </p>
+        </div>
       </div>
-      {level === 'high' || level === 'reached' ? (
-        <p className="devE-limitsNote">
-          {sK(level === 'reached' ? 'developer.home.limits.reached.body' : 'developer.home.limits.near.body', {
-            date,
-            developers_sefaria_org_link: email,
-          })}
-        </p>
-      ) : null}
     </div>
   );
 };
@@ -3353,6 +3407,7 @@ const EHome = ({
   open,
 }) => {
   const isPhone = useEIsPhone();
+  const usageTest = useUsageTest();
   const [needSite, setNeedSite] = useState(null); // the project whose key someone tried to limit before it had a website
   /* Which project's ⋮ menu is open, for aria-expanded. The menu is a disclosure, not an ARIA menu: no arrow keys. */
   const [menuOpenId, setMenuOpenId] = useState(null);
@@ -3594,13 +3649,13 @@ const EHome = ({
           </table>
         </div>
       ) : null}
-      {E_LIMITS_PREVIEW ? <p className="devE-limitsPreview">{tK('developer.home.limits.preview.note')}</p> : null}
       {/* Each project: its details and actions, then a table of only its keys. */}
       <div className="devE-projects">
         {state.projects.map((project, index) => {
           const host = websiteHost(project.websiteUrl);
           const atLimit = project.keys.length >= (state.maxKeysPerProject || 5);
-          const limits = eLimitsOf(project, index);
+          const usage = eTestUsageOf(project, index, usageTest.choice);
+          const showUsage = eShowUsage(project, usage);
           return (
             <section
               key={project.id}
@@ -3627,7 +3682,7 @@ const EHome = ({
                         · <bdi dir="auto">{project.organization}</bdi>
                       </span>
                     ) : null}
-                    {limits ? <ELimitsChip limits={limits} /> : null}
+                    {showUsage ? <EUsageChip usage={usage} /> : null}
                   </h3>
                   {project.description ? (
                     /* The paragraph follows the interface's direction; bdi keeps a Hebrew description's punctuation
@@ -3791,7 +3846,7 @@ const EHome = ({
                     ) : null}
                   </div>
                 </div>
-                {/* Website and Share chips in one row. */}
+                {/* Website and Share chips on the left, the usage line on the right, in one row. */}
                 <div className="devE-projExtras">
                   {/* The project's two optional extras, as chips: a button until done, then a quiet fact. */}
                   <span className="devE-chips">
@@ -3855,8 +3910,8 @@ const EHome = ({
                       </ETipWrap>
                     )}
                   </span>
+                  {showUsage ? <EUsage usage={usage} projectName={project.name} /> : null}
                 </div>
-                {limits ? <ELimits limits={limits} projectName={project.name} /> : null}
               </div>
               {/* A project with no keys shows only its header, no empty table. */}
               {project.keys.length ? (
@@ -4007,6 +4062,7 @@ const EHome = ({
           );
         })}
       </div>
+      {usageTest.testHost ? <EUsageTestPanel choice={usageTest.choice} onChoose={usageTest.choose} /> : null}
     </div>
   );
 };

@@ -18686,23 +18686,41 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .devE-projExtras { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: -6px; }
 .devPocPage .devE-projExtras .devE-chips { margin-top: 0; }
 
-/* Rate limits on each project, Penina's usage line (2026-11-05/08) with the tier and per-minute limit in front: one
-   quiet line under the chips, the month's semantic searches as a small bar, green, yellow from 70%, red from 90%; a red
-   chip by the name and a contact line near the limit. */
-.devPocPage .devE-limits { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; }
-.devPocPage .devE-usageLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; line-height: 20px; color: #575757; font-variant-numeric: tabular-nums; /* text-secondary */ }
-.devPocPage .devE-tier { font-weight: 500; color: #121212; /* text-primary */ }
+/* Usage, Penina's option D: Website and Share chips, then the usage line all the way on the right, on one row under
+   the project's name and buttons; on narrow cards it wraps under the chips. A red chip by the name near the limit. */
+.devPocPage .devE-usageLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; font-size: 14px; line-height: 20px; color: #575757; font-variant-numeric: tabular-nums; /* text-secondary */ }
+@media (max-width: 842px) { .devPocPage .devE-usageLine { margin-inline-start: 0; } }
 .devPocPage .devE-usageMini { display: inline-block; flex: none; width: 40px; height: 4px; border-radius: 2px; background: #cccccc; overflow: hidden; /* gray-300 */ }
 .devPocPage .devE-usageMini > span { display: block; height: 100%; background: #3fa26a; /* green-700 */ }
-.devPocPage .devE-limits.is-mid .devE-usageMini > span { background: #e6b624; /* feedback-warning */ }
-.devPocPage .devE-limits.is-high .devE-usageMini > span, .devPocPage .devE-limits.is-reached .devE-usageMini > span { background: #c03522; /* feedback-error */ }
+.devPocPage .devE-usageLine.is-mid .devE-usageMini > span { background: #e6b624; /* feedback-warning */ }
+.devPocPage .devE-usageLine.is-high .devE-usageMini > span { background: #c03522; /* feedback-error */ }
 .devPocPage .devE-usageDot { color: #cccccc; /* gray-300 */ }
 .devPocPage .devE-usageReset { color: #707070; /* text-muted */ }
 .devPocPage .devE-usageChip { display: inline-flex; align-items: center; margin-inline-start: 8px; padding: 0 8px; border-radius: 4px; background: #f9ebe9; color: #c03522; font-size: 12px; line-height: 20px; font-weight: 500; vertical-align: middle; /* feedback-error-background, feedback-error-text */ }
-.devPocPage .devE-limitsNote { margin: 0; font-size: 14px; line-height: 20px; color: #575757; /* text-secondary */ }
-.devPocPage .devE-limits.is-reached .devE-limitsNote { color: #c03522; /* feedback-error-text */ }
-.devPocPage .devE-limitsPreview { margin: 0 0 12px; padding: 8px 12px; border: 1px dashed #c03522; border-radius: 4px; font-size: 14px; line-height: 20px; color: #c03522; /* design preview only */ }
 @media (prefers-reduced-motion: no-preference) { .devPocPage .devE-usageMini > span { transition: width .4s ease; } }
+
+/* Cauldron test settings: a floating panel pinned to the viewport, deliberately foreign to the Sefaria palette so
+   nobody reads it as product UI. Rendered only on cauldrons. */
+.devPocPanel { position: fixed; right: 16px; bottom: 16px; z-index: 100001; display: flex; flex-direction: column; align-items: flex-end; direction: ltr; text-align: left; font-size: 13px; pointer-events: none; }
+.devPocPanel *, .devPocPanel *::before, .devPocPanel *::after { box-sizing: border-box; }
+/* fonts.css names a font on every element, so the panel names its own on its descendants. */
+.devPocPanel, .devPocPanel * { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace; }
+.devPocPanelPill, .devPocPanelBody { pointer-events: auto; }
+.devPocPanelPill { appearance: none; -webkit-appearance: none; width: auto; margin: 0; padding: 9px 16px; border: 2px solid #ff2d95; border-radius: 999px; background: #1f2430; color: #ff2d95; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 18px #0000004d; }
+.devPocPanelPill:hover { background: #2b3242; }
+.devPocPanelBody { width: 320px; max-width: calc(100vw - 32px); max-height: min(70vh, 560px); overflow-y: auto; padding: 14px 16px 16px; background: #1f2430; border: 2px solid #ff2d95; border-radius: 10px; color: #e6e8ee; box-shadow: 0 12px 34px #00000059; }
+.devPocPanel[data-open="false"] .devPocPanelBody { display: none; }
+.devPocPanel[data-open="true"] .devPocPanelPill { display: none; }
+.devPocPanelHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.devPocPanel .devPocPanelTitle { margin: 0; color: #ff2d95; font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+.devPocPanel .devPocPanelSub { margin: 6px 0 0; color: #9aa1b1; font-size: 11px; line-height: 1.5; }
+.devPocPanelClose { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: auto; margin: 0; padding: 4px 8px; border: 1px solid #ff2d95; border-radius: 4px; background: transparent; color: #ff2d95; font-size: 11px; line-height: 1.3; text-transform: uppercase; letter-spacing: .06em; cursor: pointer; }
+.devPocPanelClose:hover { background: #ff2d95; color: #1f2430; }
+.devPocPanelGroup { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #ff2d9540; }
+.devPocPanel .devPocPanelGroupLabel { margin-bottom: 2px; color: #ff2d95; font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.devPocPanel .devPocPanelChoice { display: flex; align-items: center; gap: 8px; width: auto; height: auto; min-height: 0; margin: 0; color: #e6e8ee; font-size: 12px; font-weight: 400; line-height: 1.4; cursor: pointer; }
+.devPocPanel input[type="radio"] { appearance: auto; -webkit-appearance: radio; flex-shrink: 0; width: 14px; min-width: 14px; height: 14px; margin: 0; padding: 0; box-shadow: none; accent-color: #ff2d95; cursor: pointer; }
+.devPocPanel .devPocPanelNote { margin: 4px 0 0; color: #9aa1b1; font-size: 11px; line-height: 1.5; }
 
 /* Share form (2026-11-08): About you and the project as filled-in summaries with an Edit link, and the optional
    questions behind one "Tell us more" toggle. Summary card = surface-subtle with border-default, like the chips. */
