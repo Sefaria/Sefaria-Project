@@ -142,6 +142,15 @@ describe('the home page', () => {
     expect(screen.getByText('Almost at the limit')).toBeTruthy();
     expect(screen.queryByText(/Cauldron test settings/i)).toBeNull();
   });
+
+  it('still lets a project at its monthly limit add a key', async () => {
+    const usage = { semanticSearch: { used: 100000, limit: 100000, resetsAt: '2027-01-10T00:00:00Z' } };
+    openHome({ projects: [project(1, { keys: [key(1)], usage })] });
+    expect(screen.getByText('Limit reached')).toBeTruthy();
+    expect(button('Add key').getAttribute('aria-disabled')).toBeNull();
+    await click(button('Add key'));
+    expect(heading(/Create an API key for Project 1/)).toBeTruthy();
+  });
 });
 
 describe('a new project', () => {
