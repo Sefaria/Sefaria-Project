@@ -13718,9 +13718,7 @@
         "operationId": "post-knn-search",
         "summary": "Semantic Search (API key required)",
         "description": "**An API key is required.** Send your Sefaria API key in the `x-api-key` header of every request; you can create a key in Developer Settings on your Sefaria account. Requests without a valid key are rejected with a `401` error.\n\nSearch Sefaria's library by meaning rather than by exact wording. The `query` is converted to an embedding and compared against embeddings of chunks of library text (a k-nearest-neighbors search), so results can match a question or an idea even when they share no words with it. Results are returned in order of similarity, most similar first.\n\nSemantic search alone can miss the most authoritative source on a topic, if that source isn't worded like the query. Set `include_linked_refs` to also surface texts that the top results themselves commonly link to, which is often the authoritative source behind them.\n\nFor keyword search, use the Search endpoint (`/api/search-wrapper`) instead.",
-        "tags": [
-          "AI"
-        ],
+        "tags": ["AI"],
         "security": [
           {
             "ApiKeyAuth": []
@@ -13784,10 +13782,7 @@
                 "description": "The search index that answered the request.",
                 "schema": {
                   "type": "string",
-                  "enum": [
-                    "new",
-                    "legacy"
-                  ]
+                  "enum": ["new", "legacy"]
                 }
               }
             },
@@ -13837,10 +13832,7 @@
                     "code": {
                       "type": "string",
                       "description": "Machine-readable error code.",
-                      "enum": [
-                        "api_key_required",
-                        "api_key_invalid"
-                      ]
+                      "enum": ["api_key_required", "api_key_invalid"]
                     },
                     "help": {
                       "type": "string",
@@ -13895,9 +13887,7 @@
                     "code": {
                       "type": "string",
                       "description": "Machine-readable error code.",
-                      "enum": [
-                        "origin_not_allowed"
-                      ]
+                      "enum": ["origin_not_allowed"]
                     },
                     "help": {
                       "type": "string",
@@ -13927,9 +13917,7 @@
                     "code": {
                       "type": "string",
                       "description": "Machine-readable error code.",
-                      "enum": [
-                        "rate_limited"
-                      ]
+                      "enum": ["rate_limited"]
                     },
                     "help": {
                       "type": "string",
@@ -23608,11 +23596,7 @@
       "ApiKeyError": {
         "type": "object",
         "description": "Error returned by the API key check, before the request reaches the endpoint.",
-        "required": [
-          "error",
-          "code",
-          "help"
-        ],
+        "required": ["error", "code", "help"],
         "properties": {
           "error": {
             "type": "string",
@@ -23620,11 +23604,7 @@
           },
           "code": {
             "type": "string",
-            "enum": [
-              "api_key_required",
-              "api_key_invalid",
-              "origin_not_allowed"
-            ],
+            "enum": ["api_key_required", "api_key_invalid", "origin_not_allowed"],
             "description": "`api_key_required`: the endpoint requires a key and no `x-api-key` header was sent (a key sent in `Authorization` instead gets this code, with a hint in `error`). `api_key_invalid`: the `sfr_` key is unknown or revoked, `x-api-key` was sent more than once, or, on an endpoint that requires a key, the value doesn't start with `sfr_`. `origin_not_allowed`: the key is limited to a website and the request's `Origin` isn't it."
           },
           "help": {
@@ -23637,9 +23617,7 @@
       "SemanticSearchPOSTData": {
         "title": "SemanticSearchPOSTData",
         "type": "object",
-        "required": [
-          "query"
-        ],
+        "required": ["query"],
         "properties": {
           "query": {
             "type": "string",
@@ -23681,10 +23659,7 @@
                 "items": {
                   "type": "string"
                 },
-                "example": [
-                  "Shabbat 10b:4",
-                  "Shabbat 10b:5"
-                ]
+                "example": ["Shabbat 10b:4", "Shabbat 10b:5"]
               },
               "chunked_from_ref": {
                 "type": "string",
@@ -23786,11 +23761,7 @@
             "items": {
               "type": "string"
             },
-            "example": [
-              "Talmud",
-              "Bavli",
-              "Seder Moed"
-            ]
+            "example": ["Talmud", "Bavli", "Seder Moed"]
           },
           "text": {
             "type": "string",
@@ -23801,9 +23772,7 @@
       "SemanticSearchLinkedRef": {
         "title": "SemanticSearchLinkedRef",
         "type": "object",
-        "required": [
-          "ref"
-        ],
+        "required": ["ref"],
         "description": "A text that many of the top results link to. When `include_text` is `true` and the linked text is long, it is replaced by its chunks that are most similar to the query: each chunk is its own entry, with the fields of a search result plus `linked_ref_parent` and the other chunk fields below.",
         "properties": {
           "ref": {
@@ -23843,11 +23812,7 @@
             "items": {
               "type": "string"
             },
-            "example": [
-              "Talmud",
-              "Bavli",
-              "Seder Moed"
-            ]
+            "example": ["Talmud", "Bavli", "Seder Moed"]
           },
           "text": {
             "type": "string",
@@ -23855,11 +23820,12 @@
           },
           "text_source": {
             "type": "string",
-            "description": "Present when `text` is not the full text of the linked ref. `linked_ref_semantic_chunk`: this entry is a chunk of a long linked ref. `omitted_oversized_linked_ref`: the linked text was too long and no chunks were found for it. `omitted_unsupported_linked_ref`: the linked ref is broader than a single section, so its text is not returned.",
+            "description": "Present when `text` is not the full text of the linked ref. `linked_ref_semantic_chunk`: this entry is a chunk of a long linked ref. `omitted_oversized_linked_ref`: the linked text was too long and no chunks were found for it. `omitted_unsupported_linked_ref`: the linked ref is broader than a single section, so its text is not returned. `omitted_search_time_budget`: the linked text was too long, and the request ran out of time before its chunks could be searched; ask again with a lower `linked_ref_limit`.",
             "enum": [
               "linked_ref_semantic_chunk",
               "omitted_oversized_linked_ref",
-              "omitted_unsupported_linked_ref"
+              "omitted_unsupported_linked_ref",
+              "omitted_search_time_budget"
             ]
           },
           "linked_ref_parent": {
@@ -23886,19 +23852,14 @@
           "semantic_chunk_filter_field": {
             "type": "string",
             "description": "Chunk entries only: the filter field that was used to find the chunks of the linked ref.",
-            "enum": [
-              "ref",
-              "ref__in"
-            ]
+            "enum": ["ref", "ref__in"]
           }
         }
       },
       "SemanticSearchResponse": {
         "title": "SemanticSearchResponse",
         "type": "object",
-        "required": [
-          "results"
-        ],
+        "required": ["results"],
         "properties": {
           "results": {
             "type": "array",
@@ -23924,11 +23885,7 @@
               "language": "en",
               "version_title": "William Davidson Edition - English",
               "primary_category": "Talmud",
-              "all_categories": [
-                "Talmud",
-                "Bavli",
-                "Seder Moed"
-              ],
+              "all_categories": ["Talmud", "Bavli", "Seder Moed"],
               "text": "..."
             }
           ]
@@ -23948,9 +23905,7 @@
         "description": "Present only when the request sent an `sfr_` key in `x-api-key` that was not accepted (unknown or revoked, or the header was sent more than once). The request was answered as if no key had been sent. Check the key in your developer settings.",
         "schema": {
           "type": "string",
-          "enum": [
-            "not_accepted"
-          ]
+          "enum": ["not_accepted"]
         }
       },
       "WWWAuthenticate": {
