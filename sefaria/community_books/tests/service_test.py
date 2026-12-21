@@ -26,6 +26,7 @@ from sefaria.community_books.service import (
     TOKEN_SALT,
     Action,
     CommunityBookService,
+    ListQuery,
     UploadForm,
 )
 from sefaria.community_books.statuses import CommunityBookStatus
@@ -94,6 +95,25 @@ class FakeRepository:
             raise PersistenceError
         self.saves += 1
         self.books[idx.title] = copy.deepcopy(idx)
+
+    def list_page(self, query, after, limit):
+        """Applies the two filters the service builds, then the same newest-first key order as Mongo."""
+        books = [
+            b
+            for b in self.books.values()
+            if b.communityBook["submittedBy"] == query.get("communityBook.submittedBy", b.communityBook["submittedBy"])
+            and b.communityBook["status"] == query.get("communityBook.status", b.communityBook["status"])
+        ]
+        books.sort(key=lambda b: (b.communityBook["submittedAt"], b.title), reverse=True)
+        if after:
+            books = [b for b in books if (b.communityBook["submittedAt"], b.title) < after]
+        return [copy.deepcopy(b) for b in books[:limit]]
+
+    def submitter_names(self, user_ids):
+        return {uid: f"user{uid}" for uid in user_ids}
+
+    def languages_by_title(self, titles):
+        return dict.fromkeys(titles, "en")
 
     def save_submission(self, index_fields, version_attrs):
         book = FakeBook(
@@ -443,6 +463,73 @@ class TestIdempotentConfirm:
         service.confirm(SUBMITTER, first)
         service.confirm(SUBMITTER, second)
         assert sorted(repo.books) == ["Book One", "Book Two"]
+
+
+class TestCursorPaging:
+    def _titles(self, result):
+        return [b["title"] for b in result["books"]]
+
+    def test_pages_walk_every_book_once_newest_first(self, service, repo):
+        for i in range(5):
+            repo.add(_book(title=f"Book {i}", status=CommunityBookStatus.APPROVED, submitted_at=START + timedelta(i)))
+        seen, cursor = [], None
+        for _ in range(3):
+            result = service.list_books(ANONYMOUS, ListQuery(cursor=cursor, limit=2))
+            seen.append(self._titles(result))
+            cursor = result["next_cursor"]
+        assert seen == [["Book 4", "Book 3"], ["Book 2", "Book 1"], ["Book 0"]]
+        assert cursor is None
+
+    def test_books_submitted_at_the_same_time_are_not_skipped(self, service, repo):
+        for title in ("Alpha", "Beta", "Gamma"):
+            repo.add(_book(title=title, status=CommunityBookStatus.APPROVED))
+        first = service.list_books(ANONYMOUS, ListQuery(limit=2))
+        second = service.list_books(ANONYMOUS, ListQuery(cursor=first["next_cursor"], limit=2))
+        assert (self._titles(first), self._titles(second)) == (["Gamma", "Beta"], ["Alpha"])
+
+    def test_book_added_between_pages_does_not_shift_the_next_page(self, service, repo):
+        for i in range(3):
+            repo.add(_book(title=f"Book {i}", status=CommunityBookStatus.APPROVED, submitted_at=START + timedelta(i)))
+        first = service.list_books(ANONYMOUS, ListQuery(limit=2))
+        repo.add(_book(title="Newest", status=CommunityBookStatus.APPROVED, submitted_at=START + timedelta(9)))
+        second = service.list_books(ANONYMOUS, ListQuery(cursor=first["next_cursor"], limit=2))
+        assert self._titles(second) == ["Book 0"]
+
+    def test_tampered_cursor_is_rejected(self, service, repo):
+        for i in range(3):
+            repo.add(_book(title=f"Book {i}", status=CommunityBookStatus.APPROVED))
+        cursor = service.list_books(ANONYMOUS, ListQuery(limit=1))["next_cursor"]
+        with pytest.raises(InvalidRequest, match="cursor"):
+            service.list_books(ANONYMOUS, ListQuery(cursor=cursor[:-2] + "xx", limit=1))
+
+    @pytest.mark.parametrize("limit", [0, 101])
+    def test_limit_out_of_range_is_rejected(self, service, limit):
+        with pytest.raises(InvalidRequest, match="limit"):
+            service.list_books(ANONYMOUS, ListQuery(limit=limit))
+
+    def test_anonymous_list_shows_only_approved_books(self, service, repo):
+        repo.add(_book(title="Approved", status=CommunityBookStatus.APPROVED))
+        repo.add(_book(title="Pending", status=CommunityBookStatus.SUBMITTED))
+        assert self._titles(service.list_books(ANONYMOUS, ListQuery())) == ["Approved"]
+
+    def test_mine_lists_own_books_in_every_status(self, service, repo):
+        repo.add(_book(title="Mine Pending", submitted_at=START + timedelta(1)))
+        repo.add(_book(title="Mine Rejected", status=CommunityBookStatus.REJECTED))
+        repo.add(_book(title="Theirs", submitted_by=STRANGER.id))
+        assert self._titles(service.list_books(SUBMITTER, ListQuery(mine=True))) == ["Mine Pending", "Mine Rejected"]
+
+    def test_mine_requires_authentication(self, service):
+        with pytest.raises(NotAuthenticated):
+            service.list_books(ANONYMOUS, ListQuery(mine=True))
+
+    def test_book_fields_are_serialized(self, service, repo):
+        repo.add(_book(title="Approved", status=CommunityBookStatus.APPROVED))
+        book = service.list_books(ANONYMOUS, ListQuery())["books"][0]
+        assert (book["submitter"], book["status"], book["submittedAt"]) == (
+            f"user{SUBMITTER.id}",
+            CommunityBookStatus.APPROVED,
+            START.isoformat(),
+        )
 
 
 class TestRateLimits:

@@ -210,6 +210,39 @@ class CommunityBooksApiTestBase(TestCase):
             p.start()
             self.addCleanup(p.stop)
 
+    def _submitted_book(self, submitter):
+        title = self._track(f"Admin Scope Book {uuid.uuid4().hex}")
+        idx = Index(
+            {
+                "title": title,
+                "categories": ["Community"],
+                "schema": {
+                    "nodeType": "JaggedArrayNode",
+                    "depth": 1,
+                    "addressTypes": ["Integer"],
+                    "sectionNames": ["Chapter"],
+                    "key": title,
+                    "titles": [
+                        {"lang": "en", "text": title, "primary": True},
+                        {"lang": "he", "text": f"{title} (he)", "primary": True},
+                    ],
+                },
+                "communityBook": {
+                    "status": CommunityBookStatus.SUBMITTED,
+                    "submittedBy": submitter.id,
+                    "submittedAt": datetime.utcnow(),
+                    "reviewedBy": None,
+                    "rejectionReason": None,
+                    "topics": [],
+                },
+                "hidden": True,
+                "enDesc": "desc",
+                "heDesc": "",
+            }
+        )
+        idx.save(override_dependencies=True)
+        return title
+
     def _admin_ids(self, ids):
         override = override_settings(COMMUNITY_BOOK_ADMIN_IDS=ids)
         override.enable()
@@ -351,39 +384,6 @@ class MalformedArchiveTests(CommunityBooksApiTestBase):
 
 @pytest.mark.needs_corpus
 class AdminScopeTests(CommunityBooksApiTestBase):
-    def _submitted_book(self, submitter):
-        title = self._track(f"Admin Scope Book {uuid.uuid4().hex}")
-        idx = Index(
-            {
-                "title": title,
-                "categories": ["Community"],
-                "schema": {
-                    "nodeType": "JaggedArrayNode",
-                    "depth": 1,
-                    "addressTypes": ["Integer"],
-                    "sectionNames": ["Chapter"],
-                    "key": title,
-                    "titles": [
-                        {"lang": "en", "text": title, "primary": True},
-                        {"lang": "he", "text": f"{title} (he)", "primary": True},
-                    ],
-                },
-                "communityBook": {
-                    "status": CommunityBookStatus.SUBMITTED,
-                    "submittedBy": submitter.id,
-                    "submittedAt": datetime.utcnow(),
-                    "reviewedBy": None,
-                    "rejectionReason": None,
-                    "topics": [],
-                },
-                "hidden": True,
-                "enDesc": "desc",
-                "heDesc": "",
-            }
-        )
-        idx.save(override_dependencies=True)
-        return title
-
     def test_non_admin_cannot_approve(self):
         self._admin_ids([])
 
@@ -788,6 +788,27 @@ class SearchIndexingExclusionTests(TestCase):
         skipped_reasons = {s["title"]: s.get("reason") for s in TextIndexer._skipped_versions}
         self.assertEqual(skipped_reasons.get("Submitted Book"), "community_book_not_approved")
         self.assertEqual(skipped_reasons.get("Rejected Book"), "community_book_not_approved")
+
+
+@pytest.mark.needs_corpus
+class CursorPagingTests(CommunityBooksApiTestBase):
+    """Runs list_books' cursor query against the model layer (IndexSet)."""
+
+    def test_mine_pages_follow_the_cursor_without_gaps(self):
+        titles = {self._submitted_book(self.user) for _ in range(3)}
+        self.client.force_login(self.user)
+
+        first = json.loads(self.client.get("/api/community-books/?mine=true&limit=2").content)
+        second = json.loads(
+            self.client.get(
+                "/api/community-books/", {"mine": "true", "limit": 2, "cursor": first["next_cursor"]}
+            ).content
+        )
+
+        listed = [b["title"] for b in first["books"]] + [b["title"] for b in second["books"]]
+        self.assertEqual((len(first["books"]), len(second["books"])), (2, 1))
+        self.assertEqual(set(listed), titles)
+        self.assertIsNone(second["next_cursor"])
 
 
 @pytest.mark.needs_corpus

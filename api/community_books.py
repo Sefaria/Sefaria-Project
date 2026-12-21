@@ -129,7 +129,7 @@ def list_books(request):
     query = ListQuery(
         mine=request.GET.get("mine") == "true",
         status=request.GET.get("status") or None,
-        page=_int_param(request.GET.get("page"), 1, "page"),
+        cursor=request.GET.get("cursor") or None,
         limit=_int_param(request.GET.get("limit"), ListQuery.limit, "limit"),
     )
     return JsonResponse(get_service().list_books(request.user, query))

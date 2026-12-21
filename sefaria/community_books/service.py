@@ -45,6 +45,8 @@ MAX_DAILY_SUBMISSIONS = 3
 MAX_PENDING_SUBMISSIONS = 10
 TOKEN_MAX_AGE = timedelta(hours=1)
 TOKEN_SALT = "community-book-upload"
+CURSOR_SALT = "community-book-list-cursor"
+LIST_SORT = [("communityBook.submittedAt", -1), ("title", -1)]
 MAX_TITLE_LENGTH = 500
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
@@ -203,7 +205,7 @@ class ConfirmResult:
 class ListQuery:
     mine: bool = False
     status: str | None = None
-    page: int = 1
+    cursor: str | None = None
     limit: int = DEFAULT_PAGE_SIZE
 
 
@@ -276,11 +278,22 @@ class IndexRepository:
         _register_index_for_reads(idx, is_new=False)
         return idx
 
-    def list_page(self, query: dict, skip: int, limit: int) -> list:
-        return list(IndexSet(query, sort=[("communityBook.submittedAt", -1)], skip=skip, limit=limit))
-
-    def count(self, query: dict) -> int:
-        return IndexSet(query).count()
+    def list_page(self, query: dict, after: tuple | None, limit: int) -> list:
+        """Up to limit books matching query, newest first, starting after the (submittedAt, title) key."""
+        if after:
+            submitted_at, title = after
+            query = {
+                "$and": [
+                    query,
+                    {
+                        "$or": [
+                            {"communityBook.submittedAt": {"$lt": submitted_at}},
+                            {"communityBook.submittedAt": submitted_at, "title": {"$lt": title}},
+                        ]
+                    },
+                ]
+            }
+        return list(IndexSet(query, sort=LIST_SORT, limit=limit))
 
     def languages_by_title(self, titles: Iterable[str]) -> dict:
         titles = list(titles)
@@ -531,20 +544,14 @@ class CommunityBookService:
     # Listing
 
     def list_books(self, user, query: ListQuery) -> dict:
+        """One page of books, newest first. next_cursor is passed back to get the page after it."""
         if query.limit < 1 or query.limit > MAX_PAGE_SIZE:
             raise InvalidRequest(f"limit must be between 1 and {MAX_PAGE_SIZE}")
-        if query.page < 1:
-            raise InvalidRequest("page must be a positive integer")
-        mongo_query = self._list_filter(user, query)
-        skip = (query.page - 1) * query.limit
-        records = self.repository.list_page(mongo_query, skip, query.limit)
-        total = self.repository.count(mongo_query)
-        return {
-            "books": self._serialize(records),
-            "total": total,
-            "page": query.page,
-            "pages": -(-total // query.limit),
-        }
+        after = _decode_cursor(query.cursor) if query.cursor else None
+        records = self.repository.list_page(self._list_filter(user, query), after, query.limit + 1)
+        page = records[: query.limit]
+        next_cursor = _encode_cursor(page[-1]) if len(records) > query.limit else None
+        return {"books": self._serialize(page), "next_cursor": next_cursor}
 
     def _list_filter(self, user, query: ListQuery) -> dict:
         mongo_query = {"communityBook": {"$exists": True}}
@@ -635,6 +642,18 @@ def _resubmittable_by(idx, user_id: int) -> bool:
         and idx.communityBook.get("submittedBy") == user_id
         and idx.communityBook.get("status") in RESUBMITTABLE_STATUSES
     )
+
+
+def _encode_cursor(record) -> str:
+    return signing.dumps([record.communityBook["submittedAt"].isoformat(), record.title], salt=CURSOR_SALT)
+
+
+def _decode_cursor(cursor: str) -> tuple:
+    try:
+        submitted_at, title = signing.loads(cursor, salt=CURSOR_SALT)
+        return datetime.fromisoformat(submitted_at), str(title)
+    except (signing.BadSignature, TypeError, ValueError) as e:
+        raise InvalidRequest("Invalid cursor") from e
 
 
 def _version_attrs(form: UploadForm, payload: dict, result, user) -> dict:
