@@ -2341,6 +2341,108 @@ const EKeyName = ({ name }) => {
 
 /* The home: a page header, then each project as a section with its keys in a plain table. */
 
+/* Rate limits per project: the tier, its per-minute limit, and the month's semantic searches as a bar that turns
+   yellow from 70% and red from 90%; the words carry the same state, so color is never the only signal. Reads
+   project.limits ({tier, semanticUsed, resetsAt}) when the API sends it. ?limits shows sample tiers and usage so the
+   design can be reviewed before the API has usage. */
+const E_LIMITS_PREVIEW = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('limits');
+const E_TIERS = {
+  developer: { perMinute: 600, semanticPerMonth: 100000 },
+  partner: { perMinute: 6000, semanticPerMonth: 1000000 },
+  mcp: { perMinute: 6000, semanticPerMonth: 1000000 },
+  internal: { perMinute: 60000, semanticPerMonth: 100000000 },
+};
+const E_LIMITS_SAMPLES = [
+  { tier: 'developer', share: 0.36 },
+  { tier: 'developer', share: 0.78 },
+  { tier: 'partner', share: 0.94 },
+  { tier: 'developer', share: 1 },
+];
+const eLimitsOf = (project, index) => {
+  if (project.limits) {
+    return project.limits;
+  }
+  if (!E_LIMITS_PREVIEW) {
+    return null;
+  }
+  const sample = E_LIMITS_SAMPLES[index % E_LIMITS_SAMPLES.length];
+  const used = project.keys.length ? Math.round(E_TIERS[sample.tier].semanticPerMonth * sample.share) : 0;
+  return {
+    tier: sample.tier,
+    semanticUsed: used,
+    resetsAt: new Date(Date.now() + (5 + index * 6) * 86400000).toISOString(),
+  };
+};
+const eLimitsState = (limits) => {
+  const tier = E_TIERS[limits.tier] || E_TIERS.developer;
+  const pct = Math.min(100, Math.round((limits.semanticUsed / tier.semanticPerMonth) * 100));
+  const he = Sefaria.interfaceLang === 'hebrew';
+  const date = new Date(limits.resetsAt).toLocaleDateString(he ? 'he-IL' : 'en-US', { month: 'short', day: 'numeric' });
+  return { tier, pct, date, level: pct >= 100 ? 'reached' : pct >= 90 ? 'high' : pct >= 70 ? 'mid' : 'low' };
+};
+const ELimitsChip = ({ limits }) => {
+  const { level } = eLimitsState(limits);
+  if (level !== 'high' && level !== 'reached') {
+    return null;
+  }
+  return (
+    <span className="devE-usageChip">
+      {tK(level === 'reached' ? 'developer.home.limits.reached.chip' : 'developer.home.limits.near.chip')}
+    </span>
+  );
+};
+const ELimits = ({ limits, projectName }) => {
+  const { tier, pct, date, level } = eLimitsState(limits);
+  const fmt = (n) => n.toLocaleString(Sefaria.interfaceLang === 'hebrew' ? 'he-IL' : 'en-US');
+  const email = (
+    <a className="devE-inlineLink" href={'mailto:' + vK('developer.common.developers_email.address')}>
+      {vK('developer.common.developers_email.address')}
+    </a>
+  );
+  return (
+    <div className={'devE-limits is-' + level}>
+      <div className="devE-usageLine">
+        <span className="devE-tier">{tK('developer.home.limits.tier.' + limits.tier)}</span>
+        <span className="devE-usageDot" aria-hidden="true">
+          ·
+        </span>
+        <span>{tK('developer.home.limits.per_minute', { count: fmt(tier.perMinute) })}</span>
+        <span className="devE-usageDot" aria-hidden="true">
+          ·
+        </span>
+        <span
+          className="devE-usageMini"
+          role="meter"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          aria-label={vK('developer.home.limits.meter.aria', { project_name: projectName })}
+          aria-valuetext={vK('developer.home.limits.meter.value.aria', { pct, date })}
+        >
+          <span style={{ width: pct + '%' }} />
+        </span>
+        <span aria-hidden="true">
+          {tK('developer.home.limits.semantic.used', { pct, count: fmt(tier.semanticPerMonth) })}
+        </span>
+        <span className="devE-usageDot" aria-hidden="true">
+          ·
+        </span>
+        <span className="devE-usageReset" aria-hidden="true">
+          {tK('developer.home.limits.resets', { date })}
+        </span>
+      </div>
+      {level === 'high' || level === 'reached' ? (
+        <p className="devE-limitsNote">
+          {sK(level === 'reached' ? 'developer.home.limits.reached.body' : 'developer.home.limits.near.body', {
+            date,
+            developers_sefaria_org_link: email,
+          })}
+        </p>
+      ) : null}
+    </div>
+  );
+};
+
 /* The key table's column heads, repeated over each project's keys; fixed widths keep the columns lined up. */
 const EKeyColumns = ({ id }) => {
   /* On phones the head row is only visually hidden, so its ? stays out of the tab order there. */
@@ -3492,11 +3594,13 @@ const EHome = ({
           </table>
         </div>
       ) : null}
+      {E_LIMITS_PREVIEW ? <p className="devE-limitsPreview">{tK('developer.home.limits.preview.note')}</p> : null}
       {/* Each project: its details and actions, then a table of only its keys. */}
       <div className="devE-projects">
         {state.projects.map((project, index) => {
           const host = websiteHost(project.websiteUrl);
           const atLimit = project.keys.length >= (state.maxKeysPerProject || 5);
+          const limits = eLimitsOf(project, index);
           return (
             <section
               key={project.id}
@@ -3523,6 +3627,7 @@ const EHome = ({
                         · <bdi dir="auto">{project.organization}</bdi>
                       </span>
                     ) : null}
+                    {limits ? <ELimitsChip limits={limits} /> : null}
                   </h3>
                   {project.description ? (
                     /* The paragraph follows the interface's direction; bdi keeps a Hebrew description's punctuation
@@ -3686,7 +3791,7 @@ const EHome = ({
                     ) : null}
                   </div>
                 </div>
-                {/* Website and Share chips on the left, the usage line on the right, in one row. */}
+                {/* Website and Share chips in one row. */}
                 <div className="devE-projExtras">
                   {/* The project's two optional extras, as chips: a button until done, then a quiet fact. */}
                   <span className="devE-chips">
@@ -3751,6 +3856,7 @@ const EHome = ({
                     )}
                   </span>
                 </div>
+                {limits ? <ELimits limits={limits} projectName={project.name} /> : null}
               </div>
               {/* A project with no keys shows only its header, no empty table. */}
               {project.keys.length ? (

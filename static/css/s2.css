@@ -18686,6 +18686,24 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .devE-projExtras { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: -6px; }
 .devPocPage .devE-projExtras .devE-chips { margin-top: 0; }
 
+/* Rate limits on each project, Penina's usage line (2026-11-05/08) with the tier and per-minute limit in front: one
+   quiet line under the chips, the month's semantic searches as a small bar, green, yellow from 70%, red from 90%; a red
+   chip by the name and a contact line near the limit. */
+.devPocPage .devE-limits { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; }
+.devPocPage .devE-usageLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; line-height: 20px; color: #575757; font-variant-numeric: tabular-nums; /* text-secondary */ }
+.devPocPage .devE-tier { font-weight: 500; color: #121212; /* text-primary */ }
+.devPocPage .devE-usageMini { display: inline-block; flex: none; width: 40px; height: 4px; border-radius: 2px; background: #cccccc; overflow: hidden; /* gray-300 */ }
+.devPocPage .devE-usageMini > span { display: block; height: 100%; background: #3fa26a; /* green-700 */ }
+.devPocPage .devE-limits.is-mid .devE-usageMini > span { background: #e6b624; /* feedback-warning */ }
+.devPocPage .devE-limits.is-high .devE-usageMini > span, .devPocPage .devE-limits.is-reached .devE-usageMini > span { background: #c03522; /* feedback-error */ }
+.devPocPage .devE-usageDot { color: #cccccc; /* gray-300 */ }
+.devPocPage .devE-usageReset { color: #707070; /* text-muted */ }
+.devPocPage .devE-usageChip { display: inline-flex; align-items: center; margin-inline-start: 8px; padding: 0 8px; border-radius: 4px; background: #f9ebe9; color: #c03522; font-size: 12px; line-height: 20px; font-weight: 500; vertical-align: middle; /* feedback-error-background, feedback-error-text */ }
+.devPocPage .devE-limitsNote { margin: 0; font-size: 14px; line-height: 20px; color: #575757; /* text-secondary */ }
+.devPocPage .devE-limits.is-reached .devE-limitsNote { color: #c03522; /* feedback-error-text */ }
+.devPocPage .devE-limitsPreview { margin: 0 0 12px; padding: 8px 12px; border: 1px dashed #c03522; border-radius: 4px; font-size: 14px; line-height: 20px; color: #c03522; /* design preview only */ }
+@media (prefers-reduced-motion: no-preference) { .devPocPage .devE-usageMini > span { transition: width .4s ease; } }
+
 /* Share form (2026-11-08): About you and the project as filled-in summaries with an Edit link, and the optional
    questions behind one "Tell us more" toggle. Summary card = surface-subtle with border-default, like the chips. */
 .devPocPage .devE-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 12px 16px; border: 1px solid var(--lighter-grey); /* border-default */ border-radius: 8px; background: #fafafa; }
