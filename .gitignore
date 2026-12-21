@@ -80,7 +80,8 @@ node_modules
 !.claude/hooks/guard-feature-specs.sh
 !.claude/skills/mongo-test-fixtures/
 !.claude/skills/mongo-test-fixtures/**
-CLAUDE.md
+CLAUDE.local.md
+/*/**/CLAUDE.md
 !e2e-tests/CLAUDE.md
 !e2e-tests/feature-specs/CLAUDE.md
 
