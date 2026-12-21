@@ -105,10 +105,19 @@ def _fake_parse_result():
     return ParseResult(chapters=[chapter], total_words=3, structure_depth=1)
 
 
+def _minimal_docx_bytes():
+    # Passes upload validation (zip with word/document.xml); the parser is mocked
+    # in the tests that upload it.
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("word/document.xml", "<w:document/>")
+    return buf.getvalue()
+
+
 def _upload_kwargs(**overrides):
     token = uuid.uuid4().hex
     kwargs = {
-        "file": SimpleUploadedFile("book.docx", b"PK\x03\x04fake docx bytes", content_type="application/octet-stream"),
+        "file": SimpleUploadedFile("book.docx", _minimal_docx_bytes(), content_type="application/octet-stream"),
         "title_en": f"Test Community Book {token}",
         # A distinct Hebrew title, not the empty-string default: build_schema falls
         # back to title_en for title_he when this is blank, which makes the title

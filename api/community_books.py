@@ -19,6 +19,7 @@ from sefaria.community_books.parser import (
     parse_document,
 )
 from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
+from sefaria.community_books.validation import UploadValidationError, validate_docx_upload
 from sefaria.google_storage_manager import GoogleStorageManager
 from sefaria.model import Index, IndexSet, Version, VersionSet, library
 from sefaria.model.notification import Notification
@@ -28,11 +29,9 @@ from sefaria.system.exceptions import InputError
 
 logger = structlog.get_logger(__name__)
 
-MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 MAX_DAILY_SUBMISSIONS = 3
 MAX_PENDING_SUBMISSIONS = 10
 TOKEN_MAX_AGE = 3600  # 1 hour
-DOCX_MAGIC = b"PK\x03\x04"
 MALFORMED_ARCHIVE_ERRORS = (PackageNotFoundError, zipfile.BadZipFile, KeyError)
 
 
@@ -167,25 +166,6 @@ def _check_title_uniqueness(title_en, title_he, user_id):
                 {"error": f'A text with the title "{title}" already exists.'},
                 status=409,
             )
-    return None
-
-
-def _validate_docx_file(uploaded_file):
-    if not uploaded_file:
-        return JsonResponse({"error": "No file provided"}, status=400)
-    if not uploaded_file.name.endswith(".docx"):
-        if uploaded_file.name.endswith(".doc"):
-            return JsonResponse(
-                {"error": "Only .docx files are supported. Please re-save your .doc file as .docx."},
-                status=400,
-            )
-        return JsonResponse({"error": "Only .docx files are supported"}, status=400)
-    if uploaded_file.size > MAX_FILE_SIZE:
-        return JsonResponse({"error": "File must be under 10MB"}, status=400)
-    header = uploaded_file.read(4)
-    uploaded_file.seek(0)
-    if header != DOCX_MAGIC:
-        return JsonResponse({"error": "File does not appear to be a valid .docx document"}, status=400)
     return None
 
 
@@ -368,9 +348,10 @@ def upload(request):
     if rate_err:
         return rate_err
 
-    file_err = _validate_docx_file(request.FILES.get("file"))
-    if file_err:
-        return file_err
+    try:
+        validate_docx_upload(request.FILES.get("file"))
+    except UploadValidationError as e:
+        return JsonResponse({"error": str(e)}, status=400)
     uploaded_file = request.FILES["file"]
 
     title_en = request.POST.get("title_en", "").strip()
