@@ -25,6 +25,7 @@ import zipfile
 from datetime import datetime, timedelta
 from unittest import mock
 
+import pytest
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404, HttpResponse
@@ -34,7 +35,7 @@ from api import community_books as cb_views
 from api.community_books import CommunityBookStatus, can_view_community_book, is_community_book_publicly_readable
 from reader import views as reader_views
 from sefaria.helper.community_book_parser import Chapter, ParseResult
-from sefaria.model import Index, Ref, Version, VersionState, library
+from sefaria.model import Category, Index, Ref, Version, VersionState, library
 from sefaria.search import TextIndexer
 from sefaria.system.database import db
 
@@ -129,6 +130,27 @@ def _upload_kwargs(**overrides):
 class CommunityBooksApiTestBase(TestCase):
     databases = "__all__"
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # Same logic as the create_community_category management command: uploads
+        # fail without the "Community" category, which the public dump lacks.
+        cls._created_community_category = None
+        if Category().load({"path": ["Community"]}) is None:
+            category = Category()
+            category.path = ["Community"]
+            category.lastPath = "Community"
+            category.depth = 1
+            category.add_primary_titles("Community", "קהילה")
+            category.save(override_dependencies=True)
+            cls._created_community_category = category
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._created_community_category is not None:
+            cls._created_community_category.delete(force=True, override_dependencies=True)
+        super().tearDownClass()
+
     def setUp(self):
         token = uuid.uuid4().hex
         # Django rolls back its SQL users between tests, so auto-increment ids
@@ -181,6 +203,7 @@ class CommunityBooksApiTestBase(TestCase):
         self.addCleanup(p.stop)
 
 
+@pytest.mark.needs_corpus
 class AuthRequiredTests(CommunityBooksApiTestBase):
     def test_upload_requires_authentication(self):
         response = self.client.post("/api/community-books/upload", data=_upload_kwargs())
@@ -195,6 +218,7 @@ class AuthRequiredTests(CommunityBooksApiTestBase):
         self.assertEqual(response.status_code, 401)
 
 
+@pytest.mark.needs_corpus
 class RateLimitBypassTests(CommunityBooksApiTestBase):
     @mock.patch.object(cb_views, "MAX_DAILY_SUBMISSIONS", 1)
     def test_confirm_re_checks_rate_limit_after_upload_issued_extra_tokens(self):
@@ -233,6 +257,7 @@ class RateLimitBypassTests(CommunityBooksApiTestBase):
         self.assertIsNone(Index().load({"title": title_2}))
 
 
+@pytest.mark.needs_corpus
 class OrphanIndexRollbackTests(CommunityBooksApiTestBase):
     def test_version_save_failure_does_not_leave_orphaned_index(self):
         self._mocked_gcs()
@@ -262,6 +287,7 @@ class OrphanIndexRollbackTests(CommunityBooksApiTestBase):
         )
 
 
+@pytest.mark.needs_corpus
 class MalformedArchiveTests(CommunityBooksApiTestBase):
     def _fake_docx_bytes(self):
         # A real zip (so DOCX_MAGIC + the file-under-test's zip check pass) but
@@ -305,6 +331,7 @@ class MalformedArchiveTests(CommunityBooksApiTestBase):
         self.assertEqual(confirm_resp.status_code, 400, confirm_resp.content)
 
 
+@pytest.mark.needs_corpus
 class AdminScopeTests(CommunityBooksApiTestBase):
     def _submitted_book(self, submitter):
         title = self._track(f"Admin Scope Book {uuid.uuid4().hex}")
@@ -472,6 +499,7 @@ class StrictPublicReadGateHelperTests(TestCase):
         self.assertTrue(is_community_book_publicly_readable(idx))
 
 
+@pytest.mark.needs_corpus
 class ReadGateTests(CommunityBooksApiTestBase):
     """
     Request-level tests confirming the two read gates are wired into the
@@ -758,6 +786,7 @@ class SearchIndexingExclusionTests(TestCase):
         self.assertEqual(skipped_reasons.get("Rejected Book"), "community_book_not_approved")
 
 
+@pytest.mark.needs_corpus
 class LibraryCacheRegistrationTests(CommunityBooksApiTestBase):
     """
     Guards against a newly created community book being saved with
