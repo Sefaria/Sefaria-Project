@@ -1,4 +1,8 @@
+import re
+import unicodedata
 from dataclasses import dataclass, field
+
+from sefaria.utils.hebrew import encode_hebrew_numeral
 
 
 class ParseError(Exception):
@@ -81,6 +85,77 @@ def build_jagged_array(parse_result: ParseResult) -> list:
     if parse_result.structure_depth == 1:
         return ["<br>".join(ch.content) for ch in parse_result.chapters]
     return [["<br>".join(sec.content) for sec in ch.sections] for ch in parse_result.chapters]
+
+
+ALT_STRUCT_NAME = "Chapters"
+CHAPTER_FALLBACK = ("Chapter", "פרק")
+SECTION_FALLBACK = ("Section", "סעיף")
+_DASHES = re.compile(r"[-\u2010-\u2015\u2212]")
+
+
+def build_alt_structs(parse_result: ParseResult, title_en: str, is_hebrew: bool) -> dict:
+    """The author's headings as a titled alt structure over the book's numbered text.
+
+    Each chapter of a one-level book is an ArrayMapNode on "Title N"; in a two-level book a chapter
+    is a titled node holding one ArrayMapNode per section, on "Title N:M". The refs resolve only once
+    the book's Version exists."""
+    chapter_titles = _level_titles([ch.title for ch in parse_result.chapters], CHAPTER_FALLBACK, is_hebrew)
+    nodes = []
+    for number, (chapter, titles) in enumerate(zip(parse_result.chapters, chapter_titles), start=1):
+        chapter_ref = f"{title_en} {number}"
+        if parse_result.structure_depth == 1:
+            nodes.append(_array_map_node(titles, chapter_ref))
+            continue
+        section_titles = _level_titles([sec.title for sec in chapter.sections], SECTION_FALLBACK, is_hebrew)
+        sections = [
+            _array_map_node(section, f"{chapter_ref}:{index}") for index, section in enumerate(section_titles, start=1)
+        ]
+        nodes.append({"titles": titles, "nodes": sections})
+    return {ALT_STRUCT_NAME: {"nodes": nodes}}
+
+
+def _array_map_node(titles: list, ref: str) -> dict:
+    return {"nodeType": "ArrayMapNode", "depth": 0, "wholeRef": ref, "refs": [], "titles": titles}
+
+
+def _level_titles(headings: list[str], fallback: tuple[str, str], is_hebrew: bool) -> list[list[dict]]:
+    """Primary English and Hebrew titles for the headings of one level, unique within the level.
+
+    English: the heading in ASCII with hyphens replaced, or "Chapter N" when that is empty or the book
+    is Hebrew. Hebrew: the heading of a Hebrew book, otherwise (or when empty) "פרק" and a Hebrew numeral."""
+    en_word, he_word = fallback
+    en = [("" if is_hebrew else english_alt_title(h)) or f"{en_word} {n}" for n, h in enumerate(headings, start=1)]
+    he = [
+        ((h or "").strip() if is_hebrew else "") or f"{he_word} {encode_hebrew_numeral(n, punctuation=False)}"
+        for n, h in enumerate(headings, start=1)
+    ]
+    return [
+        [{"text": en_title, "lang": "en", "primary": True}, {"text": he_title, "lang": "he", "primary": True}]
+        for en_title, he_title in zip(_unique(en), _unique(he))
+    ]
+
+
+def english_alt_title(heading: str) -> str:
+    """A heading as an Index node accepts a primary English title: ASCII, no hyphens, single spaces."""
+    spaced = _DASHES.sub(" ", unicodedata.normalize("NFKD", heading or ""))
+    ascii_only = spaced.encode("ascii", "ignore").decode("ascii")
+    return " ".join(ascii_only.split())
+
+
+def _unique(titles: list[str]) -> list[str]:
+    """Titles with a numeric suffix on each repeat, so no two in the list are equal."""
+    taken = set(titles)
+    seen = set()
+    result = []
+    for title in titles:
+        candidate = title
+        suffix = 2
+        while candidate in seen or (candidate != title and candidate in taken):
+            candidate = f"{title} {suffix}"
+            suffix += 1
+        seen.add(candidate)
+        result.append(candidate)
+    return result
 
 
 def _detect_heading_level(para, use_markdown_fallback: bool) -> int:
