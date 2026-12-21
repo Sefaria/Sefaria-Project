@@ -21,7 +21,7 @@
     z-index: -1;
     width: var(--spacing-3xlarge);
     height: var(--spacing-3xlarge);
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     background: var(--surface-highlighted);
     opacity: 0;
     transition: opacity 0.3s ease;
@@ -87,7 +87,7 @@
   // 8px closer to the "A", away from the text's name; the two tap areas overlap by 8px (Penina, design QA).
   // A last resort, like the 20px clock below: the reader bar isn't reworked this close to the deploy, and icons haven't
   // had their design-system pass yet. Revisit both then.
-  margin-inline-end: -8px;
+  margin-inline-end: calc(-1 * var(--spacing-small));
   padding-top: 3px;
 
   // 20px, so the thin-line clock reads the same size as the solid "A" beside it (Penina, design QA). NO TOKEN: the

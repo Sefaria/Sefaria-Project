@@ -541,7 +541,7 @@ button.clTryAgain:focus-visible {
   z-index: -1;
   width: var(--spacing-3xlarge);
   height: var(--spacing-3xlarge);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: var(--surface-highlighted);
   opacity: 0;
   transition: opacity 0.3s ease;
@@ -595,7 +595,7 @@ button.clTryAgain:focus-visible {
 
 .readerControls .clHeaderButton:not(.icon-only) {
   margin: 0;
-  margin-inline-end: -8px;
+  margin-inline-end: calc(-1 * var(--spacing-small));
   padding-top: 3px;
 }
 .readerControls .clHeaderButton:not(.icon-only) .clHistoryIcon {
