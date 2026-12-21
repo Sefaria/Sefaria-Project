@@ -352,10 +352,3 @@ Then('the last-updated line shows the date in Hebrew', async ({ visitor }) => {
 Then('a switch that is on has its knob on the left', async ({ visitor }) => {
   await (await settingsPage(visitor)).expectOnSwitchKnobOnLeft();
 });
-
-When('I update the instructions', async ({ visitor }) => {
-  const page = await visitor.page();
-  await page
-    .getByRole('button', { name: text(visitor, KEYS.instructionsUpdate), exact: true })
-    .click();
-});

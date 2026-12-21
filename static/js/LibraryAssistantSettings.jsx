@@ -33,7 +33,6 @@ const L = (id, params = {}) =>
     Sefaria._v({ en: Sefaria._keyedString(id, 'en'), he: Sefaria._keyedString(id, 'he') })
   );
 // A key Weblate has not delivered yet falls back to another, so the page never shows a raw key.
-const LOr = (id, fallbackId) => L(id in (Sefaria._i18nInterfaceStrings?.en || {}) ? id : fallbackId);
 
 const STRINGS = {
   get title() {
@@ -125,12 +124,11 @@ const STRINGS = {
   get tooLong() {
     return L('assistant_settings.instructions.too_long.error', { max: MAX_TEXT });
   },
-  // The Instructions card's own Weblate keys; until Weblate adds them, the existing "Save" and "Clear".
   get updateInstructions() {
-    return LOr('assistant_settings.instructions.edit.button', 'common.save');
+    return L('assistant_settings.instructions.edit.button');
   },
   get clearInstructions() {
-    return LOr('assistant_settings.instructions.clear.button', 'common.clear');
+    return L('assistant_settings.instructions.clear.button');
   },
   get notAvailable() {
     return L('assistant_settings.errors.not_available.error');

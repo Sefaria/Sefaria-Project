@@ -410,28 +410,14 @@ describe('LibraryAssistantSettings', () => {
     expect(q('.laSaveStatus').textContent).toBe('');
   });
 
-  it('names Update and Clear with the translated Save and Clear, in English and Hebrew', async () => {
+  it('names Update and Clear with the Instructions keys, in English and Hebrew', async () => {
     const he = jest.requireActual('../sefaria/i18n/interface/he.json');
     const en = jest.requireActual('../sefaria/i18n/interface/en.json');
     await render();
-    expect(q('#laInstructionsUpdate').textContent).toBe('Save');
-    expect(q('#laInstructionsClear').textContent).toBe('Clear');
-    expect([en['common.save'], en['common.clear']]).toEqual(['Save', 'Clear']);
-    expect([he['common.save'], he['common.clear']]).toEqual(['שמירה', 'נקה']);
-  });
-
-  it('names the buttons with the Instructions keys once Weblate delivers them', async () => {
-    const strings = Sefaria._i18nInterfaceStrings.en;
-    strings['assistant_settings.instructions.edit.button'] = 'Update instructions';
-    strings['assistant_settings.instructions.clear.button'] = 'Clear instructions';
-    try {
-      await render();
-      expect(q('#laInstructionsUpdate').textContent).toBe('Update instructions');
-      expect(q('#laInstructionsClear').textContent).toBe('Clear instructions');
-    } finally {
-      delete strings['assistant_settings.instructions.edit.button'];
-      delete strings['assistant_settings.instructions.clear.button'];
-    }
+    expect(q('#laInstructionsUpdate').textContent).toBe(en['assistant_settings.instructions.edit.button']);
+    expect(q('#laInstructionsClear').textContent).toBe(en['assistant_settings.instructions.clear.button']);
+    expect(he['assistant_settings.instructions.edit.button']).toBeTruthy();
+    expect(he['assistant_settings.instructions.clear.button']).toBeTruthy();
   });
 
   it('asks before leaving the page while the Instructions hold text not sent, and not once Update sent it', async () => {
