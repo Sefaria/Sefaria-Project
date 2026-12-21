@@ -20,8 +20,7 @@ const KEYS = {
   assistantSwitch: 'assistant_settings.assistant.label',
   editField: 'assistant_settings.profile.edit.label',
   editButton: 'assistant_settings.profile.edit.button',
-  // The Instructions card's Update reads "Save" (an existing Weblate string).
-  instructionsUpdate: 'common.save',
+  instructionsUpdate: 'assistant_settings.instructions.edit.button',
   learnMoreUrl: 'assistant_settings.personalized.learn_more.url',
   lastUpdated: 'assistant_settings.last_updated',
 };
@@ -354,9 +353,9 @@ Then('a switch that is on has its knob on the left', async ({ visitor }) => {
   await (await settingsPage(visitor)).expectOnSwitchKnobOnLeft();
 });
 
-// Stubs added by CI (build/ci/bdd-stubs) for e2e-tests/feature-specs/features/assistant/connect-final-design-for-settings-page-and.feature.
 When('I update the instructions', async ({ visitor }) => {
-  // Step: And I update the instructions
-  // From: e2e-tests/feature-specs/features/assistant/connect-final-design-for-settings-page-and.feature:132:5
-  throw new Error('Step not implemented yet: And I update the instructions');
+  const page = await visitor.page();
+  await page
+    .getByRole('button', { name: text(visitor, KEYS.instructionsUpdate), exact: true })
+    .click();
 });
