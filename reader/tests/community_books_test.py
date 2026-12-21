@@ -34,6 +34,7 @@ from django.test import RequestFactory, TestCase
 from api import community_books as cb_views
 from api.community_books import CommunityBookStatus, can_view_community_book, is_community_book_publicly_readable
 from reader import views as reader_views
+from sefaria.community_books import storage as cb_storage
 from sefaria.community_books.parser import Chapter, ParseResult
 from sefaria.model import Category, Index, Ref, Version, VersionState, library
 from sefaria.search import TextIndexer
@@ -199,8 +200,10 @@ class CommunityBooksApiTestBase(TestCase):
 
     def _mocked_gcs(self):
         patches = [
-            mock.patch.object(cb_views.GoogleStorageManager, "upload_file", return_value="https://fake-gcs/fake.docx"),
-            mock.patch.object(cb_views.GoogleStorageManager, "get_filename", return_value=io.BytesIO(b"fake")),
+            mock.patch.object(
+                cb_storage.GoogleStorageManager, "upload_file", return_value="https://fake-gcs/fake.docx"
+            ),
+            mock.patch.object(cb_storage.GoogleStorageManager, "get_filename", return_value=io.BytesIO(b"fake")),
         ]
         for p in patches:
             p.start()
@@ -330,7 +333,7 @@ class MalformedArchiveTests(CommunityBooksApiTestBase):
         self._track(title)
 
         with mock.patch.object(
-            cb_views.GoogleStorageManager, "get_filename", return_value=io.BytesIO(self._fake_docx_bytes())
+            cb_storage.GoogleStorageManager, "get_filename", return_value=io.BytesIO(self._fake_docx_bytes())
         ):
             confirm_resp = self.client.post(
                 "/api/community-books/confirm",

@@ -1,8 +1,6 @@
 import copy
 import json
 import math
-import re
-import time
 import zipfile
 from datetime import datetime, timedelta
 
@@ -19,8 +17,8 @@ from sefaria.community_books.parser import (
     parse_document,
 )
 from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
+from sefaria.community_books.storage import generate_path, get_storage
 from sefaria.community_books.validation import UploadValidationError, validate_docx_upload
-from sefaria.google_storage_manager import GoogleStorageManager
 from sefaria.model import Index, IndexSet, Version, VersionSet, library
 from sefaria.model.notification import Notification
 from sefaria.model.text import process_index_change_in_core_cache
@@ -133,10 +131,6 @@ def _check_rate_limits(user_id):
             status=429,
         )
     return None
-
-
-def _sanitize_filename(name):
-    return re.sub(r"[^a-zA-Z0-9_\-.]", "-", name)[:100] or "unnamed"
 
 
 def _parse_int_param(value, default, valid_range=None):
@@ -312,7 +306,7 @@ def _create_version(idx, payload, jagged_array, user, is_resubmission):
             "title": idx.title,
             "language": version_lang,
             "versionTitle": f"Author Submission - {username}",
-            "versionSource": payload["gcs_url"],
+            "versionSource": payload["file_url"],
             "chapter": jagged_array,
             "actualLanguage": lang,
             "isSource": True,
@@ -379,7 +373,7 @@ def upload(request):
     if title_err:
         return title_err
 
-    # Parse first — only upload to GCS if content is valid
+    # Parse first — only store the file if its content is valid
     try:
         result = parse_document(uploaded_file, "docx", depth)
     except ParseError as e:
@@ -388,18 +382,16 @@ def upload(request):
         return JsonResponse({"error": "File does not appear to be a valid .docx document"}, status=400)
 
     uploaded_file.seek(0)
-    safe_name = _sanitize_filename(uploaded_file.name)
-    gcs_path = f"uploads/{user_id}/{int(time.time())}_{safe_name}"
     try:
-        gcs_url = GoogleStorageManager.upload_file(uploaded_file, gcs_path, GoogleStorageManager.COMMUNITY_BOOKS_BUCKET)
+        stored = get_storage().save(uploaded_file, generate_path(user_id))
     except Exception as e:
-        logger.error("GCS upload failed", error=str(e))
+        logger.error("Community book file upload failed", error=str(e))
         return JsonResponse({"error": "File upload failed. Please try again."}, status=500)
 
     token_payload = {
         "user_id": user_id,
-        "gcs_url": gcs_url,
-        "gcs_path": gcs_path,
+        "file_url": stored.url,
+        "file_path": stored.path,
         "title_en": title_en,
         "title_he": title_he,
         "depth": depth,
@@ -455,9 +447,9 @@ def confirm(request):
         return title_err
 
     try:
-        file_obj = GoogleStorageManager.get_filename(payload["gcs_path"], GoogleStorageManager.COMMUNITY_BOOKS_BUCKET)
+        file_obj = get_storage().open(payload["file_path"])
     except Exception as e:
-        logger.error("GCS download failed", error=str(e))
+        logger.error("Community book file download failed", error=str(e))
         return JsonResponse({"error": "Failed to retrieve uploaded file. Please try again."}, status=500)
 
     try:
