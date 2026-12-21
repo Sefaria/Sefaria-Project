@@ -19204,6 +19204,7 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   .devPocPage .devE-projExtras .devE-chips, .devPocPage .devE-projExtras:not(:has(.devE-usageLine)), .devPocPage .devE-actions > .devE-quiet { display: none; }
   /* The usage line reads as one of the project's facts, above the full-width Add key. */
   .devPocPage .devE-projExtras { margin-top: -4px; }
+  .devPocPage .devE-usageLine { column-gap: 6px; /* the Hebrew line fits on one row at 390px */ }
   .devPocPage .devE-projSide { order: 1; }
   .devPocPage .devE-projSide, .devPocPage .devE-actions, .devPocPage .devE-actions .devE-tipWrap { width: 100%; }
   .devPocPage .devE-actions .devE-pill { width: 100%; justify-content: center; }
