@@ -1012,7 +1012,7 @@
     "assistant_settings.last_updated.by_assistant_on_request": "Last updated {time} by the assistant, at your request",
     "assistant_settings.last_updated.by_you": "Last updated {time} by you",
     "assistant_settings.clear_profile_dialog.title": "Clear your profile?",
-    "assistant_settings.clear_profile_dialog.body": "The assistant forgets everything it has learned about you and starts again from your next question. This can’t be undone.",
+    "assistant_settings.clear_profile_dialog.body": "The assistant will forget everything it has learned about you and will start again from your next question. This can’t be undone.",
     "assistant_settings.clear_profile_dialog.confirm.button": "Clear profile",
     "assistant_settings.instructions.title": "Your instructions",
     "assistant_settings.instructions.hint": "The Library Assistant will keep these in mind as it responds to you.",
@@ -1081,7 +1081,7 @@
     "my_siddur.menu_title": "Current Siddur",
     "my_siddur.change": "Change",
     "my_siddur.sheet_title": "My Siddur",
-    "my_siddur.sheet_subtitle": "Choose your nusach (custom)",
+    "my_siddur.sheet_subtitle": "Choose your nusach",
     "my_siddur.save_to_my_account": "Save to my account",
     "my_siddur.continue_without_saving": "Continue without saving",
     "my_siddur.title": "My Siddur",
@@ -1090,5 +1090,8 @@
     "my_siddur.menu_note_title": "Your siddur is saved",
     "my_siddur.menu_note_body": "Tap {name} in the menu to get back to your nusach anytime.",
     "assistant_settings.instructions.clear.button": "Clear instructions",
-    "assistant_settings.instructions.edit.button": "Update instructions"
+    "assistant_settings.instructions.edit.button": "Update instructions",
+    "assistant_settings.clear_instructions_dialog.title": "Clear your instructions?",
+    "assistant_settings.clear_instructions_dialog.body": "Your instructions will be deleted, and the assistant will stop following them from your next question. This can’t be undone.",
+    "assistant_settings.clear_instructions_dialog.confirm.button": "Clear instructions"
 }
