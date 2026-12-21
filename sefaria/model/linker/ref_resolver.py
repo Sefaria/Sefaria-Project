@@ -90,7 +90,12 @@ class ResolvedRef(AbstractResolvedEntity, abst.Cloneable):
         _thoroughness=ResolutionThoroughness.NORMAL,
         _matched_dh_map=None,
         disqualification_reason: str = None,
+        title_prefix_len: int = 0,
     ) -> None:
+        """
+        @param title_prefix_len: number of Hebrew prefix letters stripped from the citation's words to match its
+        title, e.g. 1 for "ובשלח" read as ו + "בשלח". Pruning prefers the reading with the shortest prefix.
+        """
         self._raw_entity = _raw_entity
         self.ref_part_and_node_matches = ref_part_and_node_matches
         self.ref = ref
@@ -100,6 +105,7 @@ class ResolvedRef(AbstractResolvedEntity, abst.Cloneable):
         self._thoroughness = _thoroughness
         self._matched_dh_map = _matched_dh_map or {}
         self.disqualification_reason = disqualification_reason
+        self.title_prefix_len = title_prefix_len
 
     def complies_with_thoroughness_level(self):
         return self._thoroughness >= ResolutionThoroughness.HIGH or not self.ref.is_book_level()
@@ -772,7 +778,12 @@ class RefResolver:
         return parsed
 
     def _get_unrefined_ref_part_matches_recursive(
-        self, raw_ref: RawRef, title_trie: MatchTemplateTrie = None, ref_parts: list = None, prev_ref_parts: list = None
+        self,
+        raw_ref: RawRef,
+        title_trie: MatchTemplateTrie = None,
+        ref_parts: list = None,
+        prev_ref_parts: list = None,
+        prev_prefix_len: int = 0,
     ) -> list[ResolvedRef]:
         """
         We are now considering all types for trie lookups (not just NAMED) since there seem to be no cases of false positives when we consider all part types
@@ -784,37 +795,71 @@ class RefResolver:
         matches = []
         part_pairs = self._get_named_part_pairs(ref_parts)
         for part in ref_parts + part_pairs:
-            temp_raw_ref = raw_ref
-            temp_title_trie, partial_key_end = title_trie.get_continuations(part.key(), allow_partial=True)
-            if temp_title_trie is None:
-                continue
-            if partial_key_end is None:
-                matched_part = part
-            elif part.type == RefPartType.NAMED and not isinstance(part, RawRefPartPair):
-                try:
-                    temp_raw_ref, apart, bpart = raw_ref.split_part(part, partial_key_end)
-                    matched_part = apart
-                except InputError:
-                    matched_part = part  # fallback on original part
-            else:
-                continue
-            matched_parts = list(matched_part.part_pair) if isinstance(matched_part, RawRefPartPair) else [matched_part]
-            temp_prev_ref_parts = tuple(list(prev_ref_parts) + matched_parts)
-            if LEAF_TRIE_ENTRY in temp_title_trie:
-                for node in temp_title_trie[LEAF_TRIE_ENTRY]:
-                    try:
-                        ref = node.ref()
-                    except InputError:
-                        continue
-                    part_and_node_matches = [RefPartAndNodeMatch(temp_prev_ref_parts, node, True)]
-                    matches += [ResolvedRef(temp_raw_ref, part_and_node_matches, ref, _thoroughness=self._thoroughness)]
-            used_parts = set(part.part_pair) if isinstance(part, RawRefPartPair) else {part}
-            temp_ref_parts = [temp_part for temp_part in ref_parts if temp_part not in used_parts]
-            matches += self._get_unrefined_ref_part_matches_recursive(
-                temp_raw_ref, temp_title_trie, ref_parts=temp_ref_parts, prev_ref_parts=temp_prev_ref_parts
-            )
+            # each prefix strip that reaches the trie is kept as its own reading; pruning picks the shortest one
+            # that resolves (see ResolvedRefPruner.prefer_shortest_title_prefix)
+            for temp_title_trie, partial_key_end, prefix_len in title_trie.get_continuations_by_prefix_len(
+                part.key(), allow_partial=True
+            ):
+                matches += self._get_unrefined_ref_part_matches_for_continuation(
+                    raw_ref, part, ref_parts, prev_ref_parts, temp_title_trie, partial_key_end, prev_prefix_len + prefix_len
+                )
 
         return ResolvedRefPruner.prune_unrefined_ref_part_matches(matches)
+
+    def _get_unrefined_ref_part_matches_for_continuation(
+        self,
+        raw_ref: RawRef,
+        part,
+        ref_parts: list,
+        prev_ref_parts: list,
+        temp_title_trie: MatchTemplateTrie,
+        partial_key_end: str | None,
+        prefix_len: int,
+    ) -> list[ResolvedRef]:
+        """
+        Matches for one reading of `part` in the title trie: titles that end at `temp_title_trie` plus longer titles
+        that continue into the remaining parts. `prefix_len` counts prefix letters stripped so far in this title.
+        """
+        temp_raw_ref = raw_ref
+        if partial_key_end is None:
+            matched_part = part
+        elif part.type == RefPartType.NAMED and not isinstance(part, RawRefPartPair):
+            try:
+                temp_raw_ref, apart, bpart = raw_ref.split_part(part, partial_key_end)
+                matched_part = apart
+            except InputError:
+                matched_part = part  # fallback on original part
+        else:
+            return []
+        matched_parts = list(matched_part.part_pair) if isinstance(matched_part, RawRefPartPair) else [matched_part]
+        temp_prev_ref_parts = tuple(list(prev_ref_parts) + matched_parts)
+        matches = []
+        if LEAF_TRIE_ENTRY in temp_title_trie:
+            for node in temp_title_trie[LEAF_TRIE_ENTRY]:
+                try:
+                    ref = node.ref()
+                except InputError:
+                    continue
+                part_and_node_matches = [RefPartAndNodeMatch(temp_prev_ref_parts, node, True)]
+                matches += [
+                    ResolvedRef(
+                        temp_raw_ref,
+                        part_and_node_matches,
+                        ref,
+                        _thoroughness=self._thoroughness,
+                        title_prefix_len=prefix_len,
+                    )
+                ]
+        used_parts = set(part.part_pair) if isinstance(part, RawRefPartPair) else {part}
+        temp_ref_parts = [temp_part for temp_part in ref_parts if temp_part not in used_parts]
+        matches += self._get_unrefined_ref_part_matches_recursive(
+            temp_raw_ref,
+            temp_title_trie,
+            ref_parts=temp_ref_parts,
+            prev_ref_parts=temp_prev_ref_parts,
+            prev_prefix_len=prefix_len,
+        )
+        return matches
 
     def refine_ref_part_matches(
         self, book_context_ref: text.Ref | None, matches: list[ResolvedRef], keep_disqualified: bool = False
@@ -1436,9 +1481,29 @@ class ResolvedRefPruner:
             resolved_refs = context_free_matches
 
         resolved_refs = ResolvedRefPruner.get_top_matches_by_order_key(resolved_refs)
+        resolved_refs = ResolvedRefPruner.prefer_shortest_title_prefix(resolved_refs)
         resolved_refs = ResolvedRefPruner.remove_superfluous_matches(thoroughness, resolved_refs)
 
         return resolved_refs
+
+    @staticmethod
+    def prefer_shortest_title_prefix(resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
+        """
+        Among matches that resolved the same parts of the citation, keep those whose title needed the fewest Hebrew
+        prefix letters stripped. E.g. "דבר' יא כו" is Deuteronomy, not ד + "בר'" (Genesis), and "בשלח" is
+        Beshalach, not ב + "שלח" (Shelach). A reading with a longer prefix still wins when it is the only one
+        that resolves, since this runs after every other pruning step.
+        """
+        by_parts = defaultdict(list)
+        for resolved_ref in resolved_refs:
+            by_parts[frozenset(resolved_ref.get_resolved_parts(exclude={ContextPart}))] += [resolved_ref]
+        pruned = []
+        for group in by_parts.values():
+            min_prefix_len = min(resolved_ref.title_prefix_len for resolved_ref in group)
+            pruned += [resolved_ref for resolved_ref in group if resolved_ref.title_prefix_len == min_prefix_len]
+        # keep the original order
+        kept = {id(resolved_ref) for resolved_ref in pruned}
+        return [resolved_ref for resolved_ref in resolved_refs if id(resolved_ref) in kept]
 
     @staticmethod
     def prune_refined_ref_part_matches_for_debug(thoroughness, resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:

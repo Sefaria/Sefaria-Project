@@ -483,6 +483,9 @@ def test_multiple_ambiguities():
         [crrd(["#ב", "#ז"], prev_trefs=["Genesis 1:3", "Exodus 1:3"]), ["Genesis 2:7", "Exodus 2:7"]],
         [crrd(["@בראשית", "&שם", "#ז"], prev_trefs=["Exodus 1:3", "Genesis 1:3"]), ["Genesis 1:7"]],
         [crrd(["&שם", "#ב", "#ז"], prev_trefs=["Genesis 1"]), ["Genesis 2:7"]],
+        # ibid section context from a ref to the base text, when the commentary's title is written out
+        [crrd(['@רש"י', "@ביצה", "&שם"], prev_trefs=["Beitzah 35a"]), ["Rashi on Beitzah 35a"]],
+        [crrd(['@רש"י', "@ביצה", "&שם", '*ד"ה מעטן'], prev_trefs=["Beitzah 35a"]), ["Rashi on Beitzah 35a:2:1"]],
         [crrd(["#פרק ד"], prev_trefs=["Genesis 1"]), ("Genesis 4",)],
         [crrd(["#פרק ד"], prev_trefs=["Genesis 1", None]), ()],
         [crrd(["@תוספות", '*ד"ה והלכתא'], prev_trefs=["Berakhot 27b"]), ("Tosafot on Berakhot 27b:14:2",)],
@@ -746,8 +749,14 @@ def test_multiple_ambiguities():
         #       [RPT.NAMED, RPT.NAMED, RPT.NUMBERED, RPT.NUMBERED]), ['Shulchan Arukh, Orach Chayim 330:11']],
         #
         # # support basic ref instantiation as fall-back
-        # a longer prefix strip is still tried when it matches a different span: "הבית" is a perek title
+        # a reading that strips more prefix letters still wins when it resolves more of the citation: "הבית" alone
+        # is a perek title, but ה + "בית יוסף" also matches the rest
         [crrd(["@הבית יוסף", '#או"ח', "#סי' א"]), ("Beit Yosef, Orach Chayim 1",)],
+        # when two readings resolve the same parts, the one with the shortest prefix wins
+        [crrd(["@דבר'", "#יא", "#כו"]), ("Deuteronomy 11:26",)],  # not ד + "בר'" (Genesis 11:26)
+        [crrd(["@בשלח"]), ("Exodus 13:17-17:16",)],  # Beshalach, not ב + "שלח" (Shelach)
+        [crrd(["@ובשלח"]), ("Exodus 13:17-17:16",)],  # ו + Beshalach, not וב + "שלח"
+        [crrd(["@עיר'", '#י"ח']), ("Eruvin 18",)],  # not ע + "יר'" (Jeremiah 18)
         # Integer levels parsed by sectionName / labelled numbers ("סי'", "מ'") stripped by sectionName
         [crrd(['@תשב"ץ', '#ח"ב', "#סי' קנא"]), ("Sefer HaTashbetz, Part II 151",)],
         [crrd(['@מנ"ח', "#מ' רפד"]), ("Minchat Chinukh 284",)],
@@ -1210,6 +1219,43 @@ def test_ibid_history(last_n_to_store, trefs, expected_title_len):
         assert len(ibid._title_ref_map) == title_len
         for curr_ref in curr_refs:
             assert ibid._title_ref_map[curr_ref.index.title] == curr_ref
+
+
+def test_ibid_history_keeps_most_recently_used_titles():
+    ibid = IbidHistory(last_n_titles=2)
+    for tref in ("Job 1", "Genesis 2", "Job 3", "Exodus 4"):
+        ibid.last_refs = Ref(tref)
+    # citing Job again made Genesis the least recently used title, so Exodus evicts Genesis, not Job
+    assert ibid._last_titles == ["Job", "Exodus"]
+    assert ibid.get_ref_by_title("Genesis") is None
+    assert ibid.get_all_refs_by_recency() == [Ref("Exodus 4"), Ref("Job 3")]
+
+
+class _PrefixMatchStub:
+    def __init__(self, name, parts, title_prefix_len):
+        self.name = name
+        self._parts = parts
+        self.title_prefix_len = title_prefix_len
+
+    def get_resolved_parts(self, exclude=None):
+        return self._parts
+
+
+@pytest.mark.parametrize(
+    ("matches", "expected_names"),
+    [
+        # same parts resolved: shortest prefix wins
+        [[_PrefixMatchStub("deut", ("a", "b"), 0), _PrefixMatchStub("gen", ("a", "b"), 1)], ["deut"]],
+        # ties on prefix length stay ambiguous
+        [[_PrefixMatchStub("x", ("a",), 1), _PrefixMatchStub("y", ("a",), 1)], ["x", "y"]],
+        # a longer prefix is kept when it is the only reading of those parts
+        [[_PrefixMatchStub("x", ("a",), 0), _PrefixMatchStub("y", ("b",), 2)], ["x", "y"]],
+    ],
+)
+def test_prefer_shortest_title_prefix(matches, expected_names):
+    from sefaria.model.linker.ref_resolver import ResolvedRefPruner
+
+    assert [m.name for m in ResolvedRefPruner.prefer_shortest_title_prefix(matches)] == expected_names
 
 
 @pytest.mark.parametrize(

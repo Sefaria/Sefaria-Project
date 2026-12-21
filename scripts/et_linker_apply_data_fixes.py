@@ -18,7 +18,8 @@ DRY RUN IS THE DEFAULT: it prints a diff of every change and writes nothing. Pas
     ./run scripts/et_linker_apply_data_fixes.py /path/to/integrated.json --apply    # writes
 
 Deploy the matching linker code BEFORE applying (the ET root ref_resolver_citation_conventions attr needs the
-new schema attribute; short titles like לח"מ / שמ"ק rely on the shortest-prefix trie fix). Conventions the deployed
+new schema attribute; short titles like לח"מ / שמ"ק, which also read as ל + ח"מ / ש + מ"ק, rely on the
+resolver preferring the shortest prefix). Conventions the deployed
 code doesn't know are logged and ignored. Afterwards restart the workers so the linker (MatchTemplateTrie /
 TermMatcher) is rebuilt, then re-link the affected texts.
 NOTE: the Rif "Chapters" alt-struct edits "set" whole node lists computed from a DB copy; review their diff first.

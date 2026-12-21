@@ -191,7 +191,7 @@ class MatchTemplateTrie:
         return reduce(MatchTemplateTrie._merge_two_tries, tries)
 
     def get_continuations(self, key: str, default=None, key_is_id=False, allow_partial=False):
-        continuations, partial_key_end_list = self._get_continuations_recursive(
+        continuations, partial_key_end_list, _ = self._get_continuations_recursive(
             key, key_is_id=key_is_id, allow_partial=allow_partial
         )
         if len(continuations) == 0:
@@ -201,9 +201,36 @@ class MatchTemplateTrie:
         partial_key_end = partial_key_end_list[0] if len(partial_key_end_list) == 1 else None
         return MatchTemplateTrie(self.lang, sub_trie=merged, scope=self.scope), partial_key_end
 
+    def get_continuations_by_prefix_len(
+        self, key: str, key_is_id=False, allow_partial=False
+    ) -> list[tuple["MatchTemplateTrie", str | None, int]]:
+        """
+        Like `get_continuations`, but keeps continuations apart by how many Hebrew prefix letters were stripped to
+        reach them, so a caller can prefer the shortest prefix once it knows which readings resolve.
+        E.g. "דבר'" reaches Deuteronomy with no strip and Genesis ("בר'") with a one-letter strip.
+        @return: list of (sub-trie, partial_key_end, prefix_len), one per distinct prefix_len, shortest first
+        """
+        continuations, partial_key_end_list, prefix_len_list = self._get_continuations_recursive(
+            key, key_is_id=key_is_id, allow_partial=allow_partial
+        )
+        by_prefix_len = defaultdict(list)
+        for sub_trie, partial_key_end, prefix_len in zip(continuations, partial_key_end_list, prefix_len_list):
+            by_prefix_len[prefix_len] += [(sub_trie, partial_key_end)]
+        results = []
+        for prefix_len in sorted(by_prefix_len):
+            sub_tries, partial_key_ends = zip(*by_prefix_len[prefix_len])
+            merged = self._merge_n_tries(*sub_tries)
+            partial_key_end = partial_key_ends[0] if len(partial_key_ends) == 1 else None
+            results += [(MatchTemplateTrie(self.lang, sub_trie=merged, scope=self.scope), partial_key_end, prefix_len)]
+        return results
+
     def _get_continuations_recursive(
         self, key: str, prev_sub_tries=None, key_is_id=False, has_partial_matches=False, allow_partial=False
     ):
+        """
+        @return: three parallel lists: sub-tries reached, the unmatched end of `key` for partial matches (else None),
+        and the number of Hebrew prefix letters stripped on the way to each sub-trie
+        """
         import re
 
         from sefaria.utils.hebrew import get_prefixless_inds
@@ -213,50 +240,49 @@ class MatchTemplateTrie:
             # dont attempt to split key
             key = normalize_title_key(key)
             next_sub_tries = [prev_sub_tries[key]] if key in prev_sub_tries else []
-            return next_sub_tries, []
+            return next_sub_tries, [None] * len(next_sub_tries), [0] * len(next_sub_tries)
         next_sub_tries = []
         partial_key_end_list = []
+        prefix_len_list = []
         key = key.strip()
         starti_list = [0]
         if self.lang == "he" and len(key) >= 4:
             # In AddressType.get_all_possible_sections_from_string(), we prevent stripping of prefixes from AddressInteger. No simple way to do that with terms that take the place of AddressInteger (e.g. Bavli Perek). len() check is a heuristic.
+            # Every strip is tried. Callers that care which reading wins (see `get_continuations_by_prefix_len`)
+            # use the returned prefix lengths to prefer the shortest prefix among readings that resolve.
             starti_list += sorted(set(get_prefixless_inds(key)))
-        # end positions of titles already matched with a shorter prefix (or none)
-        matched_endis = set()
         for starti in starti_list:
-            matched_endis_this_start = set()
             for match in reversed(list(re.finditer(r"(\s+|$)", key[starti:]))):
                 endi = match.start() + starti
-                if starti > 0 and endi in matched_endis:
-                    # A shorter prefix already matched a title ending here. Don't strip more letters: e.g. "בלח"מ" is
-                    # ב + "לח"מ" (Lechem Mishneh), not בל + "ח"מ" (Choshen Mishpat). A longer strip that matches a
-                    # different span is still tried: "הבית יוסף" is ה + "בית יוסף" although "הבית" is a perek title.
-                    continue
                 sub_key = normalize_title_key(key[starti:endi])
                 if sub_key not in prev_sub_tries:
                     continue
-                matched_endis_this_start.add(endi)
                 if endi == len(key):
                     next_sub_tries += [prev_sub_tries[sub_key]]
                     partial_key_end_list += [None]
+                    prefix_len_list += [starti]
                     continue
-                temp_sub_tries, temp_partial_key_end_list = self._get_continuations_recursive(
+                temp_sub_tries, temp_partial_key_end_list, temp_prefix_len_list = self._get_continuations_recursive(
                     key[endi:], prev_sub_tries[sub_key], has_partial_matches=True, allow_partial=allow_partial
                 )
                 next_sub_tries += temp_sub_tries
                 partial_key_end_list += temp_partial_key_end_list
-            matched_endis |= matched_endis_this_start
+                prefix_len_list += [starti + temp_len for temp_len in temp_prefix_len_list]
 
         if has_partial_matches and len(next_sub_tries) == 0 and allow_partial and isinstance(prev_sub_tries, dict):
             # partial match without any complete matches
-            return [prev_sub_tries], [key]
+            return [prev_sub_tries], [key], [0]
         if len(partial_key_end_list) > 1:
             # currently we don't consider partial keys if there's more than one match
-            full_key_matches = list(filter(lambda x: x[1] is None, zip(next_sub_tries, partial_key_end_list)))
+            full_key_matches = [
+                (sub_trie, partial_key_end, prefix_len)
+                for sub_trie, partial_key_end, prefix_len in zip(next_sub_tries, partial_key_end_list, prefix_len_list)
+                if partial_key_end is None
+            ]
             if len(full_key_matches) == 0:
-                return [], []
-            next_sub_tries, partial_key_end_list = zip(*full_key_matches)
-        return next_sub_tries, partial_key_end_list
+                return [], [], []
+            next_sub_tries, partial_key_end_list, prefix_len_list = map(list, zip(*full_key_matches))
+        return next_sub_tries, partial_key_end_list, prefix_len_list
 
     def __contains__(self, key):
         return key in self._trie
