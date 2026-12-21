@@ -32,7 +32,6 @@ const L = (id, params = {}) =>
     (str, [name, v]) => str.split('{' + name + '}').join(v),
     Sefaria._v({ en: Sefaria._keyedString(id, 'en'), he: Sefaria._keyedString(id, 'he') })
   );
-// A key Weblate has not delivered yet falls back to another, so the page never shows a raw key.
 
 const STRINGS = {
   get title() {

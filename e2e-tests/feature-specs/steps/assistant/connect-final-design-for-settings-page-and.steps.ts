@@ -329,12 +329,12 @@ Then('the instructions are not saved', async ({ visitor }) => {
   const fake = await fakeOf(visitor);
   const settings = await settingsPage(visitor);
   const page = await visitor.page();
-  // Instructions are sent only by Update, which is out of use while the text is over the limit, and
-  // nothing is sent on leaving the field.
+  // Instructions are sent only by Update, which is out of use while the text is over the limit or empty,
+  // and nothing is sent on leaving the field.
   await settings.expectInstructionsUpdateDisabled(text(visitor, KEYS.instructionsUpdate));
   await settings.leaveField();
   const sent = await AssistantSettingsFake.sentActions(page);
-  expect(sent, 'no save was sent for the long text').not.toContain('set_instructions');
+  expect(sent, 'no set_instructions write was sent').not.toContain('set_instructions');
   expect(fake.callsTo('set_instructions'), 'the server got no save').toHaveLength(0);
   expect(fake.instructions.text, 'the stored instructions are unchanged').toBe('');
   expect(fake.instructions.text.length).toBeLessThanOrEqual(MAX_INSTRUCTIONS);
