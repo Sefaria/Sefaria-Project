@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import Sefaria from '../sefaria/sefaria';
 import { InterfaceText } from '../Misc.jsx';
@@ -8,9 +8,9 @@ import PasswordInput from './PasswordInput.jsx';
 import Input from '../common/Input.jsx';
 import Button from '../common/Button.jsx';
 import Captcha from '../common/Captcha.jsx';
+import useRecaptcha from '../common/useRecaptcha.js';
 import LegalText from './LegalText.jsx';
 import {
-  whenReady,
   pickFirstError,
   authError,
   postForm,
@@ -40,81 +40,8 @@ const RegisterView = ({
   setActiveErrorHandler,
 }) => {
   const [captchaError, setCaptchaError] = useState(null);
-  const captchaToken = useRef('');
-  const captchaWidgetId = useRef(null);
-  const captchaObserver = useRef(null);
-
   const recaptchaSiteKey = Sefaria.recaptchaSiteKey;
-
-  useEffect(() => {
-    if (!recaptchaSiteKey) {
-      captchaWidgetId.current = null;
-      captchaToken.current = '';
-      return;
-    }
-
-    // reCAPTCHA always renders a 304×78 px widget; scale the slot itself to fill its
-    // container. Scaling the slot (not an inner div) guarantees the origin is always
-    // at x=0 of the container, avoiding any offset introduced by Google's markup.
-    const scaleWidget = () => {
-      const slot = document.getElementById('auth-captcha-slot');
-      if (!slot?.firstElementChild) return;
-      const box = slot.parentElement;
-      if (!box) return;
-      const scale = box.offsetWidth / 304;
-      // Use physical margins so the slot is always anchored to the physical left,
-      // regardless of whether the page or the reCAPTCHA script sets direction:rtl/ltr.
-      // On narrow (mobile) RTL layouts the gap is visible — anchor to the correct physical edge.
-      const isRtl = getComputedStyle(slot).direction === 'rtl';
-      slot.style.display = 'block';
-      slot.style.width = '304px';
-      slot.style.height = '78px';
-      slot.style.marginLeft = isRtl ? 'auto' : '1px';
-      slot.style.marginRight = isRtl ? '1px' : 'auto';
-      slot.style.marginTop = '1px';
-      slot.style.transform = `scale(${scale})`;
-      slot.style.transformOrigin = isRtl ? 'right top' : 'left top';
-      box.style.height = `${Math.round(78 * scale)}px`;
-    };
-
-    const renderWidget = () => {
-      const slot = document.getElementById('auth-captcha-slot');
-      if (!slot || captchaWidgetId.current !== null || !window.grecaptcha.render) return;
-      try {
-        captchaWidgetId.current = window.grecaptcha.render(slot, {
-          sitekey: recaptchaSiteKey,
-          callback: (t) => {
-            captchaToken.current = t;
-          },
-          'expired-callback': () => {
-            captchaToken.current = '';
-          },
-        });
-        scaleWidget();
-        const box = slot.parentElement;
-        if (box) {
-          captchaObserver.current = new ResizeObserver(scaleWidget);
-          captchaObserver.current.observe(box);
-        }
-      } catch (e) {
-        /* not ready / already rendered */
-      }
-    };
-
-    const cancel = whenReady(
-      () => window.grecaptcha?.render,
-      () => {
-        if (window.grecaptcha.ready) window.grecaptcha.ready(renderWidget);
-        else renderWidget();
-      }
-    );
-
-    return () => {
-      cancel();
-      captchaObserver.current?.disconnect();
-      captchaObserver.current = null;
-    };
-  }, [recaptchaSiteKey]);
+  const captcha = useRecaptcha(recaptchaSiteKey, 'auth-captcha-slot');
 
   const onSubmit = async () => {
     startProcess();
@@ -126,7 +53,7 @@ const RegisterView = ({
     body.set('password1', fields.password);
     body.set('first_name', fields.first);
     body.set('last_name', fields.last);
-    body.set('g-recaptcha-response', captchaToken.current || '');
+    body.set('g-recaptcha-response', captcha.getToken());
     body.set('next', next || '/');
     body.set('noredirect', '1');
     const { data, networkError } = await postForm('/register', body, csrf);
@@ -164,14 +91,7 @@ const RegisterView = ({
       }
     }
     if (data?.captcha) setCaptchaError('auth.verify_not_robot');
-    if (window.grecaptcha && captchaWidgetId.current !== null) {
-      try {
-        window.grecaptcha.reset(captchaWidgetId.current);
-      } catch (e2) {
-        /* noop */
-      }
-      captchaToken.current = '';
-    }
+    captcha.reset();
     const hasAuthError = !!data?._auth?.code;
     return {
       error: emailExistsError || (hasAuthError || hasUnknownError ? authError(data, message) : undefined),

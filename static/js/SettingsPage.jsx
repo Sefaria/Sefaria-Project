@@ -34,6 +34,8 @@ import ToggleSwitch from './common/ToggleSwitch.jsx';
 import Select from './common/Select.jsx';
 import { DropdownMenu, DropdownMenuItemWithCallback } from './common/DropdownMenu.jsx';
 import ErrorBanner from './auth/ErrorBanner.jsx';
+import Captcha from './common/Captcha.jsx';
+import useRecaptcha from './common/useRecaptcha.js';
 import { requiredFieldValidate } from './auth/utils';
 
 /* Interface strings by Weblate key ("developer." keys). tK renders both languages; vK returns the current one. */
@@ -2567,6 +2569,12 @@ const ESubmitted = ({ project, onDone }) => (
   </EStep>
 );
 
+/* The publish form's captcha: its slot, its error (the sign-in forms' copy), and the server's message when the
+   check fails (powered_by.developer.CAPTCHA_FAILED_MESSAGE). */
+const E_CAPTCHA_SLOT = 'devEShareCaptchaSlot';
+const E_CAPTCHA_ERROR = 'auth.verify_not_robot';
+const E_CAPTCHA_FAILED = /^Complete the captcha to submit a project to Powered by/;
+
 /* With no project chosen yet, the page shows About you and the project choice; the rest of the form appears under
    the choice, so nothing moves in above it. About you keeps what was typed when the project changes. */
 const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, dots, onBack, onCancel, onSubmit }) => {
@@ -2675,6 +2683,14 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState(null);
   const [busy, setBusy] = useState(false);
+  /* The auth flow's reCAPTCHA, right above Submit once a project is picked. Ticking the box clears its error. */
+  const captchaSiteKey = Sefaria.recaptchaSiteKey;
+  const [captchaError, setCaptchaError] = useState(null);
+  const captcha = useRecaptcha(picked ? captchaSiteKey : null, E_CAPTCHA_SLOT, (token) => {
+    if (token) {
+      setCaptchaError(null);
+    }
+  });
   const clear = (key) => {
     if (errors[key]) {
       setErrors((e) => ({ ...e, [key]: null }));
@@ -2700,6 +2716,8 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
       role: person.role ? null : 'auth.required_field',
     };
     setErrors(next);
+    const captchaMissing = !!captchaSiteKey && !captcha.getToken();
+    setCaptchaError(captchaMissing ? E_CAPTCHA_ERROR : null);
     const order = [
       ['websiteUrl', 'devEProjSite'],
       ['cats', 'devEShareCat0'],
@@ -2707,10 +2725,11 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
       ['role', 'devEShareRole'],
     ];
     const first = order.find(([k]) => next[k]);
-    if (!projectOk || first) {
+    if (!projectOk || first || captchaMissing) {
       DeveloperAnalytics.rejected('project_submitted', [
         ...Object.keys(E_PROJECT_RULES).map((k) => [k, E_PROJECT_RULES[k](form.fields)]),
         ...order.map(([k]) => [k, next[k]]),
+        ['captcha', captchaMissing ? E_CAPTCHA_ERROR : null],
       ]);
     }
     if (!projectOk || next.websiteUrl) {
@@ -2744,6 +2763,10 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
       }, 0);
       return;
     }
+    if (captchaMissing) {
+      showCaptcha();
+      return;
+    }
     if (busy) {
       return;
     }
@@ -2770,11 +2793,17 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
             addedDonateLink: donateLink,
           },
         }),
-        creating
+        creating,
+        captchaSiteKey ? captcha.getToken() : undefined
       )
     ).catch((err) => {
+      // A token is good for one check, and the server may have used it before failing for another reason.
+      captcha.reset();
       const onField = eFieldError(err);
-      if (onField && (onField.field === 'websiteUrl' || onField.field === 'name')) {
+      if (E_CAPTCHA_FAILED.test((err && err.message) || '')) {
+        setCaptchaError(E_CAPTCHA_ERROR);
+        showCaptcha();
+      } else if (onField && (onField.field === 'websiteUrl' || onField.field === 'name')) {
         setEditProject(true); // open "Your project" so the field with the problem shows
         form.setFieldError(onField.field, onField.error);
       } else {
@@ -2783,6 +2812,15 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
       setBusy(false);
     });
   };
+  /* The captcha has no focusable element of ours, so scroll it into view instead. */
+  const showCaptcha = () =>
+    setTimeout(() => {
+      const el = document.getElementById(E_CAPTCHA_SLOT);
+      if (el) {
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      }
+    }, 0);
   const role = E_ROLES.find((r) => r.value === person.role);
   /* Distinct accessible names for the two Edit buttons; the visible label stays "Edit". */
   const editBtn = (onClick, ariaLabel) => (
@@ -3155,6 +3193,14 @@ const EShareProject = ({ project, projects, canAddNew, onPickProject, profile, d
               onChange={(v) => setP('developerNews', v)}
             />
           </React.Fragment>
+        ) : null}
+
+        {picked && captchaSiteKey ? (
+          <div className="devE-shareCaptcha">
+            <Captcha error={captchaError}>
+              <div id={E_CAPTCHA_SLOT} />
+            </Captcha>
+          </div>
         ) : null}
 
         <div className="devE-footer">
@@ -4906,13 +4952,13 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
         onBack={back(leaveShare)}
         onCancel={cancel(leaveShare)}
         /* A project new to this form is created and submitted in the same call, so it reports project_submitted. */
-        onSubmit={(profile, fields, isNew) => {
+        onSubmit={(profile, fields, isNew, captchaToken) => {
           const done = advance();
           return run(track(saveProfile(profile), 'profile_saved', { itemType: 'profile' }), { quiet: true })
             .then(() =>
               isNew
                 ? run(
-                    track(createProject(fields), 'project_submitted', {
+                    track(createProject(fields, captchaToken), 'project_submitted', {
                       itemType: 'project',
                       itemId: (d) => d.projectId,
                     }),
@@ -4922,7 +4968,7 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
                     return data.projectId;
                   })
                 : run(
-                    track(updateProject(project.id, fields), 'project_submitted', {
+                    track(updateProject(project.id, fields, captchaToken), 'project_submitted', {
                       itemType: 'project',
                       itemId: project.id,
                     }),

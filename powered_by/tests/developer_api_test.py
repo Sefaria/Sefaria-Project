@@ -8,6 +8,7 @@ import threading
 import time
 from datetime import timedelta
 from unittest.mock import patch
+from urllib.error import URLError
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -18,6 +19,7 @@ from django.db import connection, connections, transaction
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from django_recaptcha.client import RecaptchaResponse
 
 from powered_by import developer, developer_views
 from powered_by.models import ApiKey, ApiProject, ApiTier, Project, SubmissionSource
@@ -920,6 +922,128 @@ class PublishAnswersTest(DeveloperApiTestCase):
         self.assertNotIn("has_donate_link", listing)
         self.assertNotIn("anything_else", listing)
         self.assertNotIn("purpose", listing)
+
+
+class _CaptchaCheck:
+    """What powered_by.developer's reCAPTCHA client is asked, and its answer."""
+
+    def __init__(self, valid=True, error=None):
+        self.valid = valid
+        self.error = error
+        self.calls = []
+
+    def __call__(self, recaptcha_response, private_key, remoteip):
+        self.calls.append({"token": recaptcha_response, "secret": private_key, "ip": remoteip})
+        if self.error:
+            raise self.error
+        return RecaptchaResponse(is_valid=self.valid, error_codes=[] if self.valid else ["invalid-input-response"])
+
+
+@override_settings(RECAPTCHA_PUBLIC_KEY="site-key", RECAPTCHA_PRIVATE_KEY="secret-key")
+class PublishCaptchaTest(DeveloperApiTestCase):
+    """sc-49732: the publish form submits to Powered by only with a reCAPTCHA token Google accepts."""
+
+    def setUp(self):
+        super().setUp()
+        self.set_up_developer()
+        self.project = self.create_project(visibility="private")
+
+    def check(self, **kwargs):
+        checker = _CaptchaCheck(**kwargs)
+        return checker, patch("powered_by.developer.recaptcha_client.submit", side_effect=checker)
+
+    def publish(self, captcha=None, url=None):
+        body = {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+        if captcha is not None:
+            body["captcha"] = captcha
+        return self.call("post", url or "projects/" + self.project["id"], body)
+
+    def row(self, project_id=None):
+        return ApiProject.objects.get(id=int(project_id or self.project["id"])).profile
+
+    def test_a_submission_with_an_accepted_token_is_published(self):
+        checker, patched = self.check()
+        with patched:
+            status, state = self.publish("good-token")
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(checker.calls, [{"token": "good-token", "secret": "secret-key", "ip": "127.0.0.1"}])
+        self.assertFalse(self.row().request_not_to_publish)
+        self.assertTrue(self.row().show_name)
+
+    def test_a_submission_without_a_token_is_refused_without_asking_google(self):
+        for captcha in (None, "", 42):
+            with self.subTest(captcha=captcha):
+                checker, patched = self.check()
+                with patched:
+                    status, response = self.publish(captcha)
+
+                self.assertEqual(status, 400)
+                self.assertEqual(response["error"], developer.CAPTCHA_FAILED_MESSAGE)
+                self.assertEqual(checker.calls, [])
+                self.assertTrue(self.row().request_not_to_publish)
+
+    def test_a_token_google_rejects_is_refused_and_nothing_is_saved(self):
+        _, patched = self.check(valid=False)
+        with patched:
+            status, response = self.publish("used-token")
+
+        self.assertEqual(status, 400)
+        self.assertEqual(response["error"], developer.CAPTCHA_FAILED_MESSAGE)
+        self.assertTrue(self.row().request_not_to_publish)
+        self.assertFalse(self.row().show_name)
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_check_that_cannot_reach_google_is_refused(self):
+        _, patched = self.check(error=URLError("timed out"))
+        with patched:
+            status, response = self.publish("good-token")
+
+        self.assertEqual(status, 400)
+        self.assertEqual(response["error"], developer.CAPTCHA_FAILED_MESSAGE)
+        self.assertTrue(self.row().request_not_to_publish)
+
+    def test_creating_and_submitting_a_new_project_needs_the_captcha_too(self):
+        _, patched = self.check(valid=False)
+        with patched:
+            status, response = self.publish("bad", url="projects")
+
+        self.assertEqual(status, 400)
+        self.assertEqual(response["error"], developer.CAPTCHA_FAILED_MESSAGE)
+        self.assertEqual(ApiProject.objects.filter(owner=self.user).count(), 1)
+
+        checker, patched = self.check()
+        with patched:
+            status, state = self.publish("good", url="projects")
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(len(checker.calls), 1)
+        self.assertFalse(self.row(state["projectId"]).request_not_to_publish)
+
+    def test_saves_that_do_not_submit_to_powered_by_need_no_captcha(self):
+        checker, patched = self.check(valid=False)
+        with patched:
+            created = self.create_project(visibility="private")
+            status, state = self.call(
+                "post",
+                "projects/" + created["id"],
+                {"project": {**PROJECT, "name": "Renamed", "visibility": "private"}},
+            )
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(checker.calls, [])
+
+    @override_settings(DEBUG=False)
+    def test_no_captcha_is_asked_for_where_no_site_key_is_set(self):
+        from django.conf import settings
+
+        del settings.RECAPTCHA_PUBLIC_KEY
+        checker, patched = self.check(valid=False)
+        with patched:
+            status, state = self.publish()
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(checker.calls, [])
 
 
 class KeyTest(DeveloperApiTestCase):

@@ -251,9 +251,11 @@ def submission_notifier(request):
 @developer_api
 def projects_api(request):
     developer.require_verified_developer(request)
-    project = developer.create_project(
-        request.user, request.json.get("project"), on_submitted=submission_notifier(request)
-    )
+    project = request.json.get("project")
+    if isinstance(project, dict) and "poweredBy" in project:
+        # The publish form creating a project and submitting it to Powered by in one call.
+        developer.verify_publish_captcha(request, request.json.get("captcha"))
+    project = developer.create_project(request.user, project, on_submitted=submission_notifier(request))
     return state_response(request, projectId=str(project.id))
 
 
@@ -278,6 +280,9 @@ def project_api(request, project_id):
             developer.require_verified_developer(
                 request, "Confirm your email address to submit a project to Powered by."
             )
+        if isinstance(project, dict) and "poweredBy" in project:
+            # Only the publish form sends poweredBy, and it carries the captcha.
+            developer.verify_publish_captcha(request, request.json.get("captcha"))
         developer.update_project(request.user, project_id, project, on_submitted=submission_notifier(request))
     return state_response(request)
 

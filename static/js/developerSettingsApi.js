@@ -53,8 +53,11 @@ export const enableDeveloper = () => call('POST', 'enable');
 export const saveProfile = (profile) => call('POST', 'profile', { profile });
 export const sendConfirmation = () => call('POST', 'confirmation');
 export const requestNewLink = (key) => call('POST', 'confirmation/new-link', { key });
-export const createProject = (project) => call('POST', 'projects', { project });
-export const updateProject = (projectId, project) => call('POST', 'projects/' + projectId, { project });
+/* `captcha` is the publish form's reCAPTCHA token: the server checks it whenever `project` carries poweredBy. */
+const withCaptcha = (project, captcha) => (captcha === undefined ? { project } : { project, captcha });
+export const createProject = (project, captcha) => call('POST', 'projects', withCaptcha(project, captcha));
+export const updateProject = (projectId, project, captcha) =>
+  call('POST', 'projects/' + projectId, withCaptcha(project, captcha));
 export const deleteProject = (projectId) => call('DELETE', 'projects/' + projectId);
 export const createKey = (projectId, label) => call('POST', 'projects/' + projectId + '/keys', { label });
 export const setKeyRestriction = (keyId, restrictToWebsite) => call('POST', 'keys/' + keyId, { restrictToWebsite });

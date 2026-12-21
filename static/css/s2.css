@@ -18464,6 +18464,8 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .devE-shareSection { display: flex; flex-direction: column; gap: 20px; }
 .devPocPage .devE-shareSection + .devE-shareSection { padding-top: 24px; border-top: 1px solid var(--lighter-grey); /* border-default */ }
 .devPocPage .devE-shareSection h3 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: var(--near-black); /* text-primary */ }
+/* The publish form's reCAPTCHA keeps its own size; on a narrower form it scales down with it. */
+.devPocPage .devE-shareCaptcha { max-width: 304px; }
 .devPocPage .devE-shareNote { margin: -12px 0 0; font-size: 14px; line-height: 1.5; color: var(--darker-grey); /* text-secondary */ }
 .devPocPage .devE-choices { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .devPocPage .devE-choices legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 500; color: var(--near-black); /* text-primary */ }

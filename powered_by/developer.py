@@ -13,6 +13,7 @@ import logging
 import re
 from datetime import UTC, datetime, timedelta
 from datetime import timezone as dt_timezone
+from urllib.error import URLError
 from urllib.parse import urlsplit
 
 import idna
@@ -26,6 +27,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator, validate_email
 from django.db import transaction
 from django.utils import timezone
+from django_recaptcha import client as recaptcha_client
+from django_recaptcha.constants import TEST_PRIVATE_KEY, TEST_PUBLIC_KEY
 from publicsuffixlist import PublicSuffixList
 
 from sefaria.model.user_profile import UserProfile
@@ -80,6 +83,7 @@ REVEAL_WINDOW = 60
 REVEAL_THROTTLE_PREFIX = "developer-key-reveal:"
 
 audit_logger = logging.getLogger("powered_by.key_reveal")
+logger = logging.getLogger(__name__)
 
 _url_validator = URLValidator(schemes=["http", "https"])
 # A public host name, as the settings page checks it: dotted labels and a top-level domain of letters or
@@ -705,6 +709,41 @@ def _choices(data, field, allowed=None):
     if allowed is not None and any(v not in allowed for v in chosen):
         raise InputError(f"{field} has a choice that isn't on the form.")
     return chosen
+
+
+# Matched on by SettingsPage.jsx, which shows the captcha's own error state for it.
+CAPTCHA_FAILED_MESSAGE = "Complete the captcha to submit a project to Powered by."
+
+
+def recaptcha_site_key():
+    """The site key the page renders the captcha with (reader.views.base_props): None turns the captcha off."""
+    return getattr(settings, "RECAPTCHA_PUBLIC_KEY", TEST_PUBLIC_KEY if settings.DEBUG else None)
+
+
+def verify_publish_captcha(request, token):
+    """
+    The publish form's reCAPTCHA, checked with Google as /register checks its own. Skipped where no site key is
+    set, since the page shows no captcha there either. A missing, used, expired or rejected token, or a check
+    that cannot reach Google, is an InputError the form shows on the captcha.
+    """
+    if not recaptcha_site_key():
+        return
+    if not isinstance(token, str) or not token:
+        raise InputError(CAPTCHA_FAILED_MESSAGE)
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    remote_ip = forwarded.split(",")[0].strip() if forwarded else request.META.get("REMOTE_ADDR", "")
+    try:
+        result = recaptcha_client.submit(
+            recaptcha_response=token,
+            private_key=getattr(settings, "RECAPTCHA_PRIVATE_KEY", TEST_PRIVATE_KEY),
+            remoteip=remote_ip,
+        )
+    except (URLError, OSError, ValueError, KeyError):
+        logger.warning("Could not verify the Powered by publish captcha", exc_info=True)
+        raise InputError(CAPTCHA_FAILED_MESSAGE)
+    if not result.is_valid:
+        logger.info("Powered by publish captcha rejected: %s", result.error_codes)
+        raise InputError(CAPTCHA_FAILED_MESSAGE)
 
 
 def clean_publish_answers(data):

@@ -28,6 +28,7 @@ const ERROR_CODES = [
   [/^The key name can be at most/, 'key_name_too_long'],
   [/^Add the project's website before restricting/, 'website_required'],
   [/^Confirm your email/, 'email_not_confirmed'],
+  [/^Complete the captcha/, 'captcha_failed'],
   [/^Accept the API terms/, 'terms_not_accepted'],
   [/^Developer settings are not set up/, 'developer_not_enabled'],
   [/^No such project/, 'project_not_found'],
@@ -49,9 +50,10 @@ const FIELD_CODES = {
   label: 'key_name',
   cats: 'category',
   sourceUrl: 'source_link',
+  captcha: 'captcha',
 };
 /* Fields whose only possible problem is being empty, though their message isn't the generic one. */
-const MISSING_ONLY = new Set(['cats']);
+const MISSING_ONLY = new Set(['cats', 'captcha']);
 
 export const errorCode = (err) => {
   const message = (err && err.message) || '';
