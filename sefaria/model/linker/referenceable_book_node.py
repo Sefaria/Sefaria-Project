@@ -348,6 +348,32 @@ class NumberedReferenceableBookNode(IndexNodeReferenceableBookNode):
                     break
         return possible_sections, possible_to_sections, addr_classes
 
+    def parses_without_new_section_labels(self, lang: str, section_str: str) -> bool:
+        """
+        Whether `section_str` parses with this level's own addressType, or after stripping just the Hebrew term
+        for its section name: the parsing this level had before `_parsing_address_class` and
+        `HE_SECTION_NAME_LABELS`. Used to tell matches those additions made possible from ones that existed already.
+        """
+
+        def parses(s: str) -> bool:
+            try:
+                return (
+                    len(
+                        self._address_class.get_all_possible_sections_from_string(lang, s, None, strip_prefixes=True)[0]
+                    )
+                    > 0
+                )
+            except (IndexError, TypeError, KeyError):
+                return False
+
+        if parses(section_str):
+            return True
+        section_name = hebrew_term(self._section_name) if lang == "he" else self._section_name
+        if not section_name:
+            return False
+        new_section_str = re.sub(rf"^{re.escape(section_name)}\s+", "", section_str, flags=re.IGNORECASE)
+        return new_section_str != section_str and parses(new_section_str)
+
     def _strip_section_name_labels(self, lang: str, section_str: str) -> list[str]:
         """
         Return versions of `section_str` with a leading label for this node's section name removed

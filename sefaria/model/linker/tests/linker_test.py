@@ -1231,11 +1231,26 @@ def test_ibid_history_keeps_most_recently_used_titles():
     assert ibid.get_all_refs_by_recency() == [Ref("Exodus 4"), Ref("Job 3")]
 
 
+class _RefStub:
+    def __init__(self, title, book_level=False):
+        self.index = type("IndexStub", (), {"title": title})()
+        self._book_level = book_level
+
+    def is_book_level(self):
+        return self._book_level
+
+
 class _PrefixMatchStub:
-    def __init__(self, name, parts, title_prefix_len):
+    def __init__(self, name, parts, title_prefix_len, book_level=False, title=None, relative=False, new_labels=True):
+        from sefaria.model.linker.ref_part import RefPartType
+
         self.name = name
         self._parts = parts
         self.title_prefix_len = title_prefix_len
+        self.new_labels = new_labels  # whether the match needed the new section-label parsing
+        self.ref = _RefStub(title or name, book_level)
+        part_type = RefPartType.RELATIVE if relative else RefPartType.NUMBERED
+        self.raw_entity = type("RawRefStub", (), {"parts_to_match": [type("PartStub", (), {"type": part_type})()]})()
 
     def get_resolved_parts(self, exclude=None):
         return self._parts
@@ -1250,12 +1265,51 @@ class _PrefixMatchStub:
         [[_PrefixMatchStub("x", ("a",), 1), _PrefixMatchStub("y", ("a",), 1)], ["x", "y"]],
         # a longer prefix is kept when it is the only reading of those parts
         [[_PrefixMatchStub("x", ("a",), 0), _PrefixMatchStub("y", ("b",), 2)], ["x", "y"]],
+        # a bare title that only reaches whole books stays ambiguous (bare "במד'" is usually במדרש)
+        [
+            [_PrefixMatchStub("numbers", ("a",), 0, True), _PrefixMatchStub("middot", ("a",), 1, True)],
+            ["numbers", "middot"],
+        ],
     ],
 )
 def test_prefer_shortest_title_prefix(matches, expected_names):
     from sefaria.model.linker.ref_resolver import ResolvedRefPruner
 
     assert [m.name for m in ResolvedRefPruner.prefer_shortest_title_prefix(matches)] == expected_names
+
+
+@pytest.mark.parametrize(
+    ("matches", "expected_names"),
+    [
+        # "בפ"ג" in a Mishneh Torah commentary: the base text wins over the commentary itself
+        [[_PrefixMatchStub("base", ("a",), 0), _PrefixMatchStub("self", ("a",), 0, title="Citing")], ["base"]],
+        # a relative word (לעיל, לקמן) keeps the citing book
+        [
+            [
+                _PrefixMatchStub("base", ("a",), 0, relative=True),
+                _PrefixMatchStub("self", ("a",), 0, title="Citing", relative=True),
+            ],
+            ["base", "self"],
+        ],
+        # the citing book is kept when nothing else matches
+        [[_PrefixMatchStub("self", ("a",), 0, title="Citing")], ["self"]],
+        # a self-match that parsed before the new labels stays (e.g. "סימן תצ"ג" in Mishnah Berurah)
+        [
+            [
+                _PrefixMatchStub("base", ("a",), 0),
+                _PrefixMatchStub("self", ("a",), 0, title="Citing", new_labels=False),
+            ],
+            ["base", "self"],
+        ],
+    ],
+)
+def test_prefer_other_books_over_citing_book(matches, expected_names, monkeypatch):
+    from sefaria.model.linker.ref_resolver import ResolvedRefPruner
+
+    monkeypatch.setattr(ResolvedRefPruner, "_needs_new_section_labels", staticmethod(lambda match: match.new_labels))
+    book_context_ref = type("BookContextStub", (), {"index": type("IndexStub", (), {"title": "Citing"})()})()
+    kept = ResolvedRefPruner.prefer_other_books_over_citing_book(matches, book_context_ref)
+    assert [m.name for m in kept] == expected_names
 
 
 @pytest.mark.parametrize(

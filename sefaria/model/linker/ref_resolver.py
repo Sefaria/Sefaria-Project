@@ -23,7 +23,11 @@ from sefaria.model.linker.ref_part import (
     TermContext,
 )
 from sefaria.model.linker.ref_part_and_node_match import RefPartAndNodeMatch
-from sefaria.model.linker.referenceable_book_node import NamedReferenceableBookNode, ReferenceableBookNode
+from sefaria.model.linker.referenceable_book_node import (
+    NamedReferenceableBookNode,
+    NumberedReferenceableBookNode,
+    ReferenceableBookNode,
+)
 from sefaria.model.linker.resolved_ref_refiner_factory import resolved_ref_refiner_factory
 from sefaria.model.marked_up_text_chunk import MUTCSpanType
 from sefaria.system.exceptions import InputError
@@ -801,7 +805,13 @@ class RefResolver:
                 part.key(), allow_partial=True
             ):
                 matches += self._get_unrefined_ref_part_matches_for_continuation(
-                    raw_ref, part, ref_parts, prev_ref_parts, temp_title_trie, partial_key_end, prev_prefix_len + prefix_len
+                    raw_ref,
+                    part,
+                    ref_parts,
+                    prev_ref_parts,
+                    temp_title_trie,
+                    partial_key_end,
+                    prev_prefix_len + prefix_len,
                 )
 
         return ResolvedRefPruner.prune_unrefined_ref_part_matches(matches)
@@ -1481,10 +1491,51 @@ class ResolvedRefPruner:
             resolved_refs = context_free_matches
 
         resolved_refs = ResolvedRefPruner.get_top_matches_by_order_key(resolved_refs)
+        resolved_refs = ResolvedRefPruner.prefer_other_books_over_citing_book(resolved_refs, book_context_ref)
         resolved_refs = ResolvedRefPruner.prefer_shortest_title_prefix(resolved_refs)
         resolved_refs = ResolvedRefPruner.remove_superfluous_matches(thoroughness, resolved_refs)
 
         return resolved_refs
+
+    @staticmethod
+    def prefer_other_books_over_citing_book(
+        resolved_refs: list[ResolvedRef], book_context_ref: text.Ref | None
+    ) -> list[ResolvedRef]:
+        """
+        A commentary laid out like its base text (e.g. a Mishneh Torah commentary) can match a labelled section
+        citation such as "בפ"ג" both in the base text and in itself, now that labels parse on Integer levels
+        (`NumberedReferenceableBookNode._parsing_address_class`, `HE_SECTION_NAME_LABELS`). Without a relative
+        word (לעיל, לקמן) the author means another book, so drop the citing book's own matches that only those
+        labels made possible, when another book also matches. Self-matches that parsed before are kept, so
+        e.g. "סימן תצ"ג" in Mishnah Berurah stays ambiguous between Mishnah Berurah and Shulchan Arukh.
+        """
+        if not book_context_ref or any(ResolvedRefPruner._has_relative_part(match) for match in resolved_refs):
+            return resolved_refs
+        citing_title = book_context_ref.index.title
+        dropped = [
+            match
+            for match in resolved_refs
+            if match.ref
+            and match.ref.index.title == citing_title
+            and ResolvedRefPruner._needs_new_section_labels(match)
+        ]
+        if not dropped or len(dropped) == len(resolved_refs):
+            return resolved_refs
+        dropped_ids = {id(match) for match in dropped}
+        return [match for match in resolved_refs if id(match) not in dropped_ids]
+
+    @staticmethod
+    def _needs_new_section_labels(match: ResolvedRef) -> bool:
+        lang = match.raw_entity.lang
+        for part_and_node in match.ref_part_and_node_matches:
+            if not isinstance(part_and_node.node, NumberedReferenceableBookNode):
+                continue
+            for part in part_and_node.parts:
+                if isinstance(part, ContextPart) or part.type != RefPartType.NUMBERED:
+                    continue
+                if not part_and_node.node.parses_without_new_section_labels(lang, part.text):
+                    return True
+        return False
 
     @staticmethod
     def prefer_shortest_title_prefix(resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
@@ -1493,12 +1544,17 @@ class ResolvedRefPruner:
         prefix letters stripped. E.g. "דבר' יא כו" is Deuteronomy, not ד + "בר'" (Genesis), and "בשלח" is
         Beshalach, not ב + "שלח" (Shelach). A reading with a longer prefix still wins when it is the only one
         that resolves, since this runs after every other pruning step.
+        A group whose matches are all whole books is left alone: a bare title says too little to choose a reading.
+        E.g. a bare "במד'" is usually במדרש (in the midrash), not ב + "מד'" (Mishnah Middot) or Numbers.
         """
         by_parts = defaultdict(list)
         for resolved_ref in resolved_refs:
             by_parts[frozenset(resolved_ref.get_resolved_parts(exclude={ContextPart}))] += [resolved_ref]
         pruned = []
         for group in by_parts.values():
+            if all(resolved_ref.ref is not None and resolved_ref.ref.is_book_level() for resolved_ref in group):
+                pruned += group
+                continue
             min_prefix_len = min(resolved_ref.title_prefix_len for resolved_ref in group)
             pruned += [resolved_ref for resolved_ref in group if resolved_ref.title_prefix_len == min_prefix_len]
         # keep the original order
