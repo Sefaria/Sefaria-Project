@@ -15,6 +15,16 @@ if (!process.env.CI) {
   };
 }
 
+// The community-books project runs against the local stack that scripts/community_books_e2e.sh brings up;
+// its throwaway accounts and SANDBOX_URL live in $HOME/sefaria-e2e/e2e.env (untracked, outside the repo).
+if (!process.env.CI && process.argv.some((arg) => arg.includes('chrome-community-books'))) {
+  const fs = require('fs');
+  const envFile = `${require('os').homedir()}/sefaria-e2e/e2e.env`;
+  if (fs.existsSync(envFile)) {
+    process.env = { ...process.env, ...require('dotenv').parse(fs.readFileSync(envFile)) };
+  }
+}
+
 // Extract domain from SANDBOX_URL
 const SANDBOX_DOMAIN = process.env.SANDBOX_URL?.replace(/^https?:\/\//, '').replace(/^www\./, '')
 const SANDBOX_DOMAIN_IL = process.env.SANDBOX_URL_IL?.replace(/^https?:\/\//, '').replace(/^www\./, '')
@@ -194,6 +204,19 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: MODULE_URLS.EN.LIBRARY,
+      },
+    },
+    // Community books upload, moderation and hostile-file specs against the local e2e stack
+    // (npm run test:community-books). Serial and without retries: the specs walk one book through its states.
+    {
+      name: 'chrome-community-books',
+      testDir: './e2e-tests/community-books',
+      retries: 0,
+      workers: 1,
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: MODULE_URLS.EN.LIBRARY,
+        ignoreHTTPSErrors: true,
       },
     },
     // Library Assistant (chatbot) tests — run on Library module with LA-whitelisted user
