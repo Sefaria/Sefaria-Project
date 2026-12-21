@@ -437,6 +437,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.3-pocla-personalization-settings-05c7044.1.tgz
     version: 0.98.3-pocla-personalization-settings-05c7044.1
   - apiVersion: v2
+    appVersion: v7.28.7
+    created: "2026-12-21T08:36:05.604455276Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 0ae9f956eb5af5aaea90a07d13450cf95bff5e4748ba37841886780522f09f15
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.3-open-shelf-pilot.1.tgz
+    version: 0.98.3-open-shelf-pilot.1
+  - apiVersion: v2
     appVersion: v7.26.16
     created: "2026-12-17T10:46:17.513366093Z"
     description: Chart to deploy complete Sefaria environment
@@ -28140,4 +28155,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-20T13:02:59.535443384Z"
+generated: "2026-12-21T08:36:05.6000816Z"
