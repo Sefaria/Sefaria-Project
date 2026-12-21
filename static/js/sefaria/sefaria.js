@@ -949,12 +949,19 @@ Sefaria = extend(Sefaria, {
     return [Sefaria._uid, ...parts].join('|');
   },
   _communityTitleFromRef: function (ref) {
-    // The title is the ref without its trailing sections ("Some Book 1:2-3" is "Some Book").
-    const first = (ref || '').split('-')[0].replace(/_/g, ' ').trim();
-    return first.replace(/ \d+[ab]?([.: ]\d+[ab]?)*$/, '');
+    // The title is the ref without its trailing address ("Some Book 1:2-3" is "Some Book"). Only that address is
+    // cut, so a hyphen inside the title ("My-Book 1") stays.
+    const text = (ref || '').replace(/_/g, ' ').trim();
+    return text.replace(/ \d+[ab]?([.: ]\d+[ab]?)*(-\d+[ab]?([.:]\d+[ab]?)*)?$/, '');
   },
   _communityPreviewTitles: {}, // user|title -> true once the preview served it (a seeded index must not hide it)
   _communityPreviewDenied: {}, // user|title -> true once the preview answered 404: asked once per page load
+  _isServedCommunityPreview: function (ref) {
+    // True when the preview endpoint has served the book this ref (or its first ref) is in, for this user.
+    const first = Array.isArray(ref) ? ref[0] : ref;
+    const title = Sefaria._communityTitleFromRef(first);
+    return !!(Sefaria._uid && title && Sefaria._communityPreviewKey(title) in Sefaria._communityPreviewTitles);
+  },
   _isCommunityPreviewCandidate: function (title, error) {
     // Only a 404 for a title the TOC does not list, and only for a signed-in user: anyone else gets the same 404.
     if (!(error && error.status === 404 && Sefaria._uid && title)) {
@@ -2728,7 +2735,7 @@ Sefaria = extend(Sefaria, {
   },
   relatedApi: function (ref, callback) {
     var url = Sefaria.apiHost + '/api/related/' + Sefaria.normRef(ref) + '?with_sheet_links=1';
-    const request = this._api(url, (data) => {
+    const saveRelated = (data) => {
       if ('error' in data) {
         return;
       }
@@ -2769,8 +2776,24 @@ Sefaria = extend(Sefaria, {
       this._related[ref] = originalData;
 
       callback(data);
+    };
+    return Promise.resolve(this._api(url, saveRelated)).catch((error) => {
+      // An unapproved community book the preview served has no public links or related content: its 404
+      // completes the caller with an empty payload. Any other 404 is still an error.
+      if (!(error && error.status === 404 && Sefaria._isServedCommunityPreview(ref))) {
+        throw error;
+      }
+      saveRelated({
+        links: [],
+        notes: [],
+        sheets: [],
+        webpages: [],
+        media: [],
+        topics: [],
+        manuscripts: [],
+        guides: [],
+      });
     });
-    return Sefaria._ignoreNotFound(request);
   },
   _ignoreNotFound: function (promise) {
     // An unapproved community book has no public links or related content: its 404 is expected, not an error.
