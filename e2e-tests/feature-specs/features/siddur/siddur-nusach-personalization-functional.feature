@@ -7,6 +7,7 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
 
   # The first siddur text
 
+  # Amended 2026-12-21 (sc-49312): version names match Mickey's naming table, approved by Penina
   Scenario Outline: My Siddur opens on my first siddur text, with that page's nusach and siddur selected
     Given I have never chosen a siddur
     When I open the Library page "<page>"
@@ -18,7 +19,7 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
       | page                                                             | nusach   | siddur         |
       | /The_Koren_Shalem_Siddur;_Ashkenaz,_Weekdays,_Minha_for_Weekdays | Ashkenaz | Koren          |
       | /Siddur_Ashkenaz,_Weekday,_Minchah,_Amida,_Patriarchs            | Ashkenaz | Metsuda        |
-      | /Siddur_Sefard,_Weekday_Mincha,_Amidah                           | Sefard   | Siddur Shalem  |
+      | /Siddur_Sefard,_Weekday_Mincha,_Amidah                           | Sefard   | Standard       |
       | /Weekday_Siddur_Sefard_Linear,_Mincha,_Ashrei                    | Sefard   | Weekday Linear |
       | /Shabbat_Siddur_Sefard_Linear,_The_Morning_Prayers,_Yigdal       | Sefard   | Shabbat Linear |
 
@@ -55,6 +56,7 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
       | Edot HaMizrach |
       | Chabad         |
 
+  # Amended 2026-12-21 (sc-49312): version names match Mickey's naming table, approved by Penina
   Scenario Outline: Choosing a nusach lists its siddurim by nickname
     Given I have never chosen a siddur
     When I open the Library page "/Siddur_Sefard,_Weekday_Mincha,_Amidah"
@@ -64,7 +66,7 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
     Examples:
       | nusach   | siddurim                                      |
       | Ashkenaz | Koren, Metsuda                                |
-      | Sefard   | Siddur Shalem, Weekday Linear, Shabbat Linear |
+      | Sefard   | Standard, Weekday Linear, Shabbat Linear      |
 
   Scenario Outline: Choosing a nusach with one siddur lists no siddurim
     Given I have never chosen a siddur
@@ -247,6 +249,7 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
     When I open the Library page "/Siddur_Sefard,_Weekday_Mincha,_Amidah"
     Then the page header has no bookmark button
 
+  # Amended 2026-12-21 (sc-49312): version names match Mickey's naming table, approved by Penina
   Scenario Outline: The text display settings name the siddur I am reading
     Given I am logged in with "Siddur Sefard" saved as my siddur
     When I open the Library page "<page>"
@@ -255,7 +258,7 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
 
     Examples:
       | page                                                  | current                 |
-      | /Siddur_Sefard,_Weekday_Mincha,_Amidah                | Sefard · Siddur Shalem  |
+      | /Siddur_Sefard,_Weekday_Mincha,_Amidah                | Sefard · Standard       |
       | /Siddur_Ashkenaz,_Weekday,_Minchah,_Amida,_Patriarchs | Ashkenaz · Metsuda      |
       | /Siddur_Edot_HaMizrach,_Weekday_Mincha,_Amida         | Edot HaMizrach          |
 
@@ -320,6 +323,7 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
       | עדות המזרח |
       | חב"ד      |
 
+  # Amended 2026-12-21 (sc-49312): version names match Mickey's naming table, approved by Penina
   Scenario Outline: In the Hebrew interface, siddurim are listed by their Hebrew nicknames
     Given the interface language is Hebrew
     And I have never chosen a siddur
@@ -330,7 +334,7 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
     Examples:
       | nusach | siddurim                     |
       | אשכנז  | קורן, מצודה                  |
-      | ספרד   | סידור שלם, לימות החול, לשבת |
+      | ספרד   | רגיל, לינארי לימות החול, לינארי לשבת |
 
   # Turned off
 
