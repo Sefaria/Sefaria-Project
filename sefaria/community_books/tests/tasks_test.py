@@ -233,6 +233,32 @@ def test_celery_on_queues_the_listing_task_on_the_tasks_queue():
     assert (task.queued, task.ran) == ([([TITLE], CeleryQueue.TASKS.value)], [])
 
 
+def test_failed_resubmission_write_restores_the_old_index_and_text(clean_book, monkeypatch):
+    repo = IndexRepository(publisher=lambda title: None)
+    repo.save_submission(_index_fields(), _version_attrs())
+    idx = Index().load({"title": TITLE})
+    idx.communityBook["status"] = CommunityBookStatus.REJECTED
+    idx.communityBook["rejectionReason"] = "No"
+    repo.save(idx)
+    resubmission = _index_fields()
+    resubmission["enDesc"] = "new description"
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("segment write failed")
+
+    monkeypatch.setattr(tracker, "modify_bulk_text", fail)
+    with pytest.raises(PersistenceError):
+        repo.save_submission(resubmission, _version_attrs())
+
+    kept = Index().load({"title": TITLE})
+    assert (
+        kept.communityBook["status"],
+        kept.communityBook["rejectionReason"],
+        kept.enDesc,
+        [v["chapter"] for v in db.texts.find({"title": TITLE})],
+    ) == (CommunityBookStatus.REJECTED, "No", "", [CHAPTER])
+
+
 def test_celery_off_runs_the_listing_task_in_process_sync():
     task = RecordingTask()
 

@@ -285,10 +285,11 @@ class IndexRepository:
     def save_submission(self, index_fields: dict, version_attrs: dict):
         """Create the hidden Index (or reuse a rejected/withdrawn one) and write its Version through the tracker.
 
-        A Version failure removes the partly written Version, and on a new book the new Index too,
-        so nothing is left half-made."""
+        A Version failure removes the partly written Version; a new book loses its new Index too, and a
+        resubmitted one gets its previous Index fields and Version back, so nothing is left half-made."""
         ensure_community_category()
         existing = self.load(index_fields["title"])
+        previous = _snapshot(existing) if existing else None
         idx = self._resubmit(existing, index_fields) if existing else self._create(index_fields)
         try:
             _write_version(index_fields["communityBook"]["submittedBy"], idx.title, version_attrs)
@@ -296,9 +297,19 @@ class IndexRepository:
             VersionSet({"title": idx.title}).delete()
             if not existing:
                 idx.delete()
+            else:
+                self._restore(idx, previous)
             logger.error("Version save failed", error=str(e), title=idx.title, resubmission=bool(existing))
             raise PersistenceError from e
         return idx
+
+    def _restore(self, idx, previous: dict) -> None:
+        """Put a resubmitted book back as it was before the failed attempt, text included."""
+        for name, value in previous["fields"].items():
+            setattr(idx, name, copy.deepcopy(value))
+        idx.save(override_dependencies=True)
+        for attrs in previous["versions"]:
+            Version(copy.deepcopy(attrs)).save()
 
     def _create(self, index_fields: dict):
         idx = Index({**index_fields, "categories": [COMMUNITY_CATEGORY], "hidden": True})
@@ -364,6 +375,15 @@ class IndexRepository:
         if not ids:
             return {}
         return {u.id: (u.first_name or u.username) for u in User.objects.filter(id__in=ids)}
+
+
+def _snapshot(idx) -> dict:
+    """The Index fields a resubmission overwrites, and its Versions' contents, to restore on failure."""
+    names = ("schema", "enDesc", "heDesc", "communityBook", "hidden")
+    return {
+        "fields": {name: copy.deepcopy(getattr(idx, name)) for name in names if hasattr(idx, name)},
+        "versions": [v.contents() for v in VersionSet({"title": idx.title})],
+    }
 
 
 def _topic_page_entry(record, names: dict) -> dict:
