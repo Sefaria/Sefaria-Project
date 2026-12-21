@@ -39,6 +39,17 @@ ENV
   chmod 600 "$ENV_FILE"
 }
 
+# The spec's cleanup runs scripts/community_books_e2e_cleanup.py from a fresh shell, and
+# build/ci/local_settings_e2e.py (the settings while the stack is up) reads E2E_WORK and E2E_SECRET_KEY.
+# playwright.config.ts merges this file into the spec's environment, so keep both in it. Files written
+# by an earlier version of this script lack them; add what is missing.
+ensure_env_vars() {
+  grep -q '^export E2E_WORK=' "$ENV_FILE" || echo "export E2E_WORK=\"$APP_WORK\"" >> "$ENV_FILE"
+  grep -q '^export E2E_SECRET_KEY=' "$ENV_FILE" \
+    || echo "export E2E_SECRET_KEY=\"$(head -c 32 /dev/urandom | base64 | tr -d '\n')\"" >> "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+}
+
 mongo_has_dump() {
   [ "$(docker exec test-mongo mongo --quiet sefaria --eval 'db.index.countDocuments({})' 2>/dev/null || echo 0)" -gt 0 ]
 }
@@ -116,6 +127,7 @@ SHIM
 up() {
   mkdir -p "$MONGO_WORK" "$APP_WORK"
   [ -f "$ENV_FILE" ] || write_env_file
+  ensure_env_vars
   # shellcheck disable=SC1090
   . "$ENV_FILE"
   ensure_mongo
@@ -133,6 +145,7 @@ up() {
   WORK="$APP_WORK" PYTHON="$ROOT/venv/bin/python" GUNICORN_WORKERS="${GUNICORN_WORKERS:-1}" \
     PATH="$shim:$ROOT/venv/bin:$PATH" bash build/ci/start-e2e-app.sh
   rm -rf "$shim"
+  restore_settings
 }
 
 # gunicorn preloads the app, so it keeps the e2e settings it loaded; putting the original back lets
