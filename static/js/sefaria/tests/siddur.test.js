@@ -31,7 +31,7 @@ const SIDDUR_BOOKS = {
       key: 'sefard',
       names: { en: 'Sefard', he: 'ספרד' },
       books: [
-        { title: 'Siddur Sefard', nickname: { en: 'Siddur Shalem', he: '' } },
+        { title: 'Siddur Sefard', nickname: { en: 'Standard', he: '' } },
         { title: 'Weekday Siddur Sefard Linear', nickname: { en: 'Weekday Linear', he: '' } },
         { title: 'Shabbat Siddur Sefard Linear', nickname: { en: 'Shabbat Linear', he: '' } },
       ],

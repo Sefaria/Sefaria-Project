@@ -53,7 +53,7 @@ const SIDDUR_BOOKS = {
       key: 'sefard',
       names: { en: 'Sefard', he: 'ספרד' },
       books: [
-        { title: 'Siddur Sefard', nickname: { en: 'Siddur Shalem', he: '' } },
+        { title: 'Siddur Sefard', nickname: { en: 'Standard', he: '' } },
         { title: 'Weekday Siddur Sefard Linear', nickname: { en: 'Weekday Linear', he: '' } },
         { title: 'Shabbat Siddur Sefard Linear', nickname: { en: 'Shabbat Linear', he: '' } },
       ],
@@ -165,7 +165,7 @@ describe('MySiddurSheet', () => {
     render({ currentBook: 'Siddur Sefard' });
     expect(byTestId('versions-sefard')).not.toBeNull();
     expect(byTestId('versions-ashkenaz')).toBeNull();
-    expect(byTestId('versions-sefard').textContent).toBe('Siddur ShalemWeekday LinearShabbat Linear');
+    expect(byTestId('versions-sefard').textContent).toBe('StandardWeekday LinearShabbat Linear');
   });
 
   test('selecting another nusach opens its versions and preselects its first', () => {

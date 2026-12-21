@@ -141,7 +141,7 @@ export class MySiddurPage extends HelperBase {
     await expect(this.changeButton).toBeHidden({ timeout: t(10000) });
   }
 
-  /** The current siddur as the display menu names it, e.g. "Sefard · Siddur Shalem". Leaves the menu closed. */
+  /** The current siddur as the display menu names it, e.g. "Sefard · Standard". Leaves the menu closed. */
   async currentSiddurName(): Promise<string> {
     await this.openDisplayMenu();
     const name = (await this.currentSiddur.innerText()).trim();

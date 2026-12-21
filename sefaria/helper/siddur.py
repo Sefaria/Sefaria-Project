@@ -44,23 +44,23 @@ NUSACH_NAMES = {
 }
 
 # Index title -> nusach, order within the nusach (0 is offered first) and nickname per language.
-# An empty nickname shows the book's own title in that language. The Hebrew nicknames are proposed,
-# not yet confirmed by content; the one-book nusachim show no version list, so need none.
+# An empty nickname shows the book's own title in that language. The nicknames follow content's naming
+# table (2026-12-21); the one-book nusachim show no version list, so need none.
 # `versions` pins a version when a link to the book is built: Edot HaMizrach's merged English
 # includes a Portuguese version.
 SIDDUR_BOOKS = {
     "The Koren Shalem Siddur; Ashkenaz": {"nusach": "ashkenaz", "order": 0, "nickname": {"en": "Koren", "he": "קורן"}},
     "Siddur Ashkenaz": {"nusach": "ashkenaz", "order": 1, "nickname": {"en": "Metsuda", "he": "מצודה"}},
-    "Siddur Sefard": {"nusach": "sefard", "order": 0, "nickname": {"en": "Siddur Shalem", "he": "סידור שלם"}},
+    "Siddur Sefard": {"nusach": "sefard", "order": 0, "nickname": {"en": "Standard", "he": "רגיל"}},
     "Weekday Siddur Sefard Linear": {
         "nusach": "sefard",
         "order": 1,
-        "nickname": {"en": "Weekday Linear", "he": "לימות החול"},
+        "nickname": {"en": "Weekday Linear", "he": "לינארי לימות החול"},
     },
     "Shabbat Siddur Sefard Linear": {
         "nusach": "sefard",
         "order": 2,
-        "nickname": {"en": "Shabbat Linear", "he": "לשבת"},
+        "nickname": {"en": "Shabbat Linear", "he": "לינארי לשבת"},
     },
     "Siddur Edot HaMizrach": {
         "nusach": "edot",
