@@ -13,6 +13,7 @@
   background: none;
   cursor: pointer;
   transition: color 0.3s ease;
+  -webkit-tap-highlight-color: transparent; // a press darkens the icon instead of the browser's gray box (Penina, design QA)
 
   &::before {
     content: '';
@@ -20,7 +21,7 @@
     z-index: -1;
     width: var(--spacing-3xlarge);
     height: var(--spacing-3xlarge);
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     background: var(--surface-highlighted);
     opacity: 0;
     transition: opacity 0.3s ease;
@@ -43,7 +44,8 @@
     transition: filter 0.3s ease;
   }
 
-  &.clActive img.button-icon {
+  &.clActive img.button-icon,
+  &:active img.button-icon {
     filter: brightness(0.25);
   }
 
@@ -52,7 +54,8 @@
     @include icon-button;
 
     &.clOpen,
-    &.clActive {
+    &.clActive,
+    &:active {
       color: var(--icon-default);
     }
   }
@@ -62,8 +65,10 @@
     height: var(--icon-large);
   }
 
+  // The browser's own blue focus ring, as on the other header icons, with 8px corners (Penina, design QA)
   &:focus-visible {
-    @include focus-ring;
+    outline: revert;
+    border-radius: var(--radius-small);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -78,11 +83,18 @@
 // Phone reader bar: the size of its neighbors, in line with the display-settings "A"
 .readerControls .clHeaderButton:not(.icon-only) {
   margin: 0;
+
+  // 8px closer to the "A", away from the text's name; the two tap areas overlap by 8px (Penina, design QA).
+  // A last resort, like the 20px clock below: the reader bar isn't reworked this close to the deploy, and icons haven't
+  // had their design-system pass yet. Revisit both then.
+  margin-inline-end: calc(-1 * var(--spacing-small));
   padding-top: 3px;
 
+  // 20px, so the thin-line clock reads the same size as the solid "A" beside it (Penina, design QA). NO TOKEN: the
+  // design system's icon sizes are 12, 18 and 24px. A last resort until the icon pass swaps the "A" for a line icon
   .clHistoryIcon {
-    width: var(--icon-medium);
-    height: var(--icon-medium);
+    width: 20px;
+    height: 20px;
   }
 }
 
@@ -340,6 +352,19 @@
 
   margin-inline-end: calc(-1 * var(--spacing-medium));
   border-radius: var(--radius-xsmall);
+  transition: color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+
+  // Pressed (and hovered with a mouse): the × darkens, with no background (Penina, design QA)
+  &:active {
+    color: var(--icon-default);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--icon-default);
+    }
+  }
 
   &:focus-visible {
     @include focus-ring;
@@ -364,4 +389,22 @@
   to {
     transform: translateX(0);
   }
+}
+
+// Touch screens: no hover tooltip on the reader bar's "A". Closing the drawer with a tap at the same spot left the
+// "A"'s tooltip showing. Scoped to the reader bar that has the history icon; the site-wide fix is a backlog ticket
+// (Penina, design QA)
+@media (hover: none) {
+  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle {
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+}
+
+// Phones: the drawer's sign-up line at body size, so it doesn't read as fine print (Penina, design QA)
+.currentlyLearning.clDrawer .clPanelBody .clSignUpPrompt {
+  max-width: none;
+  font-size: var(--sans-serif-body-font-size);
 }

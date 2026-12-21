@@ -3375,6 +3375,7 @@ Sefaria = extend(Sefaria, {
   currently_learning_prompts: {},
   getCurrentlyLearningPrompts: function () {
     if (Sefaria._uid) {
+      Sefaria._carryAnonPrompts();
       return Sefaria.currently_learning_prompts || {};
     }
     try {
@@ -3382,6 +3383,23 @@ Sefaria = extend(Sefaria, {
     } catch (e) {
       return {};
     }
+  },
+  _carryAnonPrompts: function () {
+    // Right after logging in or signing up: what the reader saw or stopped while logged out in this browser moves to
+    // their account, so a welcome back card they used (or signed up from) doesn't come back (Penina, design QA).
+    let anon = null;
+    try {
+      anon = JSON.parse(localStorage.getItem(Sefaria.CURRENTLY_LEARNING_PROMPTS_KEY));
+      localStorage.removeItem(Sefaria.CURRENTLY_LEARNING_PROMPTS_KEY);
+    } catch (e) {
+      return;
+    }
+    if (!anon) return;
+    const carried = {
+      ...(anon.welcomeDone && { welcomeDone: true }),
+      ...(anon.firstReadShown && { firstReadShown: true }),
+    };
+    if (Object.keys(carried).length) Sefaria.updateCurrentlyLearningPrompts(carried);
   },
   updateCurrentlyLearningPrompts: function (changes) {
     const prompts = { ...Sefaria.getCurrentlyLearningPrompts(), ...changes };

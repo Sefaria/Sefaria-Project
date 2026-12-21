@@ -4,6 +4,9 @@
   --bp-desktop-min: 1087px;
 }
 
+.currentlyLearning {
+  -webkit-tap-highlight-color: transparent;
+}
 .currentlyLearning .clHeader {
   display: flex;
   align-items: baseline;
@@ -22,7 +25,6 @@
 .currentlyLearning a.clAllHistory {
   display: inline-flex;
   align-items: center;
-  gap: var(--spacing-xsmall);
   min-height: var(--spacing-5xlarge);
   font-size: var(--sans-serif-small-font-size);
   color: var(--text-link);
@@ -59,6 +61,14 @@
   padding: var(--spacing-small) 0;
   color: var(--text-primary);
   text-decoration: none;
+}
+@media (hover: hover) {
+  .currentlyLearning .clRow .clRowLink:hover {
+    background: var(--surface-subtle);
+  }
+  .currentlyLearning .clRow .clRowLink:hover .clRowArrow {
+    color: var(--action-primary-hover);
+  }
 }
 .currentlyLearning .clRow .clTitle {
   display: -webkit-box;
@@ -144,6 +154,41 @@
 }
 .currentlyLearning .clSignUpLink {
   padding-block: var(--spacing-medium);
+}
+
+.clLoadError {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-block: var(--spacing-small) var(--spacing-xsmall);
+}
+
+.clLoadErrorText {
+  margin: 0;
+  font-size: var(--sans-serif-body-font-size);
+  color: var(--text-secondary);
+}
+
+button.clTryAgain {
+  min-width: var(--spacing-5xlarge);
+  min-height: var(--spacing-5xlarge);
+  margin-inline-start: calc(-1 * var(--spacing-xsmall));
+  padding: 0 var(--spacing-xsmall);
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: var(--spacing-2xsmall);
+  cursor: pointer;
+}
+button.clTryAgain:hover {
+  color: var(--text-link-hover);
+}
+button.clTryAgain:focus-visible {
+  outline: revert;
+  border-radius: var(--radius-small);
 }
 
 .clMessage {
@@ -391,6 +436,8 @@
 }
 
 .navTitleTab {
+  display: inline-flex;
+  align-items: center;
   white-space: nowrap;
 }
 .navTitleTab:last-child {
@@ -400,7 +447,6 @@
 .readerNavMenu h1 .navTitleTab img {
   width: var(--icon-medium);
   height: var(--icon-medium);
-  vertical-align: -0.15em;
 }
 
 .clHistoryTabs {
@@ -432,6 +478,13 @@
 .currentlyLearning.clHistory {
   margin: 0 0 var(--spacing-4xlarge);
 }
+.currentlyLearning.clHistory .clMessage {
+  margin: 0;
+  font-size: var(--sans-serif-body-font-size);
+}
+.clHistoryTabs + .currentlyLearning.clHistory .clMessage {
+  padding-top: var(--spacing-large);
+}
 .currentlyLearning.clHistory .clRowLink {
   padding-block: var(--spacing-medium);
 }
@@ -459,6 +512,16 @@
   outline-offset: var(--spacing-2xsmall);
 }
 
+.clHistoryTabs + .savedHistoryList > .story:first-child {
+  border-top: none;
+}
+
+.savedHistoryMessage.sans-serif {
+  font-size: var(--sans-serif-body-font-size);
+  font-style: normal;
+  color: var(--text-muted);
+}
+
 .clHeaderButton {
   position: relative;
   isolation: isolate;
@@ -470,6 +533,7 @@
   background: none;
   cursor: pointer;
   transition: color 0.3s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 .clHeaderButton::before {
   content: "";
@@ -477,7 +541,7 @@
   z-index: -1;
   width: var(--spacing-3xlarge);
   height: var(--spacing-3xlarge);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: var(--surface-highlighted);
   opacity: 0;
   transition: opacity 0.3s ease;
@@ -495,7 +559,7 @@
   margin: 0;
   transition: filter 0.3s ease;
 }
-.clHeaderButton.clActive img.button-icon {
+.clHeaderButton.clActive img.button-icon, .clHeaderButton:active img.button-icon {
   filter: brightness(0.25);
 }
 .clHeaderButton:not(.icon-only) {
@@ -511,7 +575,7 @@
   font-size: var(--icon-large);
   color: var(--icon-muted);
 }
-.clHeaderButton:not(.icon-only).clOpen, .clHeaderButton:not(.icon-only).clActive {
+.clHeaderButton:not(.icon-only).clOpen, .clHeaderButton:not(.icon-only).clActive, .clHeaderButton:not(.icon-only):active {
   color: var(--icon-default);
 }
 .clHeaderButton .clHistoryIcon {
@@ -519,8 +583,8 @@
   height: var(--icon-large);
 }
 .clHeaderButton:focus-visible {
-  outline: var(--border-width-thick) solid var(--border-focus);
-  outline-offset: var(--spacing-2xsmall);
+  outline: revert;
+  border-radius: var(--radius-small);
 }
 @media (prefers-reduced-motion: reduce) {
   .clHeaderButton, .clHeaderButton::before,
@@ -531,11 +595,12 @@
 
 .readerControls .clHeaderButton:not(.icon-only) {
   margin: 0;
+  margin-inline-end: calc(-1 * var(--spacing-small));
   padding-top: 3px;
 }
 .readerControls .clHeaderButton:not(.icon-only) .clHistoryIcon {
-  width: var(--icon-medium);
-  height: var(--icon-medium);
+  width: 20px;
+  height: 20px;
 }
 
 @media (min-width: 843px) and (max-width: 1086px) {
@@ -766,6 +831,16 @@
   color: var(--icon-muted);
   margin-inline-end: calc(-1 * var(--spacing-medium));
   border-radius: var(--radius-xsmall);
+  transition: color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.clDrawerClose:active {
+  color: var(--icon-default);
+}
+@media (hover: hover) {
+  .clDrawerClose:hover {
+    color: var(--icon-default);
+  }
 }
 .clDrawerClose:focus-visible {
   outline: var(--border-width-thick) solid var(--border-focus);
@@ -788,17 +863,30 @@
     transform: translateX(0);
   }
 }
+@media (hover: none) {
+  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::before, .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::after {
+    display: none;
+  }
+}
+.currentlyLearning.clDrawer .clPanelBody .clSignUpPrompt {
+  max-width: none;
+  font-size: var(--sans-serif-body-font-size);
+}
+
 .currentlyLearning.clInterceptor {
   --gap: 26px;
   --icon-to-edge: 33px;
-  --min-inset: 0px;
+  --min-inset: var(--spacing-large);
   --pointer-size: 18px;
   --inset: max(var(--min-inset), var(--cl-icon-middle) - var(--icon-to-edge));
   --title-size: var(--sans-serif-body-font-size);
   --body-size: var(--sans-serif-small-font-size);
   --hint-size: var(--sans-serif-small-font-size);
-  --body-space: var(--spacing-xsmall);
-  --button-space: var(--spacing-medium);
+  --pad: var(--spacing-xlarge);
+  --body-space: var(--spacing-small);
+  --button-space: var(--spacing-large);
+  --button-height: var(--spacing-4xlarge);
+  --button-size: var(--sans-serif-small-font-size);
   --close-icon-size: var(--icon-small);
   --close-inset: var(--spacing-large);
   --title-half-line: 10px;
@@ -818,11 +906,11 @@
   width: max-content;
   max-width: 400px;
   box-sizing: border-box;
-  padding: var(--spacing-large);
+  padding: var(--pad);
   border: var(--border-width-thin) solid var(--border-focus);
   border-radius: var(--radius-medium);
   background: var(--surface-page);
-  box-shadow: var(--shadow-medium);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.14));
   color: var(--text-primary);
   text-align: start;
 }
@@ -836,14 +924,16 @@
   --gap: var(--spacing-large);
   --icon-to-edge: 62px;
   --min-inset: var(--spacing-large);
-  --title-size: var(--sans-serif-h3-font-size);
+  --title-size: 18px;
   --body-size: var(--serif-body-font-size);
   --hint-size: var(--sans-serif-body-font-size);
   --body-space: var(--spacing-small);
-  --button-space: var(--spacing-large);
+  --button-space: var(--spacing-xlarge);
+  --button-height: var(--spacing-5xlarge);
+  --button-size: var(--sans-serif-body-font-size);
   --close-icon-size: var(--icon-medium);
   --close-inset: var(--spacing-medium);
-  --title-half-line: 14px;
+  --title-half-line: 11px;
   --note-title-size: 16px;
   --lc-signup-option-size: var(--spacing-6xlarge);
   --lc-signup-icon-size: 22px;
@@ -900,8 +990,8 @@
 }
 .currentlyLearning.clInterceptor .clInterceptorClose {
   position: absolute;
-  top: calc(var(--spacing-large) + var(--title-half-line) - var(--spacing-5xlarge) / 2);
-  inset-inline-end: calc(var(--spacing-large) - (var(--spacing-5xlarge) - var(--close-inset)) / 2);
+  top: calc(var(--pad) + var(--title-half-line) - var(--spacing-5xlarge) / 2);
+  inset-inline-end: calc(var(--pad) - (var(--spacing-5xlarge) - var(--close-inset)) / 2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -933,11 +1023,17 @@
 .currentlyLearning.clInterceptor .clInterceptorPlace {
   font-weight: 500;
 }
+.currentlyLearning.clInterceptor.clSignUpStep .clInterceptorBody {
+  text-align: center;
+}
 .currentlyLearning.clInterceptor .clGo {
   position: relative;
   align-items: center;
   justify-content: center;
+  height: var(--button-height);
+  padding-block: 0;
   margin-top: var(--button-space);
+  font-size: var(--button-size);
   white-space: nowrap;
 }
 .currentlyLearning.clInterceptor .clGo:focus-visible {

@@ -16,6 +16,7 @@ const FIRST_READ_AFTER_MS = 30 * 1000; // in a text
 const RETURN_AFTER_SECONDS = 30 * 60; // the saved place's age
 const SEGMENTS_AWAY = 3;
 const WELCOME_MAX_IGNORED = 3; // logged in
+const WELCOME_DELAY_MS = 3000; // after the page has fully loaded, so it doesn't land as the page does (Penina, design QA)
 const AUTO_CLOSE_MS = 8 * 1000;
 const SIGN_UP_STEP_DELAY_MS = 1500;
 const getToday = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, in the reader's time zone
@@ -72,6 +73,10 @@ const useAutoClose = (shown, onClose) => {
     const timer = setTimeout(() => setFading(true), AUTO_CLOSE_MS);
     return () => clearTimeout(timer);
   }, [shown, paused]);
+  // The icon's circle fades out with the prompt, not after it (Penina, design QA)
+  useEffect(() => {
+    if (shown) updateIconState({ prompt: !fading });
+  }, [shown, fading]);
   const pause = () => {
     setPaused(true);
     setFading(false);
@@ -101,7 +106,8 @@ const Interceptor = ({ variant, labelledBy, className, handlers = {}, spansPhone
   return ReactDOM.createPortal(
     <div
       className={classNames('currentlyLearning clInterceptor sans-serif', variant, className, { clSpans: spansPhone })}
-      role="dialog"
+      // Announced politely without moving focus, as in the design: a status, not a dialog (Penina, design QA)
+      role="status"
       aria-labelledby={labelledBy}
       data-anchor={position.anchor}
       data-side={position.side}
@@ -176,12 +182,17 @@ const WelcomeBackCard = ({ place, onGo, onClose }) => (
     {Sefaria._uid ? (
       <p className="clInterceptorHint">
         <InterfaceText>currently_learning.welcome.icon_hint_before</InterfaceText>{' '}
-        <span className="clIcon clHistoryIcon clInlineIcon" aria-hidden="true" />{' '}
+        <span
+          className="clIcon clHistoryIcon clInlineIcon"
+          role="img"
+          aria-label={Sefaria._('currently_learning.title')}
+        />{' '}
         <InterfaceText>currently_learning.welcome.icon_hint_after</InterfaceText>
       </p>
     ) : (
       <p className="clInterceptorHint">
-        <a className="clSignUpLink" href={getSignUpUrl()}>
+        {/* Going to sign up closes the card for good, as the other ways of using it do (Penina, design QA) */}
+        <a className="clSignUpLink" href={getSignUpUrl()} onClick={onClose}>
           <InterfaceText>currently_learning.welcome.signup_link</InterfaceText>
         </a>{' '}
         <InterfaceText>currently_learning.welcome.signup_after_link</InterfaceText>
@@ -214,7 +225,10 @@ const SignUpStep = ({ place, onClose }) => {
       <p className="clInterceptorBody">
         <InterfaceText>currently_learning.welcome.signup_step_title</InterfaceText>
       </p>
-      <SignInButtons />
+      {/* Choosing a way to sign in closes the step (Penina, design QA) */}
+      <div onClickCapture={onClose}>
+        <SignInButtons />
+      </div>
     </Interceptor>
   );
 };
@@ -273,16 +287,29 @@ const useWelcomeBack = (panel, skip) => {
     checkedBooks.current.add(book);
     const landed = getLandingRef(panel);
     let cancelled = false;
+    let timer;
+    let stopWaiting = () => {};
     Sefaria.getLastSavedPlace(book)
       .then(async (place) => {
         if (!place || place.time_stamp > Sefaria.util.epoch_time() - RETURN_AFTER_SECONDS) return;
         if ((await Sefaria.isNearPlace(place.ref, landed, SEGMENTS_AWAY)) || cancelled) return;
-        recordWelcomeShown(book);
-        setWelcome(place);
+        const show = () => {
+          timer = setTimeout(() => {
+            recordWelcomeShown(book);
+            setWelcome(place);
+          }, WELCOME_DELAY_MS);
+        };
+        if (document.readyState === 'complete') show();
+        else {
+          window.addEventListener('load', show, { once: true });
+          stopWaiting = () => window.removeEventListener('load', show);
+        }
       })
       .catch((error) => console.error('Could not check for a place to welcome the reader back to', error));
     return () => {
       cancelled = true;
+      stopWaiting();
+      clearTimeout(timer);
     };
   }, [book, skip]);
   return [welcome, setWelcome];

@@ -41,6 +41,8 @@ HistoryTabs.propTypes = {
 const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openNav, compare, toggleSignUpModal }) => {
   const [notes, setNotes] = useState(null);
   const [historyTab, setHistoryTab] = useState('texts'); // the library's history page
+  const [nothingRead, setNothingRead] = useState(false); // no texts yet
+  const [hasActivity, setHasActivity] = useState(null); // with no texts, whether All activity has anything (sheets)
   const contentRef = useRef();
   const isLibrary = Sefaria.activeModule === Sefaria.LIBRARY_MODULE;
   const isLibraryHistory = menuOpen === 'history' && isLibrary;
@@ -57,6 +59,16 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
       });
     }
   }, [menuOpen]);
+
+  useEffect(() => {
+    // With no texts, the Texts / All activity tabs show only if there's other activity, such as sheets viewed
+    if (!nothingRead || hasActivity !== null) return;
+    const params = new URLSearchParams({ saved: 0, sheets_only: 0, secondary: 0, annotate: 0, limit: 1 });
+    Sefaria._ApiPromise(`/api/profile/user_history?${params}`).then(
+      (data) => setHasActivity(Array.isArray(data) && data.length > 0),
+      () => setHasActivity(true) // when unsure, keep the way to All activity
+    );
+  }, [nothingRead]);
 
   const currentDataStore = menuOpen === 'saved' ? Sefaria.saved : Sefaria.userHistory;
   const store = {
@@ -116,12 +128,16 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
             {menuOpen === 'notes' ? (
               <NotesList notes={notes} onDeleteNote={(noteId) => setNotes(notes.filter((n) => n._id !== noteId))} />
             ) : isLibraryHistory && !Sefaria.is_history_enabled ? (
-              <HistoryOffNote />
+              <div className="currentlyLearning clHistory sans-serif">
+                <HistoryOffNote />
+              </div>
             ) : isLibraryHistory ? (
               <>
-                <HistoryTabs current={historyTab} onSelect={setHistoryTab} />
+                {!(nothingRead && historyTab === 'texts' && !hasActivity) && (
+                  <HistoryTabs current={historyTab} onSelect={setHistoryTab} />
+                )}
                 {historyTab === 'texts' ? (
-                  <CurrentlyLearningHistory />
+                  <CurrentlyLearningHistory onEmpty={setNothingRead} />
                 ) : (
                   <UserHistoryList
                     store={store}
@@ -240,7 +256,7 @@ const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal, pa
         {menuOpen === 'history' ? (
           <InterfaceText>user_history_panel.texts_and_sheets_that_you_read_will_be</InterfaceText>
         ) : (
-          <InterfaceText>user_history_panel.click_the_bookmark_icon_on_texts_or_sheets</InterfaceText>
+          <InterfaceText>user_history_panel.saved_empty.star_hint</InterfaceText>
         )}
       </div>
     );
