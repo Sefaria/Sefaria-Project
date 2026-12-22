@@ -1166,3 +1166,212 @@ Then('the language toggle is beside the page title', async ({ visitor }) => {
 Then('there is no language toggle', async ({ visitor }) => {
   await (await cl(visitor)).expectNoLanguageToggle();
 });
+
+// Stubs added by CI (build/ci/bdd-stubs) for e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature.
+Given('today is December {int}, {int}', async ({ visitor }, arg: number, arg1: number) => {
+  // Step: And today is December 21, 2026
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:42:5
+  throw new Error('Step not implemented yet: And today is December 21, 2026');
+});
+
+Given('I read {string} on November {int}, {int}', async ({ visitor }, arg: string, arg1: number, arg2: number) => {
+  // Step: And I read "Genesis 6:3" on November 29, 2026
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:43:5
+  throw new Error('Step not implemented yet: And I read "Genesis 6:3" on November 29, 2026');
+});
+
+Given('I read {string} on January {int}, {int}', async ({ visitor }, arg: string, arg1: number, arg2: number) => {
+  // Step: And I read "Exodus 3:1" on January 5, 2026
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:44:5
+  throw new Error('Step not implemented yet: And I read "Exodus 3:1" on January 5, 2026');
+});
+
+Given('I read {string} on December {int}, {int}', async ({ visitor }, arg: string, arg1: number, arg2: number) => {
+  // Step: And I read "Leviticus 1:1" on December 30, 2025
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:45:5
+  throw new Error('Step not implemented yet: And I read "Leviticus 1:1" on December 30, 2025');
+});
+
+Given('today is January {int}, {int}', async ({ visitor }, arg: number, arg1: number) => {
+  // Step: And today is January 5, 2027
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:55:5
+  throw new Error('Step not implemented yet: And today is January 5, 2027');
+});
+
+Then('the row for {string} does not show {string}', async ({ visitor }, arg: string, arg1: string) => {
+  // Step: And the row for "Genesis" does not show "2026"
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:59:5
+  throw new Error('Step not implemented yet: And the row for "Genesis" does not show "2026"');
+});
+
+When('I click the chapter {string} link', async ({ visitor }, arg: string) => {
+  // Step: And I click the chapter "6" link
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:129:5
+  throw new Error('Step not implemented yet: And I click the chapter "6" link');
+});
+
+When('I stay on it without scrolling for {int} seconds', async ({ visitor }, arg: number) => {
+  // Step: And I stay on it without scrolling for 10 seconds
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:130:5
+  throw new Error('Step not implemented yet: And I stay on it without scrolling for 10 seconds');
+});
+
+Given('I opened the history list earlier on this page', async ({ visitor }) => {
+  // Step: And I opened the history list earlier on this page
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:455:5
+  throw new Error('Step not implemented yet: And I opened the history list earlier on this page');
+});
+
+Given('my history is slow to load', async ({ visitor }) => {
+  // Step: And my history is slow to load
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:456:5
+  throw new Error('Step not implemented yet: And my history is slow to load');
+});
+
+Then('I see the row for {string} at once', async ({ visitor }, arg: string) => {
+  // Step: Then I see the row for "Genesis" at once
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:458:5
+  throw new Error('Step not implemented yet: Then I see the row for "Genesis" at once');
+});
+
+Then('I never see the interface text {string}', async ({ visitor }, arg: string) => {
+  // Step: And I never see the interface text "currently_learning.loading"
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:459:5
+  throw new Error('Step not implemented yet: And I never see the interface text "currently_learning.loading"');
+});
+
+Given('since then I read {string} in another tab', async ({ visitor }, arg: string) => {
+  // Step: And since then I read "Exodus 3:1" in another tab
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:467:5
+  throw new Error('Step not implemented yet: And since then I read "Exodus 3:1" in another tab');
+});
+
+Then('then the first row is {string}', async ({ visitor }, arg: string) => {
+  // Step: And then the first row is "Exodus"
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:470:5
+  throw new Error('Step not implemented yet: And then the first row is "Exodus"');
+});
+
+Then('when my history arrives I see the row for {string}', async ({ visitor }, arg: string) => {
+  // Step: And when my history arrives I see the row for "Genesis"
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:485:5
+  throw new Error('Step not implemented yet: And when my history arrives I see the row for "Genesis"');
+});
+
+Given('my history fails to load', async ({ visitor }) => {
+  // Step: And my history fails to load
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:492:5
+  throw new Error('Step not implemented yet: And my history fails to load');
+});
+
+When('my history loads again', async ({ visitor }) => {
+  // Step: When my history loads again
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:497:5
+  throw new Error('Step not implemented yet: When my history loads again');
+});
+
+Then('I see the row for {string}', async ({ visitor }, arg: string) => {
+  // Step: Then I see the row for "Genesis"
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:499:5
+  throw new Error('Step not implemented yet: Then I see the row for "Genesis"');
+});
+
+Given('my history now fails to load', async ({ visitor }) => {
+  // Step: And my history now fails to load
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:523:5
+  throw new Error('Step not implemented yet: And my history now fails to load');
+});
+
+When('I click the Texts link in the site header', async ({ visitor }) => {
+  // Step: And I click the Texts link in the site header
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:535:5
+  throw new Error('Step not implemented yet: And I click the Texts link in the site header');
+});
+
+Given('I have read no texts', async ({ visitor }) => {
+  // Step: And I have read no texts
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:600:5
+  throw new Error('Step not implemented yet: And I have read no texts');
+});
+
+Given('I have read a source sheet', async ({ visitor }) => {
+  // Step: And I have read a source sheet
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:601:5
+  throw new Error('Step not implemented yet: And I have read a source sheet');
+});
+
+Then(
+  'I do not see the interface text {string} for the first {int} seconds',
+  async ({ visitor }, arg: string, arg1: number) => {
+    // Step: Then I do not see the interface text "currently_learning.welcome.title" for the first 2 seconds
+    // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:727:5
+    throw new Error(
+      'Step not implemented yet: Then I do not see the interface text "currently_learning.welcome.title" for the first 2 seconds'
+    );
+  }
+);
+
+Then('within {int} seconds I see the interface text {string}', async ({ visitor }, arg: number, arg1: string) => {
+  // Step: And within 5 seconds I see the interface text "currently_learning.welcome.title"
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:728:5
+  throw new Error(
+    'Step not implemented yet: And within 5 seconds I see the interface text "currently_learning.welcome.title"'
+  );
+});
+
+Then(
+  "the modal's line for readers who already have an account has at least {float}:{int} contrast",
+  async ({ visitor }, arg: number, arg1: number) => {
+    // Step: And the modal's line for readers who already have an account has at least 4.5:1 contrast
+    // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1141:5
+    throw new Error(
+      "Step not implemented yet: And the modal's line for readers who already have an account has at least 4.5:1 contrast"
+    );
+  }
+);
+
+Then("that line's sign-in link is underlined", async ({ visitor }) => {
+  // Step: And that line's sign-in link is underlined
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1142:5
+  throw new Error("Step not implemented yet: And that line's sign-in link is underlined");
+});
+
+When('I move keyboard focus to the history icon', async ({ visitor }) => {
+  // Step: And I move keyboard focus to the history icon
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1219:5
+  throw new Error('Step not implemented yet: And I move keyboard focus to the history icon');
+});
+
+When('I move keyboard focus to the Currently Learning card for {string}', async ({ visitor }, arg: string) => {
+  // Step: And I move keyboard focus to the Currently Learning card for "Genesis"
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1219:5
+  throw new Error('Step not implemented yet: And I move keyboard focus to the Currently Learning card for "Genesis"');
+});
+
+When('I move keyboard focus to the interface text {string}', async ({ visitor }, arg: string) => {
+  // Step: And I move keyboard focus to the interface text "currently_learning.all_history_link"
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1219:5
+  throw new Error(
+    'Step not implemented yet: And I move keyboard focus to the interface text "currently_learning.all_history_link"'
+  );
+});
+
+Then("it shows the browser's blue focus ring", async ({ visitor }) => {
+  // Step: Then it shows the browser's blue focus ring
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1220:5
+  throw new Error("Step not implemented yet: Then it shows the browser's blue focus ring");
+});
+
+Then('a screen reader hears the interface text {string}', async ({ visitor }, arg: string) => {
+  // Step: Then a screen reader hears the interface text "currently_learning.welcome.title"
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1235:5
+  throw new Error(
+    'Step not implemented yet: Then a screen reader hears the interface text "currently_learning.welcome.title"'
+  );
+});
+
+Then('keyboard focus has not moved into the card', async ({ visitor }) => {
+  // Step: And keyboard focus has not moved into the card
+  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1236:5
+  throw new Error('Step not implemented yet: And keyboard focus has not moved into the card');
+});
