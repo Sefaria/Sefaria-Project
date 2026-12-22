@@ -23839,8 +23839,13 @@
           },
           "text_source": {
             "type": "string",
-            "description": "Present when `text` is not the full text of the linked ref. `linked_ref_semantic_chunk`: this entry is a chunk of a long linked ref. `omitted_oversized_linked_ref`: the linked text was too long and no chunks were found for it. `omitted_unsupported_linked_ref`: the linked ref is broader than a single section, so its text is not returned.",
-            "enum": ["linked_ref_semantic_chunk", "omitted_oversized_linked_ref", "omitted_unsupported_linked_ref"]
+            "description": "Present when `text` is not the full text of the linked ref. `linked_ref_semantic_chunk`: this entry is a chunk of a long linked ref. `omitted_oversized_linked_ref`: the linked text was too long and no chunks were found for it. `omitted_unsupported_linked_ref`: the linked ref is broader than a single section, so its text is not returned. `omitted_search_time_budget`: the linked text was too long, and the request ran out of time before its chunks could be searched; ask again with a lower `linked_ref_limit`.",
+            "enum": [
+              "linked_ref_semantic_chunk",
+              "omitted_oversized_linked_ref",
+              "omitted_unsupported_linked_ref",
+              "omitted_search_time_budget"
+            ]
           },
           "linked_ref_parent": {
             "type": "string",
