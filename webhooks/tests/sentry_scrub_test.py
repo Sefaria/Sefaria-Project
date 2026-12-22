@@ -56,6 +56,7 @@ class TestRemoveWebhookSecretHeaders:
                     "X-Sefaria-Webhook-Secret": "s3cret",
                     "svix-signature": "v1,abc",
                     "Webhook-Signature": "v1,def",
+                    "X-Test-Mailbox-Token": "t0ken",
                     "Content-Type": "application/json",
                 }
             }
@@ -199,6 +200,20 @@ class TestSentryInitWiring:
             }
         }
         assert before_send_transaction(event, {}) == {"request": {"url": WEBHOOK_URL, "headers": {}}}
+
+    def test_the_test_mailbox_token_is_scrubbed_from_errors_and_transactions(self, monkeypatch):
+        """A 5xx or a sampled transaction on the test mailbox endpoint must not send its token."""
+        arguments = self.captured_init_arguments(monkeypatch)
+        for hook in ("before_send", "before_send_transaction"):
+            event = {
+                "request": {
+                    "url": "https://staging.sefaria.org/api/test-mailbox/latest",
+                    "headers": {"X-Test-Mailbox-Token": "t0ken", "Accept": "application/json"},
+                },
+                "exception": {"values": []},
+            }
+            scrubbed = arguments[hook](event, {})
+            assert scrubbed["request"]["headers"] == {"Accept": "application/json"}, hook
 
 
 class TestRemoveDonorTaskPayloads:
