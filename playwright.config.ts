@@ -17,7 +17,7 @@ if (!process.env.CI) {
 
 // The community-books project runs against the local stack that scripts/community_books_e2e.sh brings up;
 // its throwaway accounts and SANDBOX_URL live in $HOME/sefaria-e2e/e2e.env (untracked, outside the repo).
-if (!process.env.CI && process.argv.some((arg) => arg.includes('chrome-community-books'))) {
+if (!process.env.CI && process.argv.some((arg) => /chrome-community-books(?!-demo)/.test(arg))) {
   const fs = require('fs');
   const envFile = `${require('os').homedir()}/sefaria-e2e/e2e.env`;
   if (fs.existsSync(envFile)) {
@@ -211,12 +211,33 @@ export default defineConfig({
     {
       name: 'chrome-community-books',
       testDir: './e2e-tests/community-books',
+      testIgnore: 'demo.spec.ts',
       retries: 0,
       workers: 1,
       use: {
         ...devices['Desktop Chrome'],
         baseURL: MODULE_URLS.EN.LIBRARY,
         ignoreHTTPSErrors: true,
+      },
+    },
+    // Narrated, video-recorded walkthrough of the community book flow (npm run demo:community-books);
+    // see the header of e2e-tests/community-books/demo.spec.ts. Headless unless DEMO_HEADED=1.
+    {
+      name: 'chrome-community-books-demo',
+      testDir: './e2e-tests/community-books',
+      testMatch: 'demo.spec.ts',
+      outputDir: './e2e-tests/e2e-test-logs/demo',
+      retries: 0,
+      workers: 1,
+      timeout: 10 * 60 * 1000,
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: MODULE_URLS.EN.LIBRARY,
+        ignoreHTTPSErrors: true,
+        headless: process.env.DEMO_HEADED !== '1',
+        viewport: { width: 1280, height: 800 },
+        video: { mode: 'on', size: { width: 1280, height: 800 } },
+        launchOptions: { slowMo: 400 },
       },
     },
     // Library Assistant (chatbot) tests — run on Library module with LA-whitelisted user
