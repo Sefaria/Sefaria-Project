@@ -9,7 +9,9 @@ $prompt-shadow: drop-shadow(0 2px 8px rgb(0 0 0 / 14%));
 .currentlyLearning.clInterceptor {
   --gap: 26px; // under the anchor
   --icon-to-edge: 33px; // from the icon's middle out to the prompt's near side
-  --min-inset: var(--spacing-large);
+  // Under the mobile header the icon sits near the window's edge: the prompt comes as close as this so its caret can
+  // still point at the icon from the straight part of the border
+  --min-inset: var(--spacing-small);
   --pointer-size: 18px;
   --inset: max(var(--min-inset), var(--cl-icon-middle) - var(--icon-to-edge));
   --title-size: var(--sans-serif-body-font-size);
@@ -89,7 +91,8 @@ $prompt-shadow: drop-shadow(0 2px 8px rgb(0 0 0 / 14%));
   }
 
   .clInterceptorPointer {
-    --pointer-offset: calc(var(--cl-icon-middle) - var(--inset) - var(--pointer-size) / 2);
+    // Never closer to the prompt's side than its corner's radius, so the caret stays on the straight border
+    --pointer-offset: max(var(--radius-medium), var(--cl-icon-middle) - var(--inset) - var(--pointer-size) / 2);
 
     position: absolute;
     top: -10px;
