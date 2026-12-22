@@ -111,7 +111,7 @@ from sefaria.image_generator import (
     normalize_social_image_module,
 )
 from sefaria.model import *
-from sefaria.model.abstract import SluggedAbstractMongoRecord
+from sefaria.model.abstract import SluggedAbstractMongoRecord, public_query, show_unreleased_content
 from sefaria.model.collection import CollectionSet
 from sefaria.model.following import general_follow_recommendations
 from sefaria.model.media import get_media_for_ref
@@ -180,7 +180,7 @@ from sefaria.utils.util import (
 from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param
 
 if USE_VARNISH:
-    from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
+    from sefaria.system.varnish.wrapper import invalidate_ref
 
 import structlog
 
@@ -411,6 +411,8 @@ def base_props(request):
             "_email": request.user.email,
             "slug": profile.slug if profile else "",
             "is_moderator": request.user.is_staff,
+            # staff site (SHOW_UNRELEASED_CONTENT): moderators see unreleased badges and Release buttons
+            "show_unreleased": request.user.is_staff and show_unreleased_content(),
             "is_editor": UserWrapper(user_obj=request.user).has_permission_group("Editors"),
             "is_sustainer": profile.is_sustainer,
             # Decoded here so a missing or unexpected stored value reaches the page as "unknown".
@@ -440,6 +442,7 @@ def base_props(request):
             "_email": "",
             "slug": "",
             "is_moderator": False,
+            "show_unreleased": False,
             "is_editor": False,
             "is_sustainer": False,
             "donor_status": DonorStatus.UNKNOWN.value,
@@ -2386,10 +2389,9 @@ def texts_api(request, tref):
                 return jsonResponse({"error": "Text version not found."})
 
             v.delete()
-            record_version_deletion(tref, versionEn, "en", request.user.id)
+            record_version_deletion(tref, versionEn, "en", request.user.id, unreleased=v.is_unreleased())
 
             if USE_VARNISH:
-                invalidate_linked(oref)
                 invalidate_ref(oref, "en", versionEn)
         if versionHe:
             versionHe = versionHe.replace("_", " ")
@@ -2399,10 +2401,9 @@ def texts_api(request, tref):
                 return jsonResponse({"error": "Text version not found."})
 
             v.delete()
-            record_version_deletion(tref, versionHe, "he", request.user.id)
+            record_version_deletion(tref, versionHe, "he", request.user.id, unreleased=v.is_unreleased())
 
             if USE_VARNISH:
-                invalidate_linked(oref)
                 invalidate_ref(oref, "he", versionHe)
 
         return jsonResponse({"status": "ok"})
@@ -2659,8 +2660,9 @@ def index_api(request, title, raw=False):
             return jsonResponse({"error": "Only moderators can delete indices."})
 
         title = title.replace("_", " ")
-        library.get_index(title).delete()
-        record_index_deletion(title, request.user.id)
+        index = library.get_index(title)
+        index.delete()
+        record_index_deletion(title, request.user.id, unreleased=index.is_unreleased())
 
         return jsonResponse({"status": "ok"})
 
@@ -2930,10 +2932,13 @@ def links_api(request, link_id_or_ref=None):
             return jsonResponse({"error": "Missing text identifier"}, callback)
         # The Ref instantiation is also used to validate the Ref and let an error bubble up.
         oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
-        with_text = int(request.GET.get("with_text", 1))
+        with_text = int(request.GET.get("with_text", 0))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
-        if with_text and oref.is_book_level():
-            error_msg = "with_text is not supported for whole-book refs. Request a specific section or segment, or set with_text to 0.  Alternatively, the whole database is available as a downloadable export."
+        # With text, allow only one section or less: refs above section level (whole books, whole nodes of a
+        # complex book, or a chapter of a depth-3 commentary) and refs spanning sections load too much text.
+        within_one_section = (oref.is_section_level() or oref.is_segment_level()) and not oref.is_spanning()
+        if with_text and not within_one_section:
+            error_msg = "with_text=1 supports refs within one section, such as a chapter or one side of a daf. Request a smaller ref, or set with_text to 0.  Alternatively, the whole database is available as a downloadable export."
             return jsonResponse({"error": error_msg, "ref": oref.normal()}, callback, 400)
         categories = _get_requested_categories(request)
         return jsonResponse(
@@ -4050,7 +4055,7 @@ def texts_history_api(request, tref, lang=None, version=None):
         query = {"ref": {"$regex": refRe}, "language": lang, "version": version.replace("_", " ")}
     else:
         query = {"ref": {"$regex": refRe}}
-    history = db.history.find(query)
+    history = db.history.find(public_query(query))
 
     summary = {"copiers": set(), "translators": set(), "editors": set(), "reviewers": set()}
     updated = history[0]["date"].isoformat() if len(history) else "Unknown"
@@ -5622,12 +5627,14 @@ def translations_api(request, lang=None):
     """
     bundle_commentaries_langs = ["en", "he"]
     if not lang:
-        res = db.texts.distinct("actualLanguage")
+        # The actualLanguage filter lets the {actualLanguage, unreleased} index cover this; with the
+        # unreleased filter alone Mongo reads every text document.
+        res = db.texts.distinct("actualLanguage", public_query({"actualLanguage": {"$type": "string"}}))
         return jsonResponse(res)
     # import time
     # t0 = time.time()
     aggregation_query = [
-        {"$match": {"actualLanguage": lang}},
+        {"$match": public_query({"actualLanguage": lang})},
         {"$lookup": {"from": "index", "localField": "title", "foreignField": "title", "as": "index"}},
         {"$lookup": {"from": "vstate", "localField": "title", "foreignField": "title", "as": "vstate"}},
     ]
