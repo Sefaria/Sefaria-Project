@@ -3286,10 +3286,11 @@ Sefaria = extend(Sefaria, {
     }
     Sefaria._syncHistoryItems(items, { onSaved: Sefaria._recentBooksChanged });
   },
-  _syncHistoryItems: function (items, { beacon = false, onSaved = null, askFirstPlace = false } = {}) {
+  _syncHistoryItems: function (items, { beacon = false, onSaved = null, askFirstPlace = false, after = null } = {}) {
     // Saves a logged-in reader's history `items` (newest first; the server applies them oldest first).
     // `beacon`: send with navigator.sendBeacon, for a save made while the page unloads.
     // `askFirstPlace`: have the server say whether this is the reader's first saved place ever (onFirstPlaceSaved).
+    // `after`: a promise to wait for before sending.
     const syncUrl = `${Sefaria.apiHost}/api/profile/sync?no_return=1`;
     const user_history = JSON.stringify(items);
     if (beacon && navigator.sendBeacon) {
@@ -3298,16 +3299,17 @@ Sefaria = extend(Sefaria, {
       return;
     }
     const params = new URLSearchParams({ annotate: 1, ...(askFirstPlace && { first_place: 1 }) });
-    const saving = $.post(`${syncUrl}&${params}`, { user_history }, (data) => {
-      // Insert new items to beginning of history
-      Sefaria.userHistory.items = data.created.concat(Sefaria.userHistory.items);
-      Sefaria._recentBooksStale = true;
-      onSaved?.();
-      if (data.first_place) {
-        Sefaria._firstPlaceListeners.forEach((listener) => listener());
-      }
-    });
-    Sefaria._historySaved = Promise.resolve(saving).catch(() => {});
+    const send = () =>
+      $.post(`${syncUrl}&${params}`, { user_history }, (data) => {
+        // Insert new items to beginning of history
+        Sefaria.userHistory.items = data.created.concat(Sefaria.userHistory.items);
+        Sefaria._recentBooksStale = true;
+        onSaved?.();
+        if (data.first_place) {
+          Sefaria._firstPlaceListeners.forEach((listener) => listener());
+        }
+      });
+    Sefaria._historySaved = Promise.resolve(after ? after.then(send) : send()).catch(() => {});
   },
   _historySaved: Promise.resolve(), // the latest history save, which loads of recent reading wait for
   flushPendingHistory: () => {}, // set by ReaderApp: saves places still waiting out their intent delay
@@ -3396,6 +3398,15 @@ Sefaria = extend(Sefaria, {
       return {};
     }
   },
+  WELCOME_BACK_MAX_IGNORED: 3, // logged in
+  isWelcomeBackAllowed: function (book) {
+    // Whether the welcome back card may still show for `book`: never once used, and logged out once a day per book.
+    const prompts = Sefaria.getCurrentlyLearningPrompts();
+    if (prompts.welcomeDone) return false;
+    return Sefaria._uid
+      ? (prompts.welcomeShown || 0) < Sefaria.WELCOME_BACK_MAX_IGNORED
+      : prompts.welcomeShownOn?.[book] !== Sefaria.util.localDate();
+  },
   carryAnonPrompts: function () {
     // Logged in: what the reader saw or stopped while logged out in this browser moves to their account, so a welcome
     // back card they used (or signed up from) doesn't come back.
@@ -3442,8 +3453,9 @@ Sefaria = extend(Sefaria, {
       h.time_stamp = Sefaria.util.epoch_time();
     }
     const askFirstPlace = !Sefaria.getCurrentlyLearningPrompts().firstReadShown;
+    const after = beacon ? null : Sefaria._lookUpPlacesBeforeSaving(history_item_array);
     if (Sefaria._uid) {
-      Sefaria._syncHistoryItems(history_item_array, { beacon, askFirstPlace });
+      Sefaria._syncHistoryItems(history_item_array, { beacon, askFirstPlace, after });
     } else {
       // we need to get the heRef for each history item
       const saving = Promise.all(
@@ -3473,6 +3485,7 @@ Sefaria = extend(Sefaria, {
         console.error('Could not record user history for a signed-out viewer', error);
       });
     }
+    if (after) Sefaria._historySaved.then(() => (Sefaria._placeLookups = {}));
     Sefaria.last_place = history_item_array.filter((x) => !x.secondary).concat(Sefaria.last_place); // while technically we should remove dup. books, this list is only used on client
   },
   isNewVisitor: () => {
@@ -3546,9 +3559,28 @@ Sefaria = extend(Sefaria, {
     Sefaria._lastPlaceLoaded[title] = true;
     Sefaria.last_place = Sefaria.last_place.concat(items);
   },
-  getLastSavedPlace: async function (title) {
-    // The reader's saved place in text `title` as it is now (unlike lastPlaceForText, never one saved on this page),
-    // or undefined. Logged out, from the places kept in this browser.
+  _placeLookups: {}, // by book, until a save that waited for them is done
+  _booksSavedHere: new Set(),
+  getLastSavedPlace: function (title) {
+    // Resolves to the reader's saved place in text `title` (unlike lastPlaceForText, never one saved on this page),
+    // or undefined. This page's first save in the text waits for it, so it isn't the place they've just opened.
+    Sefaria._placeLookups[title] = Sefaria._placeLookups[title] || Sefaria._loadLastSavedPlace(title);
+    return Sefaria._placeLookups[title];
+  },
+  _lookUpPlacesBeforeSaving: function (items) {
+    // For the welcome back card: a promise for the saved places that `items` are about to replace, or null when there's
+    // nothing to wait for. Only this page's first save in a book replaces a place from an earlier visit.
+    const books = items
+      .filter((x) => !x.secondary && x.book !== 'Sheet')
+      .map((x) => Sefaria.parseRef(x.ref).index) // for a complex text, `book` is longer than its title
+      .filter((book) => book && !Sefaria._booksSavedHere.has(book));
+    books.forEach((book) => Sefaria._booksSavedHere.add(book));
+    const lookups = books.filter(Sefaria.isWelcomeBackAllowed).map(Sefaria.getLastSavedPlace);
+    if (!lookups.length) return null;
+    return Promise.all(lookups).catch(() => {}); // the read is saved all the same
+  },
+  _loadLastSavedPlace: async function (title) {
+    // Logged out, from the places kept in this browser.
     if (!Sefaria._uid) {
       return Sefaria._readAnonHistory().find((x) => x.book === title);
     }

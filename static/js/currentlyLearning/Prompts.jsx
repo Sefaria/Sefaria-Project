@@ -15,7 +15,6 @@ import { SignInButtons } from './parts';
 const FIRST_READ_AFTER_MS = 30 * 1000; // in a text
 const RETURN_AFTER_SECONDS = 30 * 60; // the saved place's age
 const SEGMENTS_AWAY = 3;
-const WELCOME_MAX_IGNORED = 3; // logged in
 const WELCOME_DELAY_MS = 3000; // so it doesn't land as the page does
 const AUTO_CLOSE_MS = 8 * 1000;
 const SIGN_UP_STEP_DELAY_MS = 1500;
@@ -24,7 +23,6 @@ const ANNOUNCED = {
   signUp: 'currently_learning.welcome.signup_step_title',
   firstRead: 'currently_learning.first_read.title',
 };
-const getToday = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, in the reader's time zone
 
 const findAnchorIcon = () => {
   // The history icon on screen: the reader bar's (phones) or the site header's.
@@ -71,19 +69,26 @@ const useAnchorPosition = () => {
 
 const useAutoClose = (shown, onClose) => {
   // Closes after a few seconds with a fade, waiting while the pointer or keyboard focus is on the prompt.
+  // `keepOpen()`: from now on only the reader closes it.
   const [paused, setPaused] = useState(false);
+  const [keptOpen, setKeptOpen] = useState(false);
   const [fading, setFading] = useState(false);
   useEffect(() => {
-    if (!shown || paused) return undefined;
+    if (!shown || paused || keptOpen) return undefined;
     const timer = setTimeout(() => setFading(true), AUTO_CLOSE_MS);
     return () => clearTimeout(timer);
-  }, [shown, paused]);
+  }, [shown, paused, keptOpen]);
   const pause = () => {
     setPaused(true);
     setFading(false);
   };
+  const keepOpen = () => {
+    setKeptOpen(true);
+    setFading(false);
+  };
   return {
     fading,
+    keepOpen,
     handlers: {
       onMouseEnter: pause,
       onMouseLeave: () => setPaused(false),
@@ -215,13 +220,15 @@ WelcomeBackCard.propTypes = {
 
 // Logged out, back at their place after "Take me there": signing up keeps it in every text.
 const SignUpStep = ({ place, onClose }) => {
-  const { fading, handlers } = useAutoClose(true, onClose);
+  const { fading, keepOpen, handlers } = useAutoClose(true, onClose);
+  // Signing in finishes in the buttons' own code, so they stay on the page while it goes on in its popup.
+  const onClick = (e) => e.target.closest('.sefaria-signup-options') && keepOpen();
   return (
     <Interceptor
       variant="clSignUpStep"
       labelledBy="clSignUpStepTitle"
       fading={fading}
-      handlers={handlers}
+      handlers={{ ...handlers, onClick }}
       spansPhone
       onClose={onClose}
     >
@@ -264,20 +271,12 @@ const useSiteMessageOnThisLoad = () => {
 
 const getLandingRef = (panel) => (panel.highlightedRefs?.length ? panel.highlightedRefs[0] : panel.refs?.[0]);
 
-const isWelcomeAllowed = (book) => {
-  const prompts = Sefaria.getCurrentlyLearningPrompts();
-  if (prompts.welcomeDone) return false;
-  return Sefaria._uid
-    ? (prompts.welcomeShown || 0) < WELCOME_MAX_IGNORED
-    : prompts.welcomeShownOn?.[book] !== getToday();
-};
-
 const recordWelcomeShown = (book) => {
   const prompts = Sefaria.getCurrentlyLearningPrompts();
   Sefaria.updateCurrentlyLearningPrompts(
     Sefaria._uid
       ? { welcomeShown: (prompts.welcomeShown || 0) + 1 }
-      : { welcomeShownOn: { ...prompts.welcomeShownOn, [book]: getToday() } }
+      : { welcomeShownOn: { ...prompts.welcomeShownOn, [book]: Sefaria.util.localDate() } }
   );
 };
 
@@ -287,7 +286,7 @@ const useWelcomeBack = (panel, skip) => {
   const checkedBooks = useRef(new Set());
   const book = panel?.mode === 'Text' ? Sefaria.parseRef(panel.refs?.[0]).index : null;
   useEffect(() => {
-    if (!book || skip || checkedBooks.current.has(book) || !isWelcomeAllowed(book)) return;
+    if (!book || skip || checkedBooks.current.has(book) || !Sefaria.isWelcomeBackAllowed(book)) return;
     checkedBooks.current.add(book);
     const landed = getLandingRef(panel);
     let cancelled = false;

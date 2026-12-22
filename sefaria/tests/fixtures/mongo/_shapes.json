@@ -724,6 +724,7 @@
     "delete_saved",
     "is_sheet",
     "language",
+    "last_place",
     "num_times_read",
     "sheet_id",
     "sheet_owner",
