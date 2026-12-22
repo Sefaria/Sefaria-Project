@@ -3383,6 +3383,24 @@ Sefaria = extend(Sefaria, {
       return {};
     }
   },
+  carryAnonPrompts: function () {
+    // Logged in: what the reader saw or stopped while logged out in this browser moves to their account, so a welcome
+    // back card they used (or signed up from) doesn't come back.
+    if (!Sefaria._uid || typeof window === 'undefined') return;
+    let anon = null;
+    try {
+      anon = JSON.parse(localStorage.getItem(Sefaria.CURRENTLY_LEARNING_PROMPTS_KEY));
+      localStorage.removeItem(Sefaria.CURRENTLY_LEARNING_PROMPTS_KEY);
+    } catch (e) {
+      return;
+    }
+    if (!anon) return;
+    const carried = {
+      ...(anon.welcomeDone && { welcomeDone: true }),
+      ...(anon.firstReadShown && { firstReadShown: true }),
+    };
+    if (Object.keys(carried).length) Sefaria.updateCurrentlyLearningPrompts(carried);
+  },
   updateCurrentlyLearningPrompts: function (changes) {
     const prompts = { ...Sefaria.getCurrentlyLearningPrompts(), ...changes };
     if (Sefaria._uid) {

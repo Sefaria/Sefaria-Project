@@ -16,8 +16,14 @@ const FIRST_READ_AFTER_MS = 30 * 1000; // in a text
 const RETURN_AFTER_SECONDS = 30 * 60; // the saved place's age
 const SEGMENTS_AWAY = 3;
 const WELCOME_MAX_IGNORED = 3; // logged in
+const WELCOME_DELAY_MS = 3000; // so it doesn't land as the page does
 const AUTO_CLOSE_MS = 8 * 1000;
 const SIGN_UP_STEP_DELAY_MS = 1500;
+const ANNOUNCED = {
+  welcome: 'currently_learning.welcome.title',
+  signUp: 'currently_learning.welcome.signup_step_title',
+  firstRead: 'currently_learning.first_read.title',
+};
 const getToday = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, in the reader's time zone
 
 const findAnchorIcon = () => {
@@ -95,12 +101,20 @@ const CloseButton = ({ onClick }) => (
 );
 CloseButton.propTypes = { onClick: PropTypes.func.isRequired };
 
-const Interceptor = ({ variant, labelledBy, className, handlers = {}, spansPhone = false, onClose, children }) => {
+const Interceptor = ({ variant, labelledBy, fading = false, handlers = {}, spansPhone = false, onClose, children }) => {
   const position = useAnchorPosition();
+  // The icon's circle shows while a prompt does, and fades out with it
+  useEffect(() => {
+    updateIconState({ prompt: !fading });
+  }, [fading]);
+  useEffect(() => () => updateIconState({ prompt: false }), []);
   if (!position) return null;
   return ReactDOM.createPortal(
     <div
-      className={classNames('currentlyLearning clInterceptor sans-serif', variant, className, { clSpans: spansPhone })}
+      className={classNames('currentlyLearning clInterceptor sans-serif', variant, {
+        clFading: fading,
+        clSpans: spansPhone,
+      })}
       role="dialog"
       aria-labelledby={labelledBy}
       data-anchor={position.anchor}
@@ -119,7 +133,7 @@ const Interceptor = ({ variant, labelledBy, className, handlers = {}, spansPhone
 Interceptor.propTypes = {
   variant: PropTypes.string.isRequired,
   labelledBy: PropTypes.string.isRequired,
-  className: PropTypes.object, // classNames() conditions
+  fading: PropTypes.bool,
   handlers: PropTypes.object,
   spansPhone: PropTypes.bool, // under the reader bar (phones), run from gutter to gutter
   onClose: PropTypes.func.isRequired,
@@ -141,7 +155,7 @@ const FirstReadNote = ({ onClose }) => {
     <Interceptor
       variant="clFirstRead"
       labelledBy="clFirstReadTitle"
-      className={{ clFading: fading }}
+      fading={fading}
       handlers={handlers}
       onClose={onClose}
     >
@@ -176,12 +190,16 @@ const WelcomeBackCard = ({ place, onGo, onClose }) => (
     {Sefaria._uid ? (
       <p className="clInterceptorHint">
         <InterfaceText>currently_learning.welcome.icon_hint_before</InterfaceText>{' '}
-        <span className="clIcon clHistoryIcon clInlineIcon" aria-hidden="true" />{' '}
+        <span
+          className="clIcon clHistoryIcon clInlineIcon"
+          role="img"
+          aria-label={Sefaria._('currently_learning.title')}
+        />{' '}
         <InterfaceText>currently_learning.welcome.icon_hint_after</InterfaceText>
       </p>
     ) : (
       <p className="clInterceptorHint">
-        <a className="clSignUpLink" href={getSignUpUrl()}>
+        <a className="clSignUpLink" href={getSignUpUrl()} onClick={onClose}>
           <InterfaceText>currently_learning.welcome.signup_link</InterfaceText>
         </a>{' '}
         <InterfaceText>currently_learning.welcome.signup_after_link</InterfaceText>
@@ -202,7 +220,7 @@ const SignUpStep = ({ place, onClose }) => {
     <Interceptor
       variant="clSignUpStep"
       labelledBy="clSignUpStepTitle"
-      className={{ clFading: fading }}
+      fading={fading}
       handlers={handlers}
       spansPhone
       onClose={onClose}
@@ -273,16 +291,20 @@ const useWelcomeBack = (panel, skip) => {
     checkedBooks.current.add(book);
     const landed = getLandingRef(panel);
     let cancelled = false;
+    let timer;
     Sefaria.getLastSavedPlace(book)
       .then(async (place) => {
         if (!place || place.time_stamp > Sefaria.util.epoch_time() - RETURN_AFTER_SECONDS) return;
         if ((await Sefaria.isNearPlace(place.ref, landed, SEGMENTS_AWAY)) || cancelled) return;
-        recordWelcomeShown(book);
-        setWelcome(place);
+        timer = setTimeout(() => {
+          recordWelcomeShown(book);
+          setWelcome(place);
+        }, WELCOME_DELAY_MS);
       })
       .catch((error) => console.error('Could not check for a place to welcome the reader back to', error));
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [book, skip]);
   return [welcome, setWelcome];
@@ -346,14 +368,22 @@ const CurrentlyLearningPrompts = ({ panel, openURL }) => {
     }
   };
 
-  const showing = !!(welcome || signUpStep || firstRead) && Sefaria.is_history_enabled;
-  useEffect(() => {
-    updateIconState({ prompt: showing });
-  }, [showing]);
-  if (!showing) return null;
-  if (welcome) return <WelcomeBackCard place={welcome} onGo={go} onClose={stopWelcome} />;
-  if (signUpStep) return <SignUpStep place={signUpStep} onClose={() => setSignUpStep(null)} />;
-  return <FirstReadNote onClose={closeFirstRead} />;
+  const shown =
+    Sefaria.is_history_enabled && ((welcome && 'welcome') || (signUpStep && 'signUp') || (firstRead && 'firstRead'));
+  const prompts = {
+    welcome: () => <WelcomeBackCard place={welcome} onGo={go} onClose={stopWelcome} />,
+    signUp: () => <SignUpStep place={signUpStep} onClose={() => setSignUpStep(null)} />,
+    firstRead: () => <FirstReadNote onClose={closeFirstRead} />,
+  };
+  return (
+    <>
+      {/* A live region is announced only once it's on the page, so this one always is */}
+      <p className="sr-only" role="status">
+        {shown && Sefaria._(ANNOUNCED[shown])}
+      </p>
+      {shown && prompts[shown]()}
+    </>
+  );
 };
 CurrentlyLearningPrompts.propTypes = {
   panel: PropTypes.object, // the main panel: the left one, or the right in Hebrew

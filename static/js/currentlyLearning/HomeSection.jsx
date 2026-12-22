@@ -58,7 +58,7 @@ HomeCards.propTypes = homeItemsPropTypes;
 HomeRows.propTypes = homeItemsPropTypes;
 
 const CurrentlyLearning = () => {
-  const books = useRecentBooks(HOMEPAGE_LIMIT);
+  const { books } = useRecentBooks(HOMEPAGE_LIMIT);
   const isPhone = useIsPhone();
   if (!Sefaria.is_history_enabled || !books?.items.length) return null;
   const loggedIn = !!Sefaria._uid;

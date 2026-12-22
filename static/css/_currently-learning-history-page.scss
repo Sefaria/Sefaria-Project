@@ -1,6 +1,9 @@
 // The history page: the Saved / History / Notes tabs, Texts / All activity, the Texts view's rows and "Show more".
 
 .navTitleTab {
+  // The icon centered on its word
+  display: inline-flex;
+  align-items: center;
   white-space: nowrap; // an icon and its word stay together
 
   &:last-child {
@@ -11,7 +14,6 @@
 .readerNavMenu h1 .navTitleTab img {
   width: var(--icon-medium);
   height: var(--icon-medium);
-  vertical-align: -0.15em;
 }
 
 .clHistoryTabs {
@@ -19,6 +21,11 @@
   gap: var(--spacing-2xlarge);
   margin: 0 0 var(--spacing-small);
   border-bottom: var(--border-width-thin) solid var(--border-default);
+
+  // All activity: the tabs' line is its top line, so the first item doesn't draw a second one
+  + .savedHistoryList > .story:first-child {
+    border-top: none;
+  }
 }
 
 .clHistoryTab {
@@ -43,6 +50,17 @@
 
 .currentlyLearning.clHistory {
   margin: 0 0 var(--spacing-4xlarge);
+
+  // The page's own messages (loading, nothing read yet, history off) at body size
+  .clMessage {
+    margin: 0;
+    font-size: var(--sans-serif-body-font-size);
+  }
+
+  // Under the Texts / All activity tabs, a little more room above it than the rows get
+  .clHistoryTabs + & .clMessage {
+    padding-top: var(--spacing-large);
+  }
 
   .clRowLink {
     padding-block: var(--spacing-medium);

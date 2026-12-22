@@ -153,14 +153,30 @@ const AllHistoryLink = ({ total }) => {
   const count = `(${formatCount(total)})`;
   return (
     <a className="clAllHistory" href="/history">
-      <InterfaceText>currently_learning.all_history_link</InterfaceText>
-      <span className="clCount">
-        <InterfaceText text={{ en: count, he: count }} />
+      {/* One run of text, so the underline runs unbroken through the count */}
+      <span>
+        <InterfaceText>currently_learning.all_history_link</InterfaceText>{' '}
+        <span className="clCount">
+          <InterfaceText text={{ en: count, he: count }} />
+        </span>
       </span>
     </a>
   );
 };
 AllHistoryLink.propTypes = { total: PropTypes.number.isRequired };
+
+// When the reader's history can't load
+const LoadError = ({ onRetry }) => (
+  <div className="clLoadError" role="status">
+    <p className="clLoadErrorText">
+      <InterfaceText>currently_learning.load_error</InterfaceText>
+    </p>
+    <button type="button" className="clTryAgain" onClick={onRetry}>
+      <InterfaceText>currently_learning.try_again</InterfaceText>
+    </button>
+  </div>
+);
+LoadError.propTypes = { onRetry: PropTypes.func.isRequired };
 
 const Message = ({ id }) => (
   <p className="clMessage">
@@ -223,6 +239,7 @@ ShowMoreButton.propTypes = { onClick: PropTypes.func.isRequired, disabled: PropT
 
 export {
   AllHistoryLink,
+  LoadError,
   CurrentlyLearningCard,
   CurrentlyLearningRow,
   EmptySlot,

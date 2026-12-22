@@ -15,6 +15,7 @@ import {
   EmptySlot,
   HistoryIconButton,
   HistoryOffNote,
+  LoadError,
   Message,
   SampleRows,
   SignInButtons,
@@ -47,17 +48,25 @@ const useRowsThatFit = (bodyRef, enabled, rowCount) => {
 
 // The list's content in each state. `inDrawer`: the phone drawer, which shows as many rows as fit.
 const ListBody = ({ inDrawer = false }) => {
-  const books = useRecentBooks(inDrawer ? Sefaria.RECENT_BOOKS_MAX : DROPDOWN_LIMIT, { fresh: true });
+  const { books, failed, retry } = useRecentBooks(inDrawer ? Sefaria.RECENT_BOOKS_MAX : DROPDOWN_LIMIT, {
+    fresh: true,
+  });
   const bodyRef = useRef(null);
   const loggedIn = !!Sefaria._uid;
-  const rowCount = books?.items?.length;
+  const rowCount = books?.items.length;
   const fitsMany = inDrawer && loggedIn && rowCount > 1;
   const fit = useRowsThatFit(bodyRef, fitsMany, rowCount);
 
   if (!Sefaria.is_history_enabled || !books) {
     return (
       <div className="clPanelBody">
-        {Sefaria.is_history_enabled ? <Message id="currently_learning.loading" /> : <HistoryOffNote />}
+        {!Sefaria.is_history_enabled ? (
+          <HistoryOffNote />
+        ) : failed ? (
+          <LoadError onRetry={retry} />
+        ) : (
+          <Message id="currently_learning.loading" />
+        )}
       </div>
     );
   }

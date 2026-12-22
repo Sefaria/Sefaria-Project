@@ -2,6 +2,8 @@
 // slot, messages and icons.
 
 .currentlyLearning {
+  -webkit-tap-highlight-color: transparent; // inherited by every link and button here
+
   .clHeader {
     display: flex;
     align-items: baseline;
@@ -23,7 +25,6 @@
   a.clAllHistory {
     display: inline-flex;
     align-items: center;
-    gap: var(--spacing-xsmall);
     min-height: $tap-target;
     font-size: var(--sans-serif-small-font-size);
     color: var(--text-link);
@@ -67,6 +68,17 @@
       padding: var(--spacing-small) 0;
       color: var(--text-primary);
       text-decoration: none;
+
+      // No underline on the title, which would read as a link to the book's start rather than to the reader's place
+      @media (hover: hover) {
+        &:hover {
+          background: var(--surface-subtle);
+
+          .clRowArrow {
+            color: var(--action-primary-hover);
+          }
+        }
+      }
     }
 
     .clTitle {
@@ -163,6 +175,43 @@
   // In a line of text: the padding grows the link's tap area without moving the line
   .clSignUpLink {
     padding-block: var(--spacing-medium);
+  }
+}
+
+// A load that failed: the message, then Try again styled as a link, like All history
+.clLoadError {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-block: var(--spacing-small) var(--spacing-xsmall);
+}
+
+.clLoadErrorText {
+  margin: 0;
+  font-size: var(--sans-serif-body-font-size);
+  color: var(--text-secondary);
+}
+
+button.clTryAgain {
+  min-width: $tap-target;
+  min-height: $tap-target;
+  margin-inline-start: calc(-1 * var(--spacing-xsmall));
+  padding: 0 var(--spacing-xsmall);
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: var(--sans-serif-small-font-size);
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: var(--spacing-2xsmall);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-link-hover);
+  }
+
+  &:focus-visible {
+    @include site-focus-ring;
   }
 }
 

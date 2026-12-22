@@ -8,8 +8,8 @@ import { NotesList } from './NoteListing';
 import { SheetBlock, TextPassage } from './Story';
 import { LanguageToggleButton, LoadingMessage, InterfaceText } from './Misc';
 import Util from './sefaria/util';
-import CurrentlyLearningHistory from './currentlyLearning/HistoryPage';
-import { HistoryOffNote, ShowMoreButton } from './currentlyLearning/parts';
+import CurrentlyLearningHistory, { HistoryPageOff } from './currentlyLearning/HistoryPage';
+import { ShowMoreButton } from './currentlyLearning/parts';
 
 const ACTIVITY_PAGE_SIZE = 10;
 const HISTORY_TABS = [
@@ -41,6 +41,8 @@ HistoryTabs.propTypes = {
 const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openNav, compare, toggleSignUpModal }) => {
   const [notes, setNotes] = useState(null);
   const [historyTab, setHistoryTab] = useState('texts'); // the library's history page
+  // No texts read yet: whether All activity has anything (false while checking)
+  const [activityWithoutTexts, setActivityWithoutTexts] = useState(null);
   const contentRef = useRef();
   const isLibrary = Sefaria.activeModule === Sefaria.LIBRARY_MODULE;
   const isLibraryHistory = menuOpen === 'history' && isLibrary;
@@ -57,6 +59,17 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
       });
     }
   }, [menuOpen]);
+
+  // With no texts read yet, the Texts / All activity tabs show only if All activity has something, such as sheets.
+  // Its first page loads into the store All activity shows from.
+  const checkActivity = (nothingRead) => {
+    if (!nothingRead) return;
+    setActivityWithoutTexts(false);
+    const check = () => setActivityWithoutTexts(Sefaria.userHistory.items.length > 0);
+    if (Sefaria.userHistory.loaded) check();
+    else Sefaria.loadUserHistory(ACTIVITY_PAGE_SIZE, check);
+  };
+  const showsHistoryTabs = activityWithoutTexts !== false;
 
   const currentDataStore = menuOpen === 'saved' ? Sefaria.saved : Sefaria.userHistory;
   const store = {
@@ -116,12 +129,12 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
             {menuOpen === 'notes' ? (
               <NotesList notes={notes} onDeleteNote={(noteId) => setNotes(notes.filter((n) => n._id !== noteId))} />
             ) : isLibraryHistory && !Sefaria.is_history_enabled ? (
-              <HistoryOffNote />
+              <HistoryPageOff />
             ) : isLibraryHistory ? (
               <>
-                <HistoryTabs current={historyTab} onSelect={setHistoryTab} />
+                {showsHistoryTabs && <HistoryTabs current={historyTab} onSelect={setHistoryTab} />}
                 {historyTab === 'texts' ? (
-                  <CurrentlyLearningHistory />
+                  <CurrentlyLearningHistory onFirstPage={checkActivity} />
                 ) : (
                   <UserHistoryList
                     store={store}
@@ -240,7 +253,7 @@ const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal, pa
         {menuOpen === 'history' ? (
           <InterfaceText>user_history_panel.texts_and_sheets_that_you_read_will_be</InterfaceText>
         ) : (
-          <InterfaceText>user_history_panel.click_the_bookmark_icon_on_texts_or_sheets</InterfaceText>
+          <InterfaceText>user_history_panel.saved_empty.star_hint</InterfaceText>
         )}
       </div>
     );

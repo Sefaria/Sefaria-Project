@@ -8,6 +8,12 @@ $category-bar: var(--spacing-xsmall); // the bar in a text's category color, on 
   outline-offset: var(--spacing-2xsmall);
 }
 
+// The browser's own ring, as on the site header's other icons
+@mixin site-focus-ring {
+  outline: revert;
+  border-radius: var(--radius-small);
+}
+
 @mixin action-focus-ring($offset) {
   outline: var(--border-width-thick) solid var(--action-primary);
   outline-offset: $offset;

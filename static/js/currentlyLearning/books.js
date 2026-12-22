@@ -22,12 +22,13 @@ const getPlaceInBook = (item) => {
 
 const getFullPlace = (item) => ({ en: Sefaria.humanRef(item.ref), he: item.he_ref });
 
-// "Today", "Nov 29", or "Dec 30, 2025" when it isn't this year
+// "Today", "Nov 29", or "Dec 30, 2025" once that month has come round again, so in January last month is "Dec 30"
 const formatDay = (ts) => {
   const date = new Date(ts * 1000);
   const now = new Date();
   if (date.toDateString() === now.toDateString()) return Sefaria._('currently_learning.today');
-  const year = date.getFullYear() !== now.getFullYear() && { year: 'numeric' };
+  const nextMonthLastYear = new Date(now.getFullYear() - 1, now.getMonth() + 1); // its 1st; month 12 rolls over
+  const year = date < nextMonthLastYear && { year: 'numeric' };
   return Sefaria.util.localeDate(date, { month: 'short', day: 'numeric', ...year });
 };
 
@@ -43,15 +44,18 @@ const getCurrentPath = () => (typeof window !== 'undefined' ? Sefaria.util.curre
 const getSignUpUrl = () => `/register?${new URLSearchParams({ next: getCurrentPath() })}`;
 
 const useRecentBooks = (limit, { fresh = false } = {}) => {
-  // {items, total}, or a falsy value while loading. Logged-out readers' texts are in a cookie only the browser reads,
-  // so they load after mount, as do logged-in texts not loaded yet.
-  const [books, setBooks] = useState(() => !fresh && Sefaria.getCachedRecentBooks(limit));
+  // {books, failed, retry}: `books` is {items, total}, or null while loading. Logged-out readers' texts are in a cookie
+  // only the browser reads, so they load after mount, as do logged-in texts not loaded yet. A failed load keeps a list
+  // already shown.
+  const [books, setBooks] = useState(() => (!fresh && Sefaria.getCachedRecentBooks(limit)) || null);
+  const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
-    Sefaria.getRecentBooks(limit, { fresh }).then(setBooks, () => setBooks({ items: [], total: 0 }));
+    setFailed(false);
+    Sefaria.getRecentBooks(limit, { fresh }).then(setBooks, () => setFailed(true));
   }, [limit, fresh]);
   useEffect(load, [load]);
   useEffect(() => Sefaria.onRecentBooksChange(load), [load]);
-  return books;
+  return { books, failed, retry: load };
 };
 
 export {

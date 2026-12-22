@@ -2462,6 +2462,12 @@ input.resourcesLink {
 .savedHistoryMessage {
   color: var(--dark-grey);
 }
+/* Saved, History and Notes say they're empty the same way (Notes uses the loading message, otherwise 14px italic) */
+.savedHistoryMessage.sans-serif {
+  font-size: var(--sans-serif-body-font-size);
+  font-style: normal;
+  color: var(--text-muted);
+}
 /* Mobile: Prevent horizontal scroll in Saved/History/Notes views */
 @media (max-width: 540px) {
   /* Hide tooltips (they extend beyond viewport and don't work on mobile anyway) */
@@ -6545,6 +6551,13 @@ big {
 .rightButtons .readerOptionsTooltip.tooltip-toggle::before {
     top: 47px;
     left: -50px;
+}
+/* Touch screens: a tap that closes the history drawer over the "A" leaves its tooltip on */
+@media (hover: none) {
+  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::before,
+  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::after {
+    display: none;
+  }
 }
 .rightButtons .readerOptions {
   vertical-align: middle;
