@@ -935,7 +935,10 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
 }
 .sefariaModalBottomContent {
   font-size: 16px;
-  color: var(--medium-grey);
+  color: var(--text-inverse);
+}
+.sefariaModalBottomContent a {
+  text-decoration: underline;
 }
 .sefariaModalContent .button {
   width: 100%;

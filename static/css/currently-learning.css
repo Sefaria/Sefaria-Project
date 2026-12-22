@@ -653,6 +653,9 @@ button.clTryAgain:focus-visible {
   cursor: default;
 }
 
+.currentlyLearning .clPanelBody.clPending .clSamples {
+  visibility: hidden;
+}
 .currentlyLearning .clPanelBody .clList:not(.clRowsCut) .clRow:last-child {
   border-bottom: none;
 }

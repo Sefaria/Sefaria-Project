@@ -197,3 +197,54 @@ describe('recent books, logged in', () => {
     expect(Sefaria._ApiPromise).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('_sectionStart', () => {
+  const oref = (ref, sections, textDepth, spanningRefs) => ({
+    ref,
+    sections,
+    textDepth,
+    isSpanning: !!spanningRefs,
+    spanningRefs,
+  });
+
+  test.each([
+    [oref('Genesis 6', [6], 2), 'Genesis 6:1'],
+    [oref('Berakhot 2a', ['2a'], 2), 'Berakhot 2a:1'],
+    [oref('Genesis 1-2', [1], 2, ['Genesis 1', 'Genesis 2']), 'Genesis 1:1'],
+    [oref('Pesach Haggadah, Kadesh', [], 1), 'Pesach Haggadah, Kadesh 1'],
+  ])('a whole section starts at its first segment: %s', (data, expected) => {
+    expect(Sefaria._sectionStart(data)).toBe(expected);
+  });
+
+  test.each([oref('Genesis 6:3', [6, 3], 2), oref('Rashi on Genesis 1', [1], 3)])(
+    'anything else has no start of its own: %s',
+    (data) => {
+      expect(Sefaria._sectionStart(data)).toBeNull();
+    }
+  );
+});
+
+describe('saveUserHistory, logged out', () => {
+  beforeEach(() => {
+    Sefaria.is_history_enabled = true;
+    document.cookie = 'user_history=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    jest.spyOn(Sefaria, 'getRef').mockImplementation((ref) => {
+      const [section, segment] = ref.split(':');
+      return Promise.resolve({
+        ref,
+        heRef: `he ${ref}`,
+        sections: segment ? [6, 1] : [6],
+        textDepth: 2,
+        isSpanning: false,
+        sectionRef: section,
+      });
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('a whole chapter is saved at its first segment', async () => {
+    Sefaria.saveUserHistory({ ref: 'Genesis 6', book: 'Genesis', versions: {} });
+    await Sefaria._historySaved;
+    expect(Sefaria._readAnonHistory().map((x) => [x.ref, x.he_ref])).toEqual([['Genesis 6:1', 'he Genesis 6:1']]);
+  });
+});

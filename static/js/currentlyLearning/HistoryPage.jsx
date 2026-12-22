@@ -17,7 +17,7 @@ const HistoryPageOff = () => (
 
 // `onFirstPage(isEmpty)`: once the first page loads, whether the reader has read nothing yet
 const CurrentlyLearningHistory = ({ onFirstPage }) => {
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState(() => Sefaria.getCachedRecentBooks(HISTORY_PAGE_SIZE)?.items ?? null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failedAt, setFailedAt] = useState(null); // where the last failed load started, to try it again
@@ -28,7 +28,7 @@ const CurrentlyLearningHistory = ({ onFirstPage }) => {
     Sefaria.getRecentBooks(HISTORY_PAGE_SIZE, { skip }).then(
       ({ items: page, total }) => {
         const loaded = skip + page.length;
-        setItems((current) => (current || []).concat(page));
+        setItems((current) => (skip ? current.concat(page) : page));
         // `total` is counted only up to RECENT_BOOKS_MAX + 1
         setHasMore(page.length === HISTORY_PAGE_SIZE && (total > Sefaria.RECENT_BOOKS_MAX || loaded < total));
         setLoading(false);
@@ -44,8 +44,7 @@ const CurrentlyLearningHistory = ({ onFirstPage }) => {
   useEffect(() => loadPage(0), []);
 
   const tryAgain = failedAt !== null && <LoadError onRetry={() => loadPage(failedAt)} />;
-  if (items === null)
-    return <HistoryPageBody>{tryAgain || <Message id="currently_learning.loading" />}</HistoryPageBody>;
+  if (items === null) return <HistoryPageBody>{tryAgain}</HistoryPageBody>; // nothing on hand yet: no "Loading…" to flash
   if (!items.length) {
     return (
       <HistoryPageBody>

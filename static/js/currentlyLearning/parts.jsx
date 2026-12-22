@@ -70,7 +70,9 @@ const CurrentlyLearningRow = ({ item, compact = false }) => {
               </span>
               <InterfaceText text={getPlaceInBook(item)} />
             </span>
-            <span className={classNames('clDay', { 'sr-only': compact })}>{mounted && formatDay(item.time_stamp)}</span>
+            <span className={classNames('clDay', { 'sr-only': compact })}>
+              {mounted ? formatDay(item.time_stamp) : ' '}
+            </span>
           </span>
         </span>
         <span className="clRowArrow" aria-hidden="true">
@@ -149,21 +151,27 @@ const EmptySlot = ({ as: Tag = 'div', className = '', columns }) => (
 );
 EmptySlot.propTypes = { as: PropTypes.string, className: PropTypes.string, columns: PropTypes.number };
 
+// `total`: left out while it's not known yet
 const AllHistoryLink = ({ total }) => {
-  const count = `(${formatCount(total)})`;
+  const count = total !== undefined && `(${formatCount(total)})`;
   return (
     <a className="clAllHistory" href="/history">
       {/* One run of text, so the underline runs unbroken through the count */}
       <span>
-        <InterfaceText>currently_learning.all_history_link</InterfaceText>{' '}
-        <span className="clCount">
-          <InterfaceText text={{ en: count, he: count }} />
-        </span>
+        <InterfaceText>currently_learning.all_history_link</InterfaceText>
+        {count && (
+          <>
+            {' '}
+            <span className="clCount">
+              <InterfaceText text={{ en: count, he: count }} />
+            </span>
+          </>
+        )}
       </span>
     </a>
   );
 };
-AllHistoryLink.propTypes = { total: PropTypes.number.isRequired };
+AllHistoryLink.propTypes = { total: PropTypes.number };
 
 // When the reader's history can't load
 const LoadError = ({ onRetry }) => (

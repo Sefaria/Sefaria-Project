@@ -2007,7 +2007,7 @@ class ReaderApp extends Component {
      * @param {bool} replace: whether to replace existing panel at `n`, otherwise insert new panel at `n`
      * @param {bool} convertCommentaryRefToBaseRef: if true and ref is commentary ref (Rashi on Genesis 3:3:1), open Genesis 3:3 with Rashi's comments in the sidebar
      * @param {bool} replaceHistory: can be true when openPanelAt is called from showBaseText in cases of ref normalizing in TextRange when we want to replace history with normalized ref
-     * @param {bool} saveLastPlace: whether to save user history.
+     * @param {bool} saveLastPlace: whether to save user history now, rather than once the reader stays on the place.
      * @param {bool} forceOpenCommentaryPanel: If true, the commentary side panel will open regardless of the ref's depth.
      *                                       If false, side panel will only open if ref is depth 3 or greater; see `Sefaria.isCommentaryRefWithBaseText()`
      */
@@ -2076,6 +2076,9 @@ class ReaderApp extends Component {
     this.setState({ panels: newPanels });
     if (saveLastPlace) {
       this.saveLastPlace(panel, n + 1, !!connectionPanel);
+    } else if (!replaceHistory) {
+      // Saved once the reader stays on it, as when they scroll to a place. (With replaceHistory, the caller saved it.)
+      this.checkPanelScrollIntentAndSaveRecent(panel, replace ? n : n + 1);
     }
   }
   makePanelWithConnectionsState(panelProps) {

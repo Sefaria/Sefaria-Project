@@ -165,6 +165,11 @@
 
 // The list in the dropdown and the drawer: a hairline between texts, each stripe stopping short of the lines
 .currentlyLearning .clPanelBody {
+  // Rows that only hold the panel's size until its texts are there
+  &.clPending .clSamples {
+    visibility: hidden;
+  }
+
   // The last text has no line under it, unless more texts follow it out of sight
   .clList:not(.clRowsCut) .clRow:last-child {
     border-bottom: none;

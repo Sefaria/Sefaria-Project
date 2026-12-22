@@ -3259,6 +3259,15 @@ Sefaria = extend(Sefaria, {
     const oldest = Sefaria.util.epoch_time() - Sefaria.ANON_HISTORY_DAYS * 24 * 60 * 60;
     return Array.isArray(items) ? items.filter((x) => x && x.book && x.time_stamp >= oldest) : [];
   },
+  _sectionStart: function (oref) {
+    // The first segment of a whole section (of the first, for a range of them), or null: as the server keeps
+    // history, a read of a whole section is a read of its start. "Genesis 6" → "Genesis 6:1".
+    if (oref.sections?.length !== oref.textDepth - 1) {
+      return null;
+    }
+    const section = oref.isSpanning ? oref.spanningRefs[0] : oref.ref;
+    return `${section}${oref.textDepth > 1 ? ':' : ' '}1`;
+  },
   _addToAnonHistory: function (items, newItems) {
     // `items` and `newItems` are newest first. A new item replaces its book's item; the newest books are kept.
     const newBooks = new Set(newItems.map((x) => x.book));
@@ -3332,8 +3341,7 @@ Sefaria = extend(Sefaria, {
     // for each time.
     return Sefaria._afterHistorySaved().then(() => {
       if (!Sefaria._uid) {
-        const items = Sefaria._readAnonHistory().filter((x) => x.book !== 'Sheet');
-        return { items: items.slice(skip, skip + limit), total: items.length };
+        return Sefaria._anonRecentBooks(limit, skip);
       }
       const cached = !fresh && !Sefaria._recentBooksStale && Sefaria.getCachedRecentBooks(limit, skip);
       if (cached) return cached;
@@ -3347,13 +3355,18 @@ Sefaria = extend(Sefaria, {
       });
     });
   },
-  getCachedRecentBooks: function (limit, skip = 0) {
+  getCachedRecentBooks: function (limit, skip = 0, { withCookie = false } = {}) {
     // Recent books available without a request (SSR or an earlier load), as {items, total}, or a falsy value.
+    // `withCookie`: logged out, those in the cookie, for what isn't server-rendered (the server can't read it).
+    if (!Sefaria._uid) {
+      return withCookie && Sefaria._inBrowser && Sefaria._anonRecentBooks(limit, skip);
+    }
     const cached = Sefaria._recentBooks;
-    return (
-      Sefaria._uid &&
-      cached?.limit >= skip + limit && { items: cached.items.slice(skip, skip + limit), total: cached.total }
-    );
+    return cached?.limit >= skip + limit && { items: cached.items.slice(skip, skip + limit), total: cached.total };
+  },
+  _anonRecentBooks: function (limit, skip = 0) {
+    const items = Sefaria._readAnonHistory().filter((x) => x.book !== 'Sheet');
+    return { items: items.slice(skip, skip + limit), total: items.length };
   },
   isNearPlace: async function (savedRef, landedRef, count) {
     // Whether `savedRef` is fewer than `count` segments from `landedRef`, in its section or the one next to it.
@@ -3438,15 +3451,12 @@ Sefaria = extend(Sefaria, {
           .filter((x) => !x.secondary)
           .map(
             (h) =>
-              new Promise((resolve, reject) => {
-                Sefaria.getRef(h.ref)
-                  .then((oref) => {
-                    h.ref = oref.ref; // the normal form, which the reader may not have sent ("Genesis.6.3")
-                    h.he_ref = oref.heRef;
-                    resolve(h);
-                  })
-                  .catch(reject);
-              })
+              Sefaria.getRef(h.ref)
+                .then((oref) => {
+                  const start = Sefaria._sectionStart(oref);
+                  return start ? Sefaria.getRef(start) : oref;
+                })
+                .then((oref) => Object.assign(h, { ref: oref.ref, he_ref: oref.heRef })) // in normal form
           )
       ).then((new_hist_array) => {
         const kept = Sefaria._readAnonHistory();

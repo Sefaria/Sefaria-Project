@@ -57,15 +57,22 @@ const ListBody = ({ inDrawer = false }) => {
   const fitsMany = inDrawer && loggedIn && rowCount > 1;
   const fit = useRowsThatFit(bodyRef, fitsMany, rowCount);
 
-  if (!Sefaria.is_history_enabled || !books) {
+  if (!Sefaria.is_history_enabled || (!books && failed)) {
     return (
       <div className="clPanelBody">
-        {!Sefaria.is_history_enabled ? (
-          <HistoryOffNote />
-        ) : failed ? (
-          <LoadError onRetry={retry} />
-        ) : (
-          <Message id="currently_learning.loading" />
+        {Sefaria.is_history_enabled ? <LoadError onRetry={retry} /> : <HistoryOffNote />}
+      </div>
+    );
+  }
+  if (!books) {
+    // Nothing on hand yet: the panel keeps its size, with no "Loading…" to flash
+    return (
+      <div className="clPanelBody clPending" aria-busy="true">
+        <SampleRows />
+        {loggedIn && (
+          <div className="clFooter">
+            <AllHistoryLink />
+          </div>
         )}
       </div>
     );

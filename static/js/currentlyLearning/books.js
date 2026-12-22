@@ -45,9 +45,10 @@ const getSignUpUrl = () => `/register?${new URLSearchParams({ next: getCurrentPa
 
 const useRecentBooks = (limit, { fresh = false } = {}) => {
   // {books, failed, retry}: `books` is {items, total}, or null while loading. Logged-out readers' texts are in a cookie
-  // only the browser reads, so they load after mount, as do logged-in texts not loaded yet. A failed load keeps a list
-  // already shown.
-  const [books, setBooks] = useState(() => (!fresh && Sefaria.getCachedRecentBooks(limit)) || null);
+  // only the browser reads, so on a server-rendered page they load after mount, as do logged-in texts not loaded yet.
+  // `fresh`: a list the reader opened, so not server-rendered: it shows what's on hand at once, the cookie's texts
+  // included, and loads again. A failed load keeps a list already shown.
+  const [books, setBooks] = useState(() => Sefaria.getCachedRecentBooks(limit, 0, { withCookie: fresh }) || null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
     setFailed(false);
