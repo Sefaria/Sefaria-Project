@@ -13,10 +13,10 @@ To rehearse without prod, add --to-cauldron <other cauldron>: the same run (inse
 TOC check, undo) against that cauldron's Mongo and web pods. No key needed.
 
 Steps:
-  1. cauldron web pod (kubectl exec, ORM): validate the books; list their terms, categories,
-     links, versions and segments
-  2. laptop (pymongo; cauldron Mongo by port-forward, prod Mongo by SSH tunnel): check prod; drop
-     books that can't move, skip terms and categories prod already has
+  1. cauldron scratch pod (ORM): validate the books; list their terms, categories, authors, links,
+     versions and segments
+  2. laptop (pymongo; cauldron Mongo by Kubernetes port-forward, prod Mongo by SSH through the jump
+     host): check prod; drop books that can't move, skip terms and categories prod already has
   3. --execute: insert the raw documents into prod (+ search-queue items), record their ids
   4. prod web pod: drop the shared-cache keys new processes read (nothing is bumped)
   5. restart prod web pods one at a time: wait until Ready, check it serves the books, let it warm
@@ -37,19 +37,24 @@ import os
 import select
 import shutil
 import socket
-import subprocess
 import sys
 import threading
 import time
 
+import paramiko
 import pymongo
 from bson import json_util
+from kubernetes import client as k8s_client
+from kubernetes import config as k8s_config
+from kubernetes.client.rest import ApiException
+from kubernetes.stream import portforward, stream
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sefaria.helper import book_copy  # noqa: E402 (plain pymongo; no Django setup)
 
 DEV_CONTEXT = "gke_development-205018_us-east1-b_cluster-1"
 PROD_CONTEXT = "gke_production-deployment_us-east1-b_cluster-1"
+NAMESPACE = "default"
 PROD_WEB_PODS = "production-web-"
 PROD_DB = "sefaria"
 JUMP_PORT = 2968
@@ -59,25 +64,7 @@ RUNS_DIR = os.path.expanduser("~/.sefaria/book_copy")
 KEEP_RUNS_DAYS = 30
 
 
-# --- kubectl ---
-
-
-def kubectl(context, *args, **kwargs):
-    return subprocess.run(["kubectl", "--context", context, "-n", "default", *args], **kwargs)
-
-
-def pods(context, prefix, created=False):
-    """{name: ready?} -- or {name: (ready?, creation time)} -- for the pods whose name starts with `prefix`."""
-    items = json.loads(kubectl(context, "get", "pods", "-o", "json", capture_output=True, text=True, check=True).stdout)
-    result = {}
-    for pod in items["items"]:
-        name = pod["metadata"]["name"]
-        if not name.startswith(prefix) or pod["metadata"].get("deletionTimestamp"):
-            continue
-        statuses = pod["status"].get("containerStatuses", [])
-        ready = pod["status"].get("phase") == "Running" and bool(statuses) and all(c.get("ready") for c in statuses)
-        result[name] = (ready, pod["metadata"]["creationTimestamp"]) if created else ready
-    return result
+# --- Kubernetes (the official client; the kubeconfig contexts kubectl uses) ---
 
 
 def no_ready_pod(prefix):
@@ -87,64 +74,113 @@ def no_ready_pod(prefix):
     )
 
 
-def run_in_pod(context, prefix, script, args, marker, pod=None):
-    """Pipe `script` into python in `pod`, or else in the first Ready pod starting with `prefix`.
-    Only for scripts that don't load the library: in a live web container that would be a second
-    library beside gunicorn's (a cauldron web container was OOM-killed that way). Those use scratch_pod."""
-    if pod is None:
-        ready = [p for p, ok in pods(context, prefix).items() if ok]
+class Cluster:
+    def __init__(self, context):
+        self.context = context
+        self.api = k8s_client.CoreV1Api(api_client=k8s_config.new_client_from_config(context=context))
+
+    def pods(self, prefix, created=False):
+        """{name: ready?} -- or {name: (ready?, creation time)} -- for the pods whose name starts with `prefix`."""
+        result = {}
+        for pod in self.api.list_namespaced_pod(NAMESPACE).items:
+            name = pod.metadata.name
+            if not name.startswith(prefix) or pod.metadata.deletion_timestamp:
+                continue
+            statuses = pod.status.container_statuses or []
+            ready = pod.status.phase == "Running" and bool(statuses) and all(c.ready for c in statuses)
+            result[name] = (ready, pod.metadata.creation_timestamp) if created else ready
+        return result
+
+    def ready_pod(self, prefix):
+        ready = sorted(p for p, ok in self.pods(prefix).items() if ok)
         if not ready:
             raise SystemExit(no_ready_pod(prefix))
-        pod = ready[0]
-    out = kubectl(
-        context,
-        "exec",
-        "-i",
-        pod,
-        "-c",
-        "web",
-        "--",
-        "sh",
-        "-c",
-        'cd /app && python - "$0"',
-        json.dumps(args),
-        input=script,
-        capture_output=True,
-        text=True,
-    )
-    lines = [line for line in out.stdout.splitlines() if line.startswith(marker + " ")]
-    if out.returncode != 0 or not lines:
-        print(out.stdout[-3000:], out.stderr[-3000:], sep="\n", file=sys.stderr)
-        raise SystemExit(f"script in {pod} failed")
+        return ready[0]
+
+    def exec(self, pod, command, timeout=None):
+        """Run `command` (a list) in the pod's web container; returns (exit code, stdout, stderr)."""
+        response = stream(
+            self.api.connect_get_namespaced_pod_exec,
+            pod,
+            NAMESPACE,
+            container="web",
+            command=command,
+            stdin=False,
+            stdout=True,
+            stderr=True,
+            tty=False,
+            _preload_content=False,
+        )
+        response.run_forever(timeout=timeout)
+        out, err = response.read_stdout(), response.read_stderr()
+        code = response.returncode
+        response.close()
+        return code, out or "", err or ""
+
+    def delete_pod(self, name, wait=True, timeout=300):
+        try:
+            self.api.delete_namespaced_pod(name, NAMESPACE)
+        except ApiException as e:
+            if e.status != 404:
+                raise
+        deadline = time.time() + timeout
+        while wait and time.time() < deadline:
+            try:
+                self.api.read_namespaced_pod(name, NAMESPACE)
+            except ApiException as e:
+                if e.status == 404:
+                    return
+                raise
+            time.sleep(3)
+
+    def pod_for_service(self, service):
+        """A pod behind `service` (the client port-forwards to pods, not services)."""
+        endpoints = self.api.read_namespaced_endpoints(service, NAMESPACE)
+        for subset in endpoints.subsets or []:
+            for address in subset.addresses or []:
+                if address.target_ref and address.target_ref.kind == "Pod":
+                    return address.target_ref.name
+        raise SystemExit(f"no Ready pod behind service {service} in {self.context}")
+
+    def port_forward_socket(self, pod, port):
+        """One connection to `port` on `pod`, as a socket."""
+        forward = portforward(self.api.connect_get_namespaced_pod_portforward, pod, NAMESPACE, ports=str(port))
+        return forward.socket(port)
+
+
+def run_script(cluster, pod, name, args, marker):
+    """Run book_copy_pod_scripts/<name>.py in `pod` and return the JSON on its `marker` line.
+    Only for scripts that don't load the library: in a live web container that would be a second library
+    beside gunicorn's (a cauldron web container was OOM-killed that way). source.py uses a scratch pod."""
+    command = ["sh", "-c", 'cd /app && python -c "$0" "$1"', book_copy.pod_script(name), json.dumps(args)]
+    code, out, err = cluster.exec(pod, command, timeout=600)
+    lines = [line for line in out.splitlines() if line.startswith(marker + " ")]
+    if code != 0 or not lines:
+        print(out[-3000:], err[-3000:], sep="\n", file=sys.stderr)
+        raise SystemExit(f"{name}.py in {pod} failed (exit {code})")
     return json.loads(lines[-1][len(marker) + 1 :])
 
 
-def run_detached(context, pod, script, args, poll_seconds=15):
-    """Run `script` in `pod` in the background and poll for it, instead of holding one exec stream
-    open for the whole run (a long silent exec can be cut, and then the result is lost). Prints
+def run_detached(cluster, pod, name, args, poll_seconds=15):
+    """Run book_copy_pod_scripts/<name>.py in `pod` in the background and poll for it, instead of holding one
+    exec stream open for the whole run (a long silent exec can be cut, and then the result is lost). Prints
     progress from its TOTAL/BOOK lines; returns its stdout. Only for a scratch pod we own."""
-
-    def sh(command, **kwargs):
-        return kubectl(context, "exec", "-i", pod, "-c", "web", "--", "sh", "-c", command, **kwargs)
-
-    sh("cat > /tmp/job.py", input=script, text=True, check=True, capture_output=True)
+    cluster.exec(pod, ["sh", "-c", 'printf %s "$0" > /tmp/job.py', book_copy.pod_script(name)], timeout=60)
     start = (
         'cd /app && (python /tmp/job.py "$0" > /tmp/job.out 2> /tmp/job.err; echo $? > /tmp/job.rc) > /dev/null 2>&1 &'
     )
-    kubectl(
-        context, "exec", pod, "-c", "web", "--", "sh", "-c", start, json.dumps(args), check=True, capture_output=True
-    )
+    cluster.exec(pod, ["sh", "-c", start, json.dumps(args)], timeout=60)
+    poll = "cat /tmp/job.rc 2>/dev/null; echo; grep -m1 '^TOTAL ' /tmp/job.out 2>/dev/null; grep -c '^BOOK ' /tmp/job.out 2>/dev/null; true"
     last = None
     while True:
         time.sleep(poll_seconds)
-        state = sh(
-            "cat /tmp/job.rc 2>/dev/null; echo; grep -m1 '^TOTAL ' /tmp/job.out 2>/dev/null; grep -c '^BOOK ' /tmp/job.out 2>/dev/null; true",
-            capture_output=True,
-            text=True,
-        )
-        if state.returncode != 0:  # a dropped exec while polling costs nothing; try again next round
+        try:
+            code, out, _ = cluster.exec(pod, ["sh", "-c", poll], timeout=60)
+        except Exception:  # a dropped exec while polling costs nothing; try again next round
             continue
-        rc, *rest = state.stdout.split("\n")
+        if code != 0:
+            continue
+        rc, *rest = out.split("\n")
         total = next((r[6:] for r in rest if r.startswith("TOTAL ")), "?")
         done = next((r for r in rest if r.strip().isdigit()), "0")
         if (done, total) != last:
@@ -152,54 +188,50 @@ def run_detached(context, pod, script, args, poll_seconds=15):
             last = (done, total)
         if rc.strip():
             break
-    out = sh("cat /tmp/job.out", capture_output=True, text=True, check=True).stdout
+    _, out, _ = cluster.exec(pod, ["cat", "/tmp/job.out"], timeout=300)
     if rc.strip() != "0":
-        err = sh("tail -c 3000 /tmp/job.err", capture_output=True, text=True).stdout
+        _, err, _ = cluster.exec(pod, ["tail", "-c", "3000", "/tmp/job.err"], timeout=60)
         killed = " (killed -- out of memory?)" if rc.strip() == "137" else ""
         raise SystemExit(f"validation in {pod} exited with {rc.strip()}{killed}:\n{err}")
     return out
 
 
 @contextlib.contextmanager
-def scratch_pod(context, prefix, name):
+def scratch_pod(cluster, prefix, name):
     """A short-lived copy of a web pod -- same image, env, secrets and volumes -- that serves nothing:
     no labels (so no Service routes to it and its rollout doesn't adopt it), no probes, sleeping until
     we exec into it, gone within an hour even if this script dies. Deleted on exit."""
-    ready = [p for p, ok in pods(context, prefix).items() if ok]
-    if not ready:
-        raise SystemExit(no_ready_pod(prefix))
-    source = json.loads(
-        kubectl(context, "get", "pod", ready[0], "-o", "json", capture_output=True, text=True, check=True).stdout
-    )
-    spec = source["spec"]
+    source = cluster.api.read_namespaced_pod(cluster.ready_pod(prefix), NAMESPACE)
+    spec = cluster.api.api_client.sanitize_for_serialization(source.spec)
     web = next(c for c in spec["containers"] if c["name"] == "web")
     web["command"] = ["sleep", "3600"]
     web.pop("args", None)
-    for probe in ("livenessProbe", "readinessProbe", "startupProbe", "lifecycle"):
-        web.pop(probe, None)
+    for key in ("livenessProbe", "readinessProbe", "startupProbe", "lifecycle"):
+        web.pop(key, None)
     spec["containers"] = [web]
     for key in ("nodeName", "hostname", "subdomain"):
         spec.pop(key, None)
     spec["restartPolicy"] = "Never"
     spec["activeDeadlineSeconds"] = 3600
-    manifest = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": name, "namespace": "default"}, "spec": spec}
-    kubectl(context, "apply", "-f", "-", input=json.dumps(manifest), text=True, check=True, capture_output=True)
+    cluster.api.create_namespaced_pod(
+        NAMESPACE, {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": name}, "spec": spec}
+    )
     try:
-        waited = kubectl(
-            context, "wait", "--for=condition=Ready", f"pod/{name}", "--timeout=300s", capture_output=True, text=True
-        )
-        if waited.returncode != 0:
-            raise SystemExit(f"scratch pod {name} didn't start: {waited.stderr.strip()}")
+        deadline = time.time() + 300
+        while not cluster.pods(name).get(name):
+            if time.time() > deadline:
+                raise SystemExit(f"scratch pod {name} didn't become Ready within 5 minutes")
+            time.sleep(3)
         yield name
     finally:
-        kubectl(context, "delete", "pod", name, "--wait=false", capture_output=True)
+        cluster.delete_pod(name, wait=False)
 
 
-def restart_one_by_one(context, prefix, older_than, check, timeout=900):
+def restart_one_by_one(cluster, prefix, older_than, check, timeout=900):
     """Restart, one at a time, the pods created before `older_than` (so a resumed run skips the ones it
     already restarted). After each: wait until all are Ready, `check(new pod)` (stops the run if it
     fails), then let it warm up before the next."""
-    current = pods(context, prefix, created=True)
+    current = cluster.pods(prefix, created=True)
     total = len(current)
     todo = sorted(name for name, (_, created) in current.items() if created < older_than)
     if not todo:
@@ -207,10 +239,10 @@ def restart_one_by_one(context, prefix, older_than, check, timeout=900):
     for i, name in enumerate(todo, 1):
         print(f"  [{i}/{len(todo)}] restarting {name}")
         before = set(current)
-        kubectl(context, "delete", "pod", name, "--wait=true", check=True, capture_output=True)
+        cluster.delete_pod(name)
         deadline = time.time() + timeout
         while True:
-            current = pods(context, prefix, created=True)
+            current = cluster.pods(prefix, created=True)
             if name not in current and sum(ready for ready, _ in current.values()) >= total:
                 break
             if time.time() > deadline:
@@ -226,65 +258,76 @@ def restart_one_by_one(context, prefix, older_than, check, timeout=900):
 # --- Mongo connections ---
 
 
-def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+class LocalForward:
+    """A local port for pymongo. Each connection to it gets its own remote stream from `connect()` -- a
+    Kubernetes port-forward socket or an SSH channel -- since pymongo opens several connections and both
+    libraries give one stream per call."""
+
+    def __init__(self, connect, what):
+        self.connect, self.what = connect, what
+        self.closed = False
+        self.server = socket.socket()
+        self.server.bind(("127.0.0.1", 0))
+        self.server.listen(32)
+        self.port = self.server.getsockname()[1]
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while True:
+            try:
+                local, _ = self.server.accept()
+            except OSError:  # closed
+                return
+            threading.Thread(target=self._pipe, args=(local,), daemon=True).start()
+
+    def _pipe(self, local):
+        try:
+            remote = self.connect()
+        except Exception as e:
+            if not self.closed:  # at exit pymongo may still reconnect after the client's temp files are gone
+                print(f"{self.what}: {type(e).__name__}: {e}", file=sys.stderr)
+            local.close()
+            return
+        try:
+            while True:
+                readable, _, _ = select.select([local, remote], [], [], 300)
+                for source in readable:
+                    data = source.recv(65536)
+                    if not data:
+                        return
+                    (remote if source is local else local).sendall(data)
+        except OSError:
+            return
+        finally:
+            local.close()
+            remote.close()
+
+    def uri(self):
+        return f"mongodb://127.0.0.1:{self.port}/?directConnection=true"
+
+    def close(self):
+        self.closed = True
+        self.server.close()
 
 
-class Tunnels:
+class Connections:
+    """The tunnels a run opens; all closed on exit."""
+
     def __init__(self):
-        self.procs = []
+        self.forwards, self.ssh_clients = [], []
 
-    def open(self, cmd, what, ready_text=None, attempts=1):
-        """Start a tunnel process and return a Mongo URI for its local port.
-        ready_text: wait for this in the process's output instead of test-connecting to the port --
-        kubectl port-forward ends the whole forward when a forwarded connection fails, and a probe
-        that connects and hangs up can do that."""
-        for attempt in range(1, attempts + 1):
-            port = free_port()
-            proc = subprocess.Popen(
-                [c.replace("{port}", str(port)) for c in cmd],
-                stdout=subprocess.PIPE if ready_text else subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            self.procs.append(proc)
-            error = self._wait_ready(proc, port, ready_text)
-            if error is None:
-                if ready_text:  # keep draining its per-connection log lines so it never blocks on a full pipe
-                    threading.Thread(target=proc.stdout.read, daemon=True).start()
-                return f"mongodb://127.0.0.1:{port}/?directConnection=true"
-            proc.terminate()
-            if attempt < attempts:
-                print(f"{what}: {error}; retrying ({attempt}/{attempts - 1})")
-                time.sleep(3)
-        raise SystemExit(f"{what}: {error}")
-
-    @staticmethod
-    def _wait_ready(proc, port, ready_text, timeout=45):
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            if proc.poll() is not None:
-                return "exited: " + proc.stderr.read().strip()
-            if ready_text:
-                readable, _, _ = select.select([proc.stdout], [], [], 0.5)
-                if readable and ready_text in proc.stdout.readline():
-                    return None
-            else:
-                try:
-                    socket.create_connection(("127.0.0.1", port), timeout=1).close()
-                    return None
-                except OSError:
-                    time.sleep(0.5)
-        return f"port {port} never opened"
+    def forward(self, connect, what):
+        self.forwards.append(LocalForward(connect, what))
+        return self.forwards[-1].uri()
 
     def __enter__(self):
         return self
 
     def __exit__(self, *exc):
-        for p in self.procs:
-            p.terminate()
+        for f in self.forwards:
+            f.close()
+        for c in self.ssh_clients:
+            c.close()
 
 
 def target_for(name):
@@ -294,68 +337,56 @@ def target_for(name):
     return {"name": name, "context": DEV_CONTEXT, "web_pods": f"{name}-web-", "host": f"{name}.cauldron.sefaria.org"}
 
 
-def cauldron_db(tunnels, mongo):
+def cauldron_db(connections, mongo):
     """A cauldron's Mongo, from the settings its own web pod reports. MONGO_HOST may be a full
     in-cluster name (x.default.svc.cluster.local); the service is its first label."""
-    service = mongo["host"].split(".")[0]
-    uri = tunnels.open(
-        [
-            "kubectl",
-            "--context",
-            DEV_CONTEXT,
-            "-n",
-            "default",
-            "port-forward",
-            f"svc/{service}",
-            f"{{port}}:{mongo['port']}",
-        ],
-        "cauldron Mongo port-forward",
-        ready_text="Forwarding from",
-        attempts=3,
-    )
+    cluster = Cluster(DEV_CONTEXT)
+    pod = cluster.pod_for_service(mongo["host"].split(".")[0])
+    uri = connections.forward(lambda: cluster.port_forward_socket(pod, int(mongo["port"])), "cauldron Mongo forward")
     client = pymongo.MongoClient(uri, serverSelectionTimeoutMS=20000)
     return client, client[mongo["db"]]
 
 
-def target_db(target, args, tunnels):
+def target_db(target, args, connections):
     if target["name"] == "prod":
-        return prod_db(args, tunnels)
-    mongo = run_in_pod(DEV_CONTEXT, target["web_pods"], book_copy.MONGO_INFO_SCRIPT, {}, "MONGO_INFO")
-    return cauldron_db(tunnels, mongo)
+        return prod_db(args, connections)
+    cluster = Cluster(DEV_CONTEXT)
+    mongo = run_script(cluster, cluster.ready_pod(target["web_pods"]), "mongo_info", {}, "MONGO_INFO")
+    return cauldron_db(connections, mongo)
 
 
-def prod_db(args, tunnels):
+def prod_db(args, connections):
     jump = os.environ.get("SEFARIA_PROD_JUMP")
-    if not jump or not args.key_file:
+    if not jump or "@" not in jump or not args.key_file:
         raise SystemExit("set SEFARIA_PROD_JUMP=<user>@<jump host> and pass -f <key file>")
     if not os.path.isfile(args.key_file):
         raise SystemExit(f"no key file at {args.key_file}")
-    if os.stat(args.key_file).st_mode & 0o077:  # ssh ignores a private key others can read
-        raise SystemExit(f"the key file is readable by others, so ssh won't use it. Run: chmod 600 {args.key_file}")
-    uri = tunnels.open(
-        [
-            "ssh",
-            "-i",
-            args.key_file,
-            "-p",
-            str(JUMP_PORT),
-            "-o",
-            "IdentitiesOnly=yes",
-            "-o",
-            "IdentityAgent=none",
-            "-o",
-            "ExitOnForwardFailure=yes",
-            "-o",
-            "ServerAliveInterval=30",
-            "-o",
-            "BatchMode=yes",  # never prompt; fail instead
-            "-o",
-            "StrictHostKeyChecking=accept-new",  # remember the jump host the first time; refuse if its key changes
-            "-N",
-            "-L",
-            f"{{port}}:{JUMP_MONGO_HOST}:27017",
-            jump,
-        ],
+    if os.stat(args.key_file).st_mode & 0o077:
+        raise SystemExit(f"the key file is readable by others; keep it private. Run: chmod 600 {args.key_file}")
+    user, host = jump.split("@", 1)
+    ssh = paramiko.SSHClient()
+    ssh.load_system_host_keys()  # read-only: ~/.ssh/known_hosts is never written
+    ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
+    try:
+        ssh.connect(
+            host,
+            port=JUMP_PORT,
+            username=user,
+            key_filename=args.key_file,
+            look_for_keys=False,
+            allow_agent=False,
+            timeout=20,
+        )
+    except paramiko.SSHException as e:
+        hint = ""
+        if "not found in known_hosts" in str(e):
+            hint = f" Accept the jump host's key once: ssh -i {args.key_file} -p {JUMP_PORT} {jump} exit"
+        raise SystemExit(f"SSH to {host}:{JUMP_PORT}: {e}.{hint}")
+    connections.ssh_clients.append(ssh)
+    transport = ssh.get_transport()
+    transport.set_keepalive(30)
+    uri = connections.forward(
+        lambda: transport.open_channel("direct-tcpip", (JUMP_MONGO_HOST, 27017), ("127.0.0.1", 0)),
         "SSH tunnel to prod Mongo",
     )
     client = pymongo.MongoClient(uri, serverSelectionTimeoutMS=20000)
@@ -396,43 +427,36 @@ def prune_old_runs():
 def check_pod(target, run_dir, run, expect_present, pod):
     """Does this pod's own gunicorn serve the books (or, after an undo, not)?"""
     args = {"titles": run["books"], "expect_present": expect_present, "host": target["host"]}
-    result = run_in_pod(target["context"], None, book_copy.POD_CHECK_SCRIPT, args, "POD_CHECK", pod=pod)
+    result = run_script(Cluster(target["context"]), pod, "pod_check", args, "POD_CHECK")
     if result["wrong"]:
         raise SystemExit(f"{pod}: {result['wrong'][:5]}. Stopped before restarting more pods; --resume {run_dir}")
     print(f"  {pod}: " + ("serves" if expect_present else "no longer serves") + f" all {len(run['books'])} books")
 
 
 def refresh(target, run_dir, run, expect_present, done_status):
+    cluster = Cluster(target["context"])
     # Recorded once, so --resume only restarts the pods this refresh hasn't restarted yet.
     if not run.get("refresh_started"):
-        run["refresh_started"] = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        run["refresh_started"] = datetime.datetime.now(datetime.UTC).isoformat()
         save_run(run_dir, run)
+    started = datetime.datetime.fromisoformat(run["refresh_started"])
     print("Dropping the shared-cache keys new processes read ...")
-    run_in_pod(
-        target["context"],
-        target["web_pods"],
-        book_copy.PREPARE_SCRIPT,
-        {"keys": book_copy.SHARED_CACHE_KEYS},
-        "PREPARE_RESULT",
-    )
+    prepare_args = {"keys": book_copy.SHARED_CACHE_KEYS}
+    run_script(cluster, cluster.ready_pod(target["web_pods"]), "prepare", prepare_args, "PREPARE_RESULT")
     print(f"Restarting {target['web_pods']}* one at a time, {POD_WARMUP_SECONDS // 60} minutes apart ...")
     restart_one_by_one(
-        target["context"],
-        target["web_pods"],
-        run["refresh_started"],
-        lambda pod: check_pod(target, run_dir, run, expect_present, pod),
+        cluster, target["web_pods"], started, lambda pod: check_pod(target, run_dir, run, expect_present, pod)
     )
     print("Checking every web pod ...")
-    for pod in sorted(pods(target["context"], target["web_pods"])):
+    for pod in sorted(cluster.pods(target["web_pods"])):
         check_pod(target, run_dir, run, expect_present, pod)
-    result = run_in_pod(
-        target["context"],
-        target["web_pods"],
-        book_copy.FINISH_SCRIPT,
-        {"titles": run["books"], "expect_present": expect_present},
-        "FINISH_RESULT",
-    )
+    finish_args = {"titles": run["books"], "expect_present": expect_present}
+    result = run_script(cluster, cluster.ready_pod(target["web_pods"]), "finish", finish_args, "FINISH_RESULT")
     print("Finished:", result)
+    if result.get("varnish_ban_failed"):
+        print(
+            f"WARNING: Varnish ban failed for {result['varnish_ban_failed']}; their cached pages expire on their own TTL."
+        )
     if result["toc_wrong"]:
         state = "missing from" if expect_present else "still in"
         raise SystemExit(f"{state} the rebuilt TOC: {result['toc_wrong']}. Run again: --resume {run_dir}")
@@ -441,21 +465,18 @@ def refresh(target, run_dir, run, expect_present, done_status):
     save_run(run_dir, run)
 
 
-def copy(args, tunnels):
+def copy(args, connections):
     target = target_for(args.to_cauldron)
     print(f"Validating on {args.cauldron}, in a scratch pod (the ORM loads a whole library) ...")
+    dev = Cluster(DEV_CONTEXT)
     scratch = f"{args.cauldron}-book-copy-{datetime.datetime.now().strftime('%H%M%S')}"
-    with scratch_pod(DEV_CONTEXT, f"{args.cauldron}-web-", scratch) as pod:
-        output = run_detached(
-            DEV_CONTEXT,
-            pod,
-            book_copy.SOURCE_SCRIPT,
-            {"titles": args.titles, "category": args.category.split("/") if args.category else None},
-        )
+    source_args = {"titles": args.titles, "category": args.category.split("/") if args.category else None}
+    with scratch_pod(dev, f"{args.cauldron}-web-", scratch) as pod:
+        output = run_detached(dev, pod, "source", source_args)
     report = book_copy.parse_source_output(output)
     print(f"Validated {len(report['books'])} books (peak memory {report.get('peak_memory_mb')} MB).")
-    _, src = cauldron_db(tunnels, report["mongo"])
-    client, dst = target_db(target, args, tunnels)
+    _, src = cauldron_db(connections, report["mongo"])
+    client, dst = target_db(target, args, connections)
     plan = book_copy.build_plan(report, src, dst, dest=target["name"])
     print(plan.summary())
 
@@ -501,12 +522,12 @@ def copy(args, tunnels):
     print(f"Done. If the books look wrong on the site: --undo {run_dir} (kept {KEEP_RUNS_DAYS} days)")
 
 
-def undo(args, tunnels):
+def undo(args, connections):
     run = load_run(args.undo)
     if run["status"] == "undone":
         raise SystemExit("this run was already undone")
     target = target_for(run.get("target"))
-    _, dst = target_db(target, args, tunnels)
+    _, dst = target_db(target, args, connections)
     n = sum(len(ids) for ids in run["inserted"].values())
     if input(f"Delete the {n} documents this run inserted into {target['name']}? type 'undo': ") != "undo":
         raise SystemExit("aborted")
@@ -514,8 +535,15 @@ def undo(args, tunnels):
     save_run(args.undo, run)
     print("Deleted:", book_copy.undo(dst, run["inserted"]))
     run["status"] = "undone, refreshing"
+    # A copy whose refresh stopped part way left its own start time; pods it restarted hold the books
+    # too, so the undo's refresh must restart every pod, not resume the copy's.
+    run.pop("refresh_started", None)
     save_run(args.undo, run)
     refresh(target, args.undo, run, expect_present=False, done_status="undone")
+    print(
+        "Search: segments the copy queued may already be in the search index; they drop out at the next full"
+        " search rebuild (undo removes only the Mongo documents and any queue items still waiting)."
+    )
 
 
 def resume(run_dir):
@@ -551,16 +579,16 @@ def main():
         resume(args.resume)
 
     elif args.undo:
-        with Tunnels() as tunnels:
-            undo(args, tunnels)
+        with Connections() as connections:
+            undo(args, connections)
 
     else:  # the normal case: copy books
         if not (args.cauldron and (args.titles or args.category)):
             p.error("give --cauldron and --titles or --category")
         if args.to_cauldron == args.cauldron:
             p.error("--to-cauldron must be a different cauldron")
-        with Tunnels() as tunnels:
-            copy(args, tunnels)
+        with Connections() as connections:
+            copy(args, connections)
 
 
 if __name__ == "__main__":

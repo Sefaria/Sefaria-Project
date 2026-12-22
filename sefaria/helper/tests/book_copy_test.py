@@ -3,6 +3,7 @@ import re
 import mongomock
 import pytest
 from bson import ObjectId
+from pymongo.errors import AutoReconnect, BulkWriteError
 
 from sefaria.helper import book_copy as bc
 
@@ -47,8 +48,8 @@ def _index(title, categories, he=None):
     }
 
 
-def _book(title, base, errors=()):
-    """One book as SOURCE_SCRIPT reports it."""
+def _book(title, base, errors=(), authors=()):
+    """One book as book_copy_pod_scripts/source.py reports it."""
     return {
         "errors": list(errors),
         "titles": [title, title[::-1]],
@@ -58,6 +59,7 @@ def _book(title, base, errors=()):
         "versions": [["he", "v"]],
         "segments": [f"{title} 1:1:1", f"{title} 1:1:2"],
         "link_ids": [str(GOOD_LINK), str(ORPHAN_LINK)],
+        "authors": list(authors),
     }
 
 
@@ -172,3 +174,89 @@ def test_messages_name_the_destination(dbs):
 
     assert "already on currently-learning" in plan.dropped["Kehati on Mishnah Berakhot"]
     assert "prod" not in plan.summary()
+
+
+def test_a_book_whose_author_topic_is_missing_on_the_destination_is_dropped(dbs):
+    report, src, dst = dbs
+    dst.topics.insert_one({"slug": "pinchas-kehati", "subclass": "author"})
+    dst.topics.insert_one({"slug": "not-an-author", "subclass": "person"})
+    report["books"]["Kehati on Mishnah Berakhot"]["authors"] = ["pinchas-kehati", "not-an-author"]
+
+    plan = bc.build_plan(report, src, dst)
+
+    assert "author topic not on prod: not-an-author" in plan.dropped["Kehati on Mishnah Berakhot"]
+
+    report["books"]["Kehati on Mishnah Berakhot"]["authors"] = ["pinchas-kehati"]
+    assert bc.build_plan(report, src, dst).books == ["Kehati on Mishnah Berakhot"]
+
+
+def test_links_to_a_selected_book_already_on_the_destination_are_kept(dbs):
+    # The selection includes a book prod already has (e.g. a rerun of a category): it is dropped, but
+    # its refs are on prod, so links between it and a new book still go.
+    report, src, dst = dbs
+    report["books"]["Mishnah Berakhot"] = _book("Mishnah Berakhot", "Mishnah Berakhot")
+
+    plan = bc.build_plan(report, src, dst)
+
+    assert "already on prod" in plan.dropped["Mishnah Berakhot"]
+    assert GOOD_LINK in [link["_id"] for link in plan.docs["links"]]
+
+
+class _FailingCollection:
+    def __init__(self, error):
+        self.error = error
+
+    def insert_many(self, docs, ordered=True):
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error, recorded",
+    [
+        (BulkWriteError({"nInserted": 1, "writeErrors": []}), 1),  # ordered: exactly the first n went in
+        (AutoReconnect("tunnel dropped"), 2),  # unknown how many went in: record them all
+    ],
+)
+def test_a_failed_insert_still_records_what_may_have_gone_in(dbs, error, recorded):
+    report, src, dst = dbs
+    plan = bc.build_plan(report, src, dst)
+    plan.docs = {c: [] for c in bc.INSERT_ORDER}
+    plan.docs["texts"] = [{"_id": ObjectId()}, {"_id": ObjectId()}]
+    inserted = {}
+
+    with pytest.raises(type(error)):
+        bc.execute(plan, {"texts": _FailingCollection(error)}, lambda coll, ids: inserted.__setitem__(coll, ids))
+
+    assert len(inserted["texts"]) == recorded
+
+
+def _finish_helpers():
+    """toc_titles and ban_pattern from the finish pod script, without running the script."""
+    import ast
+
+    tree = ast.parse(bc.pod_script("finish"))
+    namespace = {"re": re}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            exec(compile(ast.Module(body=[node], type_ignores=[]), "finish.py", "exec"), namespace)
+    return namespace["toc_titles"], namespace["ban_pattern"]
+
+
+def test_finish_compares_whole_titles_in_the_toc():
+    toc_titles, _ = _finish_helpers()
+    toc = [
+        {"category": "Mishnah", "contents": [{"title": "Kehati on Mishnah Berakhot 2"}, {"title": "פירוש"}]},
+        {"category": "Kehati on Mishnah Berakhot notes", "contents": []},
+    ]
+
+    titles = toc_titles(toc)
+
+    assert "Kehati on Mishnah Berakhot" not in titles  # only inside longer strings
+    assert "פירוש" in titles  # non-ASCII matches as itself
+
+
+def test_finish_escapes_ban_patterns_like_the_varnish_wrapper():
+    _, ban_pattern = _finish_helpers()
+
+    # Same steps as url_regex/invalidate_title: ":" -> ".", re.escape, spaces -> "_", backslashes doubled.
+    assert ban_pattern("A (B): C") == r"A\\_\\(B\\)\\.\\_C"
