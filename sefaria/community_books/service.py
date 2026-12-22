@@ -32,6 +32,7 @@ from sefaria.community_books.errors import (
     TitleConflict,
 )
 from sefaria.community_books.parser import (
+    ALT_STRUCT_NAME,
     ParseError,
     build_alt_structs,
     build_jagged_array,
@@ -490,7 +491,7 @@ class IndexRepository:
         return {u.id: (u.first_name or u.username) for u in User.objects.filter(id__in=ids)}
 
 
-SNAPSHOT_FIELDS = ("schema", "alt_structs", "enDesc", "heDesc", "communityBook", "hidden")
+SNAPSHOT_FIELDS = ("schema", "alt_structs", "default_struct", "enDesc", "heDesc", "communityBook", "hidden")
 
 
 def _snapshot(idx) -> dict:
@@ -516,11 +517,18 @@ def _topic_page_entry(record, names: dict) -> dict:
 
 
 def _set_alt_structs(idx, alt_structs: dict | None) -> None:
-    """Replace the Index's alt structures (None removes them); Index saves them from struct_objs."""
+    """Replace the Index's alt structures (None removes them); Index saves them from struct_objs.
+
+    The reader shows an alt structure as the book's table of contents only when default_struct names it,
+    so the two are set and removed together."""
     if alt_structs:
         idx.alt_structs = alt_structs
-    elif hasattr(idx, "alt_structs"):
-        del idx.alt_structs
+        idx.default_struct = ALT_STRUCT_NAME
+    else:
+        if hasattr(idx, "alt_structs"):
+            del idx.alt_structs
+        if hasattr(idx, "default_struct"):
+            del idx.default_struct
     idx._set_struct_objs()
 
 

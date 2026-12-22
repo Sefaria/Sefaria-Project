@@ -87,6 +87,7 @@ def build_jagged_array(parse_result: ParseResult) -> list:
     return [["<br>".join(sec.content) for sec in ch.sections] for ch in parse_result.chapters]
 
 
+# Key of the alt structure; the Index names it in default_struct so the reader uses it as the contents.
 ALT_STRUCT_NAME = "Chapters"
 CHAPTER_FALLBACK = ("Chapter", "פרק")
 SECTION_FALLBACK = ("Section", "סעיף")

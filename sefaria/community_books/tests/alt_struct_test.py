@@ -353,3 +353,52 @@ def test_rollback_of_a_new_book_whose_alt_struct_is_refused_leaves_nothing(clean
         repo.save_submission(_index_fields(), _version_attrs(), _refused_alt_structs())
 
     assert (db.index.count_documents({"title": TITLE}), db.texts.count_documents({"title": TITLE})) == (0, 0)
+
+
+# --- default_struct: the reader uses an alt structure as the contents only when the Index names it ---
+
+
+def _stored_default_struct():
+    return db.index.find_one({"title": TITLE}).get("default_struct")
+
+
+def test_confirm_names_the_alt_struct_as_the_default_struct_the_reader_reads(clean_book, repo):
+    repo.save_submission(_index_fields(), _version_attrs(), build_alt_structs(FIRST, TITLE, is_hebrew=False))
+
+    details = library.get_index(TITLE).contents(v2=True)
+
+    assert (_stored_default_struct(), details.get("default_struct"), ALT_STRUCT_NAME in details["alts"]) == (
+        ALT_STRUCT_NAME,
+        ALT_STRUCT_NAME,
+        True,
+    )
+
+
+def test_resubmit_keeps_the_default_struct_consistent_with_the_new_alt_struct(clean_book, repo):
+    repo.save_submission(_index_fields(), _version_attrs(), build_alt_structs(FIRST, TITLE, is_hebrew=False))
+    _reject_stored_book(repo)
+
+    repo.save_submission(_index_fields(), _version_attrs(), build_alt_structs(SECOND, TITLE, is_hebrew=False))
+
+    details = library.get_index(TITLE).contents(v2=True)
+    assert (_stored_default_struct(), details.get("default_struct") in details["alts"]) == (ALT_STRUCT_NAME, True)
+
+
+def test_resubmit_without_headings_drops_the_default_struct_with_the_alt_struct(clean_book, repo):
+    repo.save_submission(_index_fields(), _version_attrs(), build_alt_structs(FIRST, TITLE, is_hebrew=False))
+    _reject_stored_book(repo)
+
+    repo.save_submission(_index_fields(), _version_attrs(), None)
+
+    stored = db.index.find_one({"title": TITLE})
+    assert ("alt_structs" in stored, "default_struct" in stored) == (False, False)
+
+
+def test_resubmit_rollback_restores_the_default_struct(clean_book, repo):
+    repo.save_submission(_index_fields(), _version_attrs(), build_alt_structs(FIRST, TITLE, is_hebrew=False))
+    _reject_stored_book(repo)
+
+    with pytest.raises(PersistenceError):
+        repo.save_submission(_index_fields(), _version_attrs([["Replaced"], ["Text"]]), _refused_alt_structs())
+
+    assert _stored_default_struct() == ALT_STRUCT_NAME
