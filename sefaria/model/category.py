@@ -2,6 +2,7 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
+from sefaria.community_books.statuses import CommunityBookStatus
 from sefaria.helper.skip_tracking import bad_record_guard, log_skip
 from sefaria.system.database import db
 from sefaria.system.exceptions import BookNameError, DuplicateRecordError, InputError
@@ -314,6 +315,8 @@ class TocTree:
             with skip_bad_record("reset_toc,startup", "TocTree index", record=getattr(i, "title", None), level="error"):
                 if i.categories and i.categories[0] == "_unlisted":  # For the dummy sheet Index record
                     continue
+                if _is_unlisted_community_book(i):
+                    continue
                 node = self._make_index_node(i, mobile=mobile)
                 cat = self.lookup(i.categories)
                 if not cat:
@@ -529,6 +532,12 @@ class TocTree:
                 "heComplete": vs.get_flag("heComplete"),
                 "enComplete": vs.get_flag("enComplete"),
             }
+        if _is_unlisted_community_book(index):
+            # Not approved, or approved and since hidden: it must not be listed, and leaves if it was.
+            if node:
+                self.remove_index(node)
+            return None
+
         new_node = self._make_index_node(index, title)
         if node:
             node.replace(new_node)
@@ -537,6 +546,12 @@ class TocTree:
             self.lookup(index.categories).append(new_node)
 
         self._path_hash[tuple(index.categories + [index.title])] = new_node
+
+
+def _is_unlisted_community_book(index) -> bool:
+    """A community book is listed in the TOC only once approved and while not hidden."""
+    cb = getattr(index, "communityBook", None)
+    return cb is not None and (cb.get("status") != CommunityBookStatus.APPROVED or getattr(index, "hidden", False))
 
 
 class TocNode(schema.TitledTreeNode):

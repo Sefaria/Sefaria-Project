@@ -912,7 +912,14 @@ Sefaria = extend(Sefaria, {
     let { he, en } = currVersions;
     he = he || {};
     en = en || {};
-    let data = await Sefaria._getPrimaryAndTranslationText(ref, he, en, translationLanguagePreference);
+    let data;
+    let isPreview = false;
+    try {
+      data = await Sefaria._getPrimaryAndTranslationText(ref, he, en, translationLanguagePreference);
+    } catch (error) {
+      data = await Sefaria._communityPreviewTextOrThrow(ref, error);
+      isPreview = true;
+    }
     const isDataForSegment = data.textDepth === data.sections.length;
     if (withContext && isDataForSegment) {
       const { text, he, alts } = await Sefaria.getTextFromCurrVersions(
@@ -927,8 +934,103 @@ Sefaria = extend(Sefaria, {
         alts,
       };
     }
-    this._saveText(data);
+    if (!isPreview) {
+      // A preview is per user and unapproved: it never enters the shared text caches.
+      this._saveText(data);
+    }
     return data;
+  },
+  // ---- Community books: the uploader and moderators read an unapproved book through an uncached endpoint ----
+  // The cached text and index APIs answer 404 for a book that is not approved. When that happens for a title the
+  // TOC does not know, a signed-in client asks /api/community-books/<title>/preview once. Its payloads live only
+  // in this store, keyed by user, title and ref, so they never reach Sefaria._texts, _textsStore or _indexDetails.
+  _communityPreviews: {},
+  _communityPreviewKey: function (...parts) {
+    return [Sefaria._uid, ...parts].join('|');
+  },
+  _communityTitleFromRef: function (ref) {
+    // The title is the ref without its trailing address ("Some Book 1:2-3" is "Some Book"). Only that address is
+    // cut, so a hyphen inside the title ("My-Book 1") stays.
+    const text = (ref || '').replace(/_/g, ' ').trim();
+    return text.replace(/ \d+[ab]?([.: ]\d+[ab]?)*(-\d+[ab]?([.:]\d+[ab]?)*)?$/, '');
+  },
+  _communityPreviewTitles: {}, // user|title -> true once the preview served it (a seeded index must not hide it)
+  _communityPreviewDenied: {}, // user|title -> true once the preview answered 404: asked once per page load
+  _isServedCommunityPreview: function (ref) {
+    // True when the preview endpoint has served the book this ref (or its first ref) is in, for this user.
+    const first = Array.isArray(ref) ? ref[0] : ref;
+    const title = Sefaria._communityTitleFromRef(first);
+    return !!(Sefaria._uid && title && Sefaria._communityPreviewKey(title) in Sefaria._communityPreviewTitles);
+  },
+  _isCommunityPreviewCandidate: function (title, error) {
+    // Only a 404 for a title the TOC does not list, and only for a signed-in user: anyone else gets the same 404.
+    if (!(error && error.status === 404 && Sefaria._uid && title)) {
+      return false;
+    }
+    const titleKey = Sefaria._communityPreviewKey(title);
+    if (titleKey in Sefaria._communityPreviewDenied) {
+      return false;
+    }
+    return titleKey in Sefaria._communityPreviewTitles || !Sefaria.index(title);
+  },
+  _fetchCommunityPreview: async function (title, ref) {
+    const key = Sefaria._communityPreviewKey(title, ref || '');
+    if (key in Sefaria._communityPreviews) {
+      return Sefaria._communityPreviews[key];
+    }
+    const params = ref ? `?ref=${encodeURIComponent(ref)}&version=primary&fill_in_missing_segments=1` : '';
+    const url = `${Sefaria.apiHost}/api/community-books/${encodeURIComponent(title)}/preview${params}`;
+    let data;
+    try {
+      data = await Sefaria._ApiPromise(url);
+    } catch (error) {
+      if (error && error.status === 404) {
+        Sefaria._communityPreviewDenied[Sefaria._communityPreviewKey(title)] = true;
+      }
+      throw error;
+    }
+    Sefaria._communityPreviews[key] = data;
+    Sefaria._communityPreviewTitles[Sefaria._communityPreviewKey(title)] = true;
+    Sefaria._seedIndexFromCommunityPreview(title, data.index);
+    return data;
+  },
+  _seedIndexFromCommunityPreview: function (title, index) {
+    // The reader panel reads the book's titles and categories through Sefaria.index(title).
+    if (index && !Sefaria.index(title)) {
+      Sefaria.index(title, {
+        title: index.title,
+        heTitle: index.heTitle,
+        categories: index.categories,
+        collectiveTitle: index.collectiveTitle,
+        order: index.order,
+      });
+    }
+  },
+  _communityPreviewTextOrThrow: async function (ref, error) {
+    const title = Sefaria._communityTitleFromRef(ref);
+    if (!Sefaria._isCommunityPreviewCandidate(title, error)) {
+      throw error;
+    }
+    let preview;
+    try {
+      preview = await Sefaria._fetchCommunityPreview(title, ref);
+    } catch (previewError) {
+      throw error; // not ours to read: the original 404 stands
+    }
+    // _adaptApiResponse rewrites its argument, so adapt a copy and keep the stored payload as served.
+    const text = Sefaria.util.clone(preview.text);
+    Sefaria._adaptApiResponse(text);
+    return text;
+  },
+  _communityPreviewIndexDetailsOrThrow: async function (title, error) {
+    if (!Sefaria._isCommunityPreviewCandidate(title, error)) {
+      throw error;
+    }
+    try {
+      return (await Sefaria._fetchCommunityPreview(title)).index;
+    } catch (previewError) {
+      throw error;
+    }
   },
   _bulkSheets: {},
   getBulkSheets: function (sheetIds) {
@@ -1662,12 +1764,14 @@ Sefaria = extend(Sefaria, {
     return this._cachedApi(title, this._indexDetails, null);
   },
   getIndexDetails: function (title) {
-    return this._cachedApiPromise({
+    // A 404 is never stored: for an unapproved community book it falls back to the uncached preview.
+    const cached = this._cachedApiPromise({
       url:
         Sefaria.apiHost + '/api/v2/index/' + encodeURIComponent(title) + '?with_content_counts=1&with_related_topics=1',
       key: title,
       store: this._indexDetails,
     });
+    return Promise.resolve(cached).catch((error) => Sefaria._communityPreviewIndexDetailsOrThrow(title, error));
   },
   getRawIndex: async function (title) {
     // Returns the Index record exactly as stored, bypassing all client-side caches, or null
@@ -1841,7 +1945,7 @@ Sefaria = extend(Sefaria, {
           this._saveLinkData(ref, data);
           return data;
         });
-        resolve(p);
+        resolve(Sefaria._ignoreNotFound(p).then((data) => data || []));
       }
     });
   },
@@ -2631,7 +2735,7 @@ Sefaria = extend(Sefaria, {
   },
   relatedApi: function (ref, callback) {
     var url = Sefaria.apiHost + '/api/related/' + Sefaria.normRef(ref) + '?with_sheet_links=1';
-    return this._api(url, (data) => {
+    const saveRelated = (data) => {
       if ('error' in data) {
         return;
       }
@@ -2672,6 +2776,31 @@ Sefaria = extend(Sefaria, {
       this._related[ref] = originalData;
 
       callback(data);
+    };
+    return Promise.resolve(this._api(url, saveRelated)).catch((error) => {
+      // An unapproved community book the preview served has no public links or related content: its 404
+      // completes the caller with an empty payload. Any other 404 is still an error.
+      if (!(error && error.status === 404 && Sefaria._isServedCommunityPreview(ref))) {
+        throw error;
+      }
+      saveRelated({
+        links: [],
+        notes: [],
+        sheets: [],
+        webpages: [],
+        media: [],
+        topics: [],
+        manuscripts: [],
+        guides: [],
+      });
+    });
+  },
+  _ignoreNotFound: function (promise) {
+    // An unapproved community book has no public links or related content: its 404 is expected, not an error.
+    return Promise.resolve(promise).catch((error) => {
+      if (!(error && error.status === 404)) {
+        throw error;
+      }
     });
   },
   _relatedPrivate: {},
@@ -4611,6 +4740,9 @@ Sefaria.resetCache = function () {
   this._featuredTopic = {};
   this._index = {};
   this._indexDetails = {};
+  this._communityPreviews = {};
+  this._communityPreviewTitles = {};
+  this._communityPreviewDenied = {};
   this._bookSearchPathFilter = {};
   this.booksDict = {}; // This gets built from setup, via  _makeBooksDict
   this._tocOrderLookup = {}; // This gets built from setup, via _cacheFromToc

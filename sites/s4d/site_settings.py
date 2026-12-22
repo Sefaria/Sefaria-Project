@@ -11,4 +11,5 @@ SITE_SETTINGS = {
     "PROFILES_BUCKET": "jmc-profile-pictures",
     "UGC_BUCKET": "jmc-sheet-user-uploaded-media",
     "TOPICS_BUCKET": "topicimages",
+    "COMMUNITY_BOOKS_BUCKET": "jmc-community-books",
 }

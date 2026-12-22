@@ -52,6 +52,7 @@ from sefaria import tracker
 from sefaria.celery_setup.config import CeleryQueue
 from sefaria.clean import remove_old_counts
 from sefaria.client.util import celeryResponse, jsonResponse, read_webpack_bundle, read_webpack_bundle_map, send_email
+from sefaria.community_books.service import is_community_book_publicly_readable
 from sefaria.datatype.jagged_array import JaggedTextArray
 from sefaria.decorators import webhook_auth_or_staff_required
 from sefaria.export import export_all as start_export_all
@@ -706,6 +707,9 @@ def bundle_many_texts(
     for tref in refs:
         try:
             oref = model.Ref(tref)
+            if not is_community_book_publicly_readable(oref.index):
+                # Cached on the URL alone: answer as for a ref that does not exist.
+                raise InputError("Text not found.")
             lang = "he" if has_hebrew(tref) else "en"
             if use_text_family:
                 # Legacy: only reached via ?useTextFamily=1, which we don't send ourselves anymore --

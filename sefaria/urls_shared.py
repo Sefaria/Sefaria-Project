@@ -5,6 +5,7 @@ from django.urls import include, path, re_path
 from rest_framework_simplejwt.views import TokenRefreshView
 
 import api.admin_mcp_views as admin_mcp_views
+import api.community_books as community_book_views
 import api.lexicon_admin_views as lexicon_api_views
 import api.linker_admin_views as linker_api_views
 import api.mcp_auth_views as mcp_auth_views
@@ -220,6 +221,15 @@ shared_patterns = [
     path("api/sheets/upload-image", sheets_views.upload_sheet_media),
     re_path(r"^api/sheets/next-untagged/?$", sheets_views.next_untagged),
     re_path(r"^api/sheets/next-uncategorized/?$", sheets_views.next_uncategorized),
+    # Community Books API
+    path("api/community-books/upload", community_book_views.upload, name="community_books_upload"),
+    path("api/community-books/confirm", community_book_views.confirm, name="community_books_confirm"),
+    path("api/community-books/", community_book_views.list_books, name="community_books_list"),
+    path("api/community-books/bulk/", community_book_views.bulk_books, name="community_books_bulk"),
+    path("api/community-books/<path:title>/approve", community_book_views.approve, name="community_books_approve"),
+    path("api/community-books/<path:title>/reject", community_book_views.reject, name="community_books_reject"),
+    path("api/community-books/<path:title>/withdraw", community_book_views.withdraw, name="community_books_withdraw"),
+    path("api/community-books/<path:title>/preview", community_book_views.preview, name="community_books_preview"),
     path("api/collections/user-collections/<int:user_id>", sheets_views.user_collections_api),
     path("api/collections/upload", sefaria_views.collections_image_upload),
     path("api/collections/for-sheet/<int:sheet_id>", sheets_views.collections_for_sheet_api),

@@ -46,6 +46,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
 import sefaria.tracker as tracker
+from api.community_books import can_view_community_book, is_community_book_publicly_readable
 from powered_by.developer import developer_state, drop_developer_settings, session_login
 from powered_by.developer import settings_enabled as developer_settings_enabled
 from reader.models import UserExperimentSettings, _set_user_experiments, user_has_experiments
@@ -625,6 +626,9 @@ def catchall(request, tref, sheet=None):
         try:
             oref = Ref.instantiate_ref_with_legacy_parse_fallback(tref)
         except InputError:
+            raise Http404
+
+        if not can_view_community_book(oref.index, request.user):
             raise Http404
 
         # If on wrong module, redirect to library module
@@ -1669,6 +1673,20 @@ def menu_page(request, props=None, page="", title="", desc=""):
     )
 
 
+@login_required
+@ensure_csrf_cookie
+def community_upload_page(request):
+    title = _("Upload Your Book")
+    desc = _("Upload your book to Sefaria's community library.")
+    return menu_page(request, page="communityUpload", title=title, desc=desc)
+
+
+def community_upload_guide_page(request):
+    title = _("Community Upload Formatting Guide")
+    desc = _("Learn how to format your book for upload to Sefaria.")
+    return menu_page(request, page="communityUploadGuide", title=title, desc=desc)
+
+
 def _get_user_calendar_params(request):
     if request.user.is_authenticated:
         profile = UserProfile(user_obj=request.user)
@@ -2150,6 +2168,15 @@ def modify_bulk_text_api(request, title):
 @csrf_exempt
 def texts_api(request, tref):
     oref = Ref.instantiate_ref_with_legacy_parse_fallback(tref)
+    if request.method == "GET":
+        # GET is the path Varnish caches keyed on URL alone (cookies stripped --
+        # see helm-chart/sefaria/templates/configmap/varnish-config.yaml), so it
+        # must use the strict, user-agnostic gate. POST/DELETE below are never
+        # cached and carry the real session, so the per-user gate is safe there.
+        if not is_community_book_publicly_readable(oref.index):
+            return jsonResponse({"error": "Text not found."}, status=404)
+    elif not can_view_community_book(oref.index, request.user):
+        return jsonResponse({"error": "Text not found."}, status=404)
     tref = oref.url()
 
     if request.method == "GET":
@@ -2579,9 +2606,30 @@ def opensearch_suggestions_api(request):
     return jsonResponse(ret_data, callback=request.GET.get("callback", None))
 
 
+def _is_unpublished_community_book(tref) -> bool:
+    """True if tref names a community book that is not approved. For Varnish-cached GET paths, which
+    must answer the same for every visitor (see is_community_book_publicly_readable())."""
+    try:
+        oref = Ref(tref)
+    except InputError:
+        return False
+    return not is_community_book_publicly_readable(oref.index)
+
+
+def _community_book_not_found(request):
+    return jsonResponse({"error": "Text not found."}, callback=request.GET.get("callback", None), status=404)
+
+
 @catch_error_as_json
 def text_titles_api(request):
-    return jsonResponse({"books": library.full_title_list()}, callback=request.GET.get("callback", None))
+    unpublished = {
+        title
+        for index in library.all_index_records()
+        if not is_community_book_publicly_readable(index)
+        for title in index.nodes.title_dict("en")
+    }
+    titles = [title for title in library.full_title_list() if title not in unpublished]
+    return jsonResponse({"books": titles}, callback=request.GET.get("callback", None))
 
 
 @catch_error_as_json
@@ -2597,8 +2645,19 @@ def index_api(request, title, raw=False):
     ADMIN_TYPE = "ADMIN"
 
     def handle_get_request(request, title, raw):
+        # /api/index, /api/v2/index, and /api/v2/raw/index (all routed here) are
+        # Varnish-cached and cookie-stripped GET paths (see helm-chart/sefaria/
+        # templates/configmap/varnish-config.yaml), so they must use the strict,
+        # user-agnostic community-book gate -- see is_community_book_publicly_readable().
+        try:
+            index = library.get_index(title)
+        except BookNameError:
+            return jsonResponse({"error": "Index not found."}, status=404)
+        if not is_community_book_publicly_readable(index):
+            return jsonResponse({"error": "Index not found."}, status=404)
+
         with_content_counts = bool(int(request.GET.get("with_content_counts", False)))
-        index_record = library.get_index(title).contents(raw=raw, with_content_counts=with_content_counts)
+        index_record = index.contents(raw=raw, with_content_counts=with_content_counts)
 
         if bool(int(request.GET.get("with_related_topics", False))):
             index_record["relatedTopics"] = get_topics_for_book(title, annotate=True)
@@ -2717,6 +2776,8 @@ def counts_api(request, title):
     title = title.replace("_", " ")
 
     if request.method == "GET":
+        if _is_unpublished_community_book(title):
+            return _community_book_not_found(request)
         return jsonResponse(StateNode(title).contents(), callback=request.GET.get("callback", None))
 
     if request.method == "POST":
@@ -2813,6 +2874,8 @@ def shape_api(request, title):
     title = title.replace("_", " ")
 
     if request.method == "GET":
+        if _is_unpublished_community_book(title):
+            return _community_book_not_found(request)
         sn = library.get_schema_node(title, "en")
 
         # Leaf Node
@@ -2856,6 +2919,8 @@ def text_preview_api(request, title):
     for text 'title'
     """
     oref = Ref(title)
+    if not is_community_book_publicly_readable(oref.index):
+        return _community_book_not_found(request)
     response = oref.index.contents()
     response["node_title"] = oref.index_node.full_title()
 
@@ -2928,6 +2993,8 @@ def links_api(request, link_id_or_ref=None):
             return jsonResponse({"error": "Missing text identifier"}, callback)
         # The Ref instantiation is also used to validate the Ref and let an error bubble up.
         oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
+        if not is_community_book_publicly_readable(oref.index):
+            return _community_book_not_found(request)
         with_text = int(request.GET.get("with_text", 1))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
         if with_text and oref.is_book_level():
@@ -3115,7 +3182,10 @@ def related_api(request, tref):
     """
     Single API to bundle available content related to `tref`.
     """
-    tref = Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False).normal()
+    oref = Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False)
+    if not is_community_book_publicly_readable(oref.index):
+        return _community_book_not_found(request)
+    tref = oref.normal()
     if bool(int(request.GET.get("private", False))) and request.user.is_authenticated:
         oref = Ref(tref)
         response = {
@@ -3174,6 +3244,8 @@ def versions_api(request, tref):
     API for retrieving available text versions list of a ref.
     """
     oref = Ref(tref)
+    if not is_community_book_publicly_readable(oref.index):
+        return _community_book_not_found(request)
     versions = oref.version_list()
 
     return jsonResponse(versions, callback=request.GET.get("callback", None))
@@ -3685,6 +3757,12 @@ def get_name_completions(
         )
         object_data = completer.get_object(name)
 
+    # Cached on the URL alone: a title that is not approved must not complete or resolve for anyone.
+    if ref is not None and not is_community_book_publicly_readable(ref.index):
+        ref = None
+    completions, completion_objects, object_data = _without_unpublished_community_titles(
+        completions, completion_objects, object_data
+    )
     return {
         "completions": completions,
         "completion_objects": completion_objects,
@@ -3693,6 +3771,23 @@ def get_name_completions(
         "ref": ref,
         "topic": topic,
     }
+
+
+def _is_unpublished_completion(completion_object) -> bool:
+    if not isinstance(completion_object, dict) or completion_object.get("type") != "ref":
+        return False
+    return _is_unpublished_community_book(completion_object.get("key", ""))
+
+
+def _without_unpublished_community_titles(completions, completion_objects, object_data):
+    hidden = [o for o in completion_objects if _is_unpublished_completion(o)]
+    if hidden:
+        hidden_titles = {o.get("title") for o in hidden}
+        completions = [c for c in completions if c not in hidden_titles]
+        completion_objects = [o for o in completion_objects if not _is_unpublished_completion(o)]
+    if isinstance(object_data, dict) and _is_unpublished_completion(object_data):
+        object_data = None
+    return completions, completion_objects, object_data
 
 
 @catch_error_as_json

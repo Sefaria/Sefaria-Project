@@ -40,6 +40,8 @@ import { ContentText } from './ContentText';
 import SheetsWithRefPage from './sheets/SheetsWithRefPage';
 import { ElasticSearchQuerier } from './ElasticSearchQuerier';
 import { SheetsHomePage } from './sheets/SheetsHomePage';
+import CommunityUploadPage from './CommunityUploadPage';
+import CommunityUploadGuidePage from './CommunityUploadGuidePage';
 import { TopicsLandingPage } from './TopicLandingPage/TopicsLandingPage';
 import ReaderDisplayOptionsMenu from './ReaderDisplayOptionsMenu';
 import GuideOverlay from './GuideOverlay';
@@ -1018,7 +1020,11 @@ class ReaderPanel extends Component {
           currVersions={this.state.currVersions}
           settingsLanguage={this.state.settings.language == 'hebrew' ? 'he' : 'en'}
           toggleLanguage={this.toggleLanguage}
-          category={Sefaria.index(this.state.bookRef).primary_category}
+          category={
+            Sefaria.index(this.state.bookRef)
+              ? Sefaria.index(this.state.bookRef).primary_category
+              : this.currentCategory()
+          }
           currentRef={this.state.bookRef}
           compare={this.state.compare}
           onCompareBack={onCompareBack}
@@ -1231,6 +1237,20 @@ class ReaderPanel extends Component {
           toggleSignUpModal={this.props.toggleSignUpModal}
         />
       );
+    } else if (this.state.menuOpen === 'communityUpload') {
+      menu = (
+        <CommunityUploadPage
+          multiPanel={this.props.multiPanel}
+          menuOpen={this.state.menuOpen}
+          openMenu={this.openMenu}
+          openNav={this.openMenu.bind(null, 'navigation')}
+          openDisplaySettings={this.openDisplaySettings}
+          toggleLanguage={this.toggleLanguage}
+          toggleSignUpModal={this.props.toggleSignUpModal}
+        />
+      );
+    } else if (this.state.menuOpen === 'communityUploadGuide') {
+      menu = <CommunityUploadGuidePage />;
     } else if (this.state.menuOpen === 'profile') {
       menu = (
         <UserProfile

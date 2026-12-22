@@ -28,6 +28,7 @@ from pymongo.errors import OperationFailure
 
 import sefaria.system.cache as scache
 from django_topics.models.topic import Topic as DjangoTopic
+from sefaria.community_books.statuses import ALL_STATUSES, CommunityBookStatus
 from sefaria.helper.skip_tracking import bad_record_guard, build_pathway, log_skip
 from sefaria.system.cache import gen_cache
 from sefaria.system.database import db
@@ -243,8 +244,11 @@ def is_unreleased_version(index, version_title, lang):
     True if the version of `index` called `version_title` in `lang` (the legacy "en"/"he", which with the
     title and versionTitle identifies a version), or the book itself, is unreleased. Reads db.texts
     directly, so it works in public processes, where those versions are invisible.
+    A community book counts as unreleased until it is approved, so its text is kept out of search.
     """
     if index.is_unreleased():
+        return True
+    if index.is_community_book and index.communityBook.get("status") != CommunityBookStatus.APPROVED:
         return True
     query = {"title": index.title, "versionTitle": version_title, "language": lang, "unreleased": True}
     return db.texts.find_one(query, {"_id": 1}) is not None
@@ -310,6 +314,7 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
         "hidden",  # (bool) Default false.  If not present, Index is visible in all TOCs.  True value hides the text in the main TOC, but keeps it in the search toc.
         "corpora",  # (list[str]) List of corpora that this index is included in. Currently these are just strings without validation. First element is used to group texts for determining version preference within a corpus.
         "unreleased",  # (bool) Default false.  True hides the book from every process where SHOW_UNRELEASED_CONTENT is False. Set it on the very first save; it can later be cleared (published), never set again.
+        "communityBook",  # (dict) Community book metadata: {status, submittedBy, submittedAt, reviewedBy, rejectionReason}
     ]
     has_release_flag = True
 
@@ -333,6 +338,10 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
             raise InputError("Index saving has been disabled on this system.")
         return super().save(override_dependencies=override_dependencies)
 
+    @property
+    def is_community_book(self):
+        return getattr(self, "communityBook", None) is not None
+
     def _set_derived_attributes(self):
         if getattr(self, "schema", None):
             self.nodes = deserialize_tree(self.schema, index=self)
@@ -355,6 +364,8 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
     def contents(self, raw=False, with_content_counts=False, with_related_topics=False, **kwargs):
         if raw:
             contents = super().contents()
+            if contents.get("communityBook"):
+                contents["communityBook"] = self._community_book_contents()
         else:
             # adds a set of legacy fields like 'titleVariants', expands alt structures with preview, etc.
             contents = self.nodes.as_index_contents()
@@ -417,7 +428,16 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
 
         contents["heCategories"] = list(map(hebrew_term, self.categories))
         contents = self.time_period_and_place_contents(contents)
+        if getattr(self, "communityBook", None):
+            contents["communityBook"] = self._community_book_contents()
         return contents
+
+    def _community_book_contents(self):
+        """A JSON-serializable copy of communityBook: submittedAt as an ISO string."""
+        cb = dict(self.communityBook)
+        if hasattr(cb.get("submittedAt"), "isoformat"):
+            cb["submittedAt"] = cb["submittedAt"].isoformat()
+        return cb
 
     def time_period_and_place_contents(self, contents):
         """Used to expand contents for date and time info"""
@@ -942,6 +962,17 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
                 assert isinstance(topic, AuthorTopic), (
                     f"Author with slug {author_slug} does not match any valid AuthorTopic instance. Make sure the slug exists in the topics collection and has the subclass 'author'."
                 )
+
+        if getattr(self, "communityBook", None) is not None:
+            cb = self.communityBook
+            if not isinstance(cb, dict):
+                raise InputError("communityBook must be a dict")
+            if cb.get("status") not in ALL_STATUSES:
+                raise InputError("communityBook.status must be one of: {}".format(", ".join(ALL_STATUSES)))
+            if not cb.get("submittedBy") or not cb.get("submittedAt"):
+                raise InputError("communityBook requires submittedBy and submittedAt")
+            if cb.get("status") == CommunityBookStatus.REJECTED and not cb.get("rejectionReason"):
+                raise InputError("Rejected community books must have a rejectionReason")
 
         return True
 

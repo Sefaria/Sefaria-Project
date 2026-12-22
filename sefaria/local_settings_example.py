@@ -432,6 +432,12 @@ SESSION_SERIALIZER = (
     "django.contrib.sessions.serializers.JSONSerializer"  # this is the default anyway right now, but make sure
 )
 
+# User IDs that may approve and reject community books (staff users always may)
+COMMUNITY_BOOK_ADMIN_IDS = []
+# User IDs exempt from the daily community-book upload cap (not from the pending cap).
+# Unset or empty exempts no one; use it for e2e test accounts.
+COMMUNITY_BOOK_RATE_LIMIT_EXEMPT_IDS = []
+
 # Session cookie settings for cross-subdomain support
 # Set this to your top-level domain (e.g., '.example.com') to allow session cookies
 # to work across all subdomains. The leading dot is important!
