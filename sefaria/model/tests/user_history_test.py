@@ -275,6 +275,11 @@ def test_read_of_a_normal_ref_keeps_the_sent_he_ref(reader):
     assert read("Genesis 1:3", NOON, he_ref="sent", book="Genesis").he_ref == "sent"
 
 
+def test_place_in_a_section_of_a_complex_text_is_kept_under_the_texts_title(reader):
+    read("Pesach Haggadah, Kadesh 2", NOON, he_ref="x", book="Pesach Haggadah, Kadesh")
+    assert [place.book for place in profile().get_last_places()] == ["Pesach Haggadah"]
+
+
 def test_recent_books_newest_first_with_titles(reader):
     read("Exodus 2:1", NOON - DAY)
     read("Genesis 1:3", NOON)

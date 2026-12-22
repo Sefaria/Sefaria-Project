@@ -3115,13 +3115,16 @@ Sefaria = extend(Sefaria, {
     }
     return true;
   },
-  getSavedItem: ({ ref, versions }) => {
-    return Sefaria.saved.items.find((s) => s.ref === ref && Sefaria.areVersionsEqual(s.versions, versions));
-  },
-  removeSavedItem: ({ ref, versions }) => {
-    Sefaria.saved.items = Sefaria.saved.items.filter(
-      (x) => !(x.ref === ref && Sefaria.areVersionsEqual(x.versions, versions))
+  _isSavedItemOf: (savedItem, { ref, versions }) => {
+    // The server saves "Genesis.1.4-6" in its normal form, "Genesis 1:4-6"
+    return (
+      (savedItem.ref === ref || savedItem.ref === Sefaria.humanRef(ref)) &&
+      Sefaria.areVersionsEqual(savedItem.versions, versions)
     );
+  },
+  getSavedItem: (item) => Sefaria.saved.items.find((savedItem) => Sefaria._isSavedItemOf(savedItem, item)),
+  removeSavedItem: (item) => {
+    Sefaria.saved.items = Sefaria.saved.items.filter((savedItem) => !Sefaria._isSavedItemOf(savedItem, item));
   },
   toggleSavedItem: ({ ref, versions, sheet_owner, sheet_title }) => {
     return new Promise((resolve, reject) => {
@@ -3257,7 +3260,13 @@ Sefaria = extend(Sefaria, {
       return [];
     }
     const oldest = Sefaria.util.epoch_time() - Sefaria.ANON_HISTORY_DAYS * 24 * 60 * 60;
-    return Array.isArray(items) ? items.filter((x) => x && x.book && x.time_stamp >= oldest) : [];
+    if (!Array.isArray(items)) return [];
+    // Cookies from before `book` was the text's title have a section's title there, and several items of one text
+    const booksSeen = new Set();
+    return items
+      .filter((x) => x && x.book && x.time_stamp >= oldest)
+      .map((x) => ({ ...x, book: Sefaria.parseRef(x.ref).index || x.book }))
+      .filter((x) => !booksSeen.has(x.book) && booksSeen.add(x.book));
   },
   _sectionStart: function (oref) {
     // The first segment of a whole section (of the first, for a range of them), or null: as the server keeps
@@ -3372,17 +3381,22 @@ Sefaria = extend(Sefaria, {
   },
   isNearPlace: async function (savedRef, landedRef, count) {
     // Whether `savedRef` is fewer than `count` segments from `landedRef`, in its section or the one next to it.
-    // A section ref stands for its first segment. The landed text is on screen, so only the saved one may be fetched.
+    // A section ref stands for its first segment.
     const [saved, landed] = await Promise.all(
       [savedRef, landedRef].map((ref) => Sefaria.getRef(ref).catch(() => null))
     );
     if (!saved || !landed) return false;
-    const getSegment = (data) => (data.sections.length === data.textDepth ? data.sections[data.textDepth - 1] : 1);
+    const getSegment = (data) =>
+      data.sections.length === data.textDepth ? Number(data.sections[data.textDepth - 1]) : 1;
     if (saved.sectionRef === landed.sectionRef) return Math.abs(getSegment(saved) - getSegment(landed)) < count;
     const [earlier, later] =
       landed.next === saved.sectionRef ? [landed, saved] : landed.prev === saved.sectionRef ? [saved, landed] : [];
-    const countSegments = (data) => Math.max(data.text?.length || 0, data.he?.length || 0);
-    return !!earlier && countSegments(earlier) - getSegment(earlier) + getSegment(later) < count;
+    if (!earlier) return false;
+    // A segment's data has only its own text, so the segments are counted in its section's
+    const section = await Sefaria.getRef(earlier.sectionRef).catch(() => null);
+    if (!section) return false;
+    const segmentCount = Math.max(section.text?.length || 0, section.he?.length || 0);
+    return segmentCount - getSegment(earlier) + getSegment(later) < count;
   },
   // Which Currently Learning prompts (the first-read note and the welcome back card) the reader has seen or
   // stopped: on the account when logged in (from base props), else in this browser.
@@ -3468,7 +3482,9 @@ Sefaria = extend(Sefaria, {
                   const start = Sefaria._sectionStart(oref);
                   return start ? Sefaria.getRef(start) : oref;
                 })
-                .then((oref) => Object.assign(h, { ref: oref.ref, he_ref: oref.heRef })) // in normal form
+                .then((oref) =>
+                  Object.assign(h, { ref: oref.ref, he_ref: oref.heRef, book: oref.indexTitle || h.book })
+                ) // in normal form
           )
       ).then((new_hist_array) => {
         const kept = Sefaria._readAnonHistory();

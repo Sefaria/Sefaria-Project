@@ -81,6 +81,7 @@ describe('logged-out recent books', () => {
   const item = (book, ageDays = 0) => ({ ref: `${book} 1:1`, book, time_stamp: now() - ageDays * DAY });
   const books = (items) => items.map((x) => x.book);
 
+  beforeEach(() => Object.assign(Sefaria, { virtualBooks: [], booksDict: {} }));
   afterEach(() => {
     document.cookie = 'user_history=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
     jest.restoreAllMocks();
@@ -103,12 +104,42 @@ describe('logged-out recent books', () => {
     expect(books(Sefaria._readAnonHistory())).toEqual(['Genesis']);
   });
 
+  test('sections of one complex text, kept under their own titles, are one book', () => {
+    jest.spyOn(Sefaria, 'parseRef').mockImplementation((ref) => ({ index: ref.split(/,| \d/)[0] }));
+    const items = [item('Pesach Haggadah, Urchatz'), item('Genesis'), item('Pesach Haggadah, Kadesh')];
+    document.cookie = `user_history=${encodeURIComponent(JSON.stringify(items))}; path=/`;
+    expect(Sefaria._readAnonHistory().map((x) => [x.book, x.ref])).toEqual([
+      ['Pesach Haggadah', 'Pesach Haggadah, Urchatz 1:1'],
+      ['Genesis', 'Genesis 1:1'],
+    ]);
+  });
+
   test('logged out, recent books are the places kept in the cookie, without sheets', async () => {
     const items = [item('Sheet'), item('Genesis'), item('Siddur Ashkenaz')];
     document.cookie = `user_history=${encodeURIComponent(JSON.stringify(items))}; path=/`;
     const { items: recent, total } = await Sefaria.getRecentBooks(3);
     expect(books(recent)).toEqual(['Genesis', 'Siddur Ashkenaz']);
     expect(total).toBe(2);
+  });
+});
+
+describe('saved items', () => {
+  const versions = { en: { versionTitle: 'A' } };
+  beforeEach(() => {
+    jest.spyOn(Sefaria, 'humanRef').mockImplementation((ref) => ref.replace(/^(\w+)\.(\d+)\./, '$1 $2:'));
+    Sefaria.saved = { items: [{ ref: 'Genesis 1:4-6', versions }] };
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Sefaria.saved = { loaded: false, items: [] };
+  });
+
+  test('a range is found and removed by the ref the reader sends', () => {
+    const sent = { ref: 'Genesis.1.4-6', versions };
+    expect(Sefaria.getSavedItem(sent)).toBeDefined();
+    expect(Sefaria.getSavedItem({ ...sent, ref: 'Genesis.1.4-7' })).toBeUndefined();
+    Sefaria.removeSavedItem(sent);
+    expect(Sefaria.saved.items).toEqual([]);
   });
 });
 
@@ -121,13 +152,14 @@ describe('isNearPlace', () => {
     'Exodus 5': section('Exodus 5', 23, { prev: 'Exodus 4' }),
   };
   beforeEach(() => {
-    // Like the text API: a segment's data carries its whole section, with the segment's own sections.
+    // Like the text API: a segment's data has its own text only, a string, with its section's links; `sections` are strings.
     jest.spyOn(Sefaria, 'getRef').mockImplementation((ref) => {
       const [sectionRef, segment] = ref.split(':');
       const data = sections[sectionRef];
       if (!data) return Promise.reject(new Error('no such text'));
-      const number = parseInt(sectionRef.split(' ')[1], 10);
-      return Promise.resolve({ ...data, sections: segment ? [number, parseInt(segment, 10)] : [number] });
+      const number = sectionRef.split(' ')[1];
+      if (!segment) return Promise.resolve({ ...data, sections: [number] });
+      return Promise.resolve({ ...data, text: 'x'.repeat(80), sections: [number, segment] });
     });
   });
   afterEach(() => jest.restoreAllMocks());

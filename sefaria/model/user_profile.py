@@ -273,9 +273,9 @@ class UserHistory(abst.AbstractMongoRecord):
             hist["ref"] = ref
             hist.pop("he_ref", None)  # recomputed below: it was sent for another ref, or for a form like "Esther.2.1"
         if "he_ref" not in hist or "book" not in hist:
-            oref = Ref(hist["ref"])
-            hist["he_ref"] = oref.he_normal()
-            hist["book"] = oref.index.title
+            hist["he_ref"] = Ref(hist["ref"]).he_normal()
+        # Always the text's title: for a complex text, clients may send a section's ("Pesach Haggadah, Kadesh")
+        hist["book"] = UserHistory.book_of(hist["ref"]) or hist["book"]
         hist["server_time_stamp"] = (
             time_stamp if "server_time_stamp" not in hist else hist["server_time_stamp"]
         )  # DEBUG: helpful to include this field for debugging
@@ -312,6 +312,13 @@ class UserHistory(abst.AbstractMongoRecord):
         if section_to_start and oref.is_section_level():
             oref = oref.first_segment_ref()
         return oref.normal()
+
+    @staticmethod
+    def book_of(tref):
+        try:
+            return Ref(tref).index.title
+        except InputError:
+            return None
 
     @staticmethod
     def remove_history_item(uid, hist):
