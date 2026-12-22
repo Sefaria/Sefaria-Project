@@ -132,6 +132,28 @@ function readActiveFlow() {
   }
 }
 
+// The sign-up source of a link that opens the auth page with a full page load, which would lose it: kept for that one load.
+const SIGNUP_SOURCE_KEY = 'sefaria_signup_source';
+const SIGNUP_SOURCE_MAX_AGE_MS = 60 * 1000;
+
+export function persistSignupSource(source) {
+  try {
+    sessionStorage.setItem(SIGNUP_SOURCE_KEY, JSON.stringify({ source, ts: Date.now() }));
+  } catch (e) {
+    /* noop */
+  }
+}
+
+export function takeSignupSource() {
+  try {
+    const { source, ts } = JSON.parse(sessionStorage.getItem(SIGNUP_SOURCE_KEY)) || {};
+    sessionStorage.removeItem(SIGNUP_SOURCE_KEY);
+    return Date.now() - ts <= SIGNUP_SOURCE_MAX_AGE_MS ? source : null;
+  } catch (e) {
+    return null; // unavailable, or on the server
+  }
+}
+
 // Set by sso.adapters.SefariaAccountAdapter.get_login_redirect_url/get_signup_redirect_url
 // (via sefaria.system.middleware.ClearSsoNextCookieMiddleware) whenever a redirect-mode SSO
 // flow (mobile web) concludes — the only way React can learn "new account or existing" for a

@@ -11,6 +11,9 @@ const getBookTitle = (item) => {
 
 const getBookCategory = (item) => item.category || Sefaria.index(item.book)?.categories?.[0] || '';
 
+// As select_content sends it when the book opens, so the two can be joined
+const getBookContentType = (item) => Sefaria.index(item.book)?.primary_category || getBookCategory(item);
+
 const stripTitle = (ref, title) =>
   title && ref?.startsWith(title) ? ref.slice(title.length).replace(/^[,\s]+/, '') : ref;
 
@@ -31,6 +34,12 @@ const formatDay = (ts) => {
   const year = date < nextMonthLastYear && { year: 'numeric' };
   return Sefaria.util.localeDate(date, { month: 'short', day: 'numeric', ...year });
 };
+
+// What a list of recent books shows, for analytics. `books_shown`: how many books are in the list, which can be fewer
+// than the reader has read (`books_total`; RECENT_BOOKS_MAX + 1 means more than RECENT_BOOKS_MAX). Logged out, the
+// total is only what the cookie keeps (ANON_HISTORY_MAX_BOOKS, ANON_HISTORY_DAYS).
+const getListAttributes = (shown, total) =>
+  total ? { state: 'has_books', books_shown: shown, books_total: total } : { state: 'empty' };
 
 // "12", or "20+" past what the count goes up to
 const formatCount = (total) => (total > Sefaria.RECENT_BOOKS_MAX ? `${Sefaria.RECENT_BOOKS_MAX}+` : `${total}`);
@@ -63,6 +72,8 @@ export {
   formatCount,
   formatDay,
   getBookCategory,
+  getBookContentType,
+  getListAttributes,
   getBookTitle,
   getCurrentPath,
   getFullPlace,

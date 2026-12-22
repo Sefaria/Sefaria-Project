@@ -7,7 +7,8 @@ import classNames from 'classnames';
 import Sefaria from '../sefaria/sefaria';
 import { InterfaceHtml, InterfaceText } from '../Misc';
 import { DropdownMenu } from '../common/DropdownMenu';
-import { useRecentBooks } from './books';
+import { useMenuTracking } from '../uiAnalytics';
+import { getListAttributes, useRecentBooks } from './books';
 import { useListOpen } from './iconState';
 import {
   AllHistoryLink,
@@ -22,6 +23,9 @@ import {
 } from './parts';
 
 const DROPDOWN_LIMIT = 5;
+const SIGNUP_SOURCE = 'currently_learning_history_menu';
+
+const useHistoryMenuTracking = (open) => useMenuTracking({ menuName: 'history_menu', iconValue: 'history', open });
 
 const useRowsThatFit = (bodyRef, enabled, rowCount) => {
   // How many of the `rowCount` rows fit in `bodyRef` (the drawer's body, which takes the room under its title) above
@@ -47,7 +51,8 @@ const useRowsThatFit = (bodyRef, enabled, rowCount) => {
 };
 
 // The list's content in each state. `inDrawer`: the phone drawer, which shows as many rows as fit.
-const ListBody = ({ inDrawer = false }) => {
+// `onContents`: told, for analytics, what the list shows once that's known.
+const ListBody = ({ inDrawer = false, onContents }) => {
   const { books, failed, retry } = useRecentBooks(inDrawer ? Sefaria.RECENT_BOOKS_MAX : DROPDOWN_LIMIT, {
     fresh: true,
   });
@@ -57,7 +62,18 @@ const ListBody = ({ inDrawer = false }) => {
   const fitsMany = inDrawer && loggedIn && rowCount > 1;
   const fit = useRowsThatFit(bodyRef, fitsMany, rowCount);
 
-  if (!Sefaria.is_history_enabled || (!books && failed)) {
+  const loadFailed = !books && failed;
+  const shown = !loggedIn ? Math.min(rowCount, 1) : fitsMany ? (fit ?? rowCount) : rowCount;
+  // The drawer knows how many rows it shows only once they're measured
+  const known = !Sefaria.is_history_enabled || loadFailed || (!!books && (!fitsMany || fit !== null));
+  useEffect(() => {
+    if (!known) return;
+    if (!Sefaria.is_history_enabled) onContents({ state: 'history_off' });
+    else if (loadFailed) onContents({ state: 'load_failed' });
+    else onContents(getListAttributes(shown, books.total));
+  }, [known]);
+
+  if (!Sefaria.is_history_enabled || loadFailed) {
     return (
       <div className="clPanelBody">
         {Sefaria.is_history_enabled ? <LoadError onRetry={retry} /> : <HistoryOffNote />}
@@ -83,7 +99,7 @@ const ListBody = ({ inDrawer = false }) => {
       <div className="clPanelBody">
         {items.length ? (
           <ul className="clList">
-            <CurrentlyLearningRow item={items[0]} />
+            <CurrentlyLearningRow item={items[0]} position={1} />
           </ul>
         ) : (
           <>
@@ -96,7 +112,7 @@ const ListBody = ({ inDrawer = false }) => {
           <p className="clSignUpPrompt">
             <InterfaceHtml id="currently_learning.logged_out_panel.signup_prompt" />
           </p>
-          <SignInButtons />
+          <SignInButtons source={SIGNUP_SOURCE} />
         </div>
       </div>
     );
@@ -109,12 +125,11 @@ const ListBody = ({ inDrawer = false }) => {
       </div>
     );
   }
-  const shown = fitsMany ? (fit ?? items.length) : items.length;
   return (
     <div className={classNames('clPanelBody', { clFitRows: fitsMany })} ref={bodyRef}>
       <ul className={classNames('clList', { clRowsCut: shown < items.length })}>
-        {items.slice(0, shown).map((item) => (
-          <CurrentlyLearningRow key={item.book} item={item} />
+        {items.slice(0, shown).map((item, i) => (
+          <CurrentlyLearningRow key={item.book} item={item} position={i + 1} />
         ))}
       </ul>
       {items.length === 1 && <EmptySlot className="clPanelSlot" />}
@@ -124,11 +139,12 @@ const ListBody = ({ inDrawer = false }) => {
     </div>
   );
 };
-ListBody.propTypes = { inDrawer: PropTypes.bool };
+ListBody.propTypes = { inDrawer: PropTypes.bool, onContents: PropTypes.func.isRequired };
 
 // Desktop: the site header's history icon and its dropdown
 const CurrentlyLearningHeaderDropdown = () => {
   const [open, setListOpen] = useListOpen();
+  const [menuRef, reportContents] = useHistoryMenuTracking(open);
   return (
     <DropdownMenu
       positioningClass="headerDropdownMenu clHeaderDropdown"
@@ -136,18 +152,23 @@ const CurrentlyLearningHeaderDropdown = () => {
       onOpen={() => setListOpen(true)}
       onClose={() => setListOpen(false)}
     >
-      <div className="currentlyLearning clDropdownPanel sans-serif" role="region" aria-labelledby="clDropdownTitle">
+      <div
+        className="currentlyLearning clDropdownPanel sans-serif"
+        role="region"
+        aria-labelledby="clDropdownTitle"
+        ref={menuRef}
+      >
         <h2 className="clHeading" id="clDropdownTitle">
           <InterfaceText>currently_learning.title</InterfaceText>
         </h2>
-        {open && <ListBody />}
+        {open && <ListBody onContents={reportContents} />}
       </div>
     </DropdownMenu>
   );
 };
 
 // Phones: a drawer from the trailing edge over a dimmed page. Focus stays in it while it's open.
-const HistoryDrawer = ({ onClose }) => {
+const HistoryDrawer = ({ onClose, menuRef, onContents }) => {
   const drawerRef = useRef(null);
 
   useEffect(() => {
@@ -171,7 +192,7 @@ const HistoryDrawer = ({ onClose }) => {
   };
 
   return ReactDOM.createPortal(
-    <div className="clDrawerBox">
+    <div className="clDrawerBox" ref={menuRef}>
       <div className="clDrawerScrim" onClick={onClose} />
       <div
         className="currentlyLearning clDrawer sans-serif"
@@ -190,22 +211,27 @@ const HistoryDrawer = ({ onClose }) => {
             <span aria-hidden="true">×</span>
           </button>
         </div>
-        <ListBody inDrawer />
+        <ListBody inDrawer onContents={onContents} />
       </div>
     </div>,
     document.body
   );
 };
-HistoryDrawer.propTypes = { onClose: PropTypes.func.isRequired };
+HistoryDrawer.propTypes = {
+  onClose: PropTypes.func.isRequired,
+  menuRef: PropTypes.func.isRequired,
+  onContents: PropTypes.func.isRequired,
+};
 
 // Phones: the history icon at the end of the site header, or in the reader bar
 const CurrentlyLearningMobileButton = () => {
   const [open, setListOpen] = useListOpen();
   const close = useCallback(() => setListOpen(false), [setListOpen]);
+  const [menuRef, reportContents] = useHistoryMenuTracking(open);
   return (
     <>
       <HistoryIconButton open={open} aria-haspopup="dialog" onClick={() => setListOpen(true)} />
-      {open && <HistoryDrawer onClose={close} />}
+      {open && <HistoryDrawer onClose={close} menuRef={menuRef} onContents={reportContents} />}
     </>
   );
 };

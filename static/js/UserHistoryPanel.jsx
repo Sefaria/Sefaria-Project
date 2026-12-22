@@ -8,7 +8,11 @@ import { NotesList } from './NoteListing';
 import { SheetBlock, TextPassage } from './Story';
 import { LanguageToggleButton, LoadingMessage, InterfaceText } from './Misc';
 import Util from './sefaria/util';
-import CurrentlyLearningHistory, { HistoryPageOff } from './currentlyLearning/HistoryPage';
+import CurrentlyLearningHistory, {
+  HistoryPageOff,
+  trackHistoryControl,
+  useHistorySectionTracking,
+} from './currentlyLearning/HistoryPage';
 import { ShowMoreButton } from './currentlyLearning/parts';
 
 const ACTIVITY_PAGE_SIZE = 10;
@@ -37,6 +41,10 @@ HistoryTabs.propTypes = {
   current: PropTypes.string.isRequired,
   onSelect: PropTypes.func.isRequired,
 };
+
+// All activity, as a section for analytics
+const ActivitySection = ({ children }) => <div ref={useHistorySectionTracking('history_activity')}>{children}</div>;
+ActivitySection.propTypes = { children: PropTypes.node };
 
 const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openNav, compare, toggleSignUpModal }) => {
   const [notes, setNotes] = useState(null);
@@ -68,6 +76,15 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
     const check = () => setActivityWithoutTexts(Sefaria.userHistory.items.length > 0);
     if (Sefaria.userHistory.loaded) check();
     else Sefaria.loadUserHistory(ACTIVITY_PAGE_SIZE, check);
+  };
+  const selectHistoryTab = (tab) => {
+    if (tab !== historyTab) {
+      trackHistoryControl(`history_${historyTab}`, `${tab}_view`, {
+        elementType: 'tab',
+        elementValue: tab === 'activity' ? 'all_activity' : 'texts',
+      });
+    }
+    setHistoryTab(tab);
   };
   const showsHistoryTabs = activityWithoutTexts !== false;
 
@@ -132,17 +149,19 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
               <HistoryPageOff />
             ) : isLibraryHistory ? (
               <>
-                {showsHistoryTabs && <HistoryTabs current={historyTab} onSelect={setHistoryTab} />}
+                {showsHistoryTabs && <HistoryTabs current={historyTab} onSelect={selectHistoryTab} />}
                 {historyTab === 'texts' ? (
                   <CurrentlyLearningHistory onFirstPage={checkActivity} />
                 ) : (
-                  <UserHistoryList
-                    store={store}
-                    scrollableRef={contentRef}
-                    menuOpen={menuOpen}
-                    toggleSignUpModal={toggleSignUpModal}
-                    pageSize={ACTIVITY_PAGE_SIZE}
-                  />
+                  <ActivitySection>
+                    <UserHistoryList
+                      store={store}
+                      scrollableRef={contentRef}
+                      menuOpen={menuOpen}
+                      toggleSignUpModal={toggleSignUpModal}
+                      pageSize={ACTIVITY_PAGE_SIZE}
+                    />
+                  </ActivitySection>
                 )}
               </>
             ) : (
