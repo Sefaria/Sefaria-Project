@@ -2638,6 +2638,11 @@ input.resourcesLink {
 .jewishCalendarPage .content {
   container: jewishCalendar / inline-size;
 }
+/* The top padding is on the header, because padding here would push the sticky month titles down */
+.readerNavMenu.jewishCalendarPage .content,
+.singlePanel .readerNavMenu.jewishCalendarPage .content {
+  padding-top: 0;
+}
 .jewishCalendar {
   max-width: 1040px;
   margin: 0 auto;
@@ -2646,7 +2651,7 @@ input.resourcesLink {
   --english-font: var(--english-sans-serif-font-family);
   --hebrew-font: var(--hebrew-sans-serif-font-family);
   --axis-width: 8px;
-  --axis-column: 72px;
+  --axis-column: 180px;
   --month-color: var(--sefaria-blue);
   --month-text: var(--white);
 }
@@ -2672,6 +2677,7 @@ input.resourcesLink {
 .jewishCalendar header {
   max-width: 640px;
   margin: 0 auto 40px;
+  padding-top: 60px;
   text-align: center;
 }
 .jewishCalendar h1 {
@@ -2715,11 +2721,16 @@ input.resourcesLink {
   width: var(--axis-width);
   background-color: var(--month-color);
 }
+/* Sticks for as long as its month is on screen. It has to fit in the axis column, so that it never covers a card */
 .jewishCalendar .jewishCalendarMonth h2 {
-  position: relative;
+  position: sticky;
+  top: 12px;
+  z-index: 1;
+  box-sizing: border-box;
   width: fit-content;
+  max-width: calc(var(--axis-column) - 8px);
   margin: 0 auto 32px;
-  padding: 10px 24px;
+  padding: 8px 12px;
   border-radius: 6px;
   background-color: var(--month-color);
   color: var(--month-text);
@@ -2728,16 +2739,16 @@ input.resourcesLink {
 .jewishCalendarMonthNames {
   display: flex;
   justify-content: center;
-  gap: 12px;
-  font-size: 24px;
+  gap: 10px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 30px;
+  line-height: 26px;
 }
 .jewishCalendarMonthDates {
   display: block;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
-  line-height: 18px;
+  line-height: 16px;
 }
 .jewishCalendarHoliday {
   display: grid;
@@ -2815,7 +2826,7 @@ input.resourcesLink {
   content: "";
   position: absolute;
   top: 28px;
-  width: 20px;
+  width: calc(var(--axis-column) / 2 - 16px);
   border-top: 2px solid var(--month-color);
 }
 .jewishCalendarHoliday.start .jewishCalendarCard::before {
@@ -2847,7 +2858,7 @@ input.resourcesLink {
   color: var(--inline-link-blue);
 }
 /* With no room for two sides, the axis moves to the edge and every card points the same way */
-@container jewishCalendar (max-width: 700px) {
+@container jewishCalendar (max-width: 800px) {
   .jewishCalendar {
     --axis-column: 44px;
     padding-inline: 12px 16px;
@@ -2856,7 +2867,13 @@ input.resourcesLink {
     inset-inline-start: calc(var(--axis-column) / 2 - var(--axis-width) / 2);
   }
   .jewishCalendar .jewishCalendarMonth h2 {
-    margin-inline: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    top: 0;
+    width: 100%;
+    max-width: none;
+    margin-bottom: 20px;
   }
   .jewishCalendarHoliday {
     grid-template-columns: var(--axis-column) 1fr;
