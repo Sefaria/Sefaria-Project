@@ -439,6 +439,9 @@ export const choose = async (label, option) => {
   await click(screen.getByRole('option', { name: option }));
 };
 
+/* English copy straight from the interface file, so tests follow Weblate wording changes. */
+export const en = (id, vars = {}) =>
+  (require('../sefaria/i18n/interface/en.json')[id] ?? id).replace(/\{(\w+)\}/g, (m, v) => (v in vars ? vars[v] : m));
 export const button = (name, root) => (root ? within(root) : screen).getByRole('button', { name });
 export const queryButton = (name, root) => (root ? within(root) : screen).queryByRole('button', { name });
 export const heading = (name) => screen.getByRole('heading', { name });
