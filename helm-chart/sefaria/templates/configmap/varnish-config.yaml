@@ -103,6 +103,10 @@ data:
             || req.url ~"^/api/stats/"
             || req.url ~"^/api/find-refs/cache-lookup"
             || req.url ~"^/api/websites/"
+            # The text model's reads that edits invalidate (sefaria/system/varnish/wrapper.py). The others are left out:
+            # random answers (random, topics/pool/), and versions/, translations/, texts, terms, words/ and topics, whose
+            # edits invalidate nothing here.
+            || req.url ~"^/api/tm/(passage|links|related|book|book-meta)/"
         )) {
             unset req.http.Cookie;
             unset req.http.Accept-Language;

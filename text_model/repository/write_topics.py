@@ -552,7 +552,11 @@ def save_ref_link(link, is_new: bool, derived: bool = True) -> ObjectId:
             elif sheet_too_large(target):
                 P("ref_topic_link_sheet_id_out_of_range", key, {"ref": ref}, entity=E)
             target_extra = {k: v for k, v in (extra or {}).items() if not k.startswith("_")}
-            unit.copy("resource_target", TARGET_COLUMNS, [target_row(rid, 0, target, anchor_ids, ref, **target_extra)])
+            unit.copy(
+                "resource_target",
+                TARGET_COLUMNS,
+                [target_row(rid, "ref_topic_link", 0, target, anchor_ids, ref, **target_extra)],
+            )
             if target_extra.get("start_offset") is not None:
                 # char offsets as served, derived data stored with the target (served_offsets.py, Decided 65)
                 from text_model.repository import served_offsets
@@ -609,14 +613,15 @@ def ref_link_ids_of_work(title: str) -> list[ObjectId]:
     rows = library_docs.Reader().fetch(
         f"""SELECT l.public_id FROM ref_topic_link l WHERE l.external_resource_id IN (
                 SELECT rt.external_resource_id FROM resource_target rt JOIN chunk c USING (chunk_id)
-                JOIN work w USING (work_id) WHERE w.title = %(title)s
+                JOIN work w USING (work_id) WHERE w.title = %(title)s AND rt.resource_kind = %(kind)s
               UNION
                 SELECT rt.external_resource_id FROM resource_target rt JOIN anchor a USING (anchor_id)
-                JOIN structure s USING (structure_id) JOIN work w USING (work_id) WHERE w.title = %(title)s
+                JOIN structure s USING (structure_id) JOIN work w USING (work_id) WHERE w.title = %(title)s AND rt.resource_kind = %(kind)s
               UNION
-                SELECT rt.external_resource_id FROM resource_target rt WHERE {_WRITTEN_IN_TITLE})
+                SELECT rt.external_resource_id FROM resource_target rt
+                WHERE rt.resource_kind = %(kind)s AND {_WRITTEN_IN_TITLE})
             ORDER BY l.public_id""",
-        {"title": title, "n": len(title)},
+        {"title": title, "n": len(title), "kind": "ref_topic_link"},
     )
     return [ObjectId(r[0]) for r in rows]
 
@@ -631,7 +636,8 @@ def delete_ref_links_into(unit, chunk_ids, anchor_ids, title=None) -> int:
     rows = unit.execute(
         f"""SELECT DISTINCT l.external_resource_id, l.topic_id FROM ref_topic_link l
             JOIN resource_target rt USING (external_resource_id)
-            WHERE rt.chunk_id = ANY(%(c)s) OR rt.anchor_id = ANY(%(a)s) {written}""",
+            WHERE rt.resource_kind = 'ref_topic_link'
+              AND (rt.chunk_id = ANY(%(c)s) OR rt.anchor_id = ANY(%(a)s) {written})""",
         {"c": list(chunk_ids), "a": list(anchor_ids), "title": title, "n": len(title or "")},
     )
     if not rows:
@@ -652,9 +658,7 @@ def rename_unresolved_refs(old_title: str, new_title: str) -> int:
     with write_unit(f"topic-links-rename:{old_title}") as unit:
         rows = unit.execute(
             f"""UPDATE resource_target rt SET unresolved_ref = %(new)s || substr(rt.unresolved_ref, %(n)s + 1)
-                FROM external_resource er
-                WHERE er.external_resource_id = rt.external_resource_id AND er.kind = 'ref_topic_link'
-                  AND {_WRITTEN_IN_TITLE}
+                WHERE rt.resource_kind = 'ref_topic_link' AND {_WRITTEN_IN_TITLE}
                 RETURNING rt.resource_target_id""",
             {"new": new_title, "title": old_title, "n": len(old_title)},
         )

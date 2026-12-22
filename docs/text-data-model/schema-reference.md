@@ -162,6 +162,7 @@ nullable (they mirror optional Mongo fields).
 | LINK_END.position 0 or 1, keeps today's order                                                                                          | CHECK `link_end_position_check`; UNIQUE `(link_id, position)`                                                                                                                                                                                                                                                                                                                          |
 | LINK: "a unique key over the link's two ordered targets"                                                                               | Deferred constraint trigger `link_end_unique_targets` (sorted pair of `c<chunk_id>`/`a<anchor_id>` keys; self-links allowed); set-based check `SELECT * FROM text_model_duplicate_links()`                                                                                                                                                                                             |
 | RESOURCE_TARGET: exactly one of chunk, anchor, sheet or unresolved_ref                                                                 | CHECK `resource_target_exactly_one_target`; `sheet_node_number` only with `sheet_id`: CHECK `resource_target_sheet_node_needs_sheet`                                                                                                                                                                                                                                                   |
+| RESOURCE_TARGET.resource_kind: the `kind` of its EXTERNAL_RESOURCE (a copy, 0025)                                                      | Deferred constraint triggers, from both sides: `resource_target_kind_check` and `external_resource_kind_in_use_check`                                                                                                                                                                                                                                                                  |
 | ANCHOR: either start/end/interval or node_id                                                                                           | CHECK `anchor_range_or_node` (all three range columns together, or `node_id` alone)                                                                                                                                                                                                                                                                                                    |
 | ANCHOR.kind range, section, node                                                                                                       | CHECK `anchor_kind_check`; `kind = 'node'` exactly when `node_id` is set: CHECK `anchor_kind_node_iff_node_id` (inferred)                                                                                                                                                                                                                                                              |
 | ANCHOR.ordinal_range (int8range)                                                                                                       | GiST index `anchor_ordinal_range_gist`                                                                                                                                                                                                                                                                                                                                                 |
@@ -467,6 +468,16 @@ BUFFERS)` checked):
   loaded (313,602 targets kept as written) and a collation other than C, the plain index could not serve a prefix
   `LIKE` as a range. The lookup (`unresolved_statement`) read every target kept as written, or every external resource,
   once per kind. It has one `LIKE` per title, joined by `OR`: Postgres never makes index ranges of `LIKE ANY(array)`.
+  Both replaced by the next item.
+- `resource_target.resource_kind` with `(chunk_id, resource_kind)`, `(anchor_id, resource_kind)` and
+  `(resource_kind, unresolved_ref text_pattern_ops)`, each partial on its target column, migration `0025`: the kind of a
+  target was known only by joining its resource, so every lookup of topics, manuscripts, media or guides read every
+  target of the ref, almost all of them web pages (up to 5,761 at one verse, 14.3 million in all). Now the index gives the
+  targets of the kind asked for. The first two replace the foreign-key indexes on `chunk_id` and `anchor_id`; the third
+  replaces `resource_target_unres_pattern`; `external_resource_kind` is dropped, as no statement joins by kind any more.
+  On 1.38 million synthetic targets, a verse with 5,700 web pages and 12 topic links: topic links 800 buffers before, 34
+  after; the four kinds of `/api/tm/related` 23,784 before, 133 after; the same rows. Not yet measured on the loaded
+  database.
 - Not added: the ref-topic and resource paths reuse the links indexes (`anchor (structure_id, ordinal_range)` GiST, 0013) and the foreign-key indexes; warm they take 1-8 ms, and their first-run cost is buffer misses (the same
   statement again is 10-100 times faster). `ref_topic_link (topic_id, topic_link_type_id)` was a candidate: no
   measured statement filters by both.
@@ -1526,15 +1537,16 @@ Migration 0003.
 
 - Primary key: `PRIMARY KEY (external_resource_id)`
 - Check `external_resource_kind_check`: `CHECK ((kind = ANY (ARRAY['webpage'::text, 'manuscript_page'::text, 'media'::text, 'ref_topic_link'::text, 'note'::text, 'guide'::text])))`
-- Index `external_resource_kind`: `btree (kind, external_resource_id)` (0024)
+- Trigger `external_resource_kind_in_use_check`: `AFTER UPDATE OF kind`, deferred: no target may keep another `resource_kind` (0025)
 
 #### `resource_target` (RESOURCE_TARGET)
 
-Migration 0003.
+Migration 0003 (`resource_kind`: 0025).
 
 | Column                 | Type    | Null     | Default    | Comment                                                                                            |
 | ---------------------- | ------- | -------- | ---------- | -------------------------------------------------------------------------------------------------- |
 | `resource_target_id`   | integer | not null | `identity` |                                                                                                    |
+| `resource_kind`        | text    | not null |            | copy of external_resource.kind, for the indexes; equal to it (deferred triggers)                   |
 | `position`             | integer | null     |            |                                                                                                    |
 | `sheet_id`             | integer | null     |            | Sheet N and Sheet N:M targets; sheets stay in Mongo, no FK                                         |
 | `sheet_node_number`    | integer | null     |            | with sheet_id; null for a whole sheet                                                              |
@@ -1557,11 +1569,12 @@ Migration 0003.
 - FK: `FOREIGN KEY (external_resource_id) REFERENCES external_resource(external_resource_id)`
 - Check `resource_target_exactly_one_target`: `CHECK ((((anchor_id IS NULL) AND (chunk_id IS NOT NULL) AND (sheet_id IS NULL) AND (unresolved_ref IS NULL)) OR ((anchor_id IS NOT NULL) AND (chunk_id IS NULL) AND (sheet_id IS NULL) AND (unresolved_ref IS NULL)) OR ((anchor_id IS NULL) AND (chunk_id IS NULL) AND (sheet_id IS NOT NULL) AND (unresolved_ref IS NULL)) OR ((anchor_id IS NULL) AND (chunk_id IS NULL) AND (sheet_id IS NULL) AND (unresolved_ref IS NOT NULL))))`
 - Check `resource_target_sheet_node_needs_sheet`: `CHECK (((sheet_node_number IS NULL) OR (sheet_id IS NOT NULL)))`
-- Index `resource_target_anchor_id_4744dbbc`: `btree (anchor_id)`
-- Index `resource_target_chunk_id_2efa897f`: `btree (chunk_id)`
+- Index `resource_target_anchor_kind`: `btree (anchor_id, resource_kind) WHERE (anchor_id IS NOT NULL)` (0025)
+- Index `resource_target_chunk_kind`: `btree (chunk_id, resource_kind) WHERE (chunk_id IS NOT NULL)` (0025)
 - Index `resource_target_edition_id_c93f3478`: `btree (edition_id)`
 - Index `resource_target_external_resource_id_60b47d06`: `btree (external_resource_id)`
-- Index `resource_target_unres_pattern`: `btree (unresolved_ref text_pattern_ops) WHERE (unresolved_ref IS NOT NULL)` (0024)
+- Index `resource_target_kind_unres`: `btree (resource_kind, unresolved_ref text_pattern_ops) WHERE (unresolved_ref IS NOT NULL)` (0025)
+- Trigger `resource_target_kind_check`: `AFTER INSERT OR UPDATE OF external_resource_id, resource_kind`, deferred: `resource_kind` is the resource's `kind` (0025)
 
 #### `website` (WEBSITE)
 

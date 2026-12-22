@@ -27,7 +27,7 @@ def test_one_like_term_per_pattern_with_the_values_as_parameters():
     patterns = ["Genesis 1:2", "Genesis 1:2:%", r"100\% {x} %(kind)s' OR 1=1 --%"]
     sql, params = unresolved_statement("guide", patterns)
     assert (
-        "WHERE rt.unresolved_ref IS NOT NULL AND (rt.unresolved_ref LIKE %(p0)s OR rt.unresolved_ref LIKE %(p1)s "
+        "WHERE rt.resource_kind = %(kind)s AND rt.unresolved_ref IS NOT NULL AND (rt.unresolved_ref LIKE %(p0)s OR rt.unresolved_ref LIKE %(p1)s "
         "OR rt.unresolved_ref LIKE %(p2)s)"
     ) in sql
     assert params == {"kind": "guide", "p0": patterns[0], "p1": patterns[1], "p2": patterns[2]}

@@ -123,15 +123,32 @@ def test_link_unique_over_two_ordered_targets(lib):
 def test_resource_target_exactly_one_target(lib):
     cur, ids = lib
     resource = insert(cur, "external_resource", "external_resource_id", kind="note")
-    insert(cur, "resource_target", external_resource_id=resource, chunk_id=ids["chunks"][0])
-    insert(cur, "resource_target", external_resource_id=resource, sheet_id=12, sheet_node_number=3)
-    insert(cur, "resource_target", external_resource_id=resource, unresolved_ref="Not A Ref 1:1")
-    insert_violates(cur, CHECK, "resource_target", external_resource_id=resource)
-    insert_violates(
-        cur, CHECK, "resource_target", external_resource_id=resource, chunk_id=ids["chunks"][0], sheet_id=12
-    )
-    insert_violates(cur, CHECK, "resource_target", external_resource_id=resource, sheet_id=None, unresolved_ref="x",
+    target = {"external_resource_id": resource, "resource_kind": "note"}
+    insert(cur, "resource_target", **target, chunk_id=ids["chunks"][0])
+    insert(cur, "resource_target", **target, sheet_id=12, sheet_node_number=3)
+    insert(cur, "resource_target", **target, unresolved_ref="Not A Ref 1:1")
+    insert_violates(cur, CHECK, "resource_target", **target)
+    insert_violates(cur, CHECK, "resource_target", **target, chunk_id=ids["chunks"][0], sheet_id=12)
+    insert_violates(cur, CHECK, "resource_target", **target, sheet_id=None, unresolved_ref="x",
                     sheet_node_number=3)  # fmt: skip
+
+
+def test_resource_target_kind_is_the_kind_of_its_resource(lib):
+    cur, ids = lib
+    note = insert(cur, "external_resource", "external_resource_id", kind="note")
+    page = insert(cur, "external_resource", "external_resource_id", kind="webpage")
+    chunk = ids["chunks"][0]
+    target = insert(cur, "resource_target", "resource_target_id", external_resource_id=note, resource_kind="note",
+                    chunk_id=chunk)  # fmt: skip
+    insert_violates(cur, NOT_NULL, "resource_target", external_resource_id=note, chunk_id=chunk)
+    insert_violates(cur, CHECK, "resource_target", external_resource_id=note, resource_kind="webpage", chunk_id=chunk)
+    # from both sides: the copy, the resource it belongs to, and the kind of the resource
+    violates(cur, CHECK, "UPDATE resource_target SET resource_kind = 'webpage' WHERE resource_target_id = %s", [target])
+    violates(
+        cur, CHECK, "UPDATE resource_target SET external_resource_id = %s WHERE resource_target_id = %s", [page, target]
+    )
+    violates(cur, CHECK, "UPDATE external_resource SET kind = 'webpage' WHERE external_resource_id = %s", [note])
+    cur.execute("UPDATE external_resource SET kind = 'media' WHERE external_resource_id = %s", [page])  # no targets
 
 
 def test_anchor_range_or_node(lib):

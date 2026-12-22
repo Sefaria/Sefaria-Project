@@ -324,17 +324,29 @@ def test_target_of_and_target_row():
     bad = target_of(Resolved("unresolved", reason="segment_has_no_text", work_id=3))
     assert bad == ("unresolved", "segment_has_no_text", 3)
     anchors = {"r:1:5:9": 99, "n:11": 100}
-    assert target_row(1, 0, chunk, anchors, "G 1:1")[:7] == (1, 0, 7, None, None, None, None)
-    assert target_row(1, 1, rng, anchors, "G 1")[:7] == (1, 1, None, 99, None, None, None)
-    assert target_row(1, 2, sheet, anchors, "Sheet 12:3")[:7] == (1, 2, None, None, 12, 3, None)
-    assert target_row(1, 3, bad, anchors, "G 9:99")[:7] == (1, 3, None, None, None, None, "G 9:99")
-    assert target_row(1, 4, ("unresolved", "not_a_string", None), anchors, 5)[6] == "5"
+    assert target_row(1, "note", 0, chunk, anchors, "G 1:1")[:8] == (1, "note", 0, 7, None, None, None, None)
+    assert target_row(1, "note", 1, rng, anchors, "G 1")[:8] == (1, "note", 1, None, 99, None, None, None)
+    assert target_row(1, "note", 2, sheet, anchors, "Sheet 12:3")[:8] == (1, "note", 2, None, None, 12, 3, None)
+    assert target_row(1, "note", 3, bad, anchors, "G 9:99")[:8] == (1, "note", 3, None, None, None, None, "G 9:99")
+    assert target_row(1, "note", 4, ("unresolved", "not_a_string", None), anchors, 5)[7] == "5"
     big = ("sheet", 2**40, None)
-    assert sheet_too_large(big) and target_row(1, 5, big, anchors, "Sheet 1099511627776")[6] == "Sheet 1099511627776"
-    extra = target_row(
-        1, 0, chunk, anchors, "G", start_seconds=Decimal("1.5"), end_seconds=Decimal("2"), role="anchor", edition_id=4
+    assert (
+        sheet_too_large(big)
+        and target_row(1, "note", 5, big, anchors, "Sheet 1099511627776")[7] == "Sheet 1099511627776"
     )
-    assert extra[7] == 4 and extra[11:] == (Decimal("1.5"), Decimal("2"), "anchor")
+    extra = target_row(
+        1,
+        "media",
+        0,
+        chunk,
+        anchors,
+        "G",
+        start_seconds=Decimal("1.5"),
+        end_seconds=Decimal("2"),
+        role="anchor",
+        edition_id=4,
+    )
+    assert extra[8] == 4 and extra[12:] == (Decimal("1.5"), Decimal("2"), "anchor")
 
 
 def test_sheet_refs_resolve_without_the_library():

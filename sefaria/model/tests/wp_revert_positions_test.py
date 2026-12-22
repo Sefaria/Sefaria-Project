@@ -155,8 +155,8 @@ def _resource_target(chunk, edition, start, end):
     (res,) = _execute("INSERT INTO external_resource (kind) VALUES ('ref_topic_link') "
                       "RETURNING external_resource_id")[0]  # fmt: skip
     (target,) = _execute(
-        "INSERT INTO resource_target (external_resource_id, chunk_id, edition_id, start_offset, end_offset) "
-        "VALUES (%s, %s, %s, %s, %s) RETURNING resource_target_id",
+        "INSERT INTO resource_target (external_resource_id, resource_kind, chunk_id, edition_id, start_offset, end_offset) "
+        "VALUES (%s, 'ref_topic_link', %s, %s, %s, %s) RETURNING resource_target_id",
         (res, chunk, edition, start, end),
     )[0]
     return target

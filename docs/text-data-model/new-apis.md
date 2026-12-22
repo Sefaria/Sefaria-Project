@@ -26,7 +26,7 @@ reader-next reads of each old answer, and where each answer enters the app, is i
 5. **Errors:** `{"error": message, "code": word}` with 404 for a book or ref that does not exist, 400 for a bad
    request, 501 when the server is not on Postgres (`text_model/api/common.py`: `tm_view`, `tm_json`, `tm_error`).
 6. **Cacheable:** every answer depends only on its URL (no user data in these endpoints; a user's notes stay on
-   the old endpoints).
+   the old endpoints), except the two random ones (`random`, `topics/pool/<pool>`). See "Caching in Varnish" below.
 7. **Code:** one module per domain in `text_model/api/` exporting `urlpatterns` (joined in
    `text_model/api/urls.py`, mounted at `api/tm/`). Tests in `text_model/api/tests/<domain>_api_test.py`.
 8. **Client:** an adapter in `reader-next/src/lib/<domain>` asks `textModelApi()` (`src/lib/api/tm.ts`,
@@ -51,6 +51,24 @@ Everything else there reads Postgres or memory (`Ref`, `library`, `library.get_t
 only for its string helpers). One old-class read remains on Postgres: `api/topics.py` builds an in-memory
 `AuthorTopic` whose aggregation of an author's works calls `Category().load` / `Term().load` (domain `index`, so
 Postgres through the old classes, not MongoDB).
+
+## Caching in Varnish
+
+Varnish keeps `passage/`, `links/` (both), `related/` (both), `book/` and `book-meta/`, for a day like the old endpoints
+(`helm-chart/sefaria/templates/configmap/varnish-config.yaml`), because edits invalidate them
+(`sefaria/system/varnish/wrapper.py`), always by a ban, which covers every query string (versions, filters, pages):
+
+- `invalidate_ref` (text, links, linker output): `passage`, `links` and `related` of the section, of anything in it, and of
+  the refs that contain it (a book's passage is its first section);
+- `invalidate_index` and `invalidate_counts` (the index record, the sections with text): `book` and `book-meta`;
+- `invalidate_title` (a book saved, renamed or deleted): all five.
+
+As on the old `/api/related`, a saved topic link or web page invalidates nothing: such an answer, and a book's related
+topics, may be a day old.
+
+Not kept: `random` and `topics/pool/` (random); `versions/` (a version's metadata is edited without an invalidation; the
+old `/api/texts/versions/` is not kept either); `translations/`, `texts` (many refs in one query string), `terms`,
+`topic/`, `topics`, `topics/toc` and `words/`, whose edits invalidate nothing in Varnish.
 
 ## Endpoints
 
@@ -191,7 +209,7 @@ ref; this one answers the segment as data, `{"ref": "Mishnah Arakhin 1:4", "book
 ["1", "4"]}`, and the adapter makes the same path (`/Mishnah%20Arakhin%201:4`). As the old `random_ref`: a book is
 picked among all (or those named by `titles=a|b` or by first category `categories=a|b`), then one of its addresses
 with text, each as likely as another; a book with nothing to pick (no text, a dictionary) is passed over (20 tries,
-then 404). `Cache-Control: no-store` (the one answer of `/api/tm/` that does not depend only on its URL). 2 SQL
+then 404). `Cache-Control: no-store` (its answer does not depend only on its URL). 2 SQL
 statements per book tried on `text_availability_node` (the stored addresses with text of each node; no scan of
 placements, no `ORDER BY random()`), plus the work's id and layout.
 
@@ -1101,7 +1119,8 @@ smaller answer. Every case is below the old endpoint on MongoDB except one: **Ja
 dictionary has 33,149 chunks and almost no topic links; the statement probes `resource_target` once per chunk
 (17 ms), where MongoDB answers its regex on an index at once. The cost of the count follows the number of the work's
 chunks and of the resources that point at them (Genesis: 19,413 resources of every kind, of which a quarter are topic
-links), because `resource_target` does not say what kind of resource a row belongs to. A stored table of the votes
+links), because `resource_target` did not say what kind of resource a row belongs to (it does since migration `0025`,
+and only the topic links are read; these timings are from before it). A stored table of the votes
 per work and topic (derived, like `topic_stat`) would make the read a lookup; not created (no schema change in this
 step). Two things were measured and changed on the way: joined to `chunk`, the planner read all 570,000 rows of
 `resource_target` for a large work (Zohar 98 ms; 14 ms with the chunks given as an array), and

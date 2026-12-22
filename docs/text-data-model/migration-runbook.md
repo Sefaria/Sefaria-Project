@@ -32,6 +32,12 @@ dropdb --if-exists sefaria_text_model && createdb sefaria_text_model      # or t
 The loaders create their bookkeeping in a separate schema, `text_model_migration` (id maps, checkpoints, problems,
 runs, sample state, edition dibbur hamatchil pairs); it is created on first run and never touches the model tables.
 
+**Migration `0025` on a loaded database** (`resource_target.resource_kind`, a copy of `external_resource.kind`): it is not
+atomic. It fills the 14.3 million rows in committed batches with a VACUUM after every tenth, then builds the indexes
+`CONCURRENTLY`; reads go on, writes to the text model must be stopped (code older than the column cannot insert targets
+after it). Run it before the code that reads the column. After an interruption run it again. The loaders write the column
+themselves, so the run order below is unchanged.
+
 ## Run order
 
 ```bash

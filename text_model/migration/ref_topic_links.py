@@ -618,7 +618,7 @@ def load_link_batch(ctx: Context, unit, docs) -> int:
             kinds[t[0]] += 1
         if (t[0] == "sheet") != bool(is_sheet):
             P("is_sheet_mismatch", key, {"ref": ref, "is_sheet": is_sheet, "target": t[0]}, entity=E, severity="info")
-        rows.append(target_row(rid, 0, t, anchor_ids, ref, **extra))
+        rows.append(target_row(rid, "ref_topic_link", 0, t, anchor_ids, ref, **extra))
         if descs is not None:
             if not isinstance(descs, dict):
                 P.unexpected_type(E, key, "descriptions", descs, "dict")

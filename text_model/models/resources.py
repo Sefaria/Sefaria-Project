@@ -18,8 +18,6 @@ class ExternalResource(models.Model):
 
     class Meta:
         db_table = "external_resource"
-        # the resources of one kind, joined to their targets by id on the read path (migration 0024)
-        indexes = [models.Index(fields=["kind", "external_resource_id"], name="external_resource_kind")]
         constraints = [
             models.CheckConstraint(
                 condition=one_of("kind", EXTERNAL_RESOURCE_KINDS), name="external_resource_kind_check"
@@ -30,11 +28,15 @@ class ExternalResource(models.Model):
 class ResourceTarget(models.Model):
     resource_target_id = models.AutoField(primary_key=True)
     external_resource = models.ForeignKey(ExternalResource, models.CASCADE, related_name="targets")
+    resource_kind = models.TextField(
+        db_comment="copy of external_resource.kind, for the indexes; equal to it (deferred triggers)"
+    )
     position = models.IntegerField(null=True)
     chunk = models.ForeignKey(
         "Chunk",
         models.PROTECT,
         null=True,
+        db_index=False,  # the partial index with the kind, below
         related_name="resource_targets",
         db_comment="exactly one of chunk, anchor, sheet or unresolved_ref",
     )
@@ -42,6 +44,7 @@ class ResourceTarget(models.Model):
         "Anchor",
         models.PROTECT,
         null=True,
+        db_index=False,  # the partial index with the kind, below
         related_name="resource_targets",
         db_comment="exactly one of chunk, anchor, sheet or unresolved_ref",
     )
@@ -82,15 +85,26 @@ class ResourceTarget(models.Model):
 
     class Meta:
         db_table = "resource_target"
-        # the targets kept as written, matched by ref prefix on the read path (migration 0024, schema-reference.md 9);
-        # text_pattern_ops: in a database whose collation is not C, only this operator class serves a prefix LIKE
+        # the targets of one kind at a chunk, at an anchor, or kept as written and matched by ref prefix (migration 0025,
+        # schema-reference.md 9); text_pattern_ops: in a database whose collation is not C, only this operator class
+        # serves a prefix LIKE
         indexes = [
             models.Index(
-                fields=["unresolved_ref"],
-                name="resource_target_unres_pattern",
-                opclasses=["text_pattern_ops"],
+                fields=["chunk", "resource_kind"],
+                name="resource_target_chunk_kind",
+                condition=Q(chunk__isnull=False),
+            ),
+            models.Index(
+                fields=["anchor", "resource_kind"],
+                name="resource_target_anchor_kind",
+                condition=Q(anchor__isnull=False),
+            ),
+            models.Index(
+                fields=["resource_kind", "unresolved_ref"],
+                name="resource_target_kind_unres",
+                opclasses=["text_ops", "text_pattern_ops"],
                 condition=Q(unresolved_ref__isnull=False),
-            )
+            ),
         ]
         constraints = [
             models.CheckConstraint(

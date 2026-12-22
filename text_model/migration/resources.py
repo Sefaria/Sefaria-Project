@@ -481,7 +481,8 @@ def get_state(ctx: Context) -> State:
 
 
 def write_targets(ctx, st: State, items: list, with_extras=False):
-    """items: [(external_resource_id, position, tref, extras dict)] -> resource_target rows. Resolves every ref
+    """items: [(external_resource_id, position, tref, extras dict)] -> resource_target rows; extras["entity"] is the
+    kind of the resource. Resolves every ref
     (cached), creates the anchors, flags unresolved ones with the stable per-reason code. Returns counts by kind."""
     P = st.P
     targets = [st.targets.resolve(tref) for _, _, tref, _ in items]
@@ -491,7 +492,7 @@ def write_targets(ctx, st: State, items: list, with_extras=False):
     for (rid, pos, tref, extra), t in zip(items, targets):
         if t[0] == "unresolved":
             kinds["unresolved"] += 1
-            entity = extra.get("entity", "resource")
+            entity = extra["entity"]
             P(
                 f"{entity}_ref_{reason_code(t[1])}",
                 f"{extra.get('owner_key', rid)}",
@@ -502,7 +503,7 @@ def write_targets(ctx, st: State, items: list, with_extras=False):
         elif sheet_too_large(t):
             kinds["unresolved"] += 1
             P(
-                f"{extra.get('entity', 'resource')}_sheet_id_out_of_range",
+                f"{extra['entity']}_sheet_id_out_of_range",
                 f"{extra.get('owner_key', rid)}",
                 {"ref": tref},
                 entity="resource",
@@ -511,11 +512,17 @@ def write_targets(ctx, st: State, items: list, with_extras=False):
             kinds[t[0]] += 1
         rows.append(
             target_row(
-                rid, pos, t, anchor_ids, tref, **{k: v for k, v in extra.items() if k not in ("entity", "owner_key")}
+                rid,
+                extra["entity"],
+                pos,
+                t,
+                anchor_ids,
+                tref,
+                **{k: v for k, v in extra.items() if k not in ("entity", "owner_key")},
             )
         )
-    cols = TARGET_COLUMNS if with_extras else TARGET_COLUMNS[:7]
-    ctx.copy("resource_target", cols, (r if with_extras else r[:7] for r in rows))
+    cols = TARGET_COLUMNS if with_extras else TARGET_COLUMNS[:8]
+    ctx.copy("resource_target", cols, (r if with_extras else r[:8] for r in rows))
     for k, n in kinds.items():
         count(ctx, f"targets_{k}", n)
     count(ctx, "targets", len(rows))

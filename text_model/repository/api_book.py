@@ -59,16 +59,16 @@ def sections_with_text(reader, work_id: int, only_path=None) -> dict:
 _RELATED_TOPICS_SQL = """
 WITH hit AS (
     SELECT rt.external_resource_id FROM resource_target rt
-    WHERE rt.chunk_id = ANY(ARRAY(SELECT chunk_id FROM chunk WHERE work_id = %(work)s)) AND rt.matched_text IS NULL
+    WHERE rt.chunk_id = ANY(ARRAY(SELECT chunk_id FROM chunk WHERE work_id = %(work)s))
+      AND rt.resource_kind = 'ref_topic_link' AND rt.matched_text IS NULL
   UNION
     SELECT rt.external_resource_id FROM resource_target rt
     WHERE rt.anchor_id = ANY(ARRAY(SELECT anchor_id FROM anchor WHERE structure_id = %(structure)s))
-      AND rt.matched_text IS NULL
+      AND rt.resource_kind = 'ref_topic_link' AND rt.matched_text IS NULL
   UNION
     -- a target with no text when it was loaded is kept as the ref was written (1,203 links in the library)
     SELECT rt.external_resource_id FROM resource_target rt
-    JOIN external_resource er ON er.external_resource_id = rt.external_resource_id AND er.kind = 'ref_topic_link'
-    WHERE rt.unresolved_ref LIKE %(prefix)s AND rt.unresolved_ref ~ %(pattern)s AND rt.matched_text IS NULL
+    WHERE rt.resource_kind = 'ref_topic_link' AND rt.unresolved_ref LIKE %(prefix)s AND rt.unresolved_ref ~ %(pattern)s AND rt.matched_text IS NULL
 ), top AS (
     SELECT t.topic_id, t.slug, sum(coalesce(l.user_votes, 1)) AS votes, count(*) AS links
     FROM hit JOIN ref_topic_link l ON l.external_resource_id = hit.external_resource_id

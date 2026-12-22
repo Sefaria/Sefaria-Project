@@ -21,21 +21,23 @@ from text_model.repository import library_docs
 from text_model.repository.topics import REF_HITS_SQL
 
 # The found targets themselves (REF_HITS_SQL selects the resource of one kind), with what each points at.
-_HEAD, _TAIL = REF_HITS_SQL.split("SELECT hit.external_resource_id FROM hit")
+_HEAD, _TAIL = REF_HITS_SQL.split("SELECT external_resource_id FROM hit")
 assert _HEAD.count("SELECT rt.external_resource_id FROM") == 3, "topics.REF_HITS_SQL changed shape"
-assert "er.kind = %(kind)s" in _TAIL, "topics.REF_HITS_SQL changed shape"
+assert _HEAD.count("rt.resource_kind = %(kind)s") == 3 and not _TAIL.strip(), "topics.REF_HITS_SQL changed shape"
 TARGETS_SQL = (
-    _HEAD.replace("SELECT rt.external_resource_id FROM", "SELECT rt.resource_target_id FROM")
+    _HEAD.replace("SELECT rt.external_resource_id FROM", "SELECT rt.resource_target_id FROM").replace(
+        "rt.resource_kind = %(kind)s", "rt.resource_kind = ANY(%(kinds)s)"
+    )
     + """
-SELECT er.kind, rt.external_resource_id, rt.position, rt.chunk_id, rt.anchor_id, a.kind, a.node_id, a.start_chunk_id,
+SELECT rt.resource_kind, rt.external_resource_id, rt.position, rt.chunk_id, rt.anchor_id, a.kind, a.node_id, a.start_chunk_id,
        a.end_chunk_id, lower(a.ordinal_range), upper(a.ordinal_range) - 1, rt.start_seconds, rt.end_seconds
 FROM hit
 JOIN resource_target rt ON rt.resource_target_id = hit.resource_target_id
-JOIN external_resource er ON er.external_resource_id = rt.external_resource_id AND er.kind = ANY(%(kinds)s)
 LEFT JOIN anchor a ON a.anchor_id = rt.anchor_id
 -- a ref-topic link with character offsets is a citation inside the text, not a topic of the passage
 -- (`Ref.topiclinkset()` without `with_char_level_links`); a guide is anchored by its target of role `anchor`
-WHERE (er.kind <> 'ref_topic_link' OR rt.matched_text IS NULL) AND (er.kind <> 'guide' OR rt.role = 'anchor')
+WHERE (rt.resource_kind <> 'ref_topic_link' OR rt.matched_text IS NULL)
+  AND (rt.resource_kind <> 'guide' OR rt.role = 'anchor')
 """
 )
 

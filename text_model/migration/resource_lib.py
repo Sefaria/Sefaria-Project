@@ -380,6 +380,7 @@ class AnchorFactory:
 
 TARGET_COLUMNS = [
     "external_resource_id",
+    "resource_kind",
     "position",
     "chunk_id",
     "anchor_id",
@@ -396,8 +397,9 @@ TARGET_COLUMNS = [
 ]
 
 
-def target_row(rid, position, target, anchor_ids, tref, **extra):
-    """One resource_target row tuple (TARGET_COLUMNS order) for a Target. Unresolved refs keep the ref string."""
+def target_row(rid, resource_kind, position, target, anchor_ids, tref, **extra):
+    """One resource_target row tuple (TARGET_COLUMNS order) for a Target of a resource of `resource_kind` (a copy of
+    its `external_resource.kind`). Unresolved refs keep the ref string."""
     kind = target[0]
     chunk = anchor = sheet = node = unres = None
     if kind == "chunk":
@@ -412,6 +414,7 @@ def target_row(rid, position, target, anchor_ids, tref, **extra):
         unres = tref if isinstance(tref, str) else str(tref)
     return (
         rid,
+        resource_kind,
         position,
         chunk,
         anchor,

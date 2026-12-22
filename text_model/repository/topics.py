@@ -443,8 +443,9 @@ WHERE {where}
 ORDER BY l.public_id
 """
 
-# The ref-topic links whose target lies in a ref: its chunks, range/section anchors overlapping its ordinal range,
-# node anchors on a node containing one of its chunks (an ancestor of a placement's node).
+# The resources of one kind whose target lies in a ref: its chunks, range/section anchors overlapping its ordinal range,
+# node anchors on a node containing one of its chunks (an ancestor of a placement's node). The kind is read from the target
+# (`resource_kind`), in the index: a verse may have thousands of web page targets and a few of another kind.
 REF_HITS_SQL = """
 WITH RECURSIVE up AS (
     SELECT unnest(%(nodes)s::int[]) AS node_id
@@ -456,21 +457,21 @@ WITH RECURSIVE up AS (
       -- several refs in one statement: an anchor that holds one of their placements, not one in a gap between them
       AND EXISTS (SELECT 1 FROM unnest(%(ords)s::bigint[]) o WHERE a.ordinal_range @> o)
 ), hit AS (
-    SELECT rt.external_resource_id FROM resource_target rt WHERE rt.chunk_id = ANY(%(chunks)s)
+    SELECT rt.external_resource_id FROM resource_target rt
+    WHERE rt.chunk_id = ANY(%(chunks)s) AND rt.resource_kind = %(kind)s
   UNION
     SELECT rt.external_resource_id FROM ranges JOIN resource_target rt ON rt.anchor_id = ranges.anchor_id
+    WHERE rt.resource_kind = %(kind)s
   UNION
     SELECT rt.external_resource_id FROM anchor a JOIN resource_target rt ON rt.anchor_id = a.anchor_id
-    WHERE a.node_id IN (SELECT node_id FROM up)
+    WHERE a.node_id IN (SELECT node_id FROM up) AND rt.resource_kind = %(kind)s
 )
-SELECT hit.external_resource_id FROM hit
-JOIN external_resource er ON er.external_resource_id = hit.external_resource_id AND er.kind = %(kind)s
+SELECT external_resource_id FROM hit
 """
 
 UNRESOLVED_SQL = """
 SELECT rt.external_resource_id, rt.unresolved_ref FROM resource_target rt
-JOIN external_resource er ON er.external_resource_id = rt.external_resource_id AND er.kind = %(kind)s
-WHERE rt.unresolved_ref IS NOT NULL AND ({prefixes})
+WHERE rt.resource_kind = %(kind)s AND rt.unresolved_ref IS NOT NULL AND ({prefixes})
 """
 
 
@@ -482,8 +483,8 @@ def like_prefix(text: str) -> str:
 def unresolved_statement(kind: str, patterns) -> tuple[str, dict]:
     """(sql, params): the targets of one resource kind kept as written whose ref matches one of the LIKE `patterns`.
 
-    One LIKE per pattern, joined by OR: the planner turns each into a range of `resource_target_unres_pattern`, which
-    it never does for `LIKE ANY(array)` (that read every target kept as written)."""
+    One LIKE per pattern, joined by OR: the planner turns each into a range of `resource_target_kind_unres`, which it
+    never does for `LIKE ANY(array)` (that read every target kept as written)."""
     params = {f"p{i}": pattern for i, pattern in enumerate(patterns)}
     prefixes = " OR ".join(f"rt.unresolved_ref LIKE %({name})s" for name in params) or "FALSE"
     return UNRESOLVED_SQL.format(prefixes=prefixes), {"kind": kind, **params}

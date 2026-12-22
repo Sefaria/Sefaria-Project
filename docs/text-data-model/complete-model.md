@@ -923,6 +923,7 @@ erDiagram
     RESOURCE_TARGET {
         int resource_target_id PK "NEW"
         int external_resource_id FK
+        string resource_kind "NEW, copy of EXTERNAL_RESOURCE.kind, for the indexes"
         int position "NEW"
         int chunk_id FK "exactly one of chunk, anchor, sheet or unresolved_ref"
         int anchor_id FK "exactly one of chunk, anchor, sheet or unresolved_ref"

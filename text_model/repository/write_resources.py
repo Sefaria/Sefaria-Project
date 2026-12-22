@@ -106,7 +106,7 @@ def resolve_target(unit, ctx, resolver, tref):
 
 
 def write_targets(unit, ctx, P, rid, items, entity, owner_key) -> dict:
-    """RESOURCE_TARGET rows of one resource. items: [(position, tref, extras)] (extras: role, start_seconds,
+    """RESOURCE_TARGET rows of one resource of kind `entity`. items: [(position, tref, extras)] (extras: role, start_seconds,
     end_seconds, ...). Unresolved refs are kept as written and recorded with the loader's codes. Returns counts by
     kind."""
     from text_model.migration.resource_lib import TARGET_COLUMNS, reason_code, sheet_too_large, target_of, target_row
@@ -136,7 +136,7 @@ def write_targets(unit, ctx, P, rid, items, entity, owner_key) -> dict:
             P(f"{entity}_sheet_id_out_of_range", str(owner_key), {"ref": tref}, entity="resource")
         else:
             kinds[t[0]] += 1
-        rows.append(target_row(rid, pos, t, anchor_ids, tref, **extra))
+        rows.append(target_row(rid, entity, pos, t, anchor_ids, tref, **extra))
     unit.copy("resource_target", TARGET_COLUMNS, rows)
     unit.stat("resource_targets", len(rows))
     return kinds
@@ -569,9 +569,8 @@ def detach_targets_into(unit, chunk_ids, anchor_ids) -> int:
 
     rows = unit.execute(
         """SELECT rt.resource_target_id, rt.chunk_id, rt.anchor_id, a.kind, a.node_id, a.start_chunk_id, a.end_chunk_id
-           FROM resource_target rt JOIN external_resource r USING (external_resource_id)
-           LEFT JOIN anchor a ON a.anchor_id = rt.anchor_id
-           WHERE r.kind IN ('webpage', 'manuscript_page', 'media', 'guide', 'note')
+           FROM resource_target rt LEFT JOIN anchor a ON a.anchor_id = rt.anchor_id
+           WHERE rt.resource_kind IN ('webpage', 'manuscript_page', 'media', 'guide', 'note')
              AND (rt.chunk_id = ANY(%(c)s) OR rt.anchor_id = ANY(%(a)s))""",
         {"c": list(chunk_ids), "a": list(anchor_ids)},
     )
