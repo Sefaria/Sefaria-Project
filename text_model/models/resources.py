@@ -18,6 +18,8 @@ class ExternalResource(models.Model):
 
     class Meta:
         db_table = "external_resource"
+        # the resources of one kind, joined to their targets by id on the read path (migration 0024)
+        indexes = [models.Index(fields=["kind", "external_resource_id"], name="external_resource_kind")]
         constraints = [
             models.CheckConstraint(
                 condition=one_of("kind", EXTERNAL_RESOURCE_KINDS), name="external_resource_kind_check"
@@ -80,11 +82,13 @@ class ResourceTarget(models.Model):
 
     class Meta:
         db_table = "resource_target"
-        # the targets kept as written, matched by ref prefix on the read path (migration 0015, schema-reference.md 9)
+        # the targets kept as written, matched by ref prefix on the read path (migration 0024, schema-reference.md 9);
+        # text_pattern_ops: in a database whose collation is not C, only this operator class serves a prefix LIKE
         indexes = [
             models.Index(
                 fields=["unresolved_ref"],
-                name="resource_target_unresolved",
+                name="resource_target_unres_pattern",
+                opclasses=["text_pattern_ops"],
                 condition=Q(unresolved_ref__isnull=False),
             )
         ]

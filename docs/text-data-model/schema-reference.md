@@ -460,7 +460,13 @@ BUFFERS)` checked):
   resource of the kind): 20-35 ms warm and 185 ms cold for `Genesis` (`guide`, `ref_topic_link`); with it 1.5-2.0 ms
   warm, 9.7 ms first. With the lookups batched (one statement per structure, one for the unresolved targets, instead
   of two per segment ref) the guides of `/api/related/Genesis.1` went from 65 statements and 1.3 s (warm) to 5
-  statements and 8 ms; the ref-topic links of `Genesis 1:1` take 15 statements and 10-15 ms.
+  statements and 8 ms; the ref-topic links of `Genesis 1:1` take 15 statements and 10-15 ms. Replaced by the next two
+  in migration `0024` (dropped there: the pattern index has the same rows and also serves equality).
+- `resource_target (unresolved_ref text_pattern_ops) WHERE unresolved_ref IS NOT NULL` (`resource_target_unres_pattern`)
+  and `external_resource (kind, external_resource_id)` (`external_resource_kind`), migration `0024`: with every resource
+  loaded (313,602 targets kept as written) and a collation other than C, the plain index could not serve a prefix
+  `LIKE` as a range. The lookup (`unresolved_statement`) read every target kept as written, or every external resource,
+  once per kind. It has one `LIKE` per title, joined by `OR`: Postgres never makes index ranges of `LIKE ANY(array)`.
 - Not added: the ref-topic and resource paths reuse the links indexes (`anchor (structure_id, ordinal_range)` GiST, 0013) and the foreign-key indexes; warm they take 1-8 ms, and their first-run cost is buffer misses (the same
   statement again is 10-100 times faster). `ref_topic_link (topic_id, topic_link_type_id)` was a candidate: no
   measured statement filters by both.
@@ -1520,6 +1526,7 @@ Migration 0003.
 
 - Primary key: `PRIMARY KEY (external_resource_id)`
 - Check `external_resource_kind_check`: `CHECK ((kind = ANY (ARRAY['webpage'::text, 'manuscript_page'::text, 'media'::text, 'ref_topic_link'::text, 'note'::text, 'guide'::text])))`
+- Index `external_resource_kind`: `btree (kind, external_resource_id)` (0024)
 
 #### `resource_target` (RESOURCE_TARGET)
 
@@ -1554,6 +1561,7 @@ Migration 0003.
 - Index `resource_target_chunk_id_2efa897f`: `btree (chunk_id)`
 - Index `resource_target_edition_id_c93f3478`: `btree (edition_id)`
 - Index `resource_target_external_resource_id_60b47d06`: `btree (external_resource_id)`
+- Index `resource_target_unres_pattern`: `btree (unresolved_ref text_pattern_ops) WHERE (unresolved_ref IS NOT NULL)` (0024)
 
 #### `website` (WEBSITE)
 

@@ -470,8 +470,24 @@ JOIN external_resource er ON er.external_resource_id = hit.external_resource_id 
 UNRESOLVED_SQL = """
 SELECT rt.external_resource_id, rt.unresolved_ref FROM resource_target rt
 JOIN external_resource er ON er.external_resource_id = rt.external_resource_id AND er.kind = %(kind)s
-WHERE rt.unresolved_ref LIKE ANY(%(prefixes)s)
+WHERE rt.unresolved_ref IS NOT NULL AND ({prefixes})
 """
+
+
+def like_prefix(text: str) -> str:
+    """The LIKE pattern of the strings that start with `text`, taken literally."""
+    return text.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%"
+
+
+def unresolved_statement(kind: str, patterns) -> tuple[str, dict]:
+    """(sql, params): the targets of one resource kind kept as written whose ref matches one of the LIKE `patterns`.
+
+    One LIKE per pattern, joined by OR: the planner turns each into a range of `resource_target_unres_pattern`, which
+    it never does for `LIKE ANY(array)` (that read every target kept as written)."""
+    params = {f"p{i}": pattern for i, pattern in enumerate(patterns)}
+    prefixes = " OR ".join(f"rt.unresolved_ref LIKE %({name})s" for name in params) or "FALSE"
+    return UNRESOLVED_SQL.format(prefixes=prefixes), {"kind": kind, **params}
+
 
 ANCHOR_CHUNKS_SQL = None  # from links.py (imported lazily)
 
@@ -554,8 +570,7 @@ class TargetHits:
         titles = sorted({o.index.title for o in orefs})
         if not titles:
             return []
-        prefixes = [t.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%" for t in titles]
-        rows = self.reader.fetch(UNRESOLVED_SQL, {"kind": self.kind, "prefixes": prefixes})
+        rows = self.reader.fetch(*unresolved_statement(self.kind, [like_prefix(t) for t in titles]))
         if not rows:
             return []
         patterns = [re.compile(r) for o in orefs for r in o.regex(as_list=True)]
