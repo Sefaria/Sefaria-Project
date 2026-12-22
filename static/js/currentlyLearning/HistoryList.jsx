@@ -91,7 +91,8 @@ const ListBody = ({ inDrawer = false }) => {
             <SampleRows count={1} />
           </>
         )}
-        <div className="clPitch">
+        {/* Signing in finishes in the buttons' own code, so they stay on the page while it goes on in its popup */}
+        <div className="clPitch" data-prevent-close="true">
           <p className="clSignUpPrompt">
             <InterfaceHtml id="currently_learning.logged_out_panel.signup_prompt" />
           </p>

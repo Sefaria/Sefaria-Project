@@ -189,6 +189,10 @@ class Util {
     }
     return true;
   }
+  static localDate() {
+    // today as YYYY-MM-DD, in the reader's time zone
+    return new Date().toLocaleDateString('en-CA');
+  }
   static epoch_time() {
     // get current epoch time in UTC
     // silly but thus is JS

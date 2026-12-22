@@ -227,6 +227,7 @@ describe('_sectionStart', () => {
 describe('saveUserHistory, logged out', () => {
   beforeEach(() => {
     Sefaria.is_history_enabled = true;
+    Object.assign(Sefaria, { virtualBooks: [], booksDict: {} });
     document.cookie = 'user_history=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
     jest.spyOn(Sefaria, 'getRef').mockImplementation((ref) => {
       const [section, segment] = ref.split(':');
