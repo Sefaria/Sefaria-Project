@@ -2930,8 +2930,11 @@ def links_api(request, link_id_or_ref=None):
         oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
         with_text = int(request.GET.get("with_text", 1))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
-        if with_text and oref.is_book_level():
-            error_msg = "with_text is not supported for whole-book refs. Request a specific section or segment, or set with_text to 0.  Alternatively, the whole database is available as a downloadable export."
+        # With text, allow only one section or less: refs above section level (whole books, whole nodes of a
+        # complex book, or a chapter of a depth-3 commentary) and refs spanning sections load too much text.
+        within_one_section = (oref.is_section_level() or oref.is_segment_level()) and not oref.is_spanning()
+        if with_text and not within_one_section:
+            error_msg = "with_text=1 supports refs within one section, such as a chapter or one side of a daf. Request a smaller ref, or set with_text to 0.  Alternatively, the whole database is available as a downloadable export."
             return jsonResponse({"error": error_msg, "ref": oref.normal()}, callback, 400)
         categories = _get_requested_categories(request)
         return jsonResponse(
