@@ -38,6 +38,7 @@
     "@fontsource/crimson-text": "^5.3.0",
     "@fontsource/heebo": "^5.3.0",
     "@fontsource/miriam-libre": "^5.3.0",
+    "@fontsource/noto-sans-samaritan": "^5.3.1",
     "@fontsource/roboto": "^5.3.0",
     "@hey-api/client-fetch": "^0.13.1",
     "@tanstack/query-persist-client-core": "^5.104.1",
