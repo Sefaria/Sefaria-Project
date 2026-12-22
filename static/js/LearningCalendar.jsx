@@ -158,8 +158,7 @@ const NextHoliday = ({ holiday }) => (
         </div>
       ))}
     </div>
-    {/* POC: deliberately a dead link until there is a calendar page to browse */}
-    <a href="#" className="learningCalendarBrowse" onClick={(e) => e.preventDefault()}>
+    <a href="/jewish-calendar" className="learningCalendarBrowse">
       <InterfaceText text={{ en: 'Browse the Calendar ›', he: 'לעיון בלוח השנה ›' }} />
     </a>
   </section>

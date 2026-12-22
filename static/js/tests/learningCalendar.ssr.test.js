@@ -27,7 +27,7 @@ describe('LearningCalendar', () => {
       item('Tanya Yomi', 'Not shown', 'Tanya'),
     ];
     const html = render();
-    ['Purim', '/Esther', 'Browse the Calendar', '/Genesis.47.28-50.26', '/I_Kings.2.1-12', '/Temurah.2'].forEach((s) =>
+    ['Purim', '/Esther', '/jewish-calendar', '/Genesis.47.28-50.26', '/I_Kings.2.1-12', '/Temurah.2'].forEach((s) =>
       expect(html).toContain(s)
     );
     expect(html).not.toContain('Not shown');
