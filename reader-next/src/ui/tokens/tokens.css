@@ -126,8 +126,9 @@
   --sefaria-font-ui-en: "Roboto", "Helvetica Neue", Helvetica, sans-serif;
   --sefaria-font-ui-he: "Heebo", "Roboto", sans-serif;
   /* as the old --english-serif-font-family (static/css/fonts.css): Hebrew letters inside English text are Taamey Frank */
-  --sefaria-font-text-en: "Cardo", "Meltho", "adobe-garamond-pro", "Taamey Frank", "Crimson Text", Georgia, "Times New Roman", serif;
-  --sefaria-font-text-he: "Noto Color Emoji", "Taamey Frank", "Cardo", "adobe-garamond-pro", "Crimson Text", "Times New Roman", serif;
+  --sefaria-font-text-en: "Cardo", "Meltho", "adobe-garamond-pro", "Taamey Frank", "Crimson Text", Georgia, "Times New Roman", serif, "Noto Sans Samaritan";
+  /* same order as static/css/fonts.scss: Cardo first, so combining marks Taamey Frank also has (U+0307, U+0308, U+030A, U+034F) use Cardo */
+  --sefaria-font-text-he: "Cardo", "Noto Color Emoji", "Taamey Frank", "adobe-garamond-pro", "Crimson Text", "Times New Roman", serif;
   --sefaria-font-secondary-en: "Miriam Libre", var(--sefaria-font-ui-en);
   --sefaria-font-secondary-he: "Miriam Libre", var(--sefaria-font-ui-he);
 

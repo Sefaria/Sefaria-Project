@@ -325,7 +325,7 @@ test.describe("the Hebrew interface", () => {
     // typography as sefaria.org.il (measured 2026-11-04): the source text in the Hebrew serif, its small print the browser's
     // "smaller" of 22px, the citation row a serif line; the source body keeps the old left-to-right HACK (26px in, 17px out)
     const text = first.locator('a span[lang="he"]').first();
-    expect(await text.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/^"Noto Color Emoji", "Taamey Frank"/);
+    expect(await text.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/^Cardo, "Noto Color Emoji", "Taamey Frank"/);
     expect(await text.evaluate((e) => getComputedStyle(e).fontSize)).toBe("22px");
     expect(await text.evaluate((e) => getComputedStyle(e.parentElement!.parentElement!).direction)).toBe("ltr");
     const cite = first.getByRole("link", { name: "דברים ל״ד:י׳-י״ב" });

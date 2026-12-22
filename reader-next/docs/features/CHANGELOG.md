@@ -4,6 +4,16 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-22 — Hebrew serif font order
+
+### Corrected
+
+- **TXD-060** The Hebrew serif stack puts Cardo before Taamey Frank, as `static/css/fonts.scss` and the live
+  `themes/library-theme.css` do; the rebuild had Taamey Frank first. The two overlap on four combining marks (U+0307, U+0308,
+  U+030A, U+034F, e.g. the grapheme joiner in ירושלם, Joshua 10:1), which Cardo now draws as on sefaria.org. The VERIFIED note
+  read "EnglishInHebrew Serif Font" as Taamey-backed; it is Adobe Garamond for Latin letters only. The English serif stack
+  ends with "Noto Sans Samaritan" again (Reader Next doesn't load that face yet).
+
 ## 2026-12-13 — assets on a phone
 
 ### Built
