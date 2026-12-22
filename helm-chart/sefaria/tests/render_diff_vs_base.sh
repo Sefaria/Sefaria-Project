@@ -60,8 +60,12 @@ RULES = [
     ("DEVPORTAL_* entries", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*# (Developer portal|sefaria/settings\.py holds the defaults|absent or empty leaves)\b.*"
      r"|\s*DEVPORTAL_[A-Z0-9_]+(: .*| = .*)|\s*if os\.getenv\(\"DEVPORTAL_[A-Z0-9_]+\"\):)"),
+    ("TEST_MAILBOX_ENABLED entry", ENVS, "ConfigMap", r"^local-settings-",
+     rf"({BLANK}|\s*TEST_MAILBOX_ENABLED: \"False\")"),
     ("POWERED_BY_SUBMISSION_EMAIL entry", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*POWERED_BY_SUBMISSION_EMAIL: \"[^\"]*\")"),
+    ("vector_db connect_timeout", ENVS, "ConfigMap", r"^local-settings-file-",
+     rf"({BLANK}|\s*# (Fail fast when pgvector is unreachable|for the OS TCP connect timeout).*|\s*'OPTIONS': \{{'connect_timeout': 3\}},)"),
     ("auth-service help URL", ENVS, "Deployment", r"-auth-service$",
      rf"({BLANK}|\s*value: \"https://developers\.sefaria\.org/[^\"]*\")"),
     ("nginx log_format and scrub maps", ENVS, "ConfigMap", r"^nginx-conf-",

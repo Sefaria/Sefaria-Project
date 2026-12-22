@@ -1,6 +1,6 @@
 {
   "contractVersion": 1,
-  "specSha": "07594269625c84135a559dbfa2b5cee4a0bf1c940dee54aa7ff77668015ce622",
+  "specSha": "ac88b0b55f64cbbdb50376246cba4e980092a26232bb99f326d06c741bcbc955",
   "operationId": "get-v3-texts",
   "method": "get",
   "path": "/api/v3/texts/{tref}",

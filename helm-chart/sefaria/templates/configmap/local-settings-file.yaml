@@ -118,6 +118,9 @@ data:
             'PASSWORD': os.getenv('PGVECTOR_PASSWORD', ''),
             'HOST': os.getenv('PGVECTOR_HOST', 'localhost'),
             'PORT': os.getenv('PGVECTOR_DB_PORT', '5432'),
+            # Fail fast when pgvector is unreachable instead of holding a web thread
+            # for the OS TCP connect timeout (about 2 minutes).
+            'OPTIONS': {'connect_timeout': 3},
         },
     }
 

@@ -680,6 +680,32 @@ cronJobs:
     enabled: false
   rambiWebpagesWeekly:
     enabled: false
+  # Copies the API key registry and the developer answers to BigQuery (manage.py sync_registry_to_bigquery): ids and
+  # fixed choices only, never key values or personal data.
+  # Production only: cauldrons share the dev database, so do not enable this there.
+  # The BigQuery dataset must already exist before the job runs; the load job only creates the tables inside it.
+  registryBigquerySync:
+    enabled: false
+    schedule: "30 3 * * *"
+    project: ""
+    dataset: ""
+    # Must match the location of the existing dataset.
+    location: "US"
+    # Comma-separated list of tables to sync. Empty: all six tables.
+    tables: ""
+    # Credentials: use ONE of workloadIdentity or credentialsSecret, not both.
+    # Option 1, Workload Identity: the chart creates a ServiceAccount named registry-bigquery-sync, annotated with
+    # gcpServiceAccount, and the CronJob runs as it. The GCP service account needs BigQuery Data Editor on the
+    # dataset and Job User on the project, plus a workloadIdentityUser binding for this Kubernetes ServiceAccount.
+    workloadIdentity:
+      create: false
+      gcpServiceAccount: ""
+    # Option 2, key file: a Secret holding a service account key with the same BigQuery roles.
+    # Leave empty when using workloadIdentity.
+    credentialsSecret: ""
+    credentialsSecretKey: "key.json"
+    # Overrides the ServiceAccount used by the CronJob (wins over workloadIdentity.create).
+    serviceAccountName: ""
   reindexElasticSearch:
     enabled: false
     # Set true only for prod/preprod cronjobs that intentionally swap the shared "text"/"sheet"
@@ -777,6 +803,8 @@ localSettings:
   # Main-site links point at the new portal gallery. False until the production DNS cutover (PLAN.md §8.2);
   # review cauldrons set it true.
   DEVPORTAL_CUTOVER_DONE: false
+  # The e2e test mailbox (powered_by/e2e_mailbox.py); it also needs TEST_MAILBOX_TOKEN from a secret.
+  TEST_MAILBOX_ENABLED: "False"
   # Who is told by email about each new Powered by Sefaria submission; empty sends nothing. Only prod sets it.
   POWERED_BY_SUBMISSION_EMAIL: ""
   SESSION_COOKIE_SECURE: true
