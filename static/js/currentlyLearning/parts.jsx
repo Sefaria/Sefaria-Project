@@ -179,7 +179,7 @@ const LoadError = ({ onRetry }) => (
     <p className="clLoadErrorText">
       <InterfaceText>currently_learning.load_error</InterfaceText>
     </p>
-    <button type="button" className="clTryAgain" onClick={onRetry}>
+    <button type="button" className="clTryAgain" data-prevent-close="true" onClick={onRetry}>
       <InterfaceText>currently_learning.try_again</InterfaceText>
     </button>
   </div>
