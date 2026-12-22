@@ -862,7 +862,7 @@ button.clTryAgain:focus-visible {
 .currentlyLearning.clInterceptor {
   --gap: 26px;
   --icon-to-edge: 33px;
-  --min-inset: var(--spacing-large);
+  --min-inset: var(--spacing-small);
   --pointer-size: 18px;
   --inset: max(var(--min-inset), var(--cl-icon-middle) - var(--icon-to-edge));
   --title-size: var(--sans-serif-body-font-size);
@@ -946,7 +946,7 @@ button.clTryAgain:focus-visible {
   margin: 0;
 }
 .currentlyLearning.clInterceptor .clInterceptorPointer {
-  --pointer-offset: calc(var(--cl-icon-middle) - var(--inset) - var(--pointer-size) / 2);
+  --pointer-offset: max(var(--radius-medium), var(--cl-icon-middle) - var(--inset) - var(--pointer-size) / 2);
   position: absolute;
   top: -10px;
   width: var(--pointer-size);
