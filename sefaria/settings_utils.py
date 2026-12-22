@@ -128,9 +128,10 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
         if isinstance(exc_value, IGNORED_EXCEPTIONS):
             return None
 
-        # If an exception carries a status code, only keep server errors (5xx).
+        # If an exception carries a status code, only keep server errors (5xx), unless tagged always_report.
         status_code = getattr(exc_value, "status_code", None)
-        if isinstance(status_code, int) and status_code < 500:
+        always_report = (event.get("tags") or {}).get(ALWAYS_REPORT_TAG)
+        if isinstance(status_code, int) and status_code < 500 and not always_report:
             return None
 
         return remove_webhook_secrets_and_payloads(event)
