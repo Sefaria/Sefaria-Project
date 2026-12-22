@@ -2402,7 +2402,7 @@ const EUsage = ({ usage, project }) => {
             <HelpIcon />
           </a>
           <span className="devPocPopover devE-tip" id={tip} role="tooltip">
-            {tK('developer.home.limits.learn_more.tip')}
+            {tK('developer.home.limits.learn_more.tooltip')}
           </span>
         </ETipWrap>
       </span>

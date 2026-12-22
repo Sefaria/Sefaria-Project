@@ -865,7 +865,7 @@
     "developer.home.project.edit_details.button": "Edit project details",
     "developer.home.limits.used": "{pct}% of project's monthly limit",
     "developer.home.limits.learn_more.aria": "About monthly limits (opens in a new tab)",
-    "developer.home.limits.learn_more.tip": "All of this project's keys share one monthly limit. Click to learn more.",
+    "developer.home.limits.learn_more.tooltip": "All of this project's keys share one monthly limit. Click to learn more.",
     "developer.home.limits.learn_more.url": "https://help.sefaria.org/hc/en-us/articles/32471321056412-How-to-Create-Use-a-Sefaria-API-Key",
     "developer.home.limits.resets": "Resets {date}",
     "developer.home.limits.meter.aria": "Monthly limit used for {project_name}",
