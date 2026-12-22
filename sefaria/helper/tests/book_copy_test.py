@@ -260,3 +260,152 @@ def test_finish_escapes_ban_patterns_like_the_varnish_wrapper():
 
     # Same steps as url_regex/invalidate_title: ":" -> ".", re.escape, spaces -> "_", backslashes doubled.
     assert ban_pattern("A (B): C") == r"A\\_\\(B\\)\\.\\_C"
+
+
+def test_a_base_text_dropped_for_its_author_drops_its_commentary_too(dbs):
+    report, src, dst = dbs
+    report["books"]["Mishnah Peah"] = _book("Mishnah Peah", "Mishnah Berakhot", authors=["nobody"])
+
+    plan = bc.build_plan(report, src, dst)
+
+    assert "author topic" in plan.dropped["Mishnah Peah"]
+    assert "base text" in plan.dropped["Kehati on Mishnah Peah"]
+
+
+@pytest.fixture
+def copied(dbs):
+    """(dst, ids inserted) after copying Kehati on Mishnah Berakhot with its new term and category."""
+    report, src, dst = dbs
+    inserted = {}
+    bc.execute(bc.build_plan(report, src, dst), dst, lambda coll, ids: inserted.__setitem__(coll, ids))
+    return dst, inserted
+
+
+def test_undo_has_nothing_to_keep_when_only_the_run_uses_its_documents(copied):
+    dst, inserted = copied
+
+    plan = bc.plan_undo(dst, inserted)
+
+    assert (plan.blockers, plan.warnings, plan.kept_names) == ([], [], [])
+
+
+def test_undo_keeps_a_category_and_its_term_that_a_later_book_uses(copied):
+    dst, inserted = copied
+    dst.index.insert_one(_index("Kehati on Mishnah Demai", KEHATI))
+
+    plan = bc.plan_undo(dst, inserted)
+    bc.undo(dst, inserted, plan.keep)
+
+    assert not plan.blockers
+    assert dst.category.find_one({"path": KEHATI})
+    assert dst.term.find_one({"name": "Kehati"})  # used only through the kept category
+    assert not dst.index.find_one({"title": "Kehati on Mishnah Berakhot"})
+
+
+def test_undo_keeps_a_term_used_deep_in_another_books_schema(copied):
+    dst, inserted = copied
+    other = _index("Other", ["Mishnah"])
+    other["schema"]["nodes"] = [{"nodes": [{"sharedTitle": "Kehati"}]}]
+    dst.index.insert_one(other)
+
+    assert bc.plan_undo(dst, inserted).kept_names == ["term Kehati"]
+
+
+def test_undo_is_blocked_by_a_later_commentary_and_warns_of_later_additions(copied):
+    dst, inserted = copied
+    title = "Kehati on Mishnah Berakhot"
+    dst.index.insert_one({**_index("Notes on Kehati", ["Mishnah"]), "base_text_titles": [title]})
+    dst.texts.insert_one({"title": title, "versionTitle": "added later", "language": "en"})
+    dst.links.insert_one({"refs": [f"{title} 1:1:2", "Mishnah Berakhot 1:2"]})
+
+    plan = bc.plan_undo(dst, inserted)
+
+    assert plan.blockers == [f"Notes on Kehati is a commentary on {title}"]
+    assert "1 versions and 1 links" in plan.warnings[0]
+
+
+# --- the script's refresh, with a fake cluster ---
+
+
+@pytest.fixture
+def script(monkeypatch):
+    import importlib.util
+
+    path = bc.POD_SCRIPTS_DIR.parents[2] / "scripts" / "copy_books_to_prod.py"
+    spec = importlib.util.spec_from_file_location("copy_books_to_prod", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: None)
+    return module
+
+
+class _FakeCluster:
+    """Web pods only; a deleted pod is replaced at once by a new Ready one."""
+
+    def __init__(self, created):
+        self.web = {"p-web-0": created}
+
+    def pods(self, prefix, created=False):
+        return {name: (True, when) if created else True for name, when in self.web.items()}
+
+    def ready_pod(self, prefix):
+        return sorted(self.web)[0]
+
+    def delete_pod(self, name):
+        import datetime
+
+        del self.web[name]
+        self.web[f"{name}-new"] = datetime.datetime.now(datetime.UTC)
+
+
+def _refresh(script, monkeypatch, tmp_path, pod_age_hours, finish_results):
+    """Run a resumed refresh whose restarts began an hour ago; returns (steps, run)."""
+    import datetime
+
+    now = datetime.datetime.now(datetime.UTC)
+    cluster, steps = _FakeCluster(now - datetime.timedelta(hours=pod_age_hours)), []
+    results = iter(finish_results)
+
+    def run_script(cluster_, pod, name, args, marker):
+        steps.append(name)
+        return {"prepare": dict, "pod_check": lambda: {"wrong": []}, "finish": lambda: next(results)}[name]()
+
+    monkeypatch.setattr(script, "Cluster", lambda context: cluster)
+    monkeypatch.setattr(script, "run_script", run_script)
+    run = {"books": ["B"], "refresh_started": (now - datetime.timedelta(hours=1)).isoformat()}
+    target = {"context": "c", "web_pods": "p-web-", "host": "h"}
+    script.refresh(target, str(tmp_path), run, expect_present=True, done_status="done")
+    return steps, run
+
+
+def test_resume_with_every_pod_restarted_doesnt_drop_the_toc_it_then_checks(script, monkeypatch, tmp_path):
+    steps, run = _refresh(script, monkeypatch, tmp_path, 0, [{"toc_wrong": []}])
+
+    assert "prepare" not in steps
+    assert run["status"] == "done"
+
+
+def test_refresh_rebuilds_a_stale_toc_by_restarting_one_more_pod(script, monkeypatch, tmp_path):
+    steps, run = _refresh(script, monkeypatch, tmp_path, 0, [{"toc_wrong": ["B"]}, {"toc_wrong": []}])
+
+    assert steps == ["pod_check", "finish", "prepare", "pod_check", "finish"]
+    assert run["status"] == "done"
+
+
+def test_refresh_stops_if_the_toc_is_still_wrong(script, monkeypatch, tmp_path):
+    with pytest.raises(SystemExit, match="missing from the rebuilt TOC"):
+        _refresh(script, monkeypatch, tmp_path, 2, [{"toc_wrong": ["B"]}, {"toc_wrong": ["B"]}])
+
+
+def test_validation_stops_when_its_scratch_pod_is_gone(script):
+    class Gone:
+        def exec(self, pod, command, timeout=None):
+            if "job.rc 2>" in command[-1]:
+                raise ConnectionError("container not running")
+            return 0, "", ""
+
+        def ended(self, pod):
+            return "DeadlineExceeded"
+
+    with pytest.raises(SystemExit, match="DeadlineExceeded"):
+        script.run_detached(Gone(), "scratch", "source", {})

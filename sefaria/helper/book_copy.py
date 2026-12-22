@@ -139,7 +139,16 @@ def build_plan(source_report, src, dst, dest="prod"):
         elif dst.links.find_one(links_query(title), {"_id": 1}):
             drop(title, f"links already on {dest}")
 
-    # Base texts must be on prod or copied with it; dropping one book can strand another.
+    # Authors: the destination must have each AuthorTopic slug (prod's Index validation requires it).
+    slugs = sorted({a for info in books.values() for a in info.get("authors", [])})
+    known_authors = {t["slug"] for t in dst.topics.find({"slug": {"$in": slugs}, "subclass": "author"}, {"slug": 1})}
+    for title, info in list(books.items()):
+        missing = [a for a in info.get("authors", []) if a not in known_authors]
+        if missing:
+            drop(title, f"author topic not on {dest}: {', '.join(missing)}")
+
+    # Base texts must be on prod or copied with it. Last of the drop rules: dropping one book, for any
+    # reason, can strand another.
     prod_titles = set(dst.index.distinct("title"))
     changed = True
     while changed:
@@ -149,14 +158,6 @@ def build_plan(source_report, src, dst, dest="prod"):
             if missing:
                 drop(title, f"base text on neither {dest} nor in this copy: {', '.join(missing)}")
                 changed = True
-
-    # Authors: the destination must have each AuthorTopic slug (prod's Index validation requires it).
-    slugs = sorted({a for info in books.values() for a in info.get("authors", [])})
-    known_authors = {t["slug"] for t in dst.topics.find({"slug": {"$in": slugs}, "subclass": "author"}, {"slug": 1})}
-    for title, info in list(books.items()):
-        missing = [a for a in info.get("authors", []) if a not in known_authors]
-        if missing:
-            drop(title, f"author topic not on {dest}: {', '.join(missing)}")
 
     # Categories and terms the remaining books need; whatever prod already has is skipped.
     paths, term_names = [], set()
@@ -243,12 +244,81 @@ def execute(plan, dst, record):
         record(coll, ids)
 
 
-def undo(dst, inserted):
-    """Delete exactly what `execute` recorded, in reverse order. Returns {collection: deleted}."""
+def _shared_titles(node, found):
+    """Every term name a raw schema or alt structure uses, at any depth."""
+    if isinstance(node, dict):
+        if isinstance(node.get("sharedTitle"), str):
+            found.add(node["sharedTitle"])
+        for value in node.values():
+            _shared_titles(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _shared_titles(value, found)
+    return found
+
+
+@dataclass
+class UndoPlan:
+    blockers: list = field(default_factory=list)  # deleting would break books outside the run
+    warnings: list = field(default_factory=list)  # added to the run's books since; undo would orphan it
+    keep: dict = field(default_factory=dict)  # collection -> ids to leave, as others use them now
+    kept_names: list = field(default_factory=list)
+
+
+def plan_undo(dst, inserted):
+    """What outside this run came to depend on what it inserted (a later run, or an editor's work)."""
+    plan = UndoPlan()
+    ours = {coll: set(ids) for coll, ids in inserted.items()}
+    titles = {d["title"] for d in dst.index.find({"_id": {"$in": list(ours.get("index", ()))}}, {"title": 1})}
+    categories = list(dst.category.find({"_id": {"$in": list(ours.get("category", ()))}}))
+    terms = list(dst.term.find({"_id": {"$in": list(ours.get("term", ()))}}, {"name": 1}))
+
+    used_terms, used_paths = set(), set()
+
+    def use_path(path):
+        used_paths.update(tuple(path[:i]) for i in range(1, len(path) + 1))
+
+    fields = {"title": 1, "categories": 1, "base_text_titles": 1, "collective_title": 1}
+    if terms:
+        fields.update({"schema": 1, "alt_structs": 1})
+    for index in dst.index.find({}, fields):
+        if index["_id"] in ours.get("index", ()):
+            continue
+        bases = sorted(titles & set(index.get("base_text_titles") or []))
+        if bases:
+            plan.blockers.append(f"{index['title']} is a commentary on {', '.join(bases)}")
+        use_path(index.get("categories") or [])
+        used_terms.add(index.get("collective_title"))
+        _shared_titles([index.get("schema"), index.get("alt_structs")], used_terms)
+    for category in dst.category.find({}, {"path": 1, "sharedTitle": 1}):
+        if category["_id"] not in ours.get("category", ()):
+            use_path(category["path"])
+            used_terms.add(category.get("sharedTitle"))
+
+    kept_categories = [c for c in categories if tuple(c["path"]) in used_paths]
+    used_terms |= {c.get("sharedTitle") for c in kept_categories}
+    kept_terms = [t for t in terms if t["name"] in used_terms]
+    plan.keep = {"category": [c["_id"] for c in kept_categories], "term": [t["_id"] for t in kept_terms]}
+    plan.kept_names = ["category " + "/".join(c["path"]) for c in kept_categories]
+    plan.kept_names += ["term " + t["name"] for t in kept_terms]
+
+    for title in sorted(titles):
+        versions = sum(v["_id"] not in ours.get("texts", ()) for v in dst.texts.find({"title": title}, {"_id": 1}))
+        links = sum(x["_id"] not in ours.get("links", ()) for x in dst.links.find(links_query(title), {"_id": 1}))
+        if versions or links:
+            plan.warnings.append(f"{title}: {versions} versions and {links} links added since would be left orphaned")
+    return plan
+
+
+def undo(dst, inserted, keep=None):
+    """Delete what `execute` recorded, in reverse order, except the ids in `keep` ({collection: ids}).
+    Returns {collection: deleted}."""
     counts = {}
     for coll in reversed(INSERT_ORDER):
-        if inserted.get(coll):
-            counts[coll] = dst[coll].delete_many({"_id": {"$in": inserted[coll]}}).deleted_count
+        kept = set((keep or {}).get(coll, ()))
+        ids = [i for i in inserted.get(coll, []) if i not in kept]
+        if ids:
+            counts[coll] = dst[coll].delete_many({"_id": {"$in": ids}}).deleted_count
     return counts
 
 

@@ -91,6 +91,16 @@ class Cluster:
             result[name] = (ready, pod.metadata.creation_timestamp) if created else ready
         return result
 
+    def ended(self, pod):
+        """Why `pod` can no longer run anything (e.g. "DeadlineExceeded", "Evicted"), or None if it still can."""
+        try:
+            status = self.api.read_namespaced_pod(pod, NAMESPACE).status
+        except ApiException as e:
+            return "deleted" if e.status == 404 else None
+        except Exception:  # the API is unreachable for now; says nothing about the pod
+            return None
+        return (status.reason or status.phase) if status.phase in ("Succeeded", "Failed") else None
+
     def ready_pod(self, prefix):
         ready = sorted(p for p, ok in self.pods(prefix).items() if ok)
         if not ready:
@@ -176,9 +186,12 @@ def run_detached(cluster, pod, name, args, poll_seconds=15):
         time.sleep(poll_seconds)
         try:
             code, out, _ = cluster.exec(pod, ["sh", "-c", poll], timeout=60)
-        except Exception:  # a dropped exec while polling costs nothing; try again next round
-            continue
-        if code != 0:
+        except Exception:
+            code = None
+        if code != 0:  # one dropped exec costs nothing, try again next round -- unless the pod itself is gone
+            ended = cluster.ended(pod)
+            if ended:
+                raise SystemExit(f"validation lost: scratch pod {pod} ended ({ended}) before it finished")
             continue
         rc, *rest = out.split("\n")
         total = next((r[6:] for r in rest if r.startswith("TOTAL ")), "?")
@@ -227,15 +240,15 @@ def scratch_pod(cluster, prefix, name):
         cluster.delete_pod(name, wait=False)
 
 
-def restart_one_by_one(cluster, prefix, older_than, check, timeout=900):
-    """Restart, one at a time, the pods created before `older_than` (so a resumed run skips the ones it
-    already restarted). After each: wait until all are Ready, `check(new pod)` (stops the run if it
-    fails), then let it warm up before the next."""
+def pods_older_than(cluster, prefix, moment):
+    return sorted(name for name, (_, created) in cluster.pods(prefix, created=True).items() if created < moment)
+
+
+def restart_one_by_one(cluster, prefix, todo, check, timeout=900):
+    """Restart the pods in `todo`, one at a time. After each: wait until all are Ready, `check(new pod)`
+    (stops the run if it fails), then let it warm up before the next."""
     current = cluster.pods(prefix, created=True)
-    total = len(current)
-    todo = sorted(name for name, (_, created) in current.items() if created < older_than)
-    if not todo:
-        print("  every web pod was already restarted")
+    total = sum(ready for ready, _ in current.values())  # not all pods: a deploy may be bringing up extra ones
     for i, name in enumerate(todo, 1):
         print(f"  [{i}/{len(todo)}] restarting {name}")
         before = set(current)
@@ -246,7 +259,9 @@ def restart_one_by_one(cluster, prefix, older_than, check, timeout=900):
             if name not in current and sum(ready for ready, _ in current.values()) >= total:
                 break
             if time.time() > deadline:
-                raise SystemExit(f"{prefix}*: not back to {total} Ready pods after {timeout}s; stopping here")
+                raise SystemExit(
+                    f"{prefix}*: not back to {total} Ready pods after {timeout}s; stopping here (--resume continues)"
+                )
             time.sleep(5)
         for new in sorted(set(current) - before):
             check(new)
@@ -440,19 +455,37 @@ def refresh(target, run_dir, run, expect_present, done_status):
         run["refresh_started"] = datetime.datetime.now(datetime.UTC).isoformat()
         save_run(run_dir, run)
     started = datetime.datetime.fromisoformat(run["refresh_started"])
-    print("Dropping the shared-cache keys new processes read ...")
-    prepare_args = {"keys": book_copy.SHARED_CACHE_KEYS}
-    run_script(cluster, cluster.ready_pod(target["web_pods"]), "prepare", prepare_args, "PREPARE_RESULT")
-    print(f"Restarting {target['web_pods']}* one at a time, {POD_WARMUP_SECONDS // 60} minutes apart ...")
-    restart_one_by_one(
-        cluster, target["web_pods"], started, lambda pod: check_pod(target, run_dir, run, expect_present, pod)
-    )
+
+    def drop_keys_and_restart(pods):
+        # Always together: only a starting process rebuilds the dropped keys.
+        print("Dropping the shared-cache keys new processes read ...")
+        prepare_args = {"keys": book_copy.SHARED_CACHE_KEYS}
+        run_script(cluster, cluster.ready_pod(target["web_pods"]), "prepare", prepare_args, "PREPARE_RESULT")
+        restart_one_by_one(
+            cluster, target["web_pods"], pods, lambda pod: check_pod(target, run_dir, run, expect_present, pod)
+        )
+
+    def finish():
+        finish_args = {"titles": run["books"], "expect_present": expect_present}
+        result = run_script(cluster, cluster.ready_pod(target["web_pods"]), "finish", finish_args, "FINISH_RESULT")
+        print("Finished:", result)
+        return result
+
+    todo = pods_older_than(cluster, target["web_pods"], started)
+    if todo:
+        print(f"Restarting {target['web_pods']}* one at a time, {POD_WARMUP_SECONDS // 60} minutes apart ...")
+        drop_keys_and_restart(todo)
+    else:
+        print("Every web pod was already restarted.")
     print("Checking every web pod ...")
     for pod in sorted(cluster.pods(target["web_pods"])):
         check_pod(target, run_dir, run, expect_present, pod)
-    finish_args = {"titles": run["books"], "expect_present": expect_present}
-    result = run_script(cluster, cluster.ready_pod(target["web_pods"]), "finish", finish_args, "FINISH_RESULT")
-    print("Finished:", result)
+    result = finish()
+    if result["toc_wrong"]:
+        # A text saved on a not-yet-restarted process publishes that process's old TOC to everyone.
+        print("The shared TOC is stale; one more pod restart to rebuild it ...")
+        drop_keys_and_restart([cluster.ready_pod(target["web_pods"])])
+        result = finish()
     if result.get("varnish_ban_failed"):
         print(
             f"WARNING: Varnish ban failed for {result['varnish_ban_failed']}; their cached pages expire on their own TTL."
@@ -528,12 +561,23 @@ def undo(args, connections):
         raise SystemExit("this run was already undone")
     target = target_for(run.get("target"))
     _, dst = target_db(target, args, connections)
-    n = sum(len(ids) for ids in run["inserted"].values())
+    print("Checking what else came to depend on this run's documents ...")
+    plan = book_copy.plan_undo(dst, run["inserted"])
+    if plan.blockers:
+        raise SystemExit(
+            "Nothing was deleted; undoing would break books outside this run (remove those first):\n  "
+            + "\n  ".join(plan.blockers)
+        )
+    for warning in plan.warnings:
+        print(f"  WARNING {warning}")
+    if plan.kept_names:
+        print(f"  keeping, used outside this run: {', '.join(plan.kept_names)}")
+    n = sum(len(ids) for ids in run["inserted"].values()) - sum(len(ids) for ids in plan.keep.values())
     if input(f"Delete the {n} documents this run inserted into {target['name']}? type 'undo': ") != "undo":
         raise SystemExit("aborted")
     run["status"] = "undoing"
     save_run(args.undo, run)
-    print("Deleted:", book_copy.undo(dst, run["inserted"]))
+    print("Deleted:", book_copy.undo(dst, run["inserted"], plan.keep))
     run["status"] = "undone, refreshing"
     # A copy whose refresh stopped part way left its own start time; pods it restarted hold the books
     # too, so the undo's refresh must restart every pod, not resume the copy's.

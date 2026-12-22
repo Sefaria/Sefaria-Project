@@ -90,6 +90,8 @@ never written).
 4. **Refresh without a cache bump**: drop the shared-cache keys a starting process reads, restart the web
    pods one at a time (each checked to serve the books from its own gunicorn, then 10 minutes to warm up --
    ~70 minutes on prod), check every pod and the TOC, re-stamp `data.js`, ban the titles in Varnish.
+   If the shared TOC lacks the books (a text saved on a not-yet-restarted process publishes that process's old
+   TOC), one more pod is restarted to rebuild it.
 
 ```bash
 export SEFARIA_PROD_JUMP=<user>@<jump host>        # not in the repo (public)
@@ -101,11 +103,17 @@ python scripts/copy_books_to_prod.py --resume <run dir>           # finish a run
 ```
 
 Gotchas: link queries must start with a plain `^title` prefix -- any `|` in a `$regex` makes Mongo scan all
-links. A sleeping (scaled-to-zero) cauldron has no web pod; open its URL first. Tasks and name-service pods
-are not restarted (they learn the books on their next restart). Not copied: topic links, marked-up chunks,
-manuscripts, history. `--undo` does not remove search documents the cron already indexed; they drop out at
-the next full search rebuild. Needs `SharedCacheMiddleware` adopting the shared `last_cached` (else browsers keep an
-old `data.js` TOC).
+links. A sleeping (scaled-to-zero) cauldron has no web pod; open its URL first. Not copied: topic links,
+marked-up chunks, manuscripts, history. Needs `SharedCacheMiddleware` adopting the shared `last_cached` (else
+browsers keep an old `data.js` TOC).
+
+Tasks and name-service pods are not restarted; they learn the books on their next restart. Until then, a version
+POSTed through the API runs on a tasks pod and publishes that pod's old TOC, so the new books drop out of the
+site's TOC: `/admin/reset/toc` puts them back.
+
+`--undo` keeps terms and categories that other books use by then, refuses if another book is a commentary on one
+of the run's books, and warns about versions and links added since. It does not remove search documents the cron
+already indexed; they drop out at the next full search rebuild.
 
 ## Common Patterns
 

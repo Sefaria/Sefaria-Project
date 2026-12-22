@@ -4,8 +4,9 @@ Runs in a destination web pod after every web pod restarted, no library. Argumen
 
 - Checks the rebuilt shared TOC has the books (after a copy) or doesn't (after an undo), comparing whole
   leaf titles of the parsed TOC.
-- If so, re-stamps data.js: pages link /data.<last_cached>.js (cached a year), and during the restarts an
-  old pod could render the new stamp with its old TOC.
+- If so, has every process re-read the shared TOC (cheap: a Redis read each, no index-map rebuild), since one
+  may still hold a stale TOC that an old pod published during the restarts. Then re-stamps data.js: pages
+  link /data.<last_cached>.js (cached a year), and an old pod could have rendered it with its old TOC.
 - Bans the titles in Varnish, which also clears "No book named" answers cached from old pods during the
   restarts; a ban that fails is reported, not counted.
 """
@@ -20,7 +21,7 @@ import time
 import django
 
 django.setup()
-from sefaria.settings import USE_VARNISH
+from sefaria.settings import GENCACHE_CHECK_INTERVAL_SECONDS, USE_VARNISH
 from sefaria.system import cache as scache
 
 
@@ -47,6 +48,9 @@ in_toc = toc_titles(json.loads(scache.get_shared_cache_elem("toc_json") or "[]")
 wrong = [t for t in titles if (t in in_toc) != expect_present]
 result = {"toc_wrong": wrong}
 if not wrong:
+    for key in ("toc", "toc_with_authors", "toc_json"):
+        scache.gen_cache.invalidate(key)
+    time.sleep(GENCACHE_CHECK_INTERVAL_SECONDS + 1)  # every process has noticed before anyone asks for the new stamp
     scache.set_shared_cache_elem("last_cached", time.time())
     result["data_js_restamped"] = True
 if USE_VARNISH:
