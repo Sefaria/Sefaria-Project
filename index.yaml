@@ -347,6 +347,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.4-sc-47682-merging-accounts-broken-after-m-70b5011.1.tgz
     version: 0.98.4-sc-47682-merging-accounts-broken-after-m-70b5011.1
   - apiVersion: v2
+    appVersion: v8.0.0
+    created: "2026-12-22T12:14:31.276958913Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: f6ed5fa13cdac8648a5b8632776643b7d8a1f82577dd03b6e760ac49ee2f4f13
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.98.4-feattest-mailbox-25ea037.1.tgz
+    version: 0.98.4-feattest-mailbox-25ea037.1
+  - apiVersion: v2
     appVersion: v7.28.8
     created: "2026-12-21T15:01:01.008210855Z"
     description: Chart to deploy complete Sefaria environment
@@ -28305,4 +28320,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-22T12:11:12.3193147Z"
+generated: "2026-12-22T12:14:31.272875687Z"
