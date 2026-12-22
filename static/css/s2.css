@@ -18694,6 +18694,9 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .devE-usageMini > span { display: block; height: 100%; background: #3fa26a; /* green-700 */ }
 .devPocPage .devE-usageLine.is-mid .devE-usageMini > span { background: #e6b624; /* feedback-warning */ }
 .devPocPage .devE-usageLine.is-high .devE-usageMini > span { background: #c03522; /* feedback-error */ }
+.devPocPage .devE-usageShare { display: inline-flex; align-items: center; gap: 8px; }
+.devPocPage .devE-usageLine .devPocInfoButton { margin: 0; color: #707070; /* text-muted */ }
+.devPocPage .devE-usageLine .devPocInfoButton:hover { color: #18345d; /* action-primary */ }
 .devPocPage .devE-usageDot { color: #cccccc; /* gray-300 */ }
 .devPocPage .devE-usageReset { color: #707070; /* text-muted */ }
 .devPocPage .devE-usageChip { display: inline-flex; align-items: center; margin-inline-start: 8px; padding: 0 8px; border-radius: 4px; background: #f9ebe9; color: #c03522; font-size: 12px; line-height: 20px; font-weight: 500; vertical-align: middle; /* feedback-error-background, feedback-error-text */ }
@@ -19204,7 +19207,12 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   .devPocPage .devE-projExtras .devE-chips, .devPocPage .devE-projExtras:not(:has(.devE-usageLine)), .devPocPage .devE-actions > .devE-quiet { display: none; }
   /* The usage line reads as one of the project's facts, above the full-width Add key. */
   .devPocPage .devE-projExtras { margin-top: -4px; }
-  .devPocPage .devE-usageLine { column-gap: 6px; /* the Hebrew line fits on one row at 390px */ }
+  /* A full-width bar, with the words under it: the share at the start, the reset date at the end, or below
+     the share where both don't fit. */
+  .devPocPage .devE-usageLine { width: 100%; justify-content: space-between; }
+  .devPocPage .devE-usageMini { flex: 1 1 100%; width: 100%; }
+  .devPocPage .devE-usageDot { display: none; }
+  .devPocPage .devE-usageLine .devE-tipWrap .devE-tip { display: none; }
   .devPocPage .devE-projSide { order: 1; }
   .devPocPage .devE-projSide, .devPocPage .devE-actions, .devPocPage .devE-actions .devE-tipWrap { width: 100%; }
   .devPocPage .devE-actions .devE-pill { width: 100%; justify-content: center; }

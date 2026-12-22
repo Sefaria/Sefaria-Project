@@ -2371,8 +2371,10 @@ const EUsageChip = ({ usage }) => {
     </span>
   );
 };
-const EUsage = ({ usage, projectName }) => {
+/* The ? is a link rather than a tip button, so a tap on a phone, which has no hover, goes straight to the article. */
+const EUsage = ({ usage, project }) => {
   const { pct, date, level } = eUsageLevel(usage);
+  const tip = 'devEUsageTip-' + project.id;
   return (
     <div className={'devE-usageLine is-' + level}>
       <span
@@ -2381,12 +2383,29 @@ const EUsage = ({ usage, projectName }) => {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        aria-label={vK('developer.home.limits.meter.aria', { project_name: projectName })}
+        aria-label={vK('developer.home.limits.meter.aria', { project_name: project.name })}
         aria-valuetext={vK('developer.home.limits.meter.value.aria', { pct, date })}
       >
         <span style={{ width: pct + '%' }} />
       </span>
-      <span aria-hidden="true">{tK('developer.home.limits.used', { pct })}</span>
+      <span className="devE-usageShare">
+        <span aria-hidden="true">{tK('developer.home.limits.used', { pct })}</span>
+        <ETipWrap>
+          <a
+            className="devPocInfoButton"
+            href={vK('developer.home.limits.learn_more.url')}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={vK('developer.home.limits.learn_more.aria')}
+            aria-describedby={tip}
+          >
+            <HelpIcon />
+          </a>
+          <span className="devPocPopover devE-tip" id={tip} role="tooltip">
+            {tK('developer.home.limits.learn_more.tip')}
+          </span>
+        </ETipWrap>
+      </span>
       <span className="devE-usageDot" aria-hidden="true">
         ·
       </span>
@@ -3911,7 +3930,7 @@ const EHome = ({
                       </ETipWrap>
                     )}
                   </span>
-                  {showUsage ? <EUsage usage={usage} projectName={project.name} /> : null}
+                  {showUsage ? <EUsage usage={usage} project={project} /> : null}
                 </div>
               </div>
               {/* A project with no keys shows only its header, no empty table. */}

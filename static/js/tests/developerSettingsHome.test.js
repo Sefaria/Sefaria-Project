@@ -138,7 +138,10 @@ describe('the home page', () => {
   it('shows the monthly usage the API sends, with a chip near the limit', () => {
     const usage = { semanticSearch: { used: 94000, limit: 100000, resetsAt: '2027-01-10T00:00:00Z' } };
     openHome({ projects: [project(1, { keys: [key(1)], usage })] });
-    expect(screen.getByText('94% of monthly limit')).toBeTruthy();
+    expect(screen.getByText("94% of project's monthly limit")).toBeTruthy();
+    const help = screen.getByRole('link', { name: /About monthly limits/ });
+    expect(help.getAttribute('href')).toMatch(/^https:\/\/help\.sefaria\.org\//);
+    expect(help.getAttribute('target')).toBe('_blank');
     expect(screen.getByText('Almost at the limit')).toBeTruthy();
     expect(screen.queryByText(/Cauldron test settings/i)).toBeNull();
   });
