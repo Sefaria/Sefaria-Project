@@ -31,6 +31,9 @@ describe('LearningCalendar', () => {
       expect(html).toContain(s)
     );
     expect(html).not.toContain('Not shown');
+    // Collapsed at first: only two of the holiday's sections
+    expect(html).toContain('Essays');
+    expect(html).not.toContain('Special Readings');
   });
 
   it('leaves out the Today and This Week cards when there are no calendars', () => {
