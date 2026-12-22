@@ -230,3 +230,20 @@ def test_mongo_is_read_only():
         m["c"].insert_one({})
     with pytest.raises(FrameworkError):
         m["c"].aggregate([{"$out": "x"}])
+
+
+def test_loaders_leave_unreleased_records_out():
+    """Postgres has no `unreleased` flag: a loaded unreleased record would be public."""
+    import mongomock
+
+    db = mongomock.MongoClient().db
+    for name in ("texts", "topics"):
+        db[name].insert_many([{"title": "A"}, {"title": "B", "unreleased": True}])
+    m = ReadOnlyMongo(db)
+    assert [d["title"] for d in m.texts.find()] == ["A"]
+    assert [d["title"] for d in m["texts"].find({"title": {"$in": ["A", "B"]}}, {"title": 1})] == ["A"]
+    assert m.texts.find_one({"title": "B"}) is None
+    assert m.texts.count_documents({}) == m.texts.estimated_document_count() == 1
+    assert m.texts.distinct("title") == ["A"]
+    assert [d["title"] for d in m.texts.aggregate([{"$project": {"title": 1}}])] == ["A"]
+    assert m.topics.count_documents({}) == 2  # a collection without the flag is read as it is

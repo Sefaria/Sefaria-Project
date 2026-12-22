@@ -19,6 +19,7 @@ import { AssetPanel } from "../assets/AssetPanel";
 import styles from "./Workspace.module.css";
 import { WorkspaceNavProvider } from "./navigation";
 import { PanelLinksProvider } from "./links";
+import { PhoneSheetTabs, activeSheetTab } from "./PhoneSheet";
 
 /**
  * Everything on screen for a reader URL: the panels in the URL, arranged by the workspace layout and sized by
@@ -52,6 +53,12 @@ export function Workspace({ data }: { data: WorkspaceRouteData }) {
   const phonePanel = focus.applied ? order.find((pid) => (ws.panels[pid]?.key ?? pid) === focus.applied) : undefined;
   const phoneShows = phonePanel && phonePanel !== order[0] && /^[\w-]+$/.test(phonePanel) ? phonePanel : undefined;
 
+  // A phone shows the first asset panel in the bottom area (SHL-096); with the first panel's sidebar open too, a switch picks which.
+  const phoneAsset = order.find((pid) => ws.panels[pid]?.kind === "asset");
+  const first = ws.panels[order[0]!];
+  const sidebarOpen = !!phoneAsset && first?.kind === "text" && first.asides.length > 0;
+  const sheetTab = sidebarOpen ? activeSheetTab(ws) : "asset";
+
   if (!layout) return null;
   return (
     <WorkspaceNavProvider>
@@ -60,13 +67,21 @@ export function Workspace({ data }: { data: WorkspaceRouteData }) {
         // same breakpoint as Workspace.module.css's phone rules; only rendered after an apply, so never part of the server render
         <style>{`@media (max-width: 842px){[data-phone-panel="${phoneShows}"]>[data-direction]>div:first-child{display:none}[data-phone-panel="${phoneShows}"]>[data-direction]>div:has([data-leaf="${phoneShows}"]){display:block}}`}</style>
       )}
-      <div className={styles.workspace} data-phone-panel={phoneShows} onPointerDownCapture={focus.onInteract} onFocusCapture={focus.onInteract}>
+      <div
+        className={styles.workspace}
+        data-phone-panel={phoneShows}
+        data-phone-asset={phoneAsset && !phoneShows ? "true" : undefined}
+        data-phone-sheet={phoneAsset && !phoneShows ? sheetTab : undefined}
+        onPointerDownCapture={focus.onInteract}
+        onFocusCapture={focus.onInteract}
+      >
+        {phoneAsset && !phoneShows && sidebarOpen ? <PhoneSheetTabs active={sheetTab} /> : null}
         <SplitView<PanelId>
           node={layout as LayoutNode<PanelId>}
           minLeafSize={MIN_PANEL_WIDTH}
           label={order.length > 1 ? "Open texts" : undefined}
           leafKey={(id) => ws.panels[id]?.key ?? id}
-          renderLeaf={(id) => <PanelHost panel={ws.panels[id]!} data={data} innerSizes={sizes.inner[order.indexOf(id)]} alone={order.length === 1} />}
+          renderLeaf={(id) => <PanelHost panel={ws.panels[id]!} data={data} innerSizes={sizes.inner[order.indexOf(id)]} alone={order.length === 1} phoneSheet={id === phoneAsset} />}
         />
       </div>
       </PanelLinksProvider>
@@ -115,12 +130,12 @@ function usePanelFocus(panels: Record<PanelId, PanelState>) {
 }
 
 /** One panel: picks the component for its kind (more kinds — sheets, menus, search — plug in here). */
-function PanelHost({ panel, data, innerSizes, alone }: { panel: PanelState; data: WorkspaceRouteData; innerSizes?: number[]; alone: boolean }) {
+function PanelHost({ panel, data, innerSizes, alone, phoneSheet }: { panel: PanelState; data: WorkspaceRouteData; innerSizes?: number[]; alone: boolean; phoneSheet?: boolean }) {
   // an asset brings its own page in its frame: nothing for the loader to load (SHL-093)
   if (panel.kind === "asset") {
     return (
       <ReportingBoundary name="asset-panel" resetKey={panel.asset} fallback={() => <ErrorState title={<InterfaceText en="Something went wrong!" he="ארעה תקלה במערכת." />} />}>
-        <AssetPanel panel={panel} />
+        <AssetPanel panel={panel} phoneSheet={phoneSheet} />
       </ReportingBoundary>
     );
   }

@@ -96,6 +96,9 @@ spec:
     varnish:
       logging: {}
       replicaCount: 1
+      # Store JSON gzipped (~5-10x smaller), so the same storage holds more objects
+      # (see the gzipJson comment in helm-chart/sefaria/values.yaml).
+      gzipJson: true
       resources:
         requests:
           memory: "17Gi"
@@ -104,12 +107,16 @@ spec:
           memory: "18Gi"
           cpu: "1500m"
       tuning:
-        # The varnish store plus Varnish's ~24% allocator overhead must stay under the 18Gi
-        # limit. 14440m left only ~0.5GiB of headroom, so the kubelet OOMKilled the single
-        # varnish pod about daily and every restart returned origin 502/503/504 to readers.
-        # 13056m is ~75% of the 17Gi request (the rule in helm-chart/sefaria/values.yaml)
-        # and leaves ~2GiB of headroom, so the store nukes LRU instead of the pod being killed.
-        malloc: "13056m"
+        # Sizing rule: malloc x 1.4 must stay under 90% of the memory limit. The pod uses 26-39%
+        # more memory than the store, measured with and without gzipJson, so gzip is not the cause.
+        # 14440m: the kubelet OOMKilled the single varnish pod about daily, and every restart
+        # returned origin 502/503/504 to readers.
+        # 13056m (~75% of the 17Gi request): still too big. The pod ran at 91-97% of the limit
+        # and was killed at 98% on 2026-12-09, and reached 18.4-18.6GB (~96%) on 2026-12-14.
+        # 11776m: the pod stays at 16.0-16.6GB (~85% of the limit) with the store full, so the
+        # store nukes LRU instead of the pod being OOMKilled.
+        # More in docs/runbooks/performance-triage.md (Varnish, "Sizing rule").
+        malloc: "11776m"
         nuke_limit: "400"
         thread_pools: 2
         thread_pool_max: 5000
@@ -294,6 +301,7 @@ spec:
       SITE_PACKAGE: "sites.sefaria"
       DEFAULT_FROM_EMAIL: "Sefaria <hello@sefaria.org>"
       SERVER_EMAIL: "dev@sefaria.org"
+      POWERED_BY_SUBMISSION_EMAIL: "developers@sefaria.org"
       CRM_TYPE: "SALESFORCE"
       FAIL_GRACEFULLY: "True"
       SESSION_COOKIE_DOMAIN: ".sefaria.org"
@@ -305,4 +313,4 @@ spec:
       CSRF_COOKIE_SAMESITE: "Lax"
       # Pinned here on purpose, so that developer settings in prod change only through this file, never through a chart default.
       DEVELOPER_SETTINGS_ENABLED: "True"
-      DEVELOPER_SETTINGS_STAFF_ONLY: "True"
+      DEVELOPER_SETTINGS_STAFF_ONLY: "False"

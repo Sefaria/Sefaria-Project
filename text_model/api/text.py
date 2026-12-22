@@ -63,7 +63,7 @@ def parse_ref(tref):
     from sefaria.model import Ref
 
     try:
-        return Ref.instantiate_ref_with_legacy_parse_fallback(tref).default_child_ref()
+        return Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False).default_child_ref()
     except InputError as error:
         raise TmNotFound(getattr(error, "message", None) or str(error)) from None
     except (AssertionError, AttributeError, IndexError, KeyError, ValueError) as error:  # a malformed address

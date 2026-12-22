@@ -920,7 +920,7 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
           leafId === MAIN ? (
             main
           ) : view ? (
-            <div className={styles.aside} ref={asideBox}>
+            <div className={styles.aside} ref={asideBox} data-aside-sheet="">
               <ConnectionsPane
                 view={view}
                 hrefFor={hrefFor}

@@ -23,6 +23,7 @@ django.setup()
 from collections import defaultdict
 
 from sefaria.model import *
+from sefaria.model.abstract import public_query
 from sefaria.model.text import AbstractIndex
 from sefaria.system.database import db
 from sefaria.system.exceptions import InputError
@@ -390,7 +391,7 @@ def _all_version_documents():
     documents of the read face, one work at a time (a version's text is built when it is read and is not kept after
     its work is done)."""
     if not Version._on_postgres():
-        yield from db.texts.find()
+        yield from db.texts.find(public_query())
         return
     collection = Version._collection()
     for title in collection.find({}, {"title": 1}).distinct("title"):
@@ -411,7 +412,11 @@ def prepare_merged_text_for_export(title, lang=None):
         "versionTitle": "merged",
         "versionSource": "https://www.sefaria.org/%s" % title.replace(" ", "_"),
     }
-    text_docs = Version._collection().find({"title": title, "language": lang}).sort([["priority", -1], ["_id", 1]])
+    text_docs = (
+        Version._collection()
+        .find(Version.visible_query({"title": title, "language": lang}))
+        .sort([["priority", -1], ["_id", 1]])
+    )
 
     # Exclude copyrighted docs from merging
     text_docs = [text for text in text_docs if not text_is_copyright(text)]
@@ -457,7 +462,7 @@ def export_all_merged():
     Iterate through all index records and exports a merged text for each.
     """
     # MongoDB's `texts`, or the Postgres face (metadata only: no text is read for the list of titles)
-    texts = Version._collection().find({}, {"title": 1}).distinct("title")
+    texts = Version._collection().find(Version.visible_query(), {"title": 1}).distinct("title")
 
     for title in texts:
         try:
@@ -524,7 +529,7 @@ def export_links():
 
         links = iter_link_documents()
     else:
-        links = db.links.find().sort([["refs.0", 1]])
+        links = db.links.find(public_query()).sort([["refs.0", 1]])
     new_links_file_size = 300000
     for i, link in enumerate(links):
         if i % new_links_file_size == 0:

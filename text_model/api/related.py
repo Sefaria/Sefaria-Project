@@ -26,7 +26,7 @@ def _resources(tref, kinds=None, check=None) -> RefResources:
     from text_model.repository.mongo_face import UnsupportedQuery
 
     try:
-        oref = Ref(tref)
+        oref = Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False)
     except (BookNameError, PartialRefInputError):
         raise
     except InputError as error:

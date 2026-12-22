@@ -1756,15 +1756,6 @@ Sefaria = extend(Sefaria, {
     }
     return ref ? this.getRefFromCache(ref) : null;
   },
-  openTransBannerApplies: (book, textLanguage) => {
-    /**
-     * Should we display OpenTransBanner?
-     * Return `true` if `book`s corpus is Tanakh, Mishnah or Bavli AND textLanguage isn't Hebrew
-     */
-    const applicableCorpora = ['Tanakh', 'Mishnah', 'Bavli'];
-    const currCorpus = Sefaria.index(book)?.corpus;
-    return textLanguage !== 'hebrew' && applicableCorpora.indexOf(currCorpus) !== -1;
-  },
   _lookups: {},
   buildQueryString(params) {
     // params is an object where value is string or array of strings
@@ -3072,6 +3063,10 @@ Sefaria = extend(Sefaria, {
     const object = Sefaria.tocObjectByCategories(cats);
     return object ? Sefaria.util.clone(object.contents) : [];
   },
+  isSiddur: function (categories) {
+    // The Siddurim (Liturgy > Siddur) have Siddur as their last category
+    return categories?.slice(-1)[0] === 'Siddur';
+  },
   categoryAttribution: function (categories) {
     var attributions = [
       {
@@ -3248,10 +3243,11 @@ Sefaria = extend(Sefaria, {
     }
     return trimmed;
   },
-  saveUserHistory: function (history_item) {
+  saveUserHistory: function (history_item, { beacon = false } = {}) {
     // history_item contains:
     // `ref`, `book`, `versions`, `sheet_title`, `sheet_owner``
     // optionally: `secondary`, `he_ref`, `language`
+    // `beacon`: send with navigator.sendBeacon, for a save made while the page unloads.
     if (!Sefaria.is_history_enabled || !history_item) {
       return;
     }
@@ -3260,14 +3256,17 @@ Sefaria = extend(Sefaria, {
       h.time_stamp = Sefaria.util.epoch_time();
     }
     if (Sefaria._uid) {
-      $.post(
-        Sefaria.apiHost + '/api/profile/sync?no_return=1&annotate=1',
-        { user_history: JSON.stringify(history_item_array) },
-        (data) => {
+      const syncUrl = `${Sefaria.apiHost}/api/profile/sync?no_return=1`;
+      const user_history = JSON.stringify(history_item_array);
+      if (beacon && navigator.sendBeacon) {
+        // A beacon can't set the CSRF header, so the token goes in the form body.
+        navigator.sendBeacon(syncUrl, new URLSearchParams({ user_history, csrfmiddlewaretoken: getCsrfToken() }));
+      } else {
+        $.post(`${syncUrl}&annotate=1`, { user_history }, (data) => {
           // Insert new items to beginning of history
           Sefaria.userHistory.items = data.created.concat(Sefaria.userHistory.items);
-        }
-      );
+        });
+      }
     } else {
       // we need to get the heRef for each history item
       Promise.all(
@@ -4458,6 +4457,7 @@ Sefaria.unpackBaseProps = function (props) {
     '_email',
     'slug',
     'is_moderator',
+    'show_unreleased',
     'is_editor',
     'is_sustainer',
     'donor_status',

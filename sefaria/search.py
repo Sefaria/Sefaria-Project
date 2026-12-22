@@ -1215,7 +1215,9 @@ class TextIndexer:
             for attempt in range(MAX_RETRY_ATTEMPTS + 1):
                 try:
                     # MongoDB's `texts`, or the Postgres face (metadata only: no text is read)
-                    for v in Version._collection().find({}, {"title": 1, "versionTitle": 1, "language": 1}):
+                    for v in Version._collection().find(
+                        Version.visible_query(), {"title": 1, "versionTitle": 1, "language": 1}
+                    ):
                         if (v.get("title"), v.get("versionTitle"), v.get("language")) in cls.version_priority_map:
                             keys.add((v.get("title"), v.get("language")))
                     break
@@ -2554,7 +2556,7 @@ def add_recent_to_queue(ndays):
     """
     cutoff = datetime.now() - timedelta(days=ndays)
     query = {"date": {"$gt": cutoff}, "rev_type": {"$in": ["add text", "edit text"]}}
-    activity = History._collection().find(query)  # MongoDB's `history`, or the Postgres face
+    activity = History._collection().find(History.visible_query(query))  # MongoDB's `history`, or the Postgres face
     refs = set()
     for a in activity:
         refs.add((a.get("ref"), a.get("version"), a.get("language")))

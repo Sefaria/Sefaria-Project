@@ -9,6 +9,7 @@ What the framework gives a domain:
 
 * `ctx.mongo`: the Sefaria Mongo database (`sefaria.system.database.db`) behind a read-only wrapper: only find,
   find_one, count_documents, estimated_document_count, distinct and aggregate (without `$out`/`$merge`) are allowed.
+  Records marked `unreleased` are left out of every read: Postgres cannot hide them.
 * `ctx.conn`: a psycopg2 connection to the `text_model` alias (settings from Django, so env-configured), used for
   model rows; one transaction per unit of work.
 * `ctx.ids`: stable id maps (Mongo key -> integer id) persisted in `text_model_migration.id_map`; ids are drawn from
@@ -122,22 +123,41 @@ class FrameworkError(Exception):
 
 _READ_METHODS = {"find", "find_one", "count_documents", "estimated_document_count", "distinct", "aggregate", "name"}
 
+# Collections whose documents may carry `unreleased: True` (sefaria/model/abstract.py, `has_release_flag`). Postgres has
+# no such flag, so a loaded record would be public: every read of the loaders leaves unreleased records out.
+RELEASE_FLAG_COLLECTIONS = {"category", "index", "texts", "links", "history"}
+RELEASED = {"unreleased": {"$ne": True}}
+
+
+def released(query=None) -> dict:
+    return {"$and": [query, RELEASED]} if query else RELEASED
+
 
 class ReadOnlyCollection:
-    def __init__(self, collection):
+    def __init__(self, collection, released_only=False):
         self._c = collection
+        self._released_only = released_only
 
     def __getattr__(self, name):
         if name not in _READ_METHODS:
             raise FrameworkError(f"Mongo is read-only for the loaders: {self._c.name}.{name} is not allowed")
         if name == "aggregate":
             return self._aggregate
-        return getattr(self._c, name)
+        method = getattr(self._c, name)
+        if not self._released_only or name == "name":
+            return method
+        if name == "estimated_document_count":
+            return lambda: method() - self._c.count_documents({"unreleased": True})
+        if name == "distinct":
+            return lambda key, query=None, *args, **kwargs: method(key, released(query), *args, **kwargs)
+        return lambda query=None, *args, **kwargs: method(released(query), *args, **kwargs)
 
     def _aggregate(self, pipeline, *args, **kwargs):
         for stage in pipeline:
             if "$out" in stage or "$merge" in stage:
                 raise FrameworkError("Mongo is read-only for the loaders: $out/$merge are not allowed")
+        if self._released_only:
+            pipeline = [{"$match": RELEASED}, *pipeline]
         return self._c.aggregate(pipeline, *args, **kwargs)
 
 
@@ -146,12 +166,12 @@ class ReadOnlyMongo:
         self._db = db
 
     def __getitem__(self, name) -> ReadOnlyCollection:
-        return ReadOnlyCollection(self._db[name])
+        return ReadOnlyCollection(self._db[name], released_only=name in RELEASE_FLAG_COLLECTIONS)
 
     def __getattr__(self, name) -> ReadOnlyCollection:
         if name.startswith("_"):
             raise AttributeError(name)
-        return ReadOnlyCollection(self._db[name])
+        return self[name]
 
 
 # --------------------------------------------------------------------------------------------------------------------

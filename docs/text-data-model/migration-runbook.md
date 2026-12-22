@@ -93,6 +93,12 @@ SEFARIA_TEXT_BACKEND=postgres ./venv/bin/pytest sefaria/model/tests/orm_read_par
 ./venv/bin/python scripts/relational_text_model/link_count_expectations.py --census docs/text-data-model/reports/links_expanded_refs.csv --out sefaria/tests/parity/expected_link_counts.json
 ```
 
+**Unreleased records** (`unreleased: True` on categories, books, versions, links and history; `sefaria/model/abstract.py`)
+are not stored in Postgres. The loaders leave them out of every read (`migration/base.py`, `ReadOnlyCollection`), saving
+one on Postgres is refused, and `sefaria/helper/release.py` answers an error there. So Postgres serves released content
+only, also where `SHOW_UNRELEASED_CONTENT` is on. A copy loaded by code older than this rule may hold unreleased
+records as public ones: check MongoDB for any, and reload if there are.
+
 ### Derived data for reads: check and rebuild (complete-model.md Decided 57, 59, 62, 65)
 
 Stored derived data is kept by the write path and rewritten at the end of a load; each has a command that compares it

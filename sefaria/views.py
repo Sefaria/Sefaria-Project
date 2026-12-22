@@ -2110,7 +2110,7 @@ def _get_text_version_file(format, title, lang, versionTitle):
             assert not version.is_copyrighted(), "Cowardly refusing to export copyrighted text."
             content = export_version_csv(index, [version])
         else:
-            version_object = Version._collection().find_one(version_query)
+            version_object = Version._collection().find_one(Version.visible_query(version_query))
             assert version_object, f"Can not find version of {title} in {lang}: {versionTitle}"
             assert not text_is_copyright(version_object), "Cowardly refusing to export copyrighted text."
 
@@ -2166,7 +2166,7 @@ def version_indices_api(request):
     query = {"versionTitle": version_title}
     if language:
         query["language"] = language
-    indices = Version._collection().find(query).distinct("title")
+    indices = Version._collection().find(Version.visible_query(query)).distinct("title")
     sorted_indices = sorted(indices)
 
     # Build metadata with categories for each index
@@ -2382,7 +2382,9 @@ def version_bulk_delete_api(request):
             # Capture language before delete since it's needed for history + varnish
             lang = version.language
             version.delete()
-            record_version_deletion(index_title, version_title, lang, request.user.id)
+            record_version_deletion(
+                index_title, version_title, lang, request.user.id, unreleased=version.is_unreleased()
+            )
 
             if USE_VARNISH:
                 try:

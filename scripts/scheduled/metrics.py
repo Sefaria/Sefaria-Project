@@ -26,7 +26,7 @@ contributors = contributors.union(set(db.sheets.find({"status": "public"}).disti
 contributors = len(contributors)
 
 # Number of Links
-links = LinkSet().count()
+links = Link._collection().count_documents({})
 
 # Number of Source sheets
 sheets = db.sheets.count_documents({})

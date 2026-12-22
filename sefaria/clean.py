@@ -85,7 +85,9 @@ def remove_old_counts():
         # the stored state is a row of its work (ON DELETE CASCADE) and is rewritten by every text write: a state
         # without an index, or of an index without versions, cannot be left behind
         return
-    counts = db.vstate.find({}, {"title": 1})
+    # Public processes cannot resolve unreleased books, so they would look orphaned: never touch them.
+    hidden_titles = db.index.distinct("title", {"unreleased": True})
+    counts = db.vstate.find({"title": {"$nin": hidden_titles}}, {"title": 1})
     for count in counts:
         if count.get("title", None):
             print("Checking " + count["title"])

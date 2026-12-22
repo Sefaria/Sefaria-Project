@@ -774,6 +774,8 @@ def cascade(
     generic_rewrite(NoteSet(construct_query("ref", identifier)))
     print("Updating User History")
     generic_rewrite(UserHistorySet(construct_query("ref", identifier)))
+    print("Updating User Last Places")
+    generic_rewrite(UserLastPlaceSet(construct_query("ref", identifier)))
     print("Updating Ref Data")
     generic_rewrite(RefDataSet(construct_query("ref", identifier)))
     print("Updating Topic Links")
