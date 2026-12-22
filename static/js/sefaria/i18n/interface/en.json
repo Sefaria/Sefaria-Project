@@ -1095,5 +1095,6 @@
     "assistant_settings.clear_instructions_dialog.body": "Your instructions will be deleted, and the assistant will stop following them from your next question. This can’t be undone.",
     "assistant_settings.clear_instructions_dialog.confirm.button": "Clear instructions",
     "currently_learning.load_error": "We couldn't load your history right now.",
-    "currently_learning.try_again": "Try again"
+    "currently_learning.try_again": "Try again",
+    "developer.common.api_keys_learn.link": "Learn about API keys"
 }
