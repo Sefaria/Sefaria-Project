@@ -379,7 +379,7 @@ Defaults: ReaderApp.jsx:976-993 (client fallback) and reader/views.py:353-364 (S
 - `.enInHe` 83% (149).
 - Selection color `#D2DCFF` (6-8).
 - Fonts (static/css/fonts.css):
-  - Serif Hebrew stack starts with "Taamey Frank" (supports cantillation), Cardo (Greek), Noto Color Emoji.
+  - Serif Hebrew stack: Cardo (Greek and combining marks), Noto Color Emoji (flags), "Taamey Frank" (Hebrew, supports cantillation).
   - English serif stack includes adobe-garamond-pro, Meltho (Syriac), Crimson Text, Georgia (Cyrillic), Noto Sans Samaritan.
   - A "Rashi Script" font face exists (sheets only).
   - `.he` gets `unicode-bidi: plaintext`. Font switching uses the `--is-hebrew` CSS variable trick.
