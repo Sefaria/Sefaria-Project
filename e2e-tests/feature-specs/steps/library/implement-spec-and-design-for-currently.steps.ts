@@ -1342,12 +1342,6 @@ When('I move keyboard focus to the history icon', async ({ visitor }) => {
   throw new Error('Step not implemented yet: And I move keyboard focus to the history icon');
 });
 
-When('I move keyboard focus to the Currently Learning card for {string}', async ({ visitor }, arg: string) => {
-  // Step: And I move keyboard focus to the Currently Learning card for "Genesis"
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1219:5
-  throw new Error('Step not implemented yet: And I move keyboard focus to the Currently Learning card for "Genesis"');
-});
-
 When('I move keyboard focus to the interface text {string}', async ({ visitor }, arg: string) => {
   // Step: And I move keyboard focus to the interface text "currently_learning.all_history_link"
   // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1219:5

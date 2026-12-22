@@ -1211,8 +1211,8 @@ Feature: Currently Learning
   # ─── Keyboard and screen readers ───────────────────────────────────────────────────────────────────────────────
 
   # A11Y-1
-  # Amended 2026-12-22 (sc-49385): new scenario, one blue focus ring (the browser's) on every Currently Learning control, not a gray one on the history icon, approved by Penina Levy
-  Scenario Outline: Every Currently Learning control shows the same blue focus ring from the keyboard
+  # Amended 2026-12-22 (sc-49385): new scenario, the browser's blue focus ring on the history icon (not a gray one) and the All history link; the homepage card keeps its own outline around the whole card, approved by Penina Levy
+  Scenario Outline: The history icon and All history link show the browser's blue focus ring from the keyboard
     Given I am logged in
     And I have read "Genesis 6:3"
     When I open the Library page "/texts"
@@ -1222,7 +1222,6 @@ Feature: Currently Learning
     Examples:
       | control                                                         |
       | the history icon                                                |
-      | the Currently Learning card for "Genesis"                       |
       | the interface text "currently_learning.all_history_link"        |
 
   # A11Y-2
