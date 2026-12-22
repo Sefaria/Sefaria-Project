@@ -36,13 +36,27 @@ Feature: Currently Learning
     But a screen reader hears the day and the interface text "currently_learning.place_label" for that row
 
   # ROW-2
-  Scenario: The day is a date when it isn't today
+  # Amended 2026-12-22 (sc-49385): the year shows only once that month has come round again (12+ calendar months back), not whenever it isn't this year, approved by Penina Levy
+  Scenario: The day is a date when it isn't today, with the year only from 12 calendar months back
     Given I am logged in
-    And I read "Genesis 6:3" on November 29 of this year
-    And I read "Exodus 3:1" on December 30 of last year
+    And today is December 21, 2026
+    And I read "Genesis 6:3" on November 29, 2026
+    And I read "Exodus 3:1" on January 5, 2026
+    And I read "Leviticus 1:1" on December 30, 2025
     When I open the history list
     Then the row for "Genesis" shows "Nov 29"
-    And the row for "Exodus" shows "Dec 30" with last year's year
+    And the row for "Exodus" shows "Jan 5"
+    And the row for "Leviticus" shows "Dec 30, 2025"
+
+  # ROW-2
+  # Amended 2026-12-22 (sc-49385): new scenario, last month's date has no year in January, approved by Penina Levy
+  Scenario: In January, last December's date has no year
+    Given I am logged in
+    And today is January 5, 2027
+    And I read "Genesis 6:3" on December 30, 2026
+    When I open the history list
+    Then the row for "Genesis" shows "Dec 30"
+    And the row for "Genesis" does not show "2026"
 
   # ROW-3
   Scenario: A complex text's place drops the book name before the comma
@@ -94,11 +108,33 @@ Feature: Currently Learning
     Then the row for "Genesis" shows the place "6:5"
 
   # ROW-8
-  Scenario: A whole-section read is saved as its first segment
-    Given I am logged in
+  # Amended 2026-12-22 (sc-49385): logged out too (the build saved the chapter, "6", not "6:1"), approved by Penina Levy
+  Scenario Outline: A whole-section read is saved as its first segment
+    Given I am <who>
     When I open the Library page "/Genesis.6" without moving
     And I open the history list
     Then the row for "Genesis" shows the place "6:1"
+
+    Examples:
+      | who                  |
+      | logged in            |
+      | a logged-out visitor |
+
+  # ROW-8
+  # Amended 2026-12-22 (sc-49385): new scenario, a text opened from inside the site is saved once the reader stays on it, without scrolling (the build saved nothing until a scroll), approved by Penina Levy
+  Scenario Outline: A chapter opened from the book's page is saved once I stay on it, without scrolling
+    Given I am <who>
+    And I have read nothing
+    When I open the Library page "/Genesis"
+    And I click the chapter "6" link
+    And I stay on it without scrolling for 10 seconds
+    And I open the history list
+    Then the row for "Genesis" shows the place "6:1"
+
+    Examples:
+      | who                  |
+      | logged in            |
+      | a logged-out visitor |
 
   # ─── Library homepage ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -372,10 +408,15 @@ Feature: Currently Learning
     And finishing brings me back to "/Exodus.1"
 
     Examples:
-      | button | destination                                  |
+      | button | destination           |
+      | email  | the registration page |
+
+    # Amended 2026-12-22 (sc-49385): Google and Apple can't run in CI (real accounts, captcha), so they're checked by hand, approved by Penina Levy
+    @manual
+    Examples:
+      | button | destination                                          |
       | Google | Google's log-in, which logs in or creates an account |
       | Apple  | Apple's log-in, which logs in or creates an account  |
-      | email  | the registration page                        |
 
   # LIST-8
   @mobile
@@ -408,6 +449,98 @@ Feature: Currently Learning
     When I open the history list
     And I press Tab past the last control in the sheet
     Then focus moves to the first control in the sheet
+
+  # ─── Loading and errors ────────────────────────────────────────────────────────────────────────────────────────
+
+  # LOAD-1
+  # Amended 2026-12-22 (sc-49385): new scenario, an opened list shows what's on hand at once and refreshes quietly, with no "Loading…" (the build flashed it on every open), approved by Penina Levy
+  Scenario: Reopening the list shows the last list at once, with no loading text
+    Given I am logged in
+    And I have read "Genesis 6:3"
+    And I opened the history list earlier on this page
+    And my history is slow to load
+    When I open the history list
+    Then I see the row for "Genesis" at once
+    And I never see the interface text "currently_learning.loading"
+
+  # LOAD-1
+  # Amended 2026-12-22 (sc-49385): new scenario, a quiet refresh swaps in what changed, approved by Penina Levy
+  Scenario: The quiet refresh brings in a text read since the list last showed
+    Given I am logged in
+    And I have read "Genesis 6:3"
+    And I opened the history list earlier on this page
+    And since then I read "Exodus 3:1" in another tab
+    When I open the history list
+    Then I see the row for "Genesis" at once
+    And then the first row is "Exodus"
+    And I see the interface text "currently_learning.all_history_link" with the count "(2)"
+
+  # LOAD-2
+  # Amended 2026-12-22 (sc-49385): new scenario, with nothing on hand the list keeps its size, heading and All history while it loads, approved by Penina Levy
+  Scenario: The first open with nothing on hand shows the list's frame, not loading text
+    Given I am logged in
+    And I have read "Genesis 6:3"
+    And my history is slow to load
+    When I open the Library page "/Genesis.1"
+    And I open the history list
+    Then I see the interface text "currently_learning.title"
+    And I see the interface text "currently_learning.all_history_link"
+    And I do not see the interface text "currently_learning.loading"
+    And I do not see the interface text "currently_learning.empty_state"
+    And when my history arrives I see the row for "Genesis"
+
+  # ERR-1
+  # Amended 2026-12-22 (sc-49385): new scenario, a failed load shows an error with Try again instead of the empty state, approved by Penina Levy
+  Scenario Outline: A failed load shows an error with Try again
+    Given I am logged in
+    And I have read "Genesis 6:3"
+    And my history fails to load
+    When I open <where>
+    Then I see the interface text "currently_learning.load_error"
+    And I see the interface text "currently_learning.try_again"
+    And I do not see the interface text "currently_learning.empty_state"
+    When my history loads again
+    And I click the interface text "currently_learning.try_again"
+    Then I see the row for "Genesis"
+
+    Examples:
+      | where                         |
+      | the history list              |
+      | the Library page "/history"   |
+
+  # ERR-1
+  # Amended 2026-12-22 (sc-49385): new scenario, the same error in the phone sheet, approved by Penina Levy
+  @mobile
+  Scenario: A failed load in the phone sheet shows an error with Try again
+    Given I am logged in
+    And I have read "Genesis 6:3"
+    And my history fails to load
+    When I open the history list
+    Then I see the interface text "currently_learning.load_error"
+    And I see the interface text "currently_learning.try_again"
+
+  # ERR-2
+  # Amended 2026-12-22 (sc-49385): new scenario, a failed refresh keeps a list already shown, approved by Penina Levy
+  Scenario: A failed refresh keeps the list already shown
+    Given I am logged in
+    And I have read "Genesis 6:3"
+    And I opened the history list earlier on this page
+    And my history now fails to load
+    When I open the history list
+    Then I see the row for "Genesis"
+    And I do not see the interface text "currently_learning.load_error"
+
+  # ERR-3
+  # Amended 2026-12-22 (sc-49385): new scenario, a failed load hides the homepage section, as when there's nothing to show, approved by Penina Levy
+  Scenario: A failed load hides the homepage section
+    Given I am logged in
+    And I have read "Genesis 6:3"
+    And my history fails to load
+    When I open the Library page "/Genesis.1"
+    And I click the Texts link in the site header
+    Then I see the interface text "texts_page.browse_the_library"
+    And I do not see the interface text "currently_learning.title"
+    And I do not see the interface text "currently_learning.load_error"
 
   # ─── History page ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -456,11 +589,24 @@ Feature: Currently Learning
     And the row for "Genesis" has no expand control
 
   # HIST-5
-  Scenario: Nothing read shows an empty-state line
+  # Amended 2026-12-22 (sc-49385): with nothing read there are no Texts / All activity tabs, only the line under the page title, approved by Penina Levy
+  Scenario: Nothing read shows an empty-state line and no tabs
     Given I am logged in
     And I have read nothing
     When I open the Library page "/history"
     Then I see an empty-state line instead of rows
+    And I do not see the interface text "currently_learning.history_tabs.texts"
+    And I do not see the interface text "currently_learning.history_tabs.activity"
+
+  # HIST-5
+  # Amended 2026-12-22 (sc-49385): new scenario, the tabs come back once there's a text, approved by Penina Levy
+  Scenario: The tabs show once a text has been read
+    Given I am logged in
+    And I have read nothing
+    When I read "Genesis 6:3"
+    And I open the Library page "/history"
+    Then the interface text "currently_learning.history_tabs.texts" tab is selected
+    And the row for "Genesis" shows the place "6:3"
 
   # HIST-6
   Scenario: Logged out, the History page asks to log in
@@ -566,6 +712,15 @@ Feature: Currently Learning
     And the card has a close button
     And the card points to the history icon
 
+  # WB-1
+  # Amended 2026-12-22 (sc-49385): new scenario, the card waits about 3 seconds so it doesn't land as the page does (was: right away), approved by Penina Levy
+  Scenario: The welcome back card waits about 3 seconds before it shows
+    Given I am logged in
+    And I read "Exodus 3:1" 2 hours ago
+    When I open the Library page "/Exodus.3.12"
+    Then I do not see the interface text "currently_learning.welcome.title" for the first 2 seconds
+    And within 5 seconds I see the interface text "currently_learning.welcome.title"
+
   # WB-2
   Scenario: Logged in, the card's last line points to the history icon
     Given I am logged in
@@ -653,6 +808,7 @@ Feature: Currently Learning
     Then I do not see the interface text "currently_learning.welcome.title"
 
   # WB-10
+  # Amended 2026-12-22 (sc-49385): the card's "Sign up" link also stops the card for good, approved by Penina Levy
   Scenario Outline: Logged out, one interaction stops the card for good in this browser
     Given I am a logged-out visitor
     And I read "Exodus 3:1" 2 hours ago
@@ -663,10 +819,24 @@ Feature: Currently Learning
     Then I do not see the interface text "currently_learning.welcome.title"
 
     Examples:
-      | interaction                                                       |
-      | click the interface text "currently_learning.welcome.go_button"  |
-      | click the card's close button                                     |
-      | open the history list                                             |
+      | interaction                                                         |
+      | click the interface text "currently_learning.welcome.go_button"    |
+      | click the card's close button                                       |
+      | open the history list                                               |
+      | click the interface text "currently_learning.welcome.signup_link"  |
+
+  # WB-10
+  # Amended 2026-12-22 (sc-49385): new scenario, "Sign up" closes the card before going to registration, and a card stopped while logged out stays stopped on the account, approved by Penina Levy
+  Scenario: Logged out, signing up from the card closes it, and it stays closed on the new account
+    Given I am a logged-out visitor
+    And I read "Exodus 3:1" 2 hours ago
+    And I read "Genesis 6:3" 2 hours ago
+    And I open the Library page "/Exodus.3.12"
+    When I click the interface text "currently_learning.welcome.signup_link"
+    Then I am on the registration page
+    When I sign up
+    And I open the Library page "/Genesis.1.1"
+    Then I do not see the interface text "currently_learning.welcome.title"
 
   # WB-11
   Scenario: Logged out, the card shows at most once per text per day
@@ -900,11 +1070,12 @@ Feature: Currently Learning
     Then the interface text "common.saved" item has a star icon
 
   # STAR-2
+  # Amended 2026-12-22 (sc-49385): the empty Saved page uses the star text's own key, approved by Penina Levy
   Scenario: The empty Saved page points to the star
     Given I am logged in
     And I have saved nothing
     When I open the Library page "/saved"
-    Then I see the interface text "user_history_panel.click_the_bookmark_icon_on_texts_or_sheets"
+    Then I see the interface text "user_history_panel.saved_empty.star_hint"
 
   # ─── Phones: Save to Favorites in the resources panel ──────────────────────────────────────────────────────────
 
@@ -957,10 +1128,13 @@ Feature: Currently Learning
   # ─── Save sign-up modal ────────────────────────────────────────────────────────────────────────────────────────
 
   # MODAL-1
+  # Amended 2026-12-22 (sc-49385): "Already have an account?" was too faint on the navy (fails WCAG AA); now readable, with "Sign in" underlined, approved by Penina Levy
   Scenario Outline: Every save entry point opens the same Save sign-up modal
     Given I am a logged-out visitor
     When I save from <entry point>
     Then the Save sign-up modal opens with the Currently Learning pitch and the white star and history icons
+    And the modal's line for readers who already have an account has at least 4.5:1 contrast
+    And that line's sign-in link is underlined
 
     Examples:
       | entry point                         |
@@ -992,6 +1166,7 @@ Feature: Currently Learning
       | /Genesis      |
 
   # LANG-3
+  # Amended 2026-12-22 (sc-49385): the Notes page is at /texts/notes, approved by Penina Levy
   Scenario Outline: No language toggle on Library Saved, History and Notes
     Given I am logged in
     And the interface language is English
@@ -999,10 +1174,10 @@ Feature: Currently Learning
     Then there is no language toggle
 
     Examples:
-      | path      |
-      | /saved    |
-      | /history  |
-      | /notes    |
+      | path         |
+      | /saved       |
+      | /history     |
+      | /texts/notes |
 
   # LANG-4
   Scenario Outline: On Voices Saved and History the language toggle sits beside the title
@@ -1028,6 +1203,32 @@ Feature: Currently Learning
     Then I see the interface text "currently_learning.title"
     And the side sheet opens from the left edge
     And the row for "Genesis" shows its place in Hebrew numbering
+
+  # ─── Keyboard and screen readers ───────────────────────────────────────────────────────────────────────────────
+
+  # A11Y-1
+  # Amended 2026-12-22 (sc-49385): new scenario, the browser's blue focus ring on the history icon (not a gray one) and the All history link; the homepage card keeps its own outline around the whole card, approved by Penina Levy
+  Scenario Outline: The history icon and All history link show the browser's blue focus ring from the keyboard
+    Given I am logged in
+    And I have read "Genesis 6:3"
+    When I open the Library page "/texts"
+    And I move keyboard focus to <control>
+    Then it shows the browser's blue focus ring
+
+    Examples:
+      | control                                                         |
+      | the history icon                                                |
+      | the interface text "currently_learning.all_history_link"        |
+
+  # A11Y-2
+  # Amended 2026-12-22 (sc-49385): new scenario, the prompts are a polite status, not a dialog: announced without moving focus, approved by Penina Levy
+  Scenario: The welcome back card is announced without taking keyboard focus
+    Given I am logged in
+    And I read "Exodus 3:1" 2 hours ago
+    When I open the Library page "/Exodus.3.12"
+    And I see the welcome back card
+    Then a screen reader hears the interface text "currently_learning.welcome.title"
+    And keyboard focus has not moved into the card
 
   # ─── Breakpoints ───────────────────────────────────────────────────────────────────────────────────────────────
 
