@@ -187,8 +187,8 @@ button.clTryAgain:hover {
   color: var(--text-link-hover);
 }
 button.clTryAgain:focus-visible {
-  outline: revert;
   border-radius: var(--radius-small);
+  outline: revert;
 }
 
 .clMessage {
@@ -474,8 +474,7 @@ button.clTryAgain:focus-visible {
   border-bottom-color: var(--text-primary);
 }
 .clHistoryTab:focus-visible {
-  outline: var(--border-width-thick) solid var(--border-focus);
-  outline-offset: var(--spacing-2xsmall);
+  outline: revert;
 }
 
 .currentlyLearning.clHistory {
@@ -511,8 +510,7 @@ button.clTryAgain:focus-visible {
   background-color: var(--action-primary-hover);
 }
 .sefaria-common-button.clShowMore:focus-visible {
-  outline: var(--border-width-thick) solid var(--border-focus);
-  outline-offset: var(--spacing-2xsmall);
+  outline: revert;
 }
 
 .clHeaderButton {
@@ -576,8 +574,8 @@ button.clTryAgain:focus-visible {
   height: var(--icon-large);
 }
 .clHeaderButton:focus-visible {
-  outline: revert;
   border-radius: var(--radius-small);
+  outline: revert;
 }
 @media (prefers-reduced-motion: reduce) {
   .clHeaderButton, .clHeaderButton::before,
@@ -839,8 +837,7 @@ button.clTryAgain:focus-visible {
   }
 }
 .clDrawerClose:focus-visible {
-  outline: var(--border-width-thick) solid var(--border-focus);
-  outline-offset: var(--spacing-2xsmall);
+  outline: revert;
 }
 
 @keyframes cl-slide-from-end {

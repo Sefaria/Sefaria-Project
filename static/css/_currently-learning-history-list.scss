@@ -66,7 +66,9 @@
   }
 
   &:focus-visible {
-    @include site-focus-ring;
+    border-radius: var(--radius-small);
+
+    @include focus-ring;
   }
 
   @media (prefers-reduced-motion: reduce) {

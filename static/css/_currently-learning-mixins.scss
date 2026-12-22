@@ -3,15 +3,9 @@
 $tap-target: var(--spacing-5xlarge); // 44px
 $category-bar: var(--spacing-xsmall); // the bar in a text's category color, on cards and rows
 
-@mixin focus-ring {
-  outline: var(--border-width-thick) solid var(--border-focus);
-  outline-offset: var(--spacing-2xsmall);
-}
-
 // The browser's own ring, as on the site header's other icons
-@mixin site-focus-ring {
+@mixin focus-ring {
   outline: revert;
-  border-radius: var(--radius-small);
 }
 
 @mixin action-focus-ring($offset) {

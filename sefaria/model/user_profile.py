@@ -72,6 +72,7 @@ import csv
 import json
 import sys
 from datetime import datetime
+from itertools import islice
 from random import randint
 
 from django.utils.translation import gettext as _
@@ -142,13 +143,16 @@ class UserHistory(abst.AbstractMongoRecord):
         "sheet_owner",  # str: ditto
         "sheet_id",  # int: ditto
         "delete_saved",  # bool: True if this item was saved and but then was deleted
+        "last_place",  # bool: legacy, still on old records; not written or read
     ]
 
-    def __init__(self, attrs=None, load_existing=False, field_updates=None):
+    def __init__(self, attrs=None, load_existing=False, field_updates=None, ref_as_sent=None):
         """
         :param attrs:
         :param load_existing: True if you want to load an existing mongo record if it exists to avoid duplicates
         :param field_updates: dict of updates in case load_existing finds a record
+        :param ref_as_sent: the ref as the client sent it, when attrs["ref"] is its normal form: an existing record may
+        have been stored with either
         """
         if attrs is None:
             attrs = {}
@@ -167,7 +171,7 @@ class UserHistory(abst.AbstractMongoRecord):
             temp = UserHistory().load(
                 {
                     "uid": attrs["uid"],
-                    "ref": attrs["ref"],
+                    "ref": {"$in": list({attrs["ref"], ref_as_sent or attrs["ref"]})},
                     "versions": attrs["versions"],
                     "secondary": attrs["secondary"],
                 }
@@ -262,9 +266,10 @@ class UserHistory(abst.AbstractMongoRecord):
         if time_stamp is None:
             time_stamp = epoch_time()
         hist["uid"] = uid
+        ref_as_sent = hist["ref"]
         # A read of a whole section is a read of its start: history is kept per segment.
-        ref = UserHistory.normal_ref(hist["ref"], section_to_start=action is None)
-        if ref != hist["ref"]:
+        ref = UserHistory.normal_ref(ref_as_sent, section_to_start=action is None)
+        if ref != ref_as_sent:
             hist["ref"] = ref
             hist.pop("he_ref", None)  # recomputed below: it was sent for another ref, or for a form like "Esther.2.1"
         if "he_ref" not in hist or "book" not in hist:
@@ -279,6 +284,7 @@ class UserHistory(abst.AbstractMongoRecord):
         uh = UserHistory(
             hist,
             load_existing=(action is not None),
+            ref_as_sent=ref_as_sent,
             field_updates={
                 "saved": saved,
                 "server_time_stamp": hist["server_time_stamp"],
@@ -310,7 +316,9 @@ class UserHistory(abst.AbstractMongoRecord):
     @staticmethod
     def remove_history_item(uid, hist):
         hist["uid"] = uid
-        uh = UserHistory(hist, load_existing=True)
+        ref_as_sent = hist["ref"]
+        hist["ref"] = UserHistory.normal_ref(ref_as_sent)
+        uh = UserHistory(hist, load_existing=True, ref_as_sent=ref_as_sent)
         uh.delete()
 
     @staticmethod
@@ -1035,16 +1043,23 @@ class UserProfile:
         The user's most recently read books, each at its last place, for the "currently learning" lists: `limit`
         of them after the `skip` newest.
         """
-        if not self.settings.get("reading_history", True):
-            return []
-        places = UserLastPlaceSet({"uid": self.id}, sort=[("time_stamp", -1)], skip=skip, limit=limit)
-        return [book for book in (place.as_recent_book() for place in places) if book]
+        return list(islice(self._recent_books(), skip, skip + limit))
 
     def count_recent_books(self, limit):
         """How many books the user has a last place in, counted up to `limit`."""
+        return sum(1 for _ in islice(self._recent_books(), limit))
+
+    def _recent_books(self):
+        """
+        The user's recent books, newest first, read as they're asked for. Books no longer in the library are left out
+        here, before any paging, so that pages stay full and the count matches them.
+        """
         if not self.settings.get("reading_history", True):
-            return 0
-        return UserLastPlaceSet({"uid": self.id}, limit=limit).count()
+            return
+        for record in db.user_last_place.find({"uid": self.id}, sort=[("time_stamp", -1)]):
+            book = UserLastPlace().load_from_dict(record, True).as_recent_book()
+            if book:
+                yield book
 
     def has_last_place(self):
         return db.user_last_place.find_one({"uid": self.id}, {"_id": 1}) is not None

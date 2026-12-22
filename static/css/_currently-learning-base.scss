@@ -211,7 +211,9 @@ button.clTryAgain {
   }
 
   &:focus-visible {
-    @include site-focus-ring;
+    border-radius: var(--radius-small);
+
+    @include focus-ring;
   }
 }
 

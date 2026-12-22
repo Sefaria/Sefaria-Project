@@ -305,6 +305,16 @@ def test_recent_books_leave_out_a_book_missing_from_the_library(reader):
     assert [b["book"] for b in profile().get_recent_books(5)] == ["Genesis"]
 
 
+def test_recent_books_page_and_count_past_a_book_missing_from_the_library(reader):
+    read("Leviticus 1:1", NOON - 3 * DAY)
+    read("Exodus 2:1", NOON - 2 * DAY)
+    UserLastPlace.update_for_read(make_uh(uid=READ_UID, book="No Such Book", time_stamp=NOON - DAY))
+    read("Genesis 1:3", NOON)
+    assert [b["book"] for b in profile().get_recent_books(2)] == ["Genesis", "Exodus"]
+    assert [b["book"] for b in profile().get_recent_books(2, skip=2)] == ["Leviticus"]
+    assert profile().count_recent_books(10) == 3
+
+
 def test_recent_books_are_empty_with_reading_history_off(reader):
     read("Genesis 1:3", NOON)
     reader_profile = profile()
@@ -317,3 +327,35 @@ def test_has_last_place(reader):
     assert not profile().has_last_place()
     read("Genesis 1:3", NOON)
     assert profile().has_last_place()
+
+
+def act(ref, action):
+    return profile().process_history_item({"ref": ref, "versions": {}, "action": action}, NOON)
+
+
+def stored_saved_item(ref, **fields):
+    """A saved item as an older client or server may have stored it: with a ref like "Esther.2.1", or extra keys."""
+    record = make_uh(uid=READ_UID, ref=ref, book="Esther", saved=True)
+    db.user_history.update_one({"_id": record._id}, {"$set": {"versions": {}, **fields}})
+    return record
+
+
+def test_unsave_finds_an_item_stored_with_a_ref_not_in_normal_form(reader):
+    record = stored_saved_item("Esther.2.1")
+    act("Esther.2.1", "delete_saved")
+    assert UserHistorySet({"uid": READ_UID}).count() == 1
+    assert db.user_history.find_one({"_id": record._id})["saved"] is False
+
+
+def test_unsave_with_history_off_deletes_an_item_sent_with_a_ref_not_in_normal_form(reader):
+    stored_saved_item("Esther 2:1")
+    reader_profile = profile()
+    reader_profile.settings["reading_history"] = False
+    reader_profile.process_history_item({"ref": "Esther.2.1", "versions": {}, "action": "delete_saved"}, NOON)
+    assert UserHistorySet({"uid": READ_UID}).count() == 0
+
+
+def test_unsave_loads_a_record_with_the_legacy_last_place_key(reader):
+    record = stored_saved_item("Esther 2:1", last_place=True)
+    act("Esther 2:1", "delete_saved")
+    assert db.user_history.find_one({"_id": record._id})["saved"] is False
