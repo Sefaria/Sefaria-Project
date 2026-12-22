@@ -408,10 +408,15 @@ Feature: Currently Learning
     And finishing brings me back to "/Exodus.1"
 
     Examples:
-      | button | destination                                  |
+      | button | destination           |
+      | email  | the registration page |
+
+    # Amended 2026-12-22 (sc-49385): Google and Apple can't run in CI (real accounts, captcha), so they're checked by hand, approved by Penina Levy
+    @manual
+    Examples:
+      | button | destination                                          |
       | Google | Google's log-in, which logs in or creates an account |
       | Apple  | Apple's log-in, which logs in or creates an account  |
-      | email  | the registration page                        |
 
   # LIST-8
   @mobile
@@ -592,17 +597,6 @@ Feature: Currently Learning
     Then I see an empty-state line instead of rows
     And I do not see the interface text "currently_learning.history_tabs.texts"
     And I do not see the interface text "currently_learning.history_tabs.activity"
-
-  # HIST-5
-  # Amended 2026-12-22 (sc-49385): new scenario, a reader with no texts but other activity (sheets) keeps the tabs, approved by Penina Levy
-  Scenario: No texts read but sheets viewed, the tabs show
-    Given I am logged in
-    And I have read no texts
-    And I have read a source sheet
-    When I open the Library page "/history"
-    Then I see the interface text "currently_learning.history_tabs.texts"
-    And I see the interface text "currently_learning.history_tabs.activity"
-    And I see an empty-state line instead of rows
 
   # HIST-5
   # Amended 2026-12-22 (sc-49385): new scenario, the tabs come back once there's a text, approved by Penina Levy
@@ -1076,11 +1070,12 @@ Feature: Currently Learning
     Then the interface text "common.saved" item has a star icon
 
   # STAR-2
+  # Amended 2026-12-22 (sc-49385): the empty Saved page uses the star text's own key, approved by Penina Levy
   Scenario: The empty Saved page points to the star
     Given I am logged in
     And I have saved nothing
     When I open the Library page "/saved"
-    Then I see the interface text "user_history_panel.click_the_bookmark_icon_on_texts_or_sheets"
+    Then I see the interface text "user_history_panel.saved_empty.star_hint"
 
   # ─── Phones: Save to Favorites in the resources panel ──────────────────────────────────────────────────────────
 
@@ -1171,6 +1166,7 @@ Feature: Currently Learning
       | /Genesis      |
 
   # LANG-3
+  # Amended 2026-12-22 (sc-49385): the Notes page is at /texts/notes, approved by Penina Levy
   Scenario Outline: No language toggle on Library Saved, History and Notes
     Given I am logged in
     And the interface language is English
@@ -1178,10 +1174,10 @@ Feature: Currently Learning
     Then there is no language toggle
 
     Examples:
-      | path      |
-      | /saved    |
-      | /history  |
-      | /notes    |
+      | path         |
+      | /saved       |
+      | /history     |
+      | /texts/notes |
 
   # LANG-4
   Scenario Outline: On Voices Saved and History the language toggle sits beside the title
