@@ -375,6 +375,15 @@ DEVELOPER_SETTINGS_STAFF_ONLY = False
 # project made public there. Empty sends nothing; only prod sets it (envs/prod/helmrelease.yaml).
 POWERED_BY_SUBMISSION_EMAIL = os.getenv("POWERED_BY_SUBMISSION_EMAIL", "")
 
+# Where sync_registry_to_bigquery copies the API key registry and the developer answers (no key values, no personal
+# data). Empty project or dataset: the sync is off. No credentials file: Application Default Credentials.
+REGISTRY_BIGQUERY_PROJECT = os.getenv("REGISTRY_BIGQUERY_PROJECT", "")
+REGISTRY_BIGQUERY_DATASET = os.getenv("REGISTRY_BIGQUERY_DATASET", "")
+REGISTRY_BIGQUERY_LOCATION = os.getenv("REGISTRY_BIGQUERY_LOCATION", "US")
+REGISTRY_BIGQUERY_CREDENTIALS_FILE = os.getenv("REGISTRY_BIGQUERY_CREDENTIALS_FILE", "")
+# Comma-separated names of the tables to sync. Empty or unset: all six, developer_profiles included.
+REGISTRY_BIGQUERY_TABLES = os.getenv("REGISTRY_BIGQUERY_TABLES", "")
+
 # Elasticsearch index names, defaulted here (before local_settings is imported) so that a
 # deployment whose local_settings.py predates one of these constants still boots. Without a
 # default, an omitted name is simply undefined, and `global_settings`
