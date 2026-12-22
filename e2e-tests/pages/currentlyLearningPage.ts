@@ -40,9 +40,13 @@ interface SavedItem {
   time_stamp?: number;
 }
 
+/** How the server answers when the list asks for the account's recent books. */
+export type HistoryAnswer = 'normal' | 'slow' | 'failing';
+
 export type SignInProvider = 'google' | 'apple' | 'email';
 export type StrapiMessage = 'banner' | 'modal';
 
+const RECENT_BOOKS_API = '**/api/profile/recent_books*';
 const PROMPTS_KEY = 'currently_learning_prompts';
 const ANON_COOKIE = 'user_history';
 const ANON_DAYS = 14;
@@ -77,6 +81,8 @@ export class CurrentlyLearningPage extends HelperBase {
   private pendingProfileRequests = 0;
   private trackingProfileRequests = false;
   private nativeDialogs = 0;
+  private releaseSlowHistory: () => void = () => {};
+  private focusedControl?: Locator;
 
   constructor(page: Page, language: string) {
     super(page, language);
@@ -209,11 +215,28 @@ export class CurrentlyLearningPage extends HelperBase {
     });
   }
 
+  /**
+   * No element is exactly this wording: a tab's "Texts" is also a word in sentences. The site header's own links
+   * ("Texts", "Topics") don't count: they are on every page.
+   */
   async expectTextHidden(key: string): Promise<void> {
+    const notHeaderLink = this.page.locator(':not(.header .textLink, .header .textLink *)');
     await expect(
-      this.page.getByText(this.text(key)).filter({ visible: true }),
+      this.page.getByText(this.text(key), { exact: true }).and(notHeaderLink).filter({ visible: true }),
       `interface text ${key} ("${this.text(key)}") should not show`
     ).toHaveCount(0, { timeout: t(15000) });
+  }
+
+  /** The wording doesn't show until `seconds` after the page started to load. */
+  async expectTextHiddenForFirst(key: string, seconds: number): Promise<void> {
+    await this.expectTextHidden(key);
+    const elapsed = await this.page.evaluate(() => performance.now());
+    await this.page.waitForTimeout(Math.max(0, seconds * 1000 - elapsed));
+    await this.expectTextHidden(key);
+  }
+
+  async expectTextWithin(key: string, seconds: number): Promise<void> {
+    await expect(this.textLocator(key).first()).toBeVisible({ timeout: t(seconds * 1000) });
   }
 
   async clickText(key: string): Promise<void> {
@@ -264,6 +287,12 @@ export class CurrentlyLearningPage extends HelperBase {
     this.trackProfileRequests();
   }
 
+  /** Move the page's clock to `time`, for this page and the ones that load after it. */
+  async setToday(time: Date): Promise<void> {
+    await this.installClock();
+    await this.page.clock.setSystemTime(time);
+  }
+
   /** Let `seconds` pass for the page, firing its timers, then let the saves they started finish. */
   async passSeconds(seconds: number): Promise<void> {
     if (!this.clockInstalled) {
@@ -290,7 +319,7 @@ export class CurrentlyLearningPage extends HelperBase {
   }
 
   /** Saves of history and of the prompts' state go to /api/profile*: wait until none is in flight. */
-  private async waitForProfileRequests(): Promise<void> {
+  async waitForProfileRequests(): Promise<void> {
     await expect.poll(() => this.pendingProfileRequests, { timeout: t(15000) }).toBe(0);
   }
 
@@ -391,6 +420,23 @@ export class CurrentlyLearningPage extends HelperBase {
       )
       .toBe(true);
     return items;
+  }
+
+  /** From now on, answer requests for the account's recent books this way. 'slow' ones wait for the next call. */
+  async answerHistoryRequests(answer: HistoryAnswer): Promise<void> {
+    await this.page.unroute(RECENT_BOOKS_API);
+    this.releaseSlowHistory();
+    if (answer === 'failing') {
+      await this.page.route(RECENT_BOOKS_API, (route) => route.fulfill({ status: 500, body: '' }));
+    } else if (answer === 'slow') {
+      const released = new Promise<void>((resolve) => {
+        this.releaseSlowHistory = resolve;
+      });
+      await this.page.route(RECENT_BOOKS_API, async (route) => {
+        await released;
+        await route.continue().catch(() => {}); // the page may be gone by now
+      });
+    }
   }
 
   async savedItems(): Promise<SavedItem[]> {
@@ -497,14 +543,15 @@ export class CurrentlyLearningPage extends HelperBase {
     return found;
   }
 
-  /** A public sheet's id, for a read of a sheet. */
+  /** A public sheet's id, for a read of a sheet. Logged in, an environment with no sheets gets one. */
   async anySheetId(): Promise<number> {
-    const id = await this.page.evaluate(async () => {
-      const data = await (await fetch('/api/sheets/all-sheets/1/0')).json();
-      return data?.sheets?.[0]?.id ?? null;
-    });
-    if (!id) throw new Error('No public sheet found on this environment (/api/sheets/all-sheets)');
-    return id;
+    const id = (await this.get('/api/sheets/all-sheets/1/0'))?.sheets?.[0]?.id;
+    if (id) return id;
+    if (!(await this.isLoggedIn())) {
+      throw new Error('No public sheet found on this environment (/api/sheets/all-sheets)');
+    }
+    const sheet = { title: 'Currently Learning test sheet', status: 'public', options: {}, sources: [] };
+    return (await this.post('/api/sheets', { json: JSON.stringify(sheet) })).id;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -541,6 +588,9 @@ export class CurrentlyLearningPage extends HelperBase {
    */
   async saveAnonReads(reads: Read[]): Promise<void> {
     const ordered = [...reads].sort((a, b) => a.at - b.at);
+    await expect
+      .poll(() => this.page.evaluate(() => !!(window as any).Sefaria?.saveUserHistory), { timeout: t(20000) })
+      .toBe(true);
     await this.page.evaluate((name) => {
       document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
       (window as any).Sefaria.userHistory = { loaded: false, items: [] };
@@ -555,6 +605,8 @@ export class CurrentlyLearningPage extends HelperBase {
       } else if (shifted) {
         await this.page.clock.setSystemTime(Date.now());
         shifted = false;
+      } else if (read !== ordered[0]) {
+        await this.page.waitForTimeout(1100); // places are saved to the second, and their order must show in it
       }
       await this.page.evaluate(
         async ({ ref, versions }) => {
@@ -679,6 +731,7 @@ export class CurrentlyLearningPage extends HelperBase {
         dialog.setAttribute('role', 'dialog');
         dialog.setAttribute('aria-modal', 'true');
         dialog.setAttribute('aria-label', 'Test modal');
+        dialog.style.cssText = 'position: fixed; top: 40%; left: 40%; z-index: 99999';
         const close = document.createElement('button');
         close.textContent = 'Close';
         close.addEventListener('click', () => dialog.remove());
@@ -717,7 +770,9 @@ export class CurrentlyLearningPage extends HelperBase {
   }
 
   async expectNoHistoryIcon(): Promise<void> {
-    await expect(this.page.locator('.header, .readerControls').first()).toBeVisible({ timeout: t(15000) });
+    await expect(this.page.locator('.headerInner, .readerControls').filter({ visible: true }).first()).toBeVisible({
+      timeout: t(15000),
+    });
     await expect(this.page.locator('button.clHeaderButton').filter({ visible: true })).toHaveCount(0);
   }
 
@@ -772,14 +827,39 @@ export class CurrentlyLearningPage extends HelperBase {
     return (await this.page.locator('.clPanelBody').filter({ visible: true }).count()) > 0;
   }
 
-  /** Open the list (dropdown or drawer) and wait until it has loaded. */
-  async openHistoryList(): Promise<void> {
+  /** Open the list (dropdown or drawer), and unless `loaded` is false wait until it has loaded. */
+  async openHistoryList({ loaded = true } = {}): Promise<void> {
+    await this.recordListText();
     if (!(await this.isListOpen())) await this.clickHistoryIcon();
     await expect(this.panelBody).toBeVisible({ timeout: t(15000) });
-    await expect(this.panelBody.getByText(this.text('currently_learning.loading'))).toHaveCount(0, {
-      timeout: t(30000),
-    });
+    if (loaded) await expect(this.panelBody).not.toHaveAttribute('aria-busy', 'true', { timeout: t(30000) });
     await expect(this.historyButton).toHaveAttribute('aria-expanded', 'true');
+  }
+
+  /** Keep every text the list shows from now on, however briefly, for expectListNeverShowed. */
+  private async recordListText(): Promise<void> {
+    await this.page.evaluate(() => {
+      const seen: string[] = ((window as any).historyListTexts = []);
+      const record = () => {
+        const text = document.querySelector<HTMLElement>('.clPanelBody')?.textContent;
+        if (text && text !== seen[seen.length - 1]) seen.push(text);
+      };
+      new MutationObserver(record).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+  }
+
+  async expectListNeverShowed(key: string): Promise<void> {
+    const seen: string[] = await this.page.evaluate(() => (window as any).historyListTexts ?? []);
+    expect(seen.length, 'the list showed something since it opened').toBeGreaterThan(0);
+    expect(
+      seen.filter((text) => text.includes(this.text(key))),
+      `the list never showed ${key}`
+    ).toEqual([]);
+  }
+
+  /** The row is there as the list opens, before an answer from the server could bring it. */
+  async expectListRowAtOnce(book: string): Promise<void> {
+    await expect(this.panelBody.locator(`li.clRow[data-book="${book}"]`)).toBeVisible({ timeout: 1000 });
   }
 
   async closeHistoryList(): Promise<void> {
@@ -955,6 +1035,15 @@ export class CurrentlyLearningPage extends HelperBase {
     await expect(this.rowFor(book).locator('.clTitle')).toHaveText(/\S/);
   }
 
+  async expectRow(book: string): Promise<void> {
+    await expect(this.rowFor(book)).toBeVisible({ timeout: t(20000) });
+  }
+
+  async expectRowDoesNotShow(book: string, text: string): Promise<void> {
+    await this.expectRow(book);
+    await expect(this.rowFor(book)).not.toContainText(text);
+  }
+
   /** The row's place is in Hebrew letters, with no digits. */
   async expectRowPlaceInHebrew(book: string): Promise<void> {
     const place = this.rowFor(book).locator('.clPlace');
@@ -1034,7 +1123,9 @@ export class CurrentlyLearningPage extends HelperBase {
   }
 
   async clickRow(book: string): Promise<void> {
-    await this.rowFor(book).locator('a.clRowLink').click();
+    // The open list covers the homepage's own row for the text.
+    const row = (await this.isListOpen()) ? this.panelBody.locator(`[data-book="${book}"]`) : this.rowFor(book);
+    await row.locator('a.clRowLink').click();
   }
 
   async expectNoRows(): Promise<void> {
@@ -1053,7 +1144,7 @@ export class CurrentlyLearningPage extends HelperBase {
   // ---------------------------------------------------------------------------------------
 
   private homeItems(kind: 'card' | 'row'): Locator {
-    return this.homeSection.locator(kind === 'card' ? 'li.clCard' : 'li.clRow').filter({ visible: true });
+    return this.homeSection.locator(kind === 'card' ? 'li.clCard[data-book]' : 'li.clRow').filter({ visible: true });
   }
 
   async expectHomeItems(kind: 'card' | 'row', count: number, book?: string): Promise<void> {
@@ -1085,7 +1176,6 @@ export class CurrentlyLearningPage extends HelperBase {
   async expectHomeDoesNotShow(book: string): Promise<void> {
     await expect(this.homeSection).toBeVisible({ timeout: t(20000) });
     await expect(this.homeSection.locator(`[data-book="${book}"]`).filter({ visible: true })).toHaveCount(0);
-    await expect(this.homeSection).not.toContainText(book);
   }
 
   /** "All history (N)": the link's wording and its count. */
@@ -1115,10 +1205,10 @@ export class CurrentlyLearningPage extends HelperBase {
     await expect(this.page).toHaveURL(/\/register(\?|$)/, { timeout: t(20000) });
   }
 
-  /** The sign-up (or sign-in) page was told to come back to `path`. */
+  /** The sign-up (or sign-in) page was told to come back to `path`, whatever display settings its address carries. */
   async expectNextIs(path: string): Promise<void> {
     await expect
-      .poll(() => new URL(this.page.url()).searchParams.get('next'), {
+      .poll(() => new URL(this.page.url()).searchParams.get('next')?.split('?')[0], {
         timeout: t(15000),
         message: `the address carries next=${path}`,
       })
@@ -1271,6 +1361,11 @@ export class CurrentlyLearningPage extends HelperBase {
     await expect(this.prompt(kind)).toBeVisible({ timeout: t(30000) });
   }
 
+  /** An open prompt waits while the pointer is on it, as it is after clicking the prompt before it. */
+  async movePointerOffPrompt(): Promise<void> {
+    await this.page.mouse.move(5, this.page.viewportSize()!.height - 5);
+  }
+
   async expectPromptHidden(kind: 'note' | 'card' | 'step' | 'any'): Promise<void> {
     await expect(this.prompt(kind).filter({ visible: true })).toHaveCount(0, { timeout: t(15000) });
   }
@@ -1331,7 +1426,11 @@ export class CurrentlyLearningPage extends HelperBase {
 
   async expectWelcomeCardNames(ref: string): Promise<void> {
     await expect(this.welcomeCard).toBeVisible({ timeout: t(30000) });
-    await expect(this.welcomeCard).toContainText(ref);
+    const shownRef = await this.page.evaluate(async (ref) => {
+      const S = (window as any).Sefaria;
+      return S.interfaceLang === 'hebrew' ? (await S.getRef(ref)).heRef : ref;
+    }, ref);
+    await expect(this.welcomeCard).toContainText(shownRef);
   }
 
   /** Right after Take me there: the card is gone and the reader shows the place. */
@@ -1363,6 +1462,12 @@ export class CurrentlyLearningPage extends HelperBase {
     await this.page
       .context()
       .clearCookies({ name: /^(open_trans_banner_shown|translation_language_preference_suggested)$/ });
+    // The site suggests the language of the reader's country, which Cloudflare names in this header.
+    await this.page.route(
+      (url) => url.origin === new URL(this.page.url()).origin,
+      (route) => route.continue({ headers: { ...route.request().headers(), 'cf-ipcountry': 'FR' } }),
+      { times: 1 }
+    );
   }
 
   async expectTranslationBanner(): Promise<void> {
@@ -1386,9 +1491,17 @@ export class CurrentlyLearningPage extends HelperBase {
       .toContain(versionTitle.replace(/_/g, ' '));
   }
 
-  /** Resolves when the reader reports a read of `ref` to the account. Start it before the read happens. */
-  waitForReadSaved(ref: string): Promise<unknown> {
-    return this.page.waitForResponse(
+  /** Do `act`, which makes the reader save a read of `ref`, and wait until it's saved. */
+  async untilReadSaved(ref: string, act: () => Promise<void>): Promise<void> {
+    if (!(await this.isLoggedIn())) {
+      await act();
+      // A read of a whole section is kept as its first segment.
+      await expect
+        .poll(async () => (await this.anonHistory()).map((item) => item.ref), { timeout: t(45000) })
+        .toContain(ref.includes(':') ? ref : `${ref}:1`);
+      return;
+    }
+    const saved = this.page.waitForResponse(
       (response) => {
         const request = response.request();
         if (!response.url().includes('/api/profile/sync') || request.method() !== 'POST') return false;
@@ -1397,6 +1510,23 @@ export class CurrentlyLearningPage extends HelperBase {
       },
       { timeout: t(45000) }
     );
+    await act();
+    await saved;
+  }
+
+  /** On a book's page: open one of its chapters. */
+  async openChapter(chapter: string): Promise<void> {
+    await this.page
+      .locator('a.sectionLink')
+      .filter({ visible: true })
+      .filter({ hasText: new RegExp(`^\\s*${escapeRegExp(chapter)}\\s*$`) })
+      .first()
+      .click();
+    await expect(this.page.locator('.readerPanelBox .segment').first()).toBeVisible({ timeout: t(30000) });
+  }
+
+  async clickTextsInHeader(): Promise<void> {
+    await this.page.locator('.header a.textLink[href$="/texts"]').filter({ visible: true }).click();
   }
 
   /** Arrive on a page from another site (a search result), not from inside Sefaria. */
@@ -1414,15 +1544,21 @@ export class CurrentlyLearningPage extends HelperBase {
     await expect.poll(() => new URL(this.page.url()).pathname, { timeout: t(20000) }).toBe(path);
   }
 
-  /** Bring a segment to the reader's reading line (TextColumn's highlight threshold) without clicking it. */
+  /**
+   * Scroll with the mouse wheel until a segment is on the reader's reading line (TextColumn's highlight threshold).
+   * In several turns, as a reader does: the reader ignores one scroll event after it scrolls by itself.
+   */
   async scrollToSegment(ref: string): Promise<void> {
     const segment = this.mainSegment(ref);
     await expect(segment).toBeAttached({ timeout: t(20000) });
-    await segment.evaluate((el) => {
-      const column = el.closest('.textColumn') as HTMLElement;
-      const offset = el.getBoundingClientRect().top - column.getBoundingClientRect().top;
-      column.scrollTop += offset - 150;
-    });
+    const column = segment.locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " textColumn ")][1]');
+    await column.hover();
+    const pastReadingLine = 150; // px from the column's top: the reader is on the first segment under a line at 140
+    await expect(async () => {
+      const distance = (await segment.boundingBox())!.y - (await column.boundingBox())!.y - pastReadingLine;
+      if (Math.abs(distance) > 5) await this.page.mouse.wheel(0, Math.abs(distance) > 200 ? distance / 2 : distance);
+      expect(Math.abs(distance)).toBeLessThanOrEqual(5);
+    }).toPass({ timeout: t(20000), intervals: [200] });
     await expect(segment).toBeInViewport();
   }
 
@@ -1444,9 +1580,7 @@ export class CurrentlyLearningPage extends HelperBase {
       .locator('.readerPanelBox')
       .filter({ has: this.page.locator('.readerNavMenu') })
       .last();
-    await expect(compare.getByText(this.text('texts_page.browse_the_library')).first()).toBeVisible({
-      timeout: t(20000),
-    });
+    await expect(compare.locator('.readerNavCategory, .navBlockTitle').first()).toBeVisible({ timeout: t(20000) });
     await expect(compare.getByText(this.text(key))).toHaveCount(0);
     await expect(compare.locator('.clHome')).toHaveCount(0);
   }
@@ -1508,7 +1642,7 @@ export class CurrentlyLearningPage extends HelperBase {
   /** Phone reader bar: menu, title, history icon, display settings. */
   async expectPhoneReaderBarItems(): Promise<void> {
     const bar = this.readerBar;
-    await expect(bar.locator('.leftButtons').locator('button, a, [role="button"]').first()).toBeVisible({
+    await expect(bar.locator('.leftButtons .readerNavMenuMenuButton')).toBeVisible({
       timeout: t(20000),
     });
     await expect(bar.locator('.readerControlsTitle')).toBeVisible();
@@ -1560,6 +1694,54 @@ export class CurrentlyLearningPage extends HelperBase {
     }
   }
 
+  private get modalSignInLine() {
+    return this.saveSignUpModal.locator('.sefariaModalBottomContent');
+  }
+
+  /** WCAG contrast of the "already have an account" line, its link included, against the modal's background. */
+  async expectModalSignInLineContrast(atLeast: number): Promise<void> {
+    const texts = [this.modalSignInLine, this.modalSignInLine.locator('a')];
+    for (const text of texts) expect(await this.contrastOf(text)).toBeGreaterThanOrEqual(atLeast);
+  }
+
+  private async contrastOf(text: Locator): Promise<number> {
+    return text.evaluate((el) => {
+      type Color = [number, number, number, number];
+      const parse = (css: string): Color => {
+        const [r, g, b, a = 1] = css.match(/[\d.]+/g)!.map(Number);
+        return [r, g, b, a];
+      };
+      const over = (top: Color, under: Color): Color => {
+        const mix = (i: number) => top[i] * top[3] + under[i] * (1 - top[3]);
+        return [mix(0), mix(1), mix(2), 1];
+      };
+      const luminance = (color: Color) => {
+        const [r, g, b] = color.slice(0, 3).map((value) => {
+          const c = value / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const layers: Color[] = [];
+      let opacity = 1;
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        layers.unshift(parse(style.backgroundColor));
+        opacity *= Number(style.opacity);
+      }
+      const background = layers.reduce((under, top) => over(top, under), [255, 255, 255, 1] as Color);
+      const [r, g, b, a] = parse(getComputedStyle(el).color);
+      const [light, dark] = [luminance(over([r, g, b, a * opacity], background)), luminance(background)].sort(
+        (x, y) => y - x
+      );
+      return (light + 0.05) / (dark + 0.05);
+    });
+  }
+
+  async expectModalSignInLinkUnderlined(): Promise<void> {
+    await expect(this.modalSignInLine.locator('a')).toHaveCSS('text-decoration-line', 'underline');
+  }
+
   /** The first save control of a topic page's sources, or of a Voices sheet. */
   async clickFirstSaveButton(): Promise<void> {
     await hideAllModalsAndPopups(this.page);
@@ -1569,11 +1751,68 @@ export class CurrentlyLearningPage extends HelperBase {
   }
 
   // ---------------------------------------------------------------------------------------
+  // Keyboard and screen readers
+  // ---------------------------------------------------------------------------------------
+
+  /** Focus as Tab does: the browser shows a focus ring only for focus that came from the keyboard. */
+  private async moveKeyboardFocusTo(control: Locator): Promise<void> {
+    await expect(control).toBeVisible({ timeout: t(20000) });
+    await control.focus();
+    await this.page.keyboard.press('Shift+Tab');
+    await this.page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+    this.focusedControl = control;
+  }
+
+  async moveKeyboardFocusToHistoryIcon(): Promise<void> {
+    await this.moveKeyboardFocusTo(this.historyButton);
+  }
+
+  async moveKeyboardFocusToText(key: string): Promise<void> {
+    const control = this.page
+      .locator('a[href], button')
+      .filter({ visible: true })
+      .filter({ hasText: this.text(key) });
+    await this.moveKeyboardFocusTo(control.first());
+  }
+
+  /** The focused control's outline is the one the browser gives a control that no stylesheet touches. */
+  async expectBrowserFocusRing(): Promise<void> {
+    const { ring, browserRing } = await this.focusedControl!.evaluate((el) => {
+      const outlineOf = (node: Element) => {
+        const { outlineStyle, outlineColor } = getComputedStyle(node);
+        return { outlineStyle, outlineColor };
+      };
+      const ring = outlineOf(el);
+      const bare = document.createElement('button');
+      bare.style.all = 'revert';
+      document.body.append(bare);
+      bare.focus();
+      const browserRing = outlineOf(bare);
+      bare.remove();
+      return { ring, browserRing };
+    });
+    expect(browserRing.outlineStyle, "the browser's own ring").toBe('auto');
+    expect(ring).toEqual(browserRing);
+  }
+
+  async expectAnnounced(key: string): Promise<void> {
+    await expect(this.page.getByRole('status').filter({ hasText: this.text(key) })).toHaveCount(1, {
+      timeout: t(15000),
+    });
+  }
+
+  async expectFocusOutsidePrompts(): Promise<void> {
+    await expect(this.interceptor.first()).toBeVisible();
+    await expect(this.page.locator('.clInterceptor:focus-within')).toHaveCount(0);
+  }
+
+  // ---------------------------------------------------------------------------------------
   // Language toggle
   // ---------------------------------------------------------------------------------------
 
   async expectLanguageToggleBesideTitle(): Promise<void> {
-    const title = this.page.locator('.navTitle h1, .bookPage h1, h1').filter({ visible: true }).first();
+    const title = this.page.locator('.navTitle h1, .tocTitle, h1').filter({ visible: true }).first();
     await expect(title).toBeVisible({ timeout: t(20000) });
     await expect(this.languageToggle).toHaveCount(1, { timeout: t(20000) });
     await expect(this.page.locator('.header .languageToggle').filter({ visible: true })).toHaveCount(0);

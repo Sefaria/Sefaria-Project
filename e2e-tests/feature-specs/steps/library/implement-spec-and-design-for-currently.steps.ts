@@ -13,7 +13,13 @@
 //   page under test loads.
 import { Given, When, Then, After, expect, Visitor } from '../fixtures';
 import { testUser, t, LANGUAGES } from '../../../globals';
-import type { CurrentlyLearningPage, PromptState, Read, SignInProvider } from '../../../pages/currentlyLearningPage';
+import type {
+  CurrentlyLearningPage,
+  HistoryAnswer,
+  PromptState,
+  Read,
+  SignInProvider,
+} from '../../../pages/currentlyLearningPage';
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -55,9 +61,26 @@ const BOOKS = [
 
 // Long index titles, for a row too narrow for its title; the first one this library has is used.
 const LONG_TITLE_REFS = [
+  'Annotations of Minchat Chinukh on Mishneh Torah, First Fruits and other Gifts to Priests Outside the Sanctuary 1',
+  'Commentary of Mahari Kurkus and Radbaz on Mishneh Torah, Vessels of the Sanctuary and Those who Serve Therein 1',
   'Mishneh Torah, Sanhedrin and the Penalties within Their Jurisdiction 1:1',
   'Mishneh Torah, Foreign Worship and Customs of the Nations 1:1',
   'Mishneh Torah, Positive Mitzvot 1',
+];
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 type ReadSpec = { ref: string; ago?: number; at?: number; versions?: Record<string, unknown>; secondary?: boolean };
@@ -97,9 +120,11 @@ async function setPrompts(visitor: Visitor, prompts: PromptState): Promise<Curre
 async function read(visitor: Visitor, specs: ReadSpec[]): Promise<void> {
   const page = await prepare(visitor);
   const stamp = now();
-  const added: NotedRead[] = specs.map(({ ref, ago = 2, at, versions, secondary }) => ({
+  const last = reads(visitor).at(-1)?.at;
+  const justNow = last === stamp - 2 ? stamp - 1 : stamp - 2; // times are in seconds: never the last read's
+  const added: NotedRead[] = specs.map(({ ref, ago, at, versions, secondary }) => ({
     ref,
-    at: at ?? stamp - ago,
+    at: at ?? (ago === undefined ? justNow : stamp - ago),
     versions,
     secondary,
     book: bookOf(ref),
@@ -151,6 +176,7 @@ async function seeSignUpStep(visitor: Visitor, path = '/Exodus.3.1'): Promise<vo
   await page.clickText('currently_learning.welcome.go_button');
   await page.passSeconds(2);
   await page.expectPromptVisible('step');
+  await page.movePointerOffPrompt();
   await page.expectPath(path);
 }
 
@@ -173,6 +199,7 @@ async function logIn(visitor: Visitor, { historyOff = false } = {}): Promise<voi
   await page.resetAccount({}, { keepHistoryOff: historyOff });
   await page.restoreCookies(kept);
   await page.reload();
+  await page.waitForProfileRequests(); // leaving now could cut off the move
 }
 
 const NEEDS_SIGN_UP =
@@ -201,13 +228,19 @@ Given('I have read {string}', async ({ visitor }, ref: string) => {
   await read(visitor, [{ ref }]);
 });
 
-Given('I read {string} on November {int} of this year', async ({ visitor }, ref: string, day: number) => {
+// "today is January 5, 2027" and "I read … on December 30, 2025", for each month
+MONTHS.forEach((month, index) => {
   // 17:00 UTC is midday in the suite's time zone (America/New_York)
-  await read(visitor, [{ ref, at: Date.UTC(new Date().getFullYear(), 10, day, 17) / 1000 }]);
-});
+  const midday = (day: number, year: number) => new Date(Date.UTC(year, index, day, 17));
 
-Given('I read {string} on December {int} of last year', async ({ visitor }, ref: string, day: number) => {
-  await read(visitor, [{ ref, at: Date.UTC(new Date().getFullYear() - 1, 11, day, 17) / 1000 }]);
+  Given(`today is ${month} {int}, {int}`, async ({ visitor }, day: number, year: number) => {
+    const page = await prepare(visitor);
+    await page.setToday(midday(day, year));
+  });
+
+  Given(`I read {string} on ${month} {int}, {int}`, async ({ visitor }, ref: string, day: number, year: number) => {
+    await read(visitor, [{ ref, at: midday(day, year).getTime() / 1000 }]);
+  });
 });
 
 Given('I read {string} {int} minutes ago', async ({ visitor }, ref: string, minutes: number) => {
@@ -255,10 +288,14 @@ Given('I read a text with a title too long for its row', async ({ visitor }) => 
   await read(visitor, [{ ref: text.ref }]);
 });
 
-Given('I read a source sheet', async ({ visitor }) => {
+const readSheet = async ({ visitor }: { visitor: Visitor }) => {
   const page = await prepare(visitor);
   await read(visitor, [{ ref: `Sheet ${await page.anySheetId()}` }]);
-});
+};
+
+Given('I read a source sheet', readSheet);
+
+Given('I have read a source sheet', readSheet);
 
 Given(
   'I read {string} only in the resources panel beside {string}',
@@ -299,8 +336,14 @@ Given('I read one more text {int} days ago', async ({ visitor }, days: number) =
   await read(visitor, [{ ...text, ago: days * DAY }]);
 });
 
+Given('I have read no texts', async ({ visitor }) => {
+  await prepare(visitor);
+});
+
 Given('I have read nothing', async ({ visitor }) => {
   const page = await prepare(visitor);
+  await page.installClock();
+  await page.reload(); // the open page may still show what the account had before
   if (!loggedIn(visitor)) await page.expectNoAnonHistory();
 });
 
@@ -356,6 +399,17 @@ Then('I see the interface text {string}', async ({ visitor }, key: string) => {
 
 Then('I do not see the interface text {string}', async ({ visitor }, key: string) => {
   await (await cl(visitor)).expectTextHidden(key);
+});
+
+Then(
+  'I do not see the interface text {string} for the first {int} seconds',
+  async ({ visitor }, key: string, seconds: number) => {
+    await (await cl(visitor)).expectTextHiddenForFirst(key, seconds);
+  }
+);
+
+Then('within {int} seconds I see the interface text {string}', async ({ visitor }, seconds: number, key: string) => {
+  await (await cl(visitor)).expectTextWithin(key, seconds);
 });
 
 When('I click the interface text {string}', async ({ visitor }, key: string) => {
@@ -435,9 +489,12 @@ Then('the row for {string} shows {string}', async ({ visitor }, book: string, da
   await (await cl(visitor)).expectRowDay(book, day);
 });
 
-Then("the row for {string} shows {string} with last year's year", async ({ visitor }, book: string, day: string) => {
-  const lastYear = new Date().getFullYear() - 1;
-  await (await cl(visitor)).expectRowDay(book, new RegExp(`^${day}, ${lastYear}$`));
+Then('the row for {string} does not show {string}', async ({ visitor }, book: string, text: string) => {
+  await (await cl(visitor)).expectRowDoesNotShow(book, text);
+});
+
+Then('I see the row for {string}', async ({ visitor }, book: string) => {
+  await (await cl(visitor)).expectRow(book);
 });
 
 Then('the row for {string} shows its place in Hebrew numbering', async ({ visitor }, book: string) => {
@@ -528,18 +585,25 @@ When('I scroll to {string} and stay there', async ({ visitor, $testInfo }, ref: 
   // was opened by a shared step, before any clock could be installed.
   $testInfo.setTimeout(t(120000));
   const page = await prepare(visitor);
-  const saved = page.waitForReadSaved(ref);
-  await page.scrollToSegment(ref);
-  await saved;
+  await page.untilReadSaved(ref, () => page.scrollToSegment(ref));
 });
 
 When('I open the Library page {string} without moving', async ({ visitor, $testInfo }, path: string) => {
   $testInfo.setTimeout(t(120000));
   const page = await prepare(visitor);
-  // "/Genesis.6" is saved as the section "Genesis 6"; the server keeps its first segment.
-  const saved = page.waitForReadSaved(path.replace(/^\//, '').replace(/\./g, ' '));
-  await openReader(visitor, path);
-  await saved;
+  await page.untilReadSaved(path.replace(/^\//, '').replace(/\./g, ' '), () => openReader(visitor, path));
+});
+
+When('I click the chapter {string} link', async ({ visitor }, chapter: string) => {
+  await (await cl(visitor)).openChapter(chapter);
+});
+
+When('I stay on it without scrolling for {int} seconds', async ({ visitor }, seconds: number) => {
+  await (await cl(visitor)).passSeconds(seconds);
+});
+
+When('I click the Texts link in the site header', async ({ visitor }) => {
+  await (await cl(visitor)).clickTextsInHeader();
 });
 
 When('I open the library homepage in a compare panel', async ({ visitor }) => {
@@ -675,7 +739,7 @@ When('I click the history icon', async ({ visitor }) => {
 
 When('I open the history list', async ({ visitor }) => {
   await visitor.page();
-  await (await cl(visitor)).openHistoryList();
+  await (await cl(visitor)).openHistoryList({ loaded: visitor.notes.historyAnswer !== 'slow' });
 });
 
 Given('the history list is open', async ({ visitor }) => {
@@ -743,6 +807,52 @@ Then(
     expect((await page.rowBooks()).length).toBeLessThan(visitor.notes.rowsBeforeRotation as number);
   }
 );
+
+// ---- Loading and errors ----------------------------------------------------------------------
+
+const answerHistory =
+  (answer: HistoryAnswer) =>
+  async ({ visitor }: { visitor: Visitor }) => {
+    await visitor.page();
+    visitor.notes.historyAnswer = answer;
+    await (await cl(visitor)).answerHistoryRequests(answer);
+  };
+
+Given('my history is slow to load', answerHistory('slow'));
+
+Given('my history fails to load', answerHistory('failing'));
+
+Given('my history now fails to load', answerHistory('failing'));
+
+When('my history loads again', answerHistory('normal'));
+
+Then('when my history arrives I see the row for {string}', async ({ visitor }, book: string) => {
+  await answerHistory('normal')({ visitor });
+  await (await cl(visitor)).expectRow(book);
+});
+
+Given('I opened the history list earlier on this page', async ({ visitor }) => {
+  await visitor.page();
+  const page = await cl(visitor);
+  await page.openHistoryList();
+  await page.closeHistoryList();
+});
+
+Given('since then I read {string} in another tab', async ({ visitor }, ref: string) => {
+  await read(visitor, [{ ref, ago: 0 }]);
+});
+
+Then('I see the row for {string} at once', async ({ visitor }, book: string) => {
+  await (await cl(visitor)).expectListRowAtOnce(book);
+});
+
+Then('then the first row is {string}', async ({ visitor }, book: string) => {
+  await (await cl(visitor)).expectFirstRow(book);
+});
+
+Then('I never see the interface text {string}', async ({ visitor }, key: string) => {
+  await (await cl(visitor)).expectListNeverShowed(key);
+});
 
 // ---- Sign-up and sign-in ---------------------------------------------------------------------
 
@@ -939,7 +1049,9 @@ Then('the note points to the history icon', async ({ visitor }) => {
 // ---- Welcome back card -----------------------------------------------------------------------
 
 Given('I see the welcome back card', async ({ visitor }) => {
-  await seeWelcomeCard(visitor);
+  // A scenario that has already read something has opened the page itself.
+  if (reads(visitor).length) await (await cl(visitor)).expectPromptVisible('card');
+  else await seeWelcomeCard(visitor);
 });
 
 Then('the card has a close button', async ({ visitor }) => {
@@ -1135,7 +1247,8 @@ When("I save from the desktop reader's star", async ({ visitor }) => {
 });
 
 When('I save from a topic page', async ({ visitor }) => {
-  await openReader(visitor, '/topics/shabbat');
+  // Voices: a topic page's save buttons are its sheets'
+  await visitor.goto(visitor.urlFor('Voices', '/topics/shabbat'));
   await (await cl(visitor)).clickFirstSaveButton();
 });
 
@@ -1153,6 +1266,39 @@ Then(
   }
 );
 
+Then(
+  "the modal's line for readers who already have an account has at least {float}:{int} contrast",
+  async ({ visitor }, ratio: number, one: number) => {
+    await (await cl(visitor)).expectModalSignInLineContrast(ratio / one);
+  }
+);
+
+Then("that line's sign-in link is underlined", async ({ visitor }) => {
+  await (await cl(visitor)).expectModalSignInLinkUnderlined();
+});
+
+// ---- Keyboard and screen readers -------------------------------------------------------------
+
+When('I move keyboard focus to the history icon', async ({ visitor }) => {
+  await (await cl(visitor)).moveKeyboardFocusToHistoryIcon();
+});
+
+When('I move keyboard focus to the interface text {string}', async ({ visitor }, key: string) => {
+  await (await cl(visitor)).moveKeyboardFocusToText(key);
+});
+
+Then("it shows the browser's blue focus ring", async ({ visitor }) => {
+  await (await cl(visitor)).expectBrowserFocusRing();
+});
+
+Then('a screen reader hears the interface text {string}', async ({ visitor }, key: string) => {
+  await (await cl(visitor)).expectAnnounced(key);
+});
+
+Then('keyboard focus has not moved into the card', async ({ visitor }) => {
+  await (await cl(visitor)).expectFocusOutsidePrompts();
+});
+
 // ---- Language toggle -------------------------------------------------------------------------
 
 Then('the site header has no language toggle', async ({ visitor }) => {
@@ -1165,207 +1311,4 @@ Then('the language toggle is beside the page title', async ({ visitor }) => {
 
 Then('there is no language toggle', async ({ visitor }) => {
   await (await cl(visitor)).expectNoLanguageToggle();
-});
-
-// Stubs added by CI (build/ci/bdd-stubs) for e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature.
-Given('today is December {int}, {int}', async ({ visitor }, arg: number, arg1: number) => {
-  // Step: And today is December 21, 2026
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:42:5
-  throw new Error('Step not implemented yet: And today is December 21, 2026');
-});
-
-Given('I read {string} on November {int}, {int}', async ({ visitor }, arg: string, arg1: number, arg2: number) => {
-  // Step: And I read "Genesis 6:3" on November 29, 2026
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:43:5
-  throw new Error('Step not implemented yet: And I read "Genesis 6:3" on November 29, 2026');
-});
-
-Given('I read {string} on January {int}, {int}', async ({ visitor }, arg: string, arg1: number, arg2: number) => {
-  // Step: And I read "Exodus 3:1" on January 5, 2026
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:44:5
-  throw new Error('Step not implemented yet: And I read "Exodus 3:1" on January 5, 2026');
-});
-
-Given('I read {string} on December {int}, {int}', async ({ visitor }, arg: string, arg1: number, arg2: number) => {
-  // Step: And I read "Leviticus 1:1" on December 30, 2025
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:45:5
-  throw new Error('Step not implemented yet: And I read "Leviticus 1:1" on December 30, 2025');
-});
-
-Given('today is January {int}, {int}', async ({ visitor }, arg: number, arg1: number) => {
-  // Step: And today is January 5, 2027
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:55:5
-  throw new Error('Step not implemented yet: And today is January 5, 2027');
-});
-
-Then('the row for {string} does not show {string}', async ({ visitor }, arg: string, arg1: string) => {
-  // Step: And the row for "Genesis" does not show "2026"
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:59:5
-  throw new Error('Step not implemented yet: And the row for "Genesis" does not show "2026"');
-});
-
-When('I click the chapter {string} link', async ({ visitor }, arg: string) => {
-  // Step: And I click the chapter "6" link
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:129:5
-  throw new Error('Step not implemented yet: And I click the chapter "6" link');
-});
-
-When('I stay on it without scrolling for {int} seconds', async ({ visitor }, arg: number) => {
-  // Step: And I stay on it without scrolling for 10 seconds
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:130:5
-  throw new Error('Step not implemented yet: And I stay on it without scrolling for 10 seconds');
-});
-
-Given('I opened the history list earlier on this page', async ({ visitor }) => {
-  // Step: And I opened the history list earlier on this page
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:455:5
-  throw new Error('Step not implemented yet: And I opened the history list earlier on this page');
-});
-
-Given('my history is slow to load', async ({ visitor }) => {
-  // Step: And my history is slow to load
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:456:5
-  throw new Error('Step not implemented yet: And my history is slow to load');
-});
-
-Then('I see the row for {string} at once', async ({ visitor }, arg: string) => {
-  // Step: Then I see the row for "Genesis" at once
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:458:5
-  throw new Error('Step not implemented yet: Then I see the row for "Genesis" at once');
-});
-
-Then('I never see the interface text {string}', async ({ visitor }, arg: string) => {
-  // Step: And I never see the interface text "currently_learning.loading"
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:459:5
-  throw new Error('Step not implemented yet: And I never see the interface text "currently_learning.loading"');
-});
-
-Given('since then I read {string} in another tab', async ({ visitor }, arg: string) => {
-  // Step: And since then I read "Exodus 3:1" in another tab
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:467:5
-  throw new Error('Step not implemented yet: And since then I read "Exodus 3:1" in another tab');
-});
-
-Then('then the first row is {string}', async ({ visitor }, arg: string) => {
-  // Step: And then the first row is "Exodus"
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:470:5
-  throw new Error('Step not implemented yet: And then the first row is "Exodus"');
-});
-
-Then('when my history arrives I see the row for {string}', async ({ visitor }, arg: string) => {
-  // Step: And when my history arrives I see the row for "Genesis"
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:485:5
-  throw new Error('Step not implemented yet: And when my history arrives I see the row for "Genesis"');
-});
-
-Given('my history fails to load', async ({ visitor }) => {
-  // Step: And my history fails to load
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:492:5
-  throw new Error('Step not implemented yet: And my history fails to load');
-});
-
-When('my history loads again', async ({ visitor }) => {
-  // Step: When my history loads again
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:497:5
-  throw new Error('Step not implemented yet: When my history loads again');
-});
-
-Then('I see the row for {string}', async ({ visitor }, arg: string) => {
-  // Step: Then I see the row for "Genesis"
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:499:5
-  throw new Error('Step not implemented yet: Then I see the row for "Genesis"');
-});
-
-Given('my history now fails to load', async ({ visitor }) => {
-  // Step: And my history now fails to load
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:523:5
-  throw new Error('Step not implemented yet: And my history now fails to load');
-});
-
-When('I click the Texts link in the site header', async ({ visitor }) => {
-  // Step: And I click the Texts link in the site header
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:535:5
-  throw new Error('Step not implemented yet: And I click the Texts link in the site header');
-});
-
-Given('I have read no texts', async ({ visitor }) => {
-  // Step: And I have read no texts
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:600:5
-  throw new Error('Step not implemented yet: And I have read no texts');
-});
-
-Given('I have read a source sheet', async ({ visitor }) => {
-  // Step: And I have read a source sheet
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:601:5
-  throw new Error('Step not implemented yet: And I have read a source sheet');
-});
-
-Then(
-  'I do not see the interface text {string} for the first {int} seconds',
-  async ({ visitor }, arg: string, arg1: number) => {
-    // Step: Then I do not see the interface text "currently_learning.welcome.title" for the first 2 seconds
-    // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:727:5
-    throw new Error(
-      'Step not implemented yet: Then I do not see the interface text "currently_learning.welcome.title" for the first 2 seconds'
-    );
-  }
-);
-
-Then('within {int} seconds I see the interface text {string}', async ({ visitor }, arg: number, arg1: string) => {
-  // Step: And within 5 seconds I see the interface text "currently_learning.welcome.title"
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:728:5
-  throw new Error(
-    'Step not implemented yet: And within 5 seconds I see the interface text "currently_learning.welcome.title"'
-  );
-});
-
-Then(
-  "the modal's line for readers who already have an account has at least {float}:{int} contrast",
-  async ({ visitor }, arg: number, arg1: number) => {
-    // Step: And the modal's line for readers who already have an account has at least 4.5:1 contrast
-    // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1141:5
-    throw new Error(
-      "Step not implemented yet: And the modal's line for readers who already have an account has at least 4.5:1 contrast"
-    );
-  }
-);
-
-Then("that line's sign-in link is underlined", async ({ visitor }) => {
-  // Step: And that line's sign-in link is underlined
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1142:5
-  throw new Error("Step not implemented yet: And that line's sign-in link is underlined");
-});
-
-When('I move keyboard focus to the history icon', async ({ visitor }) => {
-  // Step: And I move keyboard focus to the history icon
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1219:5
-  throw new Error('Step not implemented yet: And I move keyboard focus to the history icon');
-});
-
-When('I move keyboard focus to the interface text {string}', async ({ visitor }, arg: string) => {
-  // Step: And I move keyboard focus to the interface text "currently_learning.all_history_link"
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1219:5
-  throw new Error(
-    'Step not implemented yet: And I move keyboard focus to the interface text "currently_learning.all_history_link"'
-  );
-});
-
-Then("it shows the browser's blue focus ring", async ({ visitor }) => {
-  // Step: Then it shows the browser's blue focus ring
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1220:5
-  throw new Error("Step not implemented yet: Then it shows the browser's blue focus ring");
-});
-
-Then('a screen reader hears the interface text {string}', async ({ visitor }, arg: string) => {
-  // Step: Then a screen reader hears the interface text "currently_learning.welcome.title"
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1235:5
-  throw new Error(
-    'Step not implemented yet: Then a screen reader hears the interface text "currently_learning.welcome.title"'
-  );
-});
-
-Then('keyboard focus has not moved into the card', async ({ visitor }) => {
-  // Step: And keyboard focus has not moved into the card
-  // From: e2e-tests/feature-specs/features/library/implement-spec-and-design-for-currently.feature:1236:5
-  throw new Error('Step not implemented yet: And keyboard focus has not moved into the card');
 });
