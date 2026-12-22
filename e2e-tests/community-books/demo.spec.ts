@@ -117,7 +117,7 @@ test('Community books: a narrated walkthrough from upload to public', async ({ c
   await page.getByLabel(/I agree to the Sefaria Terms of Service/).check();
 
   // 3. Attach the .docx
-  await say(page, 'Attach a Word document: Heading 1 = chapter, Heading 2 = section');
+  await say(page, 'Attach a Word document: Heading 2 = chapter, Heading 3 = section');
   await page.locator('input[type="file"]').setInputFiles({
     name: 'demo-book.docx',
     mimeType: DOCX_MIME,
