@@ -18,6 +18,18 @@ nonPreemptibleNodeAffinity:
           - key: cloud.google.com/gke-preemptible
             operator: DoesNotExist
 
+# Optional. When set, replaces the default node affinity (see sefaria.nodeAffinities) on every
+# rollout of this release (web, nodejs, nginx, varnish, tasks, name). Use it to keep one
+# environment off the preemptible pool, e.g.:
+#   nodeAffinityOverride:
+#     requiredDuringSchedulingIgnoredDuringExecution:
+#       nodeSelectorTerms:
+#         - matchExpressions:
+#             - {key: database, operator: DoesNotExist}
+#             - {key: cloud.google.com/gke-preemptible, operator: DoesNotExist}
+# Empty (default) keeps the existing behaviour for all environments.
+nodeAffinityOverride: {}
+
 # This value sets the name of the environment and it's associated objects. Some
 # suggestions for the values are prod/dev/test
 deployEnv: "dev"
