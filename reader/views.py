@@ -4846,6 +4846,9 @@ def profile_api(request, slug=None):
         # store a non-date that would break the donor task's date comparison.
         for donor_field in ("donor_status", "became_donor_at", "is_sustainer"):
             profileUpdate.pop(donor_field, None)
+        # Written only by the CRM code: it says which Salesforce record is this account's, so a posted one could point
+        # updates at somebody else's record.
+        profileUpdate.pop("sf_app_user_id", None)
         # TEMPORARY (goes with the experiments framework): legacy handling of the
         # `experiments` field.
         if "experiments" in profileUpdate and not user_has_experiments(request.user):
