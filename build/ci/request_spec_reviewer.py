@@ -58,6 +58,12 @@ def login_of(user: dict | None) -> str | None:
     return (user or {}).get("login")
 
 
+def changes(sha: str, path: str) -> bool:
+    """Whether this commit itself changed `path`. A merge counts only for what it adds beyond its parents."""
+    # Look at the --cc patch, not --name-only: that also lists files a clean merge combined from both sides.
+    return bool(git("diff-tree", "--no-commit-id", "-p", "-r", "--cc", sha, "--", path))
+
+
 def adding_commit(ref: str, path: str) -> tuple[str, str] | None:
     """The oldest commit in ref's history that added `path`, and the path it added, following renames."""
     found = None
@@ -70,6 +76,8 @@ def adding_commit(ref: str, path: str) -> tuple[str, str] | None:
             sha = line.split()[1]
             continue
         status, *paths = line.split("\t")
+        if found and status.startswith("R") and paths[0] == path:
+            break  # an older, different spec had this path and was renamed away from it
         if not paths or paths[-1] != path:
             continue
         if status.startswith("R"):
@@ -126,14 +134,14 @@ class SpecReviewers:
         changed = set(git("diff", "--no-renames", "--name-only", f"{base}...{head}", "--", FEATURES).splitlines())
         by_editor, by_others = set(), set()
         for commit in gh_list(f"{self.repo}/pulls/{self.number}/commits"):
-            # As in check-feature-spec-lock.sh: --cc lists only what a merge itself added, so a
-            # clean merge of master counts as nobody's change.
-            diff_tree = ("diff-tree", "--no-commit-id", "--name-only", "-r", "--cc", commit["sha"])
-            files = changed & set(git(*diff_tree, "--", FEATURES).splitlines())
+            files = {path for path in changed if changes(commit["sha"], path)}
             (by_editor if self.is_editor(login_of(commit["author"])) else by_others).update(files)
 
-        if not by_editor | by_others:
-            log("No spec differs from the base branch because of this PR's commits. Nobody to ask.")
+        if not changed:
+            log("No spec differs from the base branch. Nobody to ask.")
+        for path in sorted(changed - by_editor - by_others):
+            # GitHub lists at most 250 of a PR's commits.
+            log(f"::warning::No commit GitHub lists for this PR changes {path}. Not asking anyone about it.")
         chosen: dict[str, str] = {}
         for path in sorted(by_others):
             who = self.first_committer(head, path)

@@ -199,6 +199,26 @@ def test_spec_copied_from_another_is_not_traced_to_the_original(gh):
     assert asked(gh) == [OTHER_EDITOR]
 
 
+def test_path_reused_after_a_rename_is_not_traced_to_the_old_spec(gh):
+    """Review finding: the oldest commit that added the path belonged to a different spec."""
+    gh.rename(EDITOR, SPEC, RENAMED)
+    gh.commit(OTHER_EDITOR, SPEC, "Feature: unrelated\n")
+    gh.git("branch", "-f", "master")
+    gh.commit(ENGINEER, SPEC, "Feature: v3\n")
+    gh.open_pr(1, ENGINEER)
+    assert asked(gh) == [OTHER_EDITOR]
+
+
+def test_restored_spec_is_traced_to_its_original_author(gh):
+    gh.git("rm", "-q", SPEC)
+    gh.git("commit", "-q", "-m", "delete", login=ENGINEER)
+    gh.commit(ENGINEER, SPEC, "Feature: v1\n")
+    gh.git("branch", "-f", "master")
+    gh.commit(ENGINEER, SPEC, "Feature: v3\n")
+    gh.open_pr(1, ENGINEER)
+    assert asked(gh) == [EDITOR]
+
+
 def test_first_committer_inside_a_squashed_engineer_pr(gh):
     """On master the squash commit names the engineer, but product wrote the spec."""
     gh.commit(OTHER_EDITOR, RENAMED)
@@ -316,6 +336,28 @@ def test_clean_merge_of_master_with_a_spec_change_asks_nobody(gh):
     gh.git("merge", "-q", "--no-edit", "master")
     gh.open_pr(1, ENGINEER)
     assert asked(gh) == []
+
+
+def test_clean_merge_of_two_edits_to_one_spec_asks_nobody(gh):
+    """Review finding: `diff-tree --cc --name-only` names the file, though the merge added nothing."""
+    gh.commit(EDITOR, text="Feature: new title\n")
+    gh.checkout("master")
+    file = gh.root / SPEC
+    file.write_text(file.read_text() + "  Scenario: last\n")
+    gh.git("commit", "-q", "-am", "add a scenario", login=OTHER_EDITOR)
+    gh.checkout("branch")
+    gh.git("merge", "-q", "--no-edit", "master")
+    gh.open_pr(1, ENGINEER)
+    assert asked(gh) == []
+
+
+def test_change_missing_from_the_commit_list_is_a_warning(gh, capsys, monkeypatch):
+    """GitHub lists at most 250 of a PR's commits."""
+    gh.commit(ENGINEER)
+    gh.open_pr(1, ENGINEER)
+    monkeypatch.setattr(rsr, "gh_list", lambda path: [])
+    assert asked(gh) == []
+    assert f"::warning::No commit GitHub lists for this PR changes {SPEC}" in capsys.readouterr().out
 
 
 def test_spec_edited_inside_a_merge_counts(gh):
