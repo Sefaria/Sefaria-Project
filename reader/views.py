@@ -1698,6 +1698,12 @@ def calendars(request):
     return menu_page(request, page="calendars", title=title, desc=desc)
 
 
+def jewish_calendar(request):
+    title = get_page_title("The Jewish Calendar", module=request.active_module)
+    desc = _("The holidays, fasts and special days of the Jewish year, with texts to learn for each one.")
+    return menu_page(request, page="jewishCalendar", title=title, desc=desc)
+
+
 @login_required
 def saved_content(request):
     """

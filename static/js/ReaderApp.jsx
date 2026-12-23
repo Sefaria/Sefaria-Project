@@ -753,6 +753,13 @@ class ReaderApp extends Component {
             hist.url = 'calendars';
             hist.mode = 'calendars';
             break;
+          case 'jewishCalendar':
+            hist.title = Sefaria.getPageTitle(
+              Sefaria.interfaceLang === 'hebrew' ? 'לוח השנה העברי' : 'The Jewish Calendar'
+            );
+            hist.url = 'jewish-calendar';
+            hist.mode = 'jewishCalendar';
+            break;
           case 'settings':
             if (state.settingsTab === 'developer') {
               /* Blind-pass N11 (Penina, 2026-12-09): the tab titles use the settings tabs' own strings, so they're in
@@ -1637,6 +1644,8 @@ class ReaderApp extends Component {
       this.showNotifications();
     } else if (path === '/calendars') {
       this.showCalendars();
+    } else if (path === '/jewish-calendar') {
+      this.setSinglePanelState({ menuOpen: 'jewishCalendar' });
     } else if (path === '/torahtracker') {
       this.showUserStats();
     } else if (path === '/linker-editor') {

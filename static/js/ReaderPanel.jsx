@@ -20,6 +20,7 @@ import EditCollectionPage from './EditCollectionPage';
 import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
+import JewishCalendarPage from './JewishCalendarPage';
 import { trackPreferencesOpened } from './mySiddurAnalytics';
 import MySiddur from './MySiddur';
 import MySiddurMenuNote from './MySiddurMenuNote';
@@ -163,7 +164,7 @@ class ReaderPanel extends Component {
     const { mode, menuOpen, connectionsMode } = this.state;
     const originalLanguage = this.state.settings.language;
     let contentLangOverride = originalLanguage;
-    if (['topics', 'allTopics', 'calendars', 'collection'].includes(menuOpen)) {
+    if (['topics', 'allTopics', 'calendars', 'jewishCalendar', 'collection'].includes(menuOpen)) {
       //  "story_editor",
       // Always bilingual for English interface, always Hebrew for Hebrew interface
       contentLangOverride = Sefaria.interfaceLang === 'english' ? 'bilingual' : 'hebrew';
@@ -1255,6 +1256,8 @@ class ReaderPanel extends Component {
       );
     } else if (this.state.menuOpen === 'calendars') {
       menu = <CalendarsPage multiPanel={this.props.multiPanel} initialWidth={this.state.width} />;
+    } else if (this.state.menuOpen === 'jewishCalendar') {
+      menu = <JewishCalendarPage />;
     }
 
     let classes = { readerPanel: 1, serif: 1, narrowColumn: this.state.width < 730 };

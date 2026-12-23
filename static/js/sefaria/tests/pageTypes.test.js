@@ -48,6 +48,7 @@ describe('classifyPanel', function () {
   it.each([
     ['allTopics', PAGE_TYPE.ALL_TOPICS],
     ['calendars', PAGE_TYPE.CALENDARS],
+    ['jewishCalendar', PAGE_TYPE.JEWISH_CALENDAR],
     ['translationsPage', PAGE_TYPE.TRANSLATIONS],
     ['collection', PAGE_TYPE.COLLECTION_PAGE],
     ['collectionsPublic', PAGE_TYPE.PUBLIC_COLLECTIONS],

@@ -17,6 +17,7 @@ import {
   CategoryHeader,
 } from './Misc';
 import { ContentText } from './ContentText';
+import LearningCalendar from './LearningCalendar';
 
 const TextsPage = ({
   categories,
@@ -102,6 +103,8 @@ const TextsPage = ({
 
   const dedication = Sefaria._siteSettings.TORAH_SPECIFIC && !compare ? <Dedication /> : null;
 
+  const learningCalendar = Sefaria._siteSettings.TORAH_SPECIFIC && !compare ? <LearningCalendar /> : null;
+
   const libraryMessage =
     Sefaria._siteSettings.LIBRARY_MESSAGE && !compare ? (
       <div className="libraryMessage" dangerouslySetInnerHTML={{ __html: Sefaria._siteSettings.LIBRARY_MESSAGE }}></div>
@@ -123,6 +126,7 @@ const TextsPage = ({
       <div className="content">
         <div className="sidebarLayout">
           <div className="contentInner">
+            {learningCalendar}
             {title}
             {about}
             {dedication}
