@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "status": "Draft. Machine-assisted from the POC map and agent mapping; not reviewed by content.",
+  "status": "Confirmed by content (2026-12-23). Machine-assisted from the POC map and agent mapping.",
   "updated": "2026-12-03",
   "source": "POC map siddurNusachMap.json (Koren Ashkenaz, Siddur Sefard, Siddur Edot HaMizrach, 2026-09-27) extended to Siddur Ashkenaz, both Sefard linears and Weekday Siddur Chabad on 2026-12-03 from the production index and text APIs.",
   "nusachim": {

@@ -6,8 +6,8 @@ order within a nusach and their nicknames. The tagging script (``scripts/set_sid
 validation and what the client shows (``siddurBooks`` in base props) all read it. The section
 map (``data/siddur/``) is the authority only for refs.
 
-The nusach tags are candidates read from the titles; content has not confirmed them. The keys
-are Index titles but sit outside the rename cascade: a test checks they are real titles.
+Content has confirmed the nusach tags (2026-12-23). The keys are Index titles but sit outside the
+rename cascade: a test checks they are real titles.
 
 The reader's choice is one nusach and one siddur of that nusach. A logged-in reader's lives at
 ``profile.settings["siddur"] = {"nusach": key, "book": title}``; an anonymous reader's in the

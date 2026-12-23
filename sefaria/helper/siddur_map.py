@@ -3,8 +3,8 @@ The siddur section map, and the one function that reads it: ``resolve_switch``.
 
 The map (``data/siddur/siddur-section-map.json``) records, for each siddur offered in My Siddur,
 where every prayer starts. Switching siddur asks it where the reader's place lands in the other
-book. It is a draft made with machine help, not yet reviewed by content, and will be replaced by
-later versions of the same format, so nothing here depends on particular entries.
+book. It was made with machine help and content has confirmed it (2026-12-23). Later versions of the
+same format may replace it, so nothing here depends on particular entries.
 
 Nothing else in the codebase reads the map. Keep it that way: the map may later move to the
 database, and only this module should have to change. It is loaded once per process, lazily, and

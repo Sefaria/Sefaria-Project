@@ -2,8 +2,8 @@
 Set the `nusach` attribute on siddur Index records (siddur personalization).
 
 The books and their nusach come from SIDDUR_BOOKS in sefaria/helper/siddur.py, the one list of
-siddurim. Those tags are candidates read from the titles: do not run this with --save on
-production until content has confirmed them.
+siddurim. Content has confirmed those tags (2026-12-23). Run it in a one-off copy of a web pod, never
+in a serving one: it loads the whole library beside gunicorn and can run the pod out of memory.
 
 Every write goes through Index.save(), so validation runs and the save lifecycle refreshes
 the TOC caches on every server. Never write the attribute to Mongo directly.
