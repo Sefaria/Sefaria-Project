@@ -204,6 +204,61 @@ def _texts_read_in_bulk(linkset, with_text, splits):
     return prefetched_sections(list(needed), needed)
 
 
+def _is_shown_link(refs, pos):
+    """Does get_links show a link between these refs, `refs[pos]` being the one it was asked about?"""
+    try:
+        # Skip any anchor refs that aren't segment level.  Unrolling the call to is_segment_level() here, just to save the N function calls.
+        anchor_ref = Ref(refs[pos])
+        node_depth = getattr(anchor_ref.index_node, "depth", None)
+        if node_depth is None or len(anchor_ref.sections) != node_depth:
+            return False
+
+        # Skip any related refs that are super section level
+        source_ref = Ref(refs[0 if pos == 1 else 1])
+        node_depth = getattr(source_ref.index_node, "depth", None)
+        if node_depth is None or len(source_ref.sections) + 1 < node_depth:
+            return False
+    except InputError:
+        logger.warning(f"Bad link: {refs[0]} - {refs[1]}")
+        return False
+    except AttributeError as e:
+        logger.error(f"AttributeError in presenting link: {refs[0]} - {refs[1]} : {e}")
+        return False
+
+    # don't return links to perek level talmud or parasha refs even though they are technically segment level.
+    return refs[pos] not in get_talmud_perek_ref_set() and refs[pos] not in get_parasha_ref_set()
+
+
+def _shown_links(oref, linkset, in_ref):
+    """(link, position of the ref it was asked about) of the links get_links shows. `linkset` is None for links without
+    text on Postgres: only what is shown of them is read (`LinkReader.client_documents`)."""
+    if linkset is None:
+        from text_model.repository.links import LinkReader
+
+        for doc, pos in LinkReader().client_documents(oref, in_ref, _is_shown_link):
+            yield Link(attrs=doc), pos
+        return
+    # For all links that mention ref (in any position)
+    for link in linkset:
+        # each link contains 2 refs in a list
+        # find the position (0 or 1) of "anchor", the one we're getting links for
+        # If both sides of the ref are in the same section of a text, only one direction will be used.  bug? maybe not.
+        pos = 0 if any(in_ref(tref) for tref in link.expandedRefs0) else 1
+        if _is_shown_link(link.refs, pos):
+            yield link, pos
+
+
+def _reads_only_shown_links(with_text):
+    """Links without text on Postgres, unless a parity oracle hooks the full documents."""
+    from text_model.backend import uses_postgres
+
+    if with_text or not uses_postgres("links"):
+        return False
+    from text_model.repository.links import MONGO_FORMS
+
+    return not MONGO_FORMS
+
+
 def get_links(tref, with_text=True, with_sheet_links=False, categories=None, public_sheets=None):
     """
     Return a list of links tied to 'ref' in client format.
@@ -223,35 +278,14 @@ def get_links(tref, with_text=True, with_sheet_links=False, categories=None, pub
     # for storing all the section level texts that need to be looked up
     texts = {}
 
-    linkset = LinkSet(oref)
+    def in_ref(segment_tref):
+        return bool(re.match(reRef, segment_tref)) if reRef else segment_tref[:lenRef] == nRef
+
+    linkset = None if _reads_only_shown_links(with_text) else LinkSet(oref)
     splits = {}  # Ref -> its split_spanning_ref(), when computed for the bulk read
     with _texts_read_in_bulk(linkset, with_text, splits):
-        # For all links that mention ref (in any position)
-        for link in linkset:
-            # each link contains 2 refs in a list
-            # find the position (0 or 1) of "anchor", the one we're getting links for
-            # If both sides of the ref are in the same section of a text, only one direction will be used.  bug? maybe not.
-            if reRef:
-                pos = 0 if any(re.match(reRef, tref) for tref in link.expandedRefs0) else 1
-            else:
-                pos = 0 if any(nRef == tref[:lenRef] for tref in link.expandedRefs0) else 1
+        for link, pos in _shown_links(oref, linkset, in_ref):
             try:
-                # Skip any anchor refs that aren't segment level.  Unrolling the call to is_segment_level() here, just to save the N function calls.
-                anchor_ref = Ref(link.refs[pos])
-                node_depth = getattr(anchor_ref.index_node, "depth", None)
-                if node_depth is None or len(anchor_ref.sections) != node_depth:
-                    continue
-
-                # Skip any related refs that are super section level
-                source_ref = Ref(link.refs[0 if pos == 1 else 1])
-                node_depth = getattr(source_ref.index_node, "depth", None)
-                if node_depth is None or len(source_ref.sections) + 1 < node_depth:
-                    continue
-
-                if link.refs[pos] in get_talmud_perek_ref_set() or link.refs[pos] in get_parasha_ref_set():
-                    # don't return links to perek level talmud or parasha refs even though they are technically segment level.
-                    continue
-
                 com = format_link_object_for_client(link, False, nRef, pos)
             except InputError:
                 logger.warning(f"Bad link: {link.refs[0]} - {link.refs[1]}")

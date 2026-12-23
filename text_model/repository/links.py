@@ -34,6 +34,7 @@ functions below that call sites use directly; any other query raises `Unsupporte
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -320,7 +321,9 @@ class LinkReader:
 
     def hits_for_ref(self, oref) -> dict[int, frozenset]:
         """{link_id: positions of the ends that lie in `oref`} in link id order: 3 statements."""
-        params = self._ref_params(self.address(oref))
+        return self._hits(self._ref_params(self.address(oref)))
+
+    def _hits(self, params) -> dict[int, frozenset]:
         if params is None:
             return {}
         return {lid: frozenset(pos) for lid, pos in self.reader.fetch(REF_LINKS_SQL, params)}
@@ -337,6 +340,83 @@ class LinkReader:
         for r in rows:
             r.hit = hits[r.link_id]
         return rows
+
+    def client_documents(self, oref, in_ref, is_shown) -> list[tuple[dict, int]]:
+        """What `get_links` without text shows of the links of `oref`, in link id order: (document, position of the end
+        that is the anchor). `in_ref(segment ref)` is its test of an expanded ref, and the anchor is end 0 when one of
+        that end's expanded refs passes it, else end 1; `is_shown(refs, position)` says whether it shows the link.
+
+        A document has the fields `format_link_object_for_client` reads: `expandedRefs<position>` of the anchor only,
+        `availableLangs` with only `en` and only for the other end, no `source_text_oid` and no `charLevelData`. So the
+        segments of a section or a whole book are read only for the links shown and the end that needs them (a link to
+        a whole book was expanded into its thousands of segments and then not shown)."""
+        addr = self.address(oref)
+        params = self._ref_params(addr)
+        hits = self._hits(params)
+        rows = self.load(list(hits))
+        if not rows:
+            return []
+        ends = [e for r in rows for e in r.ends]
+        anchors = {
+            e.anchor_id: (e.anchor_id, e.kind, e.node_id, e.start_chunk_id, e.end_chunk_id)
+            for e in ends
+            if e.anchor_id is not None
+        }
+        chunk_ids = {e.chunk_id for e in ends if e.chunk_id is not None} | set(addr.chunk_ids)
+        names, anchor_names = self.resolver.refs_for(sorted(chunk_ids), anchors.values())
+        for e in ends:
+            e.ref = names.get(e.chunk_id) if e.chunk_id is not None else anchor_names.get(e.anchor_id)
+
+        # which end is the anchor: from the first end's own ref, or, for a range, a section or a node, from the chunks
+        # of `oref` it was found through, without expanding it
+        ordinals = sorted({p.ordinal for p in addr.placements})
+        named = all(names.get(c) is not None and in_ref(names[c]) for c in addr.chunk_ids)
+        title = oref.index.title
+        anchor_end, undecided = {}, []
+        for r in rows:
+            first = next(e for e in r.ends if e.position == 0)
+            if first.chunk_id is not None:
+                anchor_end[r.link_id] = 0 if first.ref is not None and in_ref(first.ref) else 1
+            elif named and 0 in hits[r.link_id] and _covers_one(first, ordinals):
+                anchor_end[r.link_id] = 0
+            elif first.ref is not None and not _same_start(first.ref, title):
+                anchor_end[r.link_id] = 1  # its segments are in a work of another title
+            else:
+                undecided.append((r, first))
+        self._name_segments([e for _, e in undecided], names)
+        for r, first in undecided:
+            anchor_end[r.link_id] = 0 if any(in_ref(t) for t in first.expanded) else 1
+
+        shown = []
+        for r in rows:
+            r.ends.sort(key=lambda e: e.position)
+            position = anchor_end[r.link_id]
+            if is_shown([e.ref for e in r.ends], position):
+                shown.append((r, position))
+        near = [r.ends[position] for r, position in shown]
+        far = [r.ends[1 - position] for r, position in shown]
+        self._fill_chunks(near + far)
+        self._name_segments(near, names)
+        self._fill_langs(far)
+        out = []
+        for r, position in shown:
+            r.ends[position].langs = []
+            r.ends[1 - position].langs = [lang for lang in r.ends[1 - position].langs if lang == "en"]
+            r.ends[1 - position].expanded = None
+            doc = self.document(r)
+            del doc["source_text_oid"]  # not read here
+            out.append((doc, position))
+        return out
+
+    def _name_segments(self, ends, names):
+        """`expanded` of these ends; `names` ({chunk_id: ref}) is added to."""
+        if not ends:
+            return
+        self._fill_chunks(ends)
+        missing = sorted({c for e in ends for c in e.chunk_ids if c not in names})
+        if missing:
+            names.update(self.resolver.refs_for(missing, [])[0])
+        self._fill_expanded(ends, names)
 
     # ---- links whose stated ref starts in a ref (`Ref.ref_regex_query`, `Ref.regex()` on `refs`) -------------
 
@@ -466,11 +546,11 @@ class LinkReader:
             chunk_names, anchor_names = self.resolver.refs_for(sorted(chunk_ids), anchors.values())
         else:
             chunk_names, anchor_names = {}, {}
-        for e in ends:
-            if refs:
+        if refs:
+            for e in ends:
                 e.ref = chunk_names.get(e.chunk_id) if e.chunk_id is not None else anchor_names.get(e.anchor_id)
-            if expanded:
-                e.expanded = [chunk_names[c] for c in e.chunk_ids if chunk_names.get(c) is not None]
+        if expanded:
+            self._fill_expanded(ends, chunk_names)
         if langs:
             self._fill_langs(ends)
         if details:
@@ -489,6 +569,18 @@ class LinkReader:
         for e in need:
             e.chunk_ids = [e.chunk_id] if e.chunk_id is not None else covered.get(e.anchor_id, [])
 
+    @staticmethod
+    def _fill_expanded(ends, chunk_names):
+        """The segment refs of each end, computed once per anchor (hundreds of links may end at one section or book)."""
+        by_anchor = {}
+        for e in ends:
+            if e.anchor_id is not None and e.anchor_id in by_anchor:
+                e.expanded = by_anchor[e.anchor_id]
+                continue
+            e.expanded = [chunk_names[c] for c in e.chunk_ids if chunk_names.get(c) is not None]
+            if e.anchor_id is not None:
+                by_anchor[e.anchor_id] = e.expanded
+
     def _fill_langs(self, ends):
         chunks = sorted({c for e in ends for c in e.chunk_ids})
         directions = {}
@@ -498,13 +590,19 @@ class LinkReader:
             if without_text:  # dictionary entries (and chunks without text in any edition)
                 for c, rtl, ltr in self.reader.fetch(DICTIONARY_DIRECTIONS_SQL, {"c": without_text}):
                     directions[c] = (rtl, ltr)
+        by_anchor = {}  # once per anchor, as in _fill_expanded
         for e in ends:
             if not e.chunk_ids:
                 e.langs = []
                 continue
-            flags = [directions.get(c, (False, False)) for c in e.chunk_ids]
-            have = {"he": all(f[0] for f in flags), "en": all(f[1] for f in flags)}
-            e.langs = [lang for lang in LANGS_CHECKED if have[lang]]
+            langs = by_anchor.get(e.anchor_id) if e.anchor_id is not None else None
+            if langs is None:
+                flags = [directions.get(c, (False, False)) for c in e.chunk_ids]
+                have = {"he": all(f[0] for f in flags), "en": all(f[1] for f in flags)}
+                langs = [lang for lang in LANGS_CHECKED if have[lang]]
+                if e.anchor_id is not None:
+                    by_anchor[e.anchor_id] = langs
+            e.langs = langs
 
     def _fill_chunk_works(self, rows):
         """The work of each chunk end of these rows (LINK_ROWS_SQL leaves it out: joined there, a whole book's links
@@ -658,6 +756,21 @@ def _hooked_documents(query, docs, reconcile_only=False):
     for hook in MONGO_FORMS:
         docs = hook.documents(query, docs, reconcile_only=reconcile_only)
     return docs
+
+
+def _covers_one(end: End, ordinals: list[int]) -> bool:
+    """Does an anchor found through a ref hold one of the ref's placements (`ordinals`, sorted)? A node anchor was found
+    through the node of one; a range or section may only lie in a gap between them."""
+    if end.kind == "node":
+        return True
+    i = bisect_left(ordinals, end.lo)
+    return i < len(ordinals) and ordinals[i] <= end.hi
+
+
+def _same_start(a: str, b: str) -> bool:
+    """Is one of the strings the start of the other?"""
+    n = min(len(a), len(b))
+    return a[:n] == b[:n]
 
 
 # The first link, in the reading order of the dependant work's end, between two whole works (see first_link_between).

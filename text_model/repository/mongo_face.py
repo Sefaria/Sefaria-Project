@@ -279,14 +279,22 @@ def _title_work_ids(reader, query):
     return [wid for (wid,) in reader.fetch("SELECT work_id FROM work WHERE title = ANY(%s)", (titles,))]
 
 
-def _pinned_names(query):
-    """The names a term query pins (`name` equal to a string or `$in` strings), or None: every term is built."""
-    cond = query.get("name")
-    if isinstance(cond, str):
-        return [cond]
-    if isinstance(cond, dict) and set(cond) == {"$in"} and all(isinstance(n, str) for n in cond["$in"]):
-        return list(cond["$in"])
-    return None
+def _pinned_names(reader, query):
+    """The names of the terms a term query can match, from the name, the scheme or the title it pins (`name`,
+    `scheme`, `titles.text` or `titles: {$elemMatch: {text}}` equal to a string, or `$in` strings for the name and the
+    titles), or None: every term is built. The matcher still checks the whole query."""
+    names = _pinned_strings(query, "name")
+    if names is not None:
+        return names
+    scheme = query.get("scheme") if isinstance(query.get("scheme"), str) else None
+    titles = _pinned_strings(query, "titles.text")
+    element = query.get("titles")
+    if titles is None and isinstance(element, dict) and set(element) == {"$elemMatch"}:
+        if isinstance(element["$elemMatch"], dict):
+            titles = _pinned_strings(element["$elemMatch"], "text")
+    if scheme is None and titles is None:
+        return None
+    return library_docs.term_names(reader, scheme, titles)
 
 
 class Collection:
@@ -318,7 +326,9 @@ class Collection:
                     d.pop("_work_id", None)
             return chosen
         if self.name == "term":
-            names = _pinned_names(query)
+            names = _pinned_names(reader, query)
+            if names is not None and not names:
+                return []
             return [d for d in library_docs.term_documents(reader, names) if matches(d, query)]
         build = {
             "term": library_docs.term_documents,

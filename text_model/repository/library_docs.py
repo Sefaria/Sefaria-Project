@@ -47,7 +47,10 @@ _local = threading.local()
 # `work_mem = 64MB`: the link reads of a chapter or a book sort and hash tens of thousands to a million rows, which the
 # server default (4 MB) spills to disk (`LinkSet(Genesis 1)` 2.1-3.7 s -> 1.1-1.4 s, `LinkSet(Genesis)` 22 -> 16 s,
 # round 1). A session setting of the face only; the server's own setting is the owner's (see the report).
-FACE_SESSION_OPTIONS = "-c max_parallel_workers_per_gather=0 -c work_mem=64MB"
+# `jit = off`: the planner overestimates the statements that walk an anchor's or a node's placements (561,586 rows
+# expected of 373), so PostgreSQL compiled them on every run: 10 ms of compilation for 0.4 ms of reading
+# (`links.ANCHOR_CHUNKS_SQL` for the links of Isaiah 2:4), once or more per links, topics or manuscripts read.
+FACE_SESSION_OPTIONS = "-c max_parallel_workers_per_gather=0 -c work_mem=64MB -c jit=off"
 
 
 def _connection():
@@ -240,6 +243,29 @@ def category_documents(reader: Reader | None = None) -> list[dict]:
 # ---------------------------------------------------------------------------------------------------------------------
 
 
+def term_names(reader: Reader, scheme: str | None = None, titles=None) -> list[str]:
+    """The names of the terms of a scheme, of the terms with one of `titles`, or of those with both: what
+    `term_documents` needs to build only them. 1 statement, 2 for titles alone."""
+    if scheme is not None:  # only TERM rows have a scheme
+        sql = "SELECT t.name FROM term t JOIN term_scheme s ON s.term_scheme_id = t.term_scheme_id WHERE s.name = %s"
+        params = (scheme,)
+        if titles is not None:
+            sql += " AND EXISTS (SELECT 1 FROM title ti WHERE ti.term_id = t.term_id AND ti.title_text = ANY(%s))"
+            params = (scheme, list(titles))
+        return [name for (name,) in reader.fetch(sql, params)]
+    titles = list(titles)
+    found = reader.fetch(
+        "SELECT coalesce(t.name, ti.term_translation_name) FROM title ti LEFT JOIN term t ON t.term_id = ti.term_id "
+        "WHERE ti.title_text = ANY(%s) AND (ti.term_id IS NOT NULL OR ti.term_translation_name IS NOT NULL)",
+        (titles,),
+    )
+    found += reader.fetch(
+        "SELECT name FROM section_name WHERE is_in_client_terms AND (name = ANY(%s) OR name_he = ANY(%s))",
+        (titles, titles),
+    )
+    return list(dict.fromkeys(name for (name,) in found))
+
+
 def term_documents(reader: Reader | None = None, only_names=None) -> list[dict]:
     """The three tables that hold today's terms (complete-model.md section 2): TERM (with titles, scheme and the parasha
     anchor as `ref`), then SECTION_NAME rows that were client terms and are no TERM, then TERM_TRANSLATION. `only_names`:
@@ -293,18 +319,24 @@ def term_documents(reader: Reader | None = None, only_names=None) -> list[dict]:
                 "titles": _titles([("en", name, True, None), ("he", name_he, True, None)]),
             }
         )
-    translation_titles = defaultdict(list)
-    for name, language, text, is_primary, display_mode in reader.fetch(
-        "SELECT term_translation_name, language, title_text, is_primary, display_mode FROM title "
-        + ("WHERE term_translation_name = ANY(%s)" if pinned else "WHERE term_translation_name IS NOT NULL")
-        + " ORDER BY title_id",
-        name_params,
-    ):
-        translation_titles[name].append((language, text, is_primary, display_mode))
-    for (name,) in reader.fetch(
+    translations = reader.fetch(
         "SELECT name FROM term_translation" + (" WHERE name = ANY(%s)" if pinned else "") + " ORDER BY name",
         name_params,
+    )
+    translation_titles = defaultdict(list)
+    # `title` has no index on `term_translation_name` (a scan of 135,000 rows): not asked when no name is a translation
+    for name, language, text, is_primary, display_mode in (
+        reader.fetch(
+            "SELECT term_translation_name, language, title_text, is_primary, display_mode FROM title "
+            + ("WHERE term_translation_name = ANY(%s)" if pinned else "WHERE term_translation_name IS NOT NULL")
+            + " ORDER BY title_id",
+            name_params,
+        )
+        if translations
+        else ()
     ):
+        translation_titles[name].append((language, text, is_primary, display_mode))
+    for (name,) in translations:
         docs.append(
             {
                 "_id": synthetic_id("term", f"translation:{name}"),

@@ -179,6 +179,7 @@ from sefaria.utils.util import (
     text_preview,
 )
 from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param
+from text_model.backend import shared_ref_lookups
 
 if USE_VARNISH:
     from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
@@ -3169,21 +3170,22 @@ def related_api(request, tref):
         else:
             sheets = get_sheets_for_ref(tref, slim=with_sheet_links)
         response = {}
-        if with_links:
-            response["links"] = get_links(
-                tref,
-                with_text=False,
-                with_sheet_links=with_sheet_links,
-                public_sheets=None if sheets_count_only else sheets,
-            )
-        response |= {
-            "sheets": sheets,
-            "notes": [],  # get_notes(oref, public=True) # Hiding public notes for now
-            "topics": get_topics_for_ref(tref, request.interfaceLang, annotate=True),
-            "manuscripts": ManuscriptPageSet.load_set_for_client(tref),
-            "media": get_media_for_ref(tref),
-            "guides": GuideSet.load_set_for_client(tref),
-        }
+        with shared_ref_lookups():  # links, topics, manuscripts, media and guides all ask about `tref`
+            if with_links:
+                response["links"] = get_links(
+                    tref,
+                    with_text=False,
+                    with_sheet_links=with_sheet_links,
+                    public_sheets=None if sheets_count_only else sheets,
+                )
+            response |= {
+                "sheets": sheets,
+                "notes": [],  # get_notes(oref, public=True) # Hiding public notes for now
+                "topics": get_topics_for_ref(tref, request.interfaceLang, annotate=True),
+                "manuscripts": ManuscriptPageSet.load_set_for_client(tref),
+                "media": get_media_for_ref(tref),
+                "guides": GuideSet.load_set_for_client(tref),
+            }
         for value in response.values():
             for item in value:
                 if "expandedRefs" in item:

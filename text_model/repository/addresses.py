@@ -27,6 +27,8 @@ by Sefaria's AddressType classes) in Sefaria's English normal form, including th
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import re
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
@@ -360,6 +362,27 @@ def _default_connection():
     return connections[TEXT_MODEL_DB_ALIAS]
 
 
+# {Ref: RefAddress} of the refs resolved so far while `shared_lookups` is active, else None.
+_SHARED: contextvars.ContextVar = contextvars.ContextVar("text_model_shared_lookups", default=None)
+
+
+def shared() -> dict | None:
+    return _SHARED.get()
+
+
+@contextlib.contextmanager
+def shared_lookups():
+    """While active (one read request that asks several collections about the same ref, `/api/related`), what a ref
+    resolves to is read once, and so are the resources of every kind that point into it (`topics.TargetHits`). Only
+    around reads: nothing notices a write made inside."""
+    token = _SHARED.set({"addresses": {}, "hits": {}}) if shared() is None else None  # nested: the outer one stays
+    try:
+        yield
+    finally:
+        if token is not None:
+            _SHARED.reset(token)
+
+
 class AddressResolver:
     """Maps between Sefaria refs and the relational address. `connection` is any DB-API connection to the text model
     database (a psycopg2 connection, or Django's `connections["text_model"]`, the default). `queries` counts the SQL
@@ -383,7 +406,17 @@ class AddressResolver:
 
     def resolve_many(self, orefs) -> list[RefAddress]:
         """Addresses of many refs, in input order: at most 3 queries in all (node paths, dictionary entries,
-        placements), however many refs."""
+        placements), however many refs; none for a ref resolved before inside `shared_lookups`."""
+        lookups = shared()
+        if lookups is None:
+            return self._resolve_many(orefs)
+        known, orefs = lookups["addresses"], list(orefs)
+        missing = [o for o in dict.fromkeys(orefs) if o not in known]
+        if missing:
+            known.update(zip(missing, self._resolve_many(missing), strict=True))
+        return [known[o] for o in orefs]
+
+    def _resolve_many(self, orefs) -> list[RefAddress]:
         requests = [self._request(o) for o in orefs]
         live = [r for r in requests if r.reason is None]
         self._find_nodes(live)

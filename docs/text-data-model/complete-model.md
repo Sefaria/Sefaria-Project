@@ -1704,6 +1704,9 @@ and is left as it is; nothing is dropped.
       removes a 2 ms parallel-worker launch on reads of large nodes (Mishnah Berurah 1, plain strings: −77%) and
       changed no measured text read; the link statements did not need parallel plans once the link read path was
       reduced (round 1 item 5).
+      It also runs with `jit = off`: the planner expects hundreds of thousands of rows of the statements that walk an
+      anchor's placements, and PostgreSQL compiled them on every run (10 ms for 0.4 ms of reading, one or more
+      times in each `/api/links` and `/api/related`).
     - **`anchor (ordinal_range)` GiST dropped** (migration 0017): every query on ordinal ranges also names the structure
       and uses `anchor (structure_id, ordinal_range)`; plans identical with and without it.
     - **A link read with text reads its sections in bulk** (`get_links` with text on Postgres:

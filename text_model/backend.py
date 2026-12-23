@@ -9,6 +9,8 @@ Two settings (sefaria/settings.py):
 reads and writes Postgres only and never touches Mongo. Every other domain keeps using Mongo.
 """
 
+import contextlib
+
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
@@ -39,3 +41,14 @@ def uses_postgres(domain: str) -> bool:
         msg = f"unknown text model domain {domain!r}; known: {DOMAINS}"
         raise ValueError(msg)
     return storage_backend() == "postgres" and domain in postgres_domains()
+
+
+def shared_ref_lookups():
+    """A context for a read request that asks several collections about one ref: on Postgres, what the ref resolves to
+    and the resources found through it are read once (text_model.repository.addresses.shared_lookups). Nothing on
+    MongoDB."""
+    if not uses_postgres("topics"):
+        return contextlib.nullcontext()
+    from text_model.repository.addresses import shared_lookups
+
+    return shared_lookups()

@@ -23,6 +23,7 @@ class _Reader:
 def test_face_connection_disables_parallel_plans():
     assert "max_parallel_workers_per_gather=0" in library_docs.FACE_SESSION_OPTIONS
     assert "work_mem=64MB" in library_docs.FACE_SESSION_OPTIONS
+    assert "jit=off" in library_docs.FACE_SESSION_OPTIONS  # compiled 0.4 ms reads for 10 ms
 
 
 @pytest.mark.parametrize(

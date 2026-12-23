@@ -37,6 +37,7 @@ from decimal import Decimal
 from bson import ObjectId
 
 from text_model.repository import library_docs
+from text_model.repository.addresses import shared
 from text_model.repository.mongo_face import (
     Cursor,
     PostgresWriteNotImplemented,
@@ -469,6 +470,15 @@ WITH RECURSIVE up AS (
 SELECT external_resource_id FROM hit
 """
 
+# The same for several kinds at once, with the kind of each resource (`addresses.shared_lookups`).
+REF_HITS_BY_KIND_SQL = REF_HITS_SQL.replace(
+    "SELECT rt.external_resource_id FROM", "SELECT rt.resource_kind, rt.external_resource_id FROM"
+).replace("rt.resource_kind = %(kind)s", "rt.resource_kind = ANY(%(kinds)s)").replace(
+    "SELECT external_resource_id FROM hit", "SELECT resource_kind, external_resource_id FROM hit"
+)  # fmt: skip
+# The kinds `/api/related` asks about, one collection after the other.
+SHARED_KINDS = ("ref_topic_link", "manuscript_page", "media", "guide")
+
 UNRESOLVED_SQL = """
 SELECT rt.external_resource_id, rt.unresolved_ref FROM resource_target rt
 WHERE rt.resource_kind = %(kind)s AND rt.unresolved_ref IS NOT NULL AND ({prefixes})
@@ -558,11 +568,23 @@ class TargetHits:
                 "lo": ordinals[0],
                 "hi": ordinals[-1],
                 "ords": ordinals,
-                "kind": self.kind,
             }
-            found.extend(i for (i,) in self.reader.fetch(REF_HITS_SQL, params))
+            found.extend(self._resolved(params))
         found.extend(self._unresolved(orefs))
         return list(dict.fromkeys(found))
+
+    def _resolved(self, params) -> list[int]:
+        """The resources whose chunk or anchor lies in one structure's placements; inside `shared_lookups` one
+        statement reads those of every shared kind."""
+        lookups = shared()
+        if lookups is None or self.kind not in SHARED_KINDS:
+            return [i for (i,) in self.reader.fetch(REF_HITS_SQL, {**params, "kind": self.kind})]
+        key = (params["s"], *(tuple(params[name]) for name in ("nodes", "chunks", "ords")))
+        if key not in lookups["hits"]:
+            by_kind = lookups["hits"][key] = defaultdict(list)
+            for kind, i in self.reader.fetch(REF_HITS_BY_KIND_SQL, {**params, "kinds": list(SHARED_KINDS)}):
+                by_kind[kind].append(i)
+        return lookups["hits"][key].get(self.kind, [])
 
     def _unresolved(self, orefs) -> list[int]:
         """Targets kept as written (no text at load): matched as MongoDB matched their stored `expandedRefs`."""
