@@ -654,9 +654,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install pytest
+      - run: pip install pytest pyyaml
       # --noconftest: the repo-root conftest.py loads Django, which these script tests never touch.
-      - run: python -m pytest -q -p no:cacheprovider --noconftest build/ci/tests/test_check_feature_spec_lock.py
+      - run: python -m pytest -q -p no:cacheprovider --noconftest build/ci/tests/test_check_feature_spec_lock.py build/ci/tests/test_request_spec_reviewer.py
   ending-notification:
     name: "Continuous Testing: Notifications"
     runs-on: ubuntu-latest

@@ -1,0 +1,47 @@
+name: Request Spec Reviewer
+# When a PR changes a behavior spec, ask the one right person to review it: whoever first committed
+# the spec if an engineer changed it, or the engineer if a spec editor did. If nobody can be
+# determined, nobody is asked. Replaces a CODEOWNERS rule that asked every spec editor every time.
+# Logic: build/ci/request_spec_reviewer.py. Process: e2e-tests/feature-specs/README.md, "The lock".
+#
+# This only sends review requests. It blocks nothing and should not be a required check.
+#
+# pull_request, not pull_request_target: GitHub blocks pull_request_target by default on public
+# repos. So a PR runs its own copy of this workflow and script. That's safe because only people who
+# can already push to this repo get a write token here, and they can request reviewers anyway. A
+# fork's PR gets a read-only token, so the job skips it. The only PR value that reaches a shell is
+# the PR number.
+on:
+  pull_request:
+    # No `edited`: a PR retargeted to another branch is looked at again on its next push.
+    types: [opened, synchronize, reopened, ready_for_review]
+    # Promotion PRs carry spec changes that were already reviewed on their way to master.
+    branches-ignore: [preprod, prod]
+    paths:
+      - 'e2e-tests/feature-specs/features/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: request-spec-reviewer-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  request-spec-reviewer:
+    name: "Request Spec Reviewer"
+    # Drafts are skipped, as CODEOWNERS did: the request goes out when the PR is marked ready.
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the script looks up who first committed each spec
+          persist-credentials: false
+      - run: python3 build/ci/request_spec_reviewer.py --pr "$PR_NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SPEC_EDITORS: ${{ vars.SPEC_EDITORS }}

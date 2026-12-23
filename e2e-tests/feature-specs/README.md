@@ -151,8 +151,19 @@ touches `features/`, the check passes by itself.
   commit was _committed_ by a spec editor, since GitHub verifies the signature against the
   committer, not the author. Edits made in GitHub's web editor are signed automatically and pass.
 
-`.github/CODEOWNERS` also names the spec editors as owners of `features/`, so GitHub asks them to
-review any PR that changes a spec.
+Separately from the lock, the **`Request Spec Reviewer`** workflow
+(`.github/workflows/request-spec-reviewer.yaml`) asks one relevant person to look at a spec change
+in a non-draft PR. It only sends review requests and never blocks a merge.
+
+- **Someone who isn't a spec editor changed a spec:** it asks whoever first committed that spec.
+- **A spec editor changed a spec in a PR into the engineer's branch:** it asks the engineer, meaning
+  the author of the open PR for that branch.
+- **A spec editor's commit is in the engineer's own PR, or no engineer can be found** (for example, a
+  new spec in a PR straight to `master`): it asks nobody, and the job log says why. Request a
+  reviewer by hand if you want one.
+
+It never asks the same person twice on a PR, so a request you remove stays removed. PRs from forks
+are skipped.
 
 Local git hooks are deliberately not used. They can be bypassed with `--no-verify`.
 
