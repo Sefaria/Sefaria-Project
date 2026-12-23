@@ -38,6 +38,7 @@ import { DevelopersSearchPage } from "./developers/developersSearchPage"
 import { DevelopersCopyPage } from "./developers/developersCopyPage"
 import { DevelopersGalleryPage } from "./developers/developersGalleryPage"
 import { DevelopersEditorPage } from "./developers/developersEditorPage"
+import { MySiddurPage } from "./mySiddurPage"
 
 
 export class PageManager {
@@ -80,6 +81,7 @@ export class PageManager {
     private readonly developersCopyPage: DevelopersCopyPage
     private readonly developersGalleryPage: DevelopersGalleryPage
     private readonly developersEditorPage: DevelopersEditorPage
+    private readonly mySiddurPage: MySiddurPage
 
 
 
@@ -122,6 +124,7 @@ export class PageManager {
         this.developersCopyPage = new DevelopersCopyPage(page, language)
         this.developersGalleryPage = new DevelopersGalleryPage(page, language)
         this.developersEditorPage = new DevelopersEditorPage(page, language)
+        this.mySiddurPage = new MySiddurPage(page, language)
 
     }
 
@@ -273,6 +276,10 @@ export class PageManager {
 
     onDevelopersEditor() {
         return this.developersEditorPage
+    }
+
+    onMySiddur() {
+        return this.mySiddurPage
     }
 
 

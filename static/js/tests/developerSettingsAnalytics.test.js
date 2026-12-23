@@ -23,6 +23,7 @@ import {
   screen,
   type,
   within,
+  en,
 } from './developerSettingsTestUtils';
 
 jest.mock('../sefaria/sefaria', () => require('./developerSettingsTestUtils').sefariaMock());
@@ -190,7 +191,7 @@ describe('setup, signed in with Google or Apple', () => {
     await fillProject();
     await press(button('Continue'));
     type(field(/API key name/), 'Website key');
-    await press(screen.getByRole('switch', { name: 'Limit this key to your website' }));
+    await press(screen.getByRole('switch', { name: en('developer.common.restrict_to_website.label') }));
     type(field(/Your website/), 'daftracker.org');
     await press(button('Create API key'));
     await advance(4000);
@@ -349,7 +350,7 @@ describe('the home page', () => {
     await open(WITH_KEY());
     await press(within(projectSection('Project 2')).getByRole('switch'));
     type(field(/Your website/), 'example.org');
-    await press(button('Limit key'));
+    await press(button(en('developer.limit_key_dialog.confirm.button')));
     expect(named('action_completed')).toEqual([
       expect.objectContaining({ action: 'website_added', item_type: 'project', item_id: 'p2' }),
       expect.objectContaining({ action: 'key_restricted', item_type: 'key', item_id: 'k2' }),
@@ -590,7 +591,7 @@ describe('Cancel, and saves the page stops before the server', () => {
     type(field(/Short description/), 'Tracks the daf');
     await press(button('Continue'));
     type(field(/API key name/), 'Website key');
-    await press(screen.getByRole('switch', { name: 'Limit this key to your website' }));
+    await press(screen.getByRole('switch', { name: en('developer.common.restrict_to_website.label') }));
     type(field(/Your website/), 'not a site');
     await press(button('Create API key'));
     expect(named('action_completed').pop()).toEqual(
