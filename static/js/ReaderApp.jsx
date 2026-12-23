@@ -174,7 +174,7 @@ class ReaderApp extends Component {
   setPageCover = (source, covering) => {
     this.setState((state) => {
       const covers = state.pageCovers || {};
-      return covers[source] === !!covering ? null : { pageCovers: { ...covers, [source]: !!covering } };
+      return !!covers[source] === !!covering ? null : { pageCovers: { ...covers, [source]: !!covering } };
     });
   };
   setModalCover = (covering) => this.setPageCover('modal', covering);
