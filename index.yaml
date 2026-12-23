@@ -47,6 +47,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.100.1-learn-by-cal.1.tgz
     version: 0.100.1-learn-by-cal.1
   - apiVersion: v2
+    appVersion: v8.3.2
+    created: "2026-12-23T13:11:46.936035896Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 1285fa3096acda27afbb91a7d19ab675192bf94d11df968fec0a88b9d3ea32a1
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.100.1-bookshelf-poc.1.tgz
+    version: 0.100.1-bookshelf-poc.1
+  - apiVersion: v2
     appVersion: v8.1.0
     created: "2026-12-22T14:02:12.929261508Z"
     description: Chart to deploy complete Sefaria environment
@@ -28470,4 +28485,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-23T13:11:11.604714363Z"
+generated: "2026-12-23T13:11:46.931211406Z"
