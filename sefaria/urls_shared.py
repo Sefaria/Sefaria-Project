@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path, re_path
@@ -8,6 +9,7 @@ import api.lexicon_admin_views as lexicon_api_views
 import api.linker_admin_views as linker_api_views
 import api.mcp_auth_views as mcp_auth_views
 import api.newsletter_views as newsletter_views
+import api.release_views as release_views
 import api.views as api_views
 import guides.views as guides_views
 import powered_by.views as powered_by_views
@@ -17,12 +19,24 @@ import sefaria.gauth.views as gauth_views
 import sefaria.views as sefaria_views
 import sourcesheets.views as sheets_views
 from sefaria.heapdump import heapdump_view
-from sefaria.settings import ADMIN_PATH
 from sefaria.site.urls import site_urlpatterns
-from sso.views import MobileTokenObtainPairView
+from sso.views import MobileTokenObtainPairView, headless_endpoint_not_offered, redirect_stock_account_page
+
+# Of allauth's headless API only the SSO provider, session and config endpoints are served; every
+# other route, including any a later allauth adds, answers 404. Signup is also closed by
+# SefariaAccountAdapter.is_open_for_signup.
+_served_headless_routes = r"config|auth/session|auth/provider/(?:signup|redirect|token)|account/providers"
 
 shared_patterns = [
+    re_path(rf"^_allauth/(?:browser|app)/v1/(?!(?:{_served_headless_routes})$)", headless_endpoint_not_offered),
     path("_allauth/", include("allauth.headless.urls")),
+    # Under /accounts/ only the SSO providers' own routes (login, callback, and Google's login/token/) are served;
+    # every other allauth page, including any a later allauth or a newly enabled allauth app adds, is redirected
+    # by the catch-all. A new SSO provider needs its urls module added here. The full allauth include stays last,
+    # unreachable, so allauth can still reverse its own URL names.
+    path("accounts/", include("allauth.socialaccount.providers.google.urls")),
+    path("accounts/", include("allauth.socialaccount.providers.apple.urls")),
+    re_path(r"^accounts/", redirect_stock_account_page),
     path("accounts/", include("allauth.urls")),
     path("", include("sso.urls")),
     re_path(r"^login/?$", sefaria_views.CustomLoginView.as_view(), name="login"),
@@ -45,6 +59,8 @@ shared_patterns = [
     re_path(r"^people/Talmud/?$", reader_views.talmud_person_index_redirect),
     re_path(r"^people/?$", reader_views.person_index_redirect),
     path("api/profile/user_history", reader_views.user_history_api),
+    re_path(r"^api/siddur/save-choice/?$", reader_views.save_siddur_choice, name="save_siddur_choice"),
+    re_path(r"^api/siddur/switch/?$", reader_views.siddur_switch_api, name="siddur_switch_api"),
     path("api/profile/sync", reader_views.profile_sync_api),
     path("api/profile/upload-photo", reader_views.profile_upload_photo),
     path("api/profile/experiments/opt-in", reader_views.experiments_opt_in_api),
@@ -145,6 +161,12 @@ shared_patterns = [
     path("_api/linker-admin/segment/rerun", linker_api_views.LinkerAdminRerunSegmentView.as_view()),
     path("_api/linker-admin/dataset/ref", linker_api_views.LinkerAdminAddRefDatasetView.as_view()),
     path("_api/linker-admin/dataset/ref-part", linker_api_views.LinkerAdminAddRefPartDatasetView.as_view()),
+    # Unreleased books: inspect and release, from the staff site. See sefaria/helper/release.py.
+    path("_api/release/status", release_views.ReleaseStatusView.as_view()),
+    path("_api/release/category", release_views.ReleaseCategoryView.as_view()),
+    path("_api/release/index", release_views.ReleaseIndexView.as_view()),
+    path("_api/release/version", release_views.ReleaseVersionView.as_view()),
+    path("_api/release/links", release_views.ReleaseLinksView.as_view()),
     path("api/ref/<path:tref>", api_views.RefView.as_view()),
     re_path(r"^api/category/?(?P<path>.+)?$", reader_views.category_api),
     re_path(r"^api/tag-category/?(?P<path>.+)?$", reader_views.tag_category_api),
@@ -329,7 +351,7 @@ shared_patterns = [
     re_path(r"^admin/descriptions/authors/update", sefaria_views.update_authors_from_sheet),
     re_path(r"^admin/descriptions/categories/update", sefaria_views.update_categories_from_sheet),
     re_path(r"^admin/descriptions/texts/update", sefaria_views.update_texts_from_sheet),
-    re_path(rf"{ADMIN_PATH}/?", admin.site.urls),
+    re_path(rf"{settings.ADMIN_PATH}/?", admin.site.urls),
     re_path(r"^(?P<tref>[^/]+)/(?P<lang>\w\w)/(?P<version>.*)$", reader_views.old_versions_redirect),
     re_path(r"^api/remote-config/?$", remote_config_views.remote_config_values, name="remote_config_api"),
     re_path(r"^api/async/(?P<task_id>.+)$", sefaria_views.async_task_status_api),
@@ -347,7 +369,7 @@ shared_patterns += [
 maintenance_patterns = [
     re_path(r"^admin/reset/cache", sefaria_views.reset_cache),
     re_path(r"admin/?", admin.site.urls),
-    re_path(rf"{ADMIN_PATH}/?", admin.site.urls),
+    re_path(rf"{settings.ADMIN_PATH}/?", admin.site.urls),
     re_path(
         r"^healthz/?$", reader_views.application_health_api
     ),  # this oddly is returning 'alive' when it's not.  is k8s jumping in the way?

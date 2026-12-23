@@ -23,6 +23,7 @@ import {
   settle,
   type,
   within,
+  en,
 } from './developerSettingsTestUtils';
 import Sefaria from '../sefaria/sefaria';
 
@@ -165,9 +166,9 @@ describe('refused saves', () => {
   it('does not limit the key when saving its website was refused', async () => {
     open({ ...READY, projects: [project(1, { keys: [key(1)] })] });
     server.fail('POST', 'projects/p1', 400, 'The website is not a valid web address.');
-    await click(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }));
+    await click(screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }));
     type(field('Your website'), 'daftracker.org');
-    await click(button('Limit key'));
+    await click(button(en('developer.limit_key_dialog.confirm.button')));
     expect(server.calls()).toEqual(['POST projects/p1']);
     expect(screen.getByText('Invalid website')).toBeTruthy();
   });
@@ -181,11 +182,13 @@ describe('refused saves', () => {
       "A key can't be restricted to sites.google.com, because other people's sites share it. Use your site's own " +
         'address, such as yourapp.sites.google.com, or leave the key unrestricted.'
     );
-    await click(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }));
+    await click(screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }));
     // The copy lives in Weblate, so look it up by key rather than pinning its wording here.
     expect(screen.getByText(Sefaria._keyedString('developer.errors.shared_host.error', 'en'))).toBeTruthy();
     expect(screen.queryByText("Something went wrong and your change wasn't saved. Please try again.")).toBeNull();
-    expect(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }).checked).toBe(false);
+    expect(
+      screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }).checked
+    ).toBe(false);
   });
 
   it('explains that a local address is not a public domain, not that it is a shared host', async () => {
@@ -197,7 +200,7 @@ describe('refused saves', () => {
       "A key can't be restricted to localhost, because it isn't a public domain. Leave keys you use for local " +
         'development unrestricted.'
     );
-    await click(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }));
+    await click(screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }));
     expect(screen.getByText(Sefaria._keyedString('developer.errors.not_a_domain.error', 'en'))).toBeTruthy();
     expect(screen.queryByText(Sefaria._keyedString('developer.errors.shared_host.error', 'en'))).toBeNull();
   });
@@ -282,7 +285,9 @@ describe('after the account email changes', () => {
 
   it('keeps projects and keys on show, but offers no new ones until the address is confirmed', async () => {
     open({ ...RECONFIRM, projects: [project(1, { keys: [key(1)] })] });
-    expect(screen.getByText('To create new projects and keys, first confirm your email.')).toBeTruthy();
+    expect(
+      screen.getByText('To create new projects and keys, or publish a project, first confirm your email.')
+    ).toBeTruthy();
     const newProject = button('New project');
     const addKey = within(projectSection('Project 1')).getByRole('button', { name: 'Add key' });
     [newProject, addKey].forEach((b) => {

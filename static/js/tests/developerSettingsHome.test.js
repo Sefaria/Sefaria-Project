@@ -1,9 +1,10 @@
 /**
- * Developer Settings once set up: the profile card, projects with their keys, the website and "Limit to website",
+ * Developer Settings once set up: the profile card, projects with their keys, the website and "Restrict to website",
  * the project and key limits, and publishing a project.
  */
 import {
   READY,
+  SSO_NEW,
   button,
   choose,
   cleanup,
@@ -26,6 +27,7 @@ import {
   hover,
   type,
   within,
+  en,
 } from './developerSettingsTestUtils';
 
 jest.mock('../sefaria/sefaria', () => require('./developerSettingsTestUtils').sefariaMock());
@@ -117,6 +119,17 @@ describe('the home page', () => {
     expect(screen.getByRole('button', { name: /What best describes you\?/ }).textContent).toContain(label);
   });
 
+  it('links to the API key article first among the resource links, right before the API docs', () => {
+    openHome({ projects: [project(1)] });
+    const links = screen.getAllByRole('link', { name: new RegExp(en('developer.common.api_keys_learn.link')) });
+    expect(links.length).toBeGreaterThan(0);
+    links.forEach((link) => {
+      expect(link.getAttribute('href')).toBe(en('developer.common.site_security_learn_more.url'));
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.nextElementSibling.textContent).toContain(en('developer.common.docs.link'));
+    });
+  });
+
   it('links to the API docs and the library download, and to publishing a project', () => {
     openHome({ projects: [project(1)] });
     expect(screen.getAllByRole('link', { name: /Technical documentation/ })[0].getAttribute('href')).toBe(
@@ -159,9 +172,13 @@ describe('a new project', () => {
     openHome();
     await click(button('Create a project'));
     const description = field(/Short description/);
-    expect(description.getAttribute('maxLength')).toBe('150');
     type(description, 'Twelve chars');
     expect(screen.getByText('12/150')).toBeTruthy();
+    // Counted and capped by character, as the server does: an emoji is one.
+    type(description, 'x'.repeat(160));
+    expect(description.value.length).toBe(150);
+    type(description, '🙂🙂');
+    expect(screen.getByText('2/150')).toBeTruthy();
   });
 
   it('cleans a website down to its domain, and rejects one that is not an address', async () => {
@@ -523,19 +540,21 @@ describe('keys', () => {
   });
 });
 
-describe('Limit to website', () => {
+describe('Restrict to website', () => {
   it('explains the switch in the column header', async () => {
     openHome({ projects: [project(1, { websiteUrl: SITE, keys: [key(1)] })] });
-    const help = button('About Limit to website');
+    const help = button(en('developer.home.keys_table.restrict_tooltip.aria'));
     await click(help);
-    expect(screen.getByRole('tooltip').textContent).toContain("Limit a key to your project's website");
+    expect(screen.getByRole('tooltip').textContent).toContain(
+      en('developer.home.keys_table.restrict_tooltip.body').split(' and its')[0]
+    );
   });
 
   it('closes the tip opened by hovering with Escape, leaving focus where it was', async () => {
     openHome({ projects: [project(1, { websiteUrl: SITE, keys: [key(1)] })] });
     const editProfile = button('Edit profile');
     focus(editProfile);
-    const tip = button('About Limit to website').closest('.devPocTip');
+    const tip = button(en('developer.home.keys_table.restrict_tooltip.aria')).closest('.devPocTip');
     hover(tip);
     expect(screen.getByRole('tooltip')).toBeTruthy();
     press(document.body, 'Escape');
@@ -545,7 +564,7 @@ describe('Limit to website', () => {
 
   it("limits a key to the project's website, and lifts the limit", async () => {
     openHome({ projects: [project(1, { websiteUrl: SITE, keys: [key(1)] })] });
-    const toggle = screen.getByRole('switch', { name: 'Limit Key 1 to your website' });
+    const toggle = screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) });
     expect(toggle.checked).toBe(false);
     await click(toggle);
     expect(server.sent('POST', 'keys/k1')).toEqual([{ restrictToWebsite: true }]);
@@ -557,12 +576,14 @@ describe('Limit to website', () => {
 
   it('asks for the website first when the project has none, then limits the key', async () => {
     openHome({ projects: [project(1, { keys: [key(1)] })] });
-    await click(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }));
-    const dialog = screen.getByRole('dialog', { name: 'Limit this key to your website' });
+    await click(screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }));
+    const dialog = screen.getByRole('dialog', { name: en('developer.common.restrict_to_website.label') });
     const site = within(dialog).getByLabelText('Your website');
     // Focus starts on the title, so a phone's keyboard doesn't open on its own (2026-11-15).
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Limit this key to your website' }));
-    const limit = within(dialog).getByRole('button', { name: 'Limit key' });
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: en('developer.common.restrict_to_website.label') })
+    );
+    const limit = within(dialog).getByRole('button', { name: en('developer.limit_key_dialog.confirm.button') });
     expect(limit.disabled).toBe(true);
     type(site, 'www.daftracker.org');
     await click(limit);
@@ -572,21 +593,23 @@ describe('Limit to website', () => {
     );
     expect(server.sent('POST', 'keys/k1')).toEqual([{ restrictToWebsite: true }]);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }).checked).toBe(true);
+    expect(
+      screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }).checked
+    ).toBe(true);
   });
 
   it('refuses a website that is not an address, and sends nothing', async () => {
     openHome({ projects: [project(1, { keys: [key(1)] })] });
-    await click(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }));
+    await click(screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }));
     type(field('Your website'), 'localhost');
-    await click(button('Limit key'));
+    await click(button(en('developer.limit_key_dialog.confirm.button')));
     expect(screen.getByText('Invalid website')).toBeTruthy();
     expect(server.requests).toEqual([]);
   });
 
   it('closes on Cancel or Escape without saving', async () => {
     openHome({ projects: [project(1, { keys: [key(1)] })] });
-    const toggle = screen.getByRole('switch', { name: 'Limit Key 1 to your website' });
+    const toggle = screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) });
     await click(toggle);
     await click(button('Cancel'));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -599,7 +622,7 @@ describe('Limit to website', () => {
 
   it('keeps Tab inside the window', async () => {
     openHome({ projects: [project(1, { keys: [key(1)] })] });
-    await click(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }));
+    await click(screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }));
     const cancel = button('Cancel');
     cancel.focus();
     press(cancel, 'Tab');
@@ -610,7 +633,7 @@ describe('Limit to website', () => {
   it("shows the server's reason when the limit is refused", async () => {
     openHome({ projects: [project(1, { websiteUrl: SITE, keys: [key(1)] })] });
     server.fail('POST', 'keys/k1', 400, "Add the project's website before restricting a key to it.");
-    await click(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }));
+    await click(screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }));
     expect(screen.getByText("Something went wrong and your change wasn't saved. Please try again.")).toBeTruthy(); // the form prevents this, so no copy of its own
   });
 });
@@ -682,6 +705,31 @@ describe('editing a project', () => {
     );
   });
 
+  it('requires the website of a public project and does not save without it', async () => {
+    await openEdit({ visibility: 'public', keys: [key(1)] });
+    const site = field(/^Website/);
+    expect(site.required).toBe(true);
+    type(site, '');
+    await click(button('Save project'));
+    expect(site.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(server.count('POST', 'projects/p1')).toBe(0);
+  });
+
+  it('keeps the website optional on a private project', async () => {
+    await openEdit();
+    expect(field(/^Website/).required).toBe(false);
+  });
+
+  it("shows the server's refusal of a public project without a website on the website field", async () => {
+    await openEdit({ visibility: 'public' });
+    server.fail('POST', 'projects/p1', 400, "Add the project's website to make it public.");
+    await click(button('Save project'));
+    expect(field(/^Website/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getAllByRole('alert').map((a) => a.id)).toEqual(['devEProjSite-error']);
+    expect(heading('Edit Project 1')).toBeTruthy();
+  });
+
   it("keeps the form open with the server's reason when saving fails", async () => {
     await openEdit();
     server.fail('POST', 'projects/p1', 400, 'The website is not a valid web address.');
@@ -722,7 +770,7 @@ describe('editing a project', () => {
     await click(button('Remove the website'));
     expect(server.sent('POST', 'projects/p1')[0].project.websiteUrl).toBe('');
     expect(screen.queryByText(/is saved/)).toBeNull(); // no confirmation message
-    const toggle = screen.getByRole('switch', { name: 'Limit Key 1 to your website' });
+    const toggle = screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) });
     expect(toggle.checked).toBe(false);
   });
 
@@ -735,7 +783,95 @@ describe('editing a project', () => {
     expect(server.sent('POST', 'projects/p1')[0].project).toEqual(
       expect.objectContaining({ description: 'A new description', websiteUrl: 'https://www.daftracker.org' })
     );
-    expect(screen.getByRole('switch', { name: 'Limit Key 1 to your website' }).checked).toBe(true);
+    expect(
+      screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Key 1' }) }).checked
+    ).toBe(true);
+  });
+});
+
+describe('changing the website of a project with limited keys', () => {
+  // Blind-pass 25+31 (Penina, 2026-12-09)
+  const openEdit = async (extra = {}) => {
+    openHome({ projects: [project(1, { websiteUrl: 'https://www.daftracker.org', ...extra })] });
+    await click(within(projectSection('Project 1')).getByRole('button', { name: 'Edit project details' }));
+  };
+
+  it('asks first, naming the limited keys and the new site', async () => {
+    await openEdit({ keys: [key(1, { restrictToWebsite: true }), key(2)] });
+    type(field(/^Website/), 'newsite.org');
+    await click(button('Save project'));
+    const dialog = screen.getByRole('alertdialog', { name: 'Change the website?' });
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual(['Key 1']);
+    expect(dialog.textContent).toContain(
+      en('developer.change_site_dialog.consequence.body', { new_host: 'newsite.org' })
+    );
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(server.count('POST', 'projects/p1')).toBe(0);
+  });
+
+  it('saves the new website on Change the website', async () => {
+    await openEdit({ keys: [key(1, { restrictToWebsite: true })] });
+    type(field(/^Website/), 'newsite.org');
+    await click(button('Save project'));
+    await click(button('Change the website'));
+    expect(server.sent('POST', 'projects/p1')[0].project.websiteUrl).toBe('https://newsite.org');
+  });
+
+  it('closes on Cancel without saving, keeping what was typed', async () => {
+    await openEdit({ keys: [key(1, { restrictToWebsite: true })] });
+    type(field(/^Website/), 'newsite.org');
+    await click(button('Save project'));
+    await click(button('Cancel'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(server.count('POST', 'projects/p1')).toBe(0);
+    expect(field(/^Website/).value).toBe('newsite.org');
+  });
+
+  it("doesn't ask when the website is the same domain, or no key is limited", async () => {
+    await openEdit({ keys: [key(1, { restrictToWebsite: true })] });
+    type(field(/^Website/), 'https://daftracker.org/');
+    await click(button('Save project'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    cleanup();
+    await openEdit({ keys: [key(1)] });
+    type(field(/^Website/), 'newsite.org');
+    await click(button('Save project'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
+describe('the website field', () => {
+  // Blind-pass 29a (Penina, 2026-12-09)
+  const openNew = async () => {
+    openHome({ projects: [project(1)] });
+    await click(button('New project'));
+  };
+
+  it('says only the domain will be saved when a path is dropped', async () => {
+    await openNew();
+    type(field(/^Website/), 'https://www.parshasheets.org/weekly/builder');
+    blur(field(/^Website/));
+    expect(field(/^Website/).value).toBe('parshasheets.org');
+    expect(document.querySelector('.devE-domainNote').textContent).toBe(
+      "We'll save just the domain: parshasheets.org."
+    );
+    expect(document.querySelector('.devE-domainNote').getAttribute('role')).toBe('status');
+  });
+
+  it('says nothing when only https:// or www. is cleaned up, and clears the note on typing', async () => {
+    await openNew();
+    type(field(/^Website/), 'https://www.parshasheets.org/');
+    blur(field(/^Website/));
+    expect(document.querySelector('.devE-domainNote').textContent).toBe('');
+    type(field(/^Website/), 'parshasheets.org/a');
+    blur(field(/^Website/));
+    expect(document.querySelector('.devE-domainNote').textContent).not.toBe('');
+    type(field(/^Website/), 'x');
+    expect(document.querySelector('.devE-domainNote').textContent).toBe('');
   });
 });
 
@@ -816,7 +952,9 @@ describe('publishing a project', () => {
     expect(screen.getByText('Very technical')).toBeTruthy();
     expect(screen.getByText('I teach Talmud')).toBeTruthy();
     expect(screen.getByText('What project 1 does')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Edit' }).length).toBe(2);
+    // Blind-pass N21 (2026-12-09): the two Edit buttons have distinct accessible names.
+    expect(screen.getByRole('button', { name: 'Edit profile' }).textContent).toBe('Edit');
+    expect(screen.getByRole('button', { name: 'Edit project details' }).textContent).toBe('Edit');
     expect(screen.getByRole('button', { name: /Which project do you want to publish\?/ }).textContent).toContain(
       'Project 1'
     );
@@ -856,7 +994,8 @@ describe('publishing a project', () => {
     expect(screen.getByRole('link', { name: 'Powered by Sefaria site' })).toBeTruthy();
     await click(button('Back to Developer Settings'));
     const section = projectSection('Project 1');
-    expect(within(section).getByText('Submitted for review')).toBeTruthy();
+    // The desktop chip, and the same line under the description for phones (each hidden by CSS on the other).
+    expect(within(section).getAllByText('Submitted for review')).toHaveLength(2);
     expect(within(section).queryByRole('button', { name: 'Publish project' })).toBeNull();
   });
 
@@ -977,6 +1116,17 @@ describe('publishing a project', () => {
     expect(button('Submit for review').disabled).toBe(false);
   });
 
+  it('asks to confirm the email when the server refuses an unconfirmed submission', async () => {
+    await openPublish();
+    server.fail('POST', 'projects/p1', 403, 'Confirm your email address to submit a project to Powered by.');
+    await click(field('Learning & Study Tools'));
+    await click(button('Submit for review'));
+    expect(screen.getAllByRole('alert')[0].textContent).toContain(
+      'Confirm your email in the banner above to publish projects.'
+    );
+    expect(heading('Publish your project')).toBeTruthy();
+  });
+
   it('cancels back to the projects', async () => {
     await openPublish();
     await click(button('Cancel'));
@@ -1070,6 +1220,40 @@ describe('Back in Developer Settings', () => {
     await back();
     expect(screen.queryByText(/Create an API key for/)).toBeNull();
     expect(within(projectSection('Project 1')).getByRole('button', { name: 'Add key' })).toBeTruthy();
+  });
+
+  const fillProject = async () => {
+    type(field(/Project name/), 'Daf Tracker');
+    await choose('What are you building?', 'A personal project');
+    type(field(/Short description/), 'Tracks the daf');
+  };
+
+  it("goes from the new project's key step back to the projects, not to an empty New project form", async () => {
+    openHome({ projects: [project(1)] });
+    await click(button('New project'));
+    await fillProject();
+    await click(button('Continue'));
+    expect(heading(/Create an API key for Daf Tracker/)).toBeTruthy();
+    await back();
+    expect(screen.queryByRole('heading', { name: 'New project' })).toBeNull();
+    expect(projectSection('Daf Tracker')).toBeTruthy();
+    expect(server.count('POST', 'projects')).toBe(1);
+  });
+
+  it("goes from the setup key step back to editing the saved project, like the step's own Back", async () => {
+    server = fakeServer(SSO_NEW);
+    renderSettings('developer', SSO_NEW);
+    await click(button('Get started'));
+    await choose('What best describes you?', 'Very technical');
+    await click(button('Continue'));
+    await fillProject();
+    await click(button('Continue'));
+    expect(heading(/Create an API key for Daf Tracker/)).toBeTruthy();
+    await back();
+    expect(field(/Project name/).value).toBe('Daf Tracker');
+    await click(button('Save and continue'));
+    expect(server.count('POST', 'projects')).toBe(1);
+    expect(heading(/Create an API key for Daf Tracker/)).toBeTruthy();
   });
 
   it('leaves a partly filled form without asking', async () => {

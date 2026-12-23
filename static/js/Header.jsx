@@ -23,6 +23,10 @@ import {
 import Util from './sefaria/util';
 import Button from './common/Button';
 import LibraryAssistantStar from './LibraryAssistantStar';
+import { isViewingText } from './sefaria/panelMode';
+import { savedSiddur, siddurUrl } from './sefaria/siddur';
+import MySiddurMenuNote from './MySiddurMenuNote';
+import { trackNavClick } from './uiAnalytics';
 
 // The "✦ Library Assistant" pill in the header, just before search: opens the assistant widget
 const LibraryAssistantHeaderLink = () => {
@@ -49,11 +53,14 @@ const LibraryAssistantHeaderLink = () => {
   );
 };
 
-const AuthNavLink = ({ flow, openURL, close, children }) => {
+// The desktop account dropdown's item classes; the mobile menu passes its own
+const AUTH_NAV_LINK_DROPDOWN_CLASSES = 'interfaceLinks-option int-bi dropdownItem';
+
+const AuthNavLink = ({ flow, openURL, close, className = AUTH_NAV_LINK_DROPDOWN_CLASSES, children }) => {
   const href = `/${flow}`;
   return (
     <a
-      className="interfaceLinks-option int-bi dropdownItem"
+      className={className}
       href={href}
       onClick={(e) => {
         e.preventDefault();
@@ -69,6 +76,7 @@ AuthNavLink.propTypes = {
   flow: PropTypes.oneOf(['login', 'register']).isRequired,
   openURL: PropTypes.func.isRequired,
   close: PropTypes.func,
+  className: PropTypes.string,
   children: PropTypes.node.isRequired,
 };
 
@@ -293,10 +301,7 @@ const Header = (props) => {
   // (c) when the mobile nav menu is not open. The multi panel layout keeps space for the header above the panels, so hiding it there
   // would leave an empty bar on narrow screens.
   // It doesn't check the breakpoint, so it's also used for the CSS class that hides the header on mobile before the client renders.
-  const isViewingTextContent =
-    !props.firstPanel?.menuOpen &&
-    (props.firstPanel?.mode === 'Text' || props.firstPanel?.mode === 'TextAndConnections');
-  const shouldHideOnMobile = !props.multiPanel && !props.mobileNavMenuOpen && isViewingTextContent;
+  const shouldHideOnMobile = !props.multiPanel && !props.mobileNavMenuOpen && isViewingText(props.firstPanel);
   if (isMobile && shouldHideOnMobile) return null;
 
   const hasUnreadNotifications = !!props.notificationCount;
@@ -400,6 +405,7 @@ const Header = (props) => {
         <button onClick={props.onMobileMenuButtonClick} aria-label={Sefaria._('header.menu')} className="menuButton">
           <i className="fa fa-bars"></i>
         </button>
+        <MySiddurMenuNote anchorSelector=".menuButton" />
       </div>
 
       <div className="mobileHeaderCenter">{Sefaria._siteSettings.TORAH_SPECIFIC && logo}</div>
@@ -470,30 +476,50 @@ Header.propTypes = {
   libraryAssistant: PropTypes.bool,
 };
 
-const LoggedOutButtons = ({ mobile, loginOnly, openURL, close }) => {
-  const classes = classNames({ accountLinks: !mobile, anon: !mobile });
+// Sign up / Log in as one row at the top of the mobile menu, so logged-out users see them as soon as the menu opens.
+// common.sign_up + auth.log_in_link: a matching pair in both languages (Sign Up / Log In, להרשמה / להתחברות)
+const MobileAuthRow = ({ openURL, close }) => (
+  <div className="mobileAuthRow">
+    <img src="/static/icons/profile.svg" alt="" />
+    <AuthNavLink flow="register" openURL={openURL} close={close} className="signupLink">
+      <InterfaceText>common.sign_up</InterfaceText>
+    </AuthNavLink>
+    <span className="mobileAuthRowSeparator" aria-hidden="true">
+      •
+    </span>
+    <AuthNavLink flow="login" openURL={openURL} close={close} className="loginLink">
+      <InterfaceText>auth.log_in_link</InterfaceText>
+    </AuthNavLink>
+  </div>
+);
+MobileAuthRow.propTypes = {
+  openURL: PropTypes.func.isRequired,
+  close: PropTypes.func,
+};
 
-  return (
-    <div className={classes}>
-      {loginOnly && (
-        <AuthNavLink flow="login" openURL={openURL} close={close}>
-          {mobile ? <img src="/static/icons/login.svg" alt={Sefaria._('header.login')} /> : null}
-          <InterfaceText>header.log_in</InterfaceText>
-        </AuthNavLink>
-      )}
-      {loginOnly ? null : (
-        <span>
-          <AuthNavLink flow="register" openURL={openURL} close={close}>
-            {mobile ? <img src="/static/icons/login.svg" alt={Sefaria._('header.login')} /> : null}
-            <InterfaceText>header.sign_up</InterfaceText>
-          </AuthNavLink>
-          <AuthNavLink flow="login" openURL={openURL} close={close}>
-            <InterfaceText>header.log_in</InterfaceText>
-          </AuthNavLink>
-        </span>
-      )}
-    </div>
-  );
+// My Siddur in the mobile menu: for a logged-in reader who saved a siddur in the My Siddur sheet, the
+// siddur's first section (the book's table of contents until that is known). Null for anyone else,
+// including a logged-in reader who only continued without saving.
+const useMySiddurMenuHref = (visible) => {
+  const book = savedSiddur();
+  const [firstSection, setFirstSection] = useState(null); // {book, ref}
+  useEffect(() => {
+    if (!visible || !book) {
+      return;
+    }
+    let current = true;
+    Sefaria.getIndexDetails(book).then(
+      (details) => current && details?.firstSectionRef && setFirstSection({ book, ref: details.firstSectionRef }),
+      () => {}
+    );
+    return () => {
+      current = false;
+    };
+  }, [visible, book]);
+  if (!book) {
+    return null;
+  }
+  return firstSection?.book === book ? siddurUrl(firstSection.ref, book) : '/' + Sefaria.normRef(book);
 };
 
 const MobileNavMenu = ({
@@ -516,6 +542,7 @@ const MobileNavMenu = ({
     close();
     document.dispatchEvent(new CustomEvent('chatbot:open', { detail: { source: 'mobile_nav_menu' } }));
   };
+  const mySiddurHref = useMySiddurMenuHref(visible);
 
   return (
     <nav className={classes} aria-label="Mobile navigation menu">
@@ -529,12 +556,27 @@ const MobileNavMenu = ({
           hideHebrewKeyboard={true}
         />
       </div>
+      {!Sefaria._uid && <MobileAuthRow openURL={openURL} close={close} />}
       {module === Sefaria.LIBRARY_MODULE && (
         <>
           <a href="/texts" onClick={close} className="textsPageLink">
             <img src="/static/icons/book.svg" alt={Sefaria._('Texts')} />
             <InterfaceText>header.texts</InterfaceText>
           </a>
+          {mySiddurHref && (
+            <a
+              href={mySiddurHref}
+              onClick={() => {
+                trackNavClick('mobile_menu', 'page', 'my_siddur');
+                close();
+              }}
+              className="mySiddurMenuLink"
+              data-testid="my-siddur-menu-link"
+            >
+              <img src="/static/icons/book-bookmark.svg" alt={Sefaria._('my_siddur.title')} />
+              <InterfaceText>my_siddur.title</InterfaceText>
+            </a>
+          )}
           <a href={'/topics'} onClick={close}>
             <img src="/static/icons/topic.svg" alt={Sefaria._('common.topics')} />
             <InterfaceText>common.topics</InterfaceText>
@@ -679,15 +721,14 @@ const MobileNavMenu = ({
           <InterfaceText>header.more_from_sefaria</InterfaceText>
         </a>
 
-        <hr />
-
-        {Sefaria._uid ? (
-          <a href={Sefaria.getLogoutUrl()} className="logout">
-            <img src="/static/icons/logout.svg" alt={Sefaria._('header.logout')} />
-            <InterfaceText>header.logout</InterfaceText>
-          </a>
-        ) : (
-          <LoggedOutButtons mobile={true} loginOnly={false} openURL={openURL} close={close} />
+        {Sefaria._uid && (
+          <>
+            <hr />
+            <a href={Sefaria.getLogoutUrl()} className="logout">
+              <img src="/static/icons/logout.svg" alt="" />
+              <InterfaceText>header.log_out</InterfaceText>
+            </a>
+          </>
         )}
 
         <hr />
