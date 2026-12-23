@@ -35,7 +35,7 @@ re-measure at the start of the run.
 ```bash
 git checkout <this-branch> && git pull
 git merge origin/master            # bring in latest master FIRST, so the lint run covers current code
-npm ci                             # Node 18.18+ (use 20)
+npm ci                             # use the Node version in .nvmrc (nvm use)
 pip install -r requirements.txt    # or: pip install ruff==0.17.0
 ruff --version                     # must print 0.17.0
 ```

@@ -17,6 +17,7 @@ if [[ -z "${IMAGE_REGISTRY:-}" || -z "${IMAGE_NAME:-}" ]]; then
 fi
 
 TAG="v${VERSION}"
+NODE_VERSION="$(cat .nvmrc)"
 
 echo "Building images with tag ${TAG}"
 
@@ -25,6 +26,7 @@ pids=()
 
 docker buildx build --push \
   --build-arg TYPE=build-prod \
+  --build-arg "NODE_VERSION=${NODE_VERSION}" \
   --cache-from "type=registry,ref=${IMAGE_REGISTRY}/${IMAGE_NAME}-web:cache" \
   --cache-to "type=registry,ref=${IMAGE_REGISTRY}/${IMAGE_NAME}-web:cache,mode=max" \
   -t "${IMAGE_REGISTRY}/${IMAGE_NAME}-web:${TAG}" \
@@ -34,6 +36,7 @@ pids+=($!)
 
 docker buildx build --push \
   --build-arg TYPE=build-prod \
+  --build-arg "NODE_VERSION=${NODE_VERSION}" \
   --cache-from "type=registry,ref=${IMAGE_REGISTRY}/${IMAGE_NAME}-node:cache" \
   --cache-to "type=registry,ref=${IMAGE_REGISTRY}/${IMAGE_NAME}-node:cache,mode=max" \
   -t "${IMAGE_REGISTRY}/${IMAGE_NAME}-node:${TAG}" \
