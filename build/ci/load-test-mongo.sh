@@ -39,14 +39,15 @@ SIZE=$(curl -fsS -r 0-0 -D - -o /dev/null "$URL" | tr -d '\r' | sed -nE 's|^[Cc]
 [ "${SIZE:-0}" -gt 0 ] || { echo "::error::Could not read the archive's size"; exit 1; }
 PIECES=24
 STEP=$(( SIZE / PIECES + 1 ))
-export URL WORK STEP
+export URL WORK STEP SIZE
 truncate -s "$SIZE" "$WORK/data.zip"
 # A piece stuck on a slow connection is dropped and fetched again on a new one.
 seq 0 $(( PIECES - 1 )) | xargs -P "$PIECES" -I{} bash -c '
   set -euo pipefail
   from=$(( {} * STEP )); piece="$WORK/piece-{}"
   for try in 1 2 3 4 5 6; do
-    curl -fsS --speed-limit 1000000 --speed-time 5 -r "$from-$(( from + STEP - 1 ))" -o "$piece" "$URL" && break
+    curl -fsS --speed-limit 1000000 --speed-time 5 -r "$from-$(( from + STEP - 1 ))" -o "$piece" "$URL" \
+      && [ "$(stat -c %s "$piece")" = "$(( SIZE - from < STEP ? SIZE - from : STEP ))" ] && break
     [ "$try" -lt 6 ] || exit 1
     sleep 1; URL=$(link)
   done
