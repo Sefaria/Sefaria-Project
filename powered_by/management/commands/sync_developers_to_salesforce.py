@@ -97,6 +97,7 @@ class Command(BaseCommand):
                 ("app users to create", client.writes[("create", APP_USER)]),
                 ("Contacts to create", client.writes[("create", CONTACT)]),
                 ("imported Powered by records to adopt", client.writes[("adopt", PROJECT)]),
+                (salesforce_sync.SEVERAL_CONTACTS, client.notes[salesforce_sync.SEVERAL_CONTACTS]),
                 (salesforce_sync.EMAIL_DIFFERS, client.notes[salesforce_sync.EMAIL_DIFFERS]),
                 (salesforce_sync.SUBSCRIBE, client.notes[salesforce_sync.SUBSCRIBE]),
                 (salesforce_sync.UNSUBSCRIBE, client.notes[salesforce_sync.UNSUBSCRIBE]),

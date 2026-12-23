@@ -218,7 +218,7 @@ class FakeSalesforce:
         else:
             record = records.get(key[0])
             if record is None:
-                return error(404, "NOT_FOUND")
+                return error(404, "INVALID_CROSS_REFERENCE_KEY")
         record.update(values)
         if object_name == APP_USER and created:
             record["Contact__c"] = self._contact(record.get("Sefaria_App_Email__c"))
@@ -229,7 +229,10 @@ class FakeSalesforce:
                     "Contact", Email=record.get("Sefaria_App_Email__c"), Master_List__c=True, **names
                 )
         if object_name == PROJECT and created:
-            record["Contact__c"] = self._contact(record.get("Email__c"))
+            email = record.get("Email__c")
+            # Without an email the flow's lookup matches any Contact that has none.
+            unrelated = (r["Id"] for r in self.records["Contact"].values() if not r.get("Email"))
+            record["Contact__c"] = self._contact(email) if email else next(unrelated, None)
             record["Needs_Manual_Review__c"] = not record["Contact__c"]
         body = {"id": record["Id"], "success": True, "created": created}
         return response(201 if created else 200, body) if len(key) == 2 else response(204)

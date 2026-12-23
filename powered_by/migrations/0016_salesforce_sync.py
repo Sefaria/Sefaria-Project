@@ -43,7 +43,7 @@ class Migration(migrations.Migration):
                     "needs_contact",
                     models.BooleanField(
                         default=False,
-                        help_text="The record still has to be linked: a project to its owner's Contact, an app user to the one we created.",
+                        help_text="Accounts: the app user still has to be linked to the Contact we created. Projects: Salesforce may have linked an unrelated Contact, to be replaced or removed.",
                     ),
                 ),
                 (

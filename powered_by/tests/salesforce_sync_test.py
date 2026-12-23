@@ -28,6 +28,8 @@ from powered_by.salesforce_client import SalesforceClient, SalesforceError, soql
 from powered_by.tests.admin_test import admin_url, form_data
 from powered_by.tests.fake_salesforce import APP_USER, PROJECT, URL, FakeSalesforce, error, picklist, response
 from reader.conftest import create_test_user, purge_test_profiles
+from sefaria.model.user_profile import UserProfile
+from sefaria.system.database import db
 
 SETTINGS = {
     "SALESFORCE_DEVELOPER_SYNC_ENABLED": True,
@@ -225,6 +227,29 @@ class ContactTest(SalesforceTestCase):
         self.assertIs(self.org.records["Contact"][existing]["Has_API_Key__c"], False)
         self.assertEqual(len(self.org.records["Contact"]), 2)
 
+    def test_the_review_of_an_app_user_that_existed_before_is_left_alone(self):
+        self.org.add(APP_USER, Sefaria_App_Email__c="owner@example.com", Manual_Review_Required__c=True)
+
+        self.sync(self.developer())
+
+        app_user = self.org.only(APP_USER)
+        self.assertEqual(app_user["Contact__c"], self.org.only("Contact")["Id"])
+        self.assertIs(app_user["Manual_Review_Required__c"], True)
+
+    def test_that_review_is_left_alone_when_linking_takes_two_runs(self):
+        user = self.developer()
+        self.org.add(APP_USER, Sefaria_App_Email__c="owner@example.com", Manual_Review_Required__c=True)
+        contact_link = self.org.objects[APP_USER].pop("Contact__c")
+        with self.assertRaises(SalesforceError):
+            self.sync(user)
+        self.org.objects[APP_USER]["Contact__c"] = contact_link
+
+        self.sync(user)
+
+        app_user = self.org.only(APP_USER)
+        self.assertEqual(app_user["Contact__c"], self.org.only("Contact")["Id"])
+        self.assertIs(app_user["Manual_Review_Required__c"], True)
+
     def test_an_app_user_without_a_contact_is_not_guessed_for(self):
         for _ in range(2):
             self.org.add("Contact", Email="owner@example.com")
@@ -267,6 +292,17 @@ class EmailTest(SalesforceTestCase):
         user = self.developer()
         self.sync(user)
         self.assertEqual(self.profiles[user.id]["sf_app_user_id"], self.org.only(APP_USER)["Id"])
+
+    def test_an_old_app_user_id_put_back_in_the_profile_is_replaced(self):
+        user = self.developer()
+        self.sync(user)
+        self.profiles[user.id]["sf_app_user_id"] = None
+        self.org.calls.clear()
+
+        self.sync(user)
+
+        self.assertEqual(self.profiles[user.id]["sf_app_user_id"], self.org.only(APP_USER)["Id"])
+        self.assertEqual(self.org.calls, [])
 
     def test_an_unverified_email_is_neither_looked_up_nor_created(self):
         user = self.developer(verified=False)
@@ -323,11 +359,39 @@ class VerifiedEmailTest(TestCase):
                 self.assertIs(developer.user_verified(user), bool(verified))
 
 
-class SaveAppUserIdTest(TestCase):
-    def test_only_that_field_of_the_profile_changes(self):
-        with mock.patch.object(salesforce_sync, "db") as db:
-            salesforce_sync._save_app_user_id(7, "a1")
-        db.profiles.update_one.assert_called_once_with({"id": 7}, {"$set": {"sf_app_user_id": "a1"}})
+class StoredProfileTest(TestCase):
+    """The profile reads and the one write, against the test Mongo."""
+
+    databases = "__all__"
+
+    def setUp(self):
+        self.user, self.reader = create_test_user("sfprofile"), create_test_user("sfreader")
+        purge_test_profiles(self.user, self.reader)
+        self.addCleanup(purge_test_profiles, self.user, self.reader)
+        for user in (self.user, self.reader):
+            UserProfile(id=user.id).save()
+        developer.save_profile(self.user, {"developerName": "Tova", "termsAccepted": True, "developerNews": True})
+        db.profiles.update_one({"id": self.user.id}, {"$set": {"settings.developer_enabled": True}})
+
+    def test_only_developers_are_found(self):
+        ids = salesforce_sync.developer_ids()
+        self.assertIn(self.user.id, ids)
+        self.assertNotIn(self.reader.id, ids)
+        self.assertIsNone(salesforce_sync._developer(self.reader.id))
+
+    def test_the_app_user_id_is_stored_and_read_without_touching_the_rest(self):
+        before = db.profiles.find_one({"id": self.user.id})
+
+        salesforce_sync._save_app_user_id(self.user.id, "a1")
+
+        self.assertEqual(db.profiles.find_one({"id": self.user.id}), {**before, "sf_app_user_id": "a1"})
+        found = salesforce_sync._developer(self.user.id)
+        self.assertEqual((found.app_user_id, found.profile["developerNews"]), ("a1", True))
+
+    def test_reading_never_creates_a_profile(self):
+        purge_test_profiles(self.reader)
+        self.assertIsNone(salesforce_sync._profile_document(self.reader.id))
+        self.assertIsNone(db.profiles.find_one({"id": self.reader.id}))
 
 
 class NewsletterTest(SalesforceTestCase):
@@ -504,6 +568,85 @@ class SubmissionTest(SalesforceTestCase):
         self.sync(second)
         self.assertEqual(self.org.writes, [])
 
+    def assert_unlinked(self):
+        record = self.org.only(PROJECT)
+        self.assertEqual((record["Contact__c"], record["Needs_Manual_Review__c"]), (None, True))
+
+    def test_a_project_without_an_email_is_not_left_on_an_unrelated_contact(self):
+        self.org.add("Contact", LastName="Unrelated")
+        project = self.project(creator_email="")
+
+        self.sync(project=project)
+
+        self.assert_unlinked()
+        self.org.calls.clear()
+        self.sync(project=project)
+        self.assertEqual(self.org.writes, [])
+
+    def test_the_owners_contact_is_linked_once_the_owner_verifies(self):
+        self.org.add("Contact", LastName="Unrelated")
+        user = self.developer(verified=False)
+        self.project(user, creator_email="")
+        self.sync(user)
+        self.assert_unlinked()
+
+        EmailAddress.objects.filter(user=user).update(verified=True)
+        self.sync(user)
+
+        record = self.org.only(PROJECT)
+        self.assertEqual(record["Contact__c"], self.contact_of(user)["Id"])
+        self.assertIs(record["Needs_Manual_Review__c"], False)
+
+    def test_an_unrelated_contact_is_removed_after_a_failure_or_a_lost_response(self):
+        self.org.add("Contact", LastName="Unrelated")
+        request = self.org.request
+
+        def failing(on_create):
+            def send(method, url, **kwargs):
+                is_create = "Sefaria_Project_ID__c/" in url
+                if method != "PATCH" or is_create is not on_create:
+                    return request(method, url, **kwargs)
+                if on_create:
+                    request(method, url, **kwargs)
+                raise requests.Timeout
+
+            return send
+
+        for on_create in (True, False):
+            for state_is_lost in (True, False):
+                with self.subTest(on_create=on_create, state_is_lost=state_is_lost):
+                    self.org.records[PROJECT].clear()
+                    project = self.project(creator_email="")
+                    self.org.request = failing(on_create)
+                    with self.assertRaises(SalesforceError):
+                        salesforce_sync.sync_project(SalesforceClient(fail_fast=True), project.id)
+                    self.org.request = request
+                    self.assertTrue(self.org.only(PROJECT)["Contact__c"])
+                    if state_is_lost:
+                        SalesforceSync.objects.all().delete()
+                    # An email given meanwhile doesn't make the Contact right.
+                    Project.objects.filter(pk=project.pk).update(creator_email="late@example.com")
+
+                    self.sync(project=project)
+
+                    self.assert_unlinked()
+
+    def test_a_project_deleted_before_its_contact_was_removed_loses_it(self):
+        project = self.project(creator_email="", submission_source=SubmissionSource.FORMSTACK)
+        self.sync(project=project)
+        SalesforceSync.objects.update(needs_contact=True)
+        self.org.only(PROJECT)["Contact__c"] = self.org.add("Contact", LastName="Unrelated")
+        Project.objects.filter(pk=project.pk).update(deleted_at=timezone.now())
+
+        self.sync(project=project)
+
+        self.assert_unlinked()
+
+    def test_the_contact_salesforce_matched_by_email_stays(self):
+        contact = self.org.add("Contact", Email="submitter@example.com")
+        self.sync(project=self.project())
+        self.assertEqual(self.org.only(PROJECT)["Contact__c"], contact)
+
     def test_a_sent_project_is_followed_after_staff_change_its_source(self):
         project = self.project()
         self.sync(project=project)
@@ -531,6 +674,7 @@ class SubmissionTest(SalesforceTestCase):
             (404, "ENTITY_IS_DELETED", []),
             (400, "MALFORMED_ID", ["Id"]),
             (400, "INVALID_CROSS_REFERENCE_KEY", []),
+            (404, "INVALID_CROSS_REFERENCE_KEY", []),
         ):
             with self.subTest(code):
                 self.org.records[PROJECT].clear()
@@ -877,6 +1021,9 @@ class CommandTest(SalesforceTestCase):
             sf_app_user_id=self.org.add(APP_USER, Sefaria_App_Email__c="old@example.com", Contact__c=contact)
         )
         self.developer("unverified@example.com", verified=False)
+        self.developer("several@example.com")
+        for _ in range(2):
+            self.org.add("Contact", Email="several@example.com")
         self.org.add(PROJECT, Email__c="submitter@example.com", Project_Name__c="Daf Portal")
         self.project(submission_source=SubmissionSource.FORMSTACK)
 
@@ -884,7 +1031,8 @@ class CommandTest(SalesforceTestCase):
 
         self.assertFalse(failed, output)
         for line in (
-            "app users to create: 0",
+            "app users to create: 1",
+            f"{salesforce_sync.SEVERAL_CONTACTS}: 1",
             "Contacts to create: 0",
             "imported Powered by records to adopt: 1",
             f"{salesforce_sync.EMAIL_DIFFERS}: 1",

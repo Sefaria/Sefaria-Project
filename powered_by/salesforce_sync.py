@@ -54,6 +54,7 @@ LAST_NAME_LENGTH = 80
 # What the command's summary counts in client.notes.
 EMAIL_DIFFERS = "stored app user ids whose Salesforce email differs from the account's"
 UNVERIFIED = "accounts skipped because their email isn't verified"
+SEVERAL_CONTACTS = "app users to create whose email is on several Contacts"
 SUBSCRIBE = "newsletter: subscribe"
 UNSUBSCRIBE = "newsletter: unsubscribe"
 
@@ -246,6 +247,11 @@ def _save_app_user_id(user_id, app_user_id):
     db.profiles.update_one({"id": user_id}, {"$set": {"sf_app_user_id": app_user_id}})
 
 
+def _remember_app_user(client, state, user_id, developer):
+    if developer and state.salesforce_id not in ("", developer.app_user_id) and not client.dry_run:
+        _save_app_user_id(user_id, state.salesforce_id)
+
+
 def developer_ids():
     query = {f"settings.{ENABLED_SETTING}": True, f"settings.{PROFILE_SETTING}": {"$exists": True}}
     return [document["id"] for document in db.profiles.find(query, {"id": 1}) if isinstance(document.get("id"), int)]
@@ -309,6 +315,8 @@ def _sync_developer(client, user_id):
         news = bool(developer.profile.get("developerNews")) if developer else bool(state.sent_developer_news)
         news_changed = news != bool(state.sent_developer_news)
         if state.payload_hash == sent and not news_changed:
+            # A whole-profile save elsewhere can put an old id back.
+            _remember_app_user(client, state, user_id, developer)
             return
 
         contact_id = _find_contact(client, state, user_id, developer)
@@ -342,7 +350,7 @@ def _find_contact(client, state, user_id, developer):
             client.update(APP_USER, app_user["Id"], {APP_USER_KEY: str(user_id)}, action="set Sefaria id on")
 
     contact_id = app_user.get("Contact__c")
-    # A Contact we created in a run that failed before linking it.
+    # A Contact we created for a new app user in a run that failed before linking it.
     unlinked = state.contact_id if state.needs_contact and developer else ""
     if not contact_id or contact_id == unlinked:
         if developer is None:
@@ -351,24 +359,27 @@ def _find_contact(client, state, user_id, developer):
             client.notes[UNVERIFIED] += 1
             return None
         matches = [unlinked] if unlinked else _contacts_by_email(client, developer.email)
-        created = bool(unlinked) or not matches
+        is_new = not app_user
+        links_own_contact = bool(unlinked) or (is_new and not matches)
         if matches:
             contact_id = matches[0]
         else:
             # Before the app user: when Salesforce finds no Contact for a new one it creates it itself, subscribed to
             # the general newsletters.
             contact_id = state.contact_id = _create_contact(client, developer)
-            state.needs_contact = bool(contact_id)
-        if not app_user:
+            state.needs_contact = is_new and bool(contact_id)
+        if is_new:
             state.salesforce_id = _create_app_user(client, user_id, developer)
             app_user = client.get(APP_USER, state.salesforce_id, fields) or {} if state.salesforce_id else {}
-        if created:
+        if links_own_contact:
             # Salesforce asks for a review of every new app user that matches an existing Contact, ours included.
             values = {"Contact__c": contact_id, "Manual_Review_Required__c": False}
             client.update(APP_USER, state.salesforce_id, values, action="link Contact of")
         elif app_user.get("Contact__c"):
             # The match Salesforce made for a new app user.
             contact_id = app_user["Contact__c"]
+        elif is_new and client.dry_run:
+            client.notes[SEVERAL_CONTACTS] += len(matches) > 1
         elif len(matches) > 1:
             message = f"{len(matches)} Contacts have the account's email"
             raise SalesforceError(message)
@@ -377,8 +388,7 @@ def _find_contact(client, state, user_id, developer):
 
     state.contact_id = contact_id
     state.needs_contact = False
-    if developer and state.salesforce_id not in ("", developer.app_user_id) and not client.dry_run:
-        _save_app_user_id(user_id, state.salesforce_id)
+    _remember_app_user(client, state, user_id, developer)
     return contact_id
 
 
@@ -540,6 +550,8 @@ def sync_project(client, project_id):
             _send_deleted(client, state, project)
         else:
             _send_project(client, state, project)
+        if state.salesforce_id:
+            _set_contact(client, state, _owner_id(project) if project and not _is_deleted(project) else None)
 
 
 def _send_deleted(client, state, project):
@@ -553,6 +565,7 @@ def _send_deleted(client, state, project):
         except SalesforceError as e:
             if not e.not_found:
                 raise
+            state.needs_contact = False
     else:
         record, _ = _find_project_record(client, project)
         if record:
@@ -582,21 +595,22 @@ def _send_project(client, state, project):
             values = _create_or_adopt(client, state, project, values, owner_id)
         state.payload_hash = payload_hash
         state.sent_fields = sorted(values)
-    if state.salesforce_id and owner_id:
-        _link_owner_contact(client, state, owner_id)
 
 
-def _link_owner_contact(client, state, owner_id):
-    """When the record has none from us yet, and again when the owner or the owner's Contact changes."""
-    contact_id = _state(client, SalesforceSync.Kind.ACCOUNT, owner_id).contact_id
-    contact_changed = state.contact_id and state.contact_id != contact_id
-    if not contact_id or not (state.needs_contact or state.owner_id != owner_id or contact_changed):
+def _set_contact(client, state, owner_id):
+    """
+    Links the record to its owner's Contact: the first time, and again when the owner or the owner's Contact changes.
+    Salesforce links a new record itself, by email, so this comes after. Without an email it picks an unrelated
+    Contact that has none either; with no owner's Contact to replace that one, it is removed and staff are asked to look.
+    """
+    contact_id = _state(client, SalesforceSync.Kind.ACCOUNT, owner_id).contact_id if owner_id else ""
+    is_linked = state.owner_id == owner_id and state.contact_id in ("", contact_id)
+    if not state.needs_contact and (not contact_id or is_linked):
         return
-    # Salesforce sets both itself when a record is created, by matching the email, so this comes after.
-    values = {"Contact__c": contact_id, "Needs_Manual_Review__c": False}
-    client.update(PROJECT, state.salesforce_id, values, action="link Contact of")
+    values = {"Contact__c": contact_id or None, "Needs_Manual_Review__c": not contact_id}
+    client.update(PROJECT, state.salesforce_id, values, action=f"{'link' if contact_id else 'remove'} Contact of")
     state.contact_id = contact_id
-    state.owner_id = owner_id
+    state.owner_id = owner_id if contact_id else None
     state.needs_contact = False
 
 
@@ -605,16 +619,19 @@ def _create_or_adopt(client, state, project, values, owner_id):
     record, is_ours = _find_project_record(client, project)
     if record is None:
         state.salesforce_id = client.create(PROJECT, PROJECT_KEY, project.pk, values)
-        state.needs_contact = True
+        state.needs_contact = "Email__c" not in values
         return values
     if not is_ours and record.get(AI_ASSISTED) and not values.get(AI_ASSISTED):
         # Our no is also the default of a question that wasn't asked.
         values = {name: value for name, value in values.items() if name != AI_ASSISTED}
     client.update(PROJECT, record["Id"], {PROJECT_KEY: str(project.pk), **values}, action="adopt")
     state.salesforce_id = record["Id"]
-    # An imported record keeps the Contact it has, until the project gets another owner.
-    state.needs_contact = is_ours or not record.get("Contact__c")
-    state.owner_id = owner_id
+    if is_ours:
+        # We created it but never got to its Contact.
+        state.needs_contact = not record.get("Email__c")
+    elif record.get("Contact__c"):
+        # An imported record keeps the Contact it has, until the project gets another owner.
+        state.owner_id = owner_id
     return values
 
 
@@ -631,7 +648,9 @@ Found = namedtuple("Found", ["record", "is_ours"])
 
 def _find_project_record(client, project):
     """The project's record: by our id, else an imported one (without an id) that has its email and name."""
-    select = f"SELECT Id, Contact__c, Project_Name__c, Website__c, {AI_ASSISTED}, CreatedDate FROM {PROJECT} WHERE"
+    select = (
+        f"SELECT Id, Contact__c, Email__c, Project_Name__c, Website__c, {AI_ASSISTED}, CreatedDate FROM {PROJECT} WHERE"
+    )
     records = client.query(f"{select} {PROJECT_KEY} = {soql_quote(project.pk)}")
     if records:
         return Found(records[0], True)

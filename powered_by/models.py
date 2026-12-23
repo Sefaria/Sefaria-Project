@@ -524,7 +524,7 @@ class SalesforceSync(models.Model):
     )
     needs_contact = models.BooleanField(
         default=False,
-        help_text="The record still has to be linked: a project to its owner's Contact, an app user to the one we created.",
+        help_text="Accounts: the app user still has to be linked to the Contact we created. Projects: Salesforce may have linked an unrelated Contact, to be replaced or removed.",
     )
     owner_id = models.BigIntegerField(
         null=True, blank=True, help_text="Projects: the owner the Contact was chosen for. A new owner is linked again."
