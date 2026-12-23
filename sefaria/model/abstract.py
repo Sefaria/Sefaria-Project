@@ -17,6 +17,7 @@ from cerberus import Validator
 
 from sefaria.system.database import db
 from sefaria.system.exceptions import InputError, SluggedMongoRecordMissingError
+from text_model.backend import uses_postgres
 
 logger = structlog.get_logger(__name__)
 
@@ -70,6 +71,9 @@ class AbstractMongoRecord:
     track_pkeys = False
     pkeys = []  # list of fields that others may depend on
     history_noun = None  # Label for history records
+    # Text-model domain (text_model.backend.DOMAINS) this class belongs to, or None. When that domain is served by
+    # Postgres, records are read from text_model.repository.mongo_face instead of MongoDB, and writes are refused.
+    storage_domain = None
     has_release_flag = False  # True for collections whose records may carry `unreleased` and are hidden by it
     ALLOWED_TAGS = list(bleach.ALLOWED_TAGS) + [
         "p",
@@ -85,11 +89,53 @@ class AbstractMongoRecord:
         self.load_from_dict(attrs, True)
 
     @classmethod
+    def _on_postgres(cls):
+        return cls.storage_domain is not None and uses_postgres(cls.storage_domain)
+
+    @classmethod
+    def _collection(cls):
+        """The collection records are read from: MongoDB, or the read-only Postgres face of the class's domain."""
+        if cls._on_postgres():
+            from text_model.repository.mongo_face import collection_for
+
+            return collection_for(cls.collection)
+        return getattr(db, cls.collection)
+
+    # True for the classes whose writes are implemented on Postgres (`_write_postgres` / `_delete_postgres`, the
+    # write path of text_model/repository/write_*.py); the others refuse every write of a domain served by Postgres.
+    postgres_writes = False
+
+    def _refuse_write_on_postgres(self):
+        """Writes of a domain served by Postgres that are a later slice: refuse before any hook or cascade runs."""
+        if self._on_postgres() and not self.postgres_writes:
+            from text_model.repository.mongo_face import PostgresWriteNotImplemented
+
+            raise PostgresWriteNotImplemented(
+                f"{type(self).__name__}: writing the {self.storage_domain!r} domain is not implemented on Postgres yet"
+            )
+
+    def _write_postgres(self, is_new_obj):
+        """Write this record to Postgres (one unit of work); set `_id` for a new record. Classes with
+        `postgres_writes` implement it; it replaces the MongoDB insert/replace of `save` and runs where that did."""
+        raise NotImplementedError
+
+    def _delete_postgres(self):
+        """Delete this record from Postgres; runs where the MongoDB delete of `delete` did (after the notification)."""
+        raise NotImplementedError
+
+    @classmethod
     def visibility_filter(cls):
         """
         Extra query merged into every read of this collection. None means no filter.
+        Postgres stores no `unreleased`: the loader leaves unreleased records out and saving one is refused
+        (`_apply_release_rules`), so a class served by Postgres has nothing to hide.
         """
-        return unreleased_filter() if cls.has_release_flag else None
+        return unreleased_filter() if cls.has_release_flag and not cls._on_postgres() else None
+
+    @classmethod
+    def visible_query(cls, query=None):
+        """`query` with this class's visibility filter, for direct reads of `_collection()`."""
+        return merge_queries(query, cls.visibility_filter())
 
     def is_unreleased(self):
         return bool(getattr(self, "unreleased", False))
@@ -107,6 +153,12 @@ class AbstractMongoRecord:
         sets it to False is refused, like any public record under an unreleased parent.
         A record may go from unreleased to public, never back.
         """
+        if self._on_postgres():
+            if self.is_unreleased():  # it could not be hidden there: refuse rather than publish it
+                raise InputError(f"{self} is unreleased: unreleased records can not be stored in Postgres.")
+            if hasattr(self, "unreleased"):
+                delattr(self, "unreleased")
+            return
         parent = self._unreleased_parent()
         if parent and is_new_obj and getattr(self, "unreleased", None) is None:
             self.unreleased = True
@@ -126,11 +178,18 @@ class AbstractMongoRecord:
             raise Exception(type(self).__name__ + ".load() expects an _id as an argument. None provided.")
 
         if isinstance(_id, str):
-            # allow _id as either string or ObjectId
-            try:
-                _id = ObjectId(_id)
-            except InvalidId:
-                raise InputError(f"{type(self).__name__}.load_by_id() expects a valid ObjectId string.")
+            if self._on_postgres() and _id.isdigit() and len(_id) != 24:
+                # a class whose Postgres ids are integers takes its digits (24 characters are an ObjectId, also
+                # when all of them are digits: the synthetic ids of terms)
+                _id = int(_id)
+            else:
+                # allow _id as either string or ObjectId
+                try:
+                    _id = ObjectId(_id)
+                except InvalidId:
+                    raise InputError(f"{type(self).__name__}.load_by_id() expects a valid ObjectId string.")
+        elif isinstance(_id, int) and not isinstance(_id, bool) and self._on_postgres():
+            pass  # an integer id of a class stored in Postgres
         elif not isinstance(_id, ObjectId):
             # refuse query operators and other non-id values rather than passing them into the query
             raise InputError(
@@ -140,7 +199,7 @@ class AbstractMongoRecord:
 
     def load(self, query, proj=None):
         query = merge_queries(query, self.visibility_filter())
-        obj = getattr(db, self.collection).find_one(query, proj)
+        obj = self._collection().find_one(query, proj)
         if obj:
             assert set(obj.keys()) <= set(self._saveable_attr_keys()), (
                 f"{type(self).__name__} record loaded with unhandled key(s): {set(obj.keys()) - set(self._saveable_attr_keys())}"
@@ -189,6 +248,7 @@ class AbstractMongoRecord:
         if override_dependencies is set to True, no notifications will be emitted.
         :return: the object
         """
+        self._refuse_write_on_postgres()
         is_new_obj = self.is_new()
 
         self._normalize()
@@ -204,7 +264,9 @@ class AbstractMongoRecord:
             if not (len(self.pkeys_orig_values) == len(self.pkeys)):
                 raise Exception(f"Aborted unsafe {type(self).__name__} save. {self.pkeys} not fully tracked.")
 
-        if is_new_obj:
+        if self._on_postgres():
+            self._write_postgres(is_new_obj)
+        elif is_new_obj:
             result = getattr(db, self.collection).insert_one(props)
             self._id = result.inserted_id
         else:
@@ -242,6 +304,7 @@ class AbstractMongoRecord:
         :param override_dependencies: if override_dependencies is set to True, no notifications will be emitted.
         :return:
         """
+        self._refuse_write_on_postgres()
         if not self.can_delete():
             if force:
                 logger.warning(f"Forcing delete of {str(self)}.")
@@ -254,6 +317,9 @@ class AbstractMongoRecord:
 
         if not override_dependencies:
             notify(self, "delete")
+        if self._on_postgres():
+            self._delete_postgres()
+            return
         getattr(db, self.collection).delete_one({"_id": self._id})
 
     def delete_by_query(self, query, force=False):
@@ -423,7 +489,7 @@ class AbstractMongoSet(collections.abc.Iterable):
     ):  # default sort used to be =[("_id", 1)]
         self.query = merge_queries(query, self.recordClass.visibility_filter())
         self.record_kwargs = record_kwargs or {}  # kwargs to pass to record when instantiating
-        self.raw_records = getattr(db, self.recordClass.collection).find(self.query, proj)
+        self.raw_records = self.recordClass._collection().find(self.query, proj)
         if sort:
             self.raw_records = self.raw_records.sort(sort)
         self.skip = skip if skip is not None else page * limit
@@ -536,7 +602,7 @@ class AbstractMongoSet(collections.abc.Iterable):
         if self.max:
             return self.max
         kwargs = {k: getattr(self, k) for k in ["skip", "limit", "hint"] if getattr(self, k, None)}
-        return int(getattr(db, self.recordClass.collection).count_documents(self.query, **kwargs))
+        return int(self.recordClass._collection().count_documents(self.query, **kwargs))
 
     def update(self, attrs):
         for rec in self:
@@ -544,7 +610,7 @@ class AbstractMongoSet(collections.abc.Iterable):
 
     def delete(self, force=False, bulk_delete=False):
         if bulk_delete:  # Bulk deletion is more performant but will not trigger dependencies.
-            getattr(db, self.recordClass.collection).delete_many(self.query)
+            self.recordClass._collection().delete_many(self.query)
         else:
             for rec in self:
                 rec.delete(force=force)
@@ -608,7 +674,8 @@ class SluggedAbstractMongoRecord(AbstractMongoRecord, metaclass=SluggedAbstractM
         dupe_count = 0
         _id = getattr(self, "_id", None)  # _id is not necessarily set b/c record might not have been saved yet
         temp_slug = slug
-        while getattr(db, self.collection).find_one({slug_field: temp_slug, "_id": {"$ne": _id}}):
+        # through the class's storage (MongoDB, or the Postgres face of its domain)
+        while self._collection().find_one({slug_field: temp_slug, "_id": {"$ne": _id}}):
             dupe_count += 1
             temp_slug = f"{slug}{dupe_count}"
         return temp_slug

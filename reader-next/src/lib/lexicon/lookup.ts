@@ -16,7 +16,9 @@
 import { queryOptions } from "@tanstack/react-query";
 import { lexicon } from "@vendor/sefaria-toolkit/client/runtime";
 import { getSefariaClient, unwrap } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
 import { withPolicy } from "~/lib/cache/query-options";
+import { fetchTmWords } from "./tm-words";
 
 export const LOOKUP_MAX_WORDS = 3;
 const WORD_SPLIT = /[\s:\u05c3\u05be\u05c0.]+/;
@@ -126,6 +128,8 @@ export const lexiconQueryOptions = (words: string, ref?: string) => {
       // "v2": entries cached before normalizeEntry may hold array definitions; they are left behind, not read
       queryKey: ["lexicon", "v2", w, ref ?? ""] as const,
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<LexiconEntryData[]> => {
+        // the text model's API: the same entries in the same order, with the fields read (tm-words.ts)
+        if (textModelApi()) return (await fetchTmWords(w, ref, signal)).map(normalizeEntry);
         const r = await lexicon.getWords({
           client: getSefariaClient(),
           path: { word: w },

@@ -10,6 +10,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { text } from "@vendor/sefaria-toolkit/client/runtime";
 import { apiJson, getSefariaClient, SEFARIA_API_ORIGIN, SefariaApiError, unwrap } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
 import { PUBLIC_CONFIG } from "~/lib/config";
 import { withPolicy } from "~/lib/cache/query-options";
 import { RefIndex } from "~/lib/cache/ref-index";
@@ -17,6 +18,7 @@ import { getRefIndex } from "~/lib/cache/ref-index-singleton";
 import { formatSections, parseHumanRef, isRangedRef, toHumanRef } from "~/lib/ref/url";
 import { normaliseTexts, type RawTextsResponse, type TextPassage } from "./model";
 import { isHighlighted, planDisplay, type BookMeta, type DisplayPlan, type Highlight } from "./plan";
+import { emptyAnswerOf, fetchTmPassage, passageFromTm, tmPassageUrl, type TmPassageAnswer } from "./tm-passage";
 
 /**
  * Which versions to show. Values follow the v3 `version` parameter: a language family ("english",
@@ -48,6 +50,7 @@ const passageQuery = (sel: VersionSelection) => ({
  * browser only reuses a preloaded response when the URL matches byte for byte; a test keeps them in step.
  */
 export function passageUrl(ref: string, sel: VersionSelection = {}): string {
+  if (textModelApi()) return tmPassageUrl(ref, sel);
   // Encoded as the generated client does (encodeURIComponent: spaces as %20, not URLSearchParams' "+").
   const q = Object.entries(passageQuery(sel)).flatMap(([k, v]) => [v].flat().map((x) => `${k}=${encodeURIComponent(x)}`));
   // the browser fetches it, so the public origin — not the server's internal one (Varnish in the cluster)
@@ -55,6 +58,7 @@ export function passageUrl(ref: string, sel: VersionSelection = {}): string {
 }
 
 export async function fetchPassage(ref: string, sel: VersionSelection, signal?: AbortSignal): Promise<TextPassage> {
+  if (textModelApi()) return fetchPassageFromTextModel(ref, sel, signal);
   const result = await text.getV3Texts({
     client: getSefariaClient(),
     path: { tref: ref },
@@ -65,6 +69,20 @@ export async function fetchPassage(ref: string, sel: VersionSelection, signal?: 
   // Every text answer is the server's word on its book's shape: remember it wherever the text was asked for (the sidebar's
   // commentaries too), so opening a ref in that book later plans its section without asking again.
   void getRefIndex().setMeta(metaFromPassage(passage));
+  return passage;
+}
+
+/**
+ * {@link fetchPassage} through the text model's passage API (src/lib/text/tm-passage.ts): one request answers what the old path
+ * stitched from several. A ref above section level (a book, a complex text's node, a commentary's chapter) is answered with its first
+ * section with text, so the alias is learnt here and no `/api/ref` or second texts request follows; an address with no text throws
+ * the "no text" error with the neighbouring sections in its payload.
+ */
+async function fetchPassageFromTextModel(ref: string, sel: VersionSelection, signal?: AbortSignal): Promise<TextPassage> {
+  const answer: TmPassageAnswer = await fetchTmPassage(ref, sel, signal);
+  const passage = passageFromTm(answer);
+  void getRefIndex().setMeta(metaFromPassage(passage));
+  if (answer.asked) void getRefIndex().setAlias(ref, passage.ref);
   return passage;
 }
 
@@ -133,7 +151,7 @@ export async function loadReaderPassage(
   } catch (e) {
     if (!isEmptySection(e)) throw e;
     const ref = (await refIndex.resolveAlias(requestedRef)) ?? requestedRef;
-    const next = await sectionToOpenInstead(qc, ref);
+    const next = await sectionToOpenInstead(qc, ref, e);
     if (!next) throw e;
     const opened = await loadAsAddressed(qc, refIndex, next, sel);
     await refIndex.setAlias(requestedRef, opened.canonicalRef);
@@ -158,6 +176,7 @@ const anyText = (x: unknown): boolean => (Array.isArray(x) ? x.some(anyText) : !
  * library does not know (a misspelt title, a chapter past the book's end) is `known: false`.
  */
 async function fetchSectionNeighbours(ref: string, signal?: AbortSignal): Promise<SectionNeighbours> {
+  if (textModelApi()) return fetchSectionNeighboursFromTextModel(ref, signal);
   const r = await globalThis.fetch(`${SEFARIA_API_ORIGIN}/api/texts/${encodeURIComponent(ref)}?commentary=0&pad=0`, { signal });
   if (r.status >= 500) throw new SefariaApiError(`Texts ${ref}: HTTP ${r.status}`, r.status);
   if (!r.ok) return { known: false };
@@ -170,6 +189,19 @@ async function fetchSectionNeighbours(ref: string, signal?: AbortSignal): Promis
   return { known: true, sectionRef: d.sectionRef, hasText: anyText(d.text) || anyText(d.he), prev: d.prev, next: d.next };
 }
 
+/** The same from a passage answer of the text model's API: an `empty` one names the neighbours itself; one with text has them too. */
+const neighboursOf = (a: TmPassageAnswer): SectionNeighbours => ({ known: true, sectionRef: a.sectionRef, hasText: a.empty ? a.sectionHasText : true, prev: a.prev, next: a.next });
+
+async function fetchSectionNeighboursFromTextModel(ref: string, signal?: AbortSignal): Promise<SectionNeighbours> {
+  try {
+    return neighboursOf(await fetchTmPassage(ref, {}, signal));
+  } catch (e) {
+    // an address the library does not know (a misspelt title, a chapter past the book's end) is a 4xx; the API's own trouble is thrown
+    if (e instanceof SefariaApiError && e.status !== undefined && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) return { known: false };
+    throw e;
+  }
+}
+
 const sectionNeighboursQueryOptions = (ref: string) =>
   queryOptions<SectionNeighbours>({ ...withPolicy("text", { queryKey: ["section-neighbours", ref] as const, queryFn: ({ signal }: { signal: AbortSignal }) => fetchSectionNeighbours(ref, signal) }) });
 
@@ -180,11 +212,13 @@ const sectionNeighboursQueryOptions = (ref: string) =>
  * address's own section when it has text (Genesis 50), else the last section with text before it (Rashi on Genesis 50:23). Null when
  * the library does not know the address (a real "no such text"). A server failure on the way is thrown, not taken for "no such text".
  */
-async function sectionToOpenInstead(qc: QueryClient, ref: string): Promise<string | null> {
+async function sectionToOpenInstead(qc: QueryClient, ref: string, cause?: unknown): Promise<string | null> {
   const p = parseHumanRef(ref);
   if (!p.sections.length) return null;
   const start = toHumanRef({ title: p.title, sections: p.sections, toSections: p.sections });
-  const at = await qc.ensureQueryData(sectionNeighboursQueryOptions(start));
+  // the text model's "no text" answer for this very address already names its neighbours: no further request
+  const told = emptyAnswerOf(cause);
+  const at = told && told.ref === start ? neighboursOf(told) : await qc.ensureQueryData(sectionNeighboursQueryOptions(start));
   if (!at.known) return null;
   const target = at.next ?? (at.hasText ? at.sectionRef : at.prev) ?? null;
   return target && target !== ref && parseHumanRef(target).sections.length ? target : null;
@@ -255,7 +289,8 @@ async function loadAsAddressed(qc: QueryClient, refIndex: RefIndex, requestedRef
     return p;
   };
   // A node address with no section (a complex text's part): open its first section without downloading the whole node
-  if (plan.kind === "resolve" && !isRangedRef(ref) && !parseHumanRef(ref).sections.length) {
+  // (the text model's passage API answers such a ref with its first section itself: asked below, in one request)
+  if (plan.kind === "resolve" && !isRangedRef(ref) && !parseHumanRef(ref).sections.length && !textModelApi()) {
     const first = await qc.ensureQueryData(firstSectionQueryOptions(ref)).catch(() => null);
     if (first && parseHumanRef(first).sections.length) {
       const opened = await loadReaderPassage(qc, refIndex, first, sel);

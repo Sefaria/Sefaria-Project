@@ -7,6 +7,7 @@ from queue import Empty, Queue
 import django
 
 from sefaria.model.marked_up_text_chunk import LinkerOutput, get_mutc_class
+from text_model.backend import uses_postgres
 
 django.setup()
 from sefaria.datatype.jagged_array import JaggedTextArray
@@ -268,8 +269,17 @@ class TextRequestAdapter:
             except Empty:
                 chunk = None
             if chunk:
-                string = chunk.apply_spans_to_text(string)
+                string = apply_spans(chunk, string)
             return string
+
+        # Text read from Postgres renders a split dash-form dibbur hamatchil bold (complete-model.md Decided 50); the
+        # linker's spans count characters of MongoDB's string and are re-based there (Decided 54).
+        if uses_postgres("text"):
+            from text_model.repository.text_content import apply_linker_spans as apply_spans
+        else:
+
+            def apply_spans(chunk, string):
+                return chunk.apply_spans_to_text(string)
 
         # Define text modification functions based on return format
         text_modification_funcs = []

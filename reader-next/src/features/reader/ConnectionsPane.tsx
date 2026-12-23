@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { tocQueryOptions } from "~/lib/catalog/toc";
 import { filterLinks, linksForRefs, makeIndexLookup, sortLinks, withoutEssays, type RelatedLink } from "~/lib/connections/links";
 import { linksQueryOptions } from "~/lib/connections/queries";
-import { privateSheetsQueryOptions, resourceCounts, resourcesQueryOptions } from "~/lib/connections/related";
+import { filterParams, linkCountsQueryOptions, linkListQueryOptions, representativeLinks, refOfSelection, selectionScope, summaryForSelection, type LinkWithText } from "~/lib/connections/tm-links";
+import { linksOnTextModel } from "~/lib/connections/tm-links";
+import { privateSheetsQueryOptions, resourceCounts, resourcesQueryOptions, sectionSheetsQueryOptions, sheetsAskedApart, withSheets } from "~/lib/connections/related";
 import { refToUrl } from "~/lib/ref/url";
 import { forgetBeforeEditor, invalidateAfterWrite } from "~/lib/cache/invalidate";
 import { categoryView, essaysFor, linkSummary, topLevelSummary } from "~/lib/connections/summary";
@@ -187,9 +189,15 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   const topicHref = (slug: string) => libHref(`/topics/${slug}`);
   const hebrew = interfaceLang === "hebrew";
   const catalogQ = useQuery(tocQueryOptions());
-  const linksQ = useQuery(linksQueryOptions(sectionRef));
+  // With the text model's APIs on (tm): the section's link counts instead of all its links; "the section's links" is then one link
+  // per book and the essays, which is all this component reads of them besides counting and listing (tm-links.ts).
+  const tm = linksOnTextModel();
+  const rowsQ = useQuery({ ...linksQueryOptions(sectionRef), enabled: !tm });
+  const countsQ = useQuery({ ...linkCountsQueryOptions(sectionRef), enabled: tm });
+  const linksQ = tm ? countsQ : rowsQ;
   const catalog = catalogQ.data;
-  const sectionLinks = linksQ.data;
+  const tmCounts = tm ? countsQ.data : undefined;
+  const sectionLinks = useMemo(() => (tm ? (tmCounts ? representativeLinks(tmCounts) : undefined) : rowsQ.data), [tm, tmCounts, rowsQ.data]);
   // a connected text's "Add to Sheet" (the old connectionRefs): the sheet picker for that text, until Back or another view
   const [sheetItem, setSheetItem] = useState<LinkedTextItem | null>(null);
   const viewKey = JSON.stringify(view);
@@ -209,9 +217,18 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   // books are ordered by the sidebar's language, not the interface's (ConnectionsSummary's contentLang sort; VERIFIED
   // on sefaria.org: lang2=he lists Boaz right after Yachin, then the Hebrew alphabet)
   const sidebarHebrew = language === "hebrew";
+  // tm: several verses selected (not the whole section) are counted by the server for their range: a link on a range of verses is one
+  const tmRange = tmCounts && selectionScope(tmCounts, selectedRefs).kind === "range" ? refOfSelection(tmCounts, selectedRefs, sectionRef) : undefined;
+  const tmRangeQ = useQuery({ ...linkCountsQueryOptions(tmRange ?? sectionRef), enabled: !!tmRange });
+  const tmRangeCounts = tmRange ? tmRangeQ.data : undefined;
   const summary = useMemo(
-    () => linkSummary(selected, { catalog, baseCategory: props.baseCategory, sectionLinks, narrowerThanSection: narrower, hebrew: sidebarHebrew }),
-    [selected, catalog, props.baseCategory, sectionLinks, narrower, sidebarHebrew],
+    () =>
+      tm
+        ? tmCounts
+          ? summaryForSelection(tmCounts, selectedRefs, { catalog, baseCategory: props.baseCategory, narrowerThanSection: narrower, hebrew: sidebarHebrew }, tmRangeCounts)
+          : []
+        : linkSummary(selected, { catalog, baseCategory: props.baseCategory, sectionLinks, narrowerThanSection: narrower, hebrew: sidebarHebrew }),
+    [tm, tmCounts, tmRangeCounts, selectedRefs, selected, catalog, props.baseCategory, sectionLinks, narrower, sidebarHebrew],
   );
 
   const link = hrefFor;
@@ -219,13 +236,13 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
 
   // Connected texts: filter, sort, then load each link's containing section.
   const filter = view.view === "texts" ? view.filter : undefined;
-  const listLinks = useMemo(() => {
-    if (!filter) return [] as RelatedLink[];
+  const rowLinks = useMemo(() => {
+    if (!filter || tm) return [] as RelatedLink[];
     const filtered = filterLinks(filter.endsWith("|Essay") ? selected : withoutEssays(selected), [filter], lookup);
     // in the sidebar's language, as the books (the old TextList sorts by its contentLang: VERIFIED on sefaria.org.il 2026-11-10,
     // Genesis 1:1 with=Commentary: lang2=en starts "Abarbanel on Torah", lang2=he "Avi Ezer")
     return sortLinks(filtered, sidebarHebrew);
-  }, [filter, selected, lookup, sidebarHebrew]);
+  }, [filter, tm, selected, lookup, sidebarHebrew]);
 
   // Each link's text needs its whole section: load them a page at a time, the next page as the list nears its end
   // (Genesis 1:1's commentary list started 235 section requests at once, and showed nothing until the last one came back)
@@ -235,15 +252,44 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   const [page, setPage] = useState({ key: listKey, shown: LINKED_TEXTS_PAGE });
   const shown = page.key === listKey ? page.shown : LINKED_TEXTS_PAGE;
   const showMore = () => setPage({ key: listKey, shown: shown + LINKED_TEXTS_PAGE });
-  const shownLinks = useMemo(() => listLinks.slice(0, shown), [listLinks, shown]);
-  const sectionRefsToLoad = useMemo(() => [...new Set(shownLinks.map((l) => loadRefFor(l.sourceRef)))], [shownLinks]);
+  // tm: the list comes from the server filtered, sorted and with its text, a page per request (`/api/tm/links/<selection>?name=…&text=1`)
+  const tmListRef = tmCounts ? refOfSelection(tmCounts, selectedRefs, sectionRef) : sectionRef;
+  const tmFilter = useMemo(() => (tm && filter && tmCounts ? filterParams(filter, lookup) : undefined), [tm, filter, tmCounts, lookup]);
+  const tmPages = useQueries({
+    queries: tmFilter
+      ? Array.from({ length: Math.ceil(shown / LINKED_TEXTS_PAGE) }, (_, i) =>
+          linkListQueryOptions({ ref: tmListRef, ...tmFilter, hebrew: sidebarHebrew, offset: i * LINKED_TEXTS_PAGE, limit: LINKED_TEXTS_PAGE, text: true }),
+        )
+      : [],
+  });
+  const tmPagesKey = tmPages.map((q) => q.dataUpdatedAt).join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- tmPagesKey is tmPages' content (each page's dataUpdatedAt); the array itself is new each render
+  const tmListLinks = useMemo(() => tmPages.flatMap((q) => q.data?.links ?? []), [tmPagesKey]);
+  const listLinks: readonly LinkWithText[] | readonly RelatedLink[] = tm ? tmListLinks : rowLinks;
+  const listTotal = tm ? (tmPages[0]?.data?.total ?? 0) : rowLinks.length;
+  const shownLinks: readonly (RelatedLink & Partial<Pick<LinkWithText, "text">>)[] = useMemo(() => listLinks.slice(0, shown), [listLinks, shown]);
+  // the text of each linked passage: its whole section from the text API (tm: only for a link whose text the list did not carry)
+  const sectionRefsToLoad = useMemo(() => [...new Set(shownLinks.filter((l) => !tm || l.text === null).map((l) => loadRefFor(l.sourceRef)))], [shownLinks, tm]);
   const passages = useQueries({ queries: sectionRefsToLoad.map((r) => textQueryOptions(r, {})) });
   const passageByRef = new Map(sectionRefsToLoad.map((r, i) => [r, passages[i]?.data] as const));
   // the list waits for its first page only; later items show their own "Loading…"
   const firstPage = new Set(shownLinks.slice(0, LINKED_TEXTS_PAGE).map((l) => loadRefFor(l.sourceRef)));
-  const waiting = filter !== undefined && listLinks.length > 0 && sectionRefsToLoad.some((r, i) => firstPage.has(r) && passages[i]?.isPending);
+  const waiting = (filter !== undefined && listLinks.length > 0 && sectionRefsToLoad.some((r, i) => firstPage.has(r) && passages[i]?.isPending)) || (!!tmFilter && !!tmPages[0]?.isPending);
 
   const items: LinkedTextItem[] = shownLinks.map((l) => {
+    if (l.text) {
+      const side = (s: NonNullable<LinkWithText["text"]>["primary"]) => (s && s.parts.length ? { html: s.parts.join(" "), parts: s.parts, lang: s.lang, dir: s.dir } : undefined);
+      return {
+        id: l._id,
+        sourceRef: l.sourceRef,
+        sourceHeRef: l.sourceHeRef,
+        href: `/${refToUrl(l.sourceRef)}`,
+        primary: side(l.text.primary),
+        translation: side(l.text.translation),
+        number: l.category === "Commentary" ? String(l.anchorVerse) : undefined,
+        loading: false,
+      };
+    }
     const passage = passageByRef.get(loadRefFor(l.sourceRef));
     const segs = passage ? segmentsInRef(passage, l.sourceRef) : [];
     const primary = passage?.primaryVersion;
@@ -282,9 +328,11 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   const translations = (verseVersionsQ.data ?? []).filter((v) => !v.isSource).length;
   // signed in, the Sheets count includes the reader's own sheets, private ones too (old sheetsTotalCount)
   const mySheetsQ = useQuery({ ...privateSheetsQueryOptions(uid, sectionRef), enabled: onResources && uid !== null });
+  // on the text model the section's public sheets are asked apart from its other resources (never asked otherwise)
+  const sectionSheetsQ = useQuery({ ...sectionSheetsQueryOptions(sectionRef), enabled: onResources && sheetsAskedApart() });
   const counts =
     resourcesQ.data && verseVersionsQ.data
-      ? resourceCounts(resourcesQ.data, selectedRefs, { webpages: webQ.data ? webQ.data.length : null, translations, mine: uid !== null && mySheetsQ.data ? { uid, sheets: mySheetsQ.data } : undefined })
+      ? resourceCounts(withSheets(resourcesQ.data, sectionSheetsQ.data), selectedRefs, { webpages: webQ.data ? webQ.data.length : null, translations, mine: uid !== null && mySheetsQ.data ? { uid, sheets: mySheetsQ.data } : undefined })
       : undefined;
   const sheetsHref = `${hebrew ? "https://chiburim.sefaria.org.il" : VOICES}/sheets-with-ref/${refToUrl(selectionRef)}`;
 
@@ -920,7 +968,7 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
         vocalization={vocalizationMode(settings.vowels)}
         hideItemTitles={hideItemTitles}
         loading={linksQ.isPending || waiting}
-        onNearEnd={shown < listLinks.length ? showMore : undefined}
+        onNearEnd={shown < listTotal ? showMore : undefined}
         emptyMessage={<InterfaceText en={`No connections known for ${title.en} here.`} he={`אין קשרים ידועים ל${title.he}.`} />}
         onOpen={(href) => {
           const item = items.find((i) => i.href === href);

@@ -77,7 +77,6 @@ from sefaria.helper.texts.tasks import rename_version_title, run_version_rename
 from sefaria.helper.webpages import domain_for_url as webpage_domain_for_url
 from sefaria.helper.webpages import normalize_url as normalize_webpage_url
 from sefaria.model import *
-from sefaria.model.abstract import public_query
 from sefaria.model.collection import CollectionSet, process_sheet_deletion_in_collections
 from sefaria.model.notification import process_sheet_deletion_in_notifications
 from sefaria.model.user_profile import UserProfile, user_link
@@ -1336,8 +1335,8 @@ def sheet_stats(request):
     html += "\n\nAll time contributors:\n\n"
     all_sheet_makers = db.sheets.distinct("owner")
     public_sheet_makers = db.sheets.find({"status": "public"}).distinct("owner")
-    public_contributors = set(db.history.distinct("user") + public_sheet_makers)
-    all_contributors = set(db.history.distinct("user") + all_sheet_makers)
+    public_contributors = set(History._collection().distinct("user") + public_sheet_makers)
+    all_contributors = set(History._collection().distinct("user") + all_sheet_makers)
 
     html += "Public Sheet Makers: %d\n" % len(public_sheet_makers)
     html += "All Sheet Makers: %d\n" % len(all_sheet_makers)
@@ -2111,7 +2110,7 @@ def _get_text_version_file(format, title, lang, versionTitle):
             assert not version.is_copyrighted(), "Cowardly refusing to export copyrighted text."
             content = export_version_csv(index, [version])
         else:
-            version_object = db.texts.find_one(public_query(version_query))
+            version_object = Version._collection().find_one(Version.visible_query(version_query))
             assert version_object, f"Can not find version of {title} in {lang}: {versionTitle}"
             assert not text_is_copyright(version_object), "Cowardly refusing to export copyrighted text."
 
@@ -2167,7 +2166,7 @@ def version_indices_api(request):
     query = {"versionTitle": version_title}
     if language:
         query["language"] = language
-    indices = db.texts.distinct("title", public_query(query))
+    indices = Version._collection().find(Version.visible_query(query)).distinct("title")
     sorted_indices = sorted(indices)
 
     # Build metadata with categories for each index
@@ -2426,7 +2425,7 @@ def check_index_dependencies_api(request, title):
         dependent_indices = library.get_dependant_indices(title, full_records=False)
 
         # Get version count
-        version_count = db.texts.count_documents({"title": title})
+        version_count = Version._collection().count_documents({"title": title})
 
         # Get link count (approximate)
         from sefaria.model.text import (
@@ -2435,8 +2434,13 @@ def check_index_dependencies_api(request, title):
 
         try:
             index = library.get_index(title)
-            pattern = prepare_index_regex_for_dependency_process(index)
-            link_count = db.links.count_documents({"refs": {"$regex": pattern}})
+            if Link._on_postgres():
+                from text_model.repository.links import count_starting_in
+
+                link_count = count_starting_in(Ref(index.title))
+            else:
+                pattern = prepare_index_regex_for_dependency_process(index)
+                link_count = db.links.count_documents({"refs": {"$regex": pattern}})
         except Exception as e:
             logger.debug(f"Failed to get link count for {title}: {e}")
             link_count = 0

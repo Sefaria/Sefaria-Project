@@ -59,6 +59,7 @@ def invalidate_ref(oref, lang=None, version=None, purge=False):
     ban_url(f"/api/links/{url_regex(oref)}")
     ban_url(f"/api/related/{url_regex(oref)}")
     _invalidate_related_for_client(oref, purge)
+    _invalidate_tm_ref(oref)
 
 
 def _invalidate_related_for_client(oref, purge):
@@ -75,6 +76,28 @@ def _invalidate_related_for_client(oref, purge):
         ban_url(f"/api/related/{client_url_regex(sections)}")
     except Exception:
         logger.exception("Could not invalidate the new reader's /api/related URLs", ref=str(oref))
+
+
+def _invalidate_tm_ref(oref):
+    """
+    The text model's reads (/api/tm/, text_model/api) of the section, of anything in it, and of the refs that contain it: a
+    book's or a chapter's passage is its first section. Only a ban: their query strings (versions, filters, pages) are too
+    many to purge one by one, and a ban holds from the next request on. A failure is logged, as above.
+    """
+    try:
+        patterns = [tm_url_regex(related_client_sections(oref))]
+        above = [r.normal() for r in oref.all_context_refs(include_self=False, include_book=True)]
+        if above:
+            patterns.append(tm_url_regex(above, exact=True))
+        ban_url(f"/api/tm/(passage|links|related)/({'|'.join(patterns)})")
+    except Exception:
+        logger.exception("Could not invalidate the text model's URLs", ref=str(oref))
+
+
+@graceful_exception(logger=logger, return_value=None)
+def _invalidate_tm_book(title):
+    """A book's /api/tm/book (its record and its table of contents, which lists the sections with text) and /book-meta."""
+    ban_url(f"/api/tm/book(-meta)?/{tm_url_regex([title], exact=True)}")
 
 
 def invalidate_linked(oref):
@@ -99,6 +122,7 @@ def invalidate_counts(indx):
     purge_url(f"{FRONT_END_URL}/api/preview/{url}")
     purge_url(f"{FRONT_END_URL}/api/counts/{url}")
     purge_url(f"{FRONT_END_URL}/api/v2/index/{url}?with_content_counts=1")
+    _invalidate_tm_book(indx.title if isinstance(indx, Index) else indx)
 
     # Assume this is unnecesary, given that the specific URLs will have been purged/banned by the save action
     # oref = Ref(indx.title)
@@ -124,6 +148,7 @@ def invalidate_index(indx):
     purge_url(f"{FRONT_END_URL}/api/v2/raw/index/{url}")
     purge_url(f"{FRONT_END_URL}/api/v2/index/{url}")
     purge_url(f"{FRONT_END_URL}/api/v2/index/{url}?with_content_counts=1")
+    _invalidate_tm_book(indx.title if isinstance(indx, Index) else indx)
 
 
 @graceful_exception(logger=logger, return_value=None)
@@ -133,6 +158,7 @@ def invalidate_title(title):
     invalidate_counts(title)
     ban_url(f"/api/v3/texts/{title}")
     ban_url(f"/api/links/{title}")
+    ban_url(f"/api/tm/(passage|links|related)/{tm_url_regex([title])}")
 
 
 def invalidate_all():
@@ -166,6 +192,23 @@ def client_url_regex(normals):
         encoded = re.escape(encode_uri_component(normal)).replace("\\", "\\\\")
         patterns.append(r"%s($|\\?|\\/|%%3A|%%20[0-9])" % encoded)
     return "(%s)" % "|".join(patterns)
+
+
+def tm_url_regex(normals, exact=False):
+    """
+    A non-anchored, hyper-slashed regular expression matching each of `normals` (refs or titles) in the path of a /api/tm/ URL,
+    with any query string or subpath (/summary, /websites); without `exact`, also any more specific ref and a range that starts
+    in it. The reader sends `Genesis_1%3A3` (tmRef in reader-next/src/lib/api/tm.ts); the other spellings the API accepts
+    (`Genesis 1:3`, `Genesis.1.3`) match too. Pure, as client_url_regex.
+    """
+    # a dot: also a colon, which invalidate_title hands on as a dot
+    spellings = {"%20": "(_|%20|\\.)", "_": "(_|%20|\\.)", "%3A": "(%3A|:|\\.)", "\\.": "(%3A|:|\\.)", "%2C": "(%2C|,)"}
+    names = "|".join(
+        re.sub(r"%20|_|%3A|%2C|\\\.", lambda m: spellings[m.group()], re.escape(encode_uri_component(normal)))
+        for normal in normals
+    )
+    more = "" if exact else r"|-|%3A|:|\.|%2C|,|(_|%20)[0-9]"
+    return rf"({names})($|\?|/{more})".replace("\\", "\\\\")
 
 
 def url_regex(ref):

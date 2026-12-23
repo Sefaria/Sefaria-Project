@@ -24,6 +24,7 @@ class Link(abst.AbstractMongoRecord):
     """
 
     collection = "links"
+    storage_domain = "links"
     history_noun = "link"
     has_release_flag = True
 
@@ -60,8 +61,24 @@ class Link(abst.AbstractMongoRecord):
         self.type = getattr(self, "type", "").lower()
         self.refs = [text.Ref(self.refs[0]).normal(), text.Ref(self.refs[1]).normal()]
 
-        if getattr(self, "_id", None):
-            self._id = ObjectId(self._id)
+        if getattr(self, "_id", None) and not isinstance(self._id, int):
+            if self._on_postgres() and isinstance(self._id, str) and self._id.isdigit():
+                self._id = int(self._id)  # a link id on Postgres is an integer (an API posts it as a string)
+            else:
+                self._id = ObjectId(self._id)
+
+    # Postgres (domain `links`): LINK, LINK_END, LINK_END_DETAIL, ANCHOR (text_model/repository/write_links.py).
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_links import save_link
+
+        self._id = save_link(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_links import delete_link
+
+        delete_link(self._id)
 
     def _unreleased_parent(self):
         # The versions a link may name (essay `versions`, `charLevelData`) are deliberately not considered.
@@ -271,11 +288,18 @@ class LinkSet(abst.AbstractMongoSet):
         """
         try:
             regex_list = query_or_ref.regex(as_list=True)
-            ref_clauses = [{"expandedRefs0": {"$regex": r}} for r in regex_list]
-            ref_clauses += [{"expandedRefs1": {"$regex": r}} for r in regex_list]
-            super().__init__({"$or": ref_clauses}, page, limit)
         except AttributeError:
             super().__init__(query_or_ref if query_or_ref is not None else {}, page, limit)
+            return
+        ref_clauses = [{"expandedRefs0": {"$regex": r}} for r in regex_list]
+        ref_clauses += [{"expandedRefs1": {"$regex": r}} for r in regex_list]
+        query = {"$or": ref_clauses}
+        if Link._on_postgres():
+            # Postgres finds the links through the Ref's chunks and anchors (text_model/repository/links.py)
+            from text_model.repository.links import RefLinkQuery
+
+            query = RefLinkQuery(query, query_or_ref)
+        super().__init__(query, page, limit)
 
     def filter(self, sources):
         """
@@ -352,12 +376,18 @@ class LinkSet(abst.AbstractMongoSet):
         retlink = None
         orig_ref = text.Ref(dependant_text)
         base_text_ref = text.Ref(base_text)
-        ls = cls(
-            {
-                "$and": [orig_ref.ref_regex_query(), base_text_ref.ref_regex_query()],
-                "generated_by": {"$ne": "add_links_from_text"},
-            }
-        )
+        query = {
+            "$and": [orig_ref.ref_regex_query(), base_text_ref.ref_regex_query()],
+            "generated_by": {"$ne": "add_links_from_text"},
+        }
+        if Link._on_postgres():
+            from text_model.repository.links import LinksQuery, first_link_between
+
+            doc = first_link_between(
+                orig_ref, base_text_ref, exclude_generated_by="add_links_from_text", mongo_query=LinksQuery(query)
+            )
+            return Link(doc) if doc else None
+        ls = cls(query)
         refs_from = ls.refs_from(base_text_ref, as_link=True)
         sorted_refs_from = sorted(refs_from, key=lambda r: r[1].order_id())
         if len(sorted_refs_from):
@@ -391,6 +421,8 @@ class LinkSet(abst.AbstractMongoSet):
 
 
 def process_index_title_change_in_links(indx, **kwargs):
+    if Link._on_postgres():
+        return  # link ends point at chunks and anchors: they follow the work by key (complete-model.md Decided 58)
     report_progress("Cascading Links {} to {}".format(kwargs["old"], kwargs["new"]))
 
     # ensure that the regex library we're using here is the same regex library being used in `Ref.regex`
@@ -430,6 +462,10 @@ def process_index_title_change_in_links(indx, **kwargs):
 def process_index_delete_in_links(indx, **kwargs):
     from sefaria.model.text import prepare_index_regex_for_dependency_process
 
+    if Link._on_postgres():
+        # links into a deleted work are refused by the work's delete itself (writing links is the next round):
+        # text_model/repository/write_library.delete_work
+        return
     pattern = prepare_index_regex_for_dependency_process(indx)
     LinkSet({"refs": {"$regex": pattern}}).delete()
 
@@ -440,6 +476,8 @@ def update_link_language_availabiliy(oref, lang=None, available=None):
     If `lang` and `available` a present set the values provided.
     If not, re-save the links, triggering a lookup of content availability.
     """
+    if Link._on_postgres():
+        return  # `availableLangs` is computed when a link is read (complete-model.md section 5, Decided 55)
     links = oref.linkset()
 
     if lang and available is not None:
@@ -479,6 +517,16 @@ def get_link_counts(cat1, cat2):
         titles.append(ts)
 
     result = []
+    if Link._on_postgres():
+        from text_model.repository.links import title_pair_counts
+
+        counts = title_pair_counts(titles[0], titles[1])
+        for title1 in titles[0]:
+            for title2 in titles[1]:
+                count = counts.get((title1, title2), 0)
+                if count:
+                    result.append({"book1": title1, "book2": title2, "count": count})
+        return result
     for title1 in titles[0]:
         for title2 in titles[1]:
             re1 = rf"^{title1} \d"
@@ -532,7 +580,19 @@ def get_category_category_linkset(cat1, cat2):
             else:
                 clauses[i] += [{"refs": {"$regex": rgx}}]
 
-    return LinkSet({"$and": [{"$or": clauses[0]}, {"$or": clauses[1]}]})
+    query = {"$and": [{"$or": clauses[0]}, {"$or": clauses[1]}]}
+    if Link._on_postgres():
+        # by the links' ends, and counted without building the documents (text_model/repository/links.py)
+        from text_model.repository.links import LinksQuery
+
+        query = LinksQuery(
+            query,
+            kind="between_groups",
+            a=[text.Ref(t) for t in titles[0]],
+            b=[text.Ref(t) for t in titles[1]],
+            positional=cat1 == cat2,
+        )
+    return LinkSet(query)
 
 
 def get_book_category_linkset(book, cat):
@@ -555,7 +615,12 @@ def get_book_category_linkset(book, cat):
 
     cat_re = r"^({})".format("|".join([text.Ref(title).regex() for title in titles]))
 
-    return LinkSet({"$and": [{"refs": {"$regex": book_re}}, {"refs": {"$regex": cat_re}}]})
+    query = {"$and": [{"refs": {"$regex": book_re}}, {"refs": {"$regex": cat_re}}]}
+    if Link._on_postgres():
+        from text_model.repository.links import LinksQuery
+
+        query = LinksQuery(query, kind="starting_in_both", a=text.Ref(book), b=[text.Ref(title) for title in titles])
+    return LinkSet(query)
 
 
 def get_book_link_collection(book, cat):

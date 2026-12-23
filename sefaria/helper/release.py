@@ -17,11 +17,14 @@ from sefaria.model.text import unreleased_category_path, unreleased_index_titles
 from sefaria.settings import SEARCH_INDEX_ON_SAVE
 from sefaria.system.database import db
 from sefaria.system.exceptions import BookNameError, InputError
+from text_model.backend import storage_backend
 
 
 def _require_staff_site():
     if not show_unreleased_content():
         raise InputError("Unreleased records can only be released from the staff site.")
+    if storage_backend() == "postgres":
+        raise InputError("Unreleased records are not stored in Postgres: release them where the library is on MongoDB.")
 
 
 def _required(body, *keys):

@@ -9,7 +9,9 @@
 import { queryOptions } from "@tanstack/react-query";
 import { related } from "@vendor/sefaria-toolkit/client/runtime";
 import { getSefariaClient, unwrap } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
 import { withPolicy } from "~/lib/cache/query-options";
+import { fetchTmWebPages } from "./tm-related";
 
 export interface WebPageItem {
   url: string;
@@ -32,6 +34,8 @@ export const webPagesQueryOptions = (ref: string) =>
     ...withPolicy("connections", {
       queryKey: ["webpages", ref] as const,
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<WebPageItem[]> => {
+        // the text model's endpoint (tm-related.ts): the same pages in the same order, each site's name and icon sent once
+        if (textModelApi()) return fetchTmWebPages(ref, signal);
         const r = await related.getRelatedWebsites({ client: getSefariaClient(), path: { tref: ref }, signal });
         const body = unwrap(r, `Web pages for ${ref}`) as unknown;
         return (Array.isArray(body) ? body : ((body as { webpages?: unknown[] })?.webpages ?? [])) as WebPageItem[];

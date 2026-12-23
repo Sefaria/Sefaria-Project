@@ -20,12 +20,13 @@ reference = (
 )
 
 # Number of Contributors
-contributors = set(db.history.distinct("user"))
+# MongoDB's `history` / `links`, or the Postgres face when those domains are served there
+contributors = set(History._collection().distinct("user"))
 contributors = contributors.union(set(db.sheets.find({"status": "public"}).distinct("owner")))
 contributors = len(contributors)
 
 # Number of Links
-links = db.links.count_documents({})
+links = Link._collection().count_documents({})
 
 # Number of Source sheets
 sheets = db.sheets.count_documents({})

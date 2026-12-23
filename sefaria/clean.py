@@ -81,6 +81,10 @@ def remove_old_counts():
     # But in this code instantiation happens in the line 'for count in counts'
     # How do we catch that? Additionally, we need access to the bad title after
     # The error has occurred. How would we get that? Reverting to direct DB call for now.
+    if model.VersionState._on_postgres():
+        # the stored state is a row of its work (ON DELETE CASCADE) and is rewritten by every text write: a state
+        # without an index, or of an index without versions, cannot be left behind
+        return
     # Public processes cannot resolve unreleased books, so they would look orphaned: never touch them.
     hidden_titles = db.index.distinct("title", {"unreleased": True})
     counts = db.vstate.find({"title": {"$nin": hidden_titles}}, {"title": 1})

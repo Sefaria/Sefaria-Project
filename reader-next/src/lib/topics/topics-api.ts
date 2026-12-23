@@ -21,6 +21,8 @@ import { queryOptions } from "@tanstack/react-query";
 import { SEFARIA_API_ORIGIN, apiJson } from "~/lib/api/client";
 import { withPolicy } from "~/lib/cache/query-options";
 import { postJson } from "~/lib/auth/http";
+import { textModelApi } from "~/lib/api/tm";
+import { fetchTmTopicList, fetchTmTopicPool } from "./tm-topics";
 import type { AzLang, Bilingual, TopicListItem, TopicSummary } from "./topic-model";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -30,7 +32,9 @@ const get = async <T>(path: string, what: string, signal?: AbortSignal) => apiJs
 export const topicPoolQueryOptions = (pool: string, n: number) =>
   queryOptions<TopicSummary[]>({
     queryKey: ["topics", "pool", pool, n] as const,
-    queryFn: ({ signal }) => get<TopicSummary[]>(`/api/topics/pools/${encodeURIComponent(pool)}?n=${n}`, `Topic pool ${pool}`, signal),
+    queryFn: ({ signal }) =>
+      // the text model's read: the sample with the titles the cloud shows (`GET /api/tm/topics/pool/<pool>?n=`)
+      textModelApi() ? fetchTmTopicPool(pool, n, { signal }) : get<TopicSummary[]>(`/api/topics/pools/${encodeURIComponent(pool)}?n=${n}`, `Topic pool ${pool}`, signal),
     staleTime: Infinity, // one sample per page visit: a refocus must not reshuffle the cloud under the reader
     gcTime: 0,
     retry: false,
@@ -114,7 +118,7 @@ function upcoming<T>(day: "parasha" | "holiday", lang: AzLang) {
 export const topicListQueryOptions = () =>
   queryOptions<TopicListItem[]>({
     queryKey: ["topics", "list"] as const,
-    queryFn: ({ signal }) => get<TopicListItem[]>(`/api/topics?limit=0`, "Topic list", signal),
+    queryFn: ({ signal }) => (textModelApi() ? fetchTmTopicList({ signal }) : get<TopicListItem[]>(`/api/topics?limit=0`, "Topic list", signal)),
     staleTime: 60 * 60_000,
     gcTime: 60 * 60_000,
   });
