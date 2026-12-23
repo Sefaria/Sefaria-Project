@@ -30,6 +30,9 @@ jobs:
           persist-credentials: false
       - name: Restore the public test dump
         run: bash build/ci/restore-test-mongo.sh
+        env:
+          # Smaller files to download than the default (snappy). Any mongod reads either.
+          MONGO_ARGS: --wiredTigerCollectionBlockCompressor zstd --wiredTigerJournalCompressor zstd
       - name: Pack its data files
         run: bash build/ci/pack-test-mongo.sh
       - uses: actions/upload-artifact@v4

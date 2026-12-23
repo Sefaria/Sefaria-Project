@@ -26,9 +26,27 @@ ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$ARTIFACT&per_page=
     | select(.workflow_run.head_branch as $b | $branches | contains(" " + $b + " "))]
   | sort_by(.created_at) | last | .id // empty')
 [ -n "$ID" ] || { echo "::error::No $ARTIFACT artifact from: $DATA_BRANCHES. Run the 'BDD test data' workflow."; exit 1; }
-gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > "$WORK/data.zip"
+# In 24 pieces over separate connections: one connection gave anything from 8 to 80 MB/s.
+URL=$(curl -fsS -o /dev/null -w '%{redirect_url}' -H "Authorization: Bearer $GH_TOKEN" \
+  "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip")
+SIZE=$(curl -fsS -r 0-0 -D - -o /dev/null "$URL" | tr -d '\r' | sed -nE 's|^[Cc]ontent-[Rr]ange: bytes 0-0/([0-9]+)$|\1|p')
+[ "${SIZE:-0}" -gt 0 ] || { echo "::error::Could not read the archive's size"; exit 1; }
+PIECES=24
+STEP=$(( SIZE / PIECES + 1 ))
+export URL WORK STEP
+truncate -s "$SIZE" "$WORK/data.zip"
+# A piece stuck on a slow connection is dropped and fetched again on a new one.
+seq 0 $(( PIECES - 1 )) | xargs -P "$PIECES" -I{} bash -c '
+  set -euo pipefail
+  from=$(( {} * STEP )); piece="$WORK/piece-{}"
+  for try in 1 2 3 4 5 6; do
+    curl -fsS --speed-limit 1000000 --speed-time 5 -r "$from-$(( from + STEP - 1 ))" -o "$piece" "$URL" && break
+    [ "$try" -lt 6 ] || exit 1
+  done
+  dd if="$piece" of="$WORK/data.zip" bs=4M seek="$from" oflag=seek_bytes conv=notrunc status=none
+  rm -f "$piece"'
 say "downloaded artifact $ID, $(du -h "$WORK/data.zip" | cut -f1)"
-unzip -p "$WORK/data.zip" | zstd -dc -T0 | sudo tar -C "$WORK/data" -xf -
+unzip -p "$WORK/data.zip" | zstd -dc | sudo tar -C "$WORK/data" -xf -
 rm -f "$WORK/data.zip"
 say "unpacked"
 

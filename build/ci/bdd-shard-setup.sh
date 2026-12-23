@@ -38,7 +38,10 @@ need() { # names...
 python_packages() {
   pip install -q uv
   # CFLAGS: datrie has no wheel for Python 3.12, and GCC 14 rejects its C source without this.
-  CFLAGS=-Wno-error=incompatible-pointer-types uv pip install --system -r requirements.txt
+  # Constraints: requirements.txt leaves these two open, and uv would pair a thinc and a NumPy that
+  # don't work together. These are the versions pip picks.
+  printf 'numpy<2\nthinc==8.2.5\n' > "$RUNNER_TEMP/constraints.txt"
+  CFLAGS=-Wno-error=incompatible-pointer-types uv pip install --system -r requirements.txt -c "$RUNNER_TEMP/constraints.txt"
 }
 node_packages() {
   npm ci --no-audit --no-fund --prefer-offline
