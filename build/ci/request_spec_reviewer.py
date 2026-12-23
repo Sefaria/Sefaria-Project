@@ -150,8 +150,10 @@ class SpecReviewers:
         elif inherited and not by_editor | by_others:
             log("The spec changes here came from the default branch, not from this PR. Nobody to ask.")
         for path in sorted(changed - by_editor - by_others - inherited):
-            # GitHub lists at most 250 of a PR's commits.
-            log(f"::warning::No commit GitHub lists for this PR changes {path}. Not asking anyone about it.")
+            # GitHub lists at most 250 of a PR's commits, and a merge that keeps one side's version whole
+            # (dropping the other side's change) shows no change of its own.
+            log(f"::warning::Can't tell which of this PR's commits changed {path}: it has over 250 commits, or a")
+            log("merge dropped the other side's change. Not asking anyone about it.")
         chosen: dict[str, str] = {}
         for path in sorted(by_others):
             who = self.first_committer(head, path)

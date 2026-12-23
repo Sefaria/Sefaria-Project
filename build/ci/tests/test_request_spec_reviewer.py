@@ -372,7 +372,7 @@ def test_change_missing_from_the_commit_list_is_a_warning(gh, capsys, monkeypatc
     gh.open_pr(1, ENGINEER)
     monkeypatch.setattr(rsr, "gh_list", lambda path: [])
     assert asked(gh) == []
-    assert f"::warning::No commit GitHub lists for this PR changes {SPEC}" in capsys.readouterr().out
+    assert f"::warning::Can't tell which of this PR's commits changed {SPEC}" in capsys.readouterr().out
 
 
 def test_spec_edited_inside_a_merge_counts(gh):

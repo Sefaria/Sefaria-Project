@@ -161,6 +161,8 @@ in a non-draft PR. It only sends review requests and never blocks a merge.
 - **A spec editor's commit is in the engineer's own PR, or no engineer can be found** (for example, a
   new spec in a PR straight to `master`): it asks nobody, and the job log says why. Request a
   reviewer by hand if you want one.
+- **Someone who isn't a spec editor changes a spec they first committed, or adds a new one:** it asks
+  nobody, because GitHub can't ask a PR's author. The lock still fails the PR.
 
 It never asks the same person twice on a PR, so a request you remove stays removed. PRs from forks
 are skipped.
