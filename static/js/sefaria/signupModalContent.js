@@ -21,15 +21,15 @@ const signUpModalContent = {
     },
     contentList: [
       {
-        icon: 'clock-white.svg',
+        icon: 'history-white.svg',
         bulletContent: {
           en: 'View your reading history',
           he: 'צפו בהיסטוריית הקריאה שלכם',
         },
       },
       {
-        icon: 'star-white.png',
-        bulletContent: { en: 'Save texts', he: 'שמרו טקסטים' },
+        icon: 'lucide-star-white.svg',
+        bulletContent: { en: 'Save passages to your favorites', he: 'שמרו קטעים במועדפים' },
       },
       {
         icon: 'note-white.svg',
@@ -99,8 +99,8 @@ const signUpModalContent = {
         },
       },
       {
-        icon: 'star-white.png',
-        bulletContent: { en: 'Save texts', he: 'שמרו טקסטים' },
+        icon: 'lucide-star-white.svg',
+        bulletContent: { en: 'Save passages to your favorites', he: 'שמרו קטעים במועדפים' },
       },
       {
         icon: 'note-white.svg',
@@ -133,8 +133,8 @@ const signUpModalContent = {
         },
       },
       {
-        icon: 'star-white.png',
-        bulletContent: { en: 'Save texts', he: 'שמרו טקסטים' },
+        icon: 'lucide-star-white.svg',
+        bulletContent: { en: 'Save passages to your favorites', he: 'שמרו קטעים במועדפים' },
       },
       {
         icon: 'note-white.svg',
@@ -217,25 +217,27 @@ const signUpModalContent = {
     ],
   },
   [SignUpModalKind.Save]: {
-    h2: { en: 'Want to return to this text?', he: 'רוצים לחזור לטקסט הזה?' },
+    // Copy: Penina, 2026-12-13 (was "Want to return to this text?" / "View your reading history"). One modal for
+    // desktop and phone: "Save to Favorites" in the resources panel opens this one too
+    h2: { en: 'Want to save this?', he: 'רוצים לשמור את זה?' },
     h3: {
       en: 'Create a free account to do more on Sefaria',
       he: 'פתחו חשבון משתמש בחינם כדי לעשות יותר עם ספריא',
     },
     contentList: [
       {
-        icon: 'star-white.png',
-        bulletContent: { en: 'Save texts', he: 'שמרו טקסטים' },
+        icon: 'lucide-star-white.svg',
+        bulletContent: { en: 'Save passages and source sheets', he: 'שמרו קטעים ודפי מקורות' },
       },
       {
         icon: 'note-white.svg',
         bulletContent: { en: 'Take notes', he: 'כתבו הערות' },
       },
       {
-        icon: 'clock-white.svg',
+        icon: 'history-white.svg',
         bulletContent: {
-          en: 'View your reading history',
-          he: 'צפו בהיסטוריית הקריאה שלכם',
+          en: 'View the texts you are currently learning',
+          he: 'צפייה בטקסטים שבלימוד כעת',
         },
       },
       {
@@ -255,8 +257,8 @@ const signUpModalContent = {
     },
     contentList: [
       {
-        icon: 'star-white.png',
-        bulletContent: { en: 'Save texts', he: 'שמרו טקסטים לקריאה חוזרת' },
+        icon: 'lucide-star-white.svg',
+        bulletContent: { en: 'Save passages to your favorites', he: 'שמרו קטעים במועדפים' },
       },
       {
         icon: 'sheet-white.png',

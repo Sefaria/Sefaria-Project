@@ -17,7 +17,7 @@ import { ContentText } from './ContentText';
 import { MediaList } from './Media';
 
 import { CategoryFilter, TextFilter } from './ConnectionFilters';
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { ReaderPanelContext } from './context';
 import PropTypes from 'prop-types';
 import ReactDOM from 'react-dom';
@@ -406,6 +406,10 @@ class ConnectionsPanel extends Component {
               toggleSignUpModal={this.props.toggleSignUpModal}
               openComparePanel={this.props.multiPanel ? this.props.openComparePanel : null}
               counts={toolsButtonsCounts}
+              srefs={this.props.srefs}
+              currVersions={this.props.currVersions}
+              // Phones only for now: on desktop the reader bar still has the bookmark (open question).
+              showSaveToFavorites={!this.props.multiPanel}
             />
           </ConnectionsPanelSection>
         </div>
@@ -844,7 +848,72 @@ ResourcesList.propTypes = {
   counts: PropTypes.object.isRequired,
 };
 
-const ToolsList = ({ setConnectionsMode, toggleSignUpModal, openComparePanel, counts, masterPanelMode }) => {
+// "Save to Favorites": saves the selected passage, replacing the reader bar's bookmark on phones. One tap saves (the star
+// fills, and the label says it's saved), another tap removes it; phones have no hover, so the state is in the label,
+// not a tooltip. Logged out, it opens the sign-up modal, as Notes does.
+const SaveToFavoritesButton = ({ srefs, currVersions, toggleSignUpModal }) => {
+  const historyObject = { ref: Sefaria.normRefList(srefs), versions: currVersions };
+  const isSaved = () => !!Sefaria._uid && !!Sefaria.getSavedItem(historyObject);
+  const [saved, setSaved] = useState(isSaved);
+  const [posting, setPosting] = useState(false);
+  useEffect(() => setSaved(isSaved()), [historyObject.ref]);
+
+  const onClick = (e) => {
+    e.preventDefault();
+    if (!Sefaria._uid) {
+      toggleSignUpModal(SignUpModalKind.Save);
+      return;
+    }
+    if (posting) return;
+    setPosting(true);
+    Sefaria.toggleSavedItem(historyObject)
+      .then(() => setSaved(isSaved()))
+      .catch((err) => err === 'notSignedIn' && toggleSignUpModal(SignUpModalKind.Save))
+      .finally(() => setPosting(false));
+  };
+
+  return (
+    <div className={classNames({ toolsButtonContainer: 1, saveToFavorites: 1, saved })}>
+      <a
+        role="button"
+        tabIndex={0}
+        aria-pressed={saved}
+        className="toolsButton interfaceControl systemTypeface noselect"
+        onClick={onClick}
+        onKeyDown={(e) => Util.handleKeyboardClick(e, onClick)}
+      >
+        <img
+          src={saved ? '/static/icons/lucide_star_filled.svg' : '/static/icons/lucide_star.svg'}
+          className="toolsButtonIcon"
+          alt=""
+          aria-hidden="true"
+        />
+        <span className="toolsButtonText">
+          <InterfaceText>
+            {saved ? 'connections_panel.saved_to_favorites' : 'connections_panel.save_to_favorites'}
+          </InterfaceText>
+        </span>
+        {saved && <img src="/static/icons/checkmark.svg" className="saveToFavoritesCheck" alt="" aria-hidden="true" />}
+      </a>
+    </div>
+  );
+};
+SaveToFavoritesButton.propTypes = {
+  srefs: PropTypes.array.isRequired,
+  currVersions: PropTypes.object,
+  toggleSignUpModal: PropTypes.func.isRequired,
+};
+
+const ToolsList = ({
+  setConnectionsMode,
+  toggleSignUpModal,
+  openComparePanel,
+  counts,
+  masterPanelMode,
+  srefs,
+  currVersions,
+  showSaveToFavorites,
+}) => {
   // A list of Resources in addition to connection
   return (
     <div className="toolButtonsList">
@@ -868,6 +937,9 @@ const ToolsList = ({ setConnectionsMode, toggleSignUpModal, openComparePanel, co
       {openComparePanel ? (
         <ToolsButton en="Compare Text" he="טקסט להשוואה" image="compare-panel.svg" onClick={openComparePanel} />
       ) : null}
+      {showSaveToFavorites && (
+        <SaveToFavoritesButton srefs={srefs} currVersions={currVersions} toggleSignUpModal={toggleSignUpModal} />
+      )}
       <ToolsButton
         en="Notes"
         he="הערות"

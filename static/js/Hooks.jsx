@@ -141,8 +141,11 @@ function useScrollNearBottom({ getScrollCandidate, margin, onNearBottom, enabled
  * @param {function} options.setter - Callback to handle fetched data (receives array of items)
  * @param {number} [options.itemsPreLoaded=0] - Number of items already in cache; skips initial fetch if > 0
  * @param {number} [options.pageSize=20] - Number of items to fetch per request
+ * @param {boolean} [options.loadOnScroll=true] - false: only the first page loads by itself; the caller loads the rest
+ *   with the returned `loadMore` (e.g. from a "Show more" button)
+ * @returns {{loadMore: function, isLoading: function, isAtEnd: function}}
  */
-function useScrollToLoad({ scrollableRef, url, setter, itemsPreLoaded = 0, pageSize = 20 }) {
+function useScrollToLoad({ scrollableRef, url, setter, itemsPreLoaded = 0, pageSize = 20, loadOnScroll = true }) {
   const loadedToEndRef = useRef(false);
   const loadingRef = useRef(false);
   const fetchedCountRef = useRef(itemsPreLoaded);
@@ -159,12 +162,13 @@ function useScrollToLoad({ scrollableRef, url, setter, itemsPreLoaded = 0, pageS
     const nextUrl = urlObj.pathname + urlObj.search;
 
     $.getJSON(nextUrl, (data) => {
-      setter(data);
+      // State first, so a render the setter causes already sees it
       fetchedCountRef.current += data.length;
       if (data.length < pageSize) {
         loadedToEndRef.current = true;
       }
       loadingRef.current = false;
+      setter(data);
     });
   }, [url, setter, pageSize]);
 
@@ -180,8 +184,11 @@ function useScrollToLoad({ scrollableRef, url, setter, itemsPreLoaded = 0, pageS
     getScrollCandidate: () => scrollableRef.current,
     margin: 600,
     onNearBottom: loadMore,
+    enabled: loadOnScroll,
     deps: [scrollableRef.current],
   });
+
+  return { loadMore, isLoading: () => loadingRef.current, isAtEnd: () => loadedToEndRef.current };
 }
 
 function usePaginatedDisplay(scrollable_element_ref, input, pageSize, bottomMargin, initialRenderSize) {
