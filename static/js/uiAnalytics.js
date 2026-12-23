@@ -96,7 +96,7 @@ const onItemClick = (container, handler) => {
 
 /* A message, from when its element is on the page until it's gone. Returns a ref for the element.
    `exitRef`: set its `current` to how the message is about to end ('close_button', 'timed_out'...). A click on an item
-   sets 'clicked'; with nothing set, an element that goes away means the reader 'navigated'. */
+   sets the element_value of what was clicked; with nothing set, an element that goes away means the reader 'navigated'. */
 const useMessageTracking = ({ project, messageName, messageType, exitRef }) => {
   const [element, setElement] = useState(null);
   useEffect(() => {
@@ -118,7 +118,7 @@ const useMessageTracking = ({ project, messageName, messageType, exitRef }) => {
     const stopClicks = onItemClick(element, (item, clicked) => {
       present();
       send('message_clicked', { ...fields, ...clicked, ...item });
-      exitRef.current = 'clicked';
+      exitRef.current = clicked.element_value;
     });
     document.addEventListener('visibilitychange', present);
     window.addEventListener('pagehide', onPageHide);

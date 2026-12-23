@@ -93,7 +93,7 @@ describe('messages', () => {
     expect(dismissed).toMatchObject({ message_view_id: presented.message_view_id, exit: 'timed_out' });
   });
 
-  test('a click is reported, then the dismissal says clicked', () => {
+  test('a click is reported, then the dismissal says what was clicked', () => {
     render(<Message />);
     click('.go');
     render(null);
@@ -105,7 +105,7 @@ describe('messages', () => {
       item_id: 'Genesis',
       content_type: 'Tanakh',
     });
-    expect(events()[2].exit).toBe('clicked');
+    expect(events()[2].exit).toBe('take_me_there');
   });
 
   test('the sign-in buttons are items; other buttons and disabled ones are not', () => {
