@@ -99,6 +99,13 @@ class DeveloperApiTestCase(TestCase):
         assert status == 200, state
         return next(p for p in state["projects"] if p["id"] == state["projectId"])
 
+    def staff_publish(self, project_id):
+        """What ticking "Is published" in the admin does."""
+        row = ApiProject.objects.get(id=int(project_id)).profile
+        row.is_published = True
+        row.save()
+        return row
+
     def create_key(self, project_id, label="Production"):
         status, state = self.call("post", f"projects/{project_id}/keys", {"label": label})
         assert status == 200, state
@@ -631,17 +638,30 @@ class ProjectTest(DeveloperApiTestCase):
         self.assertEqual(project["visibility"], "private")
         self.assertFalse(project["linkedListing"])
 
-    def test_a_public_project_is_listed_and_a_private_one_is_not(self):
-        public = ApiProject.objects.get(id=int(self.create_project(visibility="public")["id"])).profile
+    def test_a_new_public_project_is_unlisted_until_staff_publish_it(self):
+        project = self.create_project(visibility="public")
+        public = ApiProject.objects.get(id=int(project["id"])).profile
         private = ApiProject.objects.get(id=int(self.create_project(visibility="private")["id"])).profile
 
         self.assertFalse(public.request_not_to_publish)
         self.assertTrue(private.request_not_to_publish)
-        self.assertTrue(public.is_published)
+        self.assertFalse(public.is_published, "staff review it first")
         self.assertFalse(private.is_published, "a project its owner keeps private is never published")
         listed = gallery_ids()
-        self.assertIn(public.id, listed)
+        self.assertNotIn(public.id, listed)
         self.assertNotIn(private.id, listed)
+
+        self.staff_publish(project["id"])
+
+        self.assertIn(public.id, gallery_ids())
+
+    def test_editing_a_published_project_keeps_it_listed(self):
+        project = self.create_project(visibility="public")
+        row = self.staff_publish(project["id"])
+
+        self.set_visibility(project["id"], "public")
+
+        self.assertIn(row.id, gallery_ids())
 
     def test_a_project_needs_a_name_and_a_visibility_and_a_valid_website(self):
         for fields in ({"name": ""}, {"visibility": None}, {"websiteUrl": "not a site"}):
@@ -650,6 +670,7 @@ class ProjectTest(DeveloperApiTestCase):
 
     def test_making_a_public_project_private_withdraws_consent_and_unlists_it(self):
         project = self.create_project(visibility="public")
+        self.assertIn(self.staff_publish(project["id"]).id, gallery_ids())
 
         status, state = self.call(
             "post", "projects/" + project["id"], {"project": {**PROJECT, "visibility": "private"}}
@@ -689,6 +710,7 @@ class ProjectTest(DeveloperApiTestCase):
 
     def test_the_website_of_a_public_project_cannot_be_removed(self):
         project = self.create_project(visibility="public")
+        self.staff_publish(project["id"])
         body = {"project": {**PROJECT, "name": "Renamed", "websiteUrl": "", "visibility": "public"}}
 
         status, state = self.call("post", "projects/" + project["id"], body)
@@ -720,17 +742,18 @@ class ProjectTest(DeveloperApiTestCase):
         status, state = self.call("post", "projects/" + project_id, {"project": {**PROJECT, "visibility": visibility}})
         self.assertEqual(status, 200, state)
 
-    def test_publishing_a_project_private_since_it_was_made_lists_it(self):
+    def test_publishing_a_project_private_since_it_was_made_waits_for_staff(self):
         project = self.create_project(visibility="private")
 
         row = self.publish(project["id"])
 
         self.assertFalse(row.request_not_to_publish)
-        self.assertTrue(row.is_published)
-        self.assertIn(row.id, gallery_ids())
+        self.assertFalse(row.is_published)
+        self.assertNotIn(row.id, gallery_ids())
 
     def test_a_project_whose_owner_withdrew_consent_stays_unlisted_when_public_again(self):
         project = self.create_project(visibility="public")
+        self.staff_publish(project["id"])
         self.set_visibility(project["id"], "private")
 
         row = self.publish(project["id"])
@@ -986,6 +1009,7 @@ class PublishAnswersTest(DeveloperApiTestCase):
 
     def test_the_gallery_does_not_show_whether_the_name_may_be_shown(self):
         project = self.create_project(visibility="public", poweredBy=PUBLISH_ANSWERS)
+        self.staff_publish(project["id"])
 
         listings = json.loads(Client().get("/api/powered-by").content)["projects"]
         listing = next(p for p in listings if p["id"] == ApiProject.objects.get(id=int(project["id"])).profile_id)
