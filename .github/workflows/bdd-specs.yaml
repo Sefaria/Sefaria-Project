@@ -35,9 +35,11 @@ jobs:
       - name: Build the site's client and server bundles
         # Only the two the site itself uses, each in its own process. The other bundles (linker, editors,
         # explorer...) are built, and tested, by the jobs that need them.
+        # Production code, but not minified and without source maps, which take most of the build's time.
         run: |
-          (cd "$GITHUB_WORKSPACE" && npx webpack --config node/webpack.client.js --mode=production > client.log 2>&1) & c=$!
-          (cd "$GITHUB_WORKSPACE" && npx webpack --config node/webpack.server.js --mode=production > server.log 2>&1) & s=$!
+          fast=(--no-devtool --no-optimization-minimize)
+          (cd "$GITHUB_WORKSPACE" && npx webpack --config node/webpack.client.js --mode=production "${fast[@]}" > client.log 2>&1) & c=$!
+          (cd "$GITHUB_WORKSPACE" && npx webpack --config node/webpack.server.js --mode=production "${fast[@]}" > server.log 2>&1) & s=$!
           wait $c || { cat client.log; exit 1; }
           wait $s || { cat server.log; exit 1; }
           grep -h compiled client.log server.log

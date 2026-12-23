@@ -125,13 +125,18 @@ for prefix, is_super, uid in accounts:
     print(f"{prefix}: created {email} (id {uid})")
 
 # One account per parallel BDD worker (e2e-tests/feature-specs/workerAccounts.ts), so stories that change
-# their account's history or settings can run beside each other.
+# their account's history or settings can run beside each other. Each has a Hebrew twin: the site sends a
+# logged-in reader to the domain of the language saved in their account.
 for i in range(int(os.getenv("PLAYWRIGHT_WORKER_ACCOUNTS") or 0)):
-    email, uid = f"e2e-worker-{i}@example.com", 900000100 + i
-    if not User.objects.filter(email__iexact=email).exists():
+    for suffix, language, uid in (("", "english", 900000100 + i), ("-he", "hebrew", 900000200 + i)):
+        email = f"e2e-worker-{i}{suffix}@example.com"
+        if User.objects.filter(email__iexact=email).exists():
+            continue
         user = create_user(email, os.environ["PLAYWRIGHT_USER_PASSWORD"])
         User.objects.filter(pk=user.pk).update(id=uid, first_name="QA", last_name="Automation")
-        UserProfile(id=uid).save()
+        profile = UserProfile(id=uid)
+        profile.settings["interface_language"] = language
+        profile.save()
         print(f"worker {i}: created {email} (id {uid})")
 PY
 done_phase "django"

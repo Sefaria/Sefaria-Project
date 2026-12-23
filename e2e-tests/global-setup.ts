@@ -118,7 +118,7 @@ export async function loginAndCaptureState(baseURL: string, credentials: Credent
 // stays on the Hebrew domain (a logged-in user is server-side-routed to their
 // account-language's domain). Uses name-based input selectors so it works
 // regardless of the form's placeholder language.
-async function loginAndCaptureStateIL(baseURL: string, credentials: Credentials) {
+export async function loginAndCaptureStateIL(baseURL: string, credentials: Credentials) {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({
