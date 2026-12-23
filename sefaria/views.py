@@ -10,7 +10,6 @@ from datetime import datetime, timedelta
 from functools import wraps
 from random import choice
 from typing import Any, Optional, Union
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import bleach
 import requests
@@ -74,6 +73,7 @@ from sefaria.helper.texts.tasks import rename_version_title, run_version_rename
 from sefaria.helper.webpages import domain_for_url as webpage_domain_for_url
 from sefaria.helper.webpages import normalize_url as normalize_webpage_url
 from sefaria.model import *
+from sefaria.model.abstract import public_query
 from sefaria.model.collection import CollectionSet, process_sheet_deletion_in_collections
 from sefaria.model.notification import process_sheet_deletion_in_notifications
 from sefaria.model.user_profile import UserProfile, user_link
@@ -98,6 +98,7 @@ from sefaria.system.exceptions import InputError, NoVersionFoundError
 from sefaria.utils.chatbot import mark_chatbot_storage_for_clearing
 from sefaria.utils.hebrew import has_hebrew, strip_nikkud
 from sefaria.utils.util import strip_tags
+from sefaria.utils.views_utils import add_query_param, safe_next_url
 from sso.adapters import import_gravatar
 
 if USE_VARNISH:
@@ -105,7 +106,6 @@ if USE_VARNISH:
         invalidate_all,
         invalidate_counts,
         invalidate_index,
-        invalidate_linked,
         invalidate_ref,
         invalidate_title,
     )
@@ -323,15 +323,8 @@ def register(request):
             if "new?assignment=" in request.POST.get("next", ""):
                 next_url = request.POST.get("next", "")
             else:
-                next_url = request.POST.get("next", "/")
-                parsed = urlparse(next_url)
-                next_url = urlunparse(
-                    parsed._replace(query=urlencode(parse_qsl(parsed.query) + [("welcome", "to-sefaria")]))
-                )
-            if not url_has_allowed_host_and_scheme(
-                url=next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-            ):
-                next_url = "/"
+                next_url = add_query_param(request.POST.get("next", "/"), "welcome", "to-sefaria")
+            next_url = safe_next_url(request, next_url)
             if "noredirect" in request.POST:
                 return jsonResponse({"redirect": next_url})
             return HttpResponseRedirect(next_url)
@@ -1668,6 +1661,113 @@ def index_sheets_by_timestamp(request):
 # mirroring bannerBackgroundColor).
 STRAPI_SCHEMA_VERSION = "v7"
 
+# The GraphQL proxy below is unauthenticated, so the body must be one read-only query that selects only the
+# promotion root fields the frontend queries (static/js/context.js). Per-locale aliases (en_banners: banners) are
+# allowed because validation checks the field name, not the alias. Limit is generous: the frontend query is a few KB.
+STRAPI_GRAPHQL_MAX_BODY_BYTES = 64 * 1024
+STRAPI_GRAPHQL_ALLOWED_ROOT_FIELDS = frozenset({"banners", "modals", "sidebarAds"})
+_STRAPI_GRAPHQL_TOKEN_RE = re.compile(r"[A-Za-z_]\w*|\d\w*|\.\.\.|\S")
+_STRAPI_GRAPHQL_NAME_RE = re.compile(r"[A-Za-z_]\w*")
+
+
+def _strip_graphql_strings_and_comments(query: str) -> str:
+    """
+    Replace each string literal with a lone '"' and drop '#' comments, so the remaining tokens match what
+    Strapi's GraphQL parser sees. Raises ValueError on an unterminated string.
+    """
+    out = []
+    i, n = 0, len(query)
+    while i < n:
+        if query.startswith('"""', i):
+            j = i + 3
+            while True:
+                if j >= n:
+                    raise ValueError("Unterminated block string")
+                if query.startswith('\\"""', j):
+                    j += 4
+                elif query.startswith('"""', j):
+                    break
+                else:
+                    j += 1
+            out.append('"')
+            i = j + 3
+        elif query[i] == '"':
+            j = i + 1
+            while True:
+                if j >= n or query[j] in "\r\n":
+                    raise ValueError("Unterminated string")
+                if query[j] == "\\":
+                    j += 2
+                elif query[j] == '"':
+                    break
+                else:
+                    j += 1
+            out.append('"')
+            i = j + 1
+        elif query[i] == "#":
+            while i < n and query[i] not in "\r\n":
+                i += 1
+        else:
+            out.append(query[i])
+            i += 1
+    return "".join(out)
+
+
+def _validate_strapi_graphql_query(query: str) -> str | None:
+    """
+    Return None when the query is a single read-only query selecting only allowed root fields,
+    otherwise a short reason for rejecting it. Rejects mutations, subscriptions, fragments, directives,
+    variables, introspection and any other root field.
+    """
+    try:
+        tokens = _STRAPI_GRAPHQL_TOKEN_RE.findall(_strip_graphql_strings_and_comments(query))
+    except ValueError as e:
+        return str(e)
+
+    brace_depth = 0
+    paren_depth = 0
+    operation_count = 0
+    root_fields: list[str] = []
+    for index, token in enumerate(tokens):
+        previous = tokens[index - 1] if index > 0 else None
+        following = tokens[index + 1] if index + 1 < len(tokens) else None
+        if token in ("...", "@", "$"):
+            return "fragments, directives and variables are not allowed"
+        if token.startswith("__"):
+            return "introspection is not allowed"
+        if token == "{":
+            if brace_depth == 0:
+                operation_count += 1
+            brace_depth += 1
+        elif token == "}":
+            brace_depth -= 1
+            if brace_depth < 0:
+                return "unbalanced braces"
+        elif token == "(":
+            paren_depth += 1
+        elif token == ")":
+            paren_depth -= 1
+            if paren_depth < 0:
+                return "unbalanced parentheses"
+        elif brace_depth == 0:
+            # Only the `query` keyword and an optional operation name may appear outside the selection set
+            if token != "query" and previous != "query":
+                return "only query operations are allowed"
+        elif brace_depth == 1 and paren_depth == 0 and _STRAPI_GRAPHQL_NAME_RE.fullmatch(token) and following != ":":
+            # A name followed by ":" is an alias, so the field name is the token after it
+            root_fields.append(token)
+
+    if brace_depth != 0 or paren_depth != 0:
+        return "unbalanced braces or parentheses"
+    if operation_count != 1:
+        return "exactly one query operation is required"
+    if not root_fields:
+        return "no root fields selected"
+    disallowed = sorted(set(root_fields) - STRAPI_GRAPHQL_ALLOWED_ROOT_FIELDS)
+    if disallowed:
+        return f"root fields not allowed: {', '.join(disallowed)}"
+    return None
+
 
 @csrf_exempt
 def strapi_graphql_cache(request: HttpRequest) -> HttpResponse:
@@ -1713,9 +1813,17 @@ def strapi_graphql_cache(request: HttpRequest) -> HttpResponse:
 
         # Get GraphQL query from request body
         # For simplicity, the GraphQL query is accepted as plain text instead of JSON, so client doesn't need to send a formatted
+        if len(request.body) > STRAPI_GRAPHQL_MAX_BODY_BYTES:
+            return jsonResponse({"error": "GraphQL query body is too large"}, status=413)
         query: str = request.body.decode("utf-8")
         if not query:
             return jsonResponse({"error": "GraphQL query required in request body"}, status=400)
+
+        # Only read-only queries of the promotion root fields are forwarded to Strapi (this endpoint is unauthenticated)
+        validation_error = _validate_strapi_graphql_query(query)
+        if validation_error:
+            logger.warning(f"Rejected graphql-cache query: {validation_error}")
+            return jsonResponse({"error": f"GraphQL query rejected: {validation_error}"}, status=400)
 
         # Create cache key from the schema version, the specified dates, AND a hash of the query body.
         # The schema version ensures payloads cached under an older, incompatible query/response shape are never served to code expecting the newer shape.
@@ -1937,7 +2045,7 @@ def _get_text_version_file(format, title, lang, versionTitle):
             assert not version.is_copyrighted(), "Cowardly refusing to export copyrighted text."
             content = export_version_csv(index, [version])
         else:
-            version_object = db.texts.find_one(version_query)
+            version_object = db.texts.find_one(public_query(version_query))
             assert version_object, f"Can not find version of {title} in {lang}: {versionTitle}"
             assert not text_is_copyright(version_object), "Cowardly refusing to export copyrighted text."
 
@@ -1993,7 +2101,7 @@ def version_indices_api(request):
     query = {"versionTitle": version_title}
     if language:
         query["language"] = language
-    indices = db.texts.distinct("title", query)
+    indices = db.texts.distinct("title", public_query(query))
     sorted_indices = sorted(indices)
 
     # Build metadata with categories for each index
@@ -2209,13 +2317,13 @@ def version_bulk_delete_api(request):
             # Capture language before delete since it's needed for history + varnish
             lang = version.language
             version.delete()
-            record_version_deletion(index_title, version_title, lang, request.user.id)
+            record_version_deletion(
+                index_title, version_title, lang, request.user.id, unreleased=version.is_unreleased()
+            )
 
             if USE_VARNISH:
                 try:
-                    oref = Ref(index_title)
-                    invalidate_linked(oref)
-                    invalidate_ref(oref, lang, version_title)
+                    invalidate_ref(Ref(index_title), lang, version_title)
                 except Exception as e:
                     logger.warning(f"Varnish invalidation failed for {index_title}: {e}")
 

@@ -9,6 +9,7 @@ import time
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth.models import User
@@ -18,7 +19,7 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from powered_by import developer
+from powered_by import developer, developer_views
 from powered_by.models import ApiKey, ApiProject, ApiTier, Project, SubmissionSource
 from reader.conftest import create_test_user, page_props, purge_test_profiles
 from sefaria.model.user_profile import UserProfile
@@ -32,6 +33,21 @@ PROJECT = {
     "websiteUrl": "https://dafportal.org/app",
     "visibility": "private",
     "aiAssisted": True,
+}
+
+PUBLISH_ANSWERS = {
+    "showName": True,
+    "currentRole": "Teacher",
+    "technicalLevel": "very",
+    "categories": ["learning", "ai"],
+    "sourceCode": "https://github.com/example/daf-portal",
+    "tools": ["Sefaria API", "Sefaria MCP"],
+    "otherTech": "React, Postgres",
+    "inspiration": "My chavruta.",
+    "monthlyUsers": "100",
+    "anythingElse": "Thanks!",
+    "addedLogo": True,
+    "addedDonateLink": True,
 }
 
 
@@ -106,6 +122,46 @@ class VerificationTest(DeveloperApiTestCase):
         self.assertEqual(status, 200)
         self.assertTrue(state["developerEnabled"])
 
+    def test_the_confirmation_email_has_an_html_version_with_the_same_link(self):
+        self.call("post", "confirmation")
+
+        message = mail.outbox[0]
+        link = re.search(r"https?://\S+/settings/developer/confirm-email/\S+", message.body).group(0)
+        html, mimetype = message.alternatives[0]
+        self.assertEqual(mimetype, "text/html")
+        self.assertIn('href="%s"' % link, html)
+
+    def test_the_confirmation_email_uses_the_reading_pane_width(self):
+        self.call("post", "confirmation")
+
+        self.assertNotIn("max-width", mail.outbox[0].alternatives[0][0])
+
+    def test_the_confirmation_email_is_in_hebrew_for_a_hebrew_interface(self):
+        self.client.cookies["interfaceLang"] = "hebrew"
+
+        self.call("post", "confirmation")
+
+        message = mail.outbox[0]
+        html = message.alternatives[0][0]
+        self.assertEqual(message.subject, "אישור כתובת הדוא״ל להגדרות המפתחים בספריא")
+        self.assertIn("הקישור בתוקף ל־3 ימים.", message.body)
+        self.assertIn('<html lang="he" dir="rtl">', html)
+        self.assertIn("הקישור בתוקף ל־3 ימים.", html)
+
+    def test_the_confirmation_email_is_in_english_for_an_english_interface(self):
+        self.client.cookies["interfaceLang"] = "english"
+
+        self.call("post", "confirmation")
+
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "Confirm your email for Sefaria Developer Settings")
+        self.assertIn('<html lang="en" dir="ltr">', message.alternatives[0][0])
+
+    def test_the_confirmation_email_turns_off_mandrill_click_tracking(self):
+        self.call("post", "confirmation")
+
+        self.assertIs(mail.outbox[0].track_clicks, False)
+
     def test_the_emailed_link_confirms_the_address_without_a_login_and_turns_developer_settings_on(self):
         status, state = self.call("post", "confirmation")
 
@@ -132,6 +188,14 @@ class VerificationTest(DeveloperApiTestCase):
         self.assertTrue(0 < int(response["Retry-After"]) <= 60)
         self.assertIn("error", json.loads(response.content))
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_a_failed_send_is_not_shown_as_sent_but_still_throttles(self):
+        failing_send = patch("powered_by.developer_views.send_confirmation_email", side_effect=RuntimeError("refused"))
+        with failing_send, self.assertRaises(RuntimeError):
+            developer_views.send_confirmation(None, self.user)
+
+        self.assertIsNone(self.call("get", "state")[1]["confirmationSentAt"])
+        self.assertEqual(self.call("post", "confirmation")[0], 429)
 
     def test_cancelling_does_not_reset_the_cooldown(self):
         self.call("post", "confirmation")
@@ -245,8 +309,18 @@ class ConfirmationLinkTest(DeveloperApiTestCase):
         status, link = self.open_link(key)
 
         self.assertEqual(status, 200)
-        self.assertEqual(link, {"status": "expired", "key": key})
+        self.assertEqual(link, {"status": "expired", "key": key, "account": self.user.id})
         self.assertFalse(self.call("get", "state")[1]["emailVerified"])
+
+    def test_the_confirmed_page_names_the_links_account_once_for_analytics(self):
+        client = Client()  # no login: the link may be opened anywhere
+        self.assertEqual(client.get("/settings/developer/confirm-email/" + self.link_key()).status_code, 302)
+
+        first = page_props(client.get("/settings/developer/email-confirmed").content.decode("utf-8"))
+        again = page_props(client.get("/settings/developer/email-confirmed").content.decode("utf-8"))
+
+        self.assertEqual(first["initialDeveloperEmailLink"], {"status": "confirmed", "account": self.user.id})
+        self.assertEqual(again["initialDeveloperEmailLink"], {"status": "confirmed", "account": None})
 
     def test_a_new_link_for_an_expired_one_is_emailed_without_a_login_and_works(self):
         key = self.link_key(age=timedelta(days=4))
@@ -428,6 +502,31 @@ class EmailChangeTest(DeveloperApiTestCase):
         self.assertEqual(self.call("delete", "keys/" + self.key_id)[0], 200)
         self.assertIsNotNone(ApiKey.objects.get(id=self.key_id).revoked_at)
 
+    def test_submitting_an_existing_project_to_powered_by_is_blocked(self):
+        body = {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+        status, response = self.call("post", "projects/" + self.project["id"], body)
+
+        self.assertEqual(status, 403)
+        self.assertIn("Powered by", response["error"])
+        self.assertFalse(ApiProject.objects.get(id=int(self.project["id"])).profile.show_name)
+
+    def test_making_a_private_project_public_without_powered_by_answers_is_blocked(self):
+        body = {"project": {**PROJECT, "visibility": "public"}}
+        status, response = self.call("post", "projects/" + self.project["id"], body)
+
+        self.assertEqual(status, 403)
+        self.assertIn("Powered by", response["error"])
+        self.assertTrue(ApiProject.objects.get(id=int(self.project["id"])).profile.request_not_to_publish)
+
+    def test_a_project_already_public_can_still_be_edited(self):
+        profile = ApiProject.objects.get(id=int(self.project["id"])).profile
+        profile.request_not_to_publish = False
+        profile.save()
+        body = {"project": {**PROJECT, "name": "Renamed", "visibility": "public"}}
+
+        self.assertEqual(self.call("post", "projects/" + self.project["id"], body)[0], 200)
+        self.assertFalse(ApiProject.objects.get(id=int(self.project["id"])).profile.request_not_to_publish)
+
     def test_a_link_sent_to_the_old_address_is_not_pending_for_the_new_one(self):
         self.user.email = "tova.old@example.org"
         self.user.save()
@@ -462,6 +561,57 @@ class ProfileTest(DeveloperApiTestCase):
         status, _ = self.call("post", "profile", {"profile": {**PROFILE, "termsAccepted": False}})
 
         self.assertEqual(status, 400)
+
+    def test_each_technical_level_reads_back_as_picked(self):
+        self.set_up_developer()
+        for level in ("very", "somewhat", "not"):
+            with self.subTest(level=level):
+                status, state = self.call("post", "profile", {"profile": {**PROFILE, "technicalLevel": level}})
+
+                self.assertEqual(status, 200, state)
+                self.assertEqual(state["profile"]["technicalLevel"], level)
+                _, state = self.call("get", "state")
+                self.assertEqual(state["profile"]["technicalLevel"], level)
+
+    def test_a_technical_level_off_the_list_is_refused(self):
+        self.verify_email()
+
+        status, _ = self.call("post", "profile", {"profile": {**PROFILE, "technicalLevel": "expert"}})
+
+        self.assertEqual(status, 400)
+
+    def test_a_profile_save_without_a_technical_level_keeps_the_stored_answer(self):
+        self.set_up_developer()
+        self.call("post", "profile", {"profile": {**PROFILE, "technicalLevel": "not"}})
+        legacy = {k: v for k, v in PROFILE.items() if k != "technicalLevel"}
+
+        status, state = self.call("post", "profile", {"profile": {**legacy, "notADeveloper": False}})
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(self.call("get", "state")[1]["profile"]["technicalLevel"], "not")
+
+    def test_a_first_profile_save_without_a_technical_level_reads_not_a_developer(self):
+        self.verify_email()
+        legacy = {k: v for k, v in PROFILE.items() if k != "technicalLevel"}
+
+        status, state = self.call("post", "profile", {"profile": {**legacy, "notADeveloper": True}})
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(state["profile"]["technicalLevel"], "somewhat")
+
+    def test_a_profile_stored_as_yes_or_no_reads_as_a_technical_level(self):
+        self.set_up_developer()
+        for not_a_developer, level in ((False, "very"), (True, "somewhat")):
+            with self.subTest(not_a_developer=not_a_developer):
+                profile = UserProfile(id=self.user.id)
+                stored = {**PROFILE, "notADeveloper": not_a_developer}
+                profile.settings[developer.PROFILE_SETTING] = stored
+                profile.save()
+
+                _, state = self.call("get", "state")
+
+                self.assertEqual(state["profile"]["technicalLevel"], level)
+                self.assertNotIn("notADeveloper", state["profile"])
 
 
 class ProjectTest(DeveloperApiTestCase):
@@ -512,6 +662,112 @@ class ProjectTest(DeveloperApiTestCase):
         self.assertNotIn(row.id, gallery_ids())
         self.assertIsNotNone(state["projects"][0]["consentWithdrawnAt"])
 
+    def test_a_public_project_needs_a_website(self):
+        for fields in ({}, {"poweredBy": PUBLISH_ANSWERS}):
+            body = {"project": {**PROJECT, "visibility": "public", "websiteUrl": "", **fields}}
+            status, state = self.call("post", "projects", body)
+            self.assertEqual(status, 400, fields)
+            self.assertEqual(state["error"], developer.WEBSITE_REQUIRED_ERROR)
+        self.assertFalse(ApiProject.objects.filter(owner=self.user).exists())
+
+    def test_a_private_project_is_made_without_a_website(self):
+        project = self.create_project(websiteUrl="")
+
+        self.assertEqual(project["websiteUrl"], "")
+
+    def test_publishing_a_project_without_a_website_is_refused(self):
+        project = self.create_project(websiteUrl="")
+        body = {"project": {**PROJECT, "websiteUrl": "", "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+
+        status, state = self.call("post", "projects/" + project["id"], body)
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.WEBSITE_REQUIRED_ERROR)
+        row = ApiProject.objects.get(id=int(project["id"])).profile
+        self.assertTrue(row.request_not_to_publish)
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_the_website_of_a_public_project_cannot_be_removed(self):
+        project = self.create_project(visibility="public")
+        body = {"project": {**PROJECT, "name": "Renamed", "websiteUrl": "", "visibility": "public"}}
+
+        status, state = self.call("post", "projects/" + project["id"], body)
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.WEBSITE_REQUIRED_ERROR)
+        row = ApiProject.objects.get(id=int(project["id"])).profile
+        self.assertEqual((row.project_name, row.project_link), (PROJECT["name"], PROJECT["websiteUrl"]))
+        self.assertIn(row.id, gallery_ids())
+
+    def test_making_a_public_project_private_can_remove_its_website(self):
+        project = self.create_project(visibility="public")
+        body = {"project": {**PROJECT, "websiteUrl": "", "visibility": "private"}}
+
+        status, state = self.call("post", "projects/" + project["id"], body)
+
+        self.assertEqual(status, 200, state)
+        row = ApiProject.objects.get(id=int(project["id"])).profile
+        self.assertEqual(row.project_link, "")
+        self.assertTrue(row.request_not_to_publish)
+
+    def publish(self, project_id):
+        body = {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+        status, state = self.call("post", "projects/" + project_id, body)
+        self.assertEqual(status, 200, state)
+        return ApiProject.objects.get(id=int(project_id)).profile
+
+    def set_visibility(self, project_id, visibility):
+        status, state = self.call("post", "projects/" + project_id, {"project": {**PROJECT, "visibility": visibility}})
+        self.assertEqual(status, 200, state)
+
+    def test_publishing_a_project_private_since_it_was_made_lists_it(self):
+        project = self.create_project(visibility="private")
+
+        row = self.publish(project["id"])
+
+        self.assertFalse(row.request_not_to_publish)
+        self.assertTrue(row.is_published)
+        self.assertIn(row.id, gallery_ids())
+
+    def test_a_project_whose_owner_withdrew_consent_stays_unlisted_when_public_again(self):
+        project = self.create_project(visibility="public")
+        self.set_visibility(project["id"], "private")
+
+        row = self.publish(project["id"])
+
+        self.assertFalse(row.request_not_to_publish)
+        self.assertFalse(row.is_published, "staff publish it again")
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_a_project_staff_took_down_stays_unlisted_however_its_owner_toggles_it(self):
+        project = self.create_project(visibility="public")
+        profile = ApiProject.objects.get(id=int(project["id"])).profile
+        profile.is_published = False
+        profile.save()
+
+        self.set_visibility(project["id"], "public")
+        self.assertFalse(Project.objects.get(id=profile.id).is_published)
+        self.set_visibility(project["id"], "private")
+        row = self.publish(project["id"])
+
+        self.assertFalse(row.is_published)
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_a_linked_listing_marked_not_to_publish_stays_unlisted_when_made_public(self):
+        listing = Project.objects.create(
+            submission_source=SubmissionSource.FORMSTACK,
+            project_name="Tehillim Circle",
+            project_link="https://tehillimcircle.org",
+            request_not_to_publish=True,
+        )
+        claimed = str(ApiProject.objects.create(profile=listing, owner=self.user).id)
+
+        row = self.publish(claimed)
+
+        self.assertFalse(row.request_not_to_publish)
+        self.assertFalse(row.is_published, "staff may have unpublished it; only they can tell")
+        self.assertNotIn(row.id, gallery_ids())
+
     def test_deleting_a_project_revokes_its_keys_and_keeps_the_rows(self):
         project = self.create_project()
         self.create_key(project["id"])
@@ -536,6 +792,208 @@ class ProjectTest(DeveloperApiTestCase):
             self.assertEqual(self.call("delete", "projects/" + project["id"], client=client)[0], 404)
         finally:
             purge_test_profiles(other)
+
+
+class PurposeTest(DeveloperApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.set_up_developer()
+
+    def row(self, project):
+        return ApiProject.objects.get(id=int(project["id"])).profile
+
+    def edit(self, project, **fields):
+        return self.call("post", "projects/" + project["id"], {"project": {**PROJECT, **fields}})
+
+    def test_a_create_saves_the_purpose_and_the_state_returns_it(self):
+        project = self.create_project(purpose="school")
+
+        self.assertEqual(self.row(project).purpose, "school")
+        self.assertEqual(project["purpose"], "school")
+        _, state = self.call("get", "state")
+        self.assertEqual(state["projects"][0]["purpose"], "school")
+
+    def test_a_create_without_a_purpose_leaves_it_unset(self):
+        project = self.create_project()
+
+        self.assertIsNone(self.row(project).purpose)
+        self.assertIsNone(project["purpose"])
+
+    def test_an_edit_changes_the_purpose(self):
+        project = self.create_project(purpose="school")
+
+        status, state = self.edit(project, purpose="research")
+
+        self.assertEqual(status, 200, state)
+        self.assertEqual(self.row(project).purpose, "research")
+        self.assertEqual(state["projects"][0]["purpose"], "research")
+
+    def test_an_edit_without_a_purpose_keeps_the_stored_one(self):
+        project = self.create_project(purpose="community")
+
+        for fields in ({}, {"purpose": ""}, {"purpose": None}):
+            status, _ = self.edit(project, name="Renamed", **fields)
+            self.assertEqual(status, 200, fields)
+            self.assertEqual(self.row(project).purpose, "community", fields)
+
+    def test_a_publish_submit_keeps_the_purpose(self):
+        project = self.create_project(purpose="commercial")
+
+        status, _ = self.edit(project, visibility="public", poweredBy=PUBLISH_ANSWERS)
+
+        self.assertEqual(status, 200)
+        self.assertEqual(self.row(project).purpose, "commercial")
+
+    def test_a_purpose_not_on_the_form_is_refused(self):
+        for purpose in ("hobby", "Personal", ["personal"], 1):
+            status, _ = self.call("post", "projects", {"project": {**PROJECT, "purpose": purpose}})
+            self.assertEqual(status, 400, purpose)
+        project = self.create_project(purpose="personal")
+        status, _ = self.edit(project, purpose="hobby")
+        self.assertEqual(status, 400)
+        self.assertEqual(self.row(project).purpose, "personal")
+
+
+class PublishAnswersTest(DeveloperApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.set_up_developer()
+        self.project = self.create_project()
+
+    def submit(self, answers, **fields):
+        body = {"project": {**PROJECT, "visibility": "public", **fields, "poweredBy": answers}}
+        return self.call("post", "projects/" + self.project["id"], body)
+
+    def row(self):
+        return ApiProject.objects.get(id=int(self.project["id"])).profile
+
+    def test_a_new_project_has_no_answers_and_its_name_is_not_shown(self):
+        row = self.row()
+        self.assertFalse(row.show_name)
+        self.assertFalse(row.has_donate_link)
+        self.assertEqual(self.project["poweredBy"]["categories"], [])
+
+    def test_submitting_stores_every_answer_on_the_powered_by_row(self):
+        status, state = self.submit(PUBLISH_ANSWERS)
+
+        self.assertEqual(status, 200, state)
+        row = self.row()
+        self.assertTrue(row.show_name)
+        self.assertEqual(row.job_title, "Teacher")
+        self.assertTrue(row.is_developer)
+        self.assertEqual(row.project_category, "learning,ai")
+        self.assertEqual(row.project_source_code, "https://github.com/example/daf-portal")
+        self.assertEqual(row.sefaria_tools_used, ["Sefaria API", "Sefaria MCP"])
+        self.assertEqual(row.tech_used_raw, "React, Postgres")
+        self.assertEqual(row.project_why, "My chavruta.")
+        self.assertEqual(row.project_reach, "100")
+        self.assertEqual(row.anything_else, "Thanks!")
+        self.assertTrue(row.has_pbs_logo)
+        self.assertTrue(row.has_donate_link)
+        self.assertTrue(row.vibe_coded)
+
+    def test_each_technical_level_is_stored_and_sets_is_developer_only_for_very(self):
+        for level, is_developer in (("very", True), ("somewhat", False), ("not", False)):
+            with self.subTest(level=level):
+                status, state = self.submit({**PUBLISH_ANSWERS, "technicalLevel": level})
+
+                self.assertEqual(status, 200, state)
+                row = self.row()
+                self.assertEqual(row.technical_level, level)
+                self.assertEqual(row.is_developer, is_developer)
+                self.assertEqual(state["projects"][0]["poweredBy"]["technicalLevel"], level)
+
+    def test_a_save_without_a_technical_level_keeps_the_stored_answer(self):
+        self.submit(PUBLISH_ANSWERS)
+        legacy = {k: v for k, v in PUBLISH_ANSWERS.items() if k != "technicalLevel"}
+
+        status, state = self.submit({**legacy, "isDeveloper": False})
+
+        self.assertEqual(status, 200, state)
+        row = self.row()
+        self.assertEqual(row.technical_level, "very")
+        self.assertTrue(row.is_developer)
+
+    def test_a_publish_technical_level_off_the_list_is_refused(self):
+        status, _ = self.submit({**PUBLISH_ANSWERS, "technicalLevel": "expert"})
+
+        self.assertEqual(status, 400)
+
+    def test_the_answers_come_back_in_the_state(self):
+        _, state = self.submit(PUBLISH_ANSWERS)
+
+        self.assertEqual(state["projects"][0]["poweredBy"], PUBLISH_ANSWERS)
+
+    def test_a_create_can_carry_the_answers(self):
+        project = self.create_project(visibility="public", poweredBy=PUBLISH_ANSWERS)
+
+        self.assertEqual(project["poweredBy"], PUBLISH_ANSWERS)
+
+    def test_an_edit_without_answers_keeps_the_stored_ones(self):
+        self.submit(PUBLISH_ANSWERS)
+
+        status, _ = self.call("post", "projects/" + self.project["id"], {"project": {**PROJECT, "name": "Renamed"}})
+
+        self.assertEqual(status, 200)
+        row = self.row()
+        self.assertEqual(row.project_name, "Renamed")
+        self.assertEqual(row.job_title, "Teacher")
+        self.assertTrue(row.has_donate_link)
+
+    def test_a_resubmit_clears_answers_left_empty(self):
+        self.submit(PUBLISH_ANSWERS)
+
+        self.submit({"categories": ["other"]})
+
+        row = self.row()
+        self.assertFalse(row.show_name)
+        self.assertEqual(row.job_title, "")
+        self.assertIsNone(row.project_source_code)
+        self.assertEqual(row.sefaria_tools_used, [])
+        self.assertEqual(row.anything_else, "")
+        self.assertFalse(row.has_donate_link)
+
+    def test_the_answers_leave_staff_notes_alone_and_never_show_them(self):
+        row = self.row()
+        row.notes = "Staff only: follow up about the logo."
+        row.save()
+
+        _, state = self.submit(PUBLISH_ANSWERS)
+
+        self.assertEqual(self.row().notes, "Staff only: follow up about the logo.")
+        self.assertEqual(state["projects"][0]["poweredBy"]["anythingElse"], "Thanks!")
+        self.assertNotIn("Staff only", json.dumps(state))
+        _, state = self.call("get", "state")
+        self.assertNotIn("Staff only", json.dumps(state))
+
+        self.submit({"categories": ["other"]})
+
+        self.assertEqual(self.row().notes, "Staff only: follow up about the logo.")
+
+    def test_bad_answers_are_refused_and_nothing_is_saved(self):
+        for answers in (
+            {**PUBLISH_ANSWERS, "categories": []},
+            {**PUBLISH_ANSWERS, "categories": ["Learning & Study Tools"]},
+            {**PUBLISH_ANSWERS, "tools": "Sefaria API"},
+            {**PUBLISH_ANSWERS, "sourceCode": "not a link"},
+            {**PUBLISH_ANSWERS, "currentRole": "x" * 256},
+            {**PUBLISH_ANSWERS, "anythingElse": "x" * 2001},
+            "not an object",
+        ):
+            status, _ = self.submit(answers)
+            self.assertEqual(status, 400, answers)
+        self.assertEqual(self.row().job_title, "")
+
+    def test_the_gallery_does_not_show_whether_the_name_may_be_shown(self):
+        project = self.create_project(visibility="public", poweredBy=PUBLISH_ANSWERS)
+
+        listings = json.loads(Client().get("/api/powered-by").content)["projects"]
+        listing = next(p for p in listings if p["id"] == ApiProject.objects.get(id=int(project["id"])).profile_id)
+
+        self.assertNotIn("show_name", listing)
+        self.assertNotIn("has_donate_link", listing)
+        self.assertNotIn("anything_else", listing)
+        self.assertNotIn("purpose", listing)
 
 
 class KeyTest(DeveloperApiTestCase):
@@ -568,7 +1026,7 @@ class KeyTest(DeveloperApiTestCase):
         status, state = self.call("post", "keys/" + key_id, {"restrictToWebsite": True})
 
         self.assertEqual(status, 200)
-        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, ["https://dafportal.org"])
+        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, ["dafportal.org"])
         self.assertTrue(state["projects"][0]["keys"][0]["restrictToWebsite"])
 
     def test_a_new_website_moves_restricted_keys(self):
@@ -580,21 +1038,71 @@ class KeyTest(DeveloperApiTestCase):
             "post", "projects/" + self.project["id"], {"project": {**PROJECT, "websiteUrl": "https://new.example.org"}}
         )
 
-        self.assertEqual(ApiKey.objects.get(id=restricted).allowed_origins, ["https://new.example.org"])
+        self.assertEqual(ApiKey.objects.get(id=restricted).allowed_origins, ["new.example.org"])
         self.assertEqual(ApiKey.objects.get(id=unrestricted).allowed_origins, [])
 
-    def test_the_website_cannot_be_removed_while_a_key_is_restricted_to_it(self):
+    def test_a_restricted_key_saves_the_domain_without_www(self):
+        self.call(
+            "post",
+            "projects/" + self.project["id"],
+            {"project": {**PROJECT, "websiteUrl": "https://www.Example.org/app"}},
+        )
+        key_id = self.create_key(self.project["id"])["keyId"]
+
+        status, _ = self.call("post", "keys/" + key_id, {"restrictToWebsite": True})
+
+        self.assertEqual(status, 200)
+        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, ["example.org"])
+
+    def test_a_key_cannot_be_restricted_to_a_shared_hosting_domain(self):
+        self.call(
+            "post", "projects/" + self.project["id"], {"project": {**PROJECT, "websiteUrl": "https://vercel.app"}}
+        )
+        key_id = self.create_key(self.project["id"])["keyId"]
+
+        status, state = self.call("post", "keys/" + key_id, {"restrictToWebsite": True})
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.SHARED_DOMAIN_ERROR.format(domain="vercel.app"))
+        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, [])
+
+    def test_a_key_can_be_restricted_to_a_site_on_a_shared_host(self):
+        self.call(
+            "post", "projects/" + self.project["id"], {"project": {**PROJECT, "websiteUrl": "https://myapp.vercel.app"}}
+        )
+        key_id = self.create_key(self.project["id"])["keyId"]
+
+        status, _ = self.call("post", "keys/" + key_id, {"restrictToWebsite": True})
+
+        self.assertEqual(status, 200)
+        self.assertEqual(ApiKey.objects.get(id=key_id).allowed_origins, ["myapp.vercel.app"])
+
+    def test_the_website_cannot_move_to_a_shared_hosting_domain_while_a_key_is_restricted(self):
         restricted = self.create_key(self.project["id"], "Production")["keyId"]
+        self.call("post", "keys/" + restricted, {"restrictToWebsite": True})
+
+        status, state = self.call(
+            "post", "projects/" + self.project["id"], {"project": {**PROJECT, "websiteUrl": "https://github.io"}}
+        )
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.SHARED_DOMAIN_ERROR.format(domain="github.io"))
+        self.assertEqual(ApiProject.objects.get(id=int(self.project["id"])).profile.project_link, PROJECT["websiteUrl"])
+        self.assertEqual(ApiKey.objects.get(id=restricted).allowed_origins, ["dafportal.org"])
+
+    def test_removing_the_website_turns_off_its_keys_limits_in_the_same_save(self):
+        restricted = self.create_key(self.project["id"], "Production")["keyId"]
+        unrestricted = self.create_key(self.project["id"], "Local")["keyId"]
         self.call("post", "keys/" + restricted, {"restrictToWebsite": True})
         url = "projects/" + self.project["id"]
 
         status, state = self.call("post", url, {"project": {**PROJECT, "name": "Renamed", "websiteUrl": ""}})
 
-        self.assertEqual(status, 400)
-        self.assertEqual(state["error"], developer.WEBSITE_IN_USE_ERROR)
+        self.assertEqual(status, 200, state)
         project = ApiProject.objects.get(id=int(self.project["id"])).profile
-        self.assertEqual((project.project_name, project.project_link), (PROJECT["name"], PROJECT["websiteUrl"]))
-        self.assertEqual(ApiKey.objects.get(id=restricted).allowed_origins, ["https://dafportal.org"])
+        self.assertEqual((project.project_name, project.project_link), ("Renamed", ""))
+        self.assertEqual(ApiKey.objects.get(id=restricted).allowed_origins, [])
+        self.assertEqual(ApiKey.objects.get(id=unrestricted).allowed_origins, [])
 
     def test_the_website_can_be_removed_once_no_live_key_is_restricted(self):
         restricted = self.create_key(self.project["id"], "Production")["keyId"]
@@ -774,17 +1282,70 @@ class DeveloperSettingsStaffOnlyTest(DeveloperApiTestCase):
         self.assertTrue(EmailAddress.objects.get(user=self.user).verified)
 
 
-def test_origin_of_is_the_browser_origin():
-    from powered_by.developer import origin_of
+def test_domain_of_is_the_host_without_www_scheme_or_port():
+    from powered_by.developer import domain_of
 
-    assert origin_of("https://Example.org/app?x=1") == "https://example.org"
-    assert origin_of("https://example.org:443/") == "https://example.org"
-    assert origin_of("http://localhost:3000/") == "http://localhost:3000"
-    assert origin_of("https://bücher.example/app") == "https://xn--bcher-kva.example"
-    assert origin_of("https://BÜCHER.example") == "https://xn--bcher-kva.example"
-    assert origin_of("http://[::1]:8080/") == "http://[::1]:8080"
-    assert origin_of("http://[0:0::1]:80/") == "http://[::1]"
-    assert origin_of("http://127.0.0.1:8000/") == "http://127.0.0.1:8000"
+    assert domain_of("https://Example.org/app?x=1") == "example.org"
+    assert domain_of("https://www.example.org/") == "example.org"
+    assert domain_of("http://example.org:8443/") == "example.org"
+    assert domain_of("https://app.example.org") == "app.example.org"
+    assert domain_of("https://wwwexample.org") == "wwwexample.org"
+    assert domain_of("http://localhost:3000/") == "localhost"
+    assert domain_of("https://bücher.example/app") == "xn--bcher-kva.example"
+    assert domain_of("https://www.BÜCHER.example") == "xn--bcher-kva.example"
+    assert domain_of("http://[::1]:8080/") == "[::1]"
+    assert domain_of("http://[0:0::1]:80/") == "[::1]"
+    assert domain_of("http://127.0.0.1:8000/") == "127.0.0.1"
+    assert domain_of("https://www.example.org./") == "example.org"
+
+
+def test_the_website_must_be_on_a_public_host_name():
+    from powered_by.developer import InputError, clean_project_fields
+
+    base = {"name": "Daf Portal", "visibility": "private"}
+    for bad in (
+        "http://localhost:3000",
+        "https://127.0.0.1",
+        "http://[::1]:8080/",
+        "https://intranet",
+        "https://example.org.",
+        "https://exa_mple.org",
+        "https://example.123",
+        "ftp://example.org",
+    ):
+        with pytest.raises(InputError):
+            clean_project_fields({**base, "websiteUrl": bad})
+    for good in (
+        "https://example.org",
+        "http://www.example.org:8080/app?x=1",
+        "https://bücher.example.de",
+        "https://myapp.vercel.app",
+        "https://example.xn--p1ai",
+    ):
+        assert clean_project_fields({**base, "websiteUrl": good})["websiteUrl"] == good
+
+
+def test_only_a_public_project_needs_a_website():
+    from powered_by.developer import WEBSITE_REQUIRED_ERROR, InputError, clean_project_fields
+
+    for website in ("", "   "):
+        with pytest.raises(InputError, match=re.escape(WEBSITE_REQUIRED_ERROR)):
+            clean_project_fields({"name": "Daf Portal", "visibility": "public", "websiteUrl": website})
+        assert (
+            clean_project_fields({"name": "Daf Portal", "visibility": "private", "websiteUrl": website})["websiteUrl"]
+            == ""
+        )
+    assert clean_project_fields({"name": "Daf Portal", "visibility": "private"})["websiteUrl"] == ""
+
+
+def test_check_restrictable_refuses_shared_hosts_and_single_labels():
+    from powered_by.developer import InputError, check_restrictable
+
+    for domain in ("vercel.app", "github.io", "co.uk", "co.il", "com.mx", "co.kr", "sites.google.com", "localhost"):
+        with pytest.raises(InputError):
+            check_restrictable(domain)
+    for domain in ("myapp.vercel.app", "example.co.uk", "example.org", "127.0.0.1", "[::1]"):
+        check_restrictable(domain)
 
 
 class ProjectLockTest(DeveloperApiTestCase):
@@ -1108,4 +1669,4 @@ class KeyRestrictionRaceTest(TransactionTestCase):
 
         self.assertIsNone(error)
         self.assertEqual(ApiProject.objects.get(id=self.project.id).profile.project_link, PROJECT["websiteUrl"])
-        self.assertEqual(ApiKey.objects.get(id=self.key.id).allowed_origins, ["https://dafportal.org"])
+        self.assertEqual(ApiKey.objects.get(id=self.key.id).allowed_origins, ["dafportal.org"])

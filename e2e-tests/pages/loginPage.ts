@@ -16,6 +16,18 @@ export class LoginPage extends HelperBase{
     }
 
     async loginAs( user: { email: string; password: string }) {
+        await this.submitEmailLogin(user);
+
+        // await for the page to load after login
+        await this.page.waitForLoadState('domcontentloaded');
+        await changeLanguage(this.page, this.language);
+    }
+
+    /**
+     * Logs in with email and password from the login page and leaves the redirect to the caller (loginAs also
+     * re-applies the interface language afterwards, which a flow that lands on its own page does not want).
+     */
+    async submitEmailLogin( user: { email: string; password: string }) {
         const _loginHE = async () => {
             await this.clickContinueWithEmail();
             await this.page.getByLabel('דוא״ל').fill(user.email);
@@ -34,10 +46,6 @@ export class LoginPage extends HelperBase{
         } else {
             await _loginEN();
         }
-
-        // await for the page to load after login
-        await this.page.waitForLoadState('domcontentloaded');
-        await changeLanguage(this.page, this.language);
     }
 
     /** The email sign-up form (AuthPage's RegisterView) is shown. */

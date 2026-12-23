@@ -7,11 +7,12 @@ from functools import wraps
 
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.http import Http404
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import translation
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.views.decorators.clickjacking import xframe_options_deny
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -21,7 +22,8 @@ from reader.views import menu_page
 from sefaria.client.util import jsonResponse
 from sefaria.system.exceptions import InputError
 
-from . import developer
+from . import developer, e2e_mailbox
+from .submission_email import send_submission_email
 
 MAX_BODY_BYTES = 16 * 1024
 
@@ -157,10 +159,14 @@ def new_link_api(request):
 def send_confirmation(request, user):
     """
     Reserves the send (check + record, atomically) before sending, so a failed send still
-    throttles.
+    throttles. A failed send clears the "sent" marker, so the page doesn't say an email is on its way.
     """
     developer.reserve_confirmation_send(user)
-    send_confirmation_email(request, user)
+    try:
+        send_confirmation_email(request, user)
+    except Exception:
+        developer.mark_confirmation_sent(user, False)
+        raise
 
 
 def confirmation_url(request, key):
@@ -169,20 +175,31 @@ def confirmation_url(request, key):
 
 def send_confirmation_email(request, user):
     context = {"activate_url": confirmation_url(request, developer.confirmation_for(user).key)}
-    send_mail(
-        render_to_string("developer/email_confirmation_subject.txt", context).strip(),
-        render_to_string("developer/email_confirmation_message.txt", context),
-        None,
-        [user.email],
-    )
+    # /api/ requests skip the middleware that activates the interface language.
+    with translation.override(getattr(request, "LANGUAGE_CODE", None) or "en"):
+        subject = render_to_string("developer/email_confirmation_subject.txt", context).strip()
+        text = render_to_string("developer/email_confirmation_message.txt", context)
+        html = render_to_string(
+            "developer/email_confirmation_message.html",
+            {**context, "request": request},  # for its lang attribute
+        )
+    message = EmailMultiAlternatives(subject, text, None, [user.email])
+    message.attach_alternative(html, "text/html")
+    message.track_clicks = False  # the link must point at Sefaria, not at Mandrill's click redirect
+    message.send()
+    e2e_mailbox.record([user.email], subject, text)
 
 
 LINK_PAGE_TITLES = {
     developer.LinkStatus.ALREADY_CONFIRMED: "Already confirmed",
-    developer.LinkStatus.EXPIRED: "This link has expired",
-    developer.LinkStatus.NOT_ACCOUNT_EMAIL: "This link is no longer valid",
-    developer.LinkStatus.ADDRESS_IN_USE: "This link is no longer valid",
+    developer.LinkStatus.EXPIRED: "This link no longer works",
+    developer.LinkStatus.NOT_ACCOUNT_EMAIL: "This link no longer works",
+    developer.LinkStatus.ADDRESS_IN_USE: "This link no longer works",
 }
+
+
+# The account a confirmed link belonged to, carried from the link to the confirmed page it redirects to.
+LINK_ACCOUNT_SESSION_KEY = "developer_link_account"
 
 
 @requires_developer_settings
@@ -190,15 +207,18 @@ LINK_PAGE_TITLES = {
 @ensure_csrf_cookie
 def confirm_email(request, key):
     status = developer.confirm_email(request, key)
-    if status == developer.LinkStatus.CONFIRMED:
-        return redirect("/settings/developer/email-confirmed")
     if status == developer.LinkStatus.INVALID:
         raise Http404
+    account = developer.account_of_link(key)
+    if status == developer.LinkStatus.CONFIRMED:
+        # The confirmed page is a redirect away, so the account goes along in the session (for analytics only).
+        request.session[LINK_ACCOUNT_SESSION_KEY] = account
+        return redirect("/settings/developer/email-confirmed")
     return menu_page(
         request,
         page="developerEmailLink",
         title=LINK_PAGE_TITLES[status],
-        props={"initialDeveloperEmailLink": {"status": status, "key": key}},
+        props={"initialDeveloperEmailLink": {"status": status, "key": key, "account": account}},
     )
 
 
@@ -210,6 +230,18 @@ def email_confirmed_page(request):
         page="developerEmailConfirmed",
         title="Email confirmed",
         desc="Your email is confirmed for Sefaria developer settings.",
+        props={
+            "initialDeveloperEmailLink": {
+                "status": "confirmed",
+                "account": request.session.pop(LINK_ACCOUNT_SESSION_KEY, None),
+            }
+        },
+    )
+
+
+def submission_notifier(request):
+    return lambda api_project_id, submitted_at, made_public: send_submission_email(
+        request, api_project_id, submitted_at, made_public
     )
 
 
@@ -218,7 +250,9 @@ def email_confirmed_page(request):
 @developer_api
 def projects_api(request):
     developer.require_verified_developer(request)
-    project = developer.create_project(request.user, request.json.get("project"))
+    project = developer.create_project(
+        request.user, request.json.get("project"), on_submitted=submission_notifier(request)
+    )
     return state_response(request, projectId=str(project.id))
 
 
@@ -230,7 +264,20 @@ def project_api(request, project_id):
     if request.method == "DELETE":
         developer.delete_project(request.user, project_id)
     else:
-        developer.update_project(request.user, project_id, request.json.get("project"))
+        project = request.json.get("project")
+        if isinstance(project, dict) and (
+            "poweredBy" in project
+            or (
+                project.get("visibility") == "public"
+                and developer.get_owned_project(request.user, project_id).profile.request_not_to_publish
+            )
+        ):
+            # Submitting to Powered by (the publish form's poweredBy, or making a private project public) needs a
+            # confirmed email. Saves that keep a public project public pass.
+            developer.require_verified_developer(
+                request, "Confirm your email address to submit a project to Powered by."
+            )
+        developer.update_project(request.user, project_id, project, on_submitted=submission_notifier(request))
     return state_response(request)
 
 

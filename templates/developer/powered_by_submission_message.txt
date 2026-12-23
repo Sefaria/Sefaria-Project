@@ -1,0 +1,12 @@
+{% load tz %}{% autoescape off %}{% if made_public %}An existing project in Developer Settings went from private to public. Review it for the Powered by Sefaria gallery.{% else %}A project was submitted to Powered by Sefaria from Developer Settings and is waiting for review.{% endif %}
+
+Project: {{ project_name }}
+Submitted by: {{ submitter_name|default:"(no name)" }} <{{ submitter_email }}>{% if contact_email %}
+Project contact email: {{ contact_email }}{% endif %}{% if organization %}
+Organization: {{ organization }}{% endif %}
+Website: {{ project_link|default:"(none given)" }}
+{% if made_public %}Made public{% else %}Submitted{% endif %}: {{ submitted_at|utc|date:"j M Y, H:i" }} UTC
+
+Review the listing in the admin:
+{{ admin_url }}
+{% endautoescape %}

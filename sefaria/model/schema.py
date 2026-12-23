@@ -1,6 +1,6 @@
 import copy
 import dataclasses
-from functools import reduce
+from functools import cache, reduce
 from typing import Optional
 
 import re2 as re
@@ -958,6 +958,12 @@ class TitledTreeNode(TreeNode, AbstractTitledOrTermedObject, MatchTemplateMixin)
 """
 
 
+@cache
+def _compile_after_title_regex(pattern):
+    """One compiled object per pattern string, shared by nodes. See NumberedTitledTreeNode.after_title_regex()."""
+    return regex.compile(pattern, regex.VERBOSE)
+
+
 class NumberedTitledTreeNode(TitledTreeNode):
     """
     A :class:`TreeNode` that can address its :class:`TreeNode` children by Integer, or other :class:`AddressType`.
@@ -1091,24 +1097,45 @@ class NumberedTitledTreeNode(TitledTreeNode):
             if kwargs.get("for_js"):
                 reg += r"("  # use capture group to distinguish prefixes from captured ref
             reg += r"(?P<title>" + title_block + r")" if capture_title else title_block
-            reg += self.after_title_delimiter_re
-            addr_regex = self.address_regex(lang, **kwargs)
-            reg += (
-                r"(?:(?:" + addr_regex + r")|(?:[\[({]" + addr_regex + r"[\])}]))"
-            )  # Match expressions with internal parentheses around the address portion
-            if kwargs.get("for_js"):
-                reg += r")"  # use capture group to distinguish prefixes from captured ref
-            if parentheses:
-                reg += r"(?=(?:[)\]])|(?:[.,:;?!\s<][^\])]*?[)\]]))"
-            else:
-                reg += (
-                    r"(?=[-/.,:;?!\s})\]<]|$)"
-                    if kwargs.get("for_js")
-                    else r"(?=\W|$)"
-                    if not kwargs.get("terminated")
-                    else r"$"
-                )
+            reg += self._regex_after_title(lang, **kwargs)
             self._regexes[key] = regex.compile(reg, regex.VERBOSE) if compiled else reg
+        return self._regexes[key]
+
+    def _regex_after_title(self, lang, **kwargs):
+        """The part of full_regex() that follows the title: the delimiter, the address and what may come after it."""
+        parentheses = kwargs.get("parentheses", False)
+        reg = self.after_title_delimiter_re
+        addr_regex = self.address_regex(lang, **kwargs)
+        reg += (
+            r"(?:(?:" + addr_regex + r")|(?:[\[({]" + addr_regex + r"[\])}]))"
+        )  # Match expressions with internal parentheses around the address portion
+        if kwargs.get("for_js"):
+            reg += r")"  # use capture group to distinguish prefixes from captured ref
+        if parentheses:
+            reg += r"(?=(?:[)\]])|(?:[.,:;?!\s<][^\])]*?[)\]]))"
+        else:
+            reg += (
+                r"(?=[-/.,:;?!\s})\]<]|$)"
+                if kwargs.get("for_js")
+                else r"(?=\W|$)"
+                if not kwargs.get("terminated")
+                else r"$"
+            )
+        return reg
+
+    def after_title_regex(self, lang, strict=False, terminated=False):
+        """
+        The compiled form of what follows the title in full_regex(title, lang, strict=strict, terminated=terminated),
+        for parsing a ref string whose title the caller already found: match it at the end of the title,
+        e.g. after_title_regex(lang).match(tref, len(title)).
+
+        It depends on the address structure alone, so nodes with the same structure share one compiled object
+        (Genesis 1 links to ~2,000 titles, with 42 such regexes), instead of compiling one per title.
+        """
+        key = ("after_title", lang, strict, terminated)
+        if key not in self._regexes:
+            reg = self._regex_after_title(lang, strict=strict, terminated=terminated)
+            self._regexes[key] = _compile_after_title_regex(reg)
         return self._regexes[key]
 
     def address_regex(self, lang, **kwargs):
@@ -1276,7 +1303,13 @@ class SchemaNode(TitledTreeNode):
     """
 
     is_virtual = False
-    optional_param_keys = ["match_templates", "numeric_equivalent", "ref_resolver_context_mutations", "referenceable"]
+    optional_param_keys = [
+        "match_templates",
+        "numeric_equivalent",
+        "ref_resolver_context_mutations",
+        "ref_resolver_citation_conventions",
+        "referenceable",
+    ]
 
     def __init__(self, serial=None, **kwargs):
         """
@@ -2142,7 +2175,7 @@ class AddressType:
 
     special_cases = {}
     section_patterns = {"he": None, "en": None}
-    reish_samekh_reg = "(?:\u05e1(?:\u05d9\u05e9\\s+)?|\u05e8(?:\u05d5\u05e3\\s+)?)?"  # matches letters reish or samekh or words reish or sof. these are common prefixes for many address types
+    reish_samekh_reg = "(?:\u05e1(?:\u05d5\u05e3\\s+)?|\u05e8(?:\u05d9\u05e9\\s+)?)?"  # matches letters reish or samekh or words reish or sof. these are common prefixes for many address types
 
     def __init__(self, order, length=None):
         self.order = order
@@ -2252,8 +2285,17 @@ class AddressType:
             for SuperClass in cls.__mro__:  # mro gives all super classes
                 if SuperClass == AddressType:
                     break
-                if SuperClass in {AddressInteger, AddressTalmud} and starti > 0:
-                    continue  # prefixes don't really make sense on AddressInteger or Talmud (in my opinion)
+                if (
+                    SuperClass in {AddressInteger, AddressTalmud}
+                    and starti > 0
+                    and not (starti == 1 and s[0] == "\u05d5" and len(s) > 2)
+                ):
+                    # prefixes don't really make sense on AddressInteger or Talmud (in my opinion)
+                    # exception: a lone vav ("and") prefix, as in a continuation citation "...לג ב ולו א" / "וסי' כד".
+                    # A Hebrew numeral never starts with vav followed by more letters, so stripping it can't change the
+                    # value of a real number. A single letter after the vav ("וב") is left alone: it is almost always an
+                    # amud ("and side b").
+                    continue
                 addr = SuperClass(
                     0
                 )  # somewhat hacky. trying to get access to super class implementation of `regex` but actually only AddressTalmud implements this function. Other classes just overwrite class fields which modify regex's behavior. Simplest to just instantiate the appropriate address and use it.
@@ -2867,6 +2909,8 @@ class AddressSiman(AddressInteger):
             (?:[\u05e1\u05e8](?:"|\u05f4|'')\u05e1\s+)  # (reish or samekh) gershayim samekh. (start or end of siman)
             |(?:\u05e1\u05b4?\u05d9\u05de\u05b8?\u05df\s+)			# Siman spelled out with optional nikud, with a space after
             |(?:\u05e1\u05d9(?:["\u05f4'\u05f3\u2018\u2019](?:['\u05f3\u2018\u2019]|\s+)))		# or Samech, Yued (for 'Siman') maybe followed by a quote of some sort
+            |(?:\u05e4\u05d9?\u05e1\u05e7[\u05d0\u05d4]\s+)			# or Piska spelled out (פסקא/פיסקא/פסקה), used for midrash halakha (Sifrei, Sifra, Pesikta)
+            |(?:\u05e4\u05d9\u05e1['\u05f3\u2018\u2019]\s*)			# or abbreviated פיס'
         )""",
     }
 

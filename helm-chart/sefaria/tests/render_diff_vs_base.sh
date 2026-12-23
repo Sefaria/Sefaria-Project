@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proves a chart change leaves what is already deployed alone: renders the chart at <base-ref> and at HEAD for each
-# environment with that environment's values (authService off, as shipped) and fails on any difference that is not in the
+# environment with that environment's values (as shipped: the auth service on in all three) and fails on any difference that is not in the
 # inline allow-list below. Prints every allowed difference it saw, so a reviewer reads them.
 #
 # Differences that arise on every render (the randAlphaNum redeploy string) are normalised first; the base is rendered
@@ -21,11 +21,20 @@ git -C "$ROOT" archive "$BASE_REF" helm-chart/sefaria | tar -x -C "$TMP/base"
 echo "base: $BASE_REF ($(git -C "$ROOT" rev-parse --short "$BASE_REF")), head: $(git -C "$ROOT" rev-parse --short HEAD) plus the working tree"
 
 for env in staging preprod prod; do
-  python3 - "$ROOT/envs/$env/helmrelease.yaml" "$TMP/$env.values.yaml" <<'PY'
+  python3 - "$ROOT/envs/$env/helmrelease.yaml" "$TMP/$env.values.yaml" "$env" <<'PY'
 import sys, yaml
 release = next(d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d.get("kind") == "HelmRelease")
-assert release["spec"]["values"]["authService"]["enabled"] is False, "the env must ship authService off"
-yaml.safe_dump(release["spec"].get("values", {}), open(sys.argv[2], "w"))
+# Keep in step with SHIPPED_ENABLED in auth_service_render_test.py. Staging went first (Yotam, 2026-11-18); preprod and
+# prod are on in their env files from 2026-11-24, taking effect as each promotion reaches its branch.
+shipped = {"staging": True, "preprod": True, "prod": True}[sys.argv[3]]
+assert release["spec"]["values"]["authService"]["enabled"] is shipped, f"{sys.argv[3]} must ship authService.enabled {shipped}"
+values = release["spec"].get("values", {})
+# On master the preprod and prod env files carry no auth image tag (a release writes it on that env's branch), and the
+# chart refuses to render the auth service on without one; use the same placeholder as auth_service_render_test.py.
+auth = values.get("authService") or {}
+if auth.get("enabled") and not (auth.get("image") or {}).get("tag"):
+    auth.setdefault("image", {})["tag"] = "render-test"
+yaml.safe_dump(values, open(sys.argv[2], "w"))
 PY
   helm template "$env" "$TMP/base/helm-chart/sefaria" -f "$TMP/$env.values.yaml" > "$TMP/$env.base.yaml"
   helm template "$env" "$TMP/base/helm-chart/sefaria" -f "$TMP/$env.values.yaml" > "$TMP/$env.base2.yaml"
@@ -46,12 +55,29 @@ RULES = [
      rf"({BLANK}|\s*#.*|\s*try:|\s*except Exception:|\s*pass|\s*if os\.path\.exists\(.*\):|\s*logger_class = .*)"),
     ("DEVELOPER_SETTINGS_* entries", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*DEVELOPER_SETTINGS_(ENABLED|STAFF_ONLY)\b.*)"),
+    ("TEST_MAILBOX_ENABLED entry", ENVS, "ConfigMap", r"^local-settings-",
+     rf"({BLANK}|\s*TEST_MAILBOX_ENABLED: \"False\")"),
+    ("POWERED_BY_SUBMISSION_EMAIL entry", ENVS, "ConfigMap", r"^local-settings-",
+     rf"({BLANK}|\s*POWERED_BY_SUBMISSION_EMAIL: \"[^\"]*\")"),
+    ("vector_db connect_timeout", ENVS, "ConfigMap", r"^local-settings-file-",
+     rf"({BLANK}|\s*# (Fail fast when pgvector is unreachable|for the OS TCP connect timeout).*|\s*'OPTIONS': \{{'connect_timeout': 3\}},)"),
+    ("auth-service help URL", ENVS, "Deployment", r"-auth-service$",
+     rf"({BLANK}|\s*value: \"https://developers\.sefaria\.org/[^\"]*\")"),
     ("nginx log_format and scrub maps", ENVS, "ConfigMap", r"^nginx-conf-",
      rf"({BLANK}|\s*#.*|\s*map \$\S+ \$(uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d|request_uri_scrubbed|referer_scrubbed) \{{"
      r"|\s*\"~\*.*\" .*;|\s*default \$(request_uri|http_referer|uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d);|\s*\}|\s*log_format structured .*)"),
     ("staging sync-postgres CronJob", ("staging",), "CronJob", r"sync-postgres", r".*"),
     # Not in the plan's list: one comment line in the ClientTrafficPolicy, a no-op for Kubernetes.
     ("ClientTrafficPolicy comment", ENVS, "ClientTrafficPolicy", r".*", rf"({BLANK}|\s*# Port 80 still serves the site here.*)"),
+    # Only where nginx.disableScraping is on; not prod, so the header showing up there still fails.
+    ("non-prod X-Robots-Tag noindex", ("staging", "preprod"), "ConfigMap", r"^nginx-conf-",
+     rf"({BLANK}|\s*#.*|\s*add_header X-Robots-Tag \"noindex, nofollow\" always;)"),
+    # Prod only: staging and preprod serve "Disallow: /", and any change to that still fails.
+    # A bare "Disallow: /" is allowed because the AI-training group has one; this check sees lines, not
+    # groups, so it can't tell that one from a "Disallow: /" under "User-agent: *". Review such a diff by eye.
+    ("robots.txt crawler rules", ("prod",), "ConfigMap", r"^robots-txt-",
+     rf"({BLANK}|\s*#.*|\s*Disallow: /\S*|\s*Allow: /\S+|\s*User-agent: [\w-]+|\s*Crawl-delay: 2"
+     r"|\s*Sitemap: https://www\.sefaria\.org(\.il)?/static/sitemaps/(en|he)/sitemapindex\.xml)"),
 ]
 
 

@@ -803,7 +803,11 @@ Sefaria = extend(Sefaria, {
   },
   getPrimaryAndTranslationFromVersions: function (versions) {
     let primary, translation;
-    if (versions.length === 1) {
+    if (versions.length === 0) {
+      // No versions returned: use empty placeholders so callers can still read .text and .sources.
+      primary = { text: [] };
+      translation = { text: [] };
+    } else if (versions.length === 1) {
       primary = versions[0];
       translation = { text: [] };
     } else if (versions[0].isPrimary && !versions[1].isSource) {
@@ -1290,7 +1294,11 @@ Sefaria = extend(Sefaria, {
       }, {});
   },
   getTranslateVersionsKey: (vTitle, lang) => `${vTitle}|${lang}`,
-  deconstructVersionsKey: (versionsKey) => versionsKey.split('|'),
+  deconstructVersionsKey: (versionsKey) => {
+    // Language is the segment after the last separator, so a version title may itself contain '|'.
+    const sep = versionsKey.lastIndexOf('|');
+    return sep === -1 ? [versionsKey] : [versionsKey.slice(0, sep), versionsKey.slice(sep + 1)];
+  },
   setVersionPreference(sref, vtitle, lang) {
     if (lang !== 'en') {
       return;
@@ -1747,15 +1755,6 @@ Sefaria = extend(Sefaria, {
       throw new Error('Use of Sefaria.ref() with a callback has been deprecated in favor of Sefaria.getRef()');
     }
     return ref ? this.getRefFromCache(ref) : null;
-  },
-  openTransBannerApplies: (book, textLanguage) => {
-    /**
-     * Should we display OpenTransBanner?
-     * Return `true` if `book`s corpus is Tanakh, Mishnah or Bavli AND textLanguage isn't Hebrew
-     */
-    const applicableCorpora = ['Tanakh', 'Mishnah', 'Bavli'];
-    const currCorpus = Sefaria.index(book)?.corpus;
-    return textLanguage !== 'hebrew' && applicableCorpora.indexOf(currCorpus) !== -1;
   },
   _lookups: {},
   buildQueryString(params) {
@@ -3064,6 +3063,10 @@ Sefaria = extend(Sefaria, {
     const object = Sefaria.tocObjectByCategories(cats);
     return object ? Sefaria.util.clone(object.contents) : [];
   },
+  isSiddur: function (categories) {
+    // The Siddurim (Liturgy > Siddur) have Siddur as their last category
+    return categories?.slice(-1)[0] === 'Siddur';
+  },
   categoryAttribution: function (categories) {
     var attributions = [
       {
@@ -3130,16 +3133,22 @@ Sefaria = extend(Sefaria, {
           client: 'web',
         })
           .done((response) => {
-            if (response['error']) {
-              reject(response['error']);
-            } else {
-              if (action === 'add_saved' && !!response.created && response.created.length > 0) {
-                Sefaria.saved.items = response.created.concat(Sefaria.saved.items);
+            // A response that cannot be read rejects; an exception here would otherwise
+            // be swallowed by jQuery and leave this promise pending.
+            try {
+              if (response['error']) {
+                reject(response['error']);
               } else {
-                // delete
-                Sefaria.removeSavedItem({ ref, versions });
+                if (action === 'add_saved' && !!response.created && response.created.length > 0) {
+                  Sefaria.saved.items = response.created.concat(Sefaria.saved.items);
+                } else {
+                  // delete
+                  Sefaria.removeSavedItem({ ref, versions });
+                }
+                resolve(response);
               }
-              resolve(response);
+            } catch (error) {
+              reject(error);
             }
           })
           .fail((jqXHR, textStatus, errorThrown) => {
@@ -3153,7 +3162,12 @@ Sefaria = extend(Sefaria, {
   editProfileAPI: (partialProfile) => {
     const data = { json: JSON.stringify(partialProfile) };
     return new Promise((resolve, reject) => {
-      $.post(`${Sefaria.apiHost}/api/profile`, data, resolve);
+      $.post(`${Sefaria.apiHost}/api/profile`, data)
+        .done(resolve)
+        .fail((jqXHR, textStatus, errorThrown) => {
+          // `status`: the HTTP status, or 0 when the request never got an answer
+          reject(Object.assign(new Error(errorThrown || textStatus), { status: jqXHR?.status }));
+        });
     });
   },
   // TEMPORARY (goes with the experiments framework): no callers.
@@ -3230,10 +3244,11 @@ Sefaria = extend(Sefaria, {
     }
     return trimmed;
   },
-  saveUserHistory: function (history_item) {
+  saveUserHistory: function (history_item, { beacon = false } = {}) {
     // history_item contains:
     // `ref`, `book`, `versions`, `sheet_title`, `sheet_owner``
     // optionally: `secondary`, `he_ref`, `language`
+    // `beacon`: send with navigator.sendBeacon, for a save made while the page unloads.
     if (!Sefaria.is_history_enabled || !history_item) {
       return;
     }
@@ -3242,14 +3257,17 @@ Sefaria = extend(Sefaria, {
       h.time_stamp = Sefaria.util.epoch_time();
     }
     if (Sefaria._uid) {
-      $.post(
-        Sefaria.apiHost + '/api/profile/sync?no_return=1&annotate=1',
-        { user_history: JSON.stringify(history_item_array) },
-        (data) => {
+      const syncUrl = `${Sefaria.apiHost}/api/profile/sync?no_return=1`;
+      const user_history = JSON.stringify(history_item_array);
+      if (beacon && navigator.sendBeacon) {
+        // A beacon can't set the CSRF header, so the token goes in the form body.
+        navigator.sendBeacon(syncUrl, new URLSearchParams({ user_history, csrfmiddlewaretoken: getCsrfToken() }));
+      } else {
+        $.post(`${syncUrl}&annotate=1`, { user_history }, (data) => {
           // Insert new items to beginning of history
           Sefaria.userHistory.items = data.created.concat(Sefaria.userHistory.items);
-        }
-      );
+        });
+      }
     } else {
       // we need to get the heRef for each history item
       Promise.all(
@@ -3258,20 +3276,26 @@ Sefaria = extend(Sefaria, {
           .map(
             (h) =>
               new Promise((resolve, reject) => {
-                Sefaria.getRef(h.ref).then((oref) => {
-                  h.he_ref = oref.heRef;
-                  resolve(h);
-                });
+                Sefaria.getRef(h.ref)
+                  .then((oref) => {
+                    h.he_ref = oref.heRef;
+                    resolve(h);
+                  })
+                  .catch(reject);
               })
           )
-      ).then((new_hist_array) => {
-        const cookie = Sefaria._inBrowser ? $.cookie : Sefaria.util.cookie;
-        const user_history_cookie = cookie('user_history');
-        const user_history = user_history_cookie ? JSON.parse(user_history_cookie) : [];
-        const trimmed = Sefaria._trimUserHistoryForCookie(new_hist_array.concat(user_history));
-        cookie('user_history', JSON.stringify(trimmed), { path: '/' });
-        Sefaria.userHistory.items = trimmed;
-      });
+      )
+        .then((new_hist_array) => {
+          const cookie = Sefaria._inBrowser ? $.cookie : Sefaria.util.cookie;
+          const user_history_cookie = cookie('user_history');
+          const user_history = user_history_cookie ? JSON.parse(user_history_cookie) : [];
+          const trimmed = Sefaria._trimUserHistoryForCookie(new_hist_array.concat(user_history));
+          cookie('user_history', JSON.stringify(trimmed), { path: '/' });
+          Sefaria.userHistory.items = trimmed;
+        })
+        .catch((error) => {
+          console.error('Could not record user history for a signed-out viewer', error);
+        });
     }
     Sefaria.last_place = history_item_array.filter((x) => !x.secondary).concat(Sefaria.last_place); // while technically we should remove dup. books, this list is only used on client
   },
@@ -3326,12 +3350,25 @@ Sefaria = extend(Sefaria, {
             reject(e);
           },
         });
+      } else {
+        reject('notSignedIn');
       }
     });
   },
   lastPlaceForText: function (title) {
     // Return the most recently visited item for text `title` or undefined if `title` is not present in last_place.
     return Sefaria.last_place.find((x) => x.book === title);
+  },
+  _lastPlaceLoaded: {},
+  loadLastPlaceForText: async function (title) {
+    // Loads the user's last place in text `title` into last_place. Resolves when it is available to lastPlaceForText.
+    if (!Sefaria._uid || Sefaria._lastPlaceLoaded[title]) {
+      return;
+    }
+    const params = { book: title, last_place: 1, secondary: 0, limit: 1 };
+    const items = await Sefaria.apiRequestWithBody('/api/profile/user_history', params, null, 'GET');
+    Sefaria._lastPlaceLoaded[title] = true;
+    Sefaria.last_place = Sefaria.last_place.concat(items);
   },
   _topicList: null,
   topicList: function (callback) {
@@ -4421,6 +4458,7 @@ Sefaria.unpackBaseProps = function (props) {
     '_email',
     'slug',
     'is_moderator',
+    'show_unreleased',
     'is_editor',
     'is_sustainer',
     'donor_status',
@@ -4435,9 +4473,10 @@ Sefaria.unpackBaseProps = function (props) {
     'notifications',
     'saved',
     'userHistory',
-    'last_place',
     'interfaceLang',
     'countryCode',
+    'siddurId',
+    'siddurBooks',
     'multiPanel',
     'community',
     'followRecommendations',
@@ -4528,6 +4567,7 @@ Sefaria.resetCache = function () {
 
   // Caches that are user-level or can grow unbounded
   this.last_place = []; // Code smell: user state stored in library
+  this._lastPlaceLoaded = {};
   this._parseRef = {};
   this._texts = {};
   this._textsStore = {};

@@ -6,8 +6,8 @@ what the auth service work must and must not render:
 - Off: no auth-service object, no x-sefaria-* header handling, and no x-sefaria-* nginx log fields.
 - On: the listener strips client-sent x-sefaria-* headers, so a fail-open pass cannot carry a forged tier or project;
   nginx logs the x-sefaria-* fields that ext_authz sets; ext_authz fails open with an explicit timeout.
-- Phase 1 policy, per environment file: mode observe, ext_authz fails open, no rate limiting; the flag-on render hands
-  the auth service container the same mode. A self-test proves the policy check rejects a prod copy set to enforce.
+- Phase 1 policy, per environment file: mode enforce, ext_authz fails open, no rate limiting; the flag-on render hands
+  the auth service container the same mode. A self-test proves the policy check rejects a prod copy set to observe.
 - Both: the nginx access log records the scrubbed request URI and referer, never the raw ones, and no key header.
 
 Needs helm and PyYAML. Run from the repository root: python3 helm-chart/sefaria/tests/auth_service_render_test.py
@@ -24,6 +24,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 CHART = ROOT / "helm-chart" / "sefaria"
 ENVS = ("staging", "preprod", "prod")
+# What each env file ships, changed only on purpose: staging rehearses every prod step first, so it is turned on before
+# preprod and prod (Yotam, 2026-11-18). A flip here must come with the flip in envs/<env>/helmrelease.yaml.
+SHIPPED_ENABLED = {"staging": True, "preprod": True, "prod": True}
+# The auth service's mode per env file, with the same rule: staging enforces on the gated paths first (R4).
+SHIPPED_MODE = {"staging": "enforce", "preprod": "enforce", "prod": "enforce"}
 SEFARIA_HEADERS = {
     "x-sefaria-tier",
     "x-sefaria-project",
@@ -60,6 +65,9 @@ def render(release, enabled):
         if enabled:
             # A release writes the image tag; rendering with the flag on fails without one.
             args += ["--set", "authService.enabled=true", "--set", "authService.image.tag=render-test"]
+        else:
+            # The off render is the rollback path (enabled: false), whatever the env file ships.
+            args += ["--set", "authService.enabled=false"]
         result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode != 0:
         sys.exit(f"helm template failed for {release['metadata']['name']} (enabled={enabled}):\n{result.stderr}")
@@ -197,12 +205,12 @@ def check_on(env, objects):
     check_log_format_never_logs_a_key(where, log_format, allowed)
 
 
-def policy_problems(release):
+def policy_problems(release, mode="enforce"):
     """What is wrong with this env file's authService values for phase 1 (empty list: nothing)."""
     auth = release["spec"]["values"]["authService"]
     problems = []
-    if auth.get("mode") != "observe":
-        problems.append(f"authService.mode is {auth.get('mode')!r}, not 'observe'")
+    if auth.get("mode") != mode:
+        problems.append(f"authService.mode is {auth.get('mode')!r}, not {mode!r}")
     if (auth.get("extAuth") or {}).get("failOpen") is not True:
         problems.append("authService.extAuth.failOpen is not true")
     if (auth.get("rateLimit") or {}).get("enabled") is not False:
@@ -211,31 +219,32 @@ def policy_problems(release):
 
 
 def self_test_policy_check():
-    """A temp copy of the prod env file with mode enforce must be rejected, or the policy check proves nothing."""
+    """A temp copy of the prod env file with mode observe must be rejected, or the policy check proves nothing."""
     prod = helm_release("prod")
-    prod["spec"]["values"]["authService"]["mode"] = "enforce"
+    prod["spec"]["values"]["authService"]["mode"] = "observe"
     with tempfile.NamedTemporaryFile("w", suffix=".yaml") as copy:
         yaml.safe_dump(prod, copy)
         copy.flush()
         mutated = helm_release("prod", copy.name)
     problems = policy_problems(mutated)
     check(
-        any("mode" in p for p in problems), "self-test: a prod copy with mode enforce is rejected by the policy check"
+        any("mode" in p for p in problems), "self-test: a prod copy with mode observe is rejected by the policy check"
     )
     check(not policy_problems(helm_release("prod")), "self-test: the real prod file passes the same policy check")
 
 
 def check_release_rules(env, release, rendered_on):
     values = release["spec"]["values"]
-    problems = policy_problems(release)
-    check(not problems, f"{env}: phase 1 policy: mode observe, failOpen true, rateLimit off ({'; '.join(problems)})")
+    mode = SHIPPED_MODE[env]
+    problems = policy_problems(release, mode)
+    check(not problems, f"{env}: phase 1 policy: mode {mode}, failOpen true, rateLimit off ({'; '.join(problems)})")
     deployment = find(rendered_on, "Deployment", r"-auth-service$")
     container_env = {
         e["name"]: e.get("value") for e in deployment[0]["spec"]["template"]["spec"]["containers"][0]["env"]
     }
     check(
-        container_env.get("AUTH_MODE") == "observe",
-        f"{env} on: the auth-service container runs with AUTH_MODE={container_env.get('AUTH_MODE')!r} (want 'observe')",
+        container_env.get("AUTH_MODE") == mode,
+        f"{env} on: the auth-service container runs with AUTH_MODE={container_env.get('AUTH_MODE')!r} (want {mode!r})",
     )
     # Phase 1 ships no 429s (D3): prod has no rate-limit backend, and the templates are untested on a cluster.
     check(
@@ -253,21 +262,25 @@ def check_release_rules(env, release, rendered_on):
             len(budgets) == 1 and budgets[0]["spec"].get("minAvailable") == 1,
             f"{env} on: a PodDisruptionBudget keeps one auth-service pod up",
         )
-    if env == "preprod":
-        # preprod migrates prod's shared database. A developer project created there before prod runs this release
-        # cannot be deleted by prod's older code, so the flag stays off on preprod until prod runs the release. Turn it
-        # on (and relax this check) only then.
-        local_settings = find(rendered_on, "ConfigMap", r"^local-settings-preprod$")
+    if env in ("staging", "preprod", "prod"):
+        # Developer settings are on in every env, for every logged-in user.
+        local_settings = find(rendered_on, "ConfigMap", rf"^local-settings-{values['deployEnv']}$")
+        data = local_settings[0]["data"] if len(local_settings) == 1 else {}
         check(
-            len(local_settings) == 1 and str(local_settings[0]["data"].get("DEVELOPER_SETTINGS_ENABLED")) == "False",
-            f"{env}: developer settings stay off until prod runs the same release",
+            str(data.get("DEVELOPER_SETTINGS_ENABLED")) == "True"
+            and str(data.get("DEVELOPER_SETTINGS_STAFF_ONLY")) == "False",
+            f"{env}: developer settings are on for everyone, not only staff",
         )
 
 
 def main():
     for env in ENVS:
         release = helm_release(env)
-        check(release["spec"]["values"]["authService"]["enabled"] is False, f"{env}: ships authService.enabled false")
+        shipped = SHIPPED_ENABLED[env]
+        check(
+            release["spec"]["values"]["authService"]["enabled"] is shipped,
+            f"{env}: ships authService.enabled {str(shipped).lower()}",
+        )
         check_off(env, render(release, enabled=False))
         rendered_on = render(release, enabled=True)
         check_on(env, rendered_on)

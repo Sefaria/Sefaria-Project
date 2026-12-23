@@ -17,7 +17,7 @@ from sefaria.settings import CELERY_ENABLED, USE_VARNISH
 from sefaria.system.exceptions import InputError
 
 if USE_VARNISH:
-    from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
+    from sefaria.system.varnish.wrapper import invalidate_ref
 
 
 def modify_text(user, oref, vtitle, lang, text, vsource=None, direction=None, **kwargs):
@@ -293,7 +293,8 @@ def count_and_index(oref, lang, vtitle, to_count=1):
     if to_count:
         count_segments(oref.index)
 
-    if SEARCH_INDEX_ON_SAVE:
+    # unreleased texts must never reach shared search
+    if SEARCH_INDEX_ON_SAVE and not model.text.is_unreleased_version(oref.index, vtitle, lang):
         model.IndexQueue(
             {
                 "ref": oref.normal(),
@@ -346,6 +347,8 @@ def update(user, klass, attrs, **kwargs):
             obj = klass().load_by_id(attrs[klass.id_field])
         else:
             obj = klass().load({klass.criteria_field: attrs[klass.criteria_field]})
+    if obj is None:
+        raise InputError(f"{klass.__name__} record not found for update")
     old_dict = obj.contents(**kwargs)
     obj.load_from_dict(attrs).save()
     model.log_update(user, klass, old_dict, obj.contents(**kwargs), **kwargs)

@@ -20,6 +20,11 @@ import EditCollectionPage from './EditCollectionPage';
 import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
+import { trackPreferencesOpened } from './mySiddurAnalytics';
+import MySiddur from './MySiddur';
+import MySiddurMenuNote from './MySiddurMenuNote';
+import { offeredSiddur } from './sefaria/siddur';
+import { isTextMode, isViewingText } from './sefaria/panelMode';
 import UserStats from './UserStats';
 import SettingsPage, { EmailConfirmedPage, EmailLinkPage } from './SettingsPage';
 import ModeratorToolsPanel from './ModeratorToolsPanel';
@@ -63,11 +68,7 @@ class ReaderPanel extends Component {
   }
   conditionalSetTextData() {
     this.setState({ data: null });
-    if (
-      this.state.mode === 'Text' ||
-      this.state.mode === 'TextAndConnections' ||
-      this.state.connectionsMode === 'Advanced Tools'
-    ) {
+    if (isTextMode(this.state.mode) || this.state.connectionsMode === 'Advanced Tools') {
       const ref = this.state.currentlyVisibleRef;
       Sefaria.getTextFromCurrVersions(
         ref,
@@ -423,6 +424,16 @@ class ReaderPanel extends Component {
       navigationTopicTitle: null,
       topicTitle: null,
     });
+  }
+  refBeingRead() {
+    // The ref the reader is actually looking at. Scrolling sets currentlyVisibleRef to the section only, and the
+    // segment being read to highlightedRefs: that segment while it is inside the section, else the section.
+    const section = this.state.currentlyVisibleRef;
+    const segment = (this.state.highlightedRefs || [])[0];
+    if (section && segment && segment.startsWith(section) && /^[ :]\d/.test(segment.slice(section.length))) {
+      return segment;
+    }
+    return section || this.currentRef();
   }
   setNavigationCategories(categories) {
     this.conditionalSetState({ navigationCategories: categories });
@@ -817,7 +828,7 @@ class ReaderPanel extends Component {
     };
     const contextContentLang = { language: this.getContentLanguageOverrideStateful() };
 
-    if (this.state.mode === 'Text' || this.state.mode === 'TextAndConnections') {
+    if (isTextMode(this.state.mode)) {
       const oref = Sefaria.parseRef(this.state.refs[0]);
       const showHighlight = this.state.showHighlight || this.state.highlightedRefs.length > 1;
       const index = oref && oref.index ? Sefaria.index(oref.index) : null;
@@ -1178,7 +1189,7 @@ class ReaderPanel extends Component {
     } else if (this.state.menuOpen === 'editCollection') {
       menu = <EditCollectionPage initialData={this.state.collectionData} />;
     } else if (this.state.menuOpen === 'developerEmailConfirmed') {
-      menu = <EmailConfirmedPage />;
+      menu = <EmailConfirmedPage link={this.state.developerEmailLink} />;
     } else if (this.state.menuOpen === 'developerEmailLink') {
       menu = <EmailLinkPage link={this.state.developerEmailLink} />;
     } else if (this.state.menuOpen === 'user_stats') {
@@ -1266,6 +1277,7 @@ class ReaderPanel extends Component {
       this.state.mode === 'Sheet' ||
       this.state.menuOpen ||
       this.props.hideNavHeader;
+    const siddurBook = isViewingText(this.state) ? offeredSiddur(this.currentBook()) : null;
     return (
       <ReaderPanelContext.Provider value={readerPanelContextData}>
         <div
@@ -1287,7 +1299,6 @@ class ReaderPanel extends Component {
               sheetTitle={sheetTitle}
               currentMode={this.currentMode.bind(this)}
               currentCategory={this.currentCategory}
-              currentBook={this.currentBook.bind(this)}
               currVersions={this.state.currVersions}
               multiPanel={this.props.multiPanel}
               settings={this.state.settings}
@@ -1310,6 +1321,7 @@ class ReaderPanel extends Component {
               closePanel={this.props.closePanel}
               toggleLanguage={this.toggleLanguage}
               interfaceLang={this.props.interfaceLang}
+              siddurBook={siddurBook}
               toggleSignUpModal={this.props.toggleSignUpModal}
               historyObject={this.props.getHistoryObject(this.state, this.props.hasSidebar)}
               connectionData={this.state.connectionData}
@@ -1328,6 +1340,12 @@ class ReaderPanel extends Component {
           ) : null}
 
           {menu}
+          <MySiddur
+            book={siddurBook}
+            currentRef={siddurBook ? this.refBeingRead() : null}
+            openURL={this.props.openURL}
+            onAuthNavigate={this.props.onAuthNavigate}
+          />
           {/* Guide overlay - currently only shows on the sheets editor but can be extended for other guide types */}
           {(() => {
             const guideType = this.getGuideType();
@@ -1347,6 +1365,7 @@ class ReaderPanel extends Component {
   }
 }
 ReaderPanel.propTypes = {
+  onAuthNavigate: PropTypes.func, // ReaderApp.handleAuthNavigate
   initialState: PropTypes.object,
   interfaceLang: PropTypes.string,
   setCentralState: PropTypes.func,
@@ -1399,15 +1418,56 @@ ReaderPanel.propTypes = {
   topicTestVersion: PropTypes.string,
 };
 
+// Books whose "Change translation" button has already been reported as shown since the page loaded, in any panel.
+// The button is redrawn often (language toggle, menus, the mobile connections panel), so its own lifetime can't be used.
+const booksWithTranslationButtonShown = new Set();
+
 class ReaderControls extends Component {
   // The Header of a Reader panel when looking at a text
   // contains controls for display, navigation etc.
   constructor(props) {
     super(props);
     this.state = {
-      displayVersionTitle: {}, // lang codes as keys and version title to display in header as values. prefers shortVersionTitle when available but falls back on versionTitle
+      lastData: null, // see getDerivedStateFromProps
+      versionTooltip: null, // the full version line, while it is hovered and cut off with "…"
     };
+    this.versionRef = React.createRef();
   }
+  // `data` is null for a moment each time a section loads. Until the new text arrives, the version title and the
+  // "Change translation" link stay as they were for the last one.
+  static getDerivedStateFromProps({ data }) {
+    return data ? { lastData: data } : null;
+  }
+  // A version name that doesn't fit ends in "…"; hovering it shows the whole name in the page's tooltip.
+  // Measured on hover, the only time it's needed, so window and panel resizes need no tracking.
+  // Screen readers already get the whole name from the text. Escape hides the tooltip (WCAG 1.4.13).
+  showVersionTooltip = (e) => {
+    if (e?.pointerType === 'touch') {
+      return; // a tap has no hover to end, so the tooltip would stay
+    }
+    const el = this.versionRef.current;
+    if (el?.scrollWidth > el?.clientWidth + 1) {
+      // Category attribution and version title, as separate words
+      const text = [...el.children]
+        .map((child) => child.textContent.trim())
+        .filter(Boolean)
+        .join(' ');
+      this.setState({ versionTooltip: text });
+      document.addEventListener('keydown', this.hideVersionTooltipOnEscape, true);
+    }
+  };
+  hideVersionTooltip = () => {
+    document.removeEventListener('keydown', this.hideVersionTooltipOnEscape, true);
+    if (this.state.versionTooltip) {
+      this.setState({ versionTooltip: null });
+    }
+  };
+  hideVersionTooltipOnEscape = (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation(); // runs first (capture), so the panel's own Escape doesn't close the panel
+      this.hideVersionTooltip();
+    }
+  };
   openTextConnectionsPanel(e) {
     e.preventDefault();
     if (!this.props.hasSidebar) {
@@ -1425,55 +1485,47 @@ class ReaderControls extends Component {
     // maybe one day sheets will have versions (e.g Nachama) but for now, let's ignore that possibility
     return !props.sheetID && (props.settings.language === 'english' || props.settings.language === 'bilingual');
   }
-  setDisplayVersionTitle(version) {
-    const en = version.shortVersionTitle || version.versionTitle;
-    this.setState({
-      displayVersionTitle: {
-        en,
-        he: version.shortVersionTitleInHebrew || en,
-      },
-    });
-  }
-  loadTranslations() {
+  getTranslation() {
     /**
-     * Preload translation versions to get shortVersionTitle to display
+     * The translation on screen: its title for the header (the short one when there is one), and whether the text has
+     * another translation to change to. null when there is no translation, or the text is merged from several versions.
      */
-    const data = this.props.data;
-    if (!data) {
-      return;
+    const data = this.state.lastData;
+    if (!data || data.sources) {
+      return null;
     }
-    if (data.sources) {
-      // merged version from API
-      this.setDisplayVersionTitle({});
-      return;
+    const translations = Object.values(data.available_versions || {}).filter((version) => !version.isSource);
+    const version = translations.find((version) => version.versionTitle === data.versionTitle);
+    if (!version) {
+      return null;
     }
-    for (const version of Object.values(data.available_versions)) {
-      if (!version.isSource && version.versionTitle === data.versionTitle) {
-        this.setDisplayVersionTitle(version);
-        break;
-      }
-    }
+    const en = version.shortVersionTitle || version.versionTitle;
+    return {
+      title: this.props.settings.language === 'hebrew' ? version.shortVersionTitleInHebrew || en : en,
+      hasOthers: translations.length > 1,
+    };
   }
+  // Sends element_shown once per book: the analytics tracker listens higher up, so stopping the event here keeps
+  // a book that was already reported from reaching it
+  onTranslationButtonShown = (e) => {
+    const book = this.state.lastData.indexTitle;
+    if (booksWithTranslationButtonShown.has(book)) {
+      e.stopPropagation();
+    }
+    booksWithTranslationButtonShown.add(book);
+  };
+  // A ref callback, because React has no prop for the tracker's custom scrollIntoView event
+  listenForTranslationButtonShown = (el) => {
+    el?.addEventListener('scrollIntoView', this.onTranslationButtonShown);
+  };
   openTranslations() {
     this.props.openConnectionsPanel([this.props.currentRef], { connectionsMode: 'Translations' });
-  }
-  componentDidMount() {
-    this.loadTranslations();
-  }
-  componentDidUpdate(prevProps, prevState) {
-    if (
-      this.props.data &&
-      (this.shouldShowVersion() !== this.shouldShowVersion(prevProps) ||
-        this.props.data.versionTitle !== prevProps.data?.versionTitle ||
-        this.props.currentRef !== prevProps.currentRef)
-    ) {
-      this.loadTranslations();
-    }
   }
   componentWillUnmount() {
     if (this.state.runningQuery) {
       this.state.runningQuery.cancel();
     }
+    document.removeEventListener('keydown', this.hideVersionTooltipOnEscape, true);
   }
   stopPropagation(e) {
     e.stopPropagation();
@@ -1503,11 +1555,15 @@ class ReaderControls extends Component {
     const mode = this.props.currentMode();
     const hideHeader = !this.props.multiPanel && mode === 'Connections';
     const connectionsHeader = this.props.multiPanel && mode === 'Connections';
-    let displayVersionTitle =
-      this.props.settings.language === 'hebrew' ? this.state.displayVersionTitle.he : this.state.displayVersionTitle.en;
+    const translation = this.getTranslation();
+    let displayVersionTitle = translation?.title;
     if (categoryAttribution && displayVersionTitle) {
       displayVersionTitle = `(${displayVersionTitle})`;
     }
+    const { lastData } = this.state;
+    const isSiddur = Sefaria.isSiddur(lastData?.categories);
+    const changeTranslationLabel = Sefaria._('reader_controls.change_translation');
+    const changeTranslationShortLabel = Sefaria._('reader_controls.change_translation_short');
     const url = this.props.sheetID
       ? '/sheets/' + this.props.sheetID
       : data
@@ -1539,18 +1595,15 @@ class ReaderControls extends Component {
         className={readerTextTocClasses}
         onClick={this.props.sheetID ? this.openSheetConnectionsPanel : this.openTextConnectionsPanel}
       >
-        <div
-          className={'readerTextTocBox' + (this.props.sheetID ? ' sheetBox' : '')}
-          role="heading"
-          aria-level="1"
-          aria-live="polite"
-        >
+        {/* The h1 is the heading. The title and the version line are announced when they change; the
+            "Change translation" button is in neither, so it isn't read as part of the heading or announced */}
+        <div className={'readerTextTocBox' + (this.props.sheetID ? ' sheetBox' : '')}>
           <a
             href={url}
             data-target-module={this.props.sheetID ? Sefaria.VOICES_MODULE : Sefaria.LIBRARY_MODULE}
             aria-label={'Show Connection Panel contents for ' + title}
           >
-            <div className="readerControlsTitle">
+            <div className="readerControlsTitle" aria-live="polite">
               {this.props.sheetID ? <img src={'/static/img/sheet.svg'} className="sheetTocIcon" alt="" /> : null}
               {this.props.sheetID ? (
                 <h1 style={{ direction: Sefaria.hebrew.isHebrew(title) ? 'rtl' : 'ltr' }}>{title}</h1>
@@ -1563,15 +1616,56 @@ class ReaderControls extends Component {
                 </h1>
               )}
             </div>
-            <div className="readerTextVersion">
-              {categoryAttribution ? <CategoryAttribution categories={data.categories} linked={false} /> : null}
-              {this.shouldShowVersion() && displayVersionTitle ? (
-                <span className="readerTextVersion">
-                  <span className="en">{displayVersionTitle}</span>
-                </span>
-              ) : null}
-            </div>
           </a>
+          <div className="readerTextVersionRow">
+            <span
+              className={classNames('readerTextVersionTip', { 'tooltip-toggle': !!this.state.versionTooltip })}
+              aria-live="polite"
+              data-tooltip={this.state.versionTooltip || undefined}
+              onPointerEnter={this.showVersionTooltip}
+              onPointerLeave={this.hideVersionTooltip}
+            >
+              <span className="readerTextVersionLine" dir="auto" ref={this.versionRef}>
+                {categoryAttribution && <CategoryAttribution categories={data.categories} linked={false} />}
+                {this.shouldShowVersion() && displayVersionTitle && (
+                  <span className="readerTextVersion">
+                    <span className="en">{displayVersionTitle}</span>
+                  </span>
+                )}
+              </span>
+            </span>
+            {this.shouldShowVersion() && displayVersionTitle && !isSiddur && translation.hasOthers && (
+              // Replaces the "Want to change the translation?" banner.
+              // Mobile shows the short label; the button's name is always the full one.
+              // The key gives each book a new button, so the analytics tracker checks again whether it is on screen.
+              <button
+                key={lastData.indexTitle}
+                ref={this.listenForTranslationButtonShown}
+                type="button"
+                className="changeTranslationLink"
+                aria-label={changeTranslationLabel}
+                data-anl-event="element_clicked:click|element_shown:scrollIntoView"
+                data-anl-flow="reader"
+                data-anl-element_type="link"
+                data-anl-element_value="change_translation"
+                data-anl-item_type="translation"
+                data-anl-item_id={lastData.versionTitle} // the full title, as in onClick_select_version
+                data-anl-book={lastData.indexTitle}
+                data-anl-category={lastData.categories?.[0]} // e.g. Tanakh for Rashi on Genesis
+                onClick={(e) => {
+                  e.stopPropagation(); // don't also open the connections panel from the title area
+                  this.openTranslations();
+                }}
+              >
+                <span className="changeTranslationLong" aria-hidden="true">
+                  {changeTranslationLabel}
+                </span>
+                <span className="changeTranslationShort" aria-hidden="true">
+                  {changeTranslationShortLabel}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -1581,35 +1675,50 @@ class ReaderControls extends Component {
         <div className="leftButtons">
           {this.props.multiPanel ? <CloseButton onClick={this.props.closePanel} /> : null}
           {this.props.multiPanel ? null : <MenuButton onClick={this.props.openMobileNavMenu} />}
+          {this.props.multiPanel ? null : <MySiddurMenuNote anchorSelector=".readerNavMenuMenuButton" />}
           <SaveButton placeholder={true} />
         </div>
       );
 
-    const displaySettingsButton = <DisplaySettingsButton />;
-    let displaySettingsMenu = <ReaderDisplayOptionsMenu />;
+    // Siddur text pages (My Siddur on): one settings button replaces the bookmark and the A/Aleph. It opens the same
+    // display menu, with a My Siddur section at the bottom. A hidden bookmark keeps the title centred against the
+    // left buttons.
+    const { siddurBook } = this.props;
+    const displaySettingsButton = siddurBook ? (
+      <DisplaySettingsButton
+        icon={<span className="mySiddurSettingsIcon" aria-hidden="true" />}
+        altText={Sefaria._('my_siddur.preferences')}
+        className="mySiddurSettingsButton"
+      />
+    ) : (
+      <DisplaySettingsButton />
+    );
+    let displaySettingsMenu = <ReaderDisplayOptionsMenu siddurBook={siddurBook} />;
     let rightControls =
       hideHeader || connectionsHeader ? null : (
         <div className="rightButtons">
           {this.props.showGuide && <GuideButton onShowGuide={this.props.showGuide} tooltip={true} />}
-          <SaveButton
-            historyObject={this.props.historyObject}
-            tooltip={true}
-            toggleSignUpModal={this.props.toggleSignUpModal}
-          />
-          <DropdownMenu positioningClass="readerDropdownMenu" buttonComponent={displaySettingsButton}>
+          {siddurBook ? (
+            <SaveButton placeholder={true} />
+          ) : (
+            <SaveButton
+              historyObject={this.props.historyObject}
+              tooltip={true}
+              toggleSignUpModal={this.props.toggleSignUpModal}
+            />
+          )}
+          <DropdownMenu
+            positioningClass="readerDropdownMenu"
+            buttonComponent={displaySettingsButton}
+            onOpen={siddurBook ? trackPreferencesOpened : null}
+          >
             {displaySettingsMenu}
           </DropdownMenu>
         </div>
       );
-    const openTransBannerApplies = () =>
-      Sefaria.openTransBannerApplies(this.props.currentBook(), this.props.settings.language);
     let banner =
       hideHeader || connectionsHeader ? null : (
-        <TextColumnBannerChooser
-          setTranslationLanguagePreference={this.props.setTranslationLanguagePreference}
-          openTranslations={this.openTranslations}
-          openTransBannerApplies={openTransBannerApplies}
-        />
+        <TextColumnBannerChooser setTranslationLanguagePreference={this.props.setTranslationLanguagePreference} />
       );
     const classes = classNames({
       readerControls: 1,
@@ -1647,7 +1756,6 @@ ReaderControls.propTypes = {
   closeMenus: PropTypes.func.isRequired,
   currentMode: PropTypes.func.isRequired,
   currentCategory: PropTypes.func.isRequired,
-  currentBook: PropTypes.func.isRequired,
   onError: PropTypes.func.isRequired,
   closePanel: PropTypes.func,
   toggleLanguage: PropTypes.func,
@@ -1663,6 +1771,8 @@ ReaderControls.propTypes = {
   setTranslationLanguagePreference: PropTypes.func.isRequired,
   backButtonSettings: PropTypes.object,
   showTips: PropTypes.func,
+  siddurBook: PropTypes.string, // the siddur whose text is showing, when My Siddur is on
 };
 
+export { ReaderControls };
 export default ReaderPanel;

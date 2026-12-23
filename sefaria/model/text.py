@@ -24,6 +24,7 @@ import bleach
 import re2 as re
 import regex
 from bs4 import BeautifulSoup
+from pymongo.errors import OperationFailure
 
 import sefaria.system.cache as scache
 from django_topics.models.topic import Topic as DjangoTopic
@@ -32,6 +33,7 @@ from sefaria.system.cache import gen_cache
 from sefaria.system.database import db
 from sefaria.system.exceptions import (
     BookNameError,
+    BuildDegradationError,
     ComplexBookLevelRefError,
     DictionaryEntryNotFoundError,
     IndexSchemaError,
@@ -118,6 +120,7 @@ class AbstractIndex:
         vs = self.versionState()
         content_nodes = self.nodes.get_leaf_nodes()
         for c in content_nodes:
+            sections = None
             try:
                 state_ja = vs.state_node(c).ja("all")
                 for indxs in state_ja.non_empty_sections():
@@ -215,6 +218,56 @@ class TocSerializationOptions:
     include_authors: bool = False
 
 
+def unreleased_index_titles(titles):
+    """
+    Which of `titles` (primary titles) belong to unreleased Indexes. Reads db.index directly,
+    so it works in public processes, where those Indexes are invisible.
+    """
+    titles = [t for t in titles if t]
+    if not titles:
+        return set()
+    return set(db.index.distinct("title", {"title": {"$in": titles}, "unreleased": True}))
+
+
+def unreleased_category_path(path):
+    """The topmost unreleased Category among `path` and its ancestors, or None. Reads db.category directly."""
+    paths = [list(path[:i]) for i in range(1, len(path or []) + 1)]
+    if not paths:
+        return None
+    hidden = [c["path"] for c in db.category.find({"path": {"$in": paths}, "unreleased": True}, {"path": 1})]
+    return min(hidden, key=len) if hidden else None
+
+
+def is_unreleased_version(index, version_title, lang):
+    """
+    True if the version of `index` called `version_title` in `lang` (the legacy "en"/"he", which with the
+    title and versionTitle identifies a version), or the book itself, is unreleased. Reads db.texts
+    directly, so it works in public processes, where those versions are invisible.
+    """
+    if index.is_unreleased():
+        return True
+    query = {"title": index.title, "versionTitle": version_title, "language": lang, "unreleased": True}
+    return db.texts.find_one(query, {"_id": 1}) is not None
+
+
+def unreleased_full_titles(lang, exclude_id=None):
+    """
+    Every title in `lang` that an unreleased Index answers to: the full titles of all its nodes, as the library
+    would know them. Public processes can't see these books, so the library can't answer for them.
+    Builds each unreleased Index from db.index; there are few of them.
+    """
+    query = {"unreleased": True}
+    if exclude_id is not None:
+        query["_id"] = {"$ne": exclude_id}
+    titles = set()
+    for raw in db.index.find(query):
+        try:
+            titles.update(Index(raw).all_titles(lang))
+        except Exception:  # one broken hidden record must not block every public book save
+            logger.exception("Could not build unreleased Index for the title check", title=raw.get("title"))
+    return titles
+
+
 class Index(abst.AbstractMongoRecord, AbstractIndex):
     """
     Index objects define the names and structure of texts stored in the system.
@@ -256,7 +309,18 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
         "dedication",  # (dict) Dedication texts, keyed by language
         "hidden",  # (bool) Default false.  If not present, Index is visible in all TOCs.  True value hides the text in the main TOC, but keeps it in the search toc.
         "corpora",  # (list[str]) List of corpora that this index is included in. Currently these are just strings without validation. First element is used to group texts for determining version preference within a corpus.
+        "unreleased",  # (bool) Default false.  True hides the book from every process where SHOW_UNRELEASED_CONTENT is False. Set it on the very first save; it can later be cleared (published), never set again.
     ]
+    has_release_flag = True
+
+    def _unreleased_parent(self):
+        hidden_bases = unreleased_index_titles(getattr(self, "base_text_titles", None) or [])
+        if hidden_bases:
+            return f"its base text {sorted(hidden_bases)[0]}"
+        hidden_path = unreleased_category_path(getattr(self, "categories", None) or [])
+        if hidden_path:
+            return "its category {}".format("/".join(hidden_path))
+        return None
 
     def __str__(self):
         return f"Index: {self.title}"
@@ -795,6 +859,11 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
             except BookNameError:
                 raise InputError("Base Text Titles must point to existing texts in the system.")
 
+        if self.is_unreleased():
+            for place_key in ["compPlace", "pubPlace"]:  # the Index save hook would write these to public Place records
+                if getattr(self, place_key, None):
+                    raise InputError(f"Unreleased books may not set {place_key}.")
+
         from sefaria.model import Category
 
         if not Category().load({"path": self.categories}):
@@ -830,6 +899,12 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
             # Make sure all titles are unique
             for lang in ["en", "he"]:
                 all_titles = self.all_titles(lang)
+                # Unreleased books are invisible to the library in public mode, so check their titles explicitly.
+                hidden_titles = (
+                    set()
+                    if abst.show_unreleased_content()
+                    else unreleased_full_titles(lang, exclude_id=getattr(self, "_id", None))
+                )
                 """
                 # Note: Because these titles come from the keys of TitledTreeNode.titleDict(), there's no possibility for name collision.
                 # todo: actually test for name collision
@@ -839,6 +914,8 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
                             raise InputError(u'The title {} occurs twice in this Index record'.format(title))
                 """
                 for title in all_titles:
+                    if title in hidden_titles:
+                        raise InputError(f'A text called "{title}" already exists.')
                     existing = library.get_schema_node(title, lang)
                     existing_index = existing.index if existing else Index().load({"title": title})
                     if (
@@ -1391,6 +1468,15 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
 
     history_noun = "text"
     collection = "texts"
+
+    has_release_flag = True
+
+    def _unreleased_parent(self):
+        title = getattr(self, "title", None)
+        if title and unreleased_index_titles([title]):
+            return f"its book {title}"
+        return None
+
     content_attr = "chapter"
     track_pkeys = True
     pkeys = ["title", "direction", "versionTitle"]
@@ -1431,10 +1517,18 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
         "purchaseInformationImage",
         "purchaseInformationURL",
         "hasManuallyWrappedRefs",  # true for texts where refs were manually wrapped in a-tags. no need to run linker at run-time.
+        "unreleased",  # (bool) unreleased version, hidden where SHOW_UNRELEASED_CONTENT is False. Set automatically for versions of unreleased books.
     ]
 
     def __str__(self):
         return f"Version: {self.title} <{self.versionTitle}>"
+
+    @classmethod
+    def metadata_projection(cls):
+        """A Mongo projection of every attribute of a Version except its content."""
+        projection = dict.fromkeys(cls.required_attrs + cls.optional_attrs, 1)
+        del projection[cls.content_attr]
+        return projection
 
     def __repr__(self):  # Wanted to use orig_tref, but repr can not include Unicode
         return f"{self.__class__.__name__}().load({{'title': '{self.title}', 'versionTitle': '{self.versionTitle}'}})"
@@ -1739,8 +1833,8 @@ class VersionSet(abst.AbstractMongoSet):
 
     recordClass = Version
 
-    def __init__(self, query=None, page=0, limit=0, sort=(("priority", -1), ("_id", 1)), proj=None):
-        super().__init__(query if query is not None else {}, page, limit, sort, proj)
+    def __init__(self, query=None, page=0, limit=0, sort=(("priority", -1), ("_id", 1)), proj=None, raw_records=None):
+        super().__init__(query if query is not None else {}, page, limit, sort, proj, raw_records=raw_records)
 
     def word_count(self):
         return sum([v.word_count() for v in self])
@@ -1842,14 +1936,7 @@ class TextChunk(AbstractTextRecord):
     def __init__(
         self, oref, lang=None, vtitle=None, direction=None, actual_lang=None, merge_versions=False, versions=None
     ):
-        if isinstance(oref.index_node, JaggedArrayNode) or isinstance(
-            oref.index_node, DictionaryEntryNode
-        ):  # text cannot be SchemaNode
-            self.oref = oref
-        elif oref.has_default_child():  # use default child:
-            self.oref = oref.default_child_ref()
-        else:
-            raise ComplexBookLevelRefError(book_ref=oref.normal())
+        self.oref = self.content_ref(oref)
         self.actual_lang = actual_lang
         self.lang = lang or (constants.LANGUAGE_CODES.get(actual_lang) if actual_lang else None)
         self.vtitle = vtitle
@@ -1864,6 +1951,15 @@ class TextChunk(AbstractTextRecord):
         self._saveable = self._compute_saveable()
         self._condition_query = self._build_condition_query()
         self._set_versions(versions)
+
+    @staticmethod
+    def content_ref(oref):
+        """The ref whose node holds the text: `oref` itself, or its default child. A SchemaNode can't hold text."""
+        if isinstance(oref.index_node, JaggedArrayNode) or isinstance(oref.index_node, DictionaryEntryNode):
+            return oref
+        if oref.has_default_child():
+            return oref.default_child_ref()
+        raise ComplexBookLevelRefError(book_ref=oref.normal())
 
     def _compute_saveable(self):
         """
@@ -1898,7 +1994,7 @@ class TextChunk(AbstractTextRecord):
         return condition_query
 
     def _set_versions(self, versions):
-        if versions:
+        if versions is not None:  # an empty set is a valid answer: there are no versions
             self._validate_versions(versions)
             self._version_candidates = versions
         else:
@@ -2271,6 +2367,86 @@ class TextChunk(AbstractTextRecord):
         return refs_available
 
 
+TOP_SECTIONS_PER_QUERY = 25
+# "BSON size limit hit while building Message" and "BufBuilder attempted to grow() ... past the 64MB limit"
+MONGO_RESULT_TOO_LARGE_CODES = {10334, 13548}
+
+
+def load_merged_top_sections(orefs, directions):
+    """
+    Load the merged text of many top-level sections of one book.
+    Equivalent to `oref.text(direction=direction)` for every ref and direction, but with one query per
+    TOP_SECTIONS_PER_QUERY sections, instead of a query (which reads every version of the book) for each.
+
+    :param orefs: list of refs from a single Index, each one top-level section or a whole node
+    :param directions: list of "rtl"/"ltr"
+    :return: list parallel to `orefs`, of dicts from direction to :class:`TextChunk`
+    """
+    content_orefs = [TextChunk.content_ref(oref) for oref in orefs]
+    stored = [oref for oref in content_orefs if not oref.index_node.is_virtual]
+    raws_by_ref = {}
+    for start in range(0, len(stored), TOP_SECTIONS_PER_QUERY):
+        batch = stored[start : start + TOP_SECTIONS_PER_QUERY]
+        raws_by_ref.update(zip([oref.normal() for oref in batch], _find_top_sections(batch)))
+
+    # Entries of a lexicon have no address of their own in the version, so they all share the same versions
+    virtual_versions = {}
+    chunks = []
+    for oref in content_orefs:
+        by_direction = {}
+        for direction in directions:
+            if oref.index_node.is_virtual:
+                query = {"title": oref.index.title, "direction": direction}
+                versions = virtual_versions.setdefault(direction, VersionSet(query, proj=oref.part_projection()))
+            else:
+                raws = [raw for raw in raws_by_ref[oref.normal()] if raw.get("direction") == direction]
+                versions = VersionSet(raw_records=raws)
+            by_direction[direction] = TextChunk(oref, direction=direction, merge_versions=True, versions=versions)
+        chunks.append(by_direction)
+    return chunks
+
+
+def _find_top_sections(orefs):
+    """
+    :return: list parallel to `orefs`. Each element lists the book's versions by priority, as raw documents whose
+        "chapter" holds only the content of that ref, in the shape that :meth:`Ref.part_projection` would return it.
+    """
+    projection = Version.metadata_projection()
+    for i, oref in enumerate(orefs):
+        content = f"${oref.storage_address()}"
+        if oref.sections:
+            content = {"$cond": [{"$isArray": content}, {"$slice": [content, *oref.top_level_slice()]}, content]}
+        projection[f"section_{i}"] = content
+    pipeline = [
+        # A raw aggregation skips VersionSet, so it must apply the same filter for unreleased versions
+        {"$match": abst.merge_queries({"title": orefs[0].index.title}, Version.visibility_filter())},
+        {"$project": projection},
+        {"$sort": {"priority": -1, "_id": 1}},
+    ]
+    try:
+        docs = list(db.texts.aggregate(pipeline))
+    except OperationFailure as e:
+        if e.code not in MONGO_RESULT_TOO_LARGE_CODES or len(orefs) == 1:
+            raise
+        middle = len(orefs) // 2
+        return _find_top_sections(orefs[:middle]) + _find_top_sections(orefs[middle:])
+
+    results = [[] for _ in orefs]
+    for doc in docs:
+        del doc["_id"]
+        contents = {i: doc.pop(f"section_{i}") for i in range(len(orefs)) if f"section_{i}" in doc}
+        for i, oref in enumerate(orefs):
+            raw = dict(doc)
+            keys = oref.storage_address(format="list")
+            if i in contents:
+                content = contents[i]
+                for key in reversed(keys[1:]):
+                    content = {key: content}
+                raw[keys[0]] = content
+            results[i].append(raw)
+    return results
+
+
 """
                     -------------------
                            Refs
@@ -2473,6 +2649,9 @@ class Ref(metaclass=RefCacheType):
         "legacy_tref",
     )
 
+    # Upper bound on positions expanded by range_list() within one parent section.
+    MAX_RANGE_LIST_SIZE = 5000
+
     def __init__(self, tref=None, _obj=None):
         """
         Object is generally initialized with a textual reference - ``tref``
@@ -2558,11 +2737,23 @@ class Ref(metaclass=RefCacheType):
 
         return tref
 
-    def __reinit_tref(self, new_tref):
+    def __reinit_tref(self, new_tref, parts):
+        self.__raise_if_range_end_ignored(parts, new_tref)
         logger.debug(f"__reinit_tref from {self.tref} to {new_tref}")
         self.tref = self.__clean_tref(new_tref, self._lang)
         self._lang = "en"
         self.__init_tref()
+
+    def __raise_if_range_end_ignored(self, parts, matched):
+        """
+        Raises when `self.tref` has a range end but is parsed without it: a whole node, or a ref it is reinitialized to.
+        E.g. "Genesis-Exodus" would otherwise be parsed as "Genesis".
+        `matched` is a ref string for what was matched, for callers that fall back to the partial match.
+        """
+        if len(parts) == 2:
+            raise PartialRefInputError(
+                f"Couldn't understand ref '{self.tref}': a range end can't follow a whole node.", matched, None
+            )
 
     def __init_tref(self):
         """
@@ -2587,7 +2778,7 @@ class Ref(metaclass=RefCacheType):
         if not self.index_node:
             new_tref = termdict.get(base)  # Check if there's a term match, reinit w/ term
             if new_tref:
-                self.__reinit_tref(new_tref)
+                self.__reinit_tref(new_tref, parts)
                 return
 
         # Remove letter from end of base reference until TitleNode matched, set `title` variable with matched title
@@ -2618,8 +2809,8 @@ class Ref(metaclass=RefCacheType):
                     assert isinstance(
                         check_node, JaggedArrayNode
                     )  # Initially used with Mishnah records.  Assumes JaggedArray.
-                    reg = check_node.full_regex(title, self._lang, strict=True)
-                    self.sections = self.__get_sections(reg, base, use_node=check_node)
+                    reg = check_node.after_title_regex(self._lang, strict=True)
+                    self.sections = self.__get_sections(reg, base, title, use_node=check_node)
                 except InputError:  # Regex doesn't work
                     pass
                 except AttributeError:  # Can't find node for check_node
@@ -2645,6 +2836,7 @@ class Ref(metaclass=RefCacheType):
 
         self.primary_category = self.index.get_primary_category()
         if title == base:  # Bare book, like "Genesis" or "Rashi on Genesis".
+            self.__raise_if_range_end_ignored(parts, title)
             if (
                 self.index_node.is_default()
             ):  # Without any further specification, match the parent of the fall-through node
@@ -2654,7 +2846,7 @@ class Ref(metaclass=RefCacheType):
 
         reg = None
         try:
-            reg = self.index_node.full_regex(title, self._lang, terminated=True)  # Try to treat this as a JaggedArray
+            reg = self.index_node.after_title_regex(self._lang, terminated=True)  # Try to treat this as a JaggedArray
         except AttributeError:
             if self.index_node.is_virtual:
                 # The line below will raise InputError (or DictionaryEntryNotFoundError) if no match
@@ -2681,24 +2873,26 @@ class Ref(metaclass=RefCacheType):
         # Numbered Structure node - try numbered structure parsing
         if reg and self.index_node.children and getattr(self.index_node, "_addressTypes", None):
             try:
-                loose_reg = self.index_node.full_regex(title, self._lang)
-                struct_indexes = self.__get_sections(loose_reg, base)
+                loose_reg = self.index_node.after_title_regex(self._lang)
+                struct_indexes = self.__get_sections(loose_reg, base, title)
                 self.index_node = reduce(lambda a, i: a.children[i], [s - 1 for s in struct_indexes], self.index_node)
+                address_end = loose_reg.match(base, len(title)).end()
                 title = self.book = self.index_node.full_title("en")
-                base = regex.sub(loose_reg, title, base)
-                reg = self.index_node.full_regex(title, self._lang, terminated=True)
+                base = title + base[address_end:]
+                reg = self.index_node.after_title_regex(self._lang, terminated=True)
             except InputError:
                 pass
             # TODO: ranges that cross structures
 
         # Numbered Structure node parsed - return. (Verify this comment.  Should this be indented?)
         if title == base:
+            self.__raise_if_range_end_ignored(parts, title)
             return
 
         # Content node -  Match primary structure address (may be stage two of numbered structure parsing)
         if reg and not self.index_node.children and getattr(self.index_node, "_addressTypes", None):
             try:
-                self.sections = self.__get_sections(reg, base)
+                self.sections = self.__get_sections(reg, base, title)
             except InputError:
                 pass
 
@@ -2716,26 +2910,26 @@ class Ref(metaclass=RefCacheType):
                     if title == base:
                         new_tref = alt_struct_node.get_ref_from_sections([])
                         if new_tref:
-                            self.__reinit_tref(new_tref)
+                            self.__reinit_tref(new_tref, parts)
                             return
 
                     try:  # Some structure nodes don't have .regex() methods.
-                        reg = alt_struct_node.full_regex(
-                            title, self._lang
-                        )  # Not strict, since the array map portion will go beyond
+                        # Not strict, since the array map portion will go beyond
+                        reg = alt_struct_node.after_title_regex(self._lang)
                     except AttributeError:
                         pass
                     else:
                         # Alternate numbered structure
                         if alt_struct_node.children and getattr(alt_struct_node, "_addressTypes", None):
                             try:
-                                struct_indexes = self.__get_sections(reg, base)
+                                struct_indexes = self.__get_sections(reg, base, title)
                                 alt_struct_node = reduce(
                                     lambda a, i: a.children[i], [s - 1 for s in struct_indexes], alt_struct_node
                                 )
+                                address_end = reg.match(base, len(title)).end()
                                 title = alt_struct_node.full_title("en")
-                                base = regex.sub(reg, title, base)
-                                reg = alt_struct_node.full_regex(title, self._lang, terminated=True)
+                                base = title + base[address_end:]
+                                reg = alt_struct_node.after_title_regex(self._lang, terminated=True)
                             except InputError:
                                 pass
 
@@ -2745,7 +2939,7 @@ class Ref(metaclass=RefCacheType):
                         ):  # not a repetition of similar test above - title may have changed in numbered structure parsing
                             alt_struct_indexes = []
                         else:
-                            alt_struct_indexes = self.__get_sections(reg, base, use_node=alt_struct_node)
+                            alt_struct_indexes = self.__get_sections(reg, base, title, use_node=alt_struct_node)
                         try:
                             new_tref = alt_struct_node.get_ref_from_sections(alt_struct_indexes)
                         except IndexError:
@@ -2753,7 +2947,7 @@ class Ref(metaclass=RefCacheType):
                                 f"Sections {alt_struct_indexes} not found in {alt_struct_node.full_title()}"
                             )
                         if new_tref:
-                            self.__reinit_tref(new_tref)
+                            self.__reinit_tref(new_tref, parts)
                             return
 
         if not self.sections:
@@ -2798,10 +2992,13 @@ class Ref(metaclass=RefCacheType):
         index_offsets_by_depth = getattr(use_node, "index_offsets_by_depth", None)
         return JaggedArrayNode.get_index_offset(section_indexes, index_offsets_by_depth)
 
-    def __get_sections(self, reg, tref, use_node=None):
+    def __get_sections(self, reg, tref, title, use_node=None):
+        """reg is an after_title_regex() of use_node, matched after `title`, which tref starts with."""
+        if not tref.startswith(title):
+            raise InputError(f"Can not parse sections from ref: {tref} does not start with {title}")
         use_node = use_node or self.index_node
         sections = []
-        ref_match = reg.match(tref)
+        ref_match = reg.match(tref, len(title))
         if not ref_match:
             raise InputError(f"Can not parse sections from ref: {tref}")
 
@@ -3452,6 +3649,23 @@ class Ref(metaclass=RefCacheType):
         o["sections"] = o["toSections"] = [i + 1 for i in self.get_state_ja().last_index(self.index_node.depth)]
         return Ref(_obj=o)
 
+    def first_segment_ref(self):
+        """
+        The first segment of this section-level :class:`Ref` (of its first section, for a range of sections), by address
+        alone: it doesn't check which segments have text, so it costs no database access, and the segment may be empty.
+
+        ::
+
+            >>> Ref("Genesis 1").first_segment_ref()
+            Ref("Genesis 1:1")
+            >>> Ref("Berakhot 2a-3b").first_segment_ref()
+            Ref("Berakhot 2a:1")
+
+        :return: :class:`Ref`
+        """
+        assert self.is_section_level(), f"first_segment_ref() expects a section-level Ref, got {self.normal()}"
+        return self.starting_ref().subref(1)
+
     def first_available_section_ref(self, vstate=None):
         """
         Returns a :class:`Ref` to the first section inside of or following this :class:`Ref` that has some content.
@@ -3956,6 +4170,10 @@ class Ref(metaclass=RefCacheType):
                         else oref.all_subrefs()
                     )
             else:
+                # A same-parent range expands to one Ref per position. Ends beyond the cap are not real
+                # text, so refuse before building any Ref objects.
+                if self.toSections[-1] - self.sections[-1] + 1 > self.MAX_RANGE_LIST_SIZE:
+                    raise InputError(f"{self.tref} is too large to expand into individual references.")
                 for s in range(self.sections[-1], self.toSections[-1] + 1):
                     d = self._core_dict()
                     d["sections"][-1] = s
@@ -4282,8 +4500,7 @@ class Ref(metaclass=RefCacheType):
         if self.index_node.is_virtual:
             return None
 
-        projection = dict.fromkeys(Version.required_attrs + Version.optional_attrs, 1)
-        del projection[Version.content_attr]  # Version.content_attr == "chapter"
+        projection = Version.metadata_projection()
         projection["_id"] = 0
 
         if not self.sections:
@@ -4291,16 +4508,24 @@ class Ref(metaclass=RefCacheType):
             # For complex texts, it can be a deeper branch of the dictionary: "chapter.Bereshit.Torah" or similar
             projection[self.storage_address()] = 1
         else:
-            offset = self.sections[0] - 1
-            limit = 1 if self.range_index() > 0 else self.toSections[0] - self.sections[0] + 1
-            slce = {"$slice": [offset, limit]}
-            projection[self.storage_address()] = slce
+            projection[self.storage_address()] = {"$slice": list(self.top_level_slice())}
             if len(self.index_node.address()) > 1:
                 # create dummy key at level of our selection - see above.
                 dummy_limiter = ".".join(["chapter"] + self.index_node.address()[1:-1] + ["hacky_dummy_key"])
                 projection[dummy_limiter] = 1
 
         return projection
+
+    def top_level_slice(self):
+        """
+        The top-level elements of its node's content that this ref covers, as Mongo's $slice takes them.
+        Only for a ref with sections.
+
+        :return: (offset, count)
+        """
+        offset = self.sections[0] - 1
+        count = 1 if self.range_index() > 0 else self.toSections[0] - self.sections[0] + 1
+        return offset, count
 
     def condition_query(self, lang=None, actual_lang=None):
         """
@@ -4681,14 +4906,15 @@ class Ref(metaclass=RefCacheType):
         return list(expanded_set)
 
     @staticmethod
-    def instantiate_ref_with_legacy_parse_fallback(tref: str) -> "Ref":
+    def instantiate_ref_with_legacy_parse_fallback(tref: str, fallback_to_partial_match: bool = True) -> "Ref":
         """
         Tries the following in order and returns the first that works
         - Instantiate `tref` as is
         - Use appropriate `LegacyRefParser` to parse `tref`
-        - If ref has partial match, return partially matched ref
+        - If ref has partial match and `fallback_to_partial_match`, return partially matched ref
         Can raise an `InputError`
         @param tref: textual ref to parse
+        @param fallback_to_partial_match: if False, a partial match raises the `PartialRefInputError` instead
         @return: best `Ref` according to rules above
         """
         from sefaria.helper.legacy_ref import LegacyRefParserError, legacy_ref_parser_handler
@@ -4710,7 +4936,14 @@ class Ref(metaclass=RefCacheType):
                 legacy_ref_parser = legacy_ref_parser_handler[matched_ref.index.title]
                 return legacy_ref_parser.parse(tref)
             except LegacyRefParserError:
+                if not fallback_to_partial_match:
+                    raise e
                 return matched_ref
+
+
+def _count_toc_leaves(nodes):
+    """Number of text (non-category) nodes in a serialized TOC."""
+    return sum(_count_toc_leaves(n["contents"]) if "contents" in n else 1 for n in nodes or [])
 
 
 class Library:
@@ -4846,6 +5079,11 @@ class Library:
             ),
             "virtual_books": ("_virtual_books", "virtualBooks", self.build_virtual_books),
         }
+        # Checks run on a freshly built value before it is stored; one that raises keeps the old value.
+        self._shared_cache_validators = {
+            "toc": self._check_toc_plausible,
+            "toc_with_authors": self._check_toc_plausible,
+        }
         for key in self._shared_cache_objects:
             gen_cache.register(key, lambda key=key: self._refresh_shared_cache_object(key))
         gen_cache.register("toc_tree", self._refresh_toc_tree)
@@ -4862,9 +5100,29 @@ class Library:
         """Builds a shared-cache-backed object from Mongo and stores it locally and in the shared cache."""
         attr, scache_key, build_fn = self._shared_cache_objects[key]
         value = build_fn()
+        validate = self._shared_cache_validators.get(key)
+        if validate:
+            validate(key, value)
         setattr(self, attr, value)
         self._store_in_shared_cache({scache_key: value}, fail_open)
         return value
+
+    # Backstop: a TOC with fewer leaves than this fraction of Mongo's Index count is not published.
+    TOC_MIN_FRACTION_OF_INDEXES = 0.8
+
+    def _check_toc_plausible(self, key, toc):
+        """
+        Raises BuildDegradationError rather than let a truncated TOC replace the shared one (every
+        peer, and the data.<last_cached>.js bundle Cloudflare caches for a year, would inherit it).
+        Compares against Mongo, not process memory, which is what may be half-built.
+        """
+        leaves = _count_toc_leaves(toc)
+        index_count = db.index.estimated_document_count()
+        if index_count and leaves < self.TOC_MIN_FRACTION_OF_INDEXES * index_count:
+            logger.error(
+                "Refusing to publish truncated %s: %d leaves for %d Index records in Mongo", key, leaves, index_count
+            )
+            raise BuildDegradationError(f"{key} has {leaves} leaves but Mongo has {index_count} Index records")
 
     def _store_in_shared_cache(self, items, fail_open):
         """
@@ -4916,7 +5174,9 @@ class Library:
             # with_skip_guard() call guards CONSTRUCTING each Index (a bad `schema` or missing
             # `categories` raises inside IndexSet's own materialization, before this loop body ever
             # runs), and the inner `with` guards USING it (.title/.nodes raising).
-            self._index_map = {}
+            # Build into locals and swap at the end: other threads read these maps without a lock
+            # (e.g. TocTree via all_index_records), so they must never see them emptied or half-filled.
+            index_map = {}
             for i in IndexSet().with_skip_guard(
                 skip_bad_record, "reset_cache,startup", "_build_index_maps index record", level="error"
             ):
@@ -4927,10 +5187,10 @@ class Library:
                     level="error",
                 ):
                     if i.nodes:
-                        self._index_map[i.title] = i
-            forest = [i.nodes for i in list(self._index_map.values())]
-            self._title_node_maps = {lang: {} for lang in self.langs}
-            self._index_title_maps = {lang: {} for lang in self.langs}
+                        index_map[i.title] = i
+            forest = [i.nodes for i in list(index_map.values())]
+            title_node_maps = {lang: {} for lang in self.langs}
+            index_title_maps = {lang: {} for lang in self.langs}
 
             for tree in forest:
                 # IndexSchemaError is a subclass of InputError, so the guard's BAD_RECORD_EXCEPTIONS
@@ -4943,8 +5203,12 @@ class Library:
                 ):
                     for lang in self.langs:
                         tree_titles = tree.title_dict(lang)
-                        self._index_title_maps[lang][tree.key] = list(tree_titles.keys())
-                        self._title_node_maps[lang].update(tree_titles)
+                        index_title_maps[lang][tree.key] = list(tree_titles.keys())
+                        title_node_maps[lang].update(tree_titles)
+
+            self._index_map = index_map
+            self._title_node_maps = title_node_maps
+            self._index_title_maps = index_title_maps
 
     def autocorrect_query(self, query):
         """See sefaria.helper.top_n_grams_for_search_autocorrect.autocorrect_query."""
@@ -4993,8 +5257,8 @@ class Library:
         with build_pathway("rebuild_toc"):
             if not skip_toc_tree:
                 self._toc_tree = self.get_toc_tree(rebuild=True)
-            self._toc_with_authors = None
-            scache.delete_shared_cache_elem("toc_with_authors")
+            # Each rebuild below overwrites its shared value only once the new one is built and
+            # validated, so nothing is deleted up front: a refused TOC must leave the old copies in place.
             self._toc = self.get_toc(rebuild=True)
             self._toc_with_authors = self.get_toc_with_authors(rebuild=True)
             self._toc_json = self.get_toc_json(rebuild=True)
@@ -5474,7 +5738,12 @@ class Library:
         :param old_ref:
         :return:
         """
-        self.get_toc_tree().update_title(indx, old_ref=old_ref, recount=False)
+        if self.get_toc_tree().update_title(indx, old_ref=old_ref, recount=False) is False:
+            # This process's tree is missing the index's category: rebuild the tree from Mongo
+            # (which picks up the category and this index) and publish it, instead of crashing
+            # after the index was already saved.
+            self.rebuild_toc()
+            return
         gen_cache.mark_fresh("toc_tree")
 
         self.rebuild_toc(skip_toc_tree=True)
@@ -6643,16 +6912,16 @@ def process_index_title_change_in_core_cache(indx, **kwargs):
 def process_index_change_in_core_cache(indx, **kwargs):
     if kwargs.get("is_new"):
         library.add_index_record_to_cache(indx)
-        library.reset_text_titles_cache()
-
     else:
         library.refresh_index_record_in_cache(indx)
-        library.reset_text_titles_cache()
+    library.reset_text_titles_cache()
 
-        if USE_VARNISH:
-            from sefaria.system.varnish.wrapper import invalidate_title
+    if USE_VARNISH:
+        # Also for a new index: any request for the title before it existed (a reader, or a
+        # script checking whether it exists) cached a "No book named ..." answer, served as 200.
+        from sefaria.system.varnish.wrapper import invalidate_title
 
-            invalidate_title(indx.title)
+        invalidate_title(indx.title)
 
 
 def process_index_change_in_toc(indx, **kwargs):

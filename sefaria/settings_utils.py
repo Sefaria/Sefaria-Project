@@ -27,6 +27,10 @@ API_KEY_RE = re.compile(
 )
 API_KEY_REPLACEMENT = "sfr_[Filtered]"
 
+# An error event carrying this tag is always sent, whatever the sample rate. For failures nobody would otherwise hear
+# about: set it on the scope around the log call or capture.
+ALWAYS_REPORT_TAG = "always_report"
+
 
 def scrub_api_keys(value):
     """Replaces Sefaria API key values (sfr_...) in every string of a Sentry event."""
@@ -40,8 +44,11 @@ def scrub_api_keys(value):
 
 
 # Custom secret-bearing headers that send_default_pii=False does not strip: the Salesforce
-# webhook's shared secret and the Svix signature. Stored lowercase; compared against name.lower().
-WEBHOOK_SECRET_HEADER_NAMES = frozenset({"x-sefaria-webhook-secret", "svix-signature", "webhook-signature"})
+# webhook's shared secret, the Svix signature and the e2e test mailbox token. Stored lowercase;
+# compared against name.lower().
+WEBHOOK_SECRET_HEADER_NAMES = frozenset(
+    {"x-sefaria-webhook-secret", "svix-signature", "webhook-signature", "x-test-mailbox-token"}
+)
 WEBHOOK_URL_PATH_PREFIX = "/api/webhooks/"
 DONOR_TASK_NAME = "webhooks.process_event_indicating_person_is_donor"
 
@@ -121,9 +128,10 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
         if isinstance(exc_value, IGNORED_EXCEPTIONS):
             return None
 
-        # If an exception carries a status code, only keep server errors (5xx).
+        # If an exception carries a status code, only keep server errors (5xx), unless tagged always_report.
         status_code = getattr(exc_value, "status_code", None)
-        if isinstance(status_code, int) and status_code < 500:
+        always_report = (event.get("tags") or {}).get(ALWAYS_REPORT_TAG)
+        if isinstance(status_code, int) and status_code < 500 and not always_report:
             return None
 
         return remove_webhook_secrets_and_payloads(event)
@@ -135,6 +143,11 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
 
     sentry_config = remoteConfigCache.get(SENTRY_CONFIG_JSON) or {}
     sample_rate = sentry_config.get("sample_rate", 0.01)
+
+    def error_sampler(event, hint):
+        # Sentry ignores sample_rate once error_sampler is set, so untagged errors get the configured rate here.
+        return 1.0 if (event.get("tags") or {}).get(ALWAYS_REPORT_TAG) else sample_rate
+
     traces_sample_rate = sentry_config.get("traces_sample_rate", 0.0)
     profiles_sample_rate = sentry_config.get("profiles_sample_rate", 0.0)
 
@@ -142,7 +155,7 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
         dsn=sentry_dsn,
         environment=sentry_environment,
         integrations=[DjangoIntegration()],
-        sample_rate=sample_rate,
+        error_sampler=error_sampler,
         traces_sample_rate=traces_sample_rate,
         profiles_sample_rate=profiles_sample_rate,
         send_default_pii=False,
