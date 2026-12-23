@@ -98,7 +98,7 @@ class ReaderPanel extends Component {
   }
   componentDidMount() {
     this.conditionalSetTextData();
-    if (this.shouldAutoOpenMySiddur()) {
+    if (this.shouldAutoOpenMySiddur() && (this.props.claimMySiddur?.() ?? true)) {
       this.setState({ mySiddurOpener: 'auto' });
     }
     window.addEventListener('resize', this.setWidth);
@@ -150,7 +150,7 @@ class ReaderPanel extends Component {
     if (!!prevState.mySiddurOpener !== !!this.state.mySiddurOpener) {
       this.props.onMySiddurChange?.(!!this.state.mySiddurOpener);
     }
-    if (this.shouldAutoOpenMySiddur()) {
+    if (this.shouldAutoOpenMySiddur() && (this.props.claimMySiddur?.() ?? true)) {
       this.setState({ mySiddurOpener: 'auto' });
     }
   }
@@ -1508,6 +1508,7 @@ class ReaderPanel extends Component {
 ReaderPanel.propTypes = {
   pageCovered: PropTypes.bool, // something (the promo modal) covers the page; null while unknown
   onMySiddurLogin: PropTypes.func, // ReaderApp.handleMySiddurLogin(path): My Siddur's login page
+  claimMySiddur: PropTypes.func, // true for the one panel that may open My Siddur by itself; ReaderApp decides
   onMySiddurChange: PropTypes.func, // (open): My Siddur opened or closed, so ReaderApp holds the promo back
   onMySiddurSwitched: PropTypes.func, // (how, book): My Siddur switched siddur, for analytics
   initialState: PropTypes.object,
