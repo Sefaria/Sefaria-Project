@@ -171,6 +171,7 @@ spec:
       DEVELOPER_SETTINGS_ENABLED: "True"
       DEVELOPER_SETTINGS_STAFF_ONLY: "False"
       # Takes effect once CRM_TYPE is SALESFORCE here. The Salesforce credentials must be a sandbox's.
+      # There is no Celery here, so changes are sent by the nightly run, not live.
       SALESFORCE_DEVELOPER_SYNC_ENABLED: "True"
       DOMAIN_LANGUAGE:
         "https://sefariastaging.org": "english"

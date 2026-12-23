@@ -697,10 +697,9 @@ cronJobs:
     credentialsSecretKey: "key.json"
     # Overrides the ServiceAccount used by the CronJob (wins over workloadIdentity.create).
     serviceAccountName: ""
-  # Nightly catch-up of the live Salesforce sync. Does nothing unless localSettings.SALESFORCE_DEVELOPER_SYNC_ENABLED
-  # is "True" and CRM_TYPE is SALESFORCE.
+  # The nightly Salesforce sync. It exists wherever localSettings.SALESFORCE_DEVELOPER_SYNC_ENABLED is "True"; there is
+  # no switch here. Without Celery (tasks.enabled) it is the only thing that sends.
   salesforceDeveloperSync:
-    enabled: false
     schedule: "0 4 * * *"
   reindexElasticSearch:
     enabled: false
@@ -778,7 +777,8 @@ localSettings:
   DEFAULT_FROM_EMAIL: "Sefaria <hello@sefaria.org>"
   SERVER_EMAIL: "dev@sefaria.org"
   CRM_TYPE: "NATIONBUILDER"
-  # Sends developers, API-key status and Powered by submissions to Salesforce; needs CRM_TYPE SALESFORCE too.
+  # Sends developers, API-key status and Powered by submissions to Salesforce, live and in a nightly CronJob; needs
+  # CRM_TYPE SALESFORCE too.
   # On only where the Salesforce org has the objects and fields that powered_by/salesforce_sync.py writes.
   SALESFORCE_DEVELOPER_SYNC_ENABLED: "False"
   FAIL_GRACEFULLY: "True"

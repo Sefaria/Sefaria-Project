@@ -1,4 +1,4 @@
-{{- if .Values.cronJobs.salesforceDeveloperSync.enabled }}
+{{- if eq (.Values.localSettings.SALESFORCE_DEVELOPER_SYNC_ENABLED | toString | lower) "true" }}
 ---
 apiVersion: batch/v1
 kind: CronJob
