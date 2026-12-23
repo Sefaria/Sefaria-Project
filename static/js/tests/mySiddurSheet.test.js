@@ -74,15 +74,7 @@ const SIDDUR_BOOKS = {
     },
   ],
 };
-const TAGGED = {
-  'The Koren Shalem Siddur; Ashkenaz': 'ashkenaz',
-  'Siddur Ashkenaz': 'ashkenaz',
-  'Siddur Sefard': 'sefard',
-  'Weekday Siddur Sefard Linear': 'sefard',
-  'Shabbat Siddur Sefard Linear': 'sefard',
-  'Siddur Edot HaMizrach': 'edot',
-  'Weekday Siddur Chabad': 'chabad',
-};
+const OFFERED = SIDDUR_BOOKS.nusachim.flatMap((n) => n.books.map((b) => b.title));
 
 const saved = {};
 let cookies;
@@ -104,9 +96,9 @@ beforeEach(() => {
   Sefaria.siddurNusach = null;
   Sefaria.siddurBook = null;
   Sefaria._uid = null;
-  Sefaria.booksDict = Object.fromEntries(Object.keys(TAGGED).map((t) => [t, 1]));
+  Sefaria.booksDict = Object.fromEntries(OFFERED.map((t) => [t, 1]));
   Sefaria.virtualBooks = [];
-  Object.entries(TAGGED).forEach(([title, nusach]) => (Sefaria._index[title] = { title, nusach }));
+  OFFERED.forEach((title) => (Sefaria._index[title] = { title }));
   Sefaria._index['Rabbi Sacks on Siddur'] = { title: 'Rabbi Sacks on Siddur' };
   cookies = {};
   $.cookie = jest.fn((k, v) => (v === undefined ? cookies[k] : (cookies[k] = v)));
@@ -181,7 +173,7 @@ describe('MySiddurSheet', () => {
 
   test('a book with no nickname shows its title', () => {
     Sefaria.interfaceLang = 'hebrew';
-    Sefaria._index['Siddur Ashkenaz'] = { title: 'Siddur Ashkenaz', heTitle: 'סידור אשכנז', nusach: 'ashkenaz' };
+    Sefaria._index['Siddur Ashkenaz'] = { title: 'Siddur Ashkenaz', heTitle: 'סידור אשכנז' };
     render({ currentBook: 'Siddur Ashkenaz' });
     expect(byTestId(versionTestId('Siddur Ashkenaz')).textContent).toBe('סידור אשכנז');
   });

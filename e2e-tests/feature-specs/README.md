@@ -69,7 +69,7 @@ cookie, set `HEBREW_ON_ENGLISH_HOST=1`: a local dev server, and the CI runner, w
 
 A feature behind a remote-config flag needs the flag on wherever its scenarios run. The CI job's
 throwaway database turns on the flags its features need in `build/ci/start-e2e-app.sh` (today
-`siddur_personalization`, with the siddurim tagged); against any other server, turn them on there first.
+`siddur_personalization`); against any other server, turn them on there first.
 
 ## Writing steps
 

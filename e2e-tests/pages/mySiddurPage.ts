@@ -88,11 +88,6 @@ export class MySiddurPage extends HelperBase {
     return this.page.evaluate(() => !!(window as any).Sefaria?.remoteConfig?.siddur_personalization);
   }
 
-  /** Whether `title` carries a nusach here (the tagging script has run in this environment). */
-  async isTagged(title: string): Promise<boolean> {
-    return this.page.evaluate((t) => !!(window as any).Sefaria?.index(t)?.nusach, title);
-  }
-
   /** The reader's choice as the page knows it: [nusach, book]. */
   async knownChoice(): Promise<[string | null, string | null]> {
     return this.page.evaluate(() => [(window as any).Sefaria.siddurNusach, (window as any).Sefaria.siddurBook]);

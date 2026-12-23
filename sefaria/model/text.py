@@ -309,7 +309,6 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
         "dedication",  # (dict) Dedication texts, keyed by language
         "hidden",  # (bool) Default false.  If not present, Index is visible in all TOCs.  True value hides the text in the main TOC, but keeps it in the search toc.
         "corpora",  # (list[str]) List of corpora that this index is included in. Currently these are just strings without validation. First element is used to group texts for determining version preference within a corpus.
-        "nusach",  # (str) For siddurim: the liturgical rite, one of sefaria.constants.model.NUSACH_KEYS. Sent in the TOC entry.
         "unreleased",  # (bool) Default false.  True hides the book from every process where SHOW_UNRELEASED_CONTENT is False. Set it on the very first save; it can later be cleared (published), never set again.
     ]
     has_release_flag = True
@@ -876,9 +875,6 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
                 if not isinstance(val, list) or not all(isinstance(x, int) for x in val):
                     raise InputError(f"Optional attribute '{date_key}' must be list of integers.")
 
-        if hasattr(self, "nusach") and self.nusach not in constants.NUSACH_KEYS:
-            raise InputError(f"Optional attribute 'nusach' must be one of {', '.join(constants.NUSACH_KEYS)}.")
-
         """
         for cat in self.categories:
             if not hebrew_term(cat):
@@ -1002,9 +998,6 @@ class Index(abst.AbstractMongoRecord, AbstractIndex):
         if len(getattr(self, "corpora", [])) > 0:
             # first elem in corpora is the main corpus
             toc_contents_dict["corpus"] = self.corpora[0]
-
-        if getattr(self, "nusach", None):
-            toc_contents_dict["nusach"] = self.nusach
 
         if serialization_options.include_first_section:
             firstSection = Ref(self.title).first_available_section_ref()

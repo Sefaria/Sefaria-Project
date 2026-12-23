@@ -118,31 +118,15 @@ describe('nickname', () => {
 });
 
 describe('nusachOfBook', () => {
-  afterEach(() => {
-    delete Sefaria._index['Siddur Sefard'];
-    delete Sefaria._index['Siddur Ashkenaz'];
-  });
-
-  test('reads the TOC entry', () => {
-    Sefaria._index['Siddur Sefard'] = { title: 'Siddur Sefard', nusach: 'sefard' };
+  test('the nusach a siddur is offered under', () => {
     expect(nusachOfBook('Siddur Sefard')).toBe('sefard');
+    expect(nusachOfBook('The Koren Shalem Siddur; Ashkenaz')).toBe('ashkenaz');
   });
 
-  test('returns nothing for a book without a nusach, an unknown book, or a bad value', () => {
-    Sefaria._index['Siddur Ashkenaz'] = { title: 'Siddur Ashkenaz' };
-    expect(nusachOfBook('Siddur Ashkenaz')).toBeNull();
+  test('nothing for any other book', () => {
+    expect(nusachOfBook('Rabbi Sacks on Siddur')).toBeNull();
     expect(nusachOfBook('No Such Book')).toBeNull();
     expect(nusachOfBook(null)).toBeNull();
-    Sefaria._index['Siddur Sefard'] = { title: 'Siddur Sefard', nusach: 'sfard' };
-    expect(nusachOfBook('Siddur Sefard')).toBeNull();
-  });
-
-  test('returns nothing for a tagged book My Siddur does not offer under that nusach', () => {
-    Sefaria._index['Siddur Sefard'] = { title: 'Siddur Sefard', nusach: 'ashkenaz' };
-    expect(nusachOfBook('Siddur Sefard')).toBeNull();
-    Sefaria._index['Some Other Siddur'] = { title: 'Some Other Siddur', nusach: 'ashkenaz' };
-    expect(nusachOfBook('Some Other Siddur')).toBeNull();
-    delete Sefaria._index['Some Other Siddur'];
   });
 });
 
@@ -228,12 +212,7 @@ describe('offeredSiddur and savedSiddur', () => {
     Sefaria._uid = 7;
     Sefaria.siddurNusach = 'sefard';
     Sefaria.siddurBook = 'Siddur Sefard';
-    Sefaria._index['Siddur Sefard'] = { title: 'Siddur Sefard', nusach: 'sefard' };
   });
-  afterEach(() => {
-    delete Sefaria._index['Siddur Sefard'];
-  });
-
   test('the siddur, when My Siddur is on and offers it', () => {
     expect(offeredSiddur('Siddur Sefard')).toBe('Siddur Sefard');
     expect(offeredSiddur('Genesis')).toBeNull();

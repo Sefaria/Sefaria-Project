@@ -107,8 +107,8 @@ for prefix, is_super, uid in accounts:
     print(f"{prefix}: created {email} (id {uid})")
 PY
 # My Siddur (sc-49312): its behavior spec runs with the feature on, so this run's own database
-# turns on the siddur_personalization flag and tags the siddurim with their nusach (through
-# Index.save()). Only this throwaway database: no shared or production environment is touched.
+# turns on the siddur_personalization flag. Only this throwaway database: no shared or production
+# environment is touched.
 "$PYTHON" manage.py shell <<'PY'
 import json
 from remote_config.keys import CLIENT_REMOTE_CONFIG_JSON
@@ -122,7 +122,6 @@ RemoteConfigEntry.objects.update_or_create(
 )
 print(f"{CLIENT_REMOTE_CONFIG_JSON}: {json.dumps(config)}")
 PY
-PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" scripts/set_siddur_nusach.py --save
 done_phase "django"
 
 phase "Hosts, TLS certificate and nginx"

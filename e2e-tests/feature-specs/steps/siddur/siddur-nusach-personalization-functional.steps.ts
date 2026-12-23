@@ -1,7 +1,7 @@
 // Steps for features/siddur/siddur-nusach-personalization-functional.feature (My Siddur, sc-49312).
 //
-// They need My Siddur on and the siddurim tagged with their nusach in the environment under test. CI
-// does both in its throwaway database (build/ci/start-e2e-app.sh); anywhere else, see the e2e README.
+// They need My Siddur on in the environment under test. CI turns it on in its throwaway database
+// (build/ci/start-e2e-app.sh); anywhere else, see the e2e README.
 //
 // Every logged-in scenario uses the suite's one test account, and several change the siddur saved on
 // it. Those take a lock shared by all workers for the whole scenario (accountLock below), so two of

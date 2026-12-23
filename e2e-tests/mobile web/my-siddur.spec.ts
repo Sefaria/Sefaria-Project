@@ -11,12 +11,10 @@ import { MODULE_URLS } from '../constants';
  * words, so the Gherkin scenarios product writes later can bind to the page object
  * (pm.onMySiddur()) without rewriting.
  *
- * The feature shows nothing until two things hold in the environment under test: the
- * `siddur_personalization` flag is on in the client remote config, and the tagging script
- * (scripts/set_siddur_nusach.py) has given the siddurim a nusach. That is deployment state,
- * not data a test can adapt to, so the feature tests skip when either is missing and
- * behaviour 12 runs only when the flag is off. All refs are Siddur Sefard: the local dump may
- * lack Koren.
+ * The feature shows nothing until the `siddur_personalization` flag is on in the client remote
+ * config of the environment under test. That is deployment state, not data a test can adapt to,
+ * so the feature tests skip when it is off, and behaviour 12 runs only then. All refs are Siddur
+ * Sefard: the local dump may lack Koren.
  *
  * The logged-in tests share one account's saved choice, so they run in series and each one
  * clears the choice it made.
@@ -37,9 +35,7 @@ const INTRODUCTORY_PRAYERS_URL = `${LIBRARY}/Siddur_Sefard%2C_Upon_Arising%2C_In
 const TEFILIN_URL = `${LIBRARY}/Siddur_Sefard%2C_Upon_Arising%2C_Tefilin`;
 
 async function skipUnlessFeatureIsLive(pm: PageManager): Promise<void> {
-  const mySiddur = pm.onMySiddur();
-  test.skip(!(await mySiddur.isFeatureOn()), 'siddur_personalization is off in this environment');
-  test.skip(!(await mySiddur.isTagged(SEFARD)), 'the siddurim have no nusach here; run scripts/set_siddur_nusach.py');
+  test.skip(!(await pm.onMySiddur().isFeatureOn()), 'siddur_personalization is off in this environment');
 }
 
 async function openAnonymous(context: BrowserContext, url: string, toc = false): Promise<[Page, PageManager]> {

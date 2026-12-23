@@ -2,11 +2,10 @@
 Siddur personalization ("My Siddur"): the siddurim offered, in one place.
 
 ``SIDDUR_BOOKS`` is the single authority for which books are offered, the nusach of each, their
-order within a nusach and their nicknames. The tagging script (``scripts/set_siddur_nusach.py``),
-validation and what the client shows (``siddurBooks`` in base props) all read it. The section
-map (``data/siddur/``) is the authority only for refs.
+order within a nusach and their nicknames. Validation and what the client shows (``siddurBooks``
+in base props) both read it. The section map (``data/siddur/``) is the authority only for refs.
 
-Content has confirmed the nusach tags (2026-12-23). The keys are Index titles but sit outside the
+Content has confirmed the nusach of each book (2026-12-23). The keys are Index titles but sit outside the
 rename cascade: a test checks they are real titles.
 
 The reader's choice is one nusach and one siddur of that nusach. A logged-in reader's lives at
@@ -18,9 +17,7 @@ deep-merged on update, so a default would be written onto every profile on its n
 
 from urllib.parse import unquote
 
-from sefaria.constants.model import NUSACH_KEYS, SIDDUR_SETTING_KEY
-
-SETTING_KEY = SIDDUR_SETTING_KEY
+SETTING_KEY = "siddur"  # in profile.settings
 NUSACH_FIELD = "nusach"
 BOOK_FIELD = "book"
 NUSACH_COOKIE = "siddur_nusach"
@@ -32,13 +29,14 @@ SAVED_COOKIE = "siddur_saved"
 # Marker returned by clean_settings_update when the update asks to remove the saved choice.
 CLEAR = object()
 
-# Display names of each nusach, in NUSACH_KEYS order.
+# The nusachim, in the order they are offered, with their display names.
 NUSACH_NAMES = {
     "ashkenaz": {"en": "Ashkenaz", "he": "אשכנז"},
     "sefard": {"en": "Sefard", "he": "ספרד"},
     "edot": {"en": "Edot HaMizrach", "he": "עדות המזרח"},
     "chabad": {"en": "Chabad", "he": 'חב"ד'},
 }
+NUSACH_KEYS = tuple(NUSACH_NAMES)
 
 # Index title -> nusach, order within the nusach (0 is offered first) and nickname per language.
 # An empty nickname shows the book's own title in that language. The nicknames follow content's naming
