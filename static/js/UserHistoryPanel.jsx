@@ -9,17 +9,32 @@ import { SheetBlock, TextPassage } from './Story';
 import { LanguageToggleButton, LoadingMessage, InterfaceText } from './Misc';
 import Util from './sefaria/util';
 import CurrentlyLearningHistory, { HistoryPageOff } from './currentlyLearning/HistoryPage';
-import { HistorySection, ShowMoreButton } from './currentlyLearning/parts';
+import { ShowMoreButton } from './currentlyLearning/parts';
 
 const ACTIVITY_PAGE_SIZE = 10;
 const HISTORY_TABS = [
-  ['texts', 'currently_learning.history_tabs.texts'],
-  ['activity', 'currently_learning.history_tabs.activity'],
+  // [tab, label, name in analytics]
+  ['texts', 'currently_learning.history_tabs.texts', 'texts'],
+  ['activity', 'currently_learning.history_tabs.activity', 'all_activity'],
 ];
 
+const ACTIVITY_TAGS = {
+  'data-anl-event': 'section_viewed:scrollIntoView',
+  'data-anl-page_type': 'history',
+  'data-anl-section_name': 'history_activity',
+  'data-anl-section_position': 1,
+};
+
+// In analytics, a click on a tab belongs to the list it leaves
 const HistoryTabs = ({ current, onSelect }) => (
-  <div className="clHistoryTabs sans-serif" role="tablist" aria-label={Sefaria._('common.history')}>
-    {HISTORY_TABS.map(([tab, label]) => (
+  <div
+    className="clHistoryTabs sans-serif"
+    role="tablist"
+    aria-label={Sefaria._('common.history')}
+    data-anl-page_type="history"
+    data-anl-section_name={`history_${current}`}
+  >
+    {HISTORY_TABS.map(([tab, label, analyticsName]) => (
       <button
         key={tab}
         type="button"
@@ -27,7 +42,11 @@ const HistoryTabs = ({ current, onSelect }) => (
         className={classNames('clHistoryTab', { current: current === tab })}
         aria-selected={current === tab}
         onClick={() => onSelect(tab)}
-        data-analytics={current === tab ? undefined : `${tab}_tab`}
+        data-anl-event={current === tab ? undefined : 'section_clicked:click'}
+        data-anl-item_type="control"
+        data-anl-item_id={`${tab}_view`}
+        data-anl-element_type="tab"
+        data-anl-element_value={analyticsName}
       >
         <InterfaceText>{label}</InterfaceText>
       </button>
@@ -137,15 +156,14 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
                 {historyTab === 'texts' ? (
                   <CurrentlyLearningHistory onFirstPage={checkActivity} />
                 ) : (
-                  <HistorySection name="history_activity">
-                    <UserHistoryList
-                      store={store}
-                      scrollableRef={contentRef}
-                      menuOpen={menuOpen}
-                      toggleSignUpModal={toggleSignUpModal}
-                      pageSize={ACTIVITY_PAGE_SIZE}
-                    />
-                  </HistorySection>
+                  <UserHistoryList
+                    store={store}
+                    scrollableRef={contentRef}
+                    menuOpen={menuOpen}
+                    toggleSignUpModal={toggleSignUpModal}
+                    pageSize={ACTIVITY_PAGE_SIZE}
+                    analyticsAttributes={ACTIVITY_TAGS}
+                  />
                 )}
               </>
             ) : (
@@ -193,7 +211,14 @@ const dedupeItems = (items) => {
   return deduped;
 };
 
-const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal, pageSize = null }) => {
+const UserHistoryList = ({
+  store,
+  scrollableRef,
+  menuOpen,
+  toggleSignUpModal,
+  pageSize = null,
+  analyticsAttributes = {},
+}) => {
   // `pageSize`: show this many at a time, with a Show more button, instead of loading more on scroll.
   // Store raw items in state (never deduped)
   const [rawItems, setRawItems] = useState(store.loaded ? store.items.slice() : null);
@@ -264,7 +289,7 @@ const UserHistoryList = ({ store, scrollableRef, menuOpen, toggleSignUpModal, pa
 
   const hasMore = !!pageSize && (items.length > shownCount || !isAtEnd);
   return (
-    <div className="savedHistoryList">
+    <div className="savedHistoryList" {...analyticsAttributes}>
       {(pageSize ? items.slice(0, shownCount) : items).map((item, iitem) => {
         const key = item.ref + '|' + item.time_stamp + '|' + iitem;
 

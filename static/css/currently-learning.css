@@ -455,7 +455,7 @@ button.clTryAgain:focus-visible {
   margin: 0 0 var(--spacing-small);
   border-bottom: var(--border-width-thin) solid var(--border-default);
 }
-.clHistoryTabs + * > .savedHistoryList > .story:first-child {
+.clHistoryTabs + .savedHistoryList > .story:first-child {
   border-top: none;
 }
 

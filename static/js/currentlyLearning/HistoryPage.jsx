@@ -2,17 +2,28 @@
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import Sefaria from '../sefaria/sefaria';
-import { getListAttributes } from './analytics';
-import { CurrentlyLearningRow, HistoryOffNote, HistorySection, LoadError, Message, ShowMoreButton } from './parts';
+import { getListAttributes } from './books';
+import { CurrentlyLearningRow, HistoryOffNote, LoadError, Message, ShowMoreButton } from './parts';
 
 const HISTORY_PAGE_SIZE = 10;
 
-const HistoryPageBody = (props) => (
-  <HistorySection name="history_texts" className="currentlyLearning clHistory sans-serif" {...props} />
+// `attributes`: what the list shows, for analytics
+const HistoryPageBody = ({ attributes, children }) => (
+  <div
+    className="currentlyLearning clHistory sans-serif"
+    data-anl-event="section_viewed:scrollIntoView"
+    data-anl-page_type="history"
+    data-anl-section_name="history_texts"
+    data-anl-section_position="1"
+    data-anl-attributes={attributes}
+  >
+    {children}
+  </div>
 );
+HistoryPageBody.propTypes = { attributes: PropTypes.string.isRequired, children: PropTypes.node };
 
 const HistoryPageOff = () => (
-  <HistoryPageBody attributes={{ state: 'history_off' }}>
+  <HistoryPageBody attributes={JSON.stringify({ state: 'history_off' })}>
     <HistoryOffNote />
   </HistoryPageBody>
 );
@@ -51,14 +62,12 @@ const CurrentlyLearningHistory = ({ onFirstPage }) => {
   if (items === null) {
     // Nothing on hand yet: no "Loading…" to flash
     return (
-      <HistoryPageBody attributes={{ state: 'load_failed' }} ready={failedAt !== null}>
-        {tryAgain}
-      </HistoryPageBody>
+      tryAgain && <HistoryPageBody attributes={JSON.stringify({ state: 'load_failed' })}>{tryAgain}</HistoryPageBody>
     );
   }
   if (!items.length) {
     return (
-      <HistoryPageBody attributes={{ state: 'empty' }}>
+      <HistoryPageBody attributes={getListAttributes(0, 0)}>
         <Message id="currently_learning.empty_state" />
       </HistoryPageBody>
     );
@@ -66,14 +75,11 @@ const CurrentlyLearningHistory = ({ onFirstPage }) => {
   return (
     <HistoryPageBody attributes={getListAttributes(items.length, bookCount)}>
       <ul className="clList">
-        {items.map((item) => (
-          <CurrentlyLearningRow key={item.book} item={item} />
+        {items.map((item, i) => (
+          <CurrentlyLearningRow key={item.book} item={item} position={i + 1} />
         ))}
       </ul>
-      {tryAgain ||
-        (hasMore && (
-          <ShowMoreButton onClick={() => loadPage(items.length)} disabled={loading} analyticsItem="show_more" />
-        ))}
+      {tryAgain || (hasMore && <ShowMoreButton onClick={() => loadPage(items.length)} disabled={loading} />)}
     </HistoryPageBody>
   );
 };

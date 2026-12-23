@@ -8,8 +8,7 @@ import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import Sefaria from '../sefaria/sefaria';
 import { InterfaceText } from '../Misc';
-import { setPromptExit, usePromptTracking } from './analytics';
-import { getFullPlace, getPlaceInBook, getPlaceUrl, getSignUpUrl } from './books';
+import { getBookTags, getFullPlace, getPlaceInBook, getPlaceUrl, getSignUpUrl } from './books';
 import { updateIconState, useIconState } from './iconState';
 import { SignInButtons } from './parts';
 
@@ -95,27 +94,31 @@ const useAutoClose = (shown, onClose) => {
       onMouseLeave: () => setPaused(false),
       onFocus: pause,
       onBlur: () => setPaused(false),
-      onAnimationEnd: (e) => {
-        if (!fading || e.animationName !== 'cl-fade-out') return;
-        setPromptExit('timed_out');
-        onClose();
-      },
+      onAnimationEnd: (e) => fading && e.animationName === 'cl-fade-out' && onClose(),
     },
   };
 };
 
 const CloseButton = ({ onClick }) => (
-  <button type="button" className="clInterceptorClose" aria-label={Sefaria._('common.close')} onClick={onClick}>
+  <button
+    type="button"
+    className="clInterceptorClose"
+    aria-label={Sefaria._('common.close')}
+    onClick={onClick}
+    data-anl-event="message_dismissed:click"
+    data-anl-exit="close_button"
+  >
     <span className="clIcon clCloseIcon" aria-hidden="true" />
   </button>
 );
 CloseButton.propTypes = { onClick: PropTypes.func.isRequired };
 
-// `name`: the prompt's name in analytics
+// `messageName`, `messageType`: for analytics
 const Interceptor = ({
   variant,
   labelledBy,
-  name,
+  messageName,
+  messageType = 'popup',
   fading = false,
   handlers = {},
   spansPhone = false,
@@ -123,7 +126,6 @@ const Interceptor = ({
   children,
 }) => {
   const position = useAnchorPosition();
-  usePromptTracking(name, !!position);
   // The icon's circle shows while a prompt does, and fades out with it
   useEffect(() => {
     updateIconState({ prompt: !fading });
@@ -142,16 +144,15 @@ const Interceptor = ({
       data-side={position.side}
       dir={Sefaria.interfaceLang === 'hebrew' ? 'rtl' : 'ltr'}
       style={position.style}
+      data-anl-event="message_presented:scrollIntoView"
+      data-anl-project="currently_learning"
+      data-anl-message_name={messageName}
+      data-anl-message_type={messageType}
       {...handlers}
     >
       <span className="clInterceptorPointer" aria-hidden="true" />
       {children}
-      <CloseButton
-        onClick={() => {
-          setPromptExit('close_button');
-          onClose();
-        }}
-      />
+      <CloseButton onClick={onClose} />
     </div>,
     document.body
   );
@@ -159,7 +160,8 @@ const Interceptor = ({
 Interceptor.propTypes = {
   variant: PropTypes.string.isRequired,
   labelledBy: PropTypes.string.isRequired,
-  name: PropTypes.string.isRequired,
+  messageName: PropTypes.string.isRequired,
+  messageType: PropTypes.string,
   fading: PropTypes.bool,
   handlers: PropTypes.object,
   spansPhone: PropTypes.bool, // under the reader bar (phones), run from gutter to gutter
@@ -182,7 +184,8 @@ const FirstReadNote = ({ onClose }) => {
     <Interceptor
       variant="clFirstRead"
       labelledBy="clFirstReadTitle"
-      name="first_read"
+      messageName="first_read"
+      messageType="toast"
       fading={fading}
       handlers={handlers}
       onClose={onClose}
@@ -201,7 +204,7 @@ const FirstReadNote = ({ onClose }) => {
 FirstReadNote.propTypes = { onClose: PropTypes.func.isRequired };
 
 const WelcomeBackCard = ({ place, onGo, onClose }) => (
-  <Interceptor variant="clWelcome" labelledBy="clWelcomeTitle" name="welcome_back" spansPhone onClose={onClose}>
+  <Interceptor variant="clWelcome" labelledBy="clWelcomeTitle" messageName="welcome_back" spansPhone onClose={onClose}>
     <InterceptorTitle id="clWelcomeTitle">
       <InterfaceText>currently_learning.welcome.title</InterfaceText>
     </InterceptorTitle>
@@ -216,8 +219,10 @@ const WelcomeBackCard = ({ place, onGo, onClose }) => (
       type="button"
       className="sefaria-common-button auth-primary fullwidth clGo"
       onClick={onGo}
-      data-book={place.book}
-      data-analytics="take_me_there"
+      data-anl-event="message_clicked:click"
+      data-anl-element_type="button"
+      data-anl-element_value="take_me_there"
+      {...getBookTags(place)}
     >
       <InterfaceText>currently_learning.welcome.go_button</InterfaceText>
     </button>
@@ -238,7 +243,11 @@ const WelcomeBackCard = ({ place, onGo, onClose }) => (
           href={getSignUpUrl()}
           onClick={onClose}
           data-signup-source="currently_learning_welcome_back"
-          data-analytics="sign_up"
+          data-anl-event="message_clicked:click"
+          data-anl-item_type="page"
+          data-anl-item_id="register"
+          data-anl-element_type="link"
+          data-anl-element_value="sign_up"
         >
           <InterfaceText>currently_learning.welcome.signup_link</InterfaceText>
         </a>{' '}
@@ -262,7 +271,7 @@ const SignUpStep = ({ place, onClose }) => {
     <Interceptor
       variant="clSignUpStep"
       labelledBy="clSignUpStepTitle"
-      name="welcome_back_followup_signup"
+      messageName="welcome_back_followup_signup"
       fading={fading}
       handlers={{ ...handlers, onClick }}
       spansPhone
@@ -382,7 +391,6 @@ const CurrentlyLearningPrompts = ({ panel, openURL }) => {
   // Opening the list closes every prompt, and counts as using the welcome back card.
   useEffect(() => {
     if (!listOpen) return;
-    setPromptExit('menu_opened');
     if (welcome) stopWelcome();
     setSignUpStep(null);
     closeFirstRead();
@@ -390,9 +398,7 @@ const CurrentlyLearningPrompts = ({ panel, openURL }) => {
 
   // A site-wide modal or banner that shows after the card takes the rest of the page load.
   useEffect(() => {
-    if (!siteMessage || !welcome) return;
-    setPromptExit('site_popup_shown');
-    setWelcome(null);
+    if (siteMessage) setWelcome(null);
   }, [siteMessage]);
 
   const timers = useRef([]);
@@ -409,7 +415,7 @@ const CurrentlyLearningPrompts = ({ panel, openURL }) => {
   const shown =
     Sefaria.is_history_enabled && ((welcome && 'welcome') || (signUpStep && 'signUp') || (firstRead && 'firstRead'));
   const prompts = {
-    welcome: () => <WelcomeBackCard key={welcome.ref} place={welcome} onGo={go} onClose={stopWelcome} />,
+    welcome: () => <WelcomeBackCard place={welcome} onGo={go} onClose={stopWelcome} />,
     signUp: () => <SignUpStep place={signUpStep} onClose={() => setSignUpStep(null)} />,
     firstRead: () => <FirstReadNote onClose={closeFirstRead} />,
   };
