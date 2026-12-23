@@ -69,6 +69,8 @@ def get_sheet(id=None):
     s["_id"] = str(s["_id"])
     collections = CollectionSet({"sheets": id, "listed": True})
     s["collections"] = [{"name": collection.name, "slug": collection.slug} for collection in collections]
+    # Author details are not stored on sheets; clients of the raw sheet (public API, embeds) still expect them.
+    _annotate_owner_fields(s)
     return s
 
 
@@ -251,12 +253,7 @@ def change_sheet_owner(sheet_id, new_owner_id):
         raise Exception("Sheet not found")
     sheet["owner"] = new_owner_id
     # The following info should not be stored -- delete it so it doesn't cause issues
-    if "ownerImageUrl" in sheet:
-        del sheet["ownerImageUrl"]
-    if "ownerProfileUrl" in sheet:
-        del sheet["ownerProfileUrl"]
-    if "ownerOrganization" in sheet:
-        del sheet["ownerOrganization"]
+    _strip_derived_owner_fields(sheet)
     db.sheets.replace_one({"_id": sheet["_id"]}, sheet, upsert=True)
 
 
@@ -470,6 +467,30 @@ def rebuild_sheet_nodes(sheet):
     return sheet
 
 
+# Author details that are derived from the owner's profile. They must never be stored on a sheet,
+# because a stored copy goes stale (e.g. when a sheet is copied, it keeps the original author's photo).
+DERIVED_OWNER_FIELDS = ("ownerName", "ownerImageUrl", "ownerProfileUrl", "ownerOrganization")
+
+
+def _strip_derived_owner_fields(sheet):
+    """Removes the derived author fields from `sheet` in place and returns it."""
+    for field in DERIVED_OWNER_FIELDS:
+        sheet.pop(field, None)
+    return sheet
+
+
+def _annotate_owner_fields(sheet):
+    """Sets the author fields on `sheet` in place from the current owner's profile, for returning to clients."""
+    if sheet.get("owner") is None:  # some very old documents have no owner
+        return sheet
+    owner = public_user_data(sheet["owner"])
+    sheet["ownerName"] = owner["name"]
+    sheet["ownerProfileUrl"] = owner["profileUrl"]
+    sheet["ownerImageUrl"] = owner["imageUrl"]
+    sheet["ownerOrganization"] = owner["organization"]
+    return sheet
+
+
 def save_sheet(sheet, user_id, search_override=False, rebuild_nodes=False):
     from pathlib import Path
 
@@ -488,6 +509,7 @@ def save_sheet(sheet, user_id, search_override=False, rebuild_nodes=False):
     scored_by_llm = False
     sheet["dateModified"] = datetime.now().isoformat()
     clean_sheet_attribution(sheet)
+    _strip_derived_owner_fields(sheet)  # never trust author details sent by a client (e.g. from a copied sheet)
     status_changed = False
     # Updating an existing sheet
     if "id" in sheet:
@@ -499,7 +521,7 @@ def save_sheet(sheet, user_id, search_override=False, rebuild_nodes=False):
             # that the user last received an update
             existing["error"] = "Sheet updated."
             existing["rebuild"] = True
-            return existing
+            return _annotate_owner_fields(existing)
         del sheet["lastModified"]
         if sheet["status"] != existing["status"]:
             status_changed = True
@@ -537,7 +559,7 @@ def save_sheet(sheet, user_id, search_override=False, rebuild_nodes=False):
             del existing["error"]
 
         existing.update(sheet)
-        sheet = existing
+        sheet = _strip_derived_owner_fields(existing)  # also cleans stale values already stored on this sheet
 
     else:
         # creating a new sheet
@@ -646,7 +668,7 @@ def save_sheet(sheet, user_id, search_override=False, rebuild_nodes=False):
                 "Failed to queue sheet for search indexing", sheet_id=sheet["id"], error=f"{type(e).__name__}: {e}"
             )
 
-    return sheet
+    return _annotate_owner_fields(sheet)
 
 
 def is_valid_source(source):
@@ -1677,8 +1699,12 @@ class Sheet(abstract.AbstractMongoRecord):
         "summary",
         "reviewed",
         "sheetLanguage",
-        "ownerImageUrl",  # TODO this shouldn't be stored on sheets, but it is for many
-        "ownerProfileUrl",  # TODO this shouldn't be stored on sheets, but it is for many
+        # Derived from the owner's profile; save_sheet() no longer stores these, but old sheet documents
+        # still have them and loading a document with an unlisted attribute raises an error.
+        "ownerName",
+        "ownerImageUrl",
+        "ownerProfileUrl",
+        "ownerOrganization",
     ]
 
     def _sanitize(self):
