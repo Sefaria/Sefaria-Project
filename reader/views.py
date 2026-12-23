@@ -178,7 +178,7 @@ from sefaria.utils.util import (
     short_to_long_lang_code,
     text_preview,
 )
-from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param
+from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param, safe_next_url
 
 if USE_VARNISH:
     from sefaria.system.varnish.wrapper import invalidate_ref
@@ -4906,13 +4906,7 @@ def enable_library_assistant(request):
     appears with no extra "Join" click. Normal logins (which don't route through here)
     are unaffected.
     """
-    next_url = request.GET.get("next") or "/"
-    if not url_has_allowed_host_and_scheme(
-        url=next_url,
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
-    ):
-        next_url = "/"
+    next_url = safe_next_url(request, request.GET.get("next"))
 
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
@@ -4923,12 +4917,8 @@ def enable_library_assistant(request):
 
     # The register flow appends ?welcome=to-sefaria to its redirect target; forward
     # it onto the final destination so the new-user welcome still shows after the hop.
-    welcome = request.GET.get("welcome")
-    if welcome:
-        parsed = urllib.parse.urlparse(next_url)
-        next_url = urllib.parse.urlunparse(
-            parsed._replace(query=urllib.parse.urlencode(urllib.parse.parse_qsl(parsed.query) + [("welcome", welcome)]))
-        )
+    if request.GET.get("welcome"):
+        next_url = add_query_param(next_url, "welcome", request.GET["welcome"])
 
     return redirect(next_url)
 
@@ -4941,13 +4931,7 @@ def save_siddur_choice(request):
     ({nusach, book}) and redirect to the page they should land on. Under /api/ because
     Reader Next always passes /api/ to Django.
     """
-    next_url = request.GET.get("next") or "/"
-    if not url_has_allowed_host_and_scheme(
-        url=next_url,
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
-    ):
-        next_url = "/"
+    next_url = safe_next_url(request, request.GET.get("next"))
 
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
@@ -4963,12 +4947,8 @@ def save_siddur_choice(request):
 
     # The register flow appends ?welcome=to-sefaria to its redirect target; forward
     # it onto the final destination so the new-user welcome still shows after the hop.
-    welcome = request.GET.get("welcome")
-    if welcome:
-        parsed = urllib.parse.urlparse(next_url)
-        next_url = urllib.parse.urlunparse(
-            parsed._replace(query=urllib.parse.urlencode(urllib.parse.parse_qsl(parsed.query) + [("welcome", welcome)]))
-        )
+    if request.GET.get("welcome"):
+        next_url = add_query_param(next_url, "welcome", request.GET["welcome"])
 
     response = redirect(next_url)
     if saved:

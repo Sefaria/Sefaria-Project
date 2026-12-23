@@ -18,8 +18,6 @@ deep-merged on update, so a default would be written onto every profile on its n
 
 from urllib.parse import unquote
 
-from remote_config import remoteConfigCache
-from remote_config.keys import CLIENT_REMOTE_CONFIG_JSON
 from sefaria.constants.model import NUSACH_KEYS, SIDDUR_SETTING_KEY
 
 SETTING_KEY = SIDDUR_SETTING_KEY
@@ -30,7 +28,6 @@ BOOK_COOKIE = "siddur_book"
 # Set for a few minutes by /api/siddur/save-choice once it has saved the choice after login: the page it lands on
 # arms My Siddur's menu note from it (MySiddurMenuNote.jsx), so backing out of login arms nothing.
 SAVED_COOKIE = "siddur_saved"
-FEATURE_FLAG = "siddur_personalization"
 
 # Marker returned by clean_settings_update when the update asks to remove the saved choice.
 CLEAR = object()
@@ -109,12 +106,6 @@ def siddur_books_prop():
             for nusach in NUSACH_KEYS
         ]
     }
-
-
-def is_enabled():
-    """The siddur_personalization flag, inside the client remote-config JSON."""
-    config = remoteConfigCache.get(CLIENT_REMOTE_CONFIG_JSON, {}) or {}
-    return bool(config.get(FEATURE_FLAG)) if isinstance(config, dict) else False
 
 
 def valid_choice(nusach, book):
