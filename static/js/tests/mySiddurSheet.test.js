@@ -493,6 +493,41 @@ describe('ReaderPanel: closing and choosing', () => {
   });
 });
 
+describe('ReaderPanel: Save to my account, logged in', () => {
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const save = () => {
+    Sefaria._uid = 7;
+    const stub = stubPanel();
+    stub.applyMySiddurChoice = panel.applyMySiddurChoice.bind(stub);
+    panel.saveMySiddurChoice.call(stub, 'sefard', 'Siddur Sefard');
+  };
+  const note = () => window.localStorage.getItem('mySiddurMenuNote');
+  beforeEach(() => window.localStorage.clear());
+
+  test('the menu note ("Your siddur is saved") waits for the save to go through', async () => {
+    let saved;
+    Sefaria.editProfileAPI = jest.fn(() => new Promise((resolve) => (saved = resolve)));
+    save();
+    await flush();
+    expect(note()).toBeNull();
+    saved({ settings: {} });
+    await flush();
+    expect(note()).toBe('pending');
+  });
+
+  test.each([
+    ['fails', () => Promise.reject('Internal Server Error')],
+    ['is refused', () => Promise.resolve({ error: 'You must be logged in to update your profile.' })],
+  ])('no note when the save %s', async (_, response) => {
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+    Sefaria.editProfileAPI = jest.fn(response);
+    save();
+    await flush();
+    expect(note()).toBeNull();
+    logged.mockRestore();
+  });
+});
+
 describe('ReaderPanel: the login link', () => {
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
   // ReaderApp's in-app login page (tappable at once), opened with the whole chain.

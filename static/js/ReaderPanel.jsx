@@ -509,15 +509,20 @@ class ReaderPanel extends Component {
   }
   saveMySiddurChoice(nusach, book) {
     // Save to my account, logged in: save, then point out My Siddur's new place in the menu.
-    this.applyMySiddurChoice(nusach, book);
-    markMySiddurMenuNotePending(); // after the choice is set, which the note checks for
+    // Only once the save went through: the note says "Your siddur is saved". /api/profile reports a refusal
+    // as {error} with a 200.
+    this.applyMySiddurChoice(nusach, book).then(
+      (response) => !response?.error && markMySiddurMenuNotePending(),
+      (error) => console.error('My Siddur: the choice was not saved', error)
+    );
   }
   applyMySiddurChoice(nusach, book) {
     // Save (logged in) or keep for the visit (logged out), then open the chosen siddur at the
-    // reader's place if it is not the one open, through the app's own navigation.
-    setChoice(nusach, book);
+    // reader's place if it is not the one open, through the app's own navigation. Returns the save's promise.
+    const saving = setChoice(nusach, book);
     this.closeMySiddur();
     this.switchMySiddurTo(book);
+    return saving;
   }
   continueWithoutSaving(nusach, book) {
     // Continue without saving: open the chosen siddur now, keep nothing for next time. Logged in, the
