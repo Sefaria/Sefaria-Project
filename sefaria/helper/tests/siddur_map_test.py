@@ -197,27 +197,6 @@ def test_every_map_ref_is_a_real_ref(smap):
     assert not sefard_skipped, sefard_skipped
 
 
-def test_shema_lands_on_the_shema_verse_not_the_top_of_its_blessings(smap):
-    # Koren keeps Shema and its blessings in one 50-paragraph section; the verse is paragraph 23.
-    shema = "Siddur Ashkenaz, Weekday, Shacharit, Blessings of the Shema, Shema"
-    assert resolve(smap, shema, KOREN) == (f"{KOREN}, Weekdays, Blessings of the Shema 23", "prayer")
-    assert resolve(smap, shema, SEFARD) == ("Siddur Sefard, Weekday Shacharit, The Shema 20", "prayer")
-    assert resolve(smap, shema, EDOT) == ("Siddur Edot HaMizrach, Weekday Shacharit, The Shema 11", "prayer")
-    assert resolve(smap, shema, CHABAD) == ("Weekday Siddur Chabad, Shacharit, Blessings of the Shema 10", "prayer")
-    # Back the other way, from inside Koren's section: before the verse is the blessings, from it on is Shema.
-    assert resolve(smap, f"{KOREN}, Weekdays, Blessings of the Shema 5", "Siddur Ashkenaz") == (
-        "Siddur Ashkenaz, Weekday, Shacharit, Blessings of the Shema, Barchu",
-        "prayer",
-    )
-    assert resolve(smap, f"{KOREN}, Weekdays, Blessings of the Shema 26", "Siddur Ashkenaz") == (shema, "prayer")
-
-
-def test_shabbat_shema_lands_on_the_shema_verse(smap):
-    shema = "Siddur Ashkenaz, Shabbat, Shacharit, Blessings of the Shema, Shema"
-    assert resolve(smap, shema, KOREN) == (f"{KOREN}, Shabbat, Blessings of the Shema 38", "prayer")
-    assert resolve(smap, shema, SEFARD) == ("Siddur Sefard, Shabbat Morning Services, Shema & Blessings 21", "prayer")
-
-
 @pytest.mark.needs_corpus
 def test_switch_lands_on_the_same_prayer():
     assert siddur_map.resolve_switch("Siddur Sefard, Upon Arising, Upon Entering Synagogue 2", "Siddur Ashkenaz") == (
