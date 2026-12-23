@@ -17,6 +17,7 @@ from sefaria.system.decorators import catch_error_as_json
 
 from .formstack_answers import NOTES_HEADING, append_notes, convert_category, convert_reach, convert_tools
 from .models import ApiProject, Project, SubmissionSource, TechnicalExperience
+from .salesforce_queue import queue_salesforce_sync
 
 REQUIRED_FIELDS = ("project_name", "project_link")
 
@@ -413,5 +414,6 @@ def _powered_by_post(request):
     # default), and staff can unpublish and reconcile any resulting
     # project_link duplicates on the admin side.
     project = Project.objects.create(**cleaned)
+    queue_salesforce_sync(project_ids=[project.id])
     authenticated = request.user.is_staff
     return jsonResponse({"project": project.contents(authenticated=authenticated)}, status=201)
