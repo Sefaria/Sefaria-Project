@@ -106,6 +106,22 @@ for prefix, is_super, uid in accounts:
     profile.save()
     print(f"{prefix}: created {email} (id {uid})")
 PY
+# My Siddur (sc-49312): its behavior spec runs with the feature on, so this run's own database
+# turns on the siddur_personalization flag. Only this throwaway database: no shared or production
+# environment is touched.
+"$PYTHON" manage.py shell <<'PY'
+import json
+from remote_config.keys import CLIENT_REMOTE_CONFIG_JSON
+from remote_config.models import RemoteConfigEntry, ValueType
+
+entry = RemoteConfigEntry.objects.filter(key=CLIENT_REMOTE_CONFIG_JSON).first()
+config = json.loads(entry.raw_value) if entry and entry.raw_value else {}
+config["siddur_personalization"] = True
+RemoteConfigEntry.objects.update_or_create(
+    key=CLIENT_REMOTE_CONFIG_JSON, defaults={"raw_value": json.dumps(config), "value_type": ValueType.JSON}
+)
+print(f"{CLIENT_REMOTE_CONFIG_JSON}: {json.dumps(config)}")
+PY
 done_phase "django"
 
 phase "Hosts, TLS certificate and nginx"

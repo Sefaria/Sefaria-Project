@@ -9,7 +9,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import Component from 'react-class';
 import { usePaginatedDisplay } from './Hooks';
-import { AdContext, StrapiDataContext } from './context';
+import { AdContext, StrapiDataContext, usePageCover } from './context';
 import { ContentType, isEligible, isPathExcluded, buildViewerContext } from './sefaria/strapiSelection';
 import ReactCrop from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
@@ -1409,10 +1409,13 @@ class DisplaySettingsButton extends Component {
   render() {
     let style = this.props.placeholder ? { visibility: 'hidden' } : {};
     let icon;
-    const altText = Sefaria._('common.text_display_options');
-    const classes = 'readerOptionsTooltip tooltip-toggle';
+    const altText = this.props.altText || Sefaria._('common.text_display_options');
+    const classes = classNames('readerOptionsTooltip tooltip-toggle', this.props.className);
 
-    if (Sefaria._siteSettings.TORAH_SPECIFIC) {
+    if (this.props.icon) {
+      // A caller's own icon (My Siddur's settings-2 on siddur pages).
+      icon = this.props.icon;
+    } else if (Sefaria._siteSettings.TORAH_SPECIFIC) {
       icon = (
         <InterfaceText>
           <EnglishText>
@@ -2392,6 +2395,8 @@ const InterruptingMessage = ({ onClose }) => {
   const [interruptingMessageShowDelayHasElapsed, setInterruptingMessageShowDelayHasElapsed] = useState(false);
   const [hasInteractedWithModal, setHasInteractedWithModal] = useState(false);
   const strapi = useContext(StrapiDataContext);
+  // One overlay at a time: My Siddur waits for the modal to close, and while My Siddur is open the modal is `held`.
+  const held = usePageCover('modal', interruptingMessageShowDelayHasElapsed && !hasInteractedWithModal);
 
   const markModalAsHasBeenInteractedWith = (modalName) => {
     localStorage.setItem('modal_' + modalName, 'true');
@@ -2447,7 +2452,7 @@ const InterruptingMessage = ({ onClose }) => {
     }
   }, [strapi.modal]); // execute useEffect when the modal changes
 
-  if (!interruptingMessageShowDelayHasElapsed) return null;
+  if (!interruptingMessageShowDelayHasElapsed || held) return null;
 
   if (!hasInteractedWithModal) {
     return (
