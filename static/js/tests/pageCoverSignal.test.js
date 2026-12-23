@@ -52,7 +52,7 @@ describe("ReaderApp: My Siddur's login", () => {
       panels: [],
       showAuth: true,
       authPath: path,
-      authSource: 'my_siddur',
+      authSource: 'siddur_picker',
       authView: null,
       showSignUpModal: false,
     });

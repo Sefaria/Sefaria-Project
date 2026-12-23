@@ -3,6 +3,8 @@ import PropTypes from 'prop-types';
 import Sefaria from './sefaria/sefaria';
 import { InterfaceText } from './Misc';
 import { hasChoice, isSiddurPersonalizationOn, takeSavedAfterLogin } from './sefaria/siddur';
+import { useMessageTracking } from './uiAnalytics';
+import { MY_SIDDUR, trackSavedAfterLogin } from './mySiddurAnalytics';
 
 // After the first "Save to my account" (logged in already, or back from login or registration), a note hangs from
 // the mobile menu button once: My Siddur now lives in that menu. It shows wherever the reader is, hanging from the
@@ -81,18 +83,34 @@ const MySiddurMenuNote = ({ anchorSelector }) => {
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
   const [fading, setFading] = useState(false);
+  const exitRef = useRef(null); // how the note is about to end, for analytics
+  const messageRef = useMessageTracking({
+    project: MY_SIDDUR,
+    messageName: 'siddur_saved_note',
+    messageType: 'toast',
+    exitRef,
+  });
+  const setCard = useCallback(
+    (card) => {
+      ref.current = card;
+      messageRef(card);
+    },
+    [messageRef]
+  );
 
   useEffect(() => {
     const check = () => setVisible(shouldShow());
     if (takeSavedAfterLogin()) {
       markMySiddurMenuNotePending(); // back from login with the choice saved
+      trackSavedAfterLogin(Sefaria.siddurBook);
     }
     check();
     window.addEventListener(NOTE_EVENT, check);
     return () => window.removeEventListener(NOTE_EVENT, check);
   }, []);
 
-  const close = useCallback(() => {
+  const close = useCallback((exit) => {
+    exitRef.current = exit;
     setVisible(false);
     setFading(false);
     writeNote('done');
@@ -121,10 +139,11 @@ const MySiddurMenuNote = ({ anchorSelector }) => {
     };
     measure();
     // Tapping the menu button it points at closes it too
-    icon.addEventListener('click', close);
+    const onMenuOpened = () => close('menu_opened');
+    icon.addEventListener('click', onMenuOpened);
     window.addEventListener('resize', measure);
     return () => {
-      icon.removeEventListener('click', close);
+      icon.removeEventListener('click', onMenuOpened);
       window.removeEventListener('resize', measure);
     };
   }, [visible, anchorSelector, close]);
@@ -132,11 +151,11 @@ const MySiddurMenuNote = ({ anchorSelector }) => {
   if (!visible) return null;
   return (
     <div
-      ref={ref}
+      ref={setCard}
       className={'mySiddurMenuNote sans-serif' + (fading ? ' mySiddurMenuNoteFading' : '')}
       role="status"
       dir={Sefaria.interfaceLang === 'hebrew' ? 'rtl' : 'ltr'}
-      onAnimationEnd={(e) => fading && e.animationName === 'my-siddur-note-fade-out' && close()}
+      onAnimationEnd={(e) => fading && e.animationName === 'my-siddur-note-fade-out' && close('timed_out')}
       onMouseEnter={() => {
         setPaused(true);
         setFading(false); // touching it during the fade brings it back
@@ -155,7 +174,12 @@ const MySiddurMenuNote = ({ anchorSelector }) => {
         </p>
         <p className="mySiddurMenuNoteSub">{subtitle()}</p>
       </div>
-      <button type="button" className="mySiddurMenuNoteClose" aria-label={Sefaria._('common.close')} onClick={close}>
+      <button
+        type="button"
+        className="mySiddurMenuNoteClose"
+        aria-label={Sefaria._('common.close')}
+        onClick={() => close('close_button')}
+      >
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
           <path d="M3 3L15 15M15 3L3 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>

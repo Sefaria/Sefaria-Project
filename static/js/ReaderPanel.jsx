@@ -20,6 +20,7 @@ import EditCollectionPage from './EditCollectionPage';
 import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
+import { trackPreferencesOpened, trackSave } from './mySiddurAnalytics';
 import MySiddurSheet, { Settings2Icon, mySiddurLabel } from './MySiddurSheet';
 import MySiddurMenuNote, { markMySiddurMenuNotePending } from './MySiddurMenuNote';
 import {
@@ -511,7 +512,9 @@ class ReaderPanel extends Component {
     // Save to my account, logged in: save, then point out My Siddur's new place in the menu.
     // Only once the save went through: the note says "Your siddur is saved". /api/profile reports a refusal
     // as {error} with a 200.
-    this.applyMySiddurChoice(nusach, book).then(
+    const saving = this.applyMySiddurChoice(nusach, book);
+    trackSave(saving, book);
+    saving.then(
       (response) => !response?.error && markMySiddurMenuNotePending(),
       (error) => console.error('My Siddur: the choice was not saved', error)
     );
@@ -545,7 +548,7 @@ class ReaderPanel extends Component {
       if (!result || result.error || !this.props.openURL) {
         return;
       }
-      this.props.onMySiddurSwitched?.(result.how, book);
+      this.props.onMySiddurSwitched?.(result.how);
       this.props.openURL(switchUrl(result, book), true);
     });
   }
@@ -1478,7 +1481,6 @@ class ReaderPanel extends Component {
           {this.state.mySiddurOpener ? (
             <MySiddurSheet
               currentBook={this.currentBook()}
-              opener={this.state.mySiddurOpener}
               loggedIn={!!Sefaria._uid}
               onSave={this.saveMySiddurChoice}
               onContinue={this.continueWithoutSaving}
@@ -1510,7 +1512,7 @@ ReaderPanel.propTypes = {
   onMySiddurLogin: PropTypes.func, // ReaderApp.handleMySiddurLogin(path): My Siddur's login page
   claimMySiddur: PropTypes.func, // true for the one panel that may open My Siddur by itself; ReaderApp decides
   onMySiddurChange: PropTypes.func, // (open): My Siddur opened or closed, so ReaderApp holds the promo back
-  onMySiddurSwitched: PropTypes.func, // (how, book): My Siddur switched siddur, for analytics
+  onMySiddurSwitched: PropTypes.func, // (how): My Siddur switched siddur
   initialState: PropTypes.object,
   interfaceLang: PropTypes.string,
   setCentralState: PropTypes.func,
@@ -1863,7 +1865,11 @@ class ReaderControls extends Component {
               toggleSignUpModal={this.props.toggleSignUpModal}
             />
           )}
-          <DropdownMenu positioningClass="readerDropdownMenu" buttonComponent={displaySettingsButton}>
+          <DropdownMenu
+            positioningClass="readerDropdownMenu"
+            buttonComponent={displaySettingsButton}
+            onOpen={onSiddurPage ? trackPreferencesOpened : null}
+          >
             {displaySettingsMenu}
           </DropdownMenu>
         </div>

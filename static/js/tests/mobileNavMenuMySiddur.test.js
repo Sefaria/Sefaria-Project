@@ -119,4 +119,18 @@ describe('MobileNavMenu My Siddur item', () => {
     expect(texts()).not.toBeNull();
     expect(Sefaria.getIndexDetails).not.toHaveBeenCalled();
   });
+
+  it('reports the click, then closes the menu', async () => {
+    global.gtag = jest.fn();
+    const close = jest.fn();
+    await render({ close });
+    act(() => {
+      mySiddur().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    expect(global.gtag.mock.calls.map(([, name, { transport_type: _, ...fields }]) => [name, fields])).toEqual([
+      ['nav_clicked', { nav_location: 'mobile_menu', item_type: 'page', item_id: 'my_siddur' }],
+    ]);
+    expect(close).toHaveBeenCalledTimes(1);
+    delete global.gtag;
+  });
 });
