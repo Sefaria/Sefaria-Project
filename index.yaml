@@ -32,6 +32,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.100.1-sc-48158-rebuild-self-hosted-readme-for-010499c.1.tgz
     version: 0.100.1-sc-48158-rebuild-self-hosted-readme-for-010499c.1
   - apiVersion: v2
+    appVersion: v8.3.2
+    created: "2026-12-23T13:11:11.608701096Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 2a8d56bdf0dba134771ec213e27615925de2796c3e636483081912b49ae44c5a
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.100.1-learn-by-cal.1.tgz
+    version: 0.100.1-learn-by-cal.1
+  - apiVersion: v2
     appVersion: v8.1.0
     created: "2026-12-22T14:02:12.929261508Z"
     description: Chart to deploy complete Sefaria environment
@@ -28455,4 +28470,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-22T17:30:10.928175632Z"
+generated: "2026-12-23T13:11:11.604714363Z"
