@@ -78,6 +78,10 @@ RULES = [
     ("robots.txt crawler rules", ("prod",), "ConfigMap", r"^robots-txt-",
      rf"({BLANK}|\s*#.*|\s*Disallow: /\S*|\s*Allow: /\S+|\s*User-agent: [\w-]+|\s*Crawl-delay: 2"
      r"|\s*Sitemap: https://www\.sefaria\.org(\.il)?/static/sitemaps/(en|he)/sitemapindex\.xml)"),
+    # Staging only (it renders with sandbox "true"; preprod and prod do not): the web container start also runs
+    # `manage.py advance_user_id_sequence` after migrate. Only this one args line may change, and only by that command.
+    ("staging web start: advance user id sequence", ("staging",), "Rollout", r"-web$",
+     r"\s*args: \[ \"python manage\.py migrate && (\(python manage\.py advance_user_id_sequence \|\| true\) && )?gunicorn [^\"]*\" \]"),
 ]
 
 
