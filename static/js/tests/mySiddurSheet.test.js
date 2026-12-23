@@ -28,6 +28,7 @@ import { act } from 'react-dom/test-utils';
 import Sefaria from '../sefaria/sefaria';
 import $ from '../sefaria/sefariaJquery';
 import MySiddurSheet, { initialSelection, mySiddurLabel, versionTestId } from '../MySiddurSheet';
+import { trackChangeSiddur, trackPreferencesOpened } from '../mySiddurAnalytics';
 import * as siddur from '../sefaria/siddur';
 
 global.ResizeObserver = class {
@@ -125,10 +126,7 @@ describe('MySiddurSheet', () => {
   const render = (props) => {
     const h = handlers();
     act(() => {
-      ReactDOM.render(
-        <MySiddurSheet currentBook="Siddur Sefard" opener="auto" loggedIn={false} {...h} {...props} />,
-        container
-      );
+      ReactDOM.render(<MySiddurSheet currentBook="Siddur Sefard" loggedIn={false} {...h} {...props} />, container);
     });
     return h;
   };
@@ -220,7 +218,7 @@ describe('MySiddurSheet', () => {
   });
 
   test('the same two buttons when opened from the menu', () => {
-    render({ loggedIn: false, opener: 'button' });
+    render({ loggedIn: false });
     twoButtons();
   });
 
@@ -282,7 +280,7 @@ describe('MySiddurSheet', () => {
     act(() => {
       ReactDOM.render(
         <div onClick={appClick}>
-          <MySiddurSheet currentBook="Siddur Sefard" opener="auto" loggedIn={false} {...h} />
+          <MySiddurSheet currentBook="Siddur Sefard" loggedIn={false} {...h} />
         </div>,
         container
       );
@@ -305,19 +303,6 @@ describe('MySiddurSheet', () => {
     });
     expect(document.activeElement).toBe(opener);
     opener.remove();
-  });
-
-  test('analytics: shown with its opener, selections and buttons tagged', () => {
-    render({ opener: 'button' });
-    expect(document.querySelector('.mySiddur').getAttribute('data-anl-from')).toBe('button');
-    expect(byTestId('my-siddur-sheet').getAttribute('data-anl-event')).toBe('my_siddur_shown:scrollIntoView');
-    expect(radioIn('nusach-edot').getAttribute('data-anl-event')).toBe('my_siddur_nusach_selected:click');
-    expect(radioIn(versionTestId('Siddur Sefard')).getAttribute('data-anl-event')).toBe(
-      'my_siddur_version_selected:click'
-    );
-    expect(byTestId('my-siddur-save').getAttribute('data-anl-event')).toBe('my_siddur_save:click');
-    expect(byTestId('my-siddur-continue').getAttribute('data-anl-event')).toBe('my_siddur_continue:click');
-    expect(byTestId('my-siddur-close').getAttribute('data-anl-event')).toBe('my_siddur_closed:click');
   });
 });
 
@@ -455,7 +440,7 @@ describe('ReaderPanel: closing and choosing', () => {
     expect(url.startsWith('/Siddur_Edot_HaMizrach')).toBe(true);
     expect(url).toContain('ven=english|Sefaria_Community_Translation');
     expect(replace).toBe(true);
-    expect(onSwitched).toHaveBeenCalledWith('prayer', 'Siddur Edot HaMizrach');
+    expect(onSwitched).toHaveBeenCalledTimes(1);
     api.mockRestore();
   });
 
@@ -603,5 +588,183 @@ describe('ReaderPanel: the header button', () => {
       nusach: 'sefard',
       book: 'Weekday Siddur Sefard Linear',
     });
+  });
+});
+
+/* ------------------------------------------------------------------ analytics */
+
+describe('analytics', () => {
+  let container;
+  let h;
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const events = () =>
+    global.gtag.mock.calls.map(([, name, { transport_type: _, ...fields }]) => ({ name, ...fields }));
+  const named = (name) => events().filter((e) => e.name === name);
+  const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+  const click = (el) => act(() => void el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+  const key = (el, k) => act(() => void el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })));
+  const unmount = () => act(() => void ReactDOM.unmountComponentAtNode(container));
+  const render = (props) => {
+    h = { onSave: jest.fn(), onContinue: jest.fn(), onLogin: jest.fn(), onClose: jest.fn(unmount) };
+    act(() => {
+      ReactDOM.render(<MySiddurSheet currentBook="Siddur Sefard" loggedIn={true} {...h} {...props} />, container);
+    });
+  };
+
+  beforeEach(() => {
+    global.gtag = jest.fn();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+  afterEach(() => {
+    unmount();
+    container.remove();
+    delete global.gtag;
+  });
+
+  test('the sheet is presented once, as a modal', () => {
+    render();
+    render();
+    expect(events()).toEqual([
+      {
+        name: 'message_presented',
+        project: 'my_siddur',
+        message_name: 'siddur_picker',
+        message_type: 'modal',
+        message_view_id: expect.any(String),
+      },
+    ]);
+  });
+
+  test('every tap on an option is one click, and what gets selected on its own sends nothing', () => {
+    render();
+    const { message_view_id } = events()[0];
+    click(byTestId('nusach-ashkenaz')); // also selects Koren
+    click(byTestId(versionTestId('Siddur Ashkenaz')));
+    click(byTestId('nusach-edot'));
+    click(byTestId('nusach-chabad'));
+    click(byTestId('nusach-sefard'));
+    click(byTestId(versionTestId('Weekday Siddur Sefard Linear')));
+    const clicks = named('message_clicked');
+    expect(clicks[0]).toEqual({
+      name: 'message_clicked',
+      project: 'my_siddur',
+      message_name: 'siddur_picker',
+      message_view_id,
+      element_type: 'radio_button',
+      element_value: 'ashkenaz',
+    });
+    expect(clicks.map((e) => e.element_value)).toEqual([
+      'ashkenaz',
+      'ashkenaz_metsuda',
+      'edot_hamizrach',
+      'chabad',
+      'sefard',
+      'sefard_weekday_linear',
+    ]);
+    expect(named('message_dismissed')).toEqual([]);
+  });
+
+  test('values stay English in the Hebrew interface', () => {
+    Sefaria.interfaceLang = 'hebrew';
+    render();
+    click(byTestId('nusach-edot'));
+    expect(named('message_clicked')[0].element_value).toBe('edot_hamizrach');
+  });
+
+  test.each([
+    ['my-siddur-save', 'save_to_my_account'],
+    ['my-siddur-continue', 'continue_without_saving'],
+  ])('%s is a click that ends the sheet', (testId, value) => {
+    render();
+    click(byTestId(testId));
+    unmount();
+    expect(named('message_clicked')).toEqual([
+      expect.objectContaining({ element_type: 'button', element_value: value }),
+    ]);
+    const [dismissed] = named('message_dismissed');
+    expect(dismissed).toEqual({
+      name: 'message_dismissed',
+      project: 'my_siddur',
+      message_name: 'siddur_picker',
+      message_view_id: events()[0].message_view_id,
+      exit: value,
+    });
+  });
+
+  test.each([
+    ['close_button', () => click(byTestId('my-siddur-close'))],
+    ['background_clicked', () => click(document.querySelector('.mySiddurOverlay'))],
+    ['escape_key', () => key(byTestId('my-siddur-sheet'), 'Escape')],
+    ['escape_key', () => key(document.body, 'Escape')],
+    ['navigated', () => unmount()],
+    ['page_closed', () => act(() => void window.dispatchEvent(new Event('pagehide')))],
+  ])('exit = %s, also after tapping an option', (exit, leave) => {
+    render();
+    click(byTestId('nusach-edot'));
+    leave();
+    unmount();
+    expect(named('message_dismissed').map((e) => e.exit)).toEqual([exit]);
+    expect(named('message_clicked')).toHaveLength(1);
+  });
+
+  test('the preferences button and Change are clicks in the reader', () => {
+    trackPreferencesOpened();
+    trackChangeSiddur();
+    expect(named('element_clicked')).toEqual([
+      {
+        name: 'element_clicked',
+        flow: 'reader',
+        element_type: 'icon',
+        element_value: 'preferences',
+        item_type: 'menu',
+        item_id: 'preferences_menu',
+      },
+      {
+        name: 'element_clicked',
+        flow: 'reader',
+        element_type: 'button',
+        element_value: 'change_siddur',
+        item_type: 'setting',
+        item_id: 'my_siddur',
+      },
+    ]);
+  });
+
+  const save = async (answer) => {
+    Sefaria._uid = 7;
+    Sefaria.editProfileAPI = jest.fn(() => answer);
+    const stub = stubPanel();
+    stub.applyMySiddurChoice = panel.applyMySiddurChoice.bind(stub);
+    panel.saveMySiddurChoice.call(stub, 'sefard', 'Siddur Sefard');
+    expect(named('action_completed')).toEqual([]); // only once the server answers
+    await flush();
+    return named('action_completed');
+  };
+  const saved = { name: 'action_completed', flow: 'my_siddur', action: 'siddur_saved', item_type: 'book' };
+
+  test('a save that worked', async () => {
+    expect(await save(Promise.resolve({ slug: 'x' }))).toEqual([
+      { ...saved, item_id: 'Siddur Sefard', status: 'success' },
+    ]);
+  });
+
+  test.each([
+    ['http_500', () => Promise.reject(Object.assign(new Error('x'), { status: 500 }))],
+    ['network_error', () => Promise.reject(Object.assign(new Error('error'), { status: 0 }))],
+    ['unknown', () => Promise.reject(new Error('x'))],
+    ['unknown', () => Promise.resolve({ error: 'You must be logged in to update your profile.' })],
+  ])('a save that failed: %s', async (error, answer) => {
+    expect(await save(answer())).toEqual([{ ...saved, item_id: 'Siddur Sefard', status: 'failure', error }]);
+  });
+
+  test('Continue without saving never reports a save', async () => {
+    const stub = stubPanel();
+    stub.applyMySiddurChoice = panel.applyMySiddurChoice.bind(stub);
+    panel.continueWithoutSaving.call(stub, 'sefard', 'Siddur Sefard');
+    Sefaria._uid = 7;
+    panel.continueWithoutSaving.call(stub, 'sefard', 'Siddur Sefard');
+    await flush();
+    expect(named('action_completed')).toEqual([]);
   });
 });

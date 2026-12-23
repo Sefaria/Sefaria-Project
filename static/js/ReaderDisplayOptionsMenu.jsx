@@ -8,6 +8,7 @@ import LayoutButtons from './LayoutButtons';
 import FontSizeButtons from './FontSizeButton';
 import ToggleSwitchLine from './common/ToggleSwitchLine';
 import { InterfaceText } from './Misc';
+import { trackChangeSiddur } from './mySiddurAnalytics';
 
 const ReaderDisplayOptionsMenu = ({ mySiddur = null }) => {
   const {
@@ -223,14 +224,13 @@ const ReaderDisplayOptionsMenu = ({ mySiddur = null }) => {
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
+                  trackChangeSiddur();
                   onClose();
                   mySiddur.onChange();
                 }}
                 aria-haspopup="dialog"
                 aria-label={`${Sefaria._('my_siddur.change')}: ${Sefaria._('my_siddur.menu_title')}, ${mySiddur.label}`}
                 data-testid="my-siddur-change"
-                data-anl-event="my_siddur_button:click"
-                data-anl-feature_name="my_siddur"
               >
                 <InterfaceText>my_siddur.change</InterfaceText>
               </button>

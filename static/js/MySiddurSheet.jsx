@@ -6,6 +6,8 @@ import Sefaria from './sefaria/sefaria';
 import Util from './sefaria/util';
 import { InterfaceText } from './Misc';
 import { booksForNusach, isValidChoice, nickname, nusachKeys, nusachName, nusachOfBook } from './sefaria/siddur';
+import { elementProps, useMessageTracking } from './uiAnalytics';
+import { MY_SIDDUR, nusachValue, siddurValue } from './mySiddurAnalytics';
 
 // My Siddur: one sheet to choose a nusach and, where the nusach has several, a siddur of it.
 // ReaderPanel decides when it shows and what each button does; this component holds only the
@@ -81,11 +83,22 @@ export function mySiddurLabel(nusach, book) {
   return booksForNusach(nusach).length > 1 ? `${name} · ${nickname(book, l)}` : name;
 }
 
-const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLogin, onClose, leaving = false }) => {
+const MySiddurSheet = ({ currentBook, loggedIn, onSave, onContinue, onLogin, onClose, leaving = false }) => {
   const [selection, setSelection] = useState(() => initialSelection(currentBook));
   const dialogRef = useRef(null);
+  const exitRef = useRef(null); // how the sheet is about to end, for analytics
+  const messageRef = useMessageTracking({
+    project: MY_SIDDUR,
+    messageName: 'siddur_picker',
+    messageType: 'modal',
+    exitRef,
+  });
   // On the way to login, the sheet stays up with every control off until the browser leaves.
-  const close = leaving ? () => {} : onClose;
+  const close = (exit) => {
+    if (leaving) return;
+    exitRef.current = exit;
+    onClose();
+  };
   const closeRef = useRef(close);
   closeRef.current = close;
   const { nusach, book } = selection;
@@ -103,7 +116,7 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
     // Keys from inside the sheet are handled by its own onKeyDown below; this catches the rest (focus outside it).
     const onKeyDown = (e) => {
       if (!e.mySiddurHandled) {
-        handleKey(e, dialogRef.current, () => closeRef.current());
+        handleKey(e, dialogRef.current, () => closeRef.current('escape_key'));
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -135,18 +148,17 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
   const sheet = (
     <div
       className="mySiddur sans-serif"
-      data-anl-feature_name="my_siddur"
-      data-anl-from={opener}
+      ref={messageRef}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         // The sheet is portaled, but React still passes its key events up to ReaderPanel, whose Escape closes the
         // whole panel (back to the library). Handle them here and stop them.
-        handleKey(e, dialogRef.current, () => closeRef.current());
+        handleKey(e, dialogRef.current, () => closeRef.current('escape_key'));
         e.nativeEvent.mySiddurHandled = true;
         e.stopPropagation();
       }}
     >
-      <div className="mySiddurOverlay" onClick={close} />
+      <div className="mySiddurOverlay" onClick={() => close('background_clicked')} />
       <div
         className="mySiddurSheet"
         role="dialog"
@@ -156,7 +168,6 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
         tabIndex="-1"
         ref={dialogRef}
         data-testid="my-siddur-sheet"
-        data-anl-event="my_siddur_shown:scrollIntoView"
       >
         <div className="mySiddurHeader">
           <h2 id="mySiddurTitle">
@@ -166,10 +177,9 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
             type="button"
             className="mySiddurClose"
             aria-label={Sefaria._('common.close')}
-            onClick={act(() => close())}
+            onClick={act(() => close('close_button'))}
             disabled={leaving}
             data-testid="my-siddur-close"
-            data-anl-event="my_siddur_closed:click"
           >
             <XIcon />
           </button>
@@ -191,8 +201,7 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
                     checked={selected}
                     onChange={() => chooseNusach(key)}
                     disabled={leaving}
-                    data-anl-event="my_siddur_nusach_selected:click"
-                    data-anl-text={key}
+                    {...elementProps('radio_button', nusachValue(key), { keepsOpen: true })}
                   />
                   {/* The Hebrew interface shows only the Hebrew name; the English one shows both. */}
                   <span className="mySiddurNusachName">
@@ -222,8 +231,7 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
                           checked={title === book}
                           onChange={() => chooseVersion(title)}
                           disabled={leaving}
-                          data-anl-event="my_siddur_version_selected:click"
-                          data-anl-text={title}
+                          {...elementProps('radio_button', siddurValue(key, title), { keepsOpen: true })}
                         />
                         <span>{nickname(title, l)}</span>
                       </label>
@@ -245,9 +253,8 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
             onClick={act(loggedIn ? onSave : onLogin)}
             disabled={!book || leaving}
             data-testid="my-siddur-save"
-            data-anl-event="my_siddur_save:click"
-            data-anl-text={book || ''}
-            data-signup-source={loggedIn ? undefined : 'my_siddur'}
+            {...elementProps('button', 'save_to_my_account')}
+            data-signup-source={loggedIn ? undefined : 'siddur_picker'}
           >
             <InterfaceText>my_siddur.save_to_my_account</InterfaceText>
           </button>
@@ -257,8 +264,7 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
             onClick={act(onContinue)}
             disabled={!book || leaving}
             data-testid="my-siddur-continue"
-            data-anl-event="my_siddur_continue:click"
-            data-anl-text={book || ''}
+            {...elementProps('button', 'continue_without_saving')}
           >
             <InterfaceText>my_siddur.continue_without_saving</InterfaceText>
           </button>
@@ -272,7 +278,6 @@ const MySiddurSheet = ({ currentBook, opener, loggedIn, onSave, onContinue, onLo
 };
 MySiddurSheet.propTypes = {
   currentBook: PropTypes.string, // the siddur the reader is in; preselected
-  opener: PropTypes.oneOf(['auto', 'button']).isRequired, // opened by itself, or from the header button
   loggedIn: PropTypes.bool.isRequired,
   onSave: PropTypes.func.isRequired, // (nusach, book): logged in, save to the profile
   onContinue: PropTypes.func.isRequired, // (nusach, book): open the chosen siddur, keep nothing for next time

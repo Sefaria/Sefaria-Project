@@ -51,6 +51,7 @@ import AuthPage from './auth/AuthPage';
 import SignupOptions from './auth/SignupOptions';
 import { isAuthPath, withNext, nextFromPath, resolveInitialAuthState } from './auth/utils.js';
 import { resumePendingAuthAttempt } from './auth/authAnalytics.js';
+import { trackNavClick } from './uiAnalytics';
 
 // The signup source of the Library Assistant's sign-up options (its login prompt, once a
 // logged-out visitor's free answers are used up).
@@ -167,8 +168,8 @@ class ReaderApp extends Component {
       pageCovers: null,
       // My Siddur is open in some panel: the promo modal is held back until it closes.
       mySiddurOpen: false,
-      // The last siddur switch from My Siddur ({how, book, n}), announced and sent to analytics.
-      mySiddurSwitch: null,
+      // How many times My Siddur has switched siddur, to announce each switch.
+      mySiddurSwitches: 0,
     };
   }
   setPageCover = (source, covering) => {
@@ -181,8 +182,8 @@ class ReaderApp extends Component {
   setMySiddurOpen = (open) => {
     this.setState((state) => (state.mySiddurOpen === !!open ? null : { mySiddurOpen: !!open }));
   };
-  setMySiddurSwitched = (how, book) => {
-    this.setState((state) => ({ mySiddurSwitch: { how, book, n: ((state.mySiddurSwitch || {}).n || 0) + 1 } }));
+  setMySiddurSwitched = () => {
+    this.setState((state) => ({ mySiddurSwitches: state.mySiddurSwitches + 1 }));
   };
   isPageCovered() {
     // null while unknown (server render, before mount), else whether anything covers the page.
@@ -198,14 +199,14 @@ class ReaderApp extends Component {
   };
   handleMySiddurLogin = (path) => this.setState(this.mySiddurLoginState(path));
   mySiddurLoginState(path) {
-    // My Siddur's login: the in-app auth page (tappable at once, and keeps the `my_siddur` source),
+    // My Siddur's login: the in-app auth page (tappable at once, and keeps the `siddur_picker` source),
     // with the panels closed as on a fresh /login, so the mobile header shows as it does there.
     // Back returns to the siddur: its history entry keeps the panels.
     return {
       panels: [],
       showAuth: true,
       authPath: path,
-      authSource: 'my_siddur',
+      authSource: 'siddur_picker',
       authView: null,
       showSignUpModal: false,
     };
@@ -2440,6 +2441,9 @@ class ReaderApp extends Component {
     this.setSinglePanelState({ menuOpen: 'translationsPage', translationsSlug: slug });
   }
   toggleMobileNavMenu() {
+    if (!this.state.mobileNavMenuOpen) {
+      trackNavClick('header', 'menu', 'mobile_menu');
+    }
     this.setState({ mobileNavMenuOpen: !this.state.mobileNavMenuOpen });
   }
   toggleLanguageInFirstPanel() {
@@ -3019,16 +3023,12 @@ class ReaderApp extends Component {
                 </main>
                 {signUpModal}
                 <CookiesNotification />
-                {this.state.mySiddurSwitch ? (
+                {this.state.mySiddurSwitches ? (
                   <div
-                    key={this.state.mySiddurSwitch.n}
+                    key={this.state.mySiddurSwitches}
                     className="sr-only"
                     role="status"
                     data-testid="my-siddur-switched"
-                    data-anl-event="my_siddur_switch:scrollIntoView"
-                    data-anl-feature_name="my_siddur"
-                    data-anl-action={this.state.mySiddurSwitch.how}
-                    data-anl-to={this.state.mySiddurSwitch.book}
                   >
                     {Sefaria._('my_siddur.switched')}
                   </div>

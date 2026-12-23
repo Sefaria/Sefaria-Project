@@ -3165,7 +3165,8 @@ Sefaria = extend(Sefaria, {
       $.post(`${Sefaria.apiHost}/api/profile`, data)
         .done(resolve)
         .fail((jqXHR, textStatus, errorThrown) => {
-          reject(errorThrown || textStatus);
+          // `status`: the HTTP status, or 0 when the request never got an answer
+          reject(Object.assign(new Error(errorThrown || textStatus), { status: jqXHR?.status }));
         });
     });
   },

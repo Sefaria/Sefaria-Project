@@ -8,6 +8,7 @@ jest.mock('../sefaria/sefaria', () => ({
     _: (k) => (k === 'my_siddur.menu_note_body' ? 'Tap {name} in the menu.' : k),
     _uid: 7,
     interfaceLang: 'english',
+    siddurBook: 'Siddur Sefard',
   },
 }));
 jest.mock('../Misc', () => ({ InterfaceText: ({ children }) => children }));
@@ -70,4 +71,75 @@ test('once it has shown, the server signal does not bring it back', () => {
   takeSavedAfterLogin.mockReturnValue(true);
   render();
   expect(noteShown()).toBe(false);
+});
+
+describe('analytics', () => {
+  beforeEach(() => {
+    global.gtag = jest.fn();
+  });
+  afterEach(() => {
+    delete global.gtag;
+  });
+  const events = () => global.gtag.mock.calls.map(([, name, fields]) => ({ name, ...fields }));
+  const exits = () =>
+    events()
+      .filter((e) => e.name === 'message_dismissed')
+      .map((e) => e.exit);
+  const click = (selector) =>
+    act(() => void container.querySelector(selector).dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  const show = () => {
+    render();
+    act(() => markMySiddurMenuNotePending());
+  };
+
+  test('the note is presented as a toast', () => {
+    show();
+    expect(events()).toEqual([
+      expect.objectContaining({
+        name: 'message_presented',
+        project: 'my_siddur',
+        message_name: 'siddur_saved_note',
+        message_type: 'toast',
+      }),
+    ]);
+  });
+
+  test('closed with the X', () => {
+    show();
+    click('.mySiddurMenuNoteClose');
+    expect(exits()).toEqual(['close_button']);
+    expect(events()).toHaveLength(2); // not a message_clicked
+  });
+
+  test('closed by tapping the menu button', () => {
+    show();
+    click('.menuButton');
+    expect(exits()).toEqual(['menu_opened']);
+  });
+
+  test('closed by itself', () => {
+    jest.useFakeTimers();
+    show();
+    act(() => void jest.advanceTimersByTime(8000));
+    const end = new Event('animationend', { bubbles: true });
+    end.animationName = 'my-siddur-note-fade-out';
+    act(() => void container.querySelector('.mySiddurMenuNote').dispatchEvent(end));
+    jest.useRealTimers();
+    expect(exits()).toEqual(['timed_out']);
+  });
+
+  test('back from login with the choice saved: the save is reported once', () => {
+    takeSavedAfterLogin.mockReturnValueOnce(true);
+    render();
+    render();
+    expect(events().filter((e) => e.name === 'action_completed')).toEqual([
+      expect.objectContaining({
+        flow: 'my_siddur',
+        action: 'siddur_saved',
+        status: 'success',
+        item_type: 'book',
+        item_id: 'Siddur Sefard',
+      }),
+    ]);
+  });
 });

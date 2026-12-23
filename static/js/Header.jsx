@@ -25,6 +25,7 @@ import Button from './common/Button';
 import LibraryAssistantStar from './LibraryAssistantStar';
 import { hasChoice, isSiddurPersonalizationOn, siddurUrl } from './sefaria/siddur';
 import MySiddurMenuNote from './MySiddurMenuNote';
+import { trackNavClick } from './uiAnalytics';
 
 // The "✦ Library Assistant" pill in the header, just before search: opens the assistant widget
 const LibraryAssistantHeaderLink = () => {
@@ -565,7 +566,15 @@ const MobileNavMenu = ({
             <InterfaceText>header.texts</InterfaceText>
           </a>
           {mySiddurHref && (
-            <a href={mySiddurHref} onClick={close} className="mySiddurMenuLink" data-testid="my-siddur-menu-link">
+            <a
+              href={mySiddurHref}
+              onClick={() => {
+                trackNavClick('mobile_menu', 'page', 'my_siddur');
+                close();
+              }}
+              className="mySiddurMenuLink"
+              data-testid="my-siddur-menu-link"
+            >
               <img src="/static/icons/book-bookmark.svg" alt={Sefaria._('my_siddur.title')} />
               <InterfaceText>my_siddur.title</InterfaceText>
             </a>
