@@ -115,6 +115,23 @@ for each to `steps/<area>/<name>.steps.ts`, appending if the file exists. The co
   is why `playwright-bdd` is pinned to an exact version. After upgrading it, check that
   `npm run bdd:stubs -- --check` still finds a missing step.
 
+### How CI splits the stories
+
+CI runs the stories on several runners at once (`e2e-job` in `.github/workflows/continuous.yaml`,
+`--shard`). Each runner has its own site, database and test accounts, and runs one scenario at a
+time. A feature's scenarios can land on different runners, so a scenario must never depend on
+another one having run first.
+
+**Features that can't overlap.** On your machine, scenarios run in parallel. If a feature's
+scenarios reset data they share (for example, the test account's history), add the feature's tag to
+`ONE_AT_A_TIME` in `playwright.bdd.config.ts`. Its scenarios then run in the
+`chrome-bdd-one-at-a-time` and `chrome-bdd-mobile-one-at-a-time` projects: one at a time, desktop
+before mobile, still split across runners in CI. Locally, a failing desktop scenario skips the
+mobile ones; `npm run test:bdd -- --project=chrome-bdd-mobile-one-at-a-time --no-deps` runs mobile
+alone.
+
+To see what one CI shard runs: `CI=1 npm run test:bdd -- --list --shard=2/3`.
+
 Tags: `@mobile` runs a scenario in the phone project (Pixel 5) instead of desktop Chrome;
 `@manual` documents a behavior that is never automated. `@sc-<id>` links a scenario to its story.
 

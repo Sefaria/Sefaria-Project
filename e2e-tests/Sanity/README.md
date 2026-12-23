@@ -127,7 +127,7 @@ So a full release-gate pass is **two commands**: `npm run test:sanity` (desktop)
 ## 6a. The `@pr` subset: what blocks a pull request
 
 CI runs the **`@pr`** tests on every non-draft PR (`npm run test:pr` = `playwright test
---project=chrome-pr`), in the `Continuous Testing: Playwright e2e` job. There is no sandbox: the
+--project=chrome-pr`), in the `Continuous Testing: Playwright e2e` job (on its first shard only). There is no sandbox: the
 job runs the whole site on the GitHub runner, built from the PR's own code, at
 `https://www.sefaria.test` (Voices at `voices.sefaria.test`), against a fresh MongoDB restored
 from the public `dump_small`. `build/ci/start-e2e-app.sh` sets that up; its header lists how the
