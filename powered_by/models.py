@@ -495,3 +495,53 @@ class ApiKey(models.Model):
 
     def __str__(self):
         return self.label
+
+
+class SalesforceSync(models.Model):
+    """
+    What was last sent to Salesforce for one account or one Powered by project. Only ids, hashes and field names:
+    never a key or an answer. object_id is not a foreign key, so the row outlives a deleted account or project and
+    the deletion can still be sent.
+    """
+
+    class Kind(models.TextChoices):
+        ACCOUNT = "account", "Account"
+        PROJECT = "project", "Project"
+
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    object_id = models.BigIntegerField(help_text="auth_user.id or powered_by_project.id.")
+    salesforce_url = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="The Salesforce org the rest of the row is about. It counts as empty for any other org, so a "
+        "database copied between environments never mixes their Salesforce ids.",
+    )
+    salesforce_id = models.CharField(
+        max_length=18, blank=True, help_text="The Sefaria App User or Powered by Sefaria Project record."
+    )
+    contact_id = models.CharField(max_length=18, blank=True, help_text="Accounts: the app user's Contact.")
+    needs_contact = models.BooleanField(
+        default=False, help_text="Projects: the record still has to be linked to its owner's Contact."
+    )
+    payload_hash = models.CharField(max_length=64, blank=True)
+    sent_fields = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Projects: names of the fields sent with a value, so clearing one is sent too.",
+    )
+    sent_developer_news = models.BooleanField(
+        null=True, blank=True, help_text="Accounts: the newsletter choice last sent. Null until a yes is sent."
+    )
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=255, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "powered_by_salesforce_sync"
+        verbose_name = "Salesforce sync state"
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "object_id"], name="powered_by_salesforce_sync_unique"),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} {self.object_id}"
