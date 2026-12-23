@@ -63,12 +63,6 @@ def test_every_book_in_a_version_list_has_short_names_in_both_languages():
                 assert nickname["en"] and nickname["he"], title
 
 
-def test_nusach_of_book():
-    assert siddur_helper.nusach_of_book("Siddur Sefard") == "sefard"
-    assert siddur_helper.nusach_of_book("Rabbi Sacks on Siddur") is None
-    assert siddur_helper.nusach_of_book(None) is None
-
-
 @pytest.mark.needs_corpus
 def test_every_book_is_a_real_index_title():
     # The dict is outside the Index rename cascade, so a renamed siddur would silently drop out.

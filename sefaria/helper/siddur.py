@@ -84,12 +84,6 @@ SIDDUR_BOOKS = {
 SIDDUR_IDS = frozenset(entry["id"] for entry in SIDDUR_BOOKS.values())
 
 
-def nusach_of_book(title):
-    """The nusach the dict gives `title`, or None when the book is not offered."""
-    entry = SIDDUR_BOOKS.get(title) if isinstance(title, str) else None
-    return entry["nusach"] if entry else None
-
-
 def books_for_nusach(nusach):
     """Titles of the books offered for `nusach`, in order."""
     return sorted((t for t, b in SIDDUR_BOOKS.items() if b["nusach"] == nusach), key=lambda t: SIDDUR_BOOKS[t]["order"])
