@@ -49,6 +49,7 @@ describe('MobileNavMenu My Siddur item', () => {
     document.body.appendChild(container);
     Object.assign(Sefaria, {
       _uid: 7,
+      multiPanel: false,
       remoteConfig: { siddur_personalization: true },
       siddurBooks: SIDDUR_BOOKS,
       siddurNusach: 'sefard',
@@ -112,6 +113,7 @@ describe('MobileNavMenu My Siddur item', () => {
     ['logged out, even with a choice kept for the visit', { _uid: null }],
     ['logged in, never saved', { siddurNusach: null, siddurBook: null }],
     ['siddur_personalization off', { remoteConfig: {} }],
+    ['on desktop, in a narrow window', { multiPanel: true }],
   ])('is absent when %s', async (_, state) => {
     Object.assign(Sefaria, state);
     await render();

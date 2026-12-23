@@ -97,6 +97,7 @@ beforeEach(() => {
     '_uid',
     'remoteConfig',
     'interfaceLang',
+    'multiPanel',
     'booksDict',
     'virtualBooks',
   ].forEach((k) => (saved[k] = Sefaria[k]));
@@ -371,6 +372,11 @@ describe('ReaderPanel: when My Siddur opens by itself', () => {
     expect(opensByItself()).toBe(false);
   });
 
+  test('not on desktop, flag on', () => {
+    Sefaria.multiPanel = true;
+    expect(opensByItself()).toBe(false);
+  });
+
   test('not on a book without a nusach', () => {
     expect(opensByItself({ book: 'Rabbi Sacks on Siddur' })).toBe(false);
     delete Sefaria._index['Siddur Sefard'].nusach;
@@ -624,6 +630,11 @@ describe('ReaderPanel: the header button', () => {
     expect(buttonNusach()).toBeNull();
   });
 
+  test('not on desktop, flag on: the usual bookmark and display settings stay', () => {
+    Sefaria.multiPanel = true;
+    expect(buttonNusach()).toBeNull();
+  });
+
   test('opens the sheet from the button', () => {
     const stub = stubPanel({ state: { mySiddurDismissed: true } });
     stub.openMySiddurFromButton();
@@ -637,74 +648,6 @@ describe('ReaderPanel: the header button', () => {
       nusach: 'sefard',
       book: 'Weekday Siddur Sefard Linear',
     });
-  });
-});
-
-/* ----------------------------------------------- two siddur panels side by side */
-
-describe('ReaderPanel: two siddur panels open at once', () => {
-  const { ReaderApp } = require('../ReaderApp.jsx');
-  let container;
-  const siteSettings = Sefaria._siteSettings;
-  // The real panels' lifecycle, without rendering the text.
-  class BarePanel extends ReaderPanel {
-    render() {
-      return <div data-opener={this.state.mySiddurOpener || ''} />;
-    }
-    currentBook() {
-      return this.props.book;
-    }
-    conditionalSetTextData() {}
-  }
-  // The real ReaderApp, rendering only the two panels.
-  class BareApp extends ReaderApp {
-    componentDidMount() {
-      this.setState({ pageCovers: {} }); // the page is known to be uncovered only after mount
-    }
-    componentDidUpdate() {}
-    componentWillUnmount() {}
-    render() {
-      return ['Siddur Sefard', 'Siddur Ashkenaz'].map((book) => (
-        <BarePanel
-          key={book}
-          ref={(p) => (this.panels = { ...this.panels, [book]: p })}
-          book={book}
-          initialState={{ mode: 'Text', menuOpen: null, refs: [book], settings: { language: 'english' } }}
-          setCentralState={() => {}}
-          multiPanel={true}
-          pageCovered={this.isPageCovered()}
-          claimMySiddur={this.claimMySiddur}
-          onMySiddurChange={this.setMySiddurOpen}
-        />
-      ));
-    }
-  }
-  const openers = () => [...container.querySelectorAll('[data-opener]')].map((el) => el.getAttribute('data-opener'));
-
-  beforeEach(() => {
-    Sefaria._siteSettings = { TORAH_SPECIFIC: true };
-    container = document.createElement('div');
-    document.body.appendChild(container);
-  });
-  afterEach(() => {
-    ReactDOM.unmountComponentAtNode(container);
-    container.remove();
-    Sefaria._siteSettings = siteSettings;
-  });
-
-  test('My Siddur opens by itself in one of them only, and closing it does not open it in the other', () => {
-    let app;
-    act(() => {
-      ReactDOM.render(
-        <BareApp ref={(a) => (app = a)} initialPath="/Siddur_Sefard" initialSettings={{}} interfaceLang="english" />,
-        container
-      );
-    });
-    expect(openers()).toEqual(['auto', '']);
-    expect(app.state.mySiddurOpen).toBe(true);
-    act(() => app.panels['Siddur Sefard'].handleMySiddurClose());
-    expect(openers()).toEqual(['', '']);
-    expect(app.state.mySiddurOpen).toBe(false);
   });
 });
 

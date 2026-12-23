@@ -210,6 +210,14 @@ describe('isSiddurPersonalizationOn', () => {
     Sefaria.remoteConfig = undefined;
     expect(isSiddurPersonalizationOn()).toBe(false);
   });
+
+  test('is off on desktop whatever the flag says', () => {
+    Sefaria.remoteConfig = { siddur_personalization: true };
+    Sefaria.multiPanel = true;
+    expect(isSiddurPersonalizationOn()).toBe(false);
+    Sefaria.multiPanel = false;
+    expect(isSiddurPersonalizationOn()).toBe(true);
+  });
 });
 
 describe('setChoice', () => {

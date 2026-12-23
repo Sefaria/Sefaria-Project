@@ -13,7 +13,10 @@ export const FEATURE_FLAG = 'siddur_personalization'; // key inside Sefaria.remo
 export const SAVE_CHOICE_PATH = '/api/siddur/save-choice';
 export const SWITCH_PATH = '/api/siddur/switch';
 
-export const isSiddurPersonalizationOn = () => !!(Sefaria.remoteConfig && Sefaria.remoteConfig[FEATURE_FLAG]);
+// Mobile web only (product, 2026-12-23): on desktop (Sefaria.multiPanel, decided by the server from the User-Agent, so
+// the server render agrees) My Siddur is off whatever the flag says: no sheet, settings button, menu item or saving.
+export const isSiddurPersonalizationOn = () =>
+  !Sefaria.multiPanel && !!(Sefaria.remoteConfig && Sefaria.remoteConfig[FEATURE_FLAG]);
 
 // [{key, names: {en, he}, books: [{title, nickname: {en, he}, versions?}]}], nusachim in order.
 export const siddurNusachim = () => (Sefaria.siddurBooks && Sefaria.siddurBooks.nusachim) || [];
