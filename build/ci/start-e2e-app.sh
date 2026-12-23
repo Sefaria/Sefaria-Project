@@ -35,6 +35,15 @@
 # with requirements.txt, `npm ci`, then build/ci/restore-test-mongo.sh and this script.
 set -euo pipefail
 
+# Stages, for a job whose bundles are built elsewhere while the slow part starts:
+#   start-e2e-app.sh            everything, in order (the default)
+#   start-e2e-app.sh backend    all that needs no bundles: Redis, Django's data, accounts, gunicorn
+#   start-e2e-app.sh frontend   the rest, once static/bundles is in place
+STAGE=${1:-all}
+case "$STAGE" in all | backend | frontend) ;; *) echo "Unknown stage: $STAGE"; exit 2 ;; esac
+backend() { [ "$STAGE" != frontend ]; }
+frontend() { [ "$STAGE" != backend ]; }
+
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 WORK=${WORK:-/mnt/e2e-app}
@@ -53,13 +62,19 @@ if ! mkdir -p "$WORK" 2>/dev/null; then
   as_root chown -R "$(id -u):$(id -g)" "$WORK"
 fi
 
-phase "Write sefaria/local_settings.py"
-# The settings live in build/ci/local_settings_e2e.py; it reads these two from the environment.
+# The settings live in build/ci/local_settings_e2e.py; it reads these two from the environment. The key is
+# kept in a file so both stages use the same one.
 export E2E_WORK="$WORK"
-export E2E_SECRET_KEY="${E2E_SECRET_KEY:-$(head -c 32 /dev/urandom | base64)}"
+[ -s "$WORK/secret-key" ] || head -c 32 /dev/urandom | base64 > "$WORK/secret-key"
+export E2E_SECRET_KEY="${E2E_SECRET_KEY:-$(cat "$WORK/secret-key")}"
+
+if backend; then
+phase "Write sefaria/local_settings.py"
 cp build/ci/local_settings_e2e.py sefaria/local_settings.py
 done_phase "settings"
+fi
 
+if [ "$STAGE" = all ]; then
 phase "Build production webpack bundles"
 if [ "${SKIP_WEBPACK:-}" = 1 ]; then
   echo "SKIP_WEBPACK=1: using the bundles already in static/bundles"
@@ -67,16 +82,17 @@ else
   npm run build-prod --silent > "$WORK/webpack.log" 2>&1 || { tail -50 "$WORK/webpack.log"; exit 1; }
 fi
 done_phase "webpack"
+fi
 
+if backend; then
 phase "Start Redis"
 # The generation cache (sefaria/system/cache.py) reads Redis at REDIS_URL:REDIS_PORT, 127.0.0.1:6379.
 docker rm -f e2e-redis >/dev/null 2>&1 || true
 docker run -d --name e2e-redis --network host "$REDIS_IMAGE" >/dev/null
 done_phase "redis"
 
-phase "Django: migrate, collectstatic, test accounts"
+phase "Django: migrate, test accounts"
 "$PYTHON" manage.py migrate --noinput -v 0
-"$PYTHON" manage.py collectstatic --noinput -v 0
 # Topic pages 404 unless their topic is in a pool, and pools live in Django's database.
 "$PYTHON" build/ci/seed-e2e-topic-pools.py
 "$PYTHON" manage.py shell <<'PY'
@@ -105,8 +121,24 @@ for prefix, is_super, uid in accounts:
     profile = UserProfile(id=uid)
     profile.save()
     print(f"{prefix}: created {email} (id {uid})")
+
+# One account per parallel BDD worker (e2e-tests/feature-specs/workerAccounts.ts), so stories that change
+# their account's history or settings can run beside each other.
+for i in range(int(os.getenv("PLAYWRIGHT_WORKER_ACCOUNTS") or 0)):
+    email, uid = f"e2e-worker-{i}@example.com", 900000100 + i
+    if not User.objects.filter(email__iexact=email).exists():
+        user = create_user(email, os.environ["PLAYWRIGHT_USER_PASSWORD"])
+        User.objects.filter(pk=user.pk).update(id=uid, first_name="QA", last_name="Automation")
+        UserProfile(id=uid).save()
+        print(f"worker {i}: created {email} (id {uid})")
 PY
 done_phase "django"
+fi
+
+if frontend; then
+phase "Collect static files"
+"$PYTHON" manage.py collectstatic --noinput -v 0
+done_phase "collectstatic"
 
 phase "Hosts, TLS certificate and nginx"
 for h in "${HOSTS[@]}"; do
@@ -159,7 +191,9 @@ docker run -d --name e2e-nginx --network host \
   -v "$WORK/tls.crt:/etc/e2e/tls.crt:ro" -v "$WORK/tls.key:/etc/e2e/tls.key:ro" \
   -v "$WORK/static-collected:/srv/static:ro" "$NGINX_IMAGE" >/dev/null
 done_phase "nginx"
+fi
 
+if backend; then
 phase "Start gunicorn"
 [ -f "$WORK/gunicorn.pid" ] && kill "$(cat "$WORK/gunicorn.pid")" 2>/dev/null && sleep 2 || true
 # The same server and startup as production (helm-chart/sefaria/templates/rollout/web.yaml and
@@ -181,12 +215,15 @@ nohup "$PYTHON" -m gunicorn sefaria.wsgi -c "$WORK/gunicorn.conf.py" -b 127.0.0.
 echo $! > "$WORK/gunicorn.pid"
 # gunicorn listens only after init_library_cache has filled the Redis cache the node server reads.
 for i in $(seq 1 150); do
-  curl -s -o /dev/null --max-time 5 http://127.0.0.1:8000/ && break
+  # The port, not a page: pages need the bundles, which the backend stage doesn't have yet.
+  (exec 3<>/dev/tcp/127.0.0.1/8000) 2>/dev/null && break
   kill -0 "$(cat "$WORK/gunicorn.pid")" 2>/dev/null || { echo "::error::gunicorn exited"; tail -80 "$WORK/gunicorn.log" "$WORK/gunicorn.out"; exit 1; }
   sleep 2
 done
 done_phase "gunicorn"
+fi
 
+if frontend; then
 phase "Start the node server (server-side rendering)"
 [ -f "$WORK/node.pid" ] && kill "$(cat "$WORK/node.pid")" 2>/dev/null && sleep 1 || true
 NODEJS_PORT=3000 nohup node static/bundles/server/server-bundle.js > "$WORK/node.log" 2>&1 &
@@ -215,7 +252,11 @@ for url in https://www.sefaria.test/texts https://voices.sefaria.test/; do
   [ "$code" = 200 ] || { echo "::error::$url never returned 200"; tail -80 "$WORK/gunicorn.log" "$WORK/node.log"; exit 1; }
 done
 # Server-side rendered pages arrive with the reader app already in the HTML.
-curl -s --cacert "$WORK/tls.crt" https://www.sefaria.test/texts | grep -q 'class="readerApp' \
+# Saved to a file first: `curl | grep -q` fails under pipefail when grep finds its match and closes the
+# pipe before curl has written the whole page, so a good page was sometimes reported as not rendered.
+curl -s --cacert "$WORK/tls.crt" -o "$WORK/texts.html" https://www.sefaria.test/texts
+grep -q 'class="readerApp' "$WORK/texts.html" \
   || { echo "::error::/texts was not server-side rendered"; tail -50 "$WORK/node.log"; exit 1; }
 echo "server-side rendering: ok"
 done_phase "pages"
+fi

@@ -1,0 +1,147 @@
+name: Behavior specs
+# Product's behavior specs (e2e-tests/feature-specs), in under 5 minutes, with a full report even when
+# some fail. One job builds the site's bundles while four test machines each bring up their own copy of
+# the site; each then runs a quarter of the stories, three at a time, and one job merges the results.
+on:
+  push:
+    branches: [chore/bdd-specs-under-5-minutes] # TRIAL: becomes pull_request when merging
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # to download the test data and the build job's bundles
+
+concurrency:
+  group: bdd-specs-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SHARDS: 4
+
+jobs:
+  build:
+    name: Build bundles
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --no-audit --no-fund --prefer-offline
+      - name: Build the site's client and server bundles
+        # Only the two the site itself uses, each in its own process. The other bundles (linker, editors,
+        # explorer...) are built, and tested, by the jobs that need them.
+        run: |
+          (cd "$GITHUB_WORKSPACE" && npx webpack --config node/webpack.client.js --mode=production > client.log 2>&1) & c=$!
+          (cd "$GITHUB_WORKSPACE" && npx webpack --config node/webpack.server.js --mode=production > server.log 2>&1) & s=$!
+          wait $c || { cat client.log; exit 1; }
+          wait $s || { cat server.log; exit 1; }
+          grep -h compiled client.log server.log
+          tar -czf bundles.tar.gz static/bundles node/webpack-stats.*.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bdd-bundles-${{ github.run_attempt }}
+          path: bundles.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  specs:
+    name: Specs (${{ matrix.shard }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      APP_DIR: /mnt/e2e-app
+      SANDBOX_URL: https://www.sefaria.test
+      SANDBOX_URL_IL: https://www.sefaria-il.test
+      PLAYWRIGHT_USER_EMAIL: e2e-user@example.com
+      PLAYWRIGHT_WORKER_ACCOUNTS: 3
+      E2E_AUTOCOMPLETE: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Test account password
+        run: p=$(openssl rand -hex 16); echo "::add-mask::$p"; echo "PLAYWRIGHT_USER_PASSWORD=$p" >> "$GITHUB_ENV"
+      - name: Bring up the site
+        timeout-minutes: 6
+        run: bash build/ci/bdd-shard-setup.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_BRANCHES: master chore/bdd-specs-under-5-minutes # TRIAL: master only when merging
+      - name: Run the stories
+        run: npm run -s bddgen && npx playwright test --config=playwright.bdd.config.ts --shard="${{ matrix.shard }}/$SHARDS"
+        env:
+          BDD_SHARD: '1'
+          BDD_TIME_LIMIT_SECONDS: 120
+          # Waits for something to appear: 20 s in the page objects becomes 10 s.
+          TIMEOUT_MULTIPLIER: '0.5'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bdd-blob-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: blob-report
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bdd-logs-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: |
+            ${{ env.APP_DIR }}/*.log
+            ${{ env.APP_DIR }}/gunicorn.out
+            ${{ runner.temp }}/setup-logs
+          retention-days: 7
+          if-no-files-found: ignore
+
+  report:
+    name: Behavior specs report
+    needs: [build, specs]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            build/ci/bdd-report.mjs
+            package-lock.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bdd-blob-${{ github.run_attempt }}-*
+          path: blobs
+          merge-multiple: true
+      - name: Merge the test machines' results
+        run: |
+          version=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)
+          mkdir -p merge blobs && cd merge && npm init -y >/dev/null && npm install --no-audit --no-fund --silent "@playwright/test@$version"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=../results.json PLAYWRIGHT_HTML_OUTPUT_DIR=../bdd-report PLAYWRIGHT_HTML_OPEN=never \
+            npx playwright merge-reports --reporter=json,html ../blobs || true
+      - uses: actions/upload-artifact@v4
+        id: html
+        with:
+          name: behavior-specs-report-${{ github.run_attempt }}
+          path: bdd-report
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Summary
+        run: >-
+          node build/ci/bdd-report.mjs "$(find . -maxdepth 2 -name results.json | head -1)"
+          --shards "$SHARDS" --blobs "$(find blobs -name '*.zip' | wc -l)"
+          --report-url "${{ steps.html.outputs.artifact-url }}"

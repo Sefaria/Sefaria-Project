@@ -40,7 +40,7 @@ const userGroups: { credentials: Credentials; profiles: Profile[]; label: string
   { label: 'testHeLAUser',  credentials: creds('PLAYWRIGHT_LA_USER_HE_EMAIL', 'PLAYWRIGHT_LA_USER_HE_PASSWORD'), profiles: [BROWSER_SETTINGS.heLAUser], site: 'IL' },
 ];
 
-async function loginAndCaptureState(baseURL: string, credentials: Credentials) {
+export async function loginAndCaptureState(baseURL: string, credentials: Credentials) {
   const browser = await chromium.launch();
   try {
     // Match the desktop projects in playwright.config.ts so the page renders
@@ -199,7 +199,7 @@ async function loginAndCaptureStateIL(baseURL: string, credentials: Credentials)
   }
 }
 
-function stampVariant(baseState: any, profile: Profile) {
+export function stampVariant(baseState: any, profile: Pick<Profile, 'lang'>) {
   const langValue = profile.lang === LANGUAGES.HE ? LANGUAGES.HE : LANGUAGES.EN;
   const cookies = baseState.cookies.map((c: any) =>
     c.name === 'interfaceLang' ? { ...c, value: langValue } : c,

@@ -8,6 +8,8 @@ production.
 Read from the environment (start-e2e-app.sh exports them):
   E2E_WORK         the job's work directory: SQLite database and collected static files
   E2E_SECRET_KEY   per-run random key, shared by every process of the run (migrate, gunicorn)
+  E2E_AUTOCOMPLETE '0' leaves search autocomplete out, for suites that never use it: building its tables
+                   is most of the site's startup time. On unless set.
 """
 
 import os
@@ -66,3 +68,5 @@ CACHES = {
 
 # Google's reCAPTCHA test keys (from the example settings) fail a system check when DEBUG is off.
 SILENCED_SYSTEM_CHECKS = ["django_recaptcha.recaptcha_test_key_error"]
+
+DISABLE_AUTOCOMPLETER = os.environ.get("E2E_AUTOCOMPLETE", "1") == "0"

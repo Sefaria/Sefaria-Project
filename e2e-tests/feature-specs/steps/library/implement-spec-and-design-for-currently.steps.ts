@@ -4,15 +4,14 @@
 // Test data
 // - Logged in: the scenario's first data step empties the test account's reading history and resets
 //   its prompts, then reads are posted to /api/profile/sync with their own time.
-//   The account is the suite's shared test user, so two of these scenarios running at once (or one
-//   beside another suite that reads history) change each other's data: run this feature with one
-//   worker, or give each worker its own account.
+//   In CI each parallel worker has its own account (workerAccounts.ts). Elsewhere it is the suite's
+//   shared test user, so there these scenarios run one at a time (playwright.bdd.config.ts).
 // - Logged out: reads go through the app's own Sefaria.saveUserHistory, with the page clock set to
 //   the time of each read.
 // - Time: steps that need seconds to pass use the page clock, installed by a Given step before the
 //   page under test loads.
 import { Given, When, Then, After, expect, Visitor } from '../fixtures';
-import { testUser, t, LANGUAGES } from '../../../globals';
+import { t, LANGUAGES } from '../../../globals';
 import type {
   CurrentlyLearningPage,
   HistoryAnswer,
@@ -190,7 +189,7 @@ async function logIn(visitor: Visitor, { historyOff = false } = {}): Promise<voi
   const kept = await page.takeAnonHistoryCookies();
   page.countNativeDialogs();
   await visitor.goto(visitor.urlFor('Library', '/login'));
-  await (await visitor.pm()).onLoginPage().loginAs(testUser);
+  await (await visitor.pm()).onLoginPage().loginAs(visitor.account.credentials);
   visitor.who = 'logged in';
   await page.expectLoggedIn();
   visitor.notes.prepared = true;

@@ -1,0 +1,41 @@
+name: BDD test data
+# Builds the ready-made MongoDB that the behavior specs' test machines start from
+# (build/ci/load-test-mongo.sh), so no pull request waits for a restore.
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [chore/bdd-specs-under-5-minutes] # TRIAL: the branch's own copy; remove when merging
+    paths:
+      - .github/workflows/bdd-test-data.yaml
+      - build/ci/pack-test-mongo.sh
+      - build/ci/restore-test-mongo.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bdd-test-data-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pack:
+    name: Pack the test MongoDB
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore the public test dump
+        run: bash build/ci/restore-test-mongo.sh
+      - name: Pack its data files
+        run: bash build/ci/pack-test-mongo.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bdd-mongo-data
+          path: /mnt/test-mongo/mongo-data.tar.zst
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error

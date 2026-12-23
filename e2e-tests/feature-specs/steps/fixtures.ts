@@ -7,9 +7,10 @@
 import { BrowserContext, Page } from '@playwright/test';
 import { test as base, createBdd } from 'playwright-bdd';
 import { goToPageWithLang, goToPageWithUser, hideAllModalsAndPopups } from '../../utils';
-import { BROWSER_SETTINGS, LANGUAGES } from '../../globals';
+import { LANGUAGES } from '../../globals';
 import { MODULE_URLS } from '../../constants';
 import { PageManager } from '../../pages/pageManager';
+import { accountFor } from '../workerAccounts';
 
 export type Who = 'logged out' | 'logged in';
 export type Module = 'Library' | 'Voices';
@@ -27,7 +28,11 @@ export class Visitor {
   private _page?: Page;
   private _pm?: PageManager;
 
-  constructor(readonly context: BrowserContext) {}
+  constructor(
+    readonly context: BrowserContext,
+    /** The account "I am logged in" means: this worker's own, or the suite's shared test user. */
+    readonly account: ReturnType<typeof accountFor>
+  ) {}
 
   urlFor(module: Module, path = '/'): string {
     const site = this.lang === LANGUAGES.HE ? MODULE_URLS.HE : MODULE_URLS.EN;
@@ -56,8 +61,7 @@ export class Visitor {
       return this._page;
     }
     if (this.who === 'logged in') {
-      const profile = this.lang === LANGUAGES.HE ? BROWSER_SETTINGS.heUser : BROWSER_SETTINGS.enUser;
-      this._page = await goToPageWithUser(this.context, url, profile);
+      this._page = await goToPageWithUser(this.context, url, this.account.profile(this.lang));
     } else {
       this._page = await goToPageWithLang(this.context, url, this.lang);
     }
@@ -68,8 +72,8 @@ export class Visitor {
 type Fixtures = { visitor: Visitor };
 
 export const test = base.extend<Fixtures>({
-  visitor: async ({ context }, use) => {
-    await use(new Visitor(context));
+  visitor: async ({ context }, use, testInfo) => {
+    await use(new Visitor(context, accountFor(testInfo.parallelIndex)));
   },
 });
 
