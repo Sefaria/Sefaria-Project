@@ -132,14 +132,24 @@ class SpecReviewers:
         base = fetch(self.pr["base"]["sha"])
         head = fetch(f"refs/pull/{self.number}/head")
         changed = set(git("diff", "--no-renames", "--name-only", f"{base}...{head}", "--", FEATURES).splitlines())
-        by_editor, by_others = set(), set()
+        default = fetch(f"refs/heads/{self.pr['base']['repo']['default_branch']}")
+        not_on_default = set(git("rev-list", head, f"^{default}").splitlines())
+        by_editor, by_others, inherited = set(), set(), set()
         for commit in gh_list(f"{self.repo}/pulls/{self.number}/commits"):
             files = {path for path in changed if changes(commit["sha"], path)}
-            (by_editor if self.is_editor(login_of(commit["author"])) else by_others).update(files)
+            if commit["sha"] not in not_on_default:
+                # A PR into a feature branch that is behind master lists the master commits it merged.
+                inherited |= files
+            elif self.is_editor(login_of(commit["author"])):
+                by_editor |= files
+            else:
+                by_others |= files
 
         if not changed:
             log("No spec differs from the base branch. Nobody to ask.")
-        for path in sorted(changed - by_editor - by_others):
+        elif inherited and not by_editor | by_others:
+            log("The spec changes here came from the default branch, not from this PR. Nobody to ask.")
+        for path in sorted(changed - by_editor - by_others - inherited):
             # GitHub lists at most 250 of a PR's commits.
             log(f"::warning::No commit GitHub lists for this PR changes {path}. Not asking anyone about it.")
         chosen: dict[str, str] = {}

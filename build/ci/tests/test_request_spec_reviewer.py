@@ -351,6 +351,21 @@ def test_clean_merge_of_two_edits_to_one_spec_asks_nobody(gh):
     assert asked(gh) == []
 
 
+def test_spec_from_master_merged_into_a_stacked_pr_asks_nobody(gh, capsys):
+    """PR #4183: its base branch is behind master, so master's spec commits are listed as the PR's."""
+    gh.branch("stacked")
+    gh.commit(ENGINEER, STEPS)
+    gh.checkout("master")
+    gh.commit(SECOND_ENGINEER, RENAMED)
+    gh.checkout("stacked")
+    gh.git("merge", "-q", "--no-edit", "master")
+    gh.open_pr(1, ENGINEER, base="branch")
+    assert asked(gh) == []
+    out = capsys.readouterr().out
+    assert "came from the default branch" in out
+    assert "::warning::" not in out
+
+
 def test_change_missing_from_the_commit_list_is_a_warning(gh, capsys, monkeypatch):
     """GitHub lists at most 250 of a PR's commits."""
     gh.commit(ENGINEER)
