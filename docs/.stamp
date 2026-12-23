@@ -1,7 +1,7 @@
-# Sefaria agent_docs freshness stamp
+# Sefaria docs freshness stamp
 #
 # The commit SHA below is the state of the repo at which the docs in
-# AGENTS.md + agent_docs/ were last audited. To check whether the docs
+# AGENTS.md + docs/ were last audited. To check whether the docs
 # need updating, diff source paths since this commit. See AGENTS.md
 # ("Keeping These Docs Fresh") for the procedure.
 #

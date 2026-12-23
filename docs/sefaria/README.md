@@ -47,9 +47,9 @@ Database, caching, middleware, multi-server coordination, Varnish. See [`system/
 
 ```
 sefaria/
-├── model/              # ORM + domain models (see agent_docs/model/)
-├── helper/             # Business logic (see agent_docs/sefaria/helper/)
-├── system/             # Infrastructure (see agent_docs/sefaria/system/)
+├── model/              # ORM + domain models (see docs/model/)
+├── helper/             # Business logic (see docs/sefaria/helper/)
+├── system/             # Infrastructure (see docs/sefaria/system/)
 ├── utils/              # General utilities
 ├── datatype/           # JaggedArray
 ├── client/             # Internal HTTP client
