@@ -497,8 +497,15 @@ class ReaderPanel extends Component {
     this.closeMySiddur();
   }
   mySiddurRef() {
-    // The ref the reader is actually looking at.
-    return this.state.currentlyVisibleRef || this.currentRef();
+    // The ref the reader is actually looking at. Scrolling sets currentlyVisibleRef to the section only,
+    // and the segment being read to highlightedRefs: prefer that segment while it is inside the section,
+    // so a switch lands on the prayer being read, not the first prayer of a section that holds several.
+    const section = this.state.currentlyVisibleRef;
+    const segment = (this.state.highlightedRefs || [])[0];
+    if (section && segment && segment.startsWith(section) && /^[ :]\d/.test(segment.slice(section.length))) {
+      return segment;
+    }
+    return section || this.currentRef();
   }
   saveMySiddurChoice(nusach, book) {
     // Save to my account, logged in: save, then point out My Siddur's new place in the menu.

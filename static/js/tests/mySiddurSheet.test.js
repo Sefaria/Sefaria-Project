@@ -341,7 +341,9 @@ const stubPanel = ({ book = 'Siddur Sefard', state = {}, props = {} } = {}) => {
       mySiddurOpener: null,
       mySiddurDismissed: false,
       refs: [`${book}, Weekday Mincha, Korbanot`],
-      currentlyVisibleRef: `${book}, Weekday Mincha, Korbanot 3`,
+      // As the app sets them: scrolling gives the section, and the segment being read is highlighted.
+      currentlyVisibleRef: `${book}, Weekday Mincha, Korbanot`,
+      highlightedRefs: [`${book}, Weekday Mincha, Korbanot 3`],
       ...state,
     },
     props: { pageCovered: false, openURL: jest.fn(), onMySiddurLogin: jest.fn(), ...props },
@@ -457,6 +459,18 @@ describe('ReaderPanel: closing and choosing', () => {
     expect(replace).toBe(true);
     expect(onSwitched).toHaveBeenCalledWith('prayer', 'Siddur Edot HaMizrach');
     api.mockRestore();
+  });
+
+  test('the switch starts from the segment being read, while it is inside the visible section', () => {
+    const at = (state) => panel.mySiddurRef.call(stubPanel({ state }));
+    expect(at({})).toBe('Siddur Sefard, Weekday Mincha, Korbanot 3');
+    expect(at({ highlightedRefs: [] })).toBe('Siddur Sefard, Weekday Mincha, Korbanot');
+    expect(at({ highlightedRefs: ['Siddur Sefard, Weekday Mincha, Ashrei 2'] })).toBe(
+      'Siddur Sefard, Weekday Mincha, Korbanot'
+    );
+    expect(at({ highlightedRefs: ['Siddur Sefard, Weekday Mincha, Korbanot Extra 1'] })).toBe(
+      'Siddur Sefard, Weekday Mincha, Korbanot'
+    );
   });
 
   test('a `book` result opens that book’s table of contents', async () => {
