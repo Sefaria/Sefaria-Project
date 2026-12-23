@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Sefaria from './sefaria/sefaria';
+import $ from './sefaria/sefariaJquery';
 import { InterfaceText } from './Misc';
-import { savedSiddur, takeSavedAfterLogin } from './sefaria/siddur';
+import { savedSiddur } from './sefaria/siddur';
 import { useMessageTracking } from './uiAnalytics';
 import { MY_SIDDUR, trackSavedAfterLogin } from './mySiddurAnalytics';
 
@@ -18,6 +19,8 @@ import { MY_SIDDUR, trackSavedAfterLogin } from './mySiddurAnalytics';
 // to a logged-in reader with a saved siddur, the same rule as the menu item it points at.
 
 const NOTE_KEY = 'mySiddurMenuNote'; // 'pending' | 'done'
+// Set by /api/siddur/save-choice once a save after login went through (sefaria/helper/siddur.py, SAVED_COOKIE).
+const SAVED_COOKIE = 'siddur_saved';
 const NOTE_EVENT = 'mysiddur-menu-note';
 const SHOW_SECONDS = 8; // as Currently Learning's first-read note
 const CARET_HALF = 9; // half the 18px caret
@@ -42,6 +45,15 @@ const writeNote = (value) => {
 export const markMySiddurMenuNotePending = () => {
   if (readNote() !== 'done') writeNote('pending');
 };
+
+// True once, on the page a save after login lands on: reads and clears the server's signal.
+function takeSavedAfterLogin() {
+  if (!$.cookie(SAVED_COOKIE)) {
+    return false;
+  }
+  $.removeCookie(SAVED_COOKIE, { path: '/' });
+  return true;
+}
 
 const shouldShow = () => !!savedSiddur() && readNote() === 'pending';
 

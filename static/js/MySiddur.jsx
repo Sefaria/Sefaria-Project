@@ -1,27 +1,56 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import Sefaria from './sefaria/sefaria';
+import $ from './sefaria/sefariaJquery';
+import { usePageCover } from './context';
 import { InterfaceText } from './Misc';
 import MySiddurSheet, { mySiddurLabel } from './MySiddurSheet';
 import { markMySiddurMenuNotePending } from './MySiddurMenuNote';
 import { trackChangeSiddur, trackSave } from './mySiddurAnalytics';
 import { withNext } from './auth/utils';
-import { findInSiddur, hasChoice, isPickerSeen, markPickerSeen, saveChoicePath, setChoice } from './sefaria/siddur';
+import { bookEntry, hasChoice, setChoice, siddurUrl } from './sefaria/siddur';
 
 const OPEN_EVENT = 'mysiddur-open';
+const PICKER_SEEN_COOKIE = 'siddur_picker_seen'; // session cookie, path /
+const SAVE_CHOICE_PATH = '/api/siddur/save-choice';
+const SWITCH_PATH = '/api/siddur/switch';
+
+const isPickerSeen = () => !!$.cookie(PICKER_SEEN_COOKIE);
+
+const markPickerSeen = () => $.cookie(PICKER_SEEN_COOKIE, '1', { path: '/' });
+
+function saveChoicePath(book, next) {
+  // The save-on-login view, as login's or registration's `next`.
+  const params = new URLSearchParams({ siddur: bookEntry(book).id, next });
+  return `${SAVE_CHOICE_PATH}?${params.toString()}`;
+}
+
+function findInSiddur(ref, book) {
+  // Where `ref` lands in `book`: {how, url}, `how` one of same, prayer, fallback, service, book, and `url` the in-app
+  // URL that opens it: the text, or for `book` the book's table of contents. Null when it can't be looked up.
+  const params = new URLSearchParams({ ref, book });
+  return Sefaria._ApiPromise(`${Sefaria.apiHost}${SWITCH_PATH}?${params.toString()}`).then(
+    (result) =>
+      result && !result.error
+        ? { how: result.how, url: result.how === 'book' ? '/' + Sefaria.normRef(book) : siddurUrl(result.ref, book) }
+        : null,
+    () => null
+  );
+}
 
 // My Siddur in a reader panel: when the sheet opens, and what each of its buttons does. The sheet itself is
 // MySiddurSheet. A panel always renders this, with `book` null when no siddur text is showing, so that a switch
 // that lands on a table of contents is still announced.
-const MySiddur = ({ book, currentRef, openURL, onAuthNavigate, pageCovered, setPageCover }) => {
+const MySiddur = ({ book, currentRef, openURL, onAuthNavigate }) => {
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false); // the reader closed or answered the sheet
   const [leaving, setLeaving] = useState(false); // Save is on its way to the login page
   const [lastSwitch, setLastSwitch] = useState(null); // {how, n}: how the last switch landed, and which one it was
   const showing = open && !!book;
+  const pageCovered = usePageCover('mySiddur', showing); // while the sheet shows, the promo modal waits
 
   // Opens by itself the first time a reader with no choice views a siddur text, once nothing covers the page.
-  // `pageCovered` is null until ReaderApp mounts, so this never happens in the server render. A layout effect, so
+  // `pageCovered` is null until the app mounts, so this never happens in the server render. A layout effect, so
   // that it is decided in the same task as the mount.
   const shouldOpen = !!book && !open && !dismissed && pageCovered === false && !hasChoice() && !isPickerSeen();
   useLayoutEffect(() => {
@@ -35,13 +64,6 @@ const MySiddur = ({ book, currentRef, openURL, onAuthNavigate, pageCovered, setP
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, [!book]);
-
-  // While the sheet shows, the promo modal waits
-  useLayoutEffect(() => {
-    if (!showing) return undefined;
-    setPageCover?.('mySiddur', true);
-    return () => setPageCover?.('mySiddur', false);
-  }, [showing]);
 
   const finish = () => {
     setOpen(false);
@@ -135,8 +157,6 @@ MySiddur.propTypes = {
   currentRef: PropTypes.string, // what the reader is looking at: a switch starts from it
   openURL: PropTypes.func.isRequired,
   onAuthNavigate: PropTypes.func.isRequired, // ReaderApp.handleAuthNavigate
-  pageCovered: PropTypes.bool, // something else covers the page; null while unknown
-  setPageCover: PropTypes.func, // ReaderApp.setPageCover(source, covering)
 };
 
 // The My Siddur section at the bottom of the reader's display menu, on siddur text pages. Change opens the sheet.

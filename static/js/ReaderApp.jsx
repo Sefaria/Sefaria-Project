@@ -16,6 +16,7 @@ import {
   ReaderPanelContext,
   AdContext,
   StrapiDataProvider,
+  PageCoverProvider,
   ExampleComponent,
   StrapiDataContext,
   LibraryAssistantContext,
@@ -161,24 +162,7 @@ class ReaderApp extends Component {
       // A logged-in user's "Hide Ask button" choice; null when logged out. Updated when they flip it,
       // so a remounted <lc-chatbot> gets the current value, not the one from page load.
       chatbotHideLauncher: props.chatbot_hide_launcher ?? null,
-      // What covers the page (the promo modal, My Siddur's sheet), keyed by source. Null until mounted: it is
-      // browser-only, so on the server and the first client render the covers are unknown and
-      // overlays that wait on them (My Siddur) stay hidden. The cookie notice is not a cover: My
-      // Siddur opens over it (product, 2026-12-14).
-      pageCovers: null,
     };
-  }
-  setPageCover = (source, covering) => {
-    this.setState((state) => {
-      const covers = state.pageCovers || {};
-      return !!covers[source] === !!covering ? null : { pageCovers: { ...covers, [source]: !!covering } };
-    });
-  };
-  setModalCover = (covering) => this.setPageCover('modal', covering);
-  isPageCovered(except = null) {
-    // null while unknown (server render, before mount), else whether anything (but `except`) covers the page.
-    const covers = this.state.pageCovers;
-    return covers === null ? null : Object.keys(covers).some((source) => source !== except && covers[source]);
   }
   setEditorSaveState = (nextState) => {
     this.setState({ editorSaveState: nextState });
@@ -315,8 +299,6 @@ class ReaderApp extends Component {
     }
 
     resumePendingAuthAttempt();
-    // Covers are now known: anything showing has reported itself during its own mount.
-    this.setState((state) => (state.pageCovers === null ? { pageCovers: {} } : null));
     if (sessionStorage.getItem('sa.reader_app_mounted') === null) {
       sessionStorage.setItem('sa.reader_app_mounted', 'true');
       sa_event('reader_app_mounted');
@@ -2847,8 +2829,6 @@ class ReaderApp extends Component {
           <ReaderPanel
             openPanelAt={this.openPanelAt}
             onAuthNavigate={this.handleAuthNavigate}
-            pageCovered={this.isPageCovered()}
-            setPageCover={this.setPageCover}
             updateSearchState={updateSearchState}
             resetSearchFilters={resetSearchFilters}
             panelPosition={i}
@@ -2945,66 +2925,68 @@ class ReaderApp extends Component {
       <StrapiDataProvider>
         <AdContext.Provider value={this.getUserContext()}>
           <LibraryAssistantContext.Provider value={!!displayChatbot}>
-            <div id="readerAppWrap">
-              <Button href="#main" className="skip-link">
-                {Sefaria._('reader_app.skip_to_main_content')}
-              </Button>
-              <InterruptingMessage onCoverChange={this.setModalCover} held={!!this.isPageCovered('modal')} />
-              <Banner onClose={this.setContainerMode} />
-              <GoogleOneTap googleClientId={Sefaria.googleClientId} />
-              <div className={classes} onClick={this.handleInAppLinkClick}>
-                {header}
-                <main id="main" role="main">
-                  {this.state.showAuth ? (
-                    <AuthPage
-                      initialPath={this.state.authPath}
-                      authSource={this.state.authSource}
-                      initialView={this.state.authView}
-                      resetValid={this.props.authResetValid}
-                      onNavigate={this.handleAuthNavigate}
-                    />
-                  ) : (
-                    <div className="panelContainer">{panels}</div>
-                  )}
-                  {displayChatbot && (
-                    <lc-chatbot
-                      user-id={this.props.chatbot_user_token || undefined}
-                      api-base-url={chatBotApiBaseUrl}
-                      origin={this.props.chatbot_origin}
-                      is-moderator={this.props.is_moderator || undefined}
-                      placement="right"
-                      default-open={true}
-                      mode="floating" //this simply defines the initial mode which can be toggled by the user
-                      max-input-chars={this.props.chatbot_max_input_chars}
-                      max-prompts={this.props.chatbot_max_prompts}
-                      interface-lang={Sefaria._getShortInterfaceLang()}
-                      anon-free-answers={this.props.chatbot_anon_free_answers ?? undefined}
-                      // A logged-in user's saved "Hide Ask button" choice; absent when logged out
-                      hide-launcher={
-                        this.state.chatbotHideLauncher == null ? undefined : String(this.state.chatbotHideLauncher)
-                      }
-                      design-system-preview={this.props.design_system_preview || undefined}
-                    >
-                      {!Sefaria._uid && (
-                        // Shown in the assistant's login prompt (its signup-options slot). They stay in
-                        // this page's DOM, so Sefaria's own sign-in code and styles work as usual.
-                        <div slot="signup-options">
-                          <SignupOptions
-                            source={CHATBOT_SIGNUP_SOURCE}
-                            featureName={CHATBOT_SIGNUP_SOURCE}
-                            next={this.authNext()}
-                            onEmailClick={this.handleChatbotEmailSignup}
-                          />
-                        </div>
-                      )}
-                    </lc-chatbot>
-                  )}
-                </main>
-                {signUpModal}
-                <CookiesNotification />
+            <PageCoverProvider>
+              <div id="readerAppWrap">
+                <Button href="#main" className="skip-link">
+                  {Sefaria._('reader_app.skip_to_main_content')}
+                </Button>
+                <InterruptingMessage />
+                <Banner onClose={this.setContainerMode} />
+                <GoogleOneTap googleClientId={Sefaria.googleClientId} />
+                <div className={classes} onClick={this.handleInAppLinkClick}>
+                  {header}
+                  <main id="main" role="main">
+                    {this.state.showAuth ? (
+                      <AuthPage
+                        initialPath={this.state.authPath}
+                        authSource={this.state.authSource}
+                        initialView={this.state.authView}
+                        resetValid={this.props.authResetValid}
+                        onNavigate={this.handleAuthNavigate}
+                      />
+                    ) : (
+                      <div className="panelContainer">{panels}</div>
+                    )}
+                    {displayChatbot && (
+                      <lc-chatbot
+                        user-id={this.props.chatbot_user_token || undefined}
+                        api-base-url={chatBotApiBaseUrl}
+                        origin={this.props.chatbot_origin}
+                        is-moderator={this.props.is_moderator || undefined}
+                        placement="right"
+                        default-open={true}
+                        mode="floating" //this simply defines the initial mode which can be toggled by the user
+                        max-input-chars={this.props.chatbot_max_input_chars}
+                        max-prompts={this.props.chatbot_max_prompts}
+                        interface-lang={Sefaria._getShortInterfaceLang()}
+                        anon-free-answers={this.props.chatbot_anon_free_answers ?? undefined}
+                        // A logged-in user's saved "Hide Ask button" choice; absent when logged out
+                        hide-launcher={
+                          this.state.chatbotHideLauncher == null ? undefined : String(this.state.chatbotHideLauncher)
+                        }
+                        design-system-preview={this.props.design_system_preview || undefined}
+                      >
+                        {!Sefaria._uid && (
+                          // Shown in the assistant's login prompt (its signup-options slot). They stay in
+                          // this page's DOM, so Sefaria's own sign-in code and styles work as usual.
+                          <div slot="signup-options">
+                            <SignupOptions
+                              source={CHATBOT_SIGNUP_SOURCE}
+                              featureName={CHATBOT_SIGNUP_SOURCE}
+                              next={this.authNext()}
+                              onEmailClick={this.handleChatbotEmailSignup}
+                            />
+                          </div>
+                        )}
+                      </lc-chatbot>
+                    )}
+                  </main>
+                  {signUpModal}
+                  <CookiesNotification />
+                </div>
+                <BannerImpressionProbe />
               </div>
-              <BannerImpressionProbe />
-            </div>
+            </PageCoverProvider>
           </LibraryAssistantContext.Provider>
         </AdContext.Provider>
       </StrapiDataProvider>

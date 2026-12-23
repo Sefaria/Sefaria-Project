@@ -2,16 +2,11 @@
 import Sefaria from '../sefaria';
 import $ from '../sefariaJquery';
 import {
-  booksForNusach,
-  findInSiddur,
   hasChoice,
-  isSiddurPersonalizationOn,
   nickname,
-  nusachKeys,
   nusachName,
   nusachOfBook,
   offeredSiddur,
-  saveChoicePath,
   savedSiddur,
   setChoice,
   siddurUrl,
@@ -75,28 +70,6 @@ afterAll(() => {
 });
 
 describe('the siddurim from the server', () => {
-  test('four nusachim in order', () => {
-    expect(nusachKeys()).toEqual(['ashkenaz', 'sefard', 'edot', 'chabad']);
-  });
-
-  test('booksForNusach lists the books in order, first first', () => {
-    expect(booksForNusach('ashkenaz')).toEqual(['The Koren Shalem Siddur; Ashkenaz', 'Siddur Ashkenaz']);
-    expect(booksForNusach('sefard')).toEqual([
-      'Siddur Sefard',
-      'Weekday Siddur Sefard Linear',
-      'Shabbat Siddur Sefard Linear',
-    ]);
-    expect(booksForNusach('chabad')).toEqual(['Weekday Siddur Chabad']);
-    expect(booksForNusach('sfard')).toEqual([]);
-  });
-
-  test('nothing when the server sent no siddurBooks', () => {
-    Sefaria.siddurBooks = undefined;
-    expect(nusachKeys()).toEqual([]);
-    expect(booksForNusach('sefard')).toEqual([]);
-    Sefaria.siddurBooks = SIDDUR_BOOKS;
-  });
-
   test('nusachName in each language', () => {
     expect(nusachName('edot')).toBe('Edot HaMizrach');
     expect(nusachName('edot', 'he')).toBe('עדות המזרח');
@@ -173,36 +146,6 @@ describe('siddurUrl', () => {
   });
 });
 
-describe('saveChoicePath', () => {
-  test("carries the siddur's id and the next path", () => {
-    const path = saveChoicePath('The Koren Shalem Siddur; Ashkenaz', '/Siddur_Sefard,_Weekday_Mincha?x=1');
-    expect(path.startsWith('/api/siddur/save-choice?')).toBe(true);
-    const params = new URLSearchParams(path.split('?').slice(1).join('?'));
-    expect([...params.keys()]).toEqual(['siddur', 'next']);
-    expect(params.get('siddur')).toBe('ashkenaz-koren');
-    expect(params.get('next')).toBe('/Siddur_Sefard,_Weekday_Mincha?x=1');
-  });
-});
-
-describe('isSiddurPersonalizationOn', () => {
-  test('reads the flag from the client remote config', () => {
-    Sefaria.remoteConfig = { siddur_personalization: true };
-    expect(isSiddurPersonalizationOn()).toBe(true);
-    Sefaria.remoteConfig = {};
-    expect(isSiddurPersonalizationOn()).toBe(false);
-    Sefaria.remoteConfig = undefined;
-    expect(isSiddurPersonalizationOn()).toBe(false);
-  });
-
-  test('is off on desktop whatever the flag says', () => {
-    Sefaria.remoteConfig = { siddur_personalization: true };
-    Sefaria.multiPanel = true;
-    expect(isSiddurPersonalizationOn()).toBe(false);
-    Sefaria.multiPanel = false;
-    expect(isSiddurPersonalizationOn()).toBe(true);
-  });
-});
-
 describe('offeredSiddur and savedSiddur', () => {
   beforeEach(() => {
     Sefaria.remoteConfig = { siddur_personalization: true };
@@ -234,39 +177,16 @@ describe('offeredSiddur and savedSiddur', () => {
     expect(savedSiddur()).toBeNull();
   });
 
+  afterAll(() => (Sefaria.multiPanel = false));
+
   test.each([
     ['the flag off', { remoteConfig: {} }],
+    ['no remote config', { remoteConfig: undefined }],
     ['desktop', { multiPanel: true }],
   ])('nothing with %s', (_, state) => {
     Object.assign(Sefaria, state);
     expect(offeredSiddur('Siddur Sefard')).toBeNull();
     expect(savedSiddur()).toBeNull();
-  });
-});
-
-describe('findInSiddur', () => {
-  let api;
-  const answer = (value) => (api = jest.spyOn(Sefaria, '_ApiPromise').mockImplementation(() => value));
-  afterEach(() => api.mockRestore());
-
-  test('how the ref lands, and the URL that opens it', async () => {
-    answer(Promise.resolve({ ref: 'Siddur Sefard, Weekday Mincha, Korbanot', how: 'prayer' }));
-    const landing = await findInSiddur('Siddur Ashkenaz, Weekday, Minchah', 'Siddur Sefard');
-    expect(landing.how).toBe('prayer');
-    expect(landing.url.startsWith('/Siddur_Sefard')).toBe(true);
-  });
-
-  test('`book` opens the table of contents', async () => {
-    answer(Promise.resolve({ ref: 'Siddur Sefard', how: 'book' }));
-    expect(await findInSiddur('Genesis 1:1', 'Siddur Sefard')).toEqual({ how: 'book', url: '/Siddur_Sefard' });
-  });
-
-  test('null when it is refused or fails', async () => {
-    answer(Promise.resolve({ error: 'no' }));
-    expect(await findInSiddur('x', 'Siddur Sefard')).toBeNull();
-    api.mockRestore();
-    answer(Promise.reject(new Error('offline')));
-    expect(await findInSiddur('x', 'Siddur Sefard')).toBeNull();
   });
 });
 

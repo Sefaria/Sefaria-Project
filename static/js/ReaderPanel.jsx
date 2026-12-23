@@ -1345,8 +1345,6 @@ class ReaderPanel extends Component {
             currentRef={siddurBook ? this.refBeingRead() : null}
             openURL={this.props.openURL}
             onAuthNavigate={this.props.onAuthNavigate}
-            pageCovered={this.props.pageCovered}
-            setPageCover={this.props.setPageCover}
           />
           {/* Guide overlay - currently only shows on the sheets editor but can be extended for other guide types */}
           {(() => {
@@ -1367,8 +1365,6 @@ class ReaderPanel extends Component {
   }
 }
 ReaderPanel.propTypes = {
-  pageCovered: PropTypes.bool, // something covers the page (the promo modal); null while unknown
-  setPageCover: PropTypes.func, // (source, covering): something in this panel covers the page, or no longer does
   onAuthNavigate: PropTypes.func, // ReaderApp.handleAuthNavigate
   initialState: PropTypes.object,
   interfaceLang: PropTypes.string,

@@ -5,13 +5,21 @@ import classNames from 'classnames';
 import Sefaria from './sefaria/sefaria';
 import Util from './sefaria/util';
 import { InterfaceText } from './Misc';
-import { booksForNusach, nickname, nusachKeys, nusachName, nusachOfBook } from './sefaria/siddur';
+import { nickname, nusachName, nusachOfBook, siddurNusachim } from './sefaria/siddur';
 import { elementProps, useMessageTracking } from './uiAnalytics';
 import { MY_SIDDUR, nusachValue, siddurValue } from './mySiddurAnalytics';
 
 // My Siddur: one sheet to choose a nusach and, where the nusach has several, a siddur of it.
 // MySiddur decides when it shows and what each button does; this component holds only the
 // selection. The siddurim come from the server (Sefaria.siddurBooks).
+
+const nusachKeys = () => siddurNusachim().map((n) => n.key);
+
+function booksForNusach(key) {
+  // Titles of the siddurim offered for `key`, in order. The first is preselected.
+  const n = siddurNusachim().find((entry) => entry.key === key);
+  return n ? n.books.map((b) => b.title) : [];
+}
 
 export const versionTestId = (title) => 'version-' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 

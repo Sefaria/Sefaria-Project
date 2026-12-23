@@ -13,16 +13,17 @@ jest.mock('../sefaria/sefaria', () => ({
 jest.mock('../Misc', () => ({ InterfaceText: ({ children }) => children }));
 jest.mock('../sefaria/siddur', () => ({
   savedSiddur: jest.fn(() => 'Siddur Sefard'),
-  takeSavedAfterLogin: jest.fn(() => false),
 }));
 
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import MySiddurMenuNote, { markMySiddurMenuNotePending } from '../MySiddurMenuNote';
-import { takeSavedAfterLogin } from '../sefaria/siddur';
+import $ from '../sefaria/sefariaJquery';
 
 let container;
+// The cookie /api/siddur/save-choice sets once a save after login went through
+const savedAfterLogin = () => $.cookie('siddur_saved', '1', { path: '/' });
 const render = () =>
   act(() => {
     ReactDOM.render(
@@ -37,7 +38,7 @@ const noteShown = () => !!container.querySelector('.mySiddurMenuNote');
 
 beforeEach(() => {
   window.localStorage.clear();
-  takeSavedAfterLogin.mockReturnValue(false);
+  $.removeCookie('siddur_saved', { path: '/' });
   container = document.createElement('div');
   document.body.appendChild(container);
 });
@@ -53,7 +54,7 @@ test('nothing armed, no note: backing out of login leaves nothing behind', () =>
 });
 
 test('back from login with the choice saved, the note shows', () => {
-  takeSavedAfterLogin.mockReturnValue(true);
+  savedAfterLogin();
   render();
   expect(noteShown()).toBe(true);
 });
@@ -66,7 +67,7 @@ test('a logged-in Save arms it at once', () => {
 
 test('once it has shown, the server signal does not bring it back', () => {
   window.localStorage.setItem('mySiddurMenuNote', 'done');
-  takeSavedAfterLogin.mockReturnValue(true);
+  savedAfterLogin();
   render();
   expect(noteShown()).toBe(false);
 });
@@ -127,8 +128,10 @@ describe('analytics', () => {
   });
 
   test('back from login with the choice saved: the save is reported once', () => {
-    takeSavedAfterLogin.mockReturnValueOnce(true);
+    savedAfterLogin();
     render();
+    expect($.cookie('siddur_saved')).toBeUndefined(); // read once, then cleared
+    ReactDOM.unmountComponentAtNode(container);
     render();
     expect(events().filter((e) => e.name === 'action_completed')).toEqual([
       expect.objectContaining({

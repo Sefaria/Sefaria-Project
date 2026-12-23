@@ -22,10 +22,12 @@ jest.mock('react-simple-wysiwyg', () => mockStubModule({ createButton: () => () 
 
 import React from 'react';
 import ReactDOM from 'react-dom';
+import { renderToString } from 'react-dom/server';
 import { act } from 'react-dom/test-utils';
 import Sefaria from '../sefaria/sefaria';
 import $ from '../sefaria/sefariaJquery';
 import MySiddur, { MySiddurMenuSection } from '../MySiddur';
+import { PageCoverProvider, usePageCover } from '../context';
 import MySiddurSheet, { initialSelection, mySiddurLabel, versionTestId } from '../MySiddurSheet';
 import { trackChangeSiddur, trackPreferencesOpened } from '../mySiddurAnalytics';
 
@@ -310,6 +312,11 @@ describe('initialSelection', () => {
       book: 'The Koren Shalem Siddur; Ashkenaz',
     });
   });
+
+  test('nothing when the server sent no siddurim', () => {
+    Sefaria.siddurBooks = undefined;
+    expect(initialSelection('Siddur Sefard')).toEqual({ nusach: null, book: null });
+  });
 });
 
 /* ------------------------------------------------------- MySiddur in a panel */
@@ -317,26 +324,38 @@ describe('initialSelection', () => {
 const KORBANOT = 'Siddur Sefard, Weekday Mincha, Korbanot';
 const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
+/* Another overlay, such as the promo modal: covers the page while `covering`, and sees what else does. */
+let seenByOther;
+const Other = ({ covering }) => {
+  seenByOther = usePageCover('modal', covering);
+  return null;
+};
+
 describe('MySiddur', () => {
   let container;
   let props;
+  let covered;
   const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
   const sheet = () => byTestId('my-siddur-sheet');
   const click = (el) => act(() => el.click());
+  const page = () => (
+    <PageCoverProvider>
+      <MySiddur {...props} />
+      <Other covering={covered} />
+    </PageCoverProvider>
+  );
   /* A reader part-way through a Siddur Sefard passage, nothing covering the page. */
   const render = (update = {}) => {
     props = {
       book: 'Siddur Sefard',
       currentRef: `${KORBANOT} 3`,
-      pageCovered: false,
-      setPageCover: jest.fn(),
       openURL: jest.fn(),
       onAuthNavigate: jest.fn(),
       ...props,
       ...update,
     };
     act(() => {
-      ReactDOM.render(<MySiddur {...props} />, container);
+      ReactDOM.render(page(), container);
     });
   };
   const choose = (nusach, book) => {
@@ -347,6 +366,7 @@ describe('MySiddur', () => {
 
   beforeEach(() => {
     props = {};
+    covered = false;
     window.localStorage.clear();
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -382,32 +402,41 @@ describe('MySiddur', () => {
       expect(sheet()).toBeNull();
     });
 
-    test('not before mount (server render) nor while the page is covered; then once it is uncovered', () => {
-      render({ pageCovered: null });
+    test('not while something else covers the page; then once it is uncovered', () => {
+      covered = true;
+      render();
       expect(sheet()).toBeNull();
-      render({ pageCovered: true });
-      expect(sheet()).toBeNull();
-      render({ pageCovered: false });
+      covered = false;
+      render();
       expect(sheet()).not.toBeNull();
+    });
+
+    test('not in the server render, where what covers the page is unknown', () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {}); // React: useLayoutEffect does nothing on the server
+      props = { book: 'Siddur Sefard', openURL: jest.fn(), onAuthNavigate: jest.fn() };
+      expect(renderToString(page())).toBe('');
     });
   });
 
-  test('covers the page while it shows, so the promo modal waits, and also lets go when the panel goes away', () => {
+  test('covers the page while it shows, so the promo modal waits, and lets go when it closes or its panel goes away', () => {
     render();
-    expect(props.setPageCover.mock.calls).toEqual([['mySiddur', true]]);
+    expect(seenByOther).toBe(true);
     click(byTestId('my-siddur-close'));
-    expect(props.setPageCover.mock.calls).toEqual([
-      ['mySiddur', true],
-      ['mySiddur', false],
-    ]);
+    expect(seenByOther).toBe(false);
     act(() => {
       window.dispatchEvent(new Event('mysiddur-open'));
     });
-    ReactDOM.unmountComponentAtNode(container);
-    expect(props.setPageCover.mock.calls.slice(2)).toEqual([
-      ['mySiddur', true],
-      ['mySiddur', false],
-    ]);
+    expect(seenByOther).toBe(true);
+    act(() => {
+      ReactDOM.render(
+        <PageCoverProvider>
+          {null}
+          <Other covering={false} />
+        </PageCoverProvider>,
+        container
+      );
+    });
+    expect(seenByOther).toBe(false);
   });
 
   test('× marks it seen for the visit, keeps the page, and it stays closed even without cookies', () => {
@@ -446,7 +475,9 @@ describe('MySiddur', () => {
       ReactDOM.render(
         <div onKeyDown={panelKey}>
           <button data-testid="in-panel" />
-          <MySiddur book="Siddur Sefard" pageCovered={false} openURL={jest.fn()} onAuthNavigate={jest.fn()} />
+          <PageCoverProvider>
+            <MySiddur book="Siddur Sefard" openURL={jest.fn()} onAuthNavigate={jest.fn()} />
+          </PageCoverProvider>
         </div>,
         container
       );
@@ -787,7 +818,9 @@ describe('analytics', () => {
   const renderPanel = () =>
     act(() => {
       ReactDOM.render(
-        <MySiddur book="Siddur Sefard" pageCovered={false} openURL={jest.fn()} onAuthNavigate={jest.fn()} />,
+        <PageCoverProvider>
+          <MySiddur book="Siddur Sefard" openURL={jest.fn()} onAuthNavigate={jest.fn()} />
+        </PageCoverProvider>,
         container
       );
     });

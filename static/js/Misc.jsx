@@ -9,7 +9,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import Component from 'react-class';
 import { usePaginatedDisplay } from './Hooks';
-import { AdContext, StrapiDataContext } from './context';
+import { AdContext, StrapiDataContext, usePageCover } from './context';
 import { ContentType, isEligible, isPathExcluded, buildViewerContext } from './sefaria/strapiSelection';
 import ReactCrop from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
@@ -2391,16 +2391,12 @@ export const replaceNewLinesWithLinebreaks = (content, options = {}) => {
   return transformValues(content, (s) => s.replace(/\n(?!\n)/g, ' \n'));
 };
 
-const InterruptingMessage = ({ onClose, onCoverChange, held = false }) => {
+const InterruptingMessage = ({ onClose }) => {
   const [interruptingMessageShowDelayHasElapsed, setInterruptingMessageShowDelayHasElapsed] = useState(false);
   const [hasInteractedWithModal, setHasInteractedWithModal] = useState(false);
   const strapi = useContext(StrapiDataContext);
-  // Tells ReaderApp while the modal covers the page, so other overlays (My Siddur) wait for it to
-  // close. While `held` (My Siddur is open) the modal stays hidden; it shows once released.
-  const covering = interruptingMessageShowDelayHasElapsed && !hasInteractedWithModal && !held;
-  useEffect(() => {
-    onCoverChange && onCoverChange(covering);
-  }, [covering]);
+  // One overlay at a time: My Siddur waits for the modal to close, and while My Siddur is open the modal is `held`.
+  const held = usePageCover('modal', interruptingMessageShowDelayHasElapsed && !hasInteractedWithModal);
 
   const markModalAsHasBeenInteractedWith = (modalName) => {
     localStorage.setItem('modal_' + modalName, 'true');
