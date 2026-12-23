@@ -215,10 +215,14 @@ def sso_connected(request):
     marked that address verified at the last sign-in. Signing in with an address the provider
     hasn't verified doesn't count; that account confirms by link instead.
     """
-    email = (request.user.email or "").lower()
+    return _sso_vouches_for_email(request.user, request)
+
+
+def _sso_vouches_for_email(user, request=None):
+    email = (user.email or "").lower()
     if not email:
         return False
-    for account in request.user.socialaccount_set.filter(provider__in=SSO_PROVIDERS):
+    for account in user.socialaccount_set.filter(provider__in=SSO_PROVIDERS):
         addresses = account.get_provider(request).extract_email_addresses(account.extra_data or {})
         if any(a.verified and a.email.lower() == email for a in addresses):
             return True
@@ -236,6 +240,11 @@ def email_verified(user):
 
 def account_verified(request):
     return sso_connected(request) or email_verified(request.user)
+
+
+def user_verified(user):
+    """account_verified for code that runs without a request."""
+    return _sso_vouches_for_email(user) or email_verified(user)
 
 
 def forget_email_address(user, email):

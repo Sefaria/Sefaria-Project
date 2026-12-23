@@ -37,13 +37,19 @@ TOOLS = (
 STATUSES = ("Under Review", "Published", "Private", "Deleted")
 
 
-def text(length=255):
-    return {"length": length, "updateable": True, "restrictedPicklist": False, "picklistValues": []}
+def text(length=255, kind="string"):
+    return {"type": kind, "length": length, "updateable": True, "restrictedPicklist": False, "picklistValues": []}
 
 
 def picklist(values):
     options = [{"value": v, "active": True} for v in values]
-    return {"length": 255, "updateable": True, "restrictedPicklist": True, "picklistValues": options}
+    return {
+        "type": "picklist",
+        "length": 255,
+        "updateable": True,
+        "restrictedPicklist": True,
+        "picklistValues": options,
+    }
 
 
 OBJECTS = {
@@ -52,20 +58,22 @@ OBJECTS = {
         for name in (
             "Sefaria_App_User_Id__c",
             "Contact__c",
-            "Sefaria_App_Email__c",
             "First_Name__c",
             "Last_Name__c",
             "Hebrew_English__c",
+            "Manual_Review_Required__c",
         )
-    },
+    }
+    | {"Sefaria_App_Email__c": text(80, "email")},
     "Contact": {
-        name: text()
-        for name in (
-            "Email",
-            "Has_API_Key__c",
-            "Technology_Developer_Updates__c",
-            "Technology_Developer_Updates_Status__c",
-        )
+        "Email": text(80, "email"),
+        "npe01__AlternateEmail__c": text(80, "email"),
+        "FirstName": text(40),
+        "LastName": text(80),
+        "Has_API_Key__c": text(),
+        "Technology_Developer_Updates__c": text(),
+        "Technology_Developer_Updates_Status__c": text(),
+        "Master_List__c": text(),
     },
     PROJECT: {
         **{
@@ -74,12 +82,9 @@ OBJECTS = {
                 "Sefaria_Project_ID__c",
                 "Project_Name__c",
                 "Project_Description__c",
-                "Source_Code__c",
-                "Website__c",
                 "AI_Assisted__c",
                 "Technical_Level__c",
                 "Users_per_Month__c",
-                "Email__c",
                 "OrganizationCompany__c",
                 "Role__c",
                 "Contact__c",
@@ -87,6 +92,9 @@ OBJECTS = {
                 "Submission_Date__c",
             )
         },
+        "Source_Code__c": text(kind="url"),
+        "Website__c": text(kind="url"),
+        "Email__c": text(80, "email"),
         "Inspiration__c": text(32768),
         "Further_Information__c": text(32768),
         "Non_Sefaria_Tools__c": text(2000),
@@ -113,7 +121,7 @@ class FakeSalesforce:
     def add(self, object_name, **fields):
         self._next += 1
         record_id = f"a{self._next:017d}"
-        self.records[object_name][record_id] = {"Id": record_id, **fields}
+        self.records[object_name][record_id] = {"Id": record_id, "CreatedDate": f"{self._next:09d}", **fields}
         return record_id
 
     def only(self, object_name):
@@ -122,7 +130,7 @@ class FakeSalesforce:
 
     @property
     def writes(self):
-        return [(path, body) for method, path, body in self.calls if method == "PATCH"]
+        return [(path, body) for method, path, body in self.calls if method != "GET" and path != "composite/batch"]
 
     def written(self):
         """Everything ever sent in a write, as text."""
@@ -158,8 +166,7 @@ class FakeSalesforce:
         if method == "GET":
             record = self.records[parts[0]].get(parts[1])
             return response(200, record) if record else error(404, "NOT_FOUND")
-        assert method == "PATCH"
-        return self._patch(parts[0], parts[1:], json)
+        return self._write(method, parts[0], parts[1:], json)
 
     def _batch(self, body):
         ((request),) = body["batchRequests"]
@@ -167,17 +174,20 @@ class FakeSalesforce:
         object_name, where = re.fullmatch(r"SELECT .+? FROM (\w+) WHERE (.+)", soql, re.DOTALL).groups()
         found = list(self.records[object_name].values())
         for condition in re.split(r" AND (?=\w+ = )", where):
-            field, literal = condition.split(" = ", 1)
-            if literal == "null":
-                found = [r for r in found if not r.get(field)]
-            else:
-                assert re.fullmatch(r"'(?:[^'\\]|\\.)*'", literal), literal
-                value = re.sub(r"\\(.)", r"\1", literal[1:-1])
-                found = [r for r in found if str(r.get(field) or "").lower() == value.lower()]
+            tests = [option.split(" = ", 1) for option in re.split(r" OR (?=\w+ = )", condition)]
+            found = [r for r in found if any(self._matches(r, field, literal) for field, literal in tests)]
         result = {"statusCode": 200, "result": {"records": found}}
         return response(200, {"hasErrors": False, "results": [result]})
 
-    def _patch(self, object_name, key, values):
+    @staticmethod
+    def _matches(record, field, literal):
+        if literal == "null":
+            return not record.get(field)
+        assert re.fullmatch(r"'(?:[^'\\]|\\.)*'", literal), literal
+        value = re.sub(r"\\(.)", r"\1", literal[1:-1])
+        return str(record.get(field) or "").lower() == value.lower()
+
+    def _write(self, method, object_name, key, values):
         for name, value in values.items():
             field = self.objects[object_name].get(name)
             if field is None:
@@ -190,6 +200,13 @@ class FakeSalesforce:
                 return error(400, "STRING_TOO_LONG", name)
         records = self.records[object_name]
         created = False
+        if method == "POST":
+            assert object_name == "Contact"
+            assert key == []
+            if not values.get("LastName"):
+                return error(400, "REQUIRED_FIELD_MISSING", "LastName")
+            return response(201, {"id": self.add(object_name, **values), "success": True})
+        assert method == "PATCH"
         if len(key) == 2:
             field, external_id = key
             assert field == KEYS[object_name]
@@ -203,10 +220,14 @@ class FakeSalesforce:
             if record is None:
                 return error(404, "NOT_FOUND")
         record.update(values)
-        if object_name == APP_USER and not record.get("Contact__c"):
-            record["Contact__c"] = self._contact(record.get("Sefaria_App_Email__c")) or self.add(
-                "Contact", Email=record.get("Sefaria_App_Email__c")
-            )
+        if object_name == APP_USER and created:
+            record["Contact__c"] = self._contact(record.get("Sefaria_App_Email__c"))
+            record["Manual_Review_Required__c"] = bool(record["Contact__c"])
+            if not record["Contact__c"]:
+                names = {"FirstName": record.get("First_Name__c"), "LastName": record.get("Last_Name__c")}
+                record["Contact__c"] = self.add(
+                    "Contact", Email=record.get("Sefaria_App_Email__c"), Master_List__c=True, **names
+                )
         if object_name == PROJECT and created:
             record["Contact__c"] = self._contact(record.get("Email__c"))
             record["Needs_Manual_Review__c"] = not record["Contact__c"]
@@ -214,7 +235,9 @@ class FakeSalesforce:
         return response(201 if created else 200, body) if len(key) == 2 else response(204)
 
     def _contact(self, email):
-        return next((r["Id"] for r in self.records["Contact"].values() if email and r.get("Email") == email), None)
+        fields = ("Email", "npe01__AlternateEmail__c")
+        contacts = self.records["Contact"].values()
+        return next((r["Id"] for r in contacts if email and email in [r.get(f) for f in fields]), None)
 
 
 def response(status, body=None, headers=None):

@@ -20,7 +20,7 @@ from powered_by import salesforce_sync
 from powered_by.salesforce_client import SalesforceClient
 from powered_by.salesforce_queue import sync_enabled
 from powered_by.salesforce_report import report_failures
-from powered_by.salesforce_sync import describe_error
+from powered_by.salesforce_sync import APP_USER, CONTACT, PROJECT, describe_error
 
 # This many accounts or projects in a row met an outage: stop instead of waiting out the retries of every one.
 MAX_OUTAGES_IN_A_ROW = 5
@@ -92,6 +92,17 @@ class Command(BaseCommand):
     def _summary(self, client, dry_run, total, checked, sent, failed):
         would = "would be " if dry_run else ""
         self.stdout.write(f"Checked {checked} of {total}: {sent} {would}sent, {failed} failed, the rest up to date.")
+        if dry_run:
+            for label, count in (
+                ("app users to create", client.writes[("create", APP_USER)]),
+                ("Contacts to create", client.writes[("create", CONTACT)]),
+                ("imported Powered by records to adopt", client.writes[("adopt", PROJECT)]),
+                (salesforce_sync.EMAIL_DIFFERS, client.notes[salesforce_sync.EMAIL_DIFFERS]),
+                (salesforce_sync.SUBSCRIBE, client.notes[salesforce_sync.SUBSCRIBE]),
+                (salesforce_sync.UNSUBSCRIBE, client.notes[salesforce_sync.UNSUBSCRIBE]),
+            ):
+                self.stdout.write(f"  {label}: {count}")
+        self.stdout.write(f"  {salesforce_sync.UNVERIFIED}: {client.notes[salesforce_sync.UNVERIFIED]}")
         for (action, object_name), count in sorted(client.writes.items()):
             self.stdout.write(f"  {action} {object_name}: {count}")
         for (object_name, field), count in sorted(client.fields.items()):

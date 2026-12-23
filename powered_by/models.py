@@ -519,9 +519,15 @@ class SalesforceSync(models.Model):
     salesforce_id = models.CharField(
         max_length=18, blank=True, help_text="The Sefaria App User or Powered by Sefaria Project record."
     )
-    contact_id = models.CharField(max_length=18, blank=True, help_text="Accounts: the app user's Contact.")
+    contact_id = models.CharField(
+        max_length=18, blank=True, help_text="The Contact of the app user, or the one the project is linked to."
+    )
     needs_contact = models.BooleanField(
-        default=False, help_text="Projects: the record still has to be linked to its owner's Contact."
+        default=False,
+        help_text="The record still has to be linked: a project to its owner's Contact, an app user to the one we created.",
+    )
+    owner_id = models.BigIntegerField(
+        null=True, blank=True, help_text="Projects: the owner the Contact was chosen for. A new owner is linked again."
     )
     payload_hash = models.CharField(max_length=64, blank=True)
     sent_fields = models.JSONField(

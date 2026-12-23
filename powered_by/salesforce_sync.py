@@ -5,7 +5,8 @@ run and the backfill all call them.
 
 What is sent, and nothing else:
 - a developer: the Sefaria App User (their account id; the name, email and language only when we create it), and on
-  its Contact whether they have a live API key and, when it changes, their developer newsletter choice.
+  its Contact whether they have a live API key and, when it changes, their developer newsletter choice. A Contact we
+  create gets the name and email only.
 - a Powered by submission: the answers in project_values. A project that was only ever private is not sent.
 Never key values, prefixes or labels, staff notes, or the additional and per-project contact emails.
 """
@@ -15,17 +16,20 @@ import json
 import logging
 import re
 import traceback
+from collections import namedtuple
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.db import DatabaseError, transaction
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator, validate_email
+from django.db import DatabaseError, OperationalError, transaction
 from django.utils import timezone
 
 from sefaria.system.database import db
 
-from .developer import ENABLED_SETTING, PROFILE_SETTING, serialize_profile
+from .developer import ENABLED_SETTING, PROFILE_SETTING, serialize_profile, user_verified
 from .formstack_answers import convert_category, convert_tools, gallery_reach
 from .models import ApiKey, ApiProject, Project, Purpose, SalesforceSync, SubmissionSource, TechnicalLevel
 from .salesforce_client import RECORD_ID_RE, SalesforceError, soql_quote
@@ -38,9 +42,20 @@ CONTACT = "Contact"
 PROJECT = "Powered_by_Sefaria_Project__c"
 PROJECT_KEY = "Sefaria_Project_ID__c"
 LISTING_STATUS = "Listing_Status__c"
+AI_ASSISTED = "AI_Assisted__c"
 
 # Sent only where the org has them.
 OPTIONAL_FIELDS = {LISTING_STATUS, "Submission_Date__c"}
+
+# Contact's own name fields are this long, and the app user's names are copied there.
+FIRST_NAME_LENGTH = 40
+LAST_NAME_LENGTH = 80
+
+# What the command's summary counts in client.notes.
+EMAIL_DIFFERS = "stored app user ids whose Salesforce email differs from the account's"
+UNVERIFIED = "accounts skipped because their email isn't verified"
+SUBSCRIBE = "newsletter: subscribe"
+UNSUBSCRIBE = "newsletter: unsubscribe"
 
 SUBMITTED_SOURCES = (SubmissionSource.FORMSTACK, SubmissionSource.DEVELOPER_SETTINGS)
 STAFF_ONLY_TIERS = ("internal", "mcp")
@@ -69,7 +84,7 @@ def describe_error(error):
 
 
 def _state(client, kind, object_id, lock=False):
-    states = SalesforceSync.objects.select_for_update() if lock else SalesforceSync.objects
+    states = SalesforceSync.objects.select_for_update(nowait=client.fail_fast) if lock else SalesforceSync.objects
     state = states.filter(kind=kind, object_id=object_id).first() or SalesforceSync(kind=kind, object_id=object_id)
     if state.salesforce_url != client.base_url:
         _forget(state)
@@ -82,13 +97,14 @@ def _forget(state):
     state.salesforce_id = state.contact_id = state.payload_hash = ""
     state.sent_fields = []
     state.needs_contact = False
+    state.owner_id = None
 
 
 @contextmanager
 def _tracked(client, kind, object_id):
     """
     The state row, locked so that two workers never send the same thing at once. What was achieved is saved even
-    when a later step fails, and the error is kept on the row.
+    when a later step fails, and the error is kept on the row. A fail_fast client doesn't wait for the lock.
     """
     if client.dry_run:
         yield _state(client, kind, object_id)
@@ -96,7 +112,11 @@ def _tracked(client, kind, object_id):
     error = None
     SalesforceSync.objects.get_or_create(kind=kind, object_id=object_id)
     with transaction.atomic():
-        state = _state(client, kind, object_id, lock=True)
+        try:
+            state = _state(client, kind, object_id, lock=True)
+        except OperationalError:
+            message = "another sync of it is running"
+            raise SalesforceError(message, retryable=True) from None
         try:
             yield state
         except DatabaseError:
@@ -137,10 +157,22 @@ def _choice(value, allowed):
     return "Other" if "Other" in allowed else None
 
 
+def _is_address(value, field):
+    """Whether an email or URL is valid and fits the field whole: part of one would be another address."""
+    try:
+        if field["type"] == "email":
+            validate_email(value)
+        else:
+            URLValidator(schemes=["http", "https"])(value if "://" in value else f"https://{value}")
+    except ValidationError:
+        return False
+    return _cut(value, field["length"]) == value
+
+
 def fit(client, object_name, values):
     """
-    The values as the org's fields take them: empty ones left out, text cut to length, and a value a restricted
-    picklist doesn't have turned into Other or left out.
+    The values as the org's fields take them: empty ones left out, text cut to length, an email or URL that is
+    invalid or too long left out, and a value a restricted picklist doesn't have turned into Other or left out.
     """
     fields = client.describe(object_name)
     fitted = {}
@@ -156,6 +188,9 @@ def fit(client, object_name, values):
                 value = _choice(value, allowed)
         if isinstance(value, list):
             value = ";".join(value)
+        elif value and field.get("type") in ("email", "url"):
+            value = value.strip()
+            value = value if _is_address(value, field) else None
         elif isinstance(value, str) and field.get("length"):
             value = _cut(value.strip(), field["length"])
         if value not in (None, ""):
@@ -171,6 +206,7 @@ class Developer:
     first_name: str
     last_name: str
     email: str
+    email_verified: bool
     language: str
     app_user_id: str
     profile: dict
@@ -195,13 +231,19 @@ def _developer(user_id):
     if not (settings.get(ENABLED_SETTING) and settings.get(PROFILE_SETTING)):
         return None
     return Developer(
-        first_name=user.first_name,
-        last_name=user.last_name,
+        first_name=_cut(user.first_name.strip(), FIRST_NAME_LENGTH),
+        last_name=_cut(user.last_name.strip(), LAST_NAME_LENGTH),
         email=user.email or "",
+        email_verified=user_verified(user),
         language="Hebrew" if settings.get("interface_language") == "hebrew" else "English",
         app_user_id=str(document.get("sf_app_user_id") or ""),
         profile=serialize_profile(settings[PROFILE_SETTING]),
     )
+
+
+def _save_app_user_id(user_id, app_user_id):
+    """In the profile, where the calls that send an email change or an account deletion look for it."""
+    db.profiles.update_one({"id": user_id}, {"$set": {"sf_app_user_id": app_user_id}})
 
 
 def developer_ids():
@@ -226,6 +268,16 @@ def _same_contact_accounts(client, contact_id):
     )
 
 
+def _other_account_subscribes(client, contact_id, user_id):
+    """Another existing account of the same Contact last said yes to the newsletter."""
+    others = SalesforceSync.objects.filter(
+        object_id__in=_same_contact_accounts(client, contact_id),
+        kind=SalesforceSync.Kind.ACCOUNT,
+        sent_developer_news=True,
+    ).exclude(object_id=user_id)
+    return get_user_model().objects.filter(pk__in=list(others.values_list("object_id", flat=True))).exists()
+
+
 def sync_account(client, user_id):
     """The account's app user and Contact, then every Powered by project it owns."""
     project_ids = owned_project_ids([user_id])
@@ -236,7 +288,7 @@ def sync_account(client, user_id):
         try:
             step()
         except Exception as e:
-            if getattr(e, "stop", False):
+            if getattr(e, "stop", False) or (client.fail_fast and getattr(e, "retryable", False)):
                 raise
             first_error = first_error or e
     if first_error:
@@ -261,13 +313,14 @@ def _sync_developer(client, user_id):
 
         contact_id = _find_contact(client, state, user_id, developer)
         if contact_id is None:
-            # The account is gone and so is its app user.
-            state.payload_hash = sent
+            if developer is None:
+                state.payload_hash = sent
             return
         values["Has_API_Key__c"] = _has_live_key([user_id, *_same_contact_accounts(client, contact_id)])
-        if news_changed:
+        if news_changed and (news or not _other_account_subscribes(client, contact_id, user_id)):
             values["Technology_Developer_Updates__c"] = news
             values["Technology_Developer_Updates_Status__c"] = "Subscribed" if news else "Unsubscribed"
+            client.notes[SUBSCRIBE if news else UNSUBSCRIBE] += 1
         client.update(CONTACT, contact_id, values)
         state.payload_hash = sent
         if news_changed:
@@ -276,45 +329,106 @@ def _sync_developer(client, user_id):
 
 def _find_contact(client, state, user_id, developer):
     """
-    The Contact of the account's app user, which is found, given our account id, or created. "" when a dry run would
-    create it; None when a deleted account's app user no longer exists.
+    The Contact of the account's app user. The app user is found, given our account id, or created; one without a
+    Contact is linked to the Contact with the account's email, or to a new one. "" when a dry run would create it.
+    None when there is nothing to update: a deleted account has no app user or Contact, or the app user can't be
+    looked for because the email isn't verified.
     """
-    fields = ("Id", APP_USER_KEY, "Contact__c")
-    app_user = _find_app_user(client, state, user_id, developer, fields)
-    if app_user is None and developer is None:
-        return None
-    if app_user is None:
-        values = {
-            "Sefaria_App_Email__c": developer.email,
-            "First_Name__c": developer.first_name,
-            "Last_Name__c": developer.last_name,
-            "Hebrew_English__c": developer.language,
-        }
-        state.salesforce_id = client.create(APP_USER, APP_USER_KEY, user_id, fit(client, APP_USER, values))
-        contact_id = None
-    else:
+    fields = ("Id", APP_USER_KEY, "Contact__c", "Sefaria_App_Email__c")
+    app_user = _find_app_user(client, state, user_id, developer, fields) or {}
+    if app_user:
         state.salesforce_id = app_user["Id"]
-        contact_id = app_user.get("Contact__c")
-        if not app_user.get(APP_USER_KEY) or not contact_id:
-            # Saving the app user is also what makes Salesforce link its Contact.
+        if not app_user.get(APP_USER_KEY):
             client.update(APP_USER, app_user["Id"], {APP_USER_KEY: str(user_id)}, action="set Sefaria id on")
-    if not contact_id and state.salesforce_id:
-        contact_id = (client.get(APP_USER, state.salesforce_id, fields) or {}).get("Contact__c")
-    if not contact_id and not client.dry_run:
-        message = "the app user has no Contact"
-        raise SalesforceError(message, retryable=True)
-    state.contact_id = contact_id or ""
-    return state.contact_id
+
+    contact_id = app_user.get("Contact__c")
+    # A Contact we created in a run that failed before linking it.
+    unlinked = state.contact_id if state.needs_contact and developer else ""
+    if not contact_id or contact_id == unlinked:
+        if developer is None:
+            return None
+        if not developer.email_verified:
+            client.notes[UNVERIFIED] += 1
+            return None
+        matches = [unlinked] if unlinked else _contacts_by_email(client, developer.email)
+        created = bool(unlinked) or not matches
+        if matches:
+            contact_id = matches[0]
+        else:
+            # Before the app user: when Salesforce finds no Contact for a new one it creates it itself, subscribed to
+            # the general newsletters.
+            contact_id = state.contact_id = _create_contact(client, developer)
+            state.needs_contact = bool(contact_id)
+        if not app_user:
+            state.salesforce_id = _create_app_user(client, user_id, developer)
+            app_user = client.get(APP_USER, state.salesforce_id, fields) or {} if state.salesforce_id else {}
+        if created:
+            # Salesforce asks for a review of every new app user that matches an existing Contact, ours included.
+            values = {"Contact__c": contact_id, "Manual_Review_Required__c": False}
+            client.update(APP_USER, state.salesforce_id, values, action="link Contact of")
+        elif app_user.get("Contact__c"):
+            # The match Salesforce made for a new app user.
+            contact_id = app_user["Contact__c"]
+        elif len(matches) > 1:
+            message = f"{len(matches)} Contacts have the account's email"
+            raise SalesforceError(message)
+        else:
+            client.update(APP_USER, state.salesforce_id, {"Contact__c": contact_id}, action="link Contact of")
+
+    state.contact_id = contact_id
+    state.needs_contact = False
+    if developer and state.salesforce_id not in ("", developer.app_user_id) and not client.dry_run:
+        _save_app_user_id(user_id, state.salesforce_id)
+    return contact_id
+
+
+def _contacts_by_email(client, email):
+    """Ids of the Contacts with this email as their main address, or else as their alternate one."""
+    literal = soql_quote(email)
+    records = client.query(
+        f"SELECT Id, Email FROM {CONTACT} WHERE Email = {literal} OR npe01__AlternateEmail__c = {literal}"
+    )
+    main = [r for r in records if (r.get("Email") or "").lower() == email.lower()]
+    return [r["Id"] for r in main or records]
+
+
+def _create_contact(client, developer):
+    values = {
+        "Email": developer.email,
+        "FirstName": developer.first_name if developer.last_name else "",
+        # Salesforce requires a last name.
+        "LastName": developer.last_name or developer.first_name or "Unknown",
+    }
+    values = fit(client, CONTACT, values)
+    if "Email" not in values:
+        # Without it the next run would not find this Contact and would create another.
+        message = "Salesforce can't hold the account's email"
+        raise SalesforceError(message)
+    return client.insert(CONTACT, values)
+
+
+def _create_app_user(client, user_id, developer):
+    values = {
+        "Sefaria_App_Email__c": developer.email,
+        "First_Name__c": developer.first_name,
+        "Last_Name__c": developer.last_name,
+        "Hebrew_English__c": developer.language,
+    }
+    return client.create(APP_USER, APP_USER_KEY, user_id, fit(client, APP_USER, values))
 
 
 def _find_app_user(client, state, user_id, developer, fields):
-    """By stored id, then by our account id, then by email. Never one that carries another account's id."""
+    """
+    By stored id, then by our account id, then by verified email. Never one that carries another account's id.
+    """
     stored_ids = [state.salesforce_id, developer.app_user_id if developer else ""]
     for record_id in dict.fromkeys(stored_ids):
         record = client.get(APP_USER, record_id, fields) if RECORD_ID_RE.match(record_id) else None
         if record is None:
             continue
         if record.get(APP_USER_KEY) in (None, "", str(user_id)):
+            if developer and (record.get("Sefaria_App_Email__c") or "").lower() != developer.email.lower():
+                client.notes[EMAIL_DIFFERS] += 1
             return record
         logger.warning("The stored Salesforce app user of account %s carries another account's id", user_id)
     if developer is None:
@@ -323,7 +437,7 @@ def _find_app_user(client, state, user_id, developer, fields):
     records = client.query(f"{select} {APP_USER_KEY} = {soql_quote(user_id)}")
     if records:
         return records[0]
-    if not developer.email:
+    if not developer.email_verified:
         return None
     records = client.query(f"{select} Sefaria_App_Email__c = {soql_quote(developer.email)}")
     free = [record for record in records if not record.get(APP_USER_KEY)]
@@ -347,20 +461,24 @@ def owned_project_ids(user_ids):
 
 def _is_deleted(project):
     """
-    Deleting a project deletes its API project and makes the listing private. A listing staff published again is not
-    deleted.
+    Deleting a project deletes its API project and makes the listing private. A Formstack listing needs no API
+    project, so it is not deleted once staff publish it again.
     """
     if project.deleted_at:
         return True
     deletions = [api_project.deleted_at for api_project in project.api_projects.all()]
-    return bool(deletions) and all(deletions) and project.request_not_to_publish
+    if not deletions or not all(deletions):
+        return False
+    return project.request_not_to_publish or project.submission_source == SubmissionSource.DEVELOPER_SETTINGS
 
 
-def _was_submitted(project):
+def _is_submission(project):
     """
-    The Formstack form is itself a submission. A project from developer settings was submitted if it is public, or if
+    Projects staff found are not submissions; the Formstack form is one. A project from developer settings was submitted if it is public, or if
     its owner made it private after it was public; other private ones never were, as far as the data can tell.
     """
+    if project is None or project.submission_source not in SUBMITTED_SOURCES:
+        return False
     if any(p.tier_id in STAFF_ONLY_TIERS and not p.deleted_at for p in project.api_projects.all()):
         return False
     if project.submission_source == SubmissionSource.FORMSTACK:
@@ -368,20 +486,11 @@ def _was_submitted(project):
     return not project.request_not_to_publish or project.consent_withdrawn_at is not None
 
 
-def _should_create(project):
-    """A deleted project that never reached Salesforce stays out of it."""
-    return (
-        project is not None
-        and project.submission_source in SUBMITTED_SOURCES
-        and not _is_deleted(project)
-        and _was_submitted(project)
-    )
-
-
 def _owner_id(project):
-    owned = [p for p in project.api_projects.all() if p.owner_id]
-    live = [p for p in owned if not p.deleted_at]
-    return (live or owned)[0].owner_id if owned else None
+    """The live API project's owner, or the last one of a project whose API projects are all deleted."""
+    api_projects = list(project.api_projects.all())
+    live = [p for p in api_projects if not p.deleted_at]
+    return next((p.owner_id for p in live or api_projects if p.owner_id), None)
 
 
 def _listing_status(project):
@@ -403,7 +512,7 @@ def project_values(project, owner_profile):
         "Further_Information__c": project.anything_else,
         "Source_Code__c": project.project_source_code,
         "Website__c": project.project_link,
-        "AI_Assisted__c": project.vibe_coded,
+        AI_ASSISTED: project.vibe_coded,
         "Technical_Level__c": dict(TechnicalLevel.choices).get(technical_level),
         "Users_per_Month__c": gallery_reach(project.project_reach),
         "Email__c": project.creator_email,
@@ -421,29 +530,34 @@ def _project(project_id):
 
 def sync_project(client, project_id):
     kind = SalesforceSync.Kind.PROJECT
-    if not _state(client, kind, project_id).salesforce_id and not _should_create(_project(project_id)):
+    if not _state(client, kind, project_id).salesforce_id and not _is_submission(_project(project_id)):
         return
     with _tracked(client, kind, project_id) as state:
         project = _project(project_id)
-        if project is not None and project.submission_source not in SUBMITTED_SOURCES:
-            return
-        if not state.salesforce_id and not _should_create(project):
+        if not state.salesforce_id and not _is_submission(project):
             return
         if project is None or _is_deleted(project):
-            _send_deleted(client, state)
+            _send_deleted(client, state, project)
         else:
             _send_project(client, state, project)
 
 
-def _send_deleted(client, state):
+def _send_deleted(client, state, project):
+    """A deleted project is marked so where Salesforce has it, and never created."""
     values = fit(client, PROJECT, {LISTING_STATUS: "Deleted"})
     if not values or state.payload_hash == _hash(values):
         return
-    try:
-        client.update(PROJECT, state.salesforce_id, values)
-    except SalesforceError as e:
-        if e.status != 404:
-            raise
+    if state.salesforce_id:
+        try:
+            client.update(PROJECT, state.salesforce_id, values)
+        except SalesforceError as e:
+            if not e.not_found:
+                raise
+    else:
+        record, _ = _find_project_record(client, project)
+        if record:
+            client.update(PROJECT, record["Id"], {PROJECT_KEY: str(project.pk), **values}, action="adopt")
+            state.salesforce_id = record["Id"]
     state.payload_hash = _hash(values)
 
 
@@ -452,79 +566,123 @@ def _send_project(client, state, project):
     owner = _developer(owner_id) if owner_id else None
     values = fit(client, PROJECT, project_values(project, owner.profile if owner else {}))
     if state.payload_hash != _hash(values):
-        # Only a field we filled is ever emptied: an adopted record can hold answers we don't have.
-        cleared = {name: None for name in state.sent_fields if name not in values}
+        payload_hash = _hash(values)
         if state.salesforce_id:
+            if not values.get(AI_ASSISTED) and AI_ASSISTED not in state.sent_fields:
+                values.pop(AI_ASSISTED, None)
+            # Only a field we filled is ever emptied: an adopted record can hold answers we don't have.
+            cleared = {name: None for name in state.sent_fields if name not in values}
             try:
                 client.update(PROJECT, state.salesforce_id, {**values, **cleared})
             except SalesforceError as e:
-                if e.status != 404:
+                if not e.not_found:
                     raise
                 _forget(state)
-        if not state.salesforce_id and _should_create(project):
-            _create_or_adopt(client, state, project, values)
-        state.payload_hash = _hash(values)
+        if not state.salesforce_id and _is_submission(project):
+            values = _create_or_adopt(client, state, project, values, owner_id)
+        state.payload_hash = payload_hash
         state.sent_fields = sorted(values)
-
-    if state.needs_contact and owner_id:
-        contact_id = _state(client, SalesforceSync.Kind.ACCOUNT, owner_id).contact_id
-        if contact_id:
-            # Salesforce sets both itself when a record is created, by matching the email, so this comes after.
-            client.update(
-                PROJECT,
-                state.salesforce_id,
-                {"Contact__c": contact_id, "Needs_Manual_Review__c": False},
-                action="link Contact of",
-            )
-            state.needs_contact = False
+    if state.salesforce_id and owner_id:
+        _link_owner_contact(client, state, owner_id)
 
 
-def _create_or_adopt(client, state, project, values):
-    record = _find_project_record(client, project)
-    if record:
-        client.update(PROJECT, record["Id"], {PROJECT_KEY: str(project.pk), **values}, action="adopt")
-        state.salesforce_id = record["Id"]
-        state.needs_contact = not record.get("Contact__c")
-    else:
+def _link_owner_contact(client, state, owner_id):
+    """When the record has none from us yet, and again when the owner or the owner's Contact changes."""
+    contact_id = _state(client, SalesforceSync.Kind.ACCOUNT, owner_id).contact_id
+    contact_changed = state.contact_id and state.contact_id != contact_id
+    if not contact_id or not (state.needs_contact or state.owner_id != owner_id or contact_changed):
+        return
+    # Salesforce sets both itself when a record is created, by matching the email, so this comes after.
+    values = {"Contact__c": contact_id, "Needs_Manual_Review__c": False}
+    client.update(PROJECT, state.salesforce_id, values, action="link Contact of")
+    state.contact_id = contact_id
+    state.owner_id = owner_id
+    state.needs_contact = False
+
+
+def _create_or_adopt(client, state, project, values, owner_id):
+    """Returns the values that were sent."""
+    record, is_ours = _find_project_record(client, project)
+    if record is None:
         state.salesforce_id = client.create(PROJECT, PROJECT_KEY, project.pk, values)
         state.needs_contact = True
+        return values
+    if not is_ours and record.get(AI_ASSISTED) and not values.get(AI_ASSISTED):
+        # Our no is also the default of a question that wasn't asked.
+        values = {name: value for name, value in values.items() if name != AI_ASSISTED}
+    client.update(PROJECT, record["Id"], {PROJECT_KEY: str(project.pk), **values}, action="adopt")
+    state.salesforce_id = record["Id"]
+    # An imported record keeps the Contact it has, until the project gets another owner.
+    state.needs_contact = is_ours or not record.get("Contact__c")
+    state.owner_id = owner_id
+    return values
 
 
 def _normalized(name):
     return re.sub(r"\s+", "", name or "").casefold()
 
 
+def _site(url):
+    return re.sub(r"^https?://(www\.)?", "", (url or "").strip().casefold()).rstrip("/")
+
+
+Found = namedtuple("Found", ["record", "is_ours"])
+
+
 def _find_project_record(client, project):
-    """The project's record: by our id, else the one record without an id that has its email and name."""
-    records = client.query(f"SELECT Id, Contact__c FROM {PROJECT} WHERE {PROJECT_KEY} = {soql_quote(project.pk)}")
+    """The project's record: by our id, else an imported one (without an id) that has its email and name."""
+    select = f"SELECT Id, Contact__c, Project_Name__c, Website__c, {AI_ASSISTED}, CreatedDate FROM {PROJECT} WHERE"
+    records = client.query(f"{select} {PROJECT_KEY} = {soql_quote(project.pk)}")
     if records:
-        return records[0]
+        return Found(records[0], True)
     if not project.creator_email:
-        return None
-    records = client.query(
-        f"SELECT Id, Contact__c, Project_Name__c FROM {PROJECT} "
-        f"WHERE Email__c = {soql_quote(project.creator_email)} AND {PROJECT_KEY} = null"
-    )
-    matches = [r for r in records if _normalized(r.get("Project_Name__c")) == _normalized(project.project_name)]
-    if len(matches) > 1:
-        message = f"{len(matches)} records without a Sefaria id have the project's email and name"
-        raise SalesforceError(message)
-    if matches and not _earlier_twin_unsent(client, project):
-        return matches[0]
-    return None
+        return Found(None, False)
+    records = client.query(f"{select} Email__c = {soql_quote(project.creator_email)} AND {PROJECT_KEY} = null")
+    records = [r for r in records if _normalized(r.get("Project_Name__c")) == _normalized(project.project_name)]
+    return Found(_paired_record(client, project, records) if records else None, False)
 
 
-def _earlier_twin_unsent(client, project):
-    """An older submission with the same email and name that isn't sent yet: the record is that one's."""
-    twins = Project.objects.prefetch_related("api_projects").filter(
-        creator_email__iexact=project.creator_email, pk__lt=project.pk
-    )
-    return any(
-        _normalized(twin.project_name) == _normalized(project.project_name)
-        and _should_create(twin)
-        and not _state(client, SalesforceSync.Kind.PROJECT, twin.pk).salesforce_id
+def _paired_record(client, project, records):
+    """
+    Which of the imported records is this submission's, when someone submitted the same project more than once: the
+    submissions not sent yet and the records are paired by website, then the rest, oldest with oldest. More records
+    than submissions can't be paired without guessing.
+    """
+    twins = Project.objects.prefetch_related("api_projects").filter(creator_email__iexact=project.creator_email)
+    submissions = [
+        twin
         for twin in twins
-    )
+        if twin.pk == project.pk
+        or (
+            _normalized(twin.project_name) == _normalized(project.project_name)
+            and _is_submission(twin)
+            and not _state(client, SalesforceSync.Kind.PROJECT, twin.pk).salesforce_id
+        )
+    ]
+    submissions.sort(key=lambda s: (s.submission_date or s.created_at, s.pk))
+    records = sorted(records, key=lambda r: (r.get("CreatedDate") or "", r["Id"]))
+
+    sites = {_site(s.project_link) for s in submissions} & {_site(r.get("Website__c")) for r in records} - {""}
+    groups = [
+        (
+            [s for s in submissions if _site(s.project_link) == site],
+            [r for r in records if _site(r.get("Website__c")) == site],
+        )
+        for site in sites
+    ]
+    paired = {s.pk for same, found in groups for s, _ in zip(same, found, strict=False)}
+    used = {r["Id"] for _, found in groups for r in found}
+    groups.append(([s for s in submissions if s.pk not in paired], [r for r in records if r["Id"] not in used]))
+    for same, found in groups:
+        position = next((i for i, s in enumerate(same) if s.pk == project.pk), None)
+        if position is None:
+            continue
+        if len(found) > len(same):
+            message = f"{len(found)} imported records and {len(same)} submissions have the same email and name"
+            raise SalesforceError(message)
+        if position < len(found):
+            return found[position]
+    return None
 
 
 # --- Everything ---------------------------------------------------------------
