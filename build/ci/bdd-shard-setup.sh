@@ -57,13 +57,14 @@ bundles() {
     sleep 2
   done
   [ -n "$id" ] || { echo "The build job never uploaded its bundles"; return 1; }
-  # A download is sometimes cut short, so check it (unzip -t compares checksums) and try again if it was.
+  # GitHub can list an artifact a moment before it can be downloaded (404), so try for a while. unzip -t
+  # also catches a download that was cut short.
   local try
-  for try in 1 2 3 4; do
+  for try in 1 2 3 4 5 6 7 8 9 10; do
     gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/bundles.zip" \
       && unzip -tq "$RUNNER_TEMP/bundles.zip" && break
-    [ "$try" -lt 4 ] || { echo "The bundles could not be downloaded whole"; return 1; }
-    sleep 1
+    [ "$try" -lt 10 ] || { echo "The bundles could not be downloaded whole"; return 1; }
+    sleep 2
   done
   unzip -q -o "$RUNNER_TEMP/bundles.zip" -d "$RUNNER_TEMP/bundles"
   tar -xzf "$RUNNER_TEMP/bundles/bundles.tar.gz"
