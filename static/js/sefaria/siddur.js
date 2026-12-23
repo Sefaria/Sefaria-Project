@@ -4,8 +4,7 @@
 import Sefaria from './sefaria';
 import $ from './sefariaJquery';
 
-const NUSACH_COOKIE = 'siddur_nusach'; // session cookie, path /
-const BOOK_COOKIE = 'siddur_book'; // session cookie, path /
+const CHOICE_COOKIE = 'siddur_choice'; // session cookie, path /
 const PICKER_SEEN_COOKIE = 'siddur_picker_seen'; // session cookie, path /
 // Set by /api/siddur/save-choice once a save after login went through (sefaria/helper/siddur.py, SAVED_COOKIE).
 const SAVED_COOKIE = 'siddur_saved';
@@ -18,22 +17,16 @@ const SWITCH_PATH = '/api/siddur/switch';
 export const isSiddurPersonalizationOn = () =>
   !Sefaria.multiPanel && !!(Sefaria.remoteConfig && Sefaria.remoteConfig[FEATURE_FLAG]);
 
-// [{key, names: {en, he}, books: [{title, nickname: {en, he}, versions?}]}], nusachim in order.
+// [{key, names: {en, he}, books: [{id, title, nickname: {en, he}, versions?}]}], nusachim in order.
 const siddurNusachim = () => (Sefaria.siddurBooks && Sefaria.siddurBooks.nusachim) || [];
 
 export const nusachKeys = () => siddurNusachim().map((n) => n.key);
 
 const nusachEntry = (key) => siddurNusachim().find((n) => n.key === key) || null;
 
-const bookEntry = (title) => {
-  for (const n of siddurNusachim()) {
-    const book = n.books.find((b) => b.title === title);
-    if (book) {
-      return { nusach: n.key, ...book };
-    }
-  }
-  return null;
-};
+const books = () => siddurNusachim().flatMap((n) => n.books.map((book) => ({ nusach: n.key, ...book })));
+
+const bookEntry = (title) => books().find((b) => b.title === title) || null;
 
 // The nusach of a siddur My Siddur offers, or null for any other book.
 export const nusachOfBook = (title) => bookEntry(title)?.nusach || null;
@@ -63,19 +56,17 @@ export function nickname(title, lang = 'en') {
   return title;
 }
 
-export function isValidChoice(nusach, book) {
-  const entry = bookEntry(book);
-  return !!entry && entry.nusach === nusach;
-}
+// The title of the siddur the reader chose, for this visit or on their account, or null. The choice is kept as the
+// siddur's permanent id (Sefaria.siddurId), so it survives a change of title.
+const chosenSiddur = () => books().find((b) => b.id === Sefaria.siddurId)?.title || null;
 
-export const hasChoice = () => isValidChoice(Sefaria.siddurNusach, Sefaria.siddurBook);
+export const hasChoice = () => !!chosenSiddur();
 
 // `title` when My Siddur is on and offers it, else null.
 export const offeredSiddur = (title) => (isSiddurPersonalizationOn() && nusachOfBook(title) ? title : null);
 
 // The siddur a logged-in reader saved to their account, when My Siddur is on, else null.
-export const savedSiddur = () =>
-  isSiddurPersonalizationOn() && Sefaria._uid && hasChoice() ? Sefaria.siddurBook : null;
+export const savedSiddur = () => (isSiddurPersonalizationOn() && Sefaria._uid ? chosenSiddur() : null);
 
 export function siddurUrl(ref, book) {
   // In-app URL for `ref`, pinning the book's versions where needed: Edot HaMizrach's merged
@@ -96,24 +87,23 @@ export function siddurUrl(ref, book) {
   return '/' + Sefaria.normRef(ref) + (query ? '?' + query : '');
 }
 
-export function saveChoicePath(nusach, book, next) {
+export function saveChoicePath(book, next) {
   // The save-on-login view, as login's or registration's `next`.
-  const params = new URLSearchParams({ nusach, book, next });
+  const params = new URLSearchParams({ siddur: bookEntry(book).id, next });
   return `${SAVE_CHOICE_PATH}?${params.toString()}`;
 }
 
-export function setChoice(nusach, book) {
-  // Remember the reader's choice: on the profile when logged in, else in session cookies.
-  if (!isValidChoice(nusach, book)) {
+export function setChoice(book) {
+  // Remember the reader's choice: on the profile when logged in, else in a session cookie.
+  const id = bookEntry(book)?.id;
+  if (!id) {
     return Promise.resolve();
   }
-  Sefaria.siddurNusach = nusach;
-  Sefaria.siddurBook = book;
+  Sefaria.siddurId = id;
   if (Sefaria._uid) {
-    return Sefaria.editProfileAPI({ settings: { siddur: { nusach, book } } });
+    return Sefaria.editProfileAPI({ settings: { siddur: id } });
   }
-  $.cookie(NUSACH_COOKIE, nusach, { path: '/' });
-  $.cookie(BOOK_COOKIE, book, { path: '/' });
+  $.cookie(CHOICE_COOKIE, id, { path: '/' });
   return Promise.resolve();
 }
 

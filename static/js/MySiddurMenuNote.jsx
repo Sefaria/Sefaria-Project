@@ -85,7 +85,7 @@ const MySiddurMenuNote = ({ anchorSelector }) => {
     const check = () => setVisible(shouldShow());
     if (takeSavedAfterLogin()) {
       markMySiddurMenuNotePending(); // back from login with the choice saved
-      trackSavedAfterLogin(Sefaria.siddurBook);
+      trackSavedAfterLogin(savedSiddur());
     }
     check();
     window.addEventListener(NOTE_EVENT, check);

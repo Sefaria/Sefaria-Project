@@ -33,6 +33,19 @@ def test_seven_books_with_the_plans_nusach():
     assert siddur_helper.books_for_nusach("sefard")[0] == "Siddur Sefard"
 
 
+def test_ids_are_permanent():
+    # Readers' saved choices hold these. A renamed book changes its title here, never its id; a new book gets a new one.
+    assert {e["id"]: t for t, e in siddur_helper.SIDDUR_BOOKS.items()} == {
+        "ashkenaz-koren": "The Koren Shalem Siddur; Ashkenaz",
+        "ashkenaz-metsuda": "Siddur Ashkenaz",
+        "sefard-standard": "Siddur Sefard",
+        "sefard-weekday-linear": "Weekday Siddur Sefard Linear",
+        "sefard-shabbat-linear": "Shabbat Siddur Sefard Linear",
+        "edot-hamizrach": "Siddur Edot HaMizrach",
+        "chabad-weekday": "Weekday Siddur Chabad",
+    }
+
+
 def test_every_nusach_has_names_in_both_languages():
     assert NUSACH_KEYS == ("ashkenaz", "sefard", "edot", "chabad")
     for names in siddur_helper.NUSACH_NAMES.values():

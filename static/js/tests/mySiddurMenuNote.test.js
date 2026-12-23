@@ -8,7 +8,6 @@ jest.mock('../sefaria/sefaria', () => ({
     _: (k) => (k === 'my_siddur.menu_note_body' ? 'Tap {name} in the menu.' : k),
     _uid: 7,
     interfaceLang: 'english',
-    siddurBook: 'Siddur Sefard',
   },
 }));
 jest.mock('../Misc', () => ({ InterfaceText: ({ children }) => children }));

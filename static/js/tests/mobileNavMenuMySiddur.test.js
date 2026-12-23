@@ -37,7 +37,7 @@ const SIDDUR_BOOKS = {
     {
       key: 'sefard',
       names: { en: 'Sefard', he: 'ספרד' },
-      books: [{ title: 'Siddur Sefard', nickname: { en: 'Siddur Sefard', he: 'סידור ספרד' } }],
+      books: [{ id: 'sefard-standard', title: 'Siddur Sefard', nickname: { en: 'Siddur Sefard', he: 'סידור ספרד' } }],
     },
   ],
 };
@@ -52,8 +52,7 @@ describe('MobileNavMenu My Siddur item', () => {
       multiPanel: false,
       remoteConfig: { siddur_personalization: true },
       siddurBooks: SIDDUR_BOOKS,
-      siddurNusach: 'sefard',
-      siddurBook: 'Siddur Sefard',
+      siddurId: 'sefard-standard',
       getIndexDetails: jest.fn(() => Promise.resolve({ firstSectionRef: 'Siddur Sefard, Upon Arising, Modeh Ani' })),
     });
   });
@@ -111,7 +110,7 @@ describe('MobileNavMenu My Siddur item', () => {
 
   it.each([
     ['logged out, even with a choice kept for the visit', { _uid: null }],
-    ['logged in, never saved', { siddurNusach: null, siddurBook: null }],
+    ['logged in, never saved', { siddurId: null }],
     ['siddur_personalization off', { remoteConfig: {} }],
     ['on desktop, in a narrow window', { multiPanel: true }],
   ])('is absent when %s', async (_, state) => {

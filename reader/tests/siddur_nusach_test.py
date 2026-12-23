@@ -1,4 +1,4 @@
-"""Siddur personalization: remembering the reader's choice, a nusach and a siddur (profile setting, cookies, base props)."""
+"""Siddur personalization: remembering the reader's choice, a siddur's id (profile setting, cookie, base props)."""
 
 import json
 
@@ -10,33 +10,23 @@ from sefaria.helper import siddur as siddur_helper
 from sefaria.model.user_profile import UserProfile
 from sefaria.system.database import db
 
-SEFARD = {"nusach": "sefard", "book": "Siddur Sefard"}
-SEFARD_LINEAR = {"nusach": "sefard", "book": "Shabbat Siddur Sefard Linear"}
-CHABAD = {"nusach": "chabad", "book": "Weekday Siddur Chabad"}
-EDOT = {"nusach": "edot", "book": "Siddur Edot HaMizrach"}
-KOREN = {"nusach": "ashkenaz", "book": "The Koren Shalem Siddur; Ashkenaz"}
+SEFARD = "sefard-standard"
+SEFARD_LINEAR = "sefard-shabbat-linear"
+CHABAD = "chabad-weekday"
+EDOT = "edot-hamizrach"
+KOREN = "ashkenaz-koren"
 
 
 class ValidChoiceTest(SimpleTestCase):
-    def test_a_book_listed_under_its_nusach_is_valid(self):
+    def test_the_id_of_an_offered_siddur_is_valid(self):
         for title, entry in siddur_helper.SIDDUR_BOOKS.items():
             with self.subTest(title=title):
-                self.assertTrue(siddur_helper.valid_choice(entry["nusach"], title))
+                self.assertTrue(siddur_helper.valid_choice(entry["id"]))
 
     def test_anything_else_is_not(self):
-        for nusach, book in (
-            ("ashkenaz", "Siddur Sefard"),  # a real book under another nusach
-            ("sefard", "Rabbi Sacks on Siddur"),  # in the category, not offered
-            ("sfard", "Siddur Sefard"),
-            ("Sefard", "Siddur Sefard"),
-            ("sefard", "siddur sefard"),
-            ("sefard", None),
-            (None, "Siddur Sefard"),
-            ("sefard", ["Siddur Sefard"]),
-            (3, 4),
-        ):
-            with self.subTest(nusach=nusach, book=book):
-                self.assertFalse(siddur_helper.valid_choice(nusach, book))
+        for value in ("Siddur Sefard", "sefard", "Sefard-Standard", "", None, 3, ["sefard-standard"], {}):
+            with self.subTest(value=value):
+                self.assertFalse(siddur_helper.valid_choice(value))
 
 
 class SiddurUserTestCase(TestCase):
@@ -82,13 +72,11 @@ class ProfileApiTest(SiddurUserTestCase):
     def test_invalid_choice_is_dropped_and_the_rest_is_saved(self):
         self.store_choice(EDOT)
         for bad in (
-            {"nusach": "sfard", "book": "Siddur Sefard"},
-            {"nusach": "ashkenaz", "book": "Siddur Sefard"},
-            {"nusach": "sefard"},
-            {"book": "Siddur Sefard"},
-            "sefard",
+            "Siddur Sefard",
+            "no-such-siddur",
+            {"id": "sefard-standard"},
             3,
-            ["sefard"],
+            ["sefard-standard"],
         ):
             with self.subTest(bad=bad):
                 self.post_profile({"settings": {"siddur": bad, "interface_language": "hebrew"}})
@@ -96,10 +84,12 @@ class ProfileApiTest(SiddurUserTestCase):
                 self.assertEqual(self.stored_choice(), EDOT)
                 self.assertEqual(self.stored_settings().get("interface_language"), "hebrew")
 
-    def test_extra_keys_under_siddur_are_not_stored(self):
-        self.post_profile({"settings": {"siddur": {**SEFARD, "other": "x"}}})
+    def test_a_new_choice_replaces_one_in_the_shape_before_ids(self):
+        # {nusach, book}, which test accounts on a cauldron may still hold: settings are deep-merged.
+        self.store_choice({"nusach": "sefard", "book": "Siddur Sefard"})
+        self.post_profile({"settings": {"siddur": CHABAD}})
 
-        self.assertEqual(self.stored_choice(), SEFARD)
+        self.assertEqual(self.stored_choice(), CHABAD)
 
     def test_explicit_empty_value_removes_the_saved_choice(self):
         for empty in ("", None, {}):
@@ -136,7 +126,7 @@ class ProfileSyncApiTest(SiddurUserTestCase):
     @pytest.mark.needs_corpus  # hint is ignored by mongomock
     def test_sync_drops_an_invalid_choice(self):
         self.store_choice(SEFARD)
-        self.sync_settings({"siddur": {"nusach": "edot", "book": "Siddur Sefard"}})
+        self.sync_settings({"siddur": "Siddur Edot HaMizrach"})
 
         self.assertEqual(self.stored_choice(), SEFARD)
 
@@ -166,7 +156,7 @@ class CleanSettingsUpdateTest(SimpleTestCase):
     def test_sync_style_shallow_merge_keeps_the_saved_value(self):
         # profile_sync_api shallow-merges the posted settings into the stored ones; a client that
         # has never heard of `siddur` sends no such key, so the stored value survives the merge.
-        stored = {"siddur": dict(CHABAD), "interface_language": "english"}
+        stored = {"siddur": CHABAD, "interface_language": "english"}
         posted = {"interface_language": "hebrew"}
         siddur_helper.clean_settings_update(posted)
         stored.update(posted)
@@ -174,8 +164,8 @@ class CleanSettingsUpdateTest(SimpleTestCase):
         self.assertEqual(stored["siddur"], CHABAD)
 
     def test_valid_kept_invalid_dropped_empty_clears(self):
-        valid = {"siddur": dict(SEFARD_LINEAR)}
-        invalid = {"siddur": {"nusach": "edot", "book": "Siddur Sefard"}}
+        valid = {"siddur": SEFARD_LINEAR}
+        invalid = {"siddur": "Siddur Sefard"}
         empty = {"siddur": ""}
 
         self.assertIsNone(siddur_helper.clean_settings_update(valid))
@@ -193,12 +183,10 @@ class BasePropsTest(SiddurUserTestCase):
         return page_props(self.client.get(self.url).content.decode("utf-8"))
 
     def choice(self):
-        props = self.props()
-        return props["siddurNusach"], props["siddurBook"]
+        return self.props()["siddurId"]
 
-    def set_cookies(self, nusach, book):
-        self.client.cookies["siddur_nusach"] = nusach
-        self.client.cookies["siddur_book"] = book
+    def set_cookie(self, siddur_id):
+        self.client.cookies["siddur_choice"] = siddur_id
 
     def test_siddur_books_are_always_sent(self):
         books = self.props()["siddurBooks"]
@@ -206,49 +194,39 @@ class BasePropsTest(SiddurUserTestCase):
         self.assertEqual([n["key"] for n in books["nusachim"]], ["ashkenaz", "sefard", "edot", "chabad"])
         self.assertEqual(books, json.loads(json.dumps(siddur_helper.siddur_books_prop())))
 
-    def test_anonymous_without_cookies_gets_none(self):
-        self.assertEqual(self.choice(), (None, None))
+    def test_anonymous_without_a_cookie_gets_none(self):
+        self.assertIsNone(self.choice())
 
-    def test_anonymous_valid_cookies_are_sent(self):
-        self.set_cookies("sefard", "Weekday Siddur Sefard Linear")
+    def test_anonymous_valid_cookie_is_sent(self):
+        self.set_cookie(KOREN)
 
-        self.assertEqual(self.choice(), ("sefard", "Weekday Siddur Sefard Linear"))
+        self.assertEqual(self.choice(), KOREN)
 
-    def test_anonymous_koren_cookie_with_semicolon_is_read(self):
-        # Set by the client's $.cookie, which percent-encodes the semicolon.
-        self.set_cookies("ashkenaz", "The%20Koren%20Shalem%20Siddur%3B%20Ashkenaz")
+    def test_anonymous_bad_cookie_is_ignored(self):
+        for bad in ("<script>", "Siddur Sefard", "", "no-such-siddur"):
+            with self.subTest(bad=bad):
+                self.set_cookie(bad)
 
-        self.assertEqual(self.choice(), ("ashkenaz", "The Koren Shalem Siddur; Ashkenaz"))
+                self.assertIsNone(self.choice())
 
-    def test_anonymous_bad_cookies_are_ignored(self):
-        for nusach, book in (
-            ("<script>", "Siddur Sefard"),
-            ("ashkenaz", "Siddur Sefard"),
-            ("sefard", ""),
-            ("sefard", "No Such Siddur"),
-        ):
-            with self.subTest(nusach=nusach, book=book):
-                self.set_cookies(nusach, book)
-
-                self.assertEqual(self.choice(), (None, None))
-
-    def test_profile_wins_over_cookies(self):
+    def test_profile_wins_over_the_cookie(self):
         self.store_choice(CHABAD)
         self.client.force_login(self.user)
-        self.set_cookies("sefard", "Siddur Sefard")
+        self.set_cookie(SEFARD)
 
-        self.assertEqual(self.choice(), ("chabad", "Weekday Siddur Chabad"))
+        self.assertEqual(self.choice(), CHABAD)
 
-    def test_logged_in_without_saved_choice_ignores_cookies(self):
+    def test_logged_in_without_saved_choice_ignores_the_cookie(self):
         self.client.force_login(self.user)
-        self.set_cookies("sefard", "Siddur Sefard")
+        self.set_cookie(SEFARD)
 
-        self.assertEqual(self.choice(), (None, None))
+        self.assertIsNone(self.choice())
 
     def test_bad_profile_value_is_ignored(self):
-        for bad in ({"nusach": "sfard", "book": "Siddur Sefard"}, {"nusach": "sefard"}, "sefard"):
+        # The last is the shape before ids, which test accounts on a cauldron may still hold.
+        for bad in ("Siddur Sefard", 3, ["sefard-standard"], {"nusach": "sefard", "book": "Siddur Sefard"}):
             with self.subTest(bad=bad):
                 self.store_choice(bad)
                 self.client.force_login(self.user)
 
-                self.assertEqual(self.choice(), (None, None))
+                self.assertIsNone(self.choice())

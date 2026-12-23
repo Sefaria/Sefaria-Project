@@ -67,8 +67,8 @@ const MySiddur = ({ book, currentRef, openURL, onAuthNavigate, pageCovered, setP
 
   // Logged in: save to the profile, then point out My Siddur's new place in the menu, only once the save went
   // through: the note says "Your siddur is saved". /api/profile reports a refusal as {error} with a 200.
-  const save = (nusach, chosen) => {
-    const saving = setChoice(nusach, chosen);
+  const save = (chosen) => {
+    const saving = setChoice(chosen);
     trackSave(saving, chosen);
     saving.then(
       (response) => !response?.error && markMySiddurMenuNotePending(),
@@ -80,10 +80,10 @@ const MySiddur = ({ book, currentRef, openURL, onAuthNavigate, pageCovered, setP
 
   // Open the chosen siddur now and keep nothing for next time. Logged in, the profile is left as it is; logged out,
   // the choice lives only in this visit's session cookies. Either way the sheet doesn't open by itself again.
-  const continueWithoutSaving = (nusach, chosen) => {
+  const continueWithoutSaving = (chosen) => {
     markPickerSeen();
     if (!Sefaria._uid) {
-      setChoice(nusach, chosen);
+      setChoice(chosen);
     }
     finish();
     switchTo(chosen);
@@ -92,13 +92,13 @@ const MySiddur = ({ book, currentRef, openURL, onAuthNavigate, pageCovered, setP
   // Logged out: login or registration, with the choice chained. Login's `next` is the save-on-login view, whose own
   // `next` is where the reader lands (their place in the chosen siddur). The sheet stays up, its buttons off, while
   // that is looked up, so the siddur does not show again in between.
-  const login = (nusach, chosen) => {
-    setChoice(nusach, chosen);
+  const login = (chosen) => {
+    setChoice(chosen);
     setLeaving(true);
     const here = Sefaria.util.currentPath();
     const lookup = chosen === book ? Promise.resolve(null) : findInSiddur(currentRef, chosen);
     lookup.then((landing) => {
-      const next = saveChoicePath(nusach, chosen, landing ? landing.url : here);
+      const next = saveChoicePath(chosen, landing ? landing.url : here);
       onAuthNavigate(withNext('/login', next), 'siddur_picker', null, { closePanels: true });
     });
   };

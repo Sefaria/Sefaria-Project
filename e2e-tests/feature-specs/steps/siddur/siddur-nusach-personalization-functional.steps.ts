@@ -71,13 +71,13 @@ Given('I am logged in with {string} saved as my siddur', async ({ visitor }, nam
   await accountLock(visitor);
   const my = await mySiddur(visitor);
   const book = await my.book(name);
-  await my.saveChoice(book.nusach, book.title);
+  await my.saveChoice(book.title);
 });
 
 Given('I have chosen {string} for this visit', async ({ visitor }, name: string) => {
   const my = await mySiddur(visitor);
   const book = await my.book(name);
-  await my.chooseForVisit(book.nusach, book.title);
+  await my.chooseForVisit(book.title);
 });
 
 Given('I continued without saving {string} on an earlier visit', async ({ visitor }, name: string) => {

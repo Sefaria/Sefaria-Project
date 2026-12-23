@@ -5,7 +5,7 @@ import classNames from 'classnames';
 import Sefaria from './sefaria/sefaria';
 import Util from './sefaria/util';
 import { InterfaceText } from './Misc';
-import { booksForNusach, isValidChoice, nickname, nusachKeys, nusachName, nusachOfBook } from './sefaria/siddur';
+import { booksForNusach, nickname, nusachKeys, nusachName, nusachOfBook } from './sefaria/siddur';
 import { elementProps, useMessageTracking } from './uiAnalytics';
 import { MY_SIDDUR, nusachValue, siddurValue } from './mySiddurAnalytics';
 
@@ -20,7 +20,7 @@ export function initialSelection(currentBook) {
   const keys = nusachKeys();
   const pageNusach = nusachOfBook(currentBook);
   const nusach = keys.includes(pageNusach) ? pageNusach : keys[0] || null;
-  const book = isValidChoice(nusach, currentBook) ? currentBook : booksForNusach(nusach)[0] || null;
+  const book = pageNusach ? currentBook : booksForNusach(nusach)[0] || null;
   return { nusach, book };
 }
 
@@ -110,7 +110,7 @@ const MySiddurSheet = ({ currentBook, loggedIn, onSave, onContinue, onLogin, onC
   const act = (fn) => (e) => {
     e.preventDefault();
     e.stopPropagation();
-    fn(nusach, book);
+    fn(book);
   };
 
   const l = lang();
@@ -238,9 +238,9 @@ const MySiddurSheet = ({ currentBook, loggedIn, onSave, onContinue, onLogin, onC
 MySiddurSheet.propTypes = {
   currentBook: PropTypes.string, // the siddur the reader is in; preselected
   loggedIn: PropTypes.bool.isRequired,
-  onSave: PropTypes.func.isRequired, // (nusach, book): logged in, save to the profile
-  onContinue: PropTypes.func.isRequired, // (nusach, book): open the chosen siddur, keep nothing for next time
-  onLogin: PropTypes.func.isRequired, // (nusach, book): go to login or registration with the choice chained
+  onSave: PropTypes.func.isRequired, // (book): logged in, save to the profile
+  onContinue: PropTypes.func.isRequired, // (book): open the chosen siddur, keep nothing for next time
+  onLogin: PropTypes.func.isRequired, // (book): go to login or registration with the choice chained
   onClose: PropTypes.func.isRequired,
   leaving: PropTypes.bool, // on the way to login: everything off, nothing closes it
 };

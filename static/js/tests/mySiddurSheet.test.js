@@ -43,17 +43,25 @@ const SIDDUR_BOOKS = {
       key: 'ashkenaz',
       names: { en: 'Ashkenaz', he: 'אשכנז' },
       books: [
-        { title: 'The Koren Shalem Siddur; Ashkenaz', nickname: { en: 'Koren', he: '' } },
-        { title: 'Siddur Ashkenaz', nickname: { en: 'Metsuda', he: '' } },
+        { id: 'ashkenaz-koren', title: 'The Koren Shalem Siddur; Ashkenaz', nickname: { en: 'Koren', he: '' } },
+        { id: 'ashkenaz-metsuda', title: 'Siddur Ashkenaz', nickname: { en: 'Metsuda', he: '' } },
       ],
     },
     {
       key: 'sefard',
       names: { en: 'Sefard', he: 'ספרד' },
       books: [
-        { title: 'Siddur Sefard', nickname: { en: 'Standard', he: '' } },
-        { title: 'Weekday Siddur Sefard Linear', nickname: { en: 'Weekday Linear', he: '' } },
-        { title: 'Shabbat Siddur Sefard Linear', nickname: { en: 'Shabbat Linear', he: '' } },
+        { id: 'sefard-standard', title: 'Siddur Sefard', nickname: { en: 'Standard', he: '' } },
+        {
+          id: 'sefard-weekday-linear',
+          title: 'Weekday Siddur Sefard Linear',
+          nickname: { en: 'Weekday Linear', he: '' },
+        },
+        {
+          id: 'sefard-shabbat-linear',
+          title: 'Shabbat Siddur Sefard Linear',
+          nickname: { en: 'Shabbat Linear', he: '' },
+        },
       ],
     },
     {
@@ -61,6 +69,7 @@ const SIDDUR_BOOKS = {
       names: { en: 'Edot HaMizrach', he: 'עדות המזרח' },
       books: [
         {
+          id: 'edot-hamizrach',
           title: 'Siddur Edot HaMizrach',
           nickname: { en: '', he: '' },
           versions: { en: 'Sefaria Community Translation' },
@@ -70,7 +79,7 @@ const SIDDUR_BOOKS = {
     {
       key: 'chabad',
       names: { en: 'Chabad', he: 'חב"ד' },
-      books: [{ title: 'Weekday Siddur Chabad', nickname: { en: '', he: '' } }],
+      books: [{ id: 'chabad-weekday', title: 'Weekday Siddur Chabad', nickname: { en: '', he: '' } }],
     },
   ],
 };
@@ -81,8 +90,7 @@ let cookies;
 beforeEach(() => {
   [
     'siddurBooks',
-    'siddurNusach',
-    'siddurBook',
+    'siddurId',
     '_uid',
     'remoteConfig',
     'interfaceLang',
@@ -93,8 +101,7 @@ beforeEach(() => {
   Sefaria.siddurBooks = SIDDUR_BOOKS;
   Sefaria.interfaceLang = 'english';
   Sefaria.remoteConfig = { siddur_personalization: true };
-  Sefaria.siddurNusach = null;
-  Sefaria.siddurBook = null;
+  Sefaria.siddurId = null;
   Sefaria._uid = null;
   Sefaria.booksDict = Object.fromEntries(OFFERED.map((t) => [t, 1]));
   Sefaria.virtualBooks = [];
@@ -191,9 +198,9 @@ describe('MySiddurSheet', () => {
     twoButtons();
     click(radioIn(versionTestId('Weekday Siddur Sefard Linear')));
     click(byTestId('my-siddur-save'));
-    expect(h.onLogin).toHaveBeenCalledWith('sefard', 'Weekday Siddur Sefard Linear');
+    expect(h.onLogin).toHaveBeenCalledWith('Weekday Siddur Sefard Linear');
     click(byTestId('my-siddur-continue'));
-    expect(h.onContinue).toHaveBeenCalledWith('sefard', 'Weekday Siddur Sefard Linear');
+    expect(h.onContinue).toHaveBeenCalledWith('Weekday Siddur Sefard Linear');
     expect(h.onSave).not.toHaveBeenCalled();
   });
 
@@ -201,9 +208,9 @@ describe('MySiddurSheet', () => {
     const h = render({ loggedIn: true });
     twoButtons();
     click(byTestId('my-siddur-save'));
-    expect(h.onSave).toHaveBeenCalledWith('sefard', 'Siddur Sefard');
+    expect(h.onSave).toHaveBeenCalledWith('Siddur Sefard');
     click(byTestId('my-siddur-continue'));
-    expect(h.onContinue).toHaveBeenCalledWith('sefard', 'Siddur Sefard');
+    expect(h.onContinue).toHaveBeenCalledWith('Siddur Sefard');
     expect(h.onLogin).not.toHaveBeenCalled();
   });
 
@@ -364,8 +371,7 @@ describe('MySiddur', () => {
     });
 
     test('not when a choice is known', () => {
-      Sefaria.siddurNusach = 'sefard';
-      Sefaria.siddurBook = 'Siddur Sefard';
+      Sefaria.siddurId = 'sefard-standard';
       render();
       expect(sheet()).toBeNull();
     });
@@ -415,8 +421,7 @@ describe('MySiddur', () => {
   });
 
   test('Change in the display menu opens it, preselected to the page and not to the saved choice', () => {
-    Sefaria.siddurNusach = 'ashkenaz';
-    Sefaria.siddurBook = 'Siddur Ashkenaz';
+    Sefaria.siddurId = 'ashkenaz-metsuda';
     render({ book: 'Weekday Siddur Sefard Linear' });
     expect(sheet()).toBeNull();
     const menu = document.createElement('div');
@@ -468,8 +473,7 @@ describe('MySiddur', () => {
       const api = lands({});
       render();
       click(byTestId('my-siddur-continue'));
-      expect(cookies.siddur_nusach).toBe('sefard');
-      expect(cookies.siddur_book).toBe('Siddur Sefard');
+      expect(cookies.siddur_choice).toBe('sefard-standard');
       expect(sheet()).toBeNull();
       expect(api).not.toHaveBeenCalled();
       expect(props.openURL).not.toHaveBeenCalled();
@@ -483,7 +487,7 @@ describe('MySiddur', () => {
       click(byTestId('my-siddur-continue'));
       await flush();
       expect(Sefaria.editProfileAPI).not.toHaveBeenCalled();
-      expect(Sefaria.siddurBook).toBeNull();
+      expect(Sefaria.siddurId).toBeNull();
       expect(cookies).toEqual({ siddur_picker_seen: '1' });
       expect(props.openURL).toHaveBeenCalledTimes(1);
     });
@@ -544,7 +548,7 @@ describe('MySiddur', () => {
       Sefaria.editProfileAPI = jest.fn(() => new Promise((resolve) => (saved = resolve)));
       save();
       expect(Sefaria.editProfileAPI).toHaveBeenCalledWith({
-        settings: { siddur: { nusach: 'sefard', book: 'Siddur Sefard' } },
+        settings: { siddur: 'sefard-standard' },
       });
       expect(sheet()).toBeNull();
       await flush();
@@ -588,10 +592,9 @@ describe('MySiddur', () => {
       expect(byTestId('my-siddur-save').disabled).toBe(true); // no flash of the siddur on the way out
       await flush();
       const params = loginNext();
-      expect(params.get('nusach')).toBe('sefard');
-      expect(params.get('book')).toBe('Siddur Sefard');
+      expect(params.get('siddur')).toBe('sefard-standard');
       expect(params.get('next')).toBe('/Siddur_Sefard,_Weekday_Mincha,_Korbanot.3');
-      expect(cookies.siddur_book).toBe('Siddur Sefard'); // what save-choice checks the link against
+      expect(cookies.siddur_choice).toBe('sefard-standard'); // what save-choice checks the link against
     });
 
     test('another siddur: next is where the reader lands in it, Koren semicolon included', async () => {
@@ -601,7 +604,7 @@ describe('MySiddur', () => {
       click(byTestId('my-siddur-save'));
       await flush();
       const params = loginNext();
-      expect(params.get('book')).toBe('The Koren Shalem Siddur; Ashkenaz');
+      expect(params.get('siddur')).toBe('ashkenaz-koren');
       expect(params.get('next')).toContain('/The_Koren_Shalem_Siddur;_Ashkenaz');
       expect(props.openURL).not.toHaveBeenCalled();
     });

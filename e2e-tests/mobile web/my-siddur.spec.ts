@@ -265,7 +265,7 @@ test.describe('My Siddur — one account', () => {
     const [page, pm] = await openLoggedIn(context, PRAYER_URL);
     await skipUnlessFeatureIsLive(pm);
     const mySiddur = pm.onMySiddur();
-    await mySiddur.saveChoice('sefard', SEFARD);
+    await mySiddur.saveChoice(SEFARD);
 
     // A later visit: no session cookies, and the choice comes from the account.
     await mySiddur.endVisit();

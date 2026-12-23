@@ -8,20 +8,16 @@ in base props) both read it. The section map (``data/siddur/``) is the authority
 Content has confirmed the nusach of each book (2026-12-23). The keys are Index titles but sit outside the
 rename cascade: a test checks they are real titles.
 
-The reader's choice is one nusach and one siddur of that nusach. A logged-in reader's lives at
-``profile.settings["siddur"] = {"nusach": key, "book": title}``; an anonymous reader's in the
-``siddur_nusach`` and ``siddur_book`` session cookies. Every read and write checks it with
-``valid_choice``. There is deliberately no default in ``UserProfile``'s settings: settings are
-deep-merged on update, so a default would be written onto every profile on its next save.
+The reader's choice is the ``id`` of one of these siddurim, never its title: ids are permanent, so
+renaming a book means changing its title here and nobody's saved choice is lost. A logged-in reader's
+lives at ``profile.settings["siddur"]``; an anonymous reader's in the ``siddur_choice`` session cookie.
+Every read and write checks it with ``valid_choice``. There is deliberately no default in
+``UserProfile``'s settings: settings are deep-merged on update, so a default would be written onto
+every profile on its next save.
 """
 
-from urllib.parse import unquote
-
 SETTING_KEY = "siddur"  # in profile.settings
-NUSACH_FIELD = "nusach"
-BOOK_FIELD = "book"
-NUSACH_COOKIE = "siddur_nusach"
-BOOK_COOKIE = "siddur_book"
+CHOICE_COOKIE = "siddur_choice"
 # Set for a few minutes by /api/siddur/save-choice once it has saved the choice after login: the page it lands on
 # arms My Siddur's menu note from it (MySiddurMenuNote.jsx), so backing out of login arms nothing.
 SAVED_COOKIE = "siddur_saved"
@@ -38,33 +34,54 @@ NUSACH_NAMES = {
 }
 NUSACH_KEYS = tuple(NUSACH_NAMES)
 
-# Index title -> nusach, order within the nusach (0 is offered first) and nickname per language.
+# Index title -> permanent id, nusach, order within the nusach (0 is offered first) and nickname per language.
+# Readers' saved choices hold the id: never change one or give it to another book.
 # An empty nickname shows the book's own title in that language. The nicknames follow content's naming
 # table (2026-12-21); the one-book nusachim show no version list, so need none.
 # `versions` pins a version when a link to the book is built: Edot HaMizrach's merged English
 # includes a Portuguese version.
 SIDDUR_BOOKS = {
-    "The Koren Shalem Siddur; Ashkenaz": {"nusach": "ashkenaz", "order": 0, "nickname": {"en": "Koren", "he": "קורן"}},
-    "Siddur Ashkenaz": {"nusach": "ashkenaz", "order": 1, "nickname": {"en": "Metsuda", "he": "מצודה"}},
-    "Siddur Sefard": {"nusach": "sefard", "order": 0, "nickname": {"en": "Standard", "he": "רגיל"}},
+    "The Koren Shalem Siddur; Ashkenaz": {
+        "id": "ashkenaz-koren",
+        "nusach": "ashkenaz",
+        "order": 0,
+        "nickname": {"en": "Koren", "he": "קורן"},
+    },
+    "Siddur Ashkenaz": {
+        "id": "ashkenaz-metsuda",
+        "nusach": "ashkenaz",
+        "order": 1,
+        "nickname": {"en": "Metsuda", "he": "מצודה"},
+    },
+    "Siddur Sefard": {
+        "id": "sefard-standard",
+        "nusach": "sefard",
+        "order": 0,
+        "nickname": {"en": "Standard", "he": "רגיל"},
+    },
     "Weekday Siddur Sefard Linear": {
+        "id": "sefard-weekday-linear",
         "nusach": "sefard",
         "order": 1,
         "nickname": {"en": "Weekday Linear", "he": "לינארי לימות החול"},
     },
     "Shabbat Siddur Sefard Linear": {
+        "id": "sefard-shabbat-linear",
         "nusach": "sefard",
         "order": 2,
         "nickname": {"en": "Shabbat Linear", "he": "לינארי לשבת"},
     },
     "Siddur Edot HaMizrach": {
+        "id": "edot-hamizrach",
         "nusach": "edot",
         "order": 0,
         "nickname": {"en": "", "he": ""},
         "versions": {"en": "Sefaria Community Translation"},
     },
-    "Weekday Siddur Chabad": {"nusach": "chabad", "order": 0, "nickname": {"en": "", "he": ""}},
+    "Weekday Siddur Chabad": {"id": "chabad-weekday", "nusach": "chabad", "order": 0, "nickname": {"en": "", "he": ""}},
 }
+
+SIDDUR_IDS = frozenset(entry["id"] for entry in SIDDUR_BOOKS.values())
 
 
 def nusach_of_book(title):
@@ -90,6 +107,7 @@ def siddur_books_prop():
                 "names": dict(NUSACH_NAMES[nusach]),
                 "books": [
                     {
+                        "id": SIDDUR_BOOKS[title]["id"],
                         "title": title,
                         "nickname": dict(SIDDUR_BOOKS[title]["nickname"]),
                         **(
@@ -106,29 +124,25 @@ def siddur_books_prop():
     }
 
 
-def valid_choice(nusach, book):
-    """True when `nusach` is a nusach key and SIDDUR_BOOKS lists `book` under it."""
-    return isinstance(nusach, str) and nusach in NUSACH_KEYS and nusach_of_book(book) == nusach
+def valid_choice(siddur_id):
+    """True when `siddur_id` is the id of a siddur in SIDDUR_BOOKS."""
+    return isinstance(siddur_id, str) and siddur_id in SIDDUR_IDS
 
 
 def profile_choice(profile):
-    """(nusach, book) saved on `profile` when valid, else (None, None)."""
-    siddur = (getattr(profile, "settings", None) or {}).get(SETTING_KEY)
-    if isinstance(siddur, dict) and valid_choice(siddur.get(NUSACH_FIELD), siddur.get(BOOK_FIELD)):
-        return siddur[NUSACH_FIELD], siddur[BOOK_FIELD]
-    return None, None
+    """The siddur id saved on `profile` when valid, else None."""
+    siddur_id = (getattr(profile, "settings", None) or {}).get(SETTING_KEY)
+    return siddur_id if valid_choice(siddur_id) else None
 
 
 def visit_choice(request):
-    """The (nusach, book) in the visit cookies, or (None, None) when they hold no valid choice."""
-    # The client sets these with $.cookie, which percent-encodes the value (the Koren title has a
-    # semicolon and spaces).
-    nusach, book = (unquote(request.COOKIES.get(name) or "") for name in (NUSACH_COOKIE, BOOK_COOKIE))
-    return (nusach, book) if valid_choice(nusach, book) else (None, None)
+    """The siddur id in the visit cookie when valid, else None."""
+    siddur_id = request.COOKIES.get(CHOICE_COOKIE)
+    return siddur_id if valid_choice(siddur_id) else None
 
 
 def request_choice(request, profile=None):
-    """The reader's (nusach, book): from the profile when logged in, else from the cookies."""
+    """The reader's siddur id: from the profile when logged in, else from the cookie."""
     if request.user.is_authenticated:
         return profile_choice(profile)
     return visit_choice(request)
@@ -137,19 +151,18 @@ def request_choice(request, profile=None):
 def clean_settings_update(settings_update):
     """
     Validate ``settings_update[SETTING_KEY]`` in place, for a settings dict posted to a public
-    endpoint. A valid choice is kept as ``{"nusach": key, "book": title}``; an explicit empty
-    value (``""``, ``None`` or ``{}``) is removed from the update and CLEAR is returned so the
-    caller can delete the saved choice (a deep merge never removes a key); anything else is
-    dropped. Returns None when there is nothing to clear, including when the update does not
-    mention the siddur at all.
+    endpoint. A valid siddur id is kept; an explicit empty value (``""``, ``None`` or ``{}``) is
+    removed from the update and CLEAR is returned so the caller can delete the saved choice (a deep
+    merge never removes a key); anything else is dropped. Returns None when there is nothing to
+    clear, including when the update does not mention the siddur at all.
     """
     if not isinstance(settings_update, dict) or SETTING_KEY not in settings_update:
         return None
-    siddur = settings_update.pop(SETTING_KEY)
-    if siddur in ("", None, {}):
+    siddur_id = settings_update.pop(SETTING_KEY)
+    if siddur_id in ("", None, {}):
         return CLEAR
-    if isinstance(siddur, dict) and valid_choice(siddur.get(NUSACH_FIELD), siddur.get(BOOK_FIELD)):
-        settings_update[SETTING_KEY] = {NUSACH_FIELD: siddur[NUSACH_FIELD], BOOK_FIELD: siddur[BOOK_FIELD]}
+    if valid_choice(siddur_id):
+        settings_update[SETTING_KEY] = siddur_id
     return None
 
 
@@ -158,10 +171,10 @@ def clear_choice(profile):
     profile.settings.pop(SETTING_KEY, None)
 
 
-def set_choice(profile, nusach, book):
+def set_choice(profile, siddur_id):
     """Save a valid choice on `profile`. Returns True when it saved."""
-    if not valid_choice(nusach, book):
+    if not valid_choice(siddur_id):
         return False
-    profile.update({"settings": {SETTING_KEY: {NUSACH_FIELD: nusach, BOOK_FIELD: book}}})
+    profile.update({"settings": {SETTING_KEY: siddur_id}})
     profile.save()
     return True

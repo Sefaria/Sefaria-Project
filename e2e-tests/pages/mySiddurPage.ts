@@ -90,7 +90,24 @@ export class MySiddurPage extends HelperBase {
 
   /** The reader's choice as the page knows it: [nusach, book]. */
   async knownChoice(): Promise<[string | null, string | null]> {
-    return this.page.evaluate(() => [(window as any).Sefaria.siddurNusach, (window as any).Sefaria.siddurBook]);
+    const id = await this.page.evaluate(() => (window as any).Sefaria.siddurId as string | null);
+    return this.choiceOf(id);
+  }
+
+  /** [nusach, book] of a siddur id, from the server's list; nulls for none. */
+  private async choiceOf(id: string | null): Promise<[string | null, string | null]> {
+    for (const n of await this.catalog()) {
+      const b = n.books.find((x) => x.id === id);
+      if (b) return [n.key, b.title];
+    }
+    return [null, null];
+  }
+
+  /** The permanent id of an offered siddur, which is what a saved choice holds. */
+  private async idOf(book: string): Promise<string> {
+    const b = (await this.catalog()).flatMap((n) => n.books).find((x) => x.title === book);
+    if (!b) throw new Error(`My Siddur offers no siddur titled "${book}"`);
+    return b.id;
   }
 
   /** Waits for the reader's header, so a sheet that would open by itself has had its chance. */
@@ -202,14 +219,14 @@ export class MySiddurPage extends HelperBase {
   async endVisit(): Promise<void> {
     await this.page
       .context()
-      .clearCookies({ name: /^siddur_(nusach|book|picker_seen)$/ });
+      .clearCookies({ name: /^siddur_(choice|picker_seen)$/ });
   }
 
   /** Saves a logged-in reader's choice directly (test set-up), through the profile API. */
-  async saveChoice(nusach: string, book: string): Promise<void> {
+  async saveChoice(book: string): Promise<void> {
     await this.page.evaluate(
-      ([n, b]) => (window as any).Sefaria.editProfileAPI({ settings: { siddur: { nusach: n, book: b } } }),
-      [nusach, book],
+      (id) => (window as any).Sefaria.editProfileAPI({ settings: { siddur: id } }),
+      await this.idOf(book),
     );
   }
 
@@ -343,12 +360,11 @@ export class MySiddurPage extends HelperBase {
   // ---- The reader's choice --------------------------------------------------------------------------
 
   /** Remembers a choice for this visit only, as Continue without saving does: the session cookies (test set-up). */
-  async chooseForVisit(nusach: string, book: string): Promise<void> {
+  async chooseForVisit(book: string): Promise<void> {
     const url = this.page.url();
     await this.page.context().addCookies(
       [
-        ['siddur_nusach', nusach],
-        ['siddur_book', book],
+        ['siddur_choice', await this.idOf(book)],
         ['siddur_picker_seen', '1'],
       ].map(([name, value]) => ({ name, value: encodeURIComponent(value), url })),
     );
@@ -357,9 +373,9 @@ export class MySiddurPage extends HelperBase {
   /** The siddur saved on the account, as the server reads it on a fresh request (the profile, not this page's copy). */
   async savedBookOnServer(): Promise<string | null> {
     const html = await (await this.page.request.get(new URL('/texts', this.page.url()).toString())).text();
-    const m = html.match(/"siddurBook":\s*("(?:[^"\\]|\\.)*"|null)/);
-    if (!m) throw new Error('The page has no siddurBook prop');
-    return JSON.parse(m[1]);
+    const m = html.match(/"siddurId":\s*("(?:[^"\\]|\\.)*"|null)/);
+    if (!m) throw new Error('The page has no siddurId prop');
+    return (await this.choiceOf(JSON.parse(m[1])))[1];
   }
 
   // ---- The page header ------------------------------------------------------------------------------
@@ -386,14 +402,14 @@ export class MySiddurPage extends HelperBase {
    */
   async openFromMenu(): Promise<void> {
     await expect(this.menuLink).toBeVisible({ timeout: t(10000) });
+    const [, book] = await this.knownChoice();
     await expect
       .poll(
         () =>
-          this.page.evaluate(() => {
+          this.page.evaluate((title) => {
             const href = document.querySelector('[data-testid="my-siddur-menu-link"]')?.getAttribute('href') ?? '';
-            const S = (window as any).Sefaria;
-            return href !== '/' + S.normRef(S.siddurBook);
-          }),
+            return href !== '/' + (window as any).Sefaria.normRef(title);
+          }, book),
         { timeout: t(15000) },
       )
       .toBe(true);
@@ -437,5 +453,5 @@ export class MySiddurPage extends HelperBase {
 export type SiddurNusach = {
   key: string;
   names: Record<string, string>;
-  books: { title: string; nickname: Record<string, string> }[];
+  books: { id: string; title: string; nickname: Record<string, string> }[];
 };

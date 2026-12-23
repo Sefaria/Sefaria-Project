@@ -460,9 +460,6 @@ def base_props(request):
             "saved": {"loaded": False, "items": []},
             "last_place": [],
         }
-    siddur_nusach, siddur_book = siddur_helper.request_choice(
-        request, profile if request.user.is_authenticated else None
-    )
     user_data.update(
         {
             "activeModule": getattr(request, "active_module", LIBRARY_MODULE),
@@ -472,8 +469,7 @@ def base_props(request):
             "interfaceLang": request.interfaceLang,
             "countryCode": request.country_code,
             # Sent whether or not siddur_personalization is on: the flag gates what is shown.
-            "siddurNusach": siddur_nusach,
-            "siddurBook": siddur_book,
+            "siddurId": siddur_helper.request_choice(request, profile if request.user.is_authenticated else None),
             "siddurBooks": siddur_helper.siddur_books_prop(),
             "domainModules": settings.DOMAIN_MODULES,
             "translation_language_preference_suggestion": request.translation_language_preference_suggestion,
@@ -4928,7 +4924,7 @@ def save_siddur_choice(request):
     Saves the siddur a reader chose before logging in, then returns them to where they were.
     Modelled on enable_library_assistant: My Siddur sends an anonymous reader to login/register
     with `next` pointing here, so once authentication completes we write settings.siddur
-    ({nusach, book}) and redirect to the page they should land on. Under /api/ because
+    (the siddur's id) and redirect to the page they should land on. Under /api/ because
     Reader Next always passes /api/ to Django.
     """
     next_url = safe_next_url(request, request.GET.get("next"))
@@ -4937,13 +4933,13 @@ def save_siddur_choice(request):
         return redirect_to_login(request.get_full_path())
 
     # A GET that writes, so it saves only the choice the reader's own browser holds: My Siddur sets
-    # the visit cookies before sending a logged-out reader to login, and another site cannot set
-    # them. Not Sec-Fetch-Site: after Google or Apple sign-in by redirect, the whole chain that
+    # the visit cookie before sending a logged-out reader to login, and another site cannot set
+    # it. Not Sec-Fetch-Site: after Google or Apple sign-in by redirect, the whole chain that
     # lands here counts as cross-site, and some browsers send no such header at all.
-    nusach, book = request.GET.get("nusach"), request.GET.get("book")
+    siddur_id = request.GET.get("siddur")
     saved = False
-    if siddur_helper.valid_choice(nusach, book) and siddur_helper.visit_choice(request) == (nusach, book):
-        saved = siddur_helper.set_choice(UserProfile(user_obj=request.user), nusach, book)
+    if siddur_id and siddur_helper.visit_choice(request) == siddur_id:
+        saved = siddur_helper.set_choice(UserProfile(user_obj=request.user), siddur_id)
 
     # The register flow appends ?welcome=to-sefaria to its redirect target; forward
     # it onto the final destination so the new-user welcome still shows after the hop.
