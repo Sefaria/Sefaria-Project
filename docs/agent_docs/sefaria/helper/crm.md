@@ -35,7 +35,8 @@ Separate from the mediator, and off unless `SALESFORCE_DEVELOPER_SYNC_ENABLED` i
 - `powered_by/salesforce_sync.py`: what is sent and when. `sync_account` and `sync_project` bring one account or project up to date from the database and can be repeated; the state of the last send is in `SalesforceSync`.
 - `powered_by/salesforce_client.py`: its own HTTP client, with timeouts, retries and errors that carry no personal data.
 - `powered_by/salesforce_queue.py` and `powered_by/tasks.py`: queue a sync after a change commits. Without Celery nothing is queued.
-- `manage.py sync_developers_to_salesforce`: the backfill and the nightly run (`cronJobs.salesforceDeveloperSync` in the chart). Start with `--dry-run`.
+- `manage.py sync_developers_to_salesforce`: the backfill and the nightly run (a CronJob the chart adds wherever the switch is on). Start with `--dry-run`.
+- **The state table is what stops repeats.** `SalesforceSync` remembers each newsletter answer sent, per Salesforce URL. Emptying the table, or changing `SALESFORCE_BASE_URL`, sends every current newsletter yes again, which resubscribes people who unsubscribed in Salesforce or ActiveCampaign.
 - Failures: one Sentry event per task or run with the failed ids; the last error of each is in `SalesforceSync.last_error`, and `--retry-failed` runs only those.
 
 ## Relationships
