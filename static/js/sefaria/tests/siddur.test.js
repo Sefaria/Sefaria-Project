@@ -3,15 +3,17 @@ import Sefaria from '../sefaria';
 import $ from '../sefariaJquery';
 import {
   booksForNusach,
+  findInSiddur,
   hasChoice,
-  isNusach,
   isSiddurPersonalizationOn,
   isValidChoice,
   nickname,
   nusachKeys,
   nusachName,
   nusachOfBook,
+  offeredSiddur,
   saveChoicePath,
+  savedSiddur,
   setChoice,
   siddurUrl,
 } from '../siddur';
@@ -67,7 +69,6 @@ afterAll(() => {
 describe('the siddurim from the server', () => {
   test('four nusachim in order', () => {
     expect(nusachKeys()).toEqual(['ashkenaz', 'sefard', 'edot', 'chabad']);
-    ['sfard', '', null, undefined, 'Ashkenaz'].forEach((n) => expect(isNusach(n)).toBe(false));
   });
 
   test('booksForNusach lists the books in order, first first', () => {
@@ -217,6 +218,67 @@ describe('isSiddurPersonalizationOn', () => {
     expect(isSiddurPersonalizationOn()).toBe(false);
     Sefaria.multiPanel = false;
     expect(isSiddurPersonalizationOn()).toBe(true);
+  });
+});
+
+describe('offeredSiddur and savedSiddur', () => {
+  beforeEach(() => {
+    Sefaria.remoteConfig = { siddur_personalization: true };
+    Sefaria.multiPanel = false;
+    Sefaria._uid = 7;
+    Sefaria.siddurNusach = 'sefard';
+    Sefaria.siddurBook = 'Siddur Sefard';
+    Sefaria._index['Siddur Sefard'] = { title: 'Siddur Sefard', nusach: 'sefard' };
+  });
+  afterEach(() => {
+    delete Sefaria._index['Siddur Sefard'];
+  });
+
+  test('the siddur, when My Siddur is on and offers it', () => {
+    expect(offeredSiddur('Siddur Sefard')).toBe('Siddur Sefard');
+    expect(offeredSiddur('Genesis')).toBeNull();
+    expect(offeredSiddur(null)).toBeNull();
+    expect(savedSiddur()).toBe('Siddur Sefard');
+  });
+
+  test('a choice kept for the visit is not saved', () => {
+    Sefaria._uid = null;
+    expect(savedSiddur()).toBeNull();
+  });
+
+  test.each([
+    ['the flag off', { remoteConfig: {} }],
+    ['desktop', { multiPanel: true }],
+  ])('nothing with %s', (_, state) => {
+    Object.assign(Sefaria, state);
+    expect(offeredSiddur('Siddur Sefard')).toBeNull();
+    expect(savedSiddur()).toBeNull();
+  });
+});
+
+describe('findInSiddur', () => {
+  let api;
+  const answer = (value) => (api = jest.spyOn(Sefaria, '_ApiPromise').mockImplementation(() => value));
+  afterEach(() => api.mockRestore());
+
+  test('how the ref lands, and the URL that opens it', async () => {
+    answer(Promise.resolve({ ref: 'Siddur Sefard, Weekday Mincha, Korbanot', how: 'prayer' }));
+    const landing = await findInSiddur('Siddur Ashkenaz, Weekday, Minchah', 'Siddur Sefard');
+    expect(landing.how).toBe('prayer');
+    expect(landing.url.startsWith('/Siddur_Sefard')).toBe(true);
+  });
+
+  test('`book` opens the table of contents', async () => {
+    answer(Promise.resolve({ ref: 'Siddur Sefard', how: 'book' }));
+    expect(await findInSiddur('Genesis 1:1', 'Siddur Sefard')).toEqual({ how: 'book', url: '/Siddur_Sefard' });
+  });
+
+  test('null when it is refused or fails', async () => {
+    answer(Promise.resolve({ error: 'no' }));
+    expect(await findInSiddur('x', 'Siddur Sefard')).toBeNull();
+    api.mockRestore();
+    answer(Promise.reject(new Error('offline')));
+    expect(await findInSiddur('x', 'Siddur Sefard')).toBeNull();
   });
 });
 

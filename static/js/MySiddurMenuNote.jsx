@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import PropTypes from 'prop-types';
 import Sefaria from './sefaria/sefaria';
 import { InterfaceText } from './Misc';
-import { hasChoice, isSiddurPersonalizationOn, takeSavedAfterLogin } from './sefaria/siddur';
+import { savedSiddur, takeSavedAfterLogin } from './sefaria/siddur';
 import { useMessageTracking } from './uiAnalytics';
 import { MY_SIDDUR, trackSavedAfterLogin } from './mySiddurAnalytics';
 
@@ -43,35 +43,18 @@ export const markMySiddurMenuNotePending = () => {
   if (readNote() !== 'done') writeNote('pending');
 };
 
-const shouldShow = () => isSiddurPersonalizationOn() && !!Sefaria._uid && hasChoice() && readNote() === 'pending';
-
-// The menu item's own icon (static/icons/book-bookmark.svg), so it's familiar when the menu opens. The bold name
-// follows, so screen readers skip the icon. Sized as Currently Learning's clWelcomeInlineIcon.
-const menuIcon = (
-  <svg
-    className="mySiddurMenuNoteIcon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M10 2v7.751a.25.25 0 0 0 .407.195l2.28-1.834a.5.5 0 0 1 .627 0l2.28 1.834A.25.25 0 0 0 16 9.751V2" />
-    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
-  </svg>
-);
+const shouldShow = () => !!savedSiddur() && readNote() === 'pending';
 
 // One string per language with {name} where the icon and the bold menu-item name go, so each language puts it
 // where its sentence needs it (Hebrew starts with it).
+// The icon is the menu item's own, so it's familiar when the menu opens.
 const subtitle = () => {
   const [before, after] = Sefaria._('my_siddur.menu_note_body').split('{name}');
   return (
     <>
       {before}
       <span className="mySiddurMenuNoteName">
-        {menuIcon} <InterfaceText>my_siddur.title</InterfaceText>
+        <span className="mySiddurMenuNoteIcon" aria-hidden="true" /> <InterfaceText>my_siddur.title</InterfaceText>
       </span>
       {after}
     </>
@@ -180,9 +163,7 @@ const MySiddurMenuNote = ({ anchorSelector }) => {
         aria-label={Sefaria._('common.close')}
         onClick={() => close('close_button')}
       >
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-          <path d="M3 3L15 15M15 3L3 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <span className="mySiddurMenuNoteCloseIcon" aria-hidden="true" />
       </button>
     </div>
   );

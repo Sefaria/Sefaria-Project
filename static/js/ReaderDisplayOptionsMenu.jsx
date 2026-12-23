@@ -7,10 +7,9 @@ import { ReaderPanelContext } from './context';
 import LayoutButtons from './LayoutButtons';
 import FontSizeButtons from './FontSizeButton';
 import ToggleSwitchLine from './common/ToggleSwitchLine';
-import { InterfaceText } from './Misc';
-import { trackChangeSiddur } from './mySiddurAnalytics';
+import { MySiddurMenuSection } from './MySiddur';
 
-const ReaderDisplayOptionsMenu = ({ mySiddur = null }) => {
+const ReaderDisplayOptionsMenu = ({ siddurBook = null }) => {
   const {
     language,
     setOption,
@@ -207,42 +206,17 @@ const ReaderDisplayOptionsMenu = ({ mySiddur = null }) => {
           )}
         </>
       )}
-      {mySiddur && (
+      {siddurBook && (
         <>
           {/* The font-size row already ends in a line when no toggle follows it. */}
           {(isSidePanel || showVowelsToggle() || showCantillationToggle() || showPunctuationToggle()) && borderLine}
-          <div className="mySiddurMenuSection">
-            <div className="mySiddurMenuTitle">
-              <InterfaceText>my_siddur.menu_title</InterfaceText>
-            </div>
-            {/* The version and Change share a row; when the version wraps, Change stays on its first line. */}
-            <div className="mySiddurMenuRow">
-              <div className="mySiddurMenuValue">{mySiddur.label}</div>
-              <button
-                type="button"
-                className="mySiddurMenuChange"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  trackChangeSiddur();
-                  onClose();
-                  mySiddur.onChange();
-                }}
-                aria-haspopup="dialog"
-                aria-label={`${Sefaria._('my_siddur.change')}: ${Sefaria._('my_siddur.menu_title')}, ${mySiddur.label}`}
-                data-testid="my-siddur-change"
-              >
-                <InterfaceText>my_siddur.change</InterfaceText>
-              </button>
-            </div>
-          </div>
+          <MySiddurMenuSection book={siddurBook} closeMenu={onClose} />
         </>
       )}
     </div>
   );
 };
 ReaderDisplayOptionsMenu.propTypes = {
-  // Siddur text pages: { label: the open book's nusach (and siddur), onChange: opens the My Siddur sheet }
-  mySiddur: PropTypes.shape({ label: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired }),
+  siddurBook: PropTypes.string, // the siddur whose text is showing, when My Siddur is on
 };
 export default ReaderDisplayOptionsMenu;

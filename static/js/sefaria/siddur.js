@@ -4,14 +4,14 @@
 import Sefaria from './sefaria';
 import $ from './sefariaJquery';
 
-export const NUSACH_COOKIE = 'siddur_nusach'; // session cookie, path /
-export const BOOK_COOKIE = 'siddur_book'; // session cookie, path /
-export const PICKER_SEEN_COOKIE = 'siddur_picker_seen'; // session cookie, path /
+const NUSACH_COOKIE = 'siddur_nusach'; // session cookie, path /
+const BOOK_COOKIE = 'siddur_book'; // session cookie, path /
+const PICKER_SEEN_COOKIE = 'siddur_picker_seen'; // session cookie, path /
 // Set by /api/siddur/save-choice once a save after login went through (sefaria/helper/siddur.py, SAVED_COOKIE).
-export const SAVED_COOKIE = 'siddur_saved';
-export const FEATURE_FLAG = 'siddur_personalization'; // key inside Sefaria.remoteConfig
-export const SAVE_CHOICE_PATH = '/api/siddur/save-choice';
-export const SWITCH_PATH = '/api/siddur/switch';
+const SAVED_COOKIE = 'siddur_saved';
+const FEATURE_FLAG = 'siddur_personalization'; // key inside Sefaria.remoteConfig
+const SAVE_CHOICE_PATH = '/api/siddur/save-choice';
+const SWITCH_PATH = '/api/siddur/switch';
 
 // Mobile web only (product, 2026-12-23): on desktop (Sefaria.multiPanel, decided by the server from the User-Agent, so
 // the server render agrees) My Siddur is off whatever the flag says: no sheet, settings button, menu item or saving.
@@ -19,11 +19,11 @@ export const isSiddurPersonalizationOn = () =>
   !Sefaria.multiPanel && !!(Sefaria.remoteConfig && Sefaria.remoteConfig[FEATURE_FLAG]);
 
 // [{key, names: {en, he}, books: [{title, nickname: {en, he}, versions?}]}], nusachim in order.
-export const siddurNusachim = () => (Sefaria.siddurBooks && Sefaria.siddurBooks.nusachim) || [];
+const siddurNusachim = () => (Sefaria.siddurBooks && Sefaria.siddurBooks.nusachim) || [];
 
 export const nusachKeys = () => siddurNusachim().map((n) => n.key);
 
-export const isNusach = (key) => nusachKeys().includes(key);
+const isNusach = (key) => nusachKeys().includes(key);
 
 const nusachEntry = (key) => siddurNusachim().find((n) => n.key === key) || null;
 
@@ -78,6 +78,13 @@ export function isValidChoice(nusach, book) {
 
 export const hasChoice = () => isValidChoice(Sefaria.siddurNusach, Sefaria.siddurBook);
 
+// `title` when My Siddur is on and offers it, else null.
+export const offeredSiddur = (title) => (isSiddurPersonalizationOn() && nusachOfBook(title) ? title : null);
+
+// The siddur a logged-in reader saved to their account, when My Siddur is on, else null.
+export const savedSiddur = () =>
+  isSiddurPersonalizationOn() && Sefaria._uid && hasChoice() ? Sefaria.siddurBook : null;
+
 export function siddurUrl(ref, book) {
   // In-app URL for `ref`, pinning the book's versions where needed: Edot HaMizrach's merged
   // English includes a Portuguese version.
@@ -118,16 +125,17 @@ export function setChoice(nusach, book) {
   return Promise.resolve();
 }
 
-export function switchRef(ref, book) {
-  // Ask the server where `ref` lands in `book`: {ref, how}, how one of same, prayer, fallback,
-  // service, book. A `book` result is the book itself: open its table of contents.
+export function findInSiddur(ref, book) {
+  // Where `ref` lands in `book`: {how, url}, `how` one of same, prayer, fallback, service, book, and `url` the in-app
+  // URL that opens it: the text, or for `book` the book's table of contents. Null when it can't be looked up.
   const params = new URLSearchParams({ ref, book });
-  return Sefaria._ApiPromise(`${Sefaria.apiHost}${SWITCH_PATH}?${params.toString()}`);
-}
-
-export function switchUrl(result, book) {
-  // The in-app URL a switch result opens: the text, or for `book` the book's table of contents.
-  return result.how === 'book' ? '/' + Sefaria.normRef(book) : siddurUrl(result.ref, book);
+  return Sefaria._ApiPromise(`${Sefaria.apiHost}${SWITCH_PATH}?${params.toString()}`).then(
+    (result) =>
+      result && !result.error
+        ? { how: result.how, url: result.how === 'book' ? '/' + Sefaria.normRef(book) : siddurUrl(result.ref, book) }
+        : null,
+    () => null
+  );
 }
 
 export const isPickerSeen = () => !!$.cookie(PICKER_SEEN_COOKIE);

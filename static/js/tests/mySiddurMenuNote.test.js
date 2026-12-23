@@ -13,8 +13,7 @@ jest.mock('../sefaria/sefaria', () => ({
 }));
 jest.mock('../Misc', () => ({ InterfaceText: ({ children }) => children }));
 jest.mock('../sefaria/siddur', () => ({
-  isSiddurPersonalizationOn: jest.fn(() => true),
-  hasChoice: jest.fn(() => true),
+  savedSiddur: jest.fn(() => 'Siddur Sefard'),
   takeSavedAfterLogin: jest.fn(() => false),
 }));
 

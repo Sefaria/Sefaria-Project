@@ -10,7 +10,7 @@ import { elementProps, useMessageTracking } from './uiAnalytics';
 import { MY_SIDDUR, nusachValue, siddurValue } from './mySiddurAnalytics';
 
 // My Siddur: one sheet to choose a nusach and, where the nusach has several, a siddur of it.
-// ReaderPanel decides when it shows and what each button does; this component holds only the
+// MySiddur decides when it shows and what each button does; this component holds only the
 // selection. The siddurim come from the server (Sefaria.siddurBooks).
 
 export const versionTestId = (title) => 'version-' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -42,43 +42,11 @@ function handleKey(e, dialog, close) {
   Util.trapFocusWithTab(e, { container: dialog, onClose: close });
 }
 
-// Lucide icons (our icon library), inline so they take the control's color.
-const LucideIcon = ({ className, children }) => (
-  <svg
-    className={className}
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    focusable="false"
-  >
-    {children}
-  </svg>
-);
-const XIcon = () => (
-  <LucideIcon className="mySiddurCloseIcon">
-    <path d="M18 6 6 18" />
-    <path d="m6 6 12 12" />
-  </LucideIcon>
-);
-// settings-2: the reader header's one button on siddur pages (replaces the bookmark and the A/Aleph).
-export const Settings2Icon = ({ className }) => (
-  <LucideIcon className={className}>
-    <path d="M14 17H5" />
-    <path d="M19 7h-9" />
-    <circle cx="17" cy="17" r="3" />
-    <circle cx="7" cy="7" r="3" />
-  </LucideIcon>
-);
-
 // The My Siddur line in the reader's display menu: a nusach, and its siddur's nickname when the nusach
 // has more than one (e.g. "Sefard · Linear Weekday").
-export function mySiddurLabel(nusach, book) {
+export function mySiddurLabel(book) {
   const l = lang();
+  const nusach = nusachOfBook(book);
   const name = nusachName(nusach, l);
   return booksForNusach(nusach).length > 1 ? `${name} · ${nickname(book, l)}` : name;
 }
@@ -113,15 +81,17 @@ const MySiddurSheet = ({ currentBook, loggedIn, onSave, onContinue, onLogin, onC
     // natively (each group shares a name).
     const returnFocusTo = document.activeElement;
     dialogRef.current?.focus();
-    // Keys from inside the sheet are handled by its own onKeyDown below; this catches the rest (focus outside it).
+    // Capturing, on the document, so that Escape closes the sheet and never reaches ReaderPanel, whose Escape closes
+    // the whole panel (the sheet is portaled, but React passes its events up to the panel all the same).
     const onKeyDown = (e) => {
-      if (!e.mySiddurHandled) {
-        handleKey(e, dialogRef.current, () => closeRef.current('escape_key'));
+      handleKey(e, dialogRef.current, () => closeRef.current('escape_key'));
+      if (e.key === 'Escape') {
+        e.stopPropagation();
       }
     };
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
       const stillThere =
         returnFocusTo &&
         returnFocusTo !== document.body &&
@@ -146,18 +116,7 @@ const MySiddurSheet = ({ currentBook, loggedIn, onSave, onContinue, onLogin, onC
   const l = lang();
 
   const sheet = (
-    <div
-      className="mySiddur sans-serif"
-      ref={messageRef}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        // The sheet is portaled, but React still passes its key events up to ReaderPanel, whose Escape closes the
-        // whole panel (back to the library). Handle them here and stop them.
-        handleKey(e, dialogRef.current, () => closeRef.current('escape_key'));
-        e.nativeEvent.mySiddurHandled = true;
-        e.stopPropagation();
-      }}
-    >
+    <div className="mySiddur sans-serif" ref={messageRef} onClick={(e) => e.stopPropagation()}>
       <div className="mySiddurOverlay" onClick={() => close('background_clicked')} />
       <div
         className="mySiddurSheet"
@@ -181,7 +140,7 @@ const MySiddurSheet = ({ currentBook, loggedIn, onSave, onContinue, onLogin, onC
             disabled={leaving}
             data-testid="my-siddur-close"
           >
-            <XIcon />
+            <span className="mySiddurCloseIcon" aria-hidden="true" />
           </button>
         </div>
         <div className="mySiddurPrompt" id="mySiddurPrompt">

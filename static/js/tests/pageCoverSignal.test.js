@@ -45,17 +45,25 @@ const stubApp = (pageCovers = null) => {
   return stub;
 };
 
-describe("ReaderApp: My Siddur's login", () => {
-  test('the in-app login page with the panels closed, so the mobile header shows; source my_siddur', () => {
-    const path = '/login?next=%2Fapi%2Fsiddur%2Fsave-choice';
-    expect(ReaderApp.prototype.mySiddurLoginState(path)).toEqual({
-      panels: [],
+describe('ReaderApp.handleAuthNavigate', () => {
+  const siteSettings = Sefaria._siteSettings;
+  beforeEach(() => (Sefaria._siteSettings = { TORAH_SPECIFIC: true }));
+  afterEach(() => (Sefaria._siteSettings = siteSettings));
+
+  test('opens the in-app login page, and closes the panels only when asked', () => {
+    const app = new ReaderApp({ initialPath: '/', initialSettings: {}, interfaceLang: 'english' });
+    app.setState = jest.fn();
+    const login = {
       showAuth: true,
-      authPath: path,
-      authSource: 'siddur_picker',
+      authPath: '/login?next=x',
+      authSource: 'src',
       authView: null,
       showSignUpModal: false,
-    });
+    };
+    app.handleAuthNavigate('/login?next=x', 'src');
+    expect(app.setState).toHaveBeenLastCalledWith(login);
+    app.handleAuthNavigate('/login?next=x', 'src', null, { closePanels: true });
+    expect(app.setState).toHaveBeenLastCalledWith({ ...login, panels: [] });
   });
 });
 
@@ -97,6 +105,13 @@ describe('ReaderApp page covers', () => {
     expect(covered(stub)).toBe(true);
     set('modal', false);
     expect(covered(stub)).toBe(false);
+  });
+
+  test('leaving out one source: what holds the promo modal back is any cover but itself', () => {
+    const but = (covers) => ReaderApp.prototype.isPageCovered.call(stubApp(covers), 'modal');
+    expect(but(null)).toBeNull();
+    expect(but({ modal: true })).toBe(false);
+    expect(but({ modal: true, mySiddur: true })).toBe(true);
   });
 });
 
