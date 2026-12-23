@@ -59,6 +59,8 @@ RULES = [
      rf"({BLANK}|\s*TEST_MAILBOX_ENABLED: \"False\")"),
     ("POWERED_BY_SUBMISSION_EMAIL entry", ENVS, "ConfigMap", r"^local-settings-",
      rf"({BLANK}|\s*POWERED_BY_SUBMISSION_EMAIL: \"[^\"]*\")"),
+    ("SALESFORCE_DEVELOPER_SYNC_ENABLED entry", ENVS, "ConfigMap", r"^local-settings-",
+     rf"({BLANK}|\s*SALESFORCE_DEVELOPER_SYNC_ENABLED\b.*)"),
     ("vector_db connect_timeout", ENVS, "ConfigMap", r"^local-settings-file-",
      rf"({BLANK}|\s*# (Fail fast when pgvector is unreachable|for the OS TCP connect timeout).*|\s*'OPTIONS': \{{'connect_timeout': 3\}},)"),
     ("auth-service help URL", ENVS, "Deployment", r"-auth-service$",

@@ -697,6 +697,11 @@ cronJobs:
     credentialsSecretKey: "key.json"
     # Overrides the ServiceAccount used by the CronJob (wins over workloadIdentity.create).
     serviceAccountName: ""
+  # Nightly catch-up of the live Salesforce sync. Does nothing unless localSettings.SALESFORCE_DEVELOPER_SYNC_ENABLED
+  # is "True" and CRM_TYPE is SALESFORCE.
+  salesforceDeveloperSync:
+    enabled: false
+    schedule: "0 4 * * *"
   reindexElasticSearch:
     enabled: false
     # Set true only for prod/preprod cronjobs that intentionally swap the shared "text"/"sheet"
@@ -773,6 +778,9 @@ localSettings:
   DEFAULT_FROM_EMAIL: "Sefaria <hello@sefaria.org>"
   SERVER_EMAIL: "dev@sefaria.org"
   CRM_TYPE: "NATIONBUILDER"
+  # Sends developers, API-key status and Powered by submissions to Salesforce; needs CRM_TYPE SALESFORCE too.
+  # On only where the Salesforce org has the objects and fields that powered_by/salesforce_sync.py writes.
+  SALESFORCE_DEVELOPER_SYNC_ENABLED: "False"
   FAIL_GRACEFULLY: "True"
   # The developer tab in settings and its routes; off means they return 404. Off by default; preprod and prod also
   # pin it off in their env files on purpose (see the comment there).
