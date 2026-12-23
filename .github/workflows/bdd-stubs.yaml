@@ -23,6 +23,7 @@ on:
       - 'fix/sc-**'
       - 'hotfix/sc-**'
       - 'feat/sc-**'
+      - 'design/sc-**'
     paths:
       - 'e2e-tests/feature-specs/features/**'
 
