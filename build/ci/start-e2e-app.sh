@@ -48,6 +48,8 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 WORK=${WORK:-/mnt/e2e-app}
 HOSTS=(www.sefaria.test voices.sefaria.test)
+# E2E_BDD_SITE=1 (the behavior specs): Hebrew gets its own domain, as on sefaria.org.il; see local_settings_e2e.py.
+[ "${E2E_BDD_SITE:-}" = 1 ] && HOSTS+=(www.sefaria-il.test chiburim.sefaria-il.test)
 PYTHON=${PYTHON:-python}
 GUNICORN_WORKERS=${GUNICORN_WORKERS:-3}
 NGINX_IMAGE=${NGINX_IMAGE:-nginx:1.27-alpine}
@@ -145,7 +147,7 @@ for h in "${HOSTS[@]}"; do
   grep -q " $h\$" /etc/hosts || echo "127.0.0.1 $h" | as_root tee -a /etc/hosts >/dev/null
 done
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=sefaria.test" \
-  -addext "subjectAltName=DNS:sefaria.test,DNS:*.sefaria.test" \
+  -addext "subjectAltName=DNS:sefaria.test,DNS:*.sefaria.test,DNS:sefaria-il.test,DNS:*.sefaria-il.test" \
   -keyout "$WORK/tls.key" -out "$WORK/tls.crt" 2>/dev/null
 # Trust it in Chromium (NSS) so the tests need no ignore-HTTPS-errors switch.
 if ! command -v certutil >/dev/null; then
@@ -167,7 +169,7 @@ http {
   proxy_read_timeout 420s;
   server {
     listen 127.0.0.1:443 ssl;
-    server_name .sefaria.test;
+    server_name .sefaria.test .sefaria-il.test;
     ssl_certificate /etc/e2e/tls.crt;
     ssl_certificate_key /etc/e2e/tls.key;
     location /static/ { alias /srv/static/; access_log off; }
@@ -180,7 +182,7 @@ http {
   }
   server {
     listen 127.0.0.1:80;
-    server_name .sefaria.test;
+    server_name .sefaria.test .sefaria-il.test;
     return 301 https://$host$request_uri;
   }
 }

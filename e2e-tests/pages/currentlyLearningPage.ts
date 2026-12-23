@@ -236,7 +236,9 @@ export class CurrentlyLearningPage extends HelperBase {
   }
 
   async expectTextWithin(key: string, seconds: number): Promise<void> {
-    await expect(this.textLocator(key).first()).toBeVisible({ timeout: t(seconds * 1000) });
+    // The story's own number: TIMEOUT_MULTIPLIER may lengthen it for a slow machine, never shorten it.
+    const ms = seconds * 1000;
+    await expect(this.textLocator(key).first()).toBeVisible({ timeout: Math.max(ms, t(ms)) });
   }
 
   async clickText(key: string): Promise<void> {

@@ -1,7 +1,7 @@
 name: Behavior specs
 # Product's behavior specs (e2e-tests/feature-specs), in under 5 minutes, with a full report even when
-# some fail. One job builds the site's bundles while four test machines each bring up their own copy of
-# the site; each then runs a quarter of the stories, three at a time, and one job merges the results.
+# some fail. One job builds the site's bundles while six test machines each bring up their own copy of
+# the site; each then runs a sixth of the stories, three at a time, and one job merges the results.
 on:
   push:
     branches: [chore/bdd-specs-under-5-minutes] # TRIAL: becomes pull_request when merging
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SHARDS: 4
+  SHARDS: 6 # and the matrix, and the job name, below
 
 jobs:
   build:
@@ -50,13 +50,13 @@ jobs:
           retention-days: 1
 
   specs:
-    name: Specs (${{ matrix.shard }} of 4)
+    name: Specs (${{ matrix.shard }} of 6)
     runs-on: ubuntu-latest
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       APP_DIR: /mnt/e2e-app
       SANDBOX_URL: https://www.sefaria.test
@@ -64,6 +64,7 @@ jobs:
       PLAYWRIGHT_USER_EMAIL: e2e-user@example.com
       PLAYWRIGHT_WORKER_ACCOUNTS: 3
       E2E_AUTOCOMPLETE: '0'
+      E2E_BDD_SITE: '1'
     steps:
       - uses: actions/checkout@v4
         with:

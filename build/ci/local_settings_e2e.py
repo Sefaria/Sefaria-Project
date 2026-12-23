@@ -10,6 +10,8 @@ Read from the environment (start-e2e-app.sh exports them):
   E2E_SECRET_KEY   per-run random key, shared by every process of the run (migrate, gunicorn)
   E2E_AUTOCOMPLETE '0' leaves search autocomplete out, for suites that never use it: building its tables
                    is most of the site's startup time. On unless set.
+  E2E_BDD_SITE     '1' for the behavior specs (.github/workflows/bdd-specs.yaml): what production has and
+                   their stories mention, but the @pr tests were not written for. See the end of the file.
 """
 
 import os
@@ -70,3 +72,15 @@ CACHES = {
 SILENCED_SYSTEM_CHECKS = ["django_recaptcha.recaptcha_test_key_error"]
 
 DISABLE_AUTOCOMPLETER = os.environ.get("E2E_AUTOCOMPLETE", "1") == "0"
+
+if os.environ.get("E2E_BDD_SITE") == "1":
+    # Hebrew on its own domain, as in production.
+    DOMAIN_MODULES["he"] = {"library": "https://www.sefaria-il.test", "voices": "https://chiburim.sefaria-il.test"}
+    ALLOWED_HOSTS += [".sefaria-il.test"]
+    CSRF_TRUSTED_ORIGINS += ["https://*.sefaria-il.test"]
+    # The Google button shows only with a client id. Pressing it can't sign in.
+    GOOGLE_SSO_CLIENT_ID = "e2e-no-such-client"
+    # Pages ask for banners and modals only when Strapi is set. The stories answer that request themselves;
+    # nothing listens here, so any other request fails at once and the page shows none.
+    STRAPI_LOCATION = "http://127.0.0.1"
+    STRAPI_PORT = 9
