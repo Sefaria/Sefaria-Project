@@ -175,15 +175,26 @@ class ReaderApp extends Component {
   setPageCover = (source, covering) => {
     this.setState((state) => {
       const covers = state.pageCovers || {};
-      return covers[source] === !!covering ? null : { pageCovers: { ...covers, [source]: !!covering } };
+      return !!covers[source] === !!covering ? null : { pageCovers: { ...covers, [source]: !!covering } };
     });
   };
   setModalCover = (covering) => this.setPageCover('modal', covering);
   setMySiddurOpen = (open) => {
+    this._mySiddurClaimed = !!open;
     this.setState((state) => (state.mySiddurOpen === !!open ? null : { mySiddurOpen: !!open }));
   };
   setMySiddurSwitched = (how) => {
     this.setState((state) => ({ mySiddurSwitch: { how, n: (state.mySiddurSwitch?.n || 0) + 1 } }));
+  };
+  claimMySiddur = () => {
+    // Whether the asking panel may open My Siddur by itself: only one may. With two siddurim side by side,
+    // both panels ask in the same update, before the first one's sheet is in any state, so this is kept on the
+    // instance. setMySiddurOpen(false) releases it.
+    if (this._mySiddurClaimed) {
+      return false;
+    }
+    this._mySiddurClaimed = true;
+    return true;
   };
   isPageCovered() {
     // null while unknown (server render, before mount), else whether anything covers the page.
@@ -2868,6 +2879,7 @@ class ReaderApp extends Component {
             openPanelAt={this.openPanelAt}
             onMySiddurLogin={this.handleMySiddurLogin}
             pageCovered={this.isPageCovered()}
+            claimMySiddur={this.claimMySiddur}
             onMySiddurChange={this.setMySiddurOpen}
             onMySiddurSwitched={this.setMySiddurSwitched}
             updateSearchState={updateSearchState}

@@ -99,7 +99,7 @@ class ReaderPanel extends Component {
   }
   componentDidMount() {
     this.conditionalSetTextData();
-    if (this.shouldAutoOpenMySiddur()) {
+    if (this.shouldAutoOpenMySiddur() && (this.props.claimMySiddur?.() ?? true)) {
       this.setState({ mySiddurOpener: 'auto' });
     }
     window.addEventListener('resize', this.setWidth);
@@ -151,7 +151,7 @@ class ReaderPanel extends Component {
     if (!!prevState.mySiddurOpener !== !!this.state.mySiddurOpener) {
       this.props.onMySiddurChange?.(!!this.state.mySiddurOpener);
     }
-    if (this.shouldAutoOpenMySiddur()) {
+    if (this.shouldAutoOpenMySiddur() && (this.props.claimMySiddur?.() ?? true)) {
       this.setState({ mySiddurOpener: 'auto' });
     }
   }
@@ -498,13 +498,26 @@ class ReaderPanel extends Component {
     this.closeMySiddur();
   }
   mySiddurRef() {
-    // The ref the reader is actually looking at.
-    return this.state.currentlyVisibleRef || this.currentRef();
+    // The ref the reader is actually looking at. Scrolling sets currentlyVisibleRef to the section only,
+    // and the segment being read to highlightedRefs: prefer that segment while it is inside the section,
+    // so a switch lands on the prayer being read, not the first prayer of a section that holds several.
+    const section = this.state.currentlyVisibleRef;
+    const segment = (this.state.highlightedRefs || [])[0];
+    if (section && segment && segment.startsWith(section) && /^[ :]\d/.test(segment.slice(section.length))) {
+      return segment;
+    }
+    return section || this.currentRef();
   }
   saveMySiddurChoice(nusach, book) {
     // Save to my account, logged in: save, then point out My Siddur's new place in the menu.
-    trackSave(this.applyMySiddurChoice(nusach, book), book);
-    markMySiddurMenuNotePending(); // after the choice is set, which the note checks for
+    // Only once the save went through: the note says "Your siddur is saved". /api/profile reports a refusal
+    // as {error} with a 200.
+    const saving = this.applyMySiddurChoice(nusach, book);
+    trackSave(saving, book);
+    saving.then(
+      (response) => !response?.error && markMySiddurMenuNotePending(),
+      (error) => console.error('My Siddur: the choice was not saved', error)
+    );
   }
   applyMySiddurChoice(nusach, book) {
     // Save (logged in) or keep for the visit (logged out), then open the chosen siddur at the
@@ -1497,6 +1510,7 @@ class ReaderPanel extends Component {
 ReaderPanel.propTypes = {
   pageCovered: PropTypes.bool, // something (the promo modal) covers the page; null while unknown
   onMySiddurLogin: PropTypes.func, // ReaderApp.handleMySiddurLogin(path): My Siddur's login page
+  claimMySiddur: PropTypes.func, // true for the one panel that may open My Siddur by itself; ReaderApp decides
   onMySiddurChange: PropTypes.func, // (open): My Siddur opened or closed, so ReaderApp holds the promo back
   onMySiddurSwitched: PropTypes.func, // (how): My Siddur switched siddur
   initialState: PropTypes.object,

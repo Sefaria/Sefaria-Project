@@ -12,7 +12,7 @@ import { MY_SIDDUR, trackSavedAfterLogin } from './mySiddurAnalytics';
 // seconds (paused while touched or focused), with ✕, or when the menu button is tapped, and never shows again.
 // Look and behavior: Currently Learning's first-read note (CurrentlyLearning.jsx, CurrentlyLearningFirstRead).
 //
-// localStorage holds 'pending' from a save until the note has shown, then 'done'. A logged-in Save arms it at once.
+// localStorage holds 'pending' from a save until the note has shown, then 'done'. A logged-in Save arms it once saved.
 // A logged-out Save arms nothing until the save goes through: /api/siddur/save-choice sets a short cookie after
 // login, and the page it lands on arms the note from it, so backing out of login leaves nothing behind. It shows only
 // to a logged-in reader with a saved siddur, the same rule as the menu item it points at.

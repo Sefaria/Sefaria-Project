@@ -60,10 +60,27 @@ describe("ReaderApp: My Siddur's login", () => {
 });
 
 describe('ReaderApp page covers', () => {
+  const siteSettings = Sefaria._siteSettings;
+  beforeEach(() => (Sefaria._siteSettings = { TORAH_SPECIFIC: true }));
+  afterEach(() => (Sefaria._siteSettings = siteSettings));
+
   const covered = (stub) => ReaderApp.prototype.isPageCovered.call(stub);
 
   test('unknown (null) until mounted', () => {
     expect(covered(stubApp())).toBeNull();
+  });
+
+  test('a source that covers nothing changes no state, so the app does not render again', () => {
+    // InterruptingMessage reports on every page load, nearly always "not covering".
+    const app = new ReaderApp({ initialPath: '/', initialSettings: {}, interfaceLang: 'english' });
+    const updates = [];
+    app.setState = (update) => updates.push(update(app.state));
+    app.setModalCover(false);
+    app.state = { ...app.state, pageCovers: {} };
+    app.setModalCover(false);
+    expect(updates).toEqual([null, null]);
+    app.setModalCover(true);
+    expect(updates[2]).toEqual({ pageCovers: { modal: true } });
   });
 
   test('covered while any source covers, uncovered when all have cleared', () => {

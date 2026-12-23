@@ -326,7 +326,9 @@ const stubPanel = ({ book = 'Siddur Sefard', state = {}, props = {} } = {}) => {
       mySiddurOpener: null,
       mySiddurDismissed: false,
       refs: [`${book}, Weekday Mincha, Korbanot`],
-      currentlyVisibleRef: `${book}, Weekday Mincha, Korbanot 3`,
+      // As the app sets them: scrolling gives the section, and the segment being read is highlighted.
+      currentlyVisibleRef: `${book}, Weekday Mincha, Korbanot`,
+      highlightedRefs: [`${book}, Weekday Mincha, Korbanot 3`],
       ...state,
     },
     props: { pageCovered: false, openURL: jest.fn(), onMySiddurLogin: jest.fn(), ...props },
@@ -444,6 +446,18 @@ describe('ReaderPanel: closing and choosing', () => {
     api.mockRestore();
   });
 
+  test('the switch starts from the segment being read, while it is inside the visible section', () => {
+    const at = (state) => panel.mySiddurRef.call(stubPanel({ state }));
+    expect(at({})).toBe('Siddur Sefard, Weekday Mincha, Korbanot 3');
+    expect(at({ highlightedRefs: [] })).toBe('Siddur Sefard, Weekday Mincha, Korbanot');
+    expect(at({ highlightedRefs: ['Siddur Sefard, Weekday Mincha, Ashrei 2'] })).toBe(
+      'Siddur Sefard, Weekday Mincha, Korbanot'
+    );
+    expect(at({ highlightedRefs: ['Siddur Sefard, Weekday Mincha, Korbanot Extra 1'] })).toBe(
+      'Siddur Sefard, Weekday Mincha, Korbanot'
+    );
+  });
+
   test('a `book` result opens that book’s table of contents', async () => {
     const api = jest
       .spyOn(Sefaria, '_ApiPromise')
@@ -461,6 +475,41 @@ describe('ReaderPanel: closing and choosing', () => {
     expect(Sefaria.editProfileAPI).toHaveBeenCalledWith({
       settings: { siddur: { nusach: 'sefard', book: 'Siddur Sefard' } },
     });
+  });
+});
+
+describe('ReaderPanel: Save to my account, logged in', () => {
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const save = () => {
+    Sefaria._uid = 7;
+    const stub = stubPanel();
+    stub.applyMySiddurChoice = panel.applyMySiddurChoice.bind(stub);
+    panel.saveMySiddurChoice.call(stub, 'sefard', 'Siddur Sefard');
+  };
+  const note = () => window.localStorage.getItem('mySiddurMenuNote');
+  beforeEach(() => window.localStorage.clear());
+
+  test('the menu note ("Your siddur is saved") waits for the save to go through', async () => {
+    let saved;
+    Sefaria.editProfileAPI = jest.fn(() => new Promise((resolve) => (saved = resolve)));
+    save();
+    await flush();
+    expect(note()).toBeNull();
+    saved({ settings: {} });
+    await flush();
+    expect(note()).toBe('pending');
+  });
+
+  test.each([
+    ['fails', () => Promise.reject('Internal Server Error')],
+    ['is refused', () => Promise.resolve({ error: 'You must be logged in to update your profile.' })],
+  ])('no note when the save %s', async (_, response) => {
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+    Sefaria.editProfileAPI = jest.fn(response);
+    save();
+    await flush();
+    expect(note()).toBeNull();
+    logged.mockRestore();
   });
 });
 
@@ -588,6 +637,74 @@ describe('ReaderPanel: the header button', () => {
       nusach: 'sefard',
       book: 'Weekday Siddur Sefard Linear',
     });
+  });
+});
+
+/* ----------------------------------------------- two siddur panels side by side */
+
+describe('ReaderPanel: two siddur panels open at once', () => {
+  const { ReaderApp } = require('../ReaderApp.jsx');
+  let container;
+  const siteSettings = Sefaria._siteSettings;
+  // The real panels' lifecycle, without rendering the text.
+  class BarePanel extends ReaderPanel {
+    render() {
+      return <div data-opener={this.state.mySiddurOpener || ''} />;
+    }
+    currentBook() {
+      return this.props.book;
+    }
+    conditionalSetTextData() {}
+  }
+  // The real ReaderApp, rendering only the two panels.
+  class BareApp extends ReaderApp {
+    componentDidMount() {
+      this.setState({ pageCovers: {} }); // the page is known to be uncovered only after mount
+    }
+    componentDidUpdate() {}
+    componentWillUnmount() {}
+    render() {
+      return ['Siddur Sefard', 'Siddur Ashkenaz'].map((book) => (
+        <BarePanel
+          key={book}
+          ref={(p) => (this.panels = { ...this.panels, [book]: p })}
+          book={book}
+          initialState={{ mode: 'Text', menuOpen: null, refs: [book], settings: { language: 'english' } }}
+          setCentralState={() => {}}
+          multiPanel={true}
+          pageCovered={this.isPageCovered()}
+          claimMySiddur={this.claimMySiddur}
+          onMySiddurChange={this.setMySiddurOpen}
+        />
+      ));
+    }
+  }
+  const openers = () => [...container.querySelectorAll('[data-opener]')].map((el) => el.getAttribute('data-opener'));
+
+  beforeEach(() => {
+    Sefaria._siteSettings = { TORAH_SPECIFIC: true };
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+  afterEach(() => {
+    ReactDOM.unmountComponentAtNode(container);
+    container.remove();
+    Sefaria._siteSettings = siteSettings;
+  });
+
+  test('My Siddur opens by itself in one of them only, and closing it does not open it in the other', () => {
+    let app;
+    act(() => {
+      ReactDOM.render(
+        <BareApp ref={(a) => (app = a)} initialPath="/Siddur_Sefard" initialSettings={{}} interfaceLang="english" />,
+        container
+      );
+    });
+    expect(openers()).toEqual(['auto', '']);
+    expect(app.state.mySiddurOpen).toBe(true);
+    act(() => app.panels['Siddur Sefard'].handleMySiddurClose());
+    expect(openers()).toEqual(['', '']);
+    expect(app.state.mySiddurOpen).toBe(false);
   });
 });
 
