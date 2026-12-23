@@ -9,7 +9,7 @@ import { SheetBlock, TextPassage } from './Story';
 import { LanguageToggleButton, LoadingMessage, InterfaceText } from './Misc';
 import Util from './sefaria/util';
 import CurrentlyLearningHistory, { HistoryPageOff } from './currentlyLearning/HistoryPage';
-import { ShowMoreButton } from './currentlyLearning/parts';
+import { HistorySection, ShowMoreButton } from './currentlyLearning/parts';
 
 const ACTIVITY_PAGE_SIZE = 10;
 const HISTORY_TABS = [
@@ -27,6 +27,7 @@ const HistoryTabs = ({ current, onSelect }) => (
         className={classNames('clHistoryTab', { current: current === tab })}
         aria-selected={current === tab}
         onClick={() => onSelect(tab)}
+        data-analytics={current === tab ? undefined : `${tab}_tab`}
       >
         <InterfaceText>{label}</InterfaceText>
       </button>
@@ -136,13 +137,15 @@ const UserHistoryPanel = ({ menuOpen, toggleLanguage, openDisplaySettings, openN
                 {historyTab === 'texts' ? (
                   <CurrentlyLearningHistory onFirstPage={checkActivity} />
                 ) : (
-                  <UserHistoryList
-                    store={store}
-                    scrollableRef={contentRef}
-                    menuOpen={menuOpen}
-                    toggleSignUpModal={toggleSignUpModal}
-                    pageSize={ACTIVITY_PAGE_SIZE}
-                  />
+                  <HistorySection name="history_activity">
+                    <UserHistoryList
+                      store={store}
+                      scrollableRef={contentRef}
+                      menuOpen={menuOpen}
+                      toggleSignUpModal={toggleSignUpModal}
+                      pageSize={ACTIVITY_PAGE_SIZE}
+                    />
+                  </HistorySection>
                 )}
               </>
             ) : (

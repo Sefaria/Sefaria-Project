@@ -51,7 +51,7 @@ import AuthPage from './auth/AuthPage';
 import SignupOptions from './auth/SignupOptions';
 import CurrentlyLearningPrompts from './currentlyLearning/Prompts';
 import { isAuthPath, withNext, nextFromPath, resolveInitialAuthState } from './auth/utils.js';
-import { resumePendingAuthAttempt } from './auth/authAnalytics.js';
+import { resumePendingAuthAttempt, takeSignupSource } from './auth/authAnalytics.js';
 
 // The signup source of the Library Assistant's sign-up options (its login prompt, once a
 // logged-out visitor's free answers are used up).
@@ -156,8 +156,8 @@ class ReaderApp extends Component {
       showAuth,
       authPath,
       // A direct/typed-URL/bookmarked arrival at /register has no clicked element and
-      // legitimately has no attributable source.
-      authSource: null,
+      // legitimately has no attributable source, unless the button that led here kept one.
+      authSource: showAuth ? takeSignupSource() : null,
       // A logged-in user's "Hide Ask button" choice; null when logged out. Updated when they flip it,
       // so a remounted <lc-chatbot> gets the current value, not the one from page load.
       chatbotHideLauncher: props.chatbot_hide_launcher ?? null,

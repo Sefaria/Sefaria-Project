@@ -23,7 +23,7 @@
   border-bottom: var(--border-width-thin) solid var(--border-default);
 
   // All activity: the tabs' line is its top line, so the first item doesn't draw a second one
-  + .savedHistoryList > .story:first-child {
+  + * > .savedHistoryList > .story:first-child {
     border-top: none;
   }
 }

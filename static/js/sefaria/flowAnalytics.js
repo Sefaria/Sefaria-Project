@@ -47,13 +47,21 @@ const SECRET_PATTERN = /sfr_[A-Za-z0-9]{6,}/;
 
 /* GA4's limit on an event parameter's text. */
 const MAX_ATTRIBUTES_LENGTH = 100;
-// flow name -> { key: [allowed values] | 'id' }
+// flow name -> { key: [allowed values] | 'id' | 'count' }
 const attributeSpecs = {};
 /* An 'id' attribute is a database id: a whole number, or a UUID's characters. */
-const isId = (v) => (Number.isInteger(v) && v >= 0) || (typeof v === 'string' && /^[0-9a-f-]{1,36}$/i.test(v));
+const isId = (v) => isCount(v) || (typeof v === 'string' && /^[0-9a-f-]{1,36}$/i.test(v));
+
+const isCount = (v) => Number.isInteger(v) && v >= 0;
+
+const isAllowed = (allowed, value) => {
+  if (allowed === 'id') return isId(value);
+  if (allowed === 'count') return isCount(value);
+  return allowed.includes(value);
+};
 
 /* The JSON text for an event's attributes, keeping only what the flow declared; undefined when nothing is left. */
-const encodeAttributes = (flow, attributes) => {
+export const encodeAttributes = (flow, attributes) => {
   const spec = attributeSpecs[flow];
   if (!attributes || !spec) {
     return undefined;
@@ -64,7 +72,7 @@ const encodeAttributes = (flow, attributes) => {
     if (value === undefined || value === null || !allowed) {
       continue;
     }
-    if (allowed === 'id' ? isId(value) : allowed.includes(value)) {
+    if (isAllowed(allowed, value)) {
       kept[key] = value;
     }
   }
@@ -77,7 +85,7 @@ const encodeAttributes = (flow, attributes) => {
 
 /* Never throws: these calls sit inside effects, click handlers and API callbacks, where an error here would break the
    page or turn a successful save into a failure. Analytics failing must only lose the event. */
-const send = (name, fields) => {
+export const send = (name, fields) => {
   try {
     sendUnsafe(name, fields);
   } catch (e) {
@@ -126,7 +134,7 @@ const FlowAnalytics = {
     }
   },
 
-  /* The attributes this flow may send: { key: [allowed values] | 'id' }. Call once, where the flow's code loads. */
+  /* The attributes this flow may send: { key: [allowed values] | 'id' | 'count' }. Call once, where the flow's code loads. */
   defineAttributes(flow, spec) {
     attributeSpecs[flow] = spec;
   },

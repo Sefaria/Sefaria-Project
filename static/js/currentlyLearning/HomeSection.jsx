@@ -5,6 +5,7 @@ import classNames from 'classnames';
 import Sefaria from '../sefaria/sefaria';
 import { InterfaceText } from '../Misc';
 import { useIsPhone } from '../Hooks';
+import { getListAttributes, useSectionTracking } from './analytics';
 import { useRecentBooks } from './books';
 import { AllHistoryLink, CurrentlyLearningCard, CurrentlyLearningRow, EmptySlot, SignUpInvitation } from './parts';
 
@@ -57,9 +58,18 @@ const homeItemsPropTypes = {
 HomeCards.propTypes = homeItemsPropTypes;
 HomeRows.propTypes = homeItemsPropTypes;
 
+// Narrow screens hide the third card with CSS
+const countBooksShown = (section) =>
+  Array.from(section.querySelectorAll('.clRowLink')).filter((link) => link.getClientRects().length).length;
+
 const CurrentlyLearning = () => {
   const { books } = useRecentBooks(HOMEPAGE_LIMIT);
   const isPhone = useIsPhone();
+  const sectionRef = useSectionTracking({
+    pageType: 'home',
+    sectionName: 'currently_learning',
+    getAttributes: (section) => getListAttributes(countBooksShown(section), books.total),
+  });
   if (!Sefaria.is_history_enabled || !books?.items.length) return null;
   const loggedIn = !!Sefaria._uid;
   // Logged out: only the most recent text, and an invitation to sign up to keep the rest
@@ -69,6 +79,7 @@ const CurrentlyLearning = () => {
     <section
       className={classNames('currentlyLearning clHome sans-serif', { clHomePhone: isPhone })}
       aria-labelledby="currentlyLearningHeading"
+      ref={sectionRef}
     >
       <div className="clHeader">
         <h2 className="clHeading" id="currentlyLearningHeading">

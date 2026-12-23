@@ -8,6 +8,7 @@ import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import Sefaria from '../sefaria/sefaria';
 import { InterfaceText } from '../Misc';
+import { setPromptExit, usePromptTracking } from './analytics';
 import { getFullPlace, getPlaceInBook, getPlaceUrl, getSignUpUrl } from './books';
 import { updateIconState, useIconState } from './iconState';
 import { SignInButtons } from './parts';
@@ -94,7 +95,11 @@ const useAutoClose = (shown, onClose) => {
       onMouseLeave: () => setPaused(false),
       onFocus: pause,
       onBlur: () => setPaused(false),
-      onAnimationEnd: (e) => fading && e.animationName === 'cl-fade-out' && onClose(),
+      onAnimationEnd: (e) => {
+        if (!fading || e.animationName !== 'cl-fade-out') return;
+        setPromptExit('timed_out');
+        onClose();
+      },
     },
   };
 };
@@ -106,8 +111,19 @@ const CloseButton = ({ onClick }) => (
 );
 CloseButton.propTypes = { onClick: PropTypes.func.isRequired };
 
-const Interceptor = ({ variant, labelledBy, fading = false, handlers = {}, spansPhone = false, onClose, children }) => {
+// `name`: the prompt's name in analytics
+const Interceptor = ({
+  variant,
+  labelledBy,
+  name,
+  fading = false,
+  handlers = {},
+  spansPhone = false,
+  onClose,
+  children,
+}) => {
   const position = useAnchorPosition();
+  usePromptTracking(name, !!position);
   // The icon's circle shows while a prompt does, and fades out with it
   useEffect(() => {
     updateIconState({ prompt: !fading });
@@ -130,7 +146,12 @@ const Interceptor = ({ variant, labelledBy, fading = false, handlers = {}, spans
     >
       <span className="clInterceptorPointer" aria-hidden="true" />
       {children}
-      <CloseButton onClick={onClose} />
+      <CloseButton
+        onClick={() => {
+          setPromptExit('close_button');
+          onClose();
+        }}
+      />
     </div>,
     document.body
   );
@@ -138,6 +159,7 @@ const Interceptor = ({ variant, labelledBy, fading = false, handlers = {}, spans
 Interceptor.propTypes = {
   variant: PropTypes.string.isRequired,
   labelledBy: PropTypes.string.isRequired,
+  name: PropTypes.string.isRequired,
   fading: PropTypes.bool,
   handlers: PropTypes.object,
   spansPhone: PropTypes.bool, // under the reader bar (phones), run from gutter to gutter
@@ -160,6 +182,7 @@ const FirstReadNote = ({ onClose }) => {
     <Interceptor
       variant="clFirstRead"
       labelledBy="clFirstReadTitle"
+      name="first_read"
       fading={fading}
       handlers={handlers}
       onClose={onClose}
@@ -178,7 +201,7 @@ const FirstReadNote = ({ onClose }) => {
 FirstReadNote.propTypes = { onClose: PropTypes.func.isRequired };
 
 const WelcomeBackCard = ({ place, onGo, onClose }) => (
-  <Interceptor variant="clWelcome" labelledBy="clWelcomeTitle" spansPhone onClose={onClose}>
+  <Interceptor variant="clWelcome" labelledBy="clWelcomeTitle" name="welcome_back" spansPhone onClose={onClose}>
     <InterceptorTitle id="clWelcomeTitle">
       <InterfaceText>currently_learning.welcome.title</InterfaceText>
     </InterceptorTitle>
@@ -189,7 +212,13 @@ const WelcomeBackCard = ({ place, onGo, onClose }) => (
       </span>
       .
     </p>
-    <button type="button" className="sefaria-common-button auth-primary fullwidth clGo" onClick={onGo}>
+    <button
+      type="button"
+      className="sefaria-common-button auth-primary fullwidth clGo"
+      onClick={onGo}
+      data-book={place.book}
+      data-analytics="take_me_there"
+    >
       <InterfaceText>currently_learning.welcome.go_button</InterfaceText>
     </button>
     {Sefaria._uid ? (
@@ -204,7 +233,13 @@ const WelcomeBackCard = ({ place, onGo, onClose }) => (
       </p>
     ) : (
       <p className="clInterceptorHint">
-        <a className="clSignUpLink" href={getSignUpUrl()} onClick={onClose}>
+        <a
+          className="clSignUpLink"
+          href={getSignUpUrl()}
+          onClick={onClose}
+          data-signup-source="currently_learning_welcome_back"
+          data-analytics="sign_up"
+        >
           <InterfaceText>currently_learning.welcome.signup_link</InterfaceText>
         </a>{' '}
         <InterfaceText>currently_learning.welcome.signup_after_link</InterfaceText>
@@ -227,6 +262,7 @@ const SignUpStep = ({ place, onClose }) => {
     <Interceptor
       variant="clSignUpStep"
       labelledBy="clSignUpStepTitle"
+      name="welcome_back_followup_signup"
       fading={fading}
       handlers={{ ...handlers, onClick }}
       spansPhone
@@ -239,7 +275,7 @@ const SignUpStep = ({ place, onClose }) => {
       <p className="clInterceptorBody">
         <InterfaceText>currently_learning.welcome.signup_step_title</InterfaceText>
       </p>
-      <SignInButtons />
+      <SignInButtons source="currently_learning_welcome_back_followup_signup" />
     </Interceptor>
   );
 };
@@ -346,6 +382,7 @@ const CurrentlyLearningPrompts = ({ panel, openURL }) => {
   // Opening the list closes every prompt, and counts as using the welcome back card.
   useEffect(() => {
     if (!listOpen) return;
+    setPromptExit('menu_opened');
     if (welcome) stopWelcome();
     setSignUpStep(null);
     closeFirstRead();
@@ -353,7 +390,9 @@ const CurrentlyLearningPrompts = ({ panel, openURL }) => {
 
   // A site-wide modal or banner that shows after the card takes the rest of the page load.
   useEffect(() => {
-    if (siteMessage) setWelcome(null);
+    if (!siteMessage || !welcome) return;
+    setPromptExit('site_popup_shown');
+    setWelcome(null);
   }, [siteMessage]);
 
   const timers = useRef([]);
@@ -370,7 +409,7 @@ const CurrentlyLearningPrompts = ({ panel, openURL }) => {
   const shown =
     Sefaria.is_history_enabled && ((welcome && 'welcome') || (signUpStep && 'signUp') || (firstRead && 'firstRead'));
   const prompts = {
-    welcome: () => <WelcomeBackCard place={welcome} onGo={go} onClose={stopWelcome} />,
+    welcome: () => <WelcomeBackCard key={welcome.ref} place={welcome} onGo={go} onClose={stopWelcome} />,
     signUp: () => <SignUpStep place={signUpStep} onClose={() => setSignUpStep(null)} />,
     firstRead: () => <FirstReadNote onClose={closeFirstRead} />,
   };

@@ -7,6 +7,7 @@ import classNames from 'classnames';
 import Sefaria from '../sefaria/sefaria';
 import { InterfaceHtml, InterfaceText } from '../Misc';
 import { DropdownMenu } from '../common/DropdownMenu';
+import { getListAttributes, useMenuTracking } from './analytics';
 import { useRecentBooks } from './books';
 import { useListOpen } from './iconState';
 import {
@@ -46,6 +47,13 @@ const useRowsThatFit = (bodyRef, enabled, rowCount) => {
   return fit;
 };
 
+// What the list shows, for analytics; undefined until that's known
+const getMenuAttributes = ({ books, loadFailed, shown }) => {
+  if (!Sefaria.is_history_enabled) return { state: 'history_off' };
+  if (loadFailed) return { state: 'load_failed' };
+  return books && shown !== null ? getListAttributes(shown, books.total) : undefined;
+};
+
 // The list's content in each state. `inDrawer`: the phone drawer, which shows as many rows as fit.
 const ListBody = ({ inDrawer = false }) => {
   const { books, failed, retry } = useRecentBooks(inDrawer ? Sefaria.RECENT_BOOKS_MAX : DROPDOWN_LIMIT, {
@@ -57,7 +65,11 @@ const ListBody = ({ inDrawer = false }) => {
   const fitsMany = inDrawer && loggedIn && rowCount > 1;
   const fit = useRowsThatFit(bodyRef, fitsMany, rowCount);
 
-  if (!Sefaria.is_history_enabled || (!books && failed)) {
+  const loadFailed = !books && failed;
+  const rowsShown = fitsMany ? fit : rowCount; // null until measured
+  useMenuTracking(getMenuAttributes({ books, loadFailed, shown: loggedIn ? rowsShown : Math.min(rowCount, 1) }));
+
+  if (!Sefaria.is_history_enabled || loadFailed) {
     return (
       <div className="clPanelBody">
         {Sefaria.is_history_enabled ? <LoadError onRetry={retry} /> : <HistoryOffNote />}
@@ -96,7 +108,7 @@ const ListBody = ({ inDrawer = false }) => {
           <p className="clSignUpPrompt">
             <InterfaceHtml id="currently_learning.logged_out_panel.signup_prompt" />
           </p>
-          <SignInButtons />
+          <SignInButtons source="currently_learning_history_menu" />
         </div>
       </div>
     );
@@ -109,7 +121,7 @@ const ListBody = ({ inDrawer = false }) => {
       </div>
     );
   }
-  const shown = fitsMany ? (fit ?? items.length) : items.length;
+  const shown = rowsShown ?? items.length;
   return (
     <div className={classNames('clPanelBody', { clFitRows: fitsMany })} ref={bodyRef}>
       <ul className={classNames('clList', { clRowsCut: shown < items.length })}>
