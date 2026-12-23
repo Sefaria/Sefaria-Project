@@ -168,8 +168,8 @@ class ReaderApp extends Component {
       pageCovers: null,
       // My Siddur is open in some panel: the promo modal is held back until it closes.
       mySiddurOpen: false,
-      // How many times My Siddur has switched siddur, to announce each switch.
-      mySiddurSwitches: 0,
+      // The last siddur switch from My Siddur ({how, n}), announced; the e2e tests read `how`.
+      mySiddurSwitch: null,
     };
   }
   setPageCover = (source, covering) => {
@@ -182,8 +182,8 @@ class ReaderApp extends Component {
   setMySiddurOpen = (open) => {
     this.setState((state) => (state.mySiddurOpen === !!open ? null : { mySiddurOpen: !!open }));
   };
-  setMySiddurSwitched = () => {
-    this.setState((state) => ({ mySiddurSwitches: state.mySiddurSwitches + 1 }));
+  setMySiddurSwitched = (how) => {
+    this.setState((state) => ({ mySiddurSwitch: { how, n: (state.mySiddurSwitch?.n || 0) + 1 } }));
   };
   isPageCovered() {
     // null while unknown (server render, before mount), else whether anything covers the page.
@@ -3023,12 +3023,13 @@ class ReaderApp extends Component {
                 </main>
                 {signUpModal}
                 <CookiesNotification />
-                {this.state.mySiddurSwitches ? (
+                {this.state.mySiddurSwitch ? (
                   <div
-                    key={this.state.mySiddurSwitches}
+                    key={this.state.mySiddurSwitch.n}
                     className="sr-only"
                     role="status"
                     data-testid="my-siddur-switched"
+                    data-switch-how={this.state.mySiddurSwitch.how}
                   >
                     {Sefaria._('my_siddur.switched')}
                   </div>

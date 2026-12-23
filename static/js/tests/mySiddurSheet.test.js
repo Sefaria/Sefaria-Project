@@ -440,7 +440,7 @@ describe('ReaderPanel: closing and choosing', () => {
     expect(url.startsWith('/Siddur_Edot_HaMizrach')).toBe(true);
     expect(url).toContain('ven=english|Sefaria_Community_Translation');
     expect(replace).toBe(true);
-    expect(onSwitched).toHaveBeenCalledTimes(1);
+    expect(onSwitched.mock.calls).toEqual([['prayer']]);
     api.mockRestore();
   });
 

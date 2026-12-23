@@ -535,7 +535,7 @@ class ReaderPanel extends Component {
       if (!result || result.error || !this.props.openURL) {
         return;
       }
-      this.props.onMySiddurSwitched?.();
+      this.props.onMySiddurSwitched?.(result.how);
       this.props.openURL(switchUrl(result, book), true);
     });
   }
@@ -1498,7 +1498,7 @@ ReaderPanel.propTypes = {
   pageCovered: PropTypes.bool, // something (the promo modal) covers the page; null while unknown
   onMySiddurLogin: PropTypes.func, // ReaderApp.handleMySiddurLogin(path): My Siddur's login page
   onMySiddurChange: PropTypes.func, // (open): My Siddur opened or closed, so ReaderApp holds the promo back
-  onMySiddurSwitched: PropTypes.func, // My Siddur switched siddur
+  onMySiddurSwitched: PropTypes.func, // (how): My Siddur switched siddur
   initialState: PropTypes.object,
   interfaceLang: PropTypes.string,
   setCentralState: PropTypes.func,

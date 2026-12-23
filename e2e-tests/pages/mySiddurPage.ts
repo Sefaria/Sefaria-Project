@@ -79,7 +79,7 @@ export class MySiddurPage extends HelperBase {
   async lastSwitchLanding(): Promise<string | null> {
     const announcement = this.page.getByTestId('my-siddur-switched');
     await expect(announcement).toBeAttached({ timeout: t(30000) });
-    return announcement.getAttribute('data-anl-action');
+    return announcement.getAttribute('data-switch-how');
   }
 
   /** Whether siddur_personalization is on in this environment's client remote config. */
