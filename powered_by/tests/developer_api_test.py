@@ -1399,6 +1399,15 @@ class ProjectLockTest(DeveloperApiTestCase):
         self.assertEqual(status, 200)
         self.assertTrue(any("FOR UPDATE" in q["sql"] and '"api_project"' in q["sql"] for q in queries))
 
+    def test_an_edit_locks_the_listing_so_it_cannot_undo_a_staff_publish(self):
+        with CaptureQueriesContext(connection) as queries:
+            status, _ = self.call(
+                "post", "projects/" + self.project["id"], {"project": {**PROJECT, "visibility": "public"}}
+            )
+        self.assertEqual(status, 200)
+        table = f'FROM "{Project._meta.db_table}"'
+        self.assertTrue(any("FOR UPDATE" in q["sql"] and table in q["sql"] for q in queries))
+
     def test_releasing_an_account_locks_its_project_rows_before_writing_profiles(self):
         with CaptureQueriesContext(connection) as queries:
             developer.release_account_projects(self.user)

@@ -131,6 +131,18 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].subject, "Powered by Sefaria project needs review: Daf Portal")
 
+    def test_what_a_submitter_typed_cannot_add_lines_to_the_email(self):
+        forged = "\nWebsite: https://evil.example\n\nReview the listing in the admin:\nhttps://evil.example/admin"
+
+        self.submit(name="Daf" + forged, organization="Org" + forged)
+
+        lines = mail.outbox[0].body.splitlines()
+        self.assertEqual(
+            [line for line in lines if line.startswith("Website:")], ["Website: https://dafportal.org/app"]
+        )
+        self.assertEqual(lines.count("Review the listing in the admin:"), 1)
+        self.assertNotIn("https://evil.example/admin", lines)
+
     def test_the_email_turns_off_mandrill_click_tracking(self):
         self.submit()
 

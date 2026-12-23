@@ -817,7 +817,8 @@ def _lock_owned_project(user, project_id):
     project edits and deletion of one project run one at a time. Call inside transaction.atomic().
 
     The profile is read only after the lock is held: one joined into the locking query can be the version from
-    before the edit this lock waited for, since Postgres re-checks only the locked row.
+    before the edit this lock waited for, since Postgres re-checks only the locked row. The profile's row is locked
+    too: staff publish it in the admin without touching the API project, and a save here writes every column.
     """
     try:
         api_project = ApiProject.objects.select_for_update().get(
@@ -825,7 +826,7 @@ def _lock_owned_project(user, project_id):
         )
     except (ApiProject.DoesNotExist, ValueError):
         raise LookupError("No such project.")
-    api_project.profile = Project.objects.get(pk=api_project.profile_id)
+    api_project.profile = Project.objects.select_for_update().get(pk=api_project.profile_id)
     return api_project
 
 
