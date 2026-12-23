@@ -17,10 +17,15 @@ export default async function globalSetup(config: FullConfig) {
   }
   await Promise.all(
     workerProfiles().map(async (profile) => {
-      const state =
+      const logIn = () =>
         profile.lang === LANGUAGES.HE
-          ? await loginAndCaptureStateIL(hebrewSite, profile.user)
-          : await loginAndCaptureState(site, profile.user);
+          ? loginAndCaptureStateIL(hebrewSite, profile.user)
+          : loginAndCaptureState(site, profile.user);
+      // Tried twice, as stories are: one slow page here would cost every story of this machine.
+      const state = await logIn().catch((error) => {
+        console.warn(`[bdd-setup] ${profile.user.email}: ${error.message}\nTrying once more.`);
+        return logIn();
+      });
       if (!state.cookies.some((c: any) => c.name === 'sessionid' && c.value)) {
         throw new Error(`Logging in ${profile.user.email} gave no session cookie`);
       }

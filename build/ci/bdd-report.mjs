@@ -1,7 +1,10 @@
 // Turn the merged BDD results into the run's summary page, and decide pass or fail.
 //
-//   node build/ci/bdd-report.mjs <results.json> [--shards <expected> --blobs <found>] [--report-url <url>]
+//   node build/ci/bdd-report.mjs <results.json> [--expected <list.json>] [--shards <expected> --blobs <found>]
+//                                [--report-url <url>]
 //
+// <list.json> is `playwright test --list --reporter=json`: every story there is. One that is in no machine's
+// results (its machine failed before the stories began, say) is reported as not run, by name.
 // <results.json> is Playwright's JSON report, merged from every shard. A story that never ran counts
 // against the run just as a failure does: a green check has to mean that every story passed.
 import fs from 'node:fs';
@@ -9,7 +12,9 @@ import fs from 'node:fs';
 const [file, ...rest] = process.argv.slice(2);
 const opt = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
 
-const report = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { suites: [] };
+const read = (path) => (path && fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, 'utf8')) : { suites: [] });
+const report = read(file);
+const seen = new Set();
 const groups = { failed: [], notRun: [], flaky: [], skipped: [], passed: [] };
 
 const strip = (text) => (text ?? '').replace(/\u001b\[[0-9;]*m/g, '');
@@ -18,6 +23,9 @@ const cell = (text) => strip(text).replace(/\s+/g, ' ').replace(/\|/g, '\\|').re
 function visit(suite, feature) {
   for (const spec of suite.specs ?? []) {
     for (const test of spec.tests) {
+      const key = [test.projectName, feature, spec.title, spec.line].join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
       const ran = test.results.filter((r) => r.status !== 'skipped' && r.status !== 'interrupted');
       const skippedOnPurpose = (test.annotations ?? []).some((a) => a.type === 'skip' || a.type === 'fixme');
       const last = ran[ran.length - 1];
@@ -37,17 +45,21 @@ function visit(suite, feature) {
   for (const child of suite.suites ?? []) visit(child, child.title.endsWith('.js') ? '' : child.title);
 }
 for (const suite of report.suites) visit(suite, '');
+// Then the full list: anything not seen above has no result, so it lands in notRun.
+if (opt('--expected') && !fs.existsSync(opt('--expected'))) throw new Error(`No story list at ${opt('--expected')}`);
+for (const suite of read(opt('--expected')).suites) visit(suite, '');
 
 const total = Object.values(groups).reduce((n, g) => n + g.length, 0);
 const missing = Number(opt('--shards') ?? 0) - Number(opt('--blobs') ?? opt('--shards') ?? 0);
-const ok = total > 0 && !groups.failed.length && !groups.notRun.length && missing <= 0;
+const ok = total > 0 && !report.errors?.length && !groups.failed.length && !groups.notRun.length && missing <= 0;
 
 const out = [`## ${ok ? '✅' : '❌'} Behavior specs: ${groups.passed.length + groups.flaky.length} of ${total} passed`, ''];
 out.push('| Passed | Failed | Not run | Passed on retry | Skipped |', '|---|---|---|---|---|');
 out.push(`| ${groups.passed.length} | ${groups.failed.length} | ${groups.notRun.length} | ${groups.flaky.length} | ${groups.skipped.length} |`, '');
 if (missing > 0) {
-  out.push(`**${missing} of ${opt('--shards')} test machines sent no results**, so their stories are missing from these counts. See their job logs.`, '');
+  out.push(`**${missing} of ${opt('--shards')} test machines sent no results**. Their stories are under "Not run" below. See their job logs.`, '');
 }
+for (const e of report.errors ?? []) out.push(`**A test machine stopped with an error:** ${cell(e.message)}`, '');
 if (!total) out.push('**No story ran.** See the job logs.', '');
 if (opt('--report-url')) {
   out.push(`[Download the full report](${opt('--report-url')}) with screenshots and traces: unzip it, then \`npx playwright show-report <folder>\`.`, '');

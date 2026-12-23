@@ -51,6 +51,19 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+      - name: List every story
+        # So the report can name the stories of a test machine that failed before running them.
+        run: npm run -s bddgen && npx playwright test --config=playwright.bdd.config.ts --list --reporter=json > stories.json
+        env:
+          PLAYWRIGHT_WORKER_ACCOUNTS: 3
+          SANDBOX_URL: https://www.sefaria.test
+          SANDBOX_URL_IL: https://www.sefaria-il.test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bdd-stories-${{ github.run_attempt }}
+          path: stories.json
+          retention-days: 1
+
   specs:
     name: Specs (${{ matrix.shard }} of 6)
     runs-on: ubuntu-latest
@@ -130,6 +143,9 @@ jobs:
           pattern: bdd-blob-${{ github.run_attempt }}-*
           path: blobs
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: bdd-stories-${{ github.run_attempt }}
       - name: Merge the test machines' results
         run: |
           version=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)
@@ -146,5 +162,5 @@ jobs:
       - name: Summary
         run: >-
           node build/ci/bdd-report.mjs "$(find . -maxdepth 2 -name results.json | head -1)"
-          --shards "$SHARDS" --blobs "$(find blobs -name '*.zip' | wc -l)"
+          --expected stories.json --shards "$SHARDS" --blobs "$(find blobs -name '*.zip' | wc -l)"
           --report-url "${{ steps.html.outputs.artifact-url }}"
