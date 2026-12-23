@@ -8,7 +8,7 @@ import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import Sefaria from '../sefaria/sefaria';
 import { InterfaceText } from '../Misc';
-import { getFullPlace, getPlaceInBook, getPlaceUrl, getSignUpUrl } from './books';
+import { getBookTags, getFullPlace, getPlaceInBook, getPlaceUrl, getSignUpUrl } from './books';
 import { updateIconState, useIconState } from './iconState';
 import { SignInButtons } from './parts';
 
@@ -100,13 +100,31 @@ const useAutoClose = (shown, onClose) => {
 };
 
 const CloseButton = ({ onClick }) => (
-  <button type="button" className="clInterceptorClose" aria-label={Sefaria._('common.close')} onClick={onClick}>
+  <button
+    type="button"
+    className="clInterceptorClose"
+    aria-label={Sefaria._('common.close')}
+    onClick={onClick}
+    data-anl-event="message_dismissed:click"
+    data-anl-exit="close_button"
+  >
     <span className="clIcon clCloseIcon" aria-hidden="true" />
   </button>
 );
 CloseButton.propTypes = { onClick: PropTypes.func.isRequired };
 
-const Interceptor = ({ variant, labelledBy, fading = false, handlers = {}, spansPhone = false, onClose, children }) => {
+// `messageName`, `messageType`: for analytics
+const Interceptor = ({
+  variant,
+  labelledBy,
+  messageName,
+  messageType = 'popup',
+  fading = false,
+  handlers = {},
+  spansPhone = false,
+  onClose,
+  children,
+}) => {
   const position = useAnchorPosition();
   // The icon's circle shows while a prompt does, and fades out with it
   useEffect(() => {
@@ -126,6 +144,10 @@ const Interceptor = ({ variant, labelledBy, fading = false, handlers = {}, spans
       data-side={position.side}
       dir={Sefaria.interfaceLang === 'hebrew' ? 'rtl' : 'ltr'}
       style={position.style}
+      data-anl-event="message_presented:scrollIntoView"
+      data-anl-project="currently_learning"
+      data-anl-message_name={messageName}
+      data-anl-message_type={messageType}
       {...handlers}
     >
       <span className="clInterceptorPointer" aria-hidden="true" />
@@ -138,6 +160,8 @@ const Interceptor = ({ variant, labelledBy, fading = false, handlers = {}, spans
 Interceptor.propTypes = {
   variant: PropTypes.string.isRequired,
   labelledBy: PropTypes.string.isRequired,
+  messageName: PropTypes.string.isRequired,
+  messageType: PropTypes.string,
   fading: PropTypes.bool,
   handlers: PropTypes.object,
   spansPhone: PropTypes.bool, // under the reader bar (phones), run from gutter to gutter
@@ -160,6 +184,8 @@ const FirstReadNote = ({ onClose }) => {
     <Interceptor
       variant="clFirstRead"
       labelledBy="clFirstReadTitle"
+      messageName="first_read"
+      messageType="toast"
       fading={fading}
       handlers={handlers}
       onClose={onClose}
@@ -178,7 +204,7 @@ const FirstReadNote = ({ onClose }) => {
 FirstReadNote.propTypes = { onClose: PropTypes.func.isRequired };
 
 const WelcomeBackCard = ({ place, onGo, onClose }) => (
-  <Interceptor variant="clWelcome" labelledBy="clWelcomeTitle" spansPhone onClose={onClose}>
+  <Interceptor variant="clWelcome" labelledBy="clWelcomeTitle" messageName="welcome_back" spansPhone onClose={onClose}>
     <InterceptorTitle id="clWelcomeTitle">
       <InterfaceText>currently_learning.welcome.title</InterfaceText>
     </InterceptorTitle>
@@ -189,7 +215,15 @@ const WelcomeBackCard = ({ place, onGo, onClose }) => (
       </span>
       .
     </p>
-    <button type="button" className="sefaria-common-button auth-primary fullwidth clGo" onClick={onGo}>
+    <button
+      type="button"
+      className="sefaria-common-button auth-primary fullwidth clGo"
+      onClick={onGo}
+      data-anl-event="message_clicked:click"
+      data-anl-element_type="button"
+      data-anl-element_value="take_me_there"
+      {...getBookTags(place)}
+    >
       <InterfaceText>currently_learning.welcome.go_button</InterfaceText>
     </button>
     {Sefaria._uid ? (
@@ -204,7 +238,17 @@ const WelcomeBackCard = ({ place, onGo, onClose }) => (
       </p>
     ) : (
       <p className="clInterceptorHint">
-        <a className="clSignUpLink" href={getSignUpUrl()} onClick={onClose}>
+        <a
+          className="clSignUpLink"
+          href={getSignUpUrl()}
+          onClick={onClose}
+          data-signup-source="currently_learning_welcome_back"
+          data-anl-event="message_clicked:click"
+          data-anl-item_type="page"
+          data-anl-item_id="register"
+          data-anl-element_type="link"
+          data-anl-element_value="sign_up"
+        >
           <InterfaceText>currently_learning.welcome.signup_link</InterfaceText>
         </a>{' '}
         <InterfaceText>currently_learning.welcome.signup_after_link</InterfaceText>
@@ -227,6 +271,7 @@ const SignUpStep = ({ place, onClose }) => {
     <Interceptor
       variant="clSignUpStep"
       labelledBy="clSignUpStepTitle"
+      messageName="welcome_back_followup_signup"
       fading={fading}
       handlers={{ ...handlers, onClick }}
       spansPhone
@@ -239,7 +284,7 @@ const SignUpStep = ({ place, onClose }) => {
       <p className="clInterceptorBody">
         <InterfaceText>currently_learning.welcome.signup_step_title</InterfaceText>
       </p>
-      <SignInButtons />
+      <SignInButtons source="currently_learning_welcome_back_followup_signup" />
     </Interceptor>
   );
 };

@@ -22,6 +22,7 @@ import {
 } from './parts';
 
 const DROPDOWN_LIMIT = 5;
+const CLICK_EVENT = 'nav_clicked'; // for analytics
 
 const useRowsThatFit = (bodyRef, enabled, rowCount) => {
   // How many of the `rowCount` rows fit in `bodyRef` (the drawer's body, which takes the room under its title) above
@@ -60,7 +61,11 @@ const ListBody = ({ inDrawer = false }) => {
   if (!Sefaria.is_history_enabled || (!books && failed)) {
     return (
       <div className="clPanelBody">
-        {Sefaria.is_history_enabled ? <LoadError onRetry={retry} /> : <HistoryOffNote />}
+        {Sefaria.is_history_enabled ? (
+          <LoadError clickEvent={CLICK_EVENT} onRetry={retry} />
+        ) : (
+          <HistoryOffNote clickEvent={CLICK_EVENT} />
+        )}
       </div>
     );
   }
@@ -71,7 +76,7 @@ const ListBody = ({ inDrawer = false }) => {
         <SampleRows />
         {loggedIn && (
           <div className="clFooter">
-            <AllHistoryLink />
+            <AllHistoryLink clickEvent={CLICK_EVENT} />
           </div>
         )}
       </div>
@@ -83,7 +88,7 @@ const ListBody = ({ inDrawer = false }) => {
       <div className="clPanelBody">
         {items.length ? (
           <ul className="clList">
-            <CurrentlyLearningRow item={items[0]} />
+            <CurrentlyLearningRow item={items[0]} position={1} clickEvent={CLICK_EVENT} />
           </ul>
         ) : (
           <>
@@ -96,7 +101,7 @@ const ListBody = ({ inDrawer = false }) => {
           <p className="clSignUpPrompt">
             <InterfaceHtml id="currently_learning.logged_out_panel.signup_prompt" />
           </p>
-          <SignInButtons />
+          <SignInButtons source="currently_learning_history_menu" />
         </div>
       </div>
     );
@@ -113,13 +118,13 @@ const ListBody = ({ inDrawer = false }) => {
   return (
     <div className={classNames('clPanelBody', { clFitRows: fitsMany })} ref={bodyRef}>
       <ul className={classNames('clList', { clRowsCut: shown < items.length })}>
-        {items.slice(0, shown).map((item) => (
-          <CurrentlyLearningRow key={item.book} item={item} />
+        {items.slice(0, shown).map((item, i) => (
+          <CurrentlyLearningRow key={item.book} item={item} position={i + 1} clickEvent={CLICK_EVENT} />
         ))}
       </ul>
       {items.length === 1 && <EmptySlot className="clPanelSlot" />}
       <div className="clFooter">
-        <AllHistoryLink total={total} />
+        <AllHistoryLink clickEvent={CLICK_EVENT} total={total} />
       </div>
     </div>
   );
@@ -136,7 +141,12 @@ const CurrentlyLearningHeaderDropdown = () => {
       onOpen={() => setListOpen(true)}
       onClose={() => setListOpen(false)}
     >
-      <div className="currentlyLearning clDropdownPanel sans-serif" role="region" aria-labelledby="clDropdownTitle">
+      <div
+        className="currentlyLearning clDropdownPanel sans-serif"
+        role="region"
+        aria-labelledby="clDropdownTitle"
+        data-anl-nav_location="history_menu"
+      >
         <h2 className="clHeading" id="clDropdownTitle">
           <InterfaceText>currently_learning.title</InterfaceText>
         </h2>
@@ -171,7 +181,7 @@ const HistoryDrawer = ({ onClose }) => {
   };
 
   return ReactDOM.createPortal(
-    <div className="clDrawerBox">
+    <div className="clDrawerBox" data-anl-nav_location="history_menu">
       <div className="clDrawerScrim" onClick={onClose} />
       <div
         className="currentlyLearning clDrawer sans-serif"

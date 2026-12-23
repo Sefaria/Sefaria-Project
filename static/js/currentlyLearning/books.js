@@ -11,6 +11,19 @@ const getBookTitle = (item) => {
 
 const getBookCategory = (item) => item.category || Sefaria.index(item.book)?.categories?.[0] || '';
 
+// Analytics tags (data-anl-*) for a link or button to a book. `position`: its place in the list, from 1.
+const getBookTags = (item, position) => ({
+  'data-anl-item_type': 'book',
+  'data-anl-item_id': item.book,
+  // As select_content sends it when the book opens, so the two can be joined
+  'data-anl-content_type': Sefaria.index(item.book)?.primary_category || getBookCategory(item),
+  'data-anl-attributes': position && JSON.stringify({ position }),
+});
+
+// What a list of books shows, for its `attributes` tag. `total` is counted only up to RECENT_BOOKS_MAX + 1.
+const getListAttributes = (shown, total) =>
+  JSON.stringify(total ? { state: 'has_books', books_shown: shown, books_total: total } : { state: 'empty' });
+
 const stripTitle = (ref, title) =>
   title && ref?.startsWith(title) ? ref.slice(title.length).replace(/^[,\s]+/, '') : ref;
 
@@ -63,9 +76,11 @@ export {
   formatCount,
   formatDay,
   getBookCategory,
+  getBookTags,
   getBookTitle,
   getCurrentPath,
   getFullPlace,
+  getListAttributes,
   getPlaceInBook,
   getPlaceUrl,
   getSignUpUrl,

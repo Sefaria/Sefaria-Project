@@ -5,7 +5,7 @@ import classNames from 'classnames';
 import Sefaria from '../sefaria/sefaria';
 import { InterfaceText } from '../Misc';
 import { useIsPhone } from '../Hooks';
-import { useRecentBooks } from './books';
+import { getListAttributes, useRecentBooks } from './books';
 import { AllHistoryLink, CurrentlyLearningCard, CurrentlyLearningRow, EmptySlot, SignUpInvitation } from './parts';
 
 const HOMEPAGE_LIMIT = 3;
@@ -16,8 +16,8 @@ const HomeCards = ({ items, loggedIn }) => {
   const columnsLeft = HOMEPAGE_LIMIT - items.length;
   return (
     <ul className="clCards">
-      {items.map((item) => (
-        <CurrentlyLearningCard key={item.book} item={item} />
+      {items.map((item, i) => (
+        <CurrentlyLearningCard key={item.book} item={item} position={i + 1} />
       ))}
       {loggedIn ? (
         columnsLeft > 0 && <EmptySlot as="li" className="clCard" columns={columnsLeft} />
@@ -39,8 +39,8 @@ const HomeCards = ({ items, loggedIn }) => {
 const HomeRows = ({ items, loggedIn }) => (
   <>
     <ul className="clList">
-      {items.map((item) => (
-        <CurrentlyLearningRow key={item.book} item={item} compact />
+      {items.map((item, i) => (
+        <CurrentlyLearningRow key={item.book} item={item} position={i + 1} compact />
       ))}
     </ul>
     {!loggedIn && (
@@ -69,6 +69,11 @@ const CurrentlyLearning = () => {
     <section
       className={classNames('currentlyLearning clHome sans-serif', { clHomePhone: isPhone })}
       aria-labelledby="currentlyLearningHeading"
+      data-anl-event="section_viewed:scrollIntoView"
+      data-anl-page_type="home"
+      data-anl-section_name="currently_learning"
+      data-anl-section_position="1"
+      data-anl-attributes={getListAttributes(items.length, books.total)}
     >
       <div className="clHeader">
         <h2 className="clHeading" id="currentlyLearningHeading">
