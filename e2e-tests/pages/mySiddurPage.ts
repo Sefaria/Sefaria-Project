@@ -254,14 +254,27 @@ export class MySiddurPage extends HelperBase {
   }
 
   /**
-   * The sheet stays closed on this page. It would open on its own once the page has loaded and nothing covers
-   * it, so after the page is up this waits a moment (deliberate pacing, not a state wait) before checking.
+   * Waits until React has taken over the server-rendered page. My Siddur and the menu note decide whether to
+   * show by themselves as ReaderApp mounts, in the same task, so once this returns both have decided: a check
+   * that one is absent is then a real check, with no fixed wait.
    */
+  async waitForMount(): Promise<void> {
+    await this.page.waitForFunction(() => {
+      const el = document.querySelector('.readerControlsOuter, .bookPage');
+      return !!el && Object.keys(el).some((k) => /^__react(Props|EventHandlers|Fiber|InternalInstance)\$/.test(k));
+    }, null, { timeout: t(30000) });
+  }
+
+  /** The sheet stays closed on the page just loaded. */
   async expectStaysClosed(): Promise<void> {
-    await expect(this.page.locator('.readerControlsOuter, .bookPage').first()).toBeVisible({ timeout: t(30000) });
-    await this.page.waitForLoadState('load');
-    await this.page.waitForTimeout(t(2000));
+    await this.waitForMount();
     await expect(this.sheet).toHaveCount(0);
+  }
+
+  /** No note points to My Siddur in the menu on the page just loaded. */
+  async expectNoMenuNote(): Promise<void> {
+    await this.waitForMount();
+    await expect(this.menuNote).toHaveCount(0);
   }
 
   /** The nusachim offered, by the name the interface language shows, in order. */

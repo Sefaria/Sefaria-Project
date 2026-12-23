@@ -228,10 +228,7 @@ When('I close the note about My Siddur in the menu', async ({ visitor }) => {
 });
 
 Then('no note points to My Siddur in the menu', async ({ visitor }) => {
-  const my = await mySiddur(visitor);
-  await my.waitForReader();
-  await my.page.waitForTimeout(t(2000)); // the note would show as the page settles
-  await expect(my.menuNote).toHaveCount(0);
+  await (await mySiddur(visitor)).expectNoMenuNote();
 });
 
 When('I open My Siddur from the menu', async ({ visitor }) => {

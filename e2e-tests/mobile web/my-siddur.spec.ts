@@ -73,7 +73,7 @@ test.describe('My Siddur — logged out', () => {
     const [, pm] = await openAnonymous(context, TOC_URL, true);
     await skipUnlessFeatureIsLive(pm);
 
-    await expect(pm.onMySiddur().sheet).toHaveCount(0);
+    await pm.onMySiddur().expectStaysClosed();
   });
 
   test('Versions', async ({ context }) => {
@@ -106,7 +106,7 @@ test.describe('My Siddur — logged out', () => {
     await hideAllModalsAndPopups(page);
     await mySiddur.waitForReader();
     expect(await mySiddur.knownChoice()).toEqual(['sefard', SEFARD]);
-    await expect(mySiddur.sheet).toHaveCount(0);
+    await mySiddur.expectStaysClosed();
 
     // A later visit: the session cookies are gone, and My Siddur opens again.
     await mySiddur.endVisit();
@@ -129,7 +129,7 @@ test.describe('My Siddur — logged out', () => {
     await page.goto(PRAYER_URL);
     await hideAllModalsAndPopups(page);
     await mySiddur.waitForReader();
-    await expect(mySiddur.sheet).toHaveCount(0);
+    await mySiddur.expectStaysClosed();
   });
 });
 
@@ -277,7 +277,7 @@ test.describe('My Siddur — one account', () => {
     await hideAllModalsAndPopups(page);
     await mySiddur.waitForReader();
     expect(await mySiddur.knownChoice()).toEqual(['sefard', SEFARD]);
-    await expect(mySiddur.sheet).toHaveCount(0);
+    await mySiddur.expectStaysClosed();
 
     await mySiddur.clearSavedChoice();
   });
@@ -289,7 +289,7 @@ test.describe('My Siddur — flag off', () => {
     const mySiddur = pm.onMySiddur();
     test.skip(await mySiddur.isFeatureOn(), 'siddur_personalization is on in this environment');
 
-    await expect(mySiddur.sheet).toHaveCount(0);
+    await mySiddur.expectStaysClosed();
     await expect(mySiddur.settingsButton).toHaveCount(0);
   });
 });
