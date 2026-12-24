@@ -315,3 +315,5 @@ spec:
       DEVELOPER_SETTINGS_ENABLED: "True"
       DEVELOPER_SETTINGS_STAFF_ONLY: "False"
       TEST_MAILBOX_ENABLED: "False"
+      # Off until the llm worker handles scoring tasks again; until then the queue only fills Redis.
+      SHEET_SCORING_ENABLED: "False"
