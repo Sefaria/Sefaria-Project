@@ -85,6 +85,10 @@ if os.environ.get("E2E_BDD_SITE") == "1":
     CSRF_TRUSTED_ORIGINS += ["https://*.sefaria-il.test"]
     # The Google button shows only with a client id. Pressing it can't sign in.
     GOOGLE_SSO_CLIENT_ID = "e2e-no-such-client"
+    # Google's public test keys, so stories can sign up: the captcha shows, and accepts everyone.
+    # https://developers.google.com/recaptcha/docs/faq
+    RECAPTCHA_PUBLIC_KEY = "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"
+    RECAPTCHA_PRIVATE_KEY = "6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe"
     # Pages ask for banners and modals only when Strapi is set. The stories answer that request themselves;
     # nothing listens here, so any other request fails at once and the page shows none.
     STRAPI_LOCATION = "http://127.0.0.1"

@@ -201,10 +201,6 @@ async function logIn(visitor: Visitor, { historyOff = false } = {}): Promise<voi
   await page.waitForProfileRequests(); // leaving now could cut off the move
 }
 
-const NEEDS_SIGN_UP =
-  'needs sign-up of a new account in the test environment: registration is behind a captcha, so the story ' +
-  'cannot create an account (a captcha test key or a registration bypass for the test environment would do)';
-
 // Whatever a scenario changed on the shared account that later scenarios must not inherit.
 After(async ({ visitor }) => {
   if (!visitor.notes.historyOff && !visitor.notes.savedSomething) return;
@@ -902,7 +898,10 @@ Then('finishing brings me back to {string}', async ({ visitor }, path: string) =
 When('I sign up', async ({ visitor }) => {
   const page = await cl(visitor);
   await page.expectOnSignUpPage();
-  throw new Error(`"I sign up" ${NEEDS_SIGN_UP}`);
+  await (await visitor.pm()).onSignUpPage().signUpNewReader();
+  visitor.who = 'logged in';
+  await page.expectLoggedIn();
+  visitor.notes.prepared = true; // a new account has nothing to empty
 });
 
 Then('I am back on {string}', async ({ visitor }, path: string) => {
@@ -1011,7 +1010,11 @@ Then('the interface text {string} tab has a pen icon', async ({ visitor }, key: 
 });
 
 Then('I see one history list that loads more as I scroll', async ({ visitor }) => {
-  await (await cl(visitor)).expectOneListThatLoadsOnScroll();
+  // "I am logged in" says nothing of a history, and a list only loads more when it is longer than a page.
+  const page = await prepare(visitor);
+  await page.saveSheetReads(45);
+  await page.reload();
+  await page.expectOneListThatLoadsOnScroll();
 });
 
 // ---- First-read note -------------------------------------------------------------------------

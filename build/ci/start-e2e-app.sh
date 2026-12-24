@@ -141,6 +141,11 @@ for i in range(int(os.getenv("PLAYWRIGHT_WORKER_ACCOUNTS") or 0)):
         profile.settings["interface_language"] = language
         profile.save()
         print(f"worker {i}: created {email} (id {uid})")
+
+if os.getenv("E2E_BDD_SITE") == "1":
+    import runpy
+
+    runpy.run_path("build/ci/seed-bdd-sheets.py")
 PY
 # My Siddur (sc-49312): its behavior spec runs with the feature on, so this run's own database
 # turns on the siddur_personalization flag. Only this throwaway database: no shared or production

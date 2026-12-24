@@ -405,6 +405,16 @@ export class CurrentlyLearningPage extends HelperBase {
     await this.post('/api/profile/sync?no_return=1', { user_history: JSON.stringify(newestFirst), client: 'web' });
   }
 
+  /** Reads of `count` different public sheets, a minute apart: what Voices history lists. */
+  async saveSheetReads(count: number): Promise<void> {
+    const { sheets } = await this.get(`/api/sheets/all-sheets/${count}/0`);
+    if (sheets.length < count) throw new Error(`Only ${sheets.length} public sheets on this environment`);
+    const now = nowSeconds();
+    await this.saveAccountReads(
+      sheets.map(({ id }: any, i: number) => ({ ref: `Sheet ${id}`, at: now - 60 * (i + 1) }))
+    );
+  }
+
   async recentBooks(limit = 20): Promise<{ items: RecentBook[]; total: number }> {
     return this.get(`/api/profile/recent_books?limit=${limit}`);
   }
