@@ -12,7 +12,8 @@ import { MODULE_URLS } from '../constants';
  * ~8kB `Cookie:` header with sessionid, csrftoken, _ga and the rest; overrunning
  * it returns `400 Request Header Or Cookie Too Large` from nginx before Django
  * runs. `Sefaria._trimUserHistoryForCookie` caps the value at
- * `Sefaria.MAX_ANON_HISTORY_BYTES` before writing it.
+ * `Sefaria.MAX_ANON_HISTORY_BYTES` before writing it. It keeps one entry per
+ * book, the latest place in it, for the newest `Sefaria.ANON_HISTORY_MAX_BOOKS` books.
  *
  * These tests must run logged OUT — `saveUserHistory` only touches the cookie
  * when `Sefaria._uid` is falsy; a logged-in user POSTs to /api/profile/sync
@@ -46,52 +47,40 @@ test.describe('Library — logged-out user_history cookie', () => {
     await pm.onUserHistoryCookie().clearHistoryCookie();
   });
 
-  test('UHC-001: cookie stays between 2kB and 3kB after 40 history saves', async () => {
-    // 40 sequential saves, each waiting on its own Sefaria.getRef round-trip.
+  // Seven books, oldest first: two more than the cookie keeps.
+  const SEVEN_BOOKS = ['Genesis 3:1', 'Exodus 3:1', 'Leviticus 3:1', 'Numbers 3:1', 'Deuteronomy 3:1', 'Joshua 3:1', 'Judges 3:1'];
+
+  test('UHC-001: cookie keeps one entry per book, for the newest books, within the byte budget', async () => {
     test.setTimeout(t(120000));
 
-    await pm.onUserHistoryCookie().saveHistoryEntries(40);
+    await pm.onUserHistoryCookie().saveHistoryEntries(SEVEN_BOOKS);
 
-    const bytes = await pm.onUserHistoryCookie().cookieBytes();
-    const budget = await pm.onUserHistoryCookie().maxHistoryBytes();
-
+    const books = await pm.onUserHistoryCookie().cookieBooks();
+    const maxBooks = await pm.onUserHistoryCookie().maxBooks();
     // Upper bound is the contract: the trim must never let the value exceed the
     // budget. It is allowed to land exactly on it, so this is `<=`, not `<`.
-    // Lower bound proves the cookie actually filled up — a trim bug that dropped
-    // everything would also satisfy "under 3kB".
-    expect(bytes).toBeLessThanOrEqual(budget);
-    expect(bytes).toBeGreaterThan(2000);
+    expect(await pm.onUserHistoryCookie().cookieBytes()).toBeLessThanOrEqual(
+      await pm.onUserHistoryCookie().maxHistoryBytes()
+    );
+    expect(books).toHaveLength(maxBooks);
+    expect(new Set(books).size).toBe(books.length);
   });
 
-  test('UHC-002: cookie stops growing once the budget is reached', async () => {
+  test('UHC-002: a new place in a book replaces that book\'s entry and moves it to the front', async () => {
     test.setTimeout(t(120000));
 
-    await pm.onUserHistoryCookie().saveHistoryEntries(20);
-    const bytesAfter20 = await pm.onUserHistoryCookie().cookieBytes();
-    const countAfter20 = await pm.onUserHistoryCookie().cookieEntryCount();
+    await pm.onUserHistoryCookie().saveHistoryEntries(['Genesis 1:1', 'Exodus 1:1', 'Genesis 40:1']);
 
-    await pm.onUserHistoryCookie().saveHistoryEntries(20);
-    const bytesAfter40 = await pm.onUserHistoryCookie().cookieBytes();
-    const countAfter40 = await pm.onUserHistoryCookie().cookieEntryCount();
-    const budget = await pm.onUserHistoryCookie().maxHistoryBytes();
-
-    // Saving twice as much must not store twice as much: the cookie is capped,
-    // so entries are evicted rather than accumulated.
-    expect(bytesAfter40).toBeLessThanOrEqual(budget);
-    expect(countAfter40).toBeLessThanOrEqual(countAfter20 + 1);
-    expect(bytesAfter20).toBeGreaterThan(2000);
+    expect(await pm.onUserHistoryCookie().cookieRefs()).toEqual(['Genesis 40:1', 'Exodus 1:1']);
   });
 
-  test('UHC-003: newest entries are kept and oldest are evicted', async () => {
+  test('UHC-003: newest books are kept and oldest are evicted', async () => {
     test.setTimeout(t(120000));
 
-    await pm.onUserHistoryCookie().saveHistoryEntries(40);
+    await pm.onUserHistoryCookie().saveHistoryEntries(SEVEN_BOOKS);
     const refs = await pm.onUserHistoryCookie().cookieRefs();
+    const maxBooks = await pm.onUserHistoryCookie().maxBooks();
 
-    // saveHistoryEntries writes Genesis 1:1 .. Genesis 40:1 in order, so the
-    // most recent save must be at the head and the first must be long gone.
-    expect(refs[0]).toBe('Genesis 40:1');
-    expect(refs).not.toContain('Genesis 1:1');
-    expect(refs.length).toBeLessThan(40);
+    expect(refs).toEqual(SEVEN_BOOKS.slice(-maxBooks).reverse());
   });
 });

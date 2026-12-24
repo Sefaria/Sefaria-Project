@@ -25,15 +25,24 @@ const { MODULE_URLS } = require('./e2e-tests/constants');
 // Scenarios tagged @manual are documentation only and are never generated.
 const ALWAYS_EXCLUDED = 'not @manual';
 
-const bdd = (device: 'desktop' | 'mobile') =>
+// Features whose scenarios start from a clean test account (they reset the shared test user's history,
+// prompts and saved items). They run one scenario at a time, desktop first and then mobile, each scenario
+// cleaning the account before it starts. Everything else runs fully parallel.
+const ONE_AT_A_TIME = ['@sc-49385'].join(' or ');
+
+const bdd = (device: 'desktop' | 'mobile', oneAtATime: boolean) =>
   defineBddConfig({
     features: 'e2e-tests/feature-specs/features/**/*.feature',
     steps: 'e2e-tests/feature-specs/steps/**/*.ts',
-    outputDir: `.features-gen/${device}`,
+    outputDir: `.features-gen/${device}${oneAtATime ? '-one-at-a-time' : ''}`,
     // A feature line with no step definition fails generation and prints a ready-to-paste
     // snippet. That is the "red" state an engineer starts from (see feature-specs/README.md).
     missingSteps: 'fail-on-gen',
-    tags: device === 'mobile' ? `${ALWAYS_EXCLUDED} and @mobile` : `${ALWAYS_EXCLUDED} and not @mobile`,
+    tags: [
+      ALWAYS_EXCLUDED,
+      device === 'mobile' ? '@mobile' : 'not @mobile',
+      oneAtATime ? `(${ONE_AT_A_TIME})` : `not (${ONE_AT_A_TIME})`,
+    ].join(' and '),
   });
 
 export default defineConfig({
@@ -60,14 +69,29 @@ export default defineConfig({
   projects: [
     {
       name: 'chrome-bdd',
-      testDir: bdd('desktop'),
+      testDir: bdd('desktop', false),
       use: { ...devices['Desktop Chrome'] },
     },
     {
       // Sefaria's mobile chrome mounts below 843px; tag a scenario @mobile to run it here.
       name: 'chrome-bdd-mobile',
-      testDir: bdd('mobile'),
+      testDir: bdd('mobile', false),
       use: { ...devices['Pixel 5'] },
+    },
+    {
+      name: 'chrome-bdd-one-at-a-time',
+      testDir: bdd('desktop', true),
+      use: { ...devices['Desktop Chrome'] },
+      fullyParallel: false,
+      workers: 1,
+    },
+    {
+      name: 'chrome-bdd-mobile-one-at-a-time',
+      testDir: bdd('mobile', true),
+      use: { ...devices['Pixel 5'] },
+      fullyParallel: false,
+      workers: 1,
+      dependencies: ['chrome-bdd-one-at-a-time'],
     },
   ],
 });

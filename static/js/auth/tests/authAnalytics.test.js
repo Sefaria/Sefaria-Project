@@ -6,6 +6,8 @@ import {
   fireFlowStarted,
   persistPendingAttempt,
   persistActiveFlow,
+  persistSignupSource,
+  takeSignupSource,
   clearActiveFlow,
   clearPendingAttempt,
   resumePendingAuthAttempt,
@@ -268,5 +270,21 @@ describe('resumePendingAuthAttempt', () => {
   it('does nothing when neither a pending attempt nor an active flow is present', () => {
     resumePendingAuthAttempt();
     expect(window.gtag).not.toHaveBeenCalled();
+  });
+});
+
+describe('sign-up source kept over a page load', () => {
+  test('is taken once', () => {
+    persistSignupSource('some_button');
+    expect(takeSignupSource()).toBe('some_button');
+    expect(takeSignupSource()).toBeNull();
+  });
+
+  test('is dropped after a minute', () => {
+    const now = Date.now();
+    persistSignupSource('some_button');
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 61 * 1000);
+    expect(takeSignupSource()).toBeNull();
+    clock.mockRestore();
   });
 });
