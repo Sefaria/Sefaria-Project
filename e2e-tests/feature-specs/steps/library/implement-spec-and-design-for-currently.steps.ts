@@ -1255,7 +1255,10 @@ When('I save from a sheet in Voices', async ({ visitor }) => {
   await visitor.page();
   const page = await cl(visitor);
   await visitor.goto(visitor.urlFor('Voices', `/sheets/${await page.anySheetId()}`));
-  await page.clickFirstSaveButton();
+  // A sheet is saved from its Options menu
+  const sheet = (await visitor.pm()).onVoicesBookmarks();
+  await sheet.openSheetOptionsMenu();
+  await sheet.clickSheetSaveItem();
 });
 
 Then(

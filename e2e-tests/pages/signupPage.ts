@@ -34,11 +34,11 @@ export class SignUpPage extends HelperBase{
      * Only where the site uses Google's test captcha, so never on a site with real readers.
      */
     async signUpNewReader(): Promise<void> {
+        await this.clickContinueWithEmail(); // returns once the page's code is running, so the key is known
         const key = await this.page.evaluate(() => (window as any).Sefaria?.recaptchaSiteKey);
         if (key !== CAPTCHA_TEST_KEY) {
             throw new Error("Signing up needs a site with Google's test captcha key (build/ci/local_settings_e2e.py)");
         }
-        await this.clickContinueWithEmail();
         const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         await this.fillNewUser(`playwright+sign-up-${unique}@sefaria-e2e.test`, `Pw-${unique}-e2e!`, 'Playwright', 'Reader');
         const captcha = this.page.frameLocator('#auth-captcha-slot iframe[title="reCAPTCHA"]').getByRole('checkbox');
