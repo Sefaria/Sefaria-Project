@@ -1,0 +1,101 @@
+.dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgb(17 24 39 / 25%);
+  color: #1f2937;
+  font-family: var(--font-en-system, Roboto, system-ui, sans-serif);
+}
+
+.dialog::backdrop {
+  background: rgb(17 24 39 / 40%);
+}
+
+.title {
+  margin: 0 0 1rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.input:focus {
+  border-color: #612854;
+  outline: 2px solid rgb(97 40 84 / 20%);
+}
+
+.hint,
+.text {
+  margin: 0;
+  color: #4b5563;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.secondary,
+.primary,
+.danger {
+  min-height: 36px;
+  padding: 0 1rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.secondary {
+  border-color: #d1d5db;
+  background: #fff;
+  color: #1f2937;
+}
+
+.primary {
+  background: #612854;
+  color: #fff;
+}
+
+.danger {
+  background: #b91c1c;
+  color: #fff;
+}
+
+.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secondary:focus-visible,
+.primary:focus-visible,
+.danger:focus-visible {
+  outline: 2px solid #118cfd;
+  outline-offset: 2px;
+}

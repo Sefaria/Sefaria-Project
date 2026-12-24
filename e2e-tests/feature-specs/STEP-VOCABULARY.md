@@ -15,9 +15,11 @@ that is not a key stays plain text.
 | --------------------------------------------------------- | ------------------------------------------------ |
 | `Given I am a logged-out visitor`                         | Anonymous visitor (the default)                  |
 | `Given I am logged in`                                    | Logged in as the standard test user              |
+| `Given I am logged in as staff`                           | Logged in as the staff (admin) test user         |
 | `Given the interface language is English` / `Hebrew`      | Interface language                               |
 | `When I open the Library page {path}`                     | Go to a path on the Library, e.g. `"/Genesis.1"` |
 | `When I open the Voices page {path}`                      | Go to a path on Voices, e.g. `"/topics"`         |
+| `When I open the Developers page {path}`                  | Go to a path on the developer portal             |
 | `When I click the {name} link`                            | Click a link by its visible name                 |
 | `When I click the {name} button`                          | Click a button by its visible name               |
 | `Then I see {text}` / `And then I see {text}`             | Some text is visible on the page                 |
@@ -26,3 +28,13 @@ that is not a key stays plain text.
 | `Then I see a button {name}`                              | Same as `I see a {name} button`                  |
 | `Then the address contains {text}`                        | The URL contains this text                       |
 | `Then the page title contains {text}`                     | The browser tab title contains this text         |
+
+## The developer portal
+
+`Developers` is the third site, at `developers.<domain>`, e.g.
+`When I open the Developers page "/reference/get-v3-texts"`. It is English only, so
+`Given the interface language is Hebrew` does not change it.
+
+`Given I am logged in as staff` is for stories about the portal's editor, which only staff can
+reach. Stories about editing never really save: the steps intercept saves and publishes, because
+every pull request's sandbox shares one database.
