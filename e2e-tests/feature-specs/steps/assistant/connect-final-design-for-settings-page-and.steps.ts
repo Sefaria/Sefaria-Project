@@ -266,10 +266,6 @@ Given('the {string} dialog is open', async ({ visitor }, title: string) => {
   await settings.expectFocus(text(visitor, 'developer.common.cancel.button'));
 });
 
-When('I press Escape', async ({ visitor }) => {
-  await (await settingsPage(visitor)).pressEscape();
-});
-
 Then('the dialog is closed', async ({ visitor }) => {
   await (await settingsPage(visitor)).expectDialogClosed();
 });

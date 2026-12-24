@@ -101,12 +101,12 @@ export class VoicesBookmarksPage extends HelperBase {
   /** The Save/Remove item inside the open Options dropdown. */
   private get sheetSaveItem(): Locator {
     return this.sheetOptionsMenu.locator('.dropdownItem', {
-      has: this.page.locator('img[src*="bookmark"]'),
+      has: this.page.locator('img[src*="lucide_star"]'),
     });
   }
 
   private get sheetSaveItemImg(): Locator {
-    return this.sheetSaveItem.locator('img[src*="bookmark"]');
+    return this.sheetSaveItem.locator('img[src*="lucide_star"]');
   }
 
   /** The save-confirmation modal message ("Saved sheet." / "Sheet no longer saved."). */

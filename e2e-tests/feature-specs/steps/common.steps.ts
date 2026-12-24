@@ -52,6 +52,10 @@ When('I click the {string} button', async ({ visitor }, name: string) => {
     .click();
 });
 
+When('I press Escape', async ({ visitor }) => {
+  await (await visitor.page()).keyboard.press('Escape');
+});
+
 // ---- What the visitor sees ---------------------------------------------------------------
 
 // Interface text with a {placeholder} left open (a time) matches any text there, as a whole line.

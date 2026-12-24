@@ -18,6 +18,7 @@ MONGO_IMAGE=${MONGO_IMAGE:-mongo:4.4}
 WORK=${WORK:-/mnt/test-mongo}
 PORT=${PORT:-27017}
 CONTAINER=${CONTAINER:-test-mongo}
+MONGO_ARGS=${MONGO_ARGS:-}   # extra mongod options
 
 phase() { echo "::group::$1"; PHASE_START=$(date +%s); }
 done_phase() { echo "$1 took $(( $(date +%s) - PHASE_START ))s"; echo "::endgroup::"; }
@@ -29,7 +30,7 @@ if ! mkdir -p "$WORK/data" "$WORK/dump" 2>/dev/null; then
 fi
 
 phase "Start $MONGO_IMAGE"
-docker run -d --name "$CONTAINER" -p "127.0.0.1:$PORT:27017" -v "$WORK/data:/data/db" "$MONGO_IMAGE" >/dev/null
+docker run -d --name "$CONTAINER" -p "127.0.0.1:$PORT:27017" -v "$WORK/data:/data/db" "$MONGO_IMAGE" ${MONGO_ARGS:-} >/dev/null
 for _ in $(seq 1 60); do
   docker exec "$CONTAINER" mongo --quiet --eval 'db.runCommand({ping: 1}).ok' 2>/dev/null | grep -q 1 && break
   sleep 1
