@@ -25,12 +25,14 @@ const { MODULE_URLS } = require('./e2e-tests/constants');
 // Scenarios tagged @manual are documentation only and are never generated.
 const ALWAYS_EXCLUDED = 'not @manual';
 
-// Features whose scenarios start from a clean test account (they reset the shared test user's history,
-// prompts and saved items). They run one scenario at a time, desktop first and then mobile, each scenario
-// cleaning the account before it starts. Everything else runs fully parallel.
-const ONE_AT_A_TIME = ['@sc-49385'].join(' or ');
+// Features whose scenarios can't overlap, because each one resets data they share (the test
+// account's history, say). List the feature's tag here, e.g. '@sc-12345'. Their projects have
+// `workers: 1`, so a project's scenarios never overlap, and desktop and mobile never overlap each
+// other: in CI the whole run has one worker, elsewhere mobile waits for desktop.
+const ONE_AT_A_TIME: string[] = ['@sc-49385'];
+const ONE_AT_A_TIME_TAGS = `(${ONE_AT_A_TIME.join(' or ')})`;
 
-const bdd = (device: 'desktop' | 'mobile', oneAtATime: boolean) =>
+const bdd = (device: 'desktop' | 'mobile', oneAtATime = false) =>
   defineBddConfig({
     features: 'e2e-tests/feature-specs/features/**/*.feature',
     steps: 'e2e-tests/feature-specs/steps/**/*.ts',
@@ -41,20 +43,40 @@ const bdd = (device: 'desktop' | 'mobile', oneAtATime: boolean) =>
     tags: [
       ALWAYS_EXCLUDED,
       device === 'mobile' ? '@mobile' : 'not @mobile',
-      oneAtATime ? `(${ONE_AT_A_TIME})` : `not (${ONE_AT_A_TIME})`,
+      ...(ONE_AT_A_TIME.length ? [oneAtATime ? ONE_AT_A_TIME_TAGS : `not ${ONE_AT_A_TIME_TAGS}`] : []),
     ].join(' and '),
   });
+
+const oneAtATimeProjects = () => [
+  {
+    name: 'chrome-bdd-one-at-a-time',
+    testDir: bdd('desktop', true),
+    use: { ...devices['Desktop Chrome'] },
+    workers: 1,
+  },
+  {
+    name: 'chrome-bdd-mobile-one-at-a-time',
+    testDir: bdd('mobile', true),
+    use: { ...devices['Pixel 5'] },
+    workers: 1,
+    // Not in CI: a dependency runs in full in every shard, which would undo the sharding.
+    dependencies: process.env.CI ? [] : ['chrome-bdd-one-at-a-time'],
+  },
+];
 
 export default defineConfig({
   outputDir: './e2e-tests/e2e-test-logs/bdd-results',
   globalSetup: './e2e-tests/global-setup.ts',
+  // Also what lets --shard split one feature's scenarios; without it a feature is never split.
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   timeout: t(50000),
   expect: { timeout: t(10000) },
   // One retry in CI: a story that only passes on the third try is not a trustworthy gate.
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  // Keep this at 1: CI gets its parallelism from shards (e2e-job in continuous.yaml), each with its
+  // own database, and one worker is what keeps ONE_AT_A_TIME features from overlapping there.
+  workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI
     ? [['github'], ['html', { outputFolder: 'playwright-report-bdd', open: 'never' }]]
     : [['list', { printSteps: true }]],
@@ -69,29 +91,15 @@ export default defineConfig({
   projects: [
     {
       name: 'chrome-bdd',
-      testDir: bdd('desktop', false),
+      testDir: bdd('desktop'),
       use: { ...devices['Desktop Chrome'] },
     },
     {
       // Sefaria's mobile chrome mounts below 843px; tag a scenario @mobile to run it here.
       name: 'chrome-bdd-mobile',
-      testDir: bdd('mobile', false),
+      testDir: bdd('mobile'),
       use: { ...devices['Pixel 5'] },
     },
-    {
-      name: 'chrome-bdd-one-at-a-time',
-      testDir: bdd('desktop', true),
-      use: { ...devices['Desktop Chrome'] },
-      fullyParallel: false,
-      workers: 1,
-    },
-    {
-      name: 'chrome-bdd-mobile-one-at-a-time',
-      testDir: bdd('mobile', true),
-      use: { ...devices['Pixel 5'] },
-      fullyParallel: false,
-      workers: 1,
-      dependencies: ['chrome-bdd-one-at-a-time'],
-    },
+    ...(ONE_AT_A_TIME.length ? oneAtATimeProjects() : []),
   ],
 });

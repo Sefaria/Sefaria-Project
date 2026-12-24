@@ -232,7 +232,8 @@ for url in https://www.sefaria.test/texts https://voices.sefaria.test/; do
   [ "$code" = 200 ] || { echo "::error::$url never returned 200"; tail -80 "$WORK/gunicorn.log" "$WORK/node.log"; exit 1; }
 done
 # Server-side rendered pages arrive with the reader app already in the HTML.
-curl -s --cacert "$WORK/tls.crt" https://www.sefaria.test/texts | grep -q 'class="readerApp' \
+# Not grep -q: it exits at the first match, and curl's broken pipe then fails the check (pipefail).
+curl -s --cacert "$WORK/tls.crt" https://www.sefaria.test/texts | grep 'class="readerApp' > /dev/null \
   || { echo "::error::/texts was not server-side rendered"; tail -50 "$WORK/node.log"; exit 1; }
 echo "server-side rendering: ok"
 done_phase "pages"

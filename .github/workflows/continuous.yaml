@@ -539,6 +539,13 @@ jobs:
     needs: [ changes ]
     if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    # The BDD stories are split across these runners, each with its own site, database and accounts.
+    # To change the count, edit only this list. Every runner costs its own 7-10 minutes of setup.
+    # Shard 1 also runs the @pr suite. `needs.e2e-job.result` is a success only if every shard passed.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     # Each slow step has its own timeout below, so a hang fails that step and the logs are still
     # uploaded; this is the backstop.
     timeout-minutes: 60
@@ -613,12 +620,16 @@ jobs:
           SKIP_WEBPACK: '1'   # built above, while Mongo was restoring
       - name: BDD story tests (blocking)
         id: bdd
-        timeout-minutes: 8
-        run: npm run test:bdd
+        timeout-minutes: 15
+        # A shard with no stories passes, and so would every shard if there were no stories at all.
+        # The unsharded --list fails in that case ("No tests found").
+        run: |
+          npm run test:bdd -- --list --reporter=list
+          npm run test:bdd -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Chrome @pr core journeys
         id: pr_suite
-        # After the BDD step even if it failed, but only when the site is up.
-        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        # Once per run, on shard 1. After the BDD step even if it failed, but only when the site is up.
+        if: ${{ !cancelled() && matrix.shard == 1 && steps.start.outcome == 'success' }}
         # The @pr subset of @sanity: core journeys that work on the runner's site (see
         # e2e-tests/Sanity/README.md §6a). Starts non-blocking: failures are a warning only until
         # the repo variable E2E_PR_BLOCKING is set to 'true'.
@@ -630,13 +641,13 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
       - name: Note non-blocking @pr failure
         if: ${{ !cancelled() && steps.pr_suite.outcome == 'failure' && vars.E2E_PR_BLOCKING != 'true' }}
-        run: echo "::warning::Chrome @pr core journeys failed (not blocking because E2E_PR_BLOCKING is not 'true'). See the playwright-reports artifact."
+        run: echo "::warning::Chrome @pr core journeys failed (not blocking because E2E_PR_BLOCKING is not 'true'). See the playwright-reports-*-shard-1 artifact."
       - name: Upload Playwright reports and server logs
         # always(): also after a timeout or cancellation, which is when the logs matter most.
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-reports-${{ github.run_id }}
+          name: playwright-reports-${{ github.run_id }}-shard-${{ matrix.shard }}
           path: |
             playwright-report-bdd/
             playwright-report-pr/
