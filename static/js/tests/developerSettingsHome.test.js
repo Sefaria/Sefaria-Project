@@ -146,6 +146,26 @@ describe('the home page', () => {
     expect(screen.queryByText(/monthly limit/i)).toBeNull();
     expect(screen.queryByText(/%/)).toBeNull();
   });
+
+  it('shows the monthly usage the API sends, with a chip near the limit', () => {
+    const usage = { semanticSearch: { used: 94000, limit: 100000, resetsAt: '2027-01-10T00:00:00Z' } };
+    openHome({ projects: [project(1, { keys: [key(1)], usage })] });
+    expect(screen.getByText("94% of project's monthly limit")).toBeTruthy();
+    const help = screen.getByRole('link', { name: /About monthly limits/ });
+    expect(help.getAttribute('href')).toMatch(/^https:\/\/help\.sefaria\.org\//);
+    expect(help.getAttribute('target')).toBe('_blank');
+    expect(screen.getByText('Almost at the limit')).toBeTruthy();
+    expect(screen.queryByText(/Cauldron test settings/i)).toBeNull();
+  });
+
+  it('still lets a project at its monthly limit add a key', async () => {
+    const usage = { semanticSearch: { used: 100000, limit: 100000, resetsAt: '2027-01-10T00:00:00Z' } };
+    openHome({ projects: [project(1, { keys: [key(1)], usage })] });
+    expect(screen.getByText('Limit reached')).toBeTruthy();
+    expect(button('Add key').getAttribute('aria-disabled')).toBeNull();
+    await click(button('Add key'));
+    expect(heading(/Create an API key for Project 1/)).toBeTruthy();
+  });
 });
 
 describe('a new project', () => {
