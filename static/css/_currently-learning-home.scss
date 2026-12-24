@@ -1,0 +1,221 @@
+// The homepage section: cards on desktop and tablets, one line per text on phones.
+
+.currentlyLearning.clHome {
+  margin: 0 0 var(--spacing-4xlarge);
+
+  // Each card spans four rows of the cards' grid (title, place, day, Continue), so they line up across the cards
+  // whatever the titles' lengths
+  .clCards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-large);
+
+    // One row of two: a third text, or the slot beside two, is left out
+    @include breakpoint(tablet) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      > :nth-child(n + 3) {
+        display: none;
+      }
+    }
+  }
+
+  .clCard {
+    position: relative;
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    justify-items: start;
+    align-content: start;
+    min-width: 0;
+    padding: var(--spacing-medium) var(--spacing-large) var(--spacing-large);
+    border: var(--border-width-thin) solid var(--border-default);
+    border-top: $category-bar solid var(--border-default); // the text's category color, set inline
+    background: var(--surface-page);
+
+    &:has(.clContinue:focus-visible) {
+      @include action-focus-ring(var(--spacing-2xsmall));
+    }
+
+    .clTitle {
+      @include two-lines;
+
+      margin: 0;
+      padding-top: var(--spacing-xsmall);
+      font-size: var(--serif-body-font-size);
+      font-weight: 400;
+      line-height: 1.25;
+      color: var(--text-primary);
+      text-transform: none;
+      letter-spacing: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .clPlace {
+      @include one-line;
+
+      justify-self: stretch;
+      margin: var(--spacing-xsmall) 0 0;
+      font-size: var(--sans-serif-small-font-size);
+      color: var(--text-secondary);
+    }
+
+    .clDay {
+      margin: var(--spacing-2xsmall) 0 0;
+      font-size: var(--sans-serif-small-font-size);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    // "Continue →": no fill or border; its link covers the whole card, the color bar included
+    .clContinue {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--spacing-xsmall);
+      align-self: end;
+      min-height: $tap-target;
+      padding: 0 var(--spacing-medium);
+      margin-top: var(--spacing-medium);
+      margin-inline-start: calc(-1 * var(--spacing-medium)); // the word lines up with the card's other text
+      margin-bottom: calc(-1 * var(--spacing-medium)); // the tap target reaches into the card's bottom padding
+      border-radius: var(--radius-xsmall);
+      font-size: var(--sans-serif-small-font-size);
+      font-weight: 600;
+      color: var(--action-primary);
+      white-space: nowrap;
+
+      &,
+      * {
+        text-decoration: none;
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: calc(-1 * $category-bar) 0 0;
+      }
+
+      &:focus-visible {
+        outline: none; // the card shows the focus ring
+      }
+
+      .clArrow {
+        width: var(--icon-medium);
+        height: var(--icon-medium);
+      }
+    }
+
+    &:hover .clContinue {
+      color: var(--action-primary-hover);
+
+      span {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  // The slot over the columns left beside the cards: the empty slot, or the sign-up card when logged out
+  .clEmptySlot,
+  .clSignUpSlot {
+    @include placeholder-box;
+
+    display: flex;
+    grid-column: span var(--cl-columns, 1);
+
+    @include breakpoint(tablet) {
+      grid-column: auto;
+    }
+  }
+
+  .clSignUpSlot {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .clSignUpSlotTitle {
+    margin: 0;
+    font-size: var(--serif-body-font-size);
+    line-height: 1.25;
+    color: var(--text-primary);
+  }
+
+  .clSignUpSlotLine,
+  .clSignUpLine {
+    @include small-text(var(--text-secondary));
+
+    a {
+      @include text-link;
+    }
+  }
+
+  .clSignUpSlotLine {
+    margin: var(--spacing-small) 0 0;
+  }
+
+  // Phones: a pale band from edge to edge, with one line per text, "{title} {place}", and hairlines between them
+  &.clHomePhone {
+    margin: 0 calc(-1 * var(--spacing-large)) var(--spacing-3xlarge);
+    padding: var(--spacing-medium) var(--spacing-large) var(--spacing-xsmall);
+    background: var(--surface-subtle);
+
+    .clHeader {
+      margin-bottom: var(--spacing-small);
+    }
+
+    // Keeps its tap area but overhangs the heading's line, so the header is no taller
+    a.clAllHistory {
+      margin-block: calc((1lh - #{$tap-target}) / 2);
+    }
+
+    .clRow {
+      &:last-of-type {
+        border-bottom: none;
+      }
+
+      .clRowLink {
+        padding: 0 var(--spacing-small) 0 0;
+      }
+
+      // Stops short of the hairlines, so each text's stripe reads on its own
+      .clStripe {
+        margin-block: var(--spacing-small);
+      }
+
+      .clRowText {
+        flex-direction: row;
+        justify-content: flex-start;
+        align-items: baseline;
+        align-self: center;
+        gap: var(--spacing-small);
+        padding-block: var(--spacing-medium);
+        text-align: start;
+      }
+
+      // The title shrinks first, but keeps its first characters (--cl-title-kept, set per row); only then is a very
+      // long place cut too, at its end
+      .clTitle {
+        @include one-line;
+
+        display: block;
+        flex: 0 1 auto;
+      }
+
+      .clMeta {
+        flex: none;
+        max-width: calc(100% - var(--cl-title-kept, 8) * 10px - 10px - var(--spacing-small));
+        height: auto;
+      }
+    }
+
+    .clSignUpLine {
+      margin: var(--spacing-xsmall) 0 0;
+      padding: var(--spacing-small) 0;
+    }
+  }
+}

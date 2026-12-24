@@ -1,4 +1,4 @@
-"""The email that tells the Powered by Sefaria team a project is waiting for review: new, or made public."""
+"""The email that tells the Powered by Sefaria team a project needs review."""
 
 import logging
 
@@ -25,35 +25,39 @@ def admin_change_path(request, profile_id):
     return index.rstrip("/") + "/" + change[len(index) :].lstrip("/")
 
 
-def submission_context(request, api_project, submitted_at, made_public=False):
+def _one_line(value):
+    """What a submitter typed, on one line, so it can't pass for another row of the email or for its admin link."""
+    return " ".join((value or "").split())
+
+
+def submission_context(request, api_project, submitted_at):
     profile = api_project.profile
     contact_email = api_project.contact_email
     return {
-        "project_name": profile.project_name,
-        "submitter_name": profile.creator,
+        "project_name": _one_line(profile.project_name),
+        "submitter_name": _one_line(profile.creator),
         "submitter_email": profile.creator_email,
         "contact_email": contact_email if contact_email and contact_email != profile.creator_email else "",
-        "organization": profile.organization,
-        "project_link": profile.project_link,
+        "organization": _one_line(profile.organization),
+        "project_link": _one_line(profile.project_link),
         "admin_url": request.build_absolute_uri(admin_change_path(request, profile.pk)),
         "submitted_at": submitted_at,
-        "made_public": made_public,
     }
 
 
-def send_submission_email(request, api_project_id, submitted_at, made_public=False):
+def send_submission_email(request, api_project_id, submitted_at):
     """
-    Sends one email to settings.POWERED_BY_SUBMISSION_EMAIL. made_public: an existing project went from private
-    to public, rather than a new project being submitted. Runs after the save commits, so a failure is logged and
-    never reaches the submitter.
+    Sends one email to settings.POWERED_BY_SUBMISSION_EMAIL, the same for a new project and for a private one made
+    public. Runs after the save commits, so a failure is logged and never reaches the submitter. The scheduled task
+    that posts approved projects to Slack finds these emails by their subject and reads the fields and admin link.
     """
     recipient = getattr(settings, "POWERED_BY_SUBMISSION_EMAIL", "")
     if not recipient:
         return
     try:
         api_project = ApiProject.objects.select_related("profile").get(pk=api_project_id)
-        context = submission_context(request, api_project, submitted_at, made_public)
-        # Header values must be one line; a project name can carry newlines.
+        context = submission_context(request, api_project, submitted_at)
+        # Header values must be one line; the template file ends with a newline.
         subject = " ".join(render_to_string("developer/powered_by_submission_subject.txt", context).split())
         message = EmailMultiAlternatives(
             subject,

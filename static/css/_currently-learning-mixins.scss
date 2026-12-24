@@ -1,0 +1,82 @@
+// Shared by the "Currently learning" partials (currently-learning.scss).
+
+$tap-target: var(--spacing-5xlarge); // 44px
+$category-bar: var(--spacing-xsmall); // the bar in a text's category color, on cards and rows
+
+// The browser's own ring, as on the site header's other icons
+@mixin focus-ring {
+  outline: revert;
+}
+
+@mixin action-focus-ring($offset) {
+  outline: var(--border-width-thick) solid var(--action-primary);
+  outline-offset: $offset;
+}
+
+@mixin one-line {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@mixin two-lines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+@mixin icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $tap-target;
+  height: $tap-target;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: var(--icon-large);
+  color: var(--icon-muted);
+}
+
+@mixin text-link {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+
+@mixin small-text($color) {
+  font-size: var(--sans-serif-small-font-size);
+  line-height: 1.45;
+  color: $color;
+}
+
+// A box for what's to come: pale, dashed, with the bar a text's category color would take
+@mixin placeholder-box {
+  background: var(--surface-subtle);
+  border: var(--border-width-thin) dashed var(--border-default);
+  border-top: $category-bar solid var(--border-default);
+}
+
+// The round sign-in buttons (auth/SignupOptions): `$size` circles with `$icon-size` icons, `$target` apart from the
+// rows around them
+@mixin sign-in-sizes($size, $icon-size, $target: $size) {
+  --lc-signup-option-size: #{$size};
+  --lc-signup-icon-size: #{$icon-size};
+  --lc-signup-apple-icon-size: #{$icon-size};
+
+  .sefaria-signup-options-buttons {
+    gap: calc(var(--spacing-2xlarge) + #{$target} - #{$size});
+    padding: calc((#{$target} - #{$size}) / 2);
+  }
+}
+
+// An icon file drawn in the text's color
+@mixin icon-mask($file) {
+  /* stylelint-disable property-no-vendor-prefix -- keep -webkit- fallbacks for older Safari */
+  -webkit-mask: url('/static/icons/#{$file}') center / contain no-repeat;
+  mask: url('/static/icons/#{$file}') center / contain no-repeat;
+  /* stylelint-enable property-no-vendor-prefix */
+}

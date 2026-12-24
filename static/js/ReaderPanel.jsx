@@ -47,6 +47,7 @@ import { ElasticSearchQuerier } from './ElasticSearchQuerier';
 import { SheetsHomePage } from './sheets/SheetsHomePage';
 import { TopicsLandingPage } from './TopicLandingPage/TopicsLandingPage';
 import ReaderDisplayOptionsMenu from './ReaderDisplayOptionsMenu';
+import { CurrentlyLearningMobileButton } from './currentlyLearning/HistoryList';
 import GuideOverlay from './GuideOverlay';
 import { BookshelfStar } from './Bookshelf';
 import { shouldUseEditor } from './sefaria/sheetsUtils';
@@ -1202,6 +1203,7 @@ class ReaderPanel extends Component {
           projectId={this.state.developerProjectId}
           accountSettings={this.state.accountSettings}
           initialDeveloper={this.state.developer}
+          chatbotProps={this.props.chatbotProps}
           setTab={this.setSettingsTab.bind(this)}
           setProjectId={this.setDeveloperProjectId.bind(this)}
         />
@@ -1671,13 +1673,24 @@ class ReaderControls extends Component {
       </div>
     );
 
+    // In the single-panel layout the reader's controls stand in for the site header, which has the history icon;
+    // CSS hides it wherever the site header shows (wider than a phone).
+    const showCurrentlyLearning = !this.props.multiPanel && Sefaria.activeModule === Sefaria.LIBRARY_MODULE;
     let leftControls =
       hideHeader || connectionsHeader ? null : (
         <div className="leftButtons">
-          {this.props.multiPanel ? <CloseButton onClick={this.props.closePanel} /> : null}
-          {this.props.multiPanel ? null : <MenuButton onClick={this.props.openMobileNavMenu} />}
-          {this.props.multiPanel ? null : <MySiddurMenuNote anchorSelector=".readerNavMenuMenuButton" />}
-          <SaveButton placeholder={true} />
+          {this.props.multiPanel ? (
+            <>
+              <CloseButton onClick={this.props.closePanel} />
+              {/* Balances the save button on the right, so the title stays centered. */}
+              <SaveButton placeholder={true} />
+            </>
+          ) : (
+            <>
+              <MenuButton onClick={this.props.openMobileNavMenu} />
+              <MySiddurMenuNote anchorSelector=".readerNavMenuMenuButton" />
+            </>
+          )}
         </div>
       );
 
@@ -1699,19 +1712,22 @@ class ReaderControls extends Component {
       hideHeader || connectionsHeader ? null : (
         <div className="rightButtons">
           {this.props.showGuide && <GuideButton onShowGuide={this.props.showGuide} tooltip={true} />}
-          {siddurBook ? (
-            <SaveButton placeholder={true} />
-          ) : this.props.historyObject &&
-            this.props.historyObject.ref &&
-            this.props.historyObject.ref.startsWith('Sheet') ? (
-            <SaveButton
-              historyObject={this.props.historyObject}
-              tooltip={true}
-              toggleSignUpModal={this.props.toggleSignUpModal}
-            />
-          ) : (
-            <BookshelfStar book={this.props.currentBook()} />
-          )}
+          {showCurrentlyLearning && <CurrentlyLearningMobileButton />}
+          {/* On phones saving is in the resources panel. */}
+          {this.props.multiPanel &&
+            (siddurBook ? (
+              <SaveButton placeholder={true} />
+            ) : this.props.historyObject &&
+              this.props.historyObject.ref &&
+              this.props.historyObject.ref.startsWith('Sheet') ? (
+              <SaveButton
+                historyObject={this.props.historyObject}
+                tooltip={true}
+                toggleSignUpModal={this.props.toggleSignUpModal}
+              />
+            ) : (
+              <BookshelfStar book={this.props.currentBook()} />
+            ))}
           <DropdownMenu
             positioningClass="readerDropdownMenu"
             buttonComponent={displaySettingsButton}
