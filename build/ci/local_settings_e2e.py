@@ -8,6 +8,7 @@ production.
 Read from the environment (start-e2e-app.sh exports them):
   E2E_WORK         the job's work directory: SQLite database and collected static files
   E2E_SECRET_KEY   per-run random key, shared by every process of the run (migrate, gunicorn)
+  E2E_CHATBOT_USER_ID_SECRET  per-run random key that signs the Library Assistant user token
   E2E_AUTOCOMPLETE '0' leaves search autocomplete out, for suites that never use it: building its tables
                    is most of the site's startup time. On unless set.
   E2E_BDD_SITE     '1' for the behavior specs (.github/workflows/bdd-specs.yaml): what production has and
@@ -22,6 +23,10 @@ WORK = os.environ["E2E_WORK"]
 
 DEBUG = False
 SECRET_KEY = os.environ["E2E_SECRET_KEY"]
+# Pages give a signed-in user with the Library Assistant on a token for the assistant's server, and only when
+# this is set (the example settings leave it unset). The settings stories answer that server with a fake
+# (e2e-tests/support/assistantSettingsFake.ts), so the key only has to exist.
+CHATBOT_USER_ID_SECRET = os.environ["E2E_CHATBOT_USER_ID_SECRET"]
 DATABASES = {
     **DATABASES,  # noqa: F405
     "default": {**DATABASES["default"], "NAME": os.path.join(WORK, "db.sqlite")},  # noqa: F405

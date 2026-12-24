@@ -16,6 +16,7 @@ import {
   ReaderPanelContext,
   AdContext,
   StrapiDataProvider,
+  PageCoverProvider,
   ExampleComponent,
   StrapiDataContext,
   LibraryAssistantContext,
@@ -38,6 +39,7 @@ import {
   MobileAppPage,
 } from './StaticPages';
 import UpdatesPanel from './UpdatesPanel';
+import { chatbotApiBaseUrl } from './chatbotApi';
 import { SignUpModal, InterruptingMessage, Banner, CookiesNotification } from './Misc';
 import Button from './common/Button';
 import GoogleOneTap from './auth/GoogleOneTap';
@@ -52,6 +54,7 @@ import SignupOptions from './auth/SignupOptions';
 import CurrentlyLearningPrompts from './currentlyLearning/Prompts';
 import { isAuthPath, withNext, nextFromPath, resolveInitialAuthState } from './auth/utils.js';
 import { resumePendingAuthAttempt, takeSignupSource } from './auth/authAnalytics.js';
+import { trackNavClick } from './uiAnalytics';
 
 // The signup source of the Library Assistant's sign-up options (its login prompt, once a
 // logged-out visitor's free answers are used up).
@@ -154,6 +157,8 @@ class ReaderApp extends Component {
       editorSaveState: 'saved',
       notificationCount: props.notificationCount || 0,
       showAuth,
+      // The Library Assistant settings tab switched the assistant off: hide the widget now, without a reload.
+      assistantTurnedOff: false,
       authPath,
       // A direct/typed-URL/bookmarked arrival at /register has no clicked element and
       // legitimately has no attributable source, unless the button that led here kept one.
@@ -166,10 +171,18 @@ class ReaderApp extends Component {
   setEditorSaveState = (nextState) => {
     this.setState({ editorSaveState: nextState });
   };
-  handleAuthNavigate = (path, source = null, view = null) => {
+  // Called by the Library Assistant settings tab once the on/off setting is saved. Off hides the widget at once; on
+  // only clears the flag, because a token for the widget arrives with the next page load.
+  setAssistantTurnedOff(turnedOff) {
+    this.setState({ assistantTurnedOff: !!turnedOff });
+  }
+  handleAuthNavigate = (path, source = null, view = null, { closePanels = false } = {}) => {
     // Hide the sign up modal and show the auth page, with the given path and source, on the
-    // given view (AuthPage's initialView; its choose card when null).
-    this.setState({ showAuth: true, authPath: path, authSource: source, authView: view, showSignUpModal: false });
+    // given view (AuthPage's initialView; its choose card when null). `closePanels` closes the panels as on a fresh
+    // /login, so a reader who comes from a text on mobile gets the site header there; Back returns to the text, since
+    // its history entry keeps the panels.
+    const authState = { showAuth: true, authPath: path, authSource: source, authView: view, showSignUpModal: false };
+    this.setState(closePanels ? { ...authState, panels: [] } : authState);
   };
   authNext() {
     // Where to return after logging in. If the auth page is already open, keep its own `next`
@@ -753,7 +766,10 @@ class ReaderApp extends Component {
             hist.mode = 'calendars';
             break;
           case 'settings':
-            if (state.settingsTab === 'developer') {
+            if (state.settingsTab === 'library-assistant') {
+              hist.title = Sefaria.getPageTitle('assistant_settings.page.title');
+              hist.url = 'settings/library-assistant';
+            } else if (state.settingsTab === 'developer') {
               /* Blind-pass N11 (Penina, 2026-12-09): the tab titles use the settings tabs' own strings, so they're in
                  Hebrew in the Hebrew interface. */
               hist.title = Sefaria.getPageTitle('developer.frame.developer_tab.label');
@@ -2410,6 +2426,9 @@ class ReaderApp extends Component {
     this.setSinglePanelState({ menuOpen: 'translationsPage', translationsSlug: slug });
   }
   toggleMobileNavMenu() {
+    if (!this.state.mobileNavMenuOpen) {
+      trackNavClick('header', 'menu', 'mobile_menu');
+    }
     this.setState({ mobileNavMenuOpen: !this.state.mobileNavMenuOpen });
   }
   toggleLanguageInFirstPanel() {
@@ -2753,7 +2772,11 @@ class ReaderApp extends Component {
     // login and registration screens, which logged-out visitors reach from the assistant itself;
     // it comes back once they leave them.
     const displayChatbot =
-      this.props.chatbot_enabled && isLibraryModule && !this.state.showAuth && !chatbotHiddenByRemoteConfig;
+      this.props.chatbot_enabled &&
+      isLibraryModule &&
+      !this.state.showAuth &&
+      !chatbotHiddenByRemoteConfig &&
+      !this.state.assistantTurnedOff;
     const header = (
       <Header
         multiPanel={this.props.multiPanel}
@@ -2832,11 +2855,18 @@ class ReaderApp extends Component {
         <div className={classes} style={style} key={key}>
           <ReaderPanel
             openPanelAt={this.openPanelAt}
+            onAuthNavigate={this.handleAuthNavigate}
             updateSearchState={updateSearchState}
             resetSearchFilters={resetSearchFilters}
             panelPosition={i}
             initialState={panel}
             interfaceLang={this.props.interfaceLang}
+            chatbotProps={{
+              chatbot_user_token: this.props.chatbot_user_token,
+              chatbot_version: this.props.chatbot_version,
+              chatbot_api_base_url: this.props.chatbot_api_base_url,
+              onAssistantToggled: (on) => this.setAssistantTurnedOff(!on),
+            }}
             setCentralState={setPanelState}
             multiPanel={this.props.multiPanel}
             onSegmentClick={onSegmentClick}
@@ -2918,9 +2948,7 @@ class ReaderApp extends Component {
     var interfaceLangClass = `interface-${this.props.interfaceLang}`;
     classDict[interfaceLangClass] = true;
     var classes = classNames(classDict);
-    const chatBotApiBaseUrl = this.props.chatbot_version
-      ? `https://${this.props.chatbot_version}.ai-server.coolifydev.sefaria.org/api`
-      : this.props.chatbot_api_base_url;
+    const chatBotApiBaseUrl = chatbotApiBaseUrl(this.props);
 
     return (
       // The Strapi context is put at the highest level of scope so any component or children within ReaderApp can use the static content received
@@ -2928,70 +2956,72 @@ class ReaderApp extends Component {
       <StrapiDataProvider>
         <AdContext.Provider value={this.getUserContext()}>
           <LibraryAssistantContext.Provider value={!!displayChatbot}>
-            <div id="readerAppWrap">
-              <Button href="#main" className="skip-link">
-                {Sefaria._('reader_app.skip_to_main_content')}
-              </Button>
-              <InterruptingMessage />
-              <Banner onClose={this.setContainerMode} />
-              <GoogleOneTap googleClientId={Sefaria.googleClientId} />
-              <div className={classes} onClick={this.handleInAppLinkClick}>
-                {header}
-                <main id="main" role="main">
-                  {this.state.showAuth ? (
-                    <AuthPage
-                      initialPath={this.state.authPath}
-                      authSource={this.state.authSource}
-                      initialView={this.state.authView}
-                      resetValid={this.props.authResetValid}
-                      onNavigate={this.handleAuthNavigate}
-                    />
-                  ) : (
-                    <div className="panelContainer">{panels}</div>
+            <PageCoverProvider>
+              <div id="readerAppWrap">
+                <Button href="#main" className="skip-link">
+                  {Sefaria._('reader_app.skip_to_main_content')}
+                </Button>
+                <InterruptingMessage />
+                <Banner onClose={this.setContainerMode} />
+                <GoogleOneTap googleClientId={Sefaria.googleClientId} />
+                <div className={classes} onClick={this.handleInAppLinkClick}>
+                  {header}
+                  <main id="main" role="main">
+                    {this.state.showAuth ? (
+                      <AuthPage
+                        initialPath={this.state.authPath}
+                        authSource={this.state.authSource}
+                        initialView={this.state.authView}
+                        resetValid={this.props.authResetValid}
+                        onNavigate={this.handleAuthNavigate}
+                      />
+                    ) : (
+                      <div className="panelContainer">{panels}</div>
+                    )}
+                    {displayChatbot && (
+                      <lc-chatbot
+                        user-id={this.props.chatbot_user_token || undefined}
+                        api-base-url={chatBotApiBaseUrl}
+                        origin={this.props.chatbot_origin}
+                        is-moderator={this.props.is_moderator || undefined}
+                        placement="right"
+                        default-open={true}
+                        mode="floating" //this simply defines the initial mode which can be toggled by the user
+                        max-input-chars={this.props.chatbot_max_input_chars}
+                        max-prompts={this.props.chatbot_max_prompts}
+                        interface-lang={Sefaria._getShortInterfaceLang()}
+                        anon-free-answers={this.props.chatbot_anon_free_answers ?? undefined}
+                        // A logged-in user's saved "Hide Ask button" choice; absent when logged out
+                        hide-launcher={
+                          this.state.chatbotHideLauncher == null ? undefined : String(this.state.chatbotHideLauncher)
+                        }
+                        design-system-preview={this.props.design_system_preview || undefined}
+                      >
+                        {!Sefaria._uid && (
+                          // Shown in the assistant's login prompt (its signup-options slot). They stay in
+                          // this page's DOM, so Sefaria's own sign-in code and styles work as usual.
+                          <div slot="signup-options">
+                            <SignupOptions
+                              source={CHATBOT_SIGNUP_SOURCE}
+                              featureName={CHATBOT_SIGNUP_SOURCE}
+                              next={this.authNext()}
+                              onEmailClick={this.handleChatbotEmailSignup}
+                            />
+                          </div>
+                        )}
+                      </lc-chatbot>
+                    )}
+                  </main>
+                  {signUpModal}
+                  <CookiesNotification />
+                  {Sefaria.activeModule === Sefaria.LIBRARY_MODULE && (
+                    // The panels are laid out right to left in Hebrew, so the first is always the main one.
+                    <CurrentlyLearningPrompts panel={this.state.panels[0]} openURL={this.openURL} />
                   )}
-                  {displayChatbot && (
-                    <lc-chatbot
-                      user-id={this.props.chatbot_user_token || undefined}
-                      api-base-url={chatBotApiBaseUrl}
-                      origin={this.props.chatbot_origin}
-                      is-moderator={this.props.is_moderator || undefined}
-                      placement="right"
-                      default-open={true}
-                      mode="floating" //this simply defines the initial mode which can be toggled by the user
-                      max-input-chars={this.props.chatbot_max_input_chars}
-                      max-prompts={this.props.chatbot_max_prompts}
-                      interface-lang={Sefaria._getShortInterfaceLang()}
-                      anon-free-answers={this.props.chatbot_anon_free_answers ?? undefined}
-                      // A logged-in user's saved "Hide Ask button" choice; absent when logged out
-                      hide-launcher={
-                        this.state.chatbotHideLauncher == null ? undefined : String(this.state.chatbotHideLauncher)
-                      }
-                      design-system-preview={this.props.design_system_preview || undefined}
-                    >
-                      {!Sefaria._uid && (
-                        // Shown in the assistant's login prompt (its signup-options slot). They stay in
-                        // this page's DOM, so Sefaria's own sign-in code and styles work as usual.
-                        <div slot="signup-options">
-                          <SignupOptions
-                            source={CHATBOT_SIGNUP_SOURCE}
-                            featureName={CHATBOT_SIGNUP_SOURCE}
-                            next={this.authNext()}
-                            onEmailClick={this.handleChatbotEmailSignup}
-                          />
-                        </div>
-                      )}
-                    </lc-chatbot>
-                  )}
-                </main>
-                {signUpModal}
-                <CookiesNotification />
-                {Sefaria.activeModule === Sefaria.LIBRARY_MODULE && (
-                  // The panels are laid out right to left in Hebrew, so the first is always the main one.
-                  <CurrentlyLearningPrompts panel={this.state.panels[0]} openURL={this.openURL} />
-                )}
+                </div>
+                <BannerImpressionProbe />
               </div>
-              <BannerImpressionProbe />
-            </div>
+            </PageCoverProvider>
           </LibraryAssistantContext.Provider>
         </AdContext.Provider>
       </StrapiDataProvider>

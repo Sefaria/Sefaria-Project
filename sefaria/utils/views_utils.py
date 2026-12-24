@@ -6,6 +6,17 @@ from fnmatch import fnmatch
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from django.conf import settings
+from django.utils.http import url_has_allowed_host_and_scheme
+
+
+def safe_next_url(request, next_url, default="/"):
+    """`next_url` when it stays on the request's own host, else `default`, so a crafted ?next= cannot send a reader
+    off the site."""
+    if next_url and url_has_allowed_host_and_scheme(
+        url=next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return next_url
+    return default
 
 
 def add_query_param(url, param, value=""):

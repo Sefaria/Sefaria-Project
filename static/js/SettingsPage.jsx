@@ -35,6 +35,9 @@ import Select from './common/Select.jsx';
 import { DropdownMenu, DropdownMenuItemWithCallback } from './common/DropdownMenu.jsx';
 import ErrorBanner from './auth/ErrorBanner.jsx';
 import { requiredFieldValidate } from './auth/utils';
+import LibraryAssistantSettings from './LibraryAssistantSettings';
+import LibraryAssistantStar from './LibraryAssistantStar';
+import { useDialogKeys } from './common/useDialogKeys';
 
 /* Interface strings by Weblate key ("developer." keys). tK renders both languages; vK returns the current one. */
 const eBi = (id, params = {}) => {
@@ -284,11 +287,6 @@ const InfoTip = ({ fieldId, wide, icon = 'info', above = false, interactive = fa
   );
 };
 
-/* Escape closes, and the given button takes focus when the dialog opens. */
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/* A modal dialog: focus moves in on open and back on close, Tab stays inside, and Escape closes it. */
 /* True at the header's phone breakpoint (842px and below), updating on resize. It starts false and is set after
    load, so the first render matches the server's; false on the server and in tests. */
 const E_PHONE_QUERY = '(max-width: 842px)';
@@ -358,47 +356,6 @@ const ETipWrap = ({ children }) => {
     </span>
   );
 };
-const useDialogKeys = (focusRef, onEscape) => {
-  useEffect(() => {
-    const opener = typeof document !== 'undefined' ? document.activeElement : null;
-    if (focusRef.current) {
-      focusRef.current.focus();
-    }
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        onEscape();
-        return;
-      }
-      if (e.key !== 'Tab' || !focusRef.current) {
-        return;
-      }
-      const dialog = focusRef.current.closest('[role="dialog"], [role="alertdialog"]');
-      const focusable = dialog ? Array.from(dialog.querySelectorAll(FOCUSABLE)) : [];
-      if (!focusable.length) {
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!dialog.contains(document.activeElement)) {
-        e.preventDefault();
-        first.focus();
-      } else if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      if (opener && opener.isConnected && typeof opener.focus === 'function') {
-        opener.focus();
-      }
-    };
-  }, []);
-};
 
 /* One entry per settings section; a new section also needs a panel in SettingsPage and a URL in urls_library.py and
    ReaderApp's history. */
@@ -408,6 +365,12 @@ const SETTINGS_TABS = [
     url: '/settings/account',
     label: eBi('developer.frame.account_tab.label'),
     shortLabel: eBi('developer.frame.account_tab.short_label'),
+  },
+  {
+    tab: 'library-assistant',
+    url: '/settings/library-assistant',
+    label: eBi('developer.frame.library_assistant_tab.label'),
+    shortLabel: eBi('developer.frame.library_assistant_tab.short_label'),
   },
   {
     tab: 'developer',
@@ -432,7 +395,9 @@ const SETTINGS_TAB_ICONS = {
   ],
 };
 const SettingsTabIcon = ({ tab }) =>
-  SETTINGS_TAB_ICONS[tab] ? (
+  tab === 'library-assistant' ? (
+    <LibraryAssistantStar className="settingsNavIcon" />
+  ) : SETTINGS_TAB_ICONS[tab] ? (
     <svg
       className="settingsNavIcon"
       viewBox="0 0 24 24"
@@ -523,8 +488,8 @@ const AgentInstructions = () => (
         another account later. Press &quot;Continue&quot; [save-project].
       </li>
       <li>
-        Create an API key. Enter an &quot;API key name&quot; (at most 100 characters). Leave the &quot;Limit this key to
-        your website&quot; switch off unless the key is going into a web page&apos;s code (see below). Press
+        Create an API key. Enter an &quot;API key name&quot; (at most 100 characters). Leave the &quot;Restrict this key
+        to your website&quot; switch off unless the key is going into a web page&apos;s code (see below). Press
         &quot;Create API key&quot; [create-key]. Creating the key takes a few seconds, then the page shows the
         user&apos;s projects and keys.
       </li>
@@ -547,12 +512,12 @@ const AgentInstructions = () => (
       </li>
       <li>Send the key in the x-api-key header of each request to the Sefaria API.</li>
       <li>
-        &quot;Limit to website&quot; is a switch in each key&apos;s row. When it is on, Sefaria accepts the key only
+        &quot;Restrict to website&quot; is a switch in each key&apos;s row. When it is on, Sefaria accepts the key only
         from web pages on the project&apos;s website and its subdomains, and refuses it everywhere else (403
         origin_not_allowed), including requests that send no Origin header. Turn it on only for a key that is going into
         a web page&apos;s code. Leave it off for a key used from a server, a script, an app or an AI tool, including
         your own calls. If the project has no website, turning the switch on asks for one; &quot;Add website&quot;
-        [add-website] adds one at any time. Removing a project&apos;s website turns this limit off for its keys.
+        [add-website] adds one at any time. Removing a project&apos;s website turns this restriction off for its keys.
       </li>
       <li>
         If the account&apos;s email address changes, a &quot;Confirm your email address&quot; banner appears. Existing
@@ -777,6 +742,16 @@ const EXIcon = ({ size } = {}) =>
     <React.Fragment>
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </React.Fragment>,
+    size
+  );
+/* Lucide "circle-question-mark", sized like the other resource-link icons. */
+const ELearnIcon = ({ size } = {}) =>
+  eLucide(
+    <React.Fragment>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <path d="M12 17h.01" />
     </React.Fragment>,
     size
   );
@@ -1099,7 +1074,21 @@ const EEntry = ({ onStart, withConfirm, confirmDone, share }) => {
             {tK('developer.welcome.get_started.button')}
           </button>
           <p className="devE-links">
-            {/* Leading icon only, like the home's header links. */}
+            {/* Leading icon only, like the home's header links. "Learn about API keys" comes first: it is the
+                easier starting point than the technical docs. */}
+            <a
+              className="devE-docs"
+              href={vK('developer.common.site_security_learn_more.url')}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => DeveloperAnalytics.clicked('learn_api_keys', { elementType: 'link' })}
+            >
+              <ELearnIcon size={12} />
+              {tK('developer.common.api_keys_learn.link')}
+              <span className="sr-only">
+                {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
+              </span>
+            </a>
             <a
               className="devE-docs"
               href={vK('developer.common.api_docs.url')}
@@ -1704,7 +1693,7 @@ const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCr
   );
 };
 
-/* "Limit to website" while creating a key: off by default, since a key used from a server or an AI tool must stay
+/* "Restrict to website" while creating a key: off by default, since a key used from a server or an AI tool must stay
    unlimited. Without a project website, turning it on asks for one here and saves it to the project. */
 const EKeyRestrictField = ({ project, on, setOn, site, setSite, siteError, setSiteError }) => {
   const host = websiteHost(project.websiteUrl);
@@ -1884,7 +1873,7 @@ const EWaiting = ({ dots }) => (
   />
 );
 
-/* Removing a project's website turns off "Limit to website" on its keys, so say so before saving. Keeping the
+/* Removing a project's website turns off "Restrict to website" on its keys, so say so before saving. Keeping the
    website is the main action, since removing it can open those keys to any site. */
 /* Changing the website of a project with limited keys asks first too: change names the new site, and Cancel only
    closes the window. */
@@ -2183,7 +2172,7 @@ const EDeleteKeyDialog = ({ apiKey, onDelete, onCancel }) => {
   );
 };
 
-/* Turning on "Limit to website" when the project has no website: say why, ask for the website here, save it to the
+/* Turning on "Restrict to website" when the project has no website: say why, ask for the website here, save it to the
    project, then limit the key. */
 const ELimitKeyDialog = ({ project, apiKey, run, onDone, onCancel }) => {
   /* Without a key it's the plain "Add your website" window, opened from the project row's Add website. */
@@ -3865,7 +3854,7 @@ const EHome = ({
                                 }
                               />
                             </span>
-                            {/* Phone cards have no column header, so Learn more sits under "Limit to website".
+                            {/* Phone cards have no column header, so Learn more sits under "Restrict to website".
                                 Hidden at desktop widths (s2.css). */}
                             <a
                               className="devE-inlineLink devE-limitLearn"
@@ -4487,6 +4476,20 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
             </span>
           </ETipWrap>
         )}
+        {/* After the Publish action and before the technical docs: the easier starting point. */}
+        <a
+          className="devE-docs"
+          href={vK('developer.common.site_security_learn_more.url')}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => DeveloperAnalytics.clicked('learn_api_keys', { elementType: 'link' })}
+        >
+          <ELearnIcon size={12} />
+          {tK('developer.common.api_keys_learn.link')}
+          <span className="sr-only">
+            {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
+          </span>
+        </a>
         <a
           className="devE-docs"
           href={vK('developer.common.api_docs.url')}
@@ -5165,7 +5168,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
   const [translationLanguage, setTranslationLanguage] = useState(settings.translationLanguagePreference);
   const [readingHistory, setReadingHistory] = useState(settings.readingHistory === false ? 'false' : 'true');
   const [textualCustom, setTextualCustom] = useState(settings.textualCustom);
-  const [libraryAssistant, setLibraryAssistant] = useState(settings.libraryAssistantEnabled ? 'true' : 'false');
   /* The warning belongs to the moment the visitor picks Off, not to a setting that was already Off on load. */
   const [warnReadingHistory, setWarnReadingHistory] = useState(false);
 
@@ -5173,7 +5175,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
      a second save should only re-fetch the calendars if it changed again. */
   const saved = useRef({
     interfaceLanguage: settings.interfaceLanguage,
-    libraryAssistant: settings.libraryAssistantEnabled ? 'true' : 'false',
     translationLanguage: settings.translationLanguagePreference,
     textualCustom: settings.textualCustom,
   });
@@ -5203,13 +5204,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
         translation_language_preference_suggested: true,
       },
     };
-    // Only send library_assistant when the toggle was actually changed. The toggle
-    // renders the *effective* value, so submitting it unconditionally would persist
-    // the setting for users whose profiles don't carry the key yet — and a profile
-    // that has the key is skipped by the opt-out migration.
-    if (libraryAssistant !== saved.current.libraryAssistant) {
-      profile.settings.library_assistant = libraryAssistant === 'true';
-    }
     // see trans pref in cookie in case user is logged out
     if (profile.settings.translation_language_preference) {
       $.cookie('translation_language_preference', profile.settings.translation_language_preference, { path: '/' });
@@ -5226,7 +5220,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
       }
       rememberAccountSettings({
         emailNotifications,
-        libraryAssistantEnabled: libraryAssistant === 'true',
         ...(torahSpecific
           ? {
               interfaceLanguage,
@@ -5243,8 +5236,8 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
       if (languageChanged) {
         Sefaria.track.setInterfaceLanguage('interface language account settings', interfaceLanguage);
       }
-      // Interface language or Library Assistant changed → reload (interface language affects RTL/LTR and server-rendered content; the assistant needs a fresh chatbot_user_token and script tag)
-      if (languageChanged || libraryAssistant !== saved.current.libraryAssistant) {
+      // Interface language changed → reload (it affects RTL/LTR and server-rendered content)
+      if (languageChanged) {
         window.location.reload();
         return;
       }
@@ -5436,24 +5429,6 @@ const AccountTab = ({ settings, socialProviders, onEmailChanged, onSessionEnded 
           </React.Fragment>
         ) : null}
 
-        {/* The Library Assistant is a plain user setting, shown to every logged-in user. Its
-            value is the effective one: users who are on through the pre-migration rule carry
-            no setting key yet. */}
-        <SettingSection
-          id="libraryAssistantSetting"
-          label={<InterfaceText text={{ en: 'Library Assistant', he: 'עוזר הספרייה' }} />}
-        >
-          <SettingToggle
-            optionClass="doubleOption"
-            value={libraryAssistant}
-            onChange={setLibraryAssistant}
-            options={[
-              { value: 'true', content: <InterfaceText text={{ en: 'On', he: 'פעיל' }} /> },
-              { value: 'false', content: <InterfaceText text={{ en: 'Off', he: 'כבוי' }} /> },
-            ]}
-          />
-        </SettingSection>
-
         <div id="username-change" className="section">
           <label className="control-elem">
             <InterfaceText text={{ en: 'Login Method', he: 'אמצעי התחברות' }} />
@@ -5574,7 +5549,7 @@ const CONFIRMATION_MAX_POLL_MS = 60 * 1000;
 const CONFIRMATION_LINK_MS = 3 * 24 * 60 * 60 * 1000;
 const SETUP_MS = 1200;
 
-const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTab, setProjectId }) => {
+const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, chatbotProps, setTab, setProjectId }) => {
   const [developerHome, setDeveloperHome] = useState(0);
   /* Restored from the back/forward cache, the page has no fresh props: it reuses the settings it last remembered, or
      reloads when it remembers nothing. */
@@ -5624,6 +5599,18 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
       setSessionEnded(true);
     }
     window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
+  };
+
+  /* The Library Assistant tab saved the assistant's on/off: tell ReaderApp (it hides or shows the widget at once) and
+     keep the remembered settings, for Back and Forward and for a remount of the tab, in step with it. */
+  const assistantChanged = (on) => {
+    if (chatbotProps && chatbotProps.onAssistantToggled) chatbotProps.onAssistantToggled(on);
+    if (latestSettings.account) rememberAccountSettings({ libraryAssistantEnabled: on });
+    // Between pagehide and resumeAccount the settings are held aside: a save that lands then must reach them too,
+    // or resuming would put the old value back.
+    if (pausedSettings.current) pausedSettings.current = { ...pausedSettings.current, libraryAssistantEnabled: on };
+    if (pageMounted.current)
+      setSettings((current) => (current ? { ...current, libraryAssistantEnabled: on } : current));
   };
 
   /* Brings back the account content that pagehide took down, as it was when the page left. */
@@ -5935,6 +5922,16 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
         onSessionEnded={endSession}
       />
     ),
+    'library-assistant': (
+      <LibraryAssistantSettings
+        chatbot_user_token={chatbotProps && chatbotProps.chatbot_user_token}
+        chatbot_version={chatbotProps && chatbotProps.chatbot_version}
+        chatbot_api_base_url={chatbotProps && chatbotProps.chatbot_api_base_url}
+        libraryAssistantEnabled={!!settings.libraryAssistantEnabled}
+        active={tab === 'library-assistant'}
+        onAssistantChanged={assistantChanged}
+      />
+    ),
     developer: !verified ? (
       <div className="devPocPage">
         {verifyFailed ? (
@@ -5983,7 +5980,7 @@ const SettingsPage = ({ tab, projectId, accountSettings, initialDeveloper, setTa
             />
             <div className="settingsPanels">
               {tabs.map((t) => (
-                <div key={t.tab} className="settingsPanel" hidden={tab !== t.tab}>
+                <div key={t.tab} className="settingsPanel" data-tab={t.tab} hidden={tab !== t.tab}>
                   {panels[t.tab]}
                 </div>
               ))}

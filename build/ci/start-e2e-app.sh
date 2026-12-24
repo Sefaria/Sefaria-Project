@@ -64,11 +64,14 @@ if ! mkdir -p "$WORK" 2>/dev/null; then
   as_root chown -R "$(id -u):$(id -g)" "$WORK"
 fi
 
-# The settings live in build/ci/local_settings_e2e.py; it reads these two from the environment. The key is
-# kept in a file so both stages use the same one.
+# The settings live in build/ci/local_settings_e2e.py; it reads these three from the environment. The keys
+# are kept in files so both stages use the same ones.
 export E2E_WORK="$WORK"
-[ -s "$WORK/secret-key" ] || head -c 32 /dev/urandom | base64 > "$WORK/secret-key"
+for key in secret-key chatbot-user-id-secret; do
+  [ -s "$WORK/$key" ] || head -c 32 /dev/urandom | base64 > "$WORK/$key"
+done
 export E2E_SECRET_KEY="${E2E_SECRET_KEY:-$(cat "$WORK/secret-key")}"
+export E2E_CHATBOT_USER_ID_SECRET="${E2E_CHATBOT_USER_ID_SECRET:-$(cat "$WORK/chatbot-user-id-secret")}"
 
 if backend; then
 phase "Write sefaria/local_settings.py"
@@ -138,6 +141,22 @@ for i in range(int(os.getenv("PLAYWRIGHT_WORKER_ACCOUNTS") or 0)):
         profile.settings["interface_language"] = language
         profile.save()
         print(f"worker {i}: created {email} (id {uid})")
+PY
+# My Siddur (sc-49312): its behavior spec runs with the feature on, so this run's own database
+# turns on the siddur_personalization flag. Only this throwaway database: no shared or production
+# environment is touched.
+"$PYTHON" manage.py shell <<'PY'
+import json
+from remote_config.keys import CLIENT_REMOTE_CONFIG_JSON
+from remote_config.models import RemoteConfigEntry, ValueType
+
+entry = RemoteConfigEntry.objects.filter(key=CLIENT_REMOTE_CONFIG_JSON).first()
+config = json.loads(entry.raw_value) if entry and entry.raw_value else {}
+config["siddur_personalization"] = True
+RemoteConfigEntry.objects.update_or_create(
+    key=CLIENT_REMOTE_CONFIG_JSON, defaults={"raw_value": json.dumps(config), "value_type": ValueType.JSON}
+)
+print(f"{CLIENT_REMOTE_CONFIG_JSON}: {json.dumps(config)}")
 PY
 done_phase "django"
 fi
