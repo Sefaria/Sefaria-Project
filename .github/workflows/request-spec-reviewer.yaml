@@ -1,7 +1,7 @@
 name: Request Spec Reviewer
-# When a PR changes a behavior spec, ask the one right person to review it: whoever first committed
-# the spec if an engineer changed it, or the engineer if a spec editor did. If nobody can be
-# determined, nobody is asked. Replaces a CODEOWNERS rule that asked every spec editor every time.
+# When a spec editor amends a behavior spec on an engineer's branch, ask that engineer to review. In
+# every other case nobody is asked. Replaces a CODEOWNERS rule that asked every spec editor every
+# time. Spec changes by anyone else are the Feature Spec Lock's job.
 # Logic: build/ci/request_spec_reviewer.py. Process: e2e-tests/feature-specs/README.md, "The lock".
 #
 # This only sends review requests. It blocks nothing and should not be a required check.
@@ -34,11 +34,10 @@ jobs:
     # Drafts are skipped, as CODEOWNERS did: the request goes out when the PR is marked ready.
     if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # the script looks up who first committed each spec
           persist-credentials: false
       - run: python3 build/ci/request_spec_reviewer.py --pr "$PR_NUMBER"
         env:

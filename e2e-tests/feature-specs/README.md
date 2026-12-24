@@ -152,20 +152,13 @@ touches `features/`, the check passes by itself.
   committer, not the author. Edits made in GitHub's web editor are signed automatically and pass.
 
 Separately from the lock, the **`Request Spec Reviewer`** workflow
-(`.github/workflows/request-spec-reviewer.yaml`) asks one relevant person to look at a spec change
-in a non-draft PR. It only sends review requests and never blocks a merge.
+(`.github/workflows/request-spec-reviewer.yaml`) tells the engineer when product changes a spec they
+are building. When a spec editor opens a non-draft PR that changes a spec and targets the engineer's
+branch, it asks the author of that branch's open PR to review. It never blocks a merge.
 
-- **Someone who isn't a spec editor changed a spec:** it asks whoever first committed that spec.
-- **A spec editor changed a spec in a PR into the engineer's branch:** it asks the engineer, meaning
-  the author of the open PR for that branch.
-- **A spec editor's commit is in the engineer's own PR, or no engineer can be found** (for example, a
-  new spec in a PR straight to `master`): it asks nobody, and the job log says why. Request a
-  reviewer by hand if you want one.
-- **Someone who isn't a spec editor changes a spec they first committed, or adds a new one:** it asks
-  nobody, because GitHub can't ask a PR's author. The lock still fails the PR.
-
-It never asks the same person twice on a PR, so a request you remove stays removed. PRs from forks
-are skipped.
+In every other case it asks nobody, for example a new spec in a PR straight to `master`. Request a
+reviewer by hand if you want one. It never asks the same person twice on a PR, so a request you
+remove stays removed.
 
 Local git hooks are deliberately not used. They can be bypassed with `--no-verify`.
 
