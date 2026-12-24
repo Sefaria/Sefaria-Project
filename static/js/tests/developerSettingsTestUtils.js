@@ -380,6 +380,9 @@ export const flush = async () => {
   }
 };
 
+/* Runs a synchronous change (a window event, a callback) inside the renderer's act. */
+export const inAct = (fn) => current.act(fn);
+
 /* Lets pending promises (the fake API's answers) settle inside act. */
 export const settle = async () => {
   await current.act(async () => {

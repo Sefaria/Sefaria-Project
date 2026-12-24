@@ -793,18 +793,10 @@ def _set_visibility(project, visibility):
     Public is the owner's consent to be listed on Powered by Sefaria; private sets request_not_to_publish,
     which also unpublishes (Project.save).
 
-    A settings-made project that has been private since it was created is listed as soon as its owner makes
-    it public, like a new public project; staff review it afterwards. A project whose owner withdrew consent,
-    and a linked listing, stay unlisted until staff publish them: going private hides staff's unpublish
-    behind the owner's request, so only staff can tell whether it may be listed again.
+    Going public only submits the project: it stays unlisted until staff review it and publish it in the admin.
+    A project already public keeps whatever staff decided.
     """
     if visibility == "public":
-        if (
-            project.request_not_to_publish
-            and project.consent_withdrawn_at is None
-            and project.submission_source == SubmissionSource.DEVELOPER_SETTINGS
-        ):
-            project.is_published = True
         project.request_not_to_publish = False
         project.consent_withdrawn_at = None
     elif not project.request_not_to_publish:
@@ -825,7 +817,8 @@ def _lock_owned_project(user, project_id):
     project edits and deletion of one project run one at a time. Call inside transaction.atomic().
 
     The profile is read only after the lock is held: one joined into the locking query can be the version from
-    before the edit this lock waited for, since Postgres re-checks only the locked row.
+    before the edit this lock waited for, since Postgres re-checks only the locked row. The profile's row is locked
+    too: staff publish it in the admin without touching the API project, and a save here writes every column.
     """
     try:
         api_project = ApiProject.objects.select_for_update().get(
@@ -833,7 +826,7 @@ def _lock_owned_project(user, project_id):
         )
     except (ApiProject.DoesNotExist, ValueError):
         raise LookupError("No such project.")
-    api_project.profile = Project.objects.get(pk=api_project.profile_id)
+    api_project.profile = Project.objects.select_for_update().get(pk=api_project.profile_id)
     return api_project
 
 
@@ -857,27 +850,20 @@ def _unpublish(profile):
     profile.save()
 
 
-def _is_submission(fields, was_public):
-    """The publish form (the only save that sends Powered by answers) turning a new project public: one submission."""
-    return fields["poweredBy"] is not None and fields["visibility"] == "public" and not was_public
-
-
-def _after_submission(on_submitted, api_project, made_public=False):
-    """
-    Calls on_submitted(api_project_id, submitted_at, made_public) once the transaction commits. made_public marks
-    an existing project going from private to public.
-    """
+def _after_submission(on_submitted, api_project):
+    """Calls on_submitted(api_project_id, submitted_at) once the transaction commits."""
     if on_submitted is None:
         return
     api_project_id, submitted_at = api_project.id, timezone.now()
-    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at, made_public))
+    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at))
 
 
 @transaction.atomic
 def create_project(user, data, on_submitted=None):
     """
     Creates the profile of a settings-made project and its API project. Returns the API project.
-    on_submitted runs after commit when the save is a Powered by submission.
+    A public project is submitted for review: it stays unlisted until staff publish it, and on_submitted runs
+    after commit, with or without the publish form's answers, so none waits unseen.
     """
     fields = clean_project_fields(data)
     _check_project_limit(user)
@@ -887,11 +873,12 @@ def create_project(user, data, on_submitted=None):
         creator=user.get_full_name(),
         creator_email=user.email,
         request_not_to_publish=fields["visibility"] != "public",
+        is_published=False,
     )
     _apply_fields(profile, fields)
     profile.save()
     api_project = ApiProject.objects.create(profile=profile, owner=user, contact_email=fields["contactEmail"] or "")
-    if _is_submission(fields, was_public=False):
+    if fields["visibility"] == "public":
         _after_submission(on_submitted, api_project)
     return api_project
 
@@ -924,7 +911,7 @@ def update_project(user, project_id, data, on_submitted=None):
             api_key.allowed_origins = new_origins
             api_key.save(update_fields=["allowed_origins"])
     if fields["visibility"] == "public" and not was_public:
-        _after_submission(on_submitted, api_project, made_public=True)
+        _after_submission(on_submitted, api_project)
     return get_owned_project(user, project_id)
 
 
