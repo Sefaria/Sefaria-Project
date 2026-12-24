@@ -6,6 +6,7 @@ from django.test import TestCase
 
 from reader.conftest import create_test_user, purge_test_profiles
 from reader.models import UserExperimentSettings, _set_user_experiments
+from reader.views import USER_EDITABLE_PROFILE_FIELDS
 from sefaria.model.user_profile import UserProfile
 from sefaria.system.database import db
 
@@ -119,6 +120,13 @@ class ProfileApiAllowedFieldsTest(TestCase):
                 self.assertEqual(db.profiles.count_documents({"id": self.user.id}), 1)
                 self.assertEqual(self.history_count(self.user), 1)
                 user_save.assert_not_called()
+
+    def test_nothing_else_is_editable(self):
+        # Adding a field here is a decision: anyone with an account can then set it to any value.
+        self.assertEqual(
+            USER_EDITABLE_PROFILE_FIELDS,
+            set(EDITABLE_PROFILE_FIELDS) | {"first_name", "last_name", "slug", "experiments"},
+        )
 
     def test_every_editable_field_is_saved(self):
         for field, value in EDITABLE_PROFILE_FIELDS.items():
