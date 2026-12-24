@@ -48,6 +48,21 @@ entries:
     version: 0.100.1-weblate.1
   - apiVersion: v2
     appVersion: v8.5.0
+    created: "2026-12-24T07:56:13.516092619Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: d64e027abd7849e90fa57a6056d478412e8adbd69edd93c9d58a5fb077e845d6
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.100.1-sc-49868-recycle-task-workers.1.tgz
+    version: 0.100.1-sc-49868-recycle-task-workers.1
+  - apiVersion: v2
+    appVersion: v8.5.0
     created: "2026-12-24T07:46:49.968002945Z"
     description: Chart to deploy complete Sefaria environment
     digest: 23dabf20a8b579149235755b1aec9f5b86195ea4764a080b748ad4be2a2ae661
@@ -28560,4 +28575,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-24T07:46:49.963345721Z"
+generated: "2026-12-24T07:56:13.510538243Z"
