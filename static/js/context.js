@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   SUPPORTED_LOCALES,
   LOCALIZED_FIELDS,
@@ -22,6 +22,10 @@ StrapiDataContext.displayName = 'StrapiDataContext';
 // Whether ReaderApp puts the Library Assistant's widget (<lc-chatbot>) on the page
 const LibraryAssistantContext = React.createContext(false);
 LibraryAssistantContext.displayName = 'LibraryAssistantContext';
+
+// What covers the page: {[source]: boolean}, or null while unknown (PageCoverProvider)
+const PageCoverContext = React.createContext({ covers: null, setCover: () => {} });
+PageCoverContext.displayName = 'PageCoverContext';
 
 // Each content type's fields, queried per locale (below) instead of a single default-locale query with a `localizations` child -
 // that older shape could only ever discover documents that have an English version, since a Strapi collection query with no `locale` argument returns only the default locale.
@@ -314,4 +318,41 @@ function StrapiDataProvider({ children }) {
   );
 }
 
-export { ReaderPanelContext, AdContext, StrapiDataProvider, StrapiDataContext, LibraryAssistantContext };
+// Lets overlays that cover the page (the promo modal, My Siddur's sheet) take turns: each calls usePageCover. The cookie
+// notice does not: My Siddur opens over it (product, 2026-12-14). The covers are unknown (null) until this mounts,
+// so an overlay that waits for an uncovered page never shows in the server render. Its state is here and not in
+// ReaderApp, so a change renders only the overlays again.
+function PageCoverProvider({ children }) {
+  const [covers, setCovers] = useState(null);
+  const setCover = useCallback((source, covering) => {
+    setCovers((current) => (!!current?.[source] === covering ? current : { ...current, [source]: covering }));
+  }, []);
+  // Runs after the layout effects of everything inside, so whatever covers the page at mount is already recorded.
+  useLayoutEffect(() => {
+    setCovers((current) => current || {});
+  }, []);
+  const value = useMemo(() => ({ covers, setCover }), [covers, setCover]);
+  return <PageCoverContext.Provider value={value}>{children}</PageCoverContext.Provider>;
+}
+
+// For an overlay: `source` names it, `covering` is whether it covers the page, or is ready to and waiting its turn.
+// Returns whether anything else does, or null while that is unknown.
+function usePageCover(source, covering) {
+  const { covers, setCover } = useContext(PageCoverContext);
+  useLayoutEffect(() => {
+    if (!covering) return undefined;
+    setCover(source, true);
+    return () => setCover(source, false);
+  }, [source, covering, setCover]);
+  return covers === null ? null : Object.keys(covers).some((other) => other !== source && covers[other]);
+}
+
+export {
+  ReaderPanelContext,
+  AdContext,
+  StrapiDataProvider,
+  StrapiDataContext,
+  LibraryAssistantContext,
+  PageCoverProvider,
+  usePageCover,
+};
