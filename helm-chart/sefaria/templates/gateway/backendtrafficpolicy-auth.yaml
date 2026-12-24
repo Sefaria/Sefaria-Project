@@ -29,12 +29,20 @@ spec:
                 - name: x-sefaria-project
                   type: Distinct
           shared: true                             # one counter per project across hosts and route matches
+          {{- if $rl.shadowMode }}
+          shadowMode: true
+          {{- end }}
           limit:
+            {{- if $rl.shadowMode }}
+            requests: {{ int64 $rl.shadowKeyedPerMinute }}   # shadow: one fixed high limit; shadow mode is ignored for limits the request supplies
+            unit: Minute
+            {{- else }}
             requests: {{ $rl.defaults.perMinutePerProject }}
             unit: Minute
             fromMetadata:
               namespace: envoy.filters.http.ext_authz
               key: limit_minute
+            {{- end }}
           {{- if $rl.headers }}
           xRateLimitHeaders: DraftVersion03
           {{- end }}
@@ -51,12 +59,20 @@ spec:
                 - name: x-sefaria-project
                   type: Distinct
           shared: true
+          {{- if $rl.shadowMode }}
+          shadowMode: true
+          {{- end }}
           limit:
+            {{- if $rl.shadowMode }}
+            requests: {{ int64 $rl.shadowKeyedMonthly }}
+            unit: Month
+            {{- else }}
             requests: {{ int64 $rl.defaults.monthlyPerProject }}
             unit: Month
             fromMetadata:
               namespace: envoy.filters.http.ext_authz
               key: limit_month_{{ $meter }}
+            {{- end }}
         {{- end }}
         - clientSelectors:                         # 3. unkeyed (anonymous and embed): best-effort per client IP, API requests only
             - headers:
@@ -69,6 +85,10 @@ spec:
               sourceCIDR:
                 type: Distinct
                 value: 0.0.0.0/0
+          shared: true                             # one counter per client IP across hosts and route matches
+          {{- if $rl.shadowMode }}
+          shadowMode: true
+          {{- end }}
           limit:
             requests: {{ $rl.anonymousPerIP }}
             unit: Minute
@@ -87,15 +107,20 @@ spec:
               sourceCIDR:                          # per client IP: during an auth outage nobody shares one bucket
                 type: Distinct
                 value: 0.0.0.0/0
+          shared: true
+          {{- if $rl.shadowMode }}
+          shadowMode: true
+          {{- end }}
           limit:
             requests: {{ $rl.anonymousShared }}
             unit: Minute
           {{- if $rl.headers }}
           xRateLimitHeaders: DraftVersion03
           {{- end }}
-  responseOverride:                                # agent-readable 429 (product spec)
-    {{- if and .Values.keda.enabled .Values.keda.splash.enabled }}
+  {{- if and .Values.keda.enabled .Values.keda.splash.enabled }}
+  responseOverride:
     # The KEDA splash override rides here: two BackendTrafficPolicies on one HTTPRoute do not merge.
+    # The 429 body is rewritten in the EnvoyExtensionPolicy (Lua), not here: a 429 override here drops Envoy's Retry-After and x-ratelimit-* headers.
     - match:
         statusCodes:
           {{- toYaml .Values.keda.splash.statusCodes | nindent 10 }}
@@ -105,19 +130,5 @@ spec:
           type: Inline
           inline: |
 {{ .Values.keda.splash.body | nindent 12 }}
-    {{- end }}
-    - match:
-        statusCodes:
-          - type: Value
-            value: 429
-      response:
-        contentType: application/json
-        statusCode: 429
-        header:
-          set:
-            - name: Retry-After
-              value: {{ $rl.retryAfterSeconds | quote }}
-        body:
-          type: Inline
-          inline: '{"error":"Too many requests for this project in the current window, or its monthly quota for this product is used up.","code":"rate_limited","help":"{{ .Values.authService.helpURL }}rate_limited","project":"%REQ(x-sefaria-project)%","tier":"%REQ(x-sefaria-tier)%","meter":"%REQ(x-sefaria-meter)%"}'
+  {{- end }}
 {{- end }}
