@@ -935,10 +935,6 @@ export class CurrentlyLearningPage extends HelperBase {
     await this.page.mouse.click(x, viewport.height / 2);
   }
 
-  async pressEscape(): Promise<void> {
-    await this.page.keyboard.press('Escape');
-  }
-
   private drawerControls(): Locator {
     return this.drawer.locator('button:not([disabled]), a[href]').filter({ visible: true });
   }

@@ -770,10 +770,6 @@ When('I click the × button', async ({ visitor }) => {
   await (await cl(visitor)).clickDrawerClose();
 });
 
-When('I press Escape', async ({ visitor }) => {
-  await (await cl(visitor)).pressEscape();
-});
-
 When('I tap outside the sheet', async ({ visitor }) => {
   await (await cl(visitor)).tapOutsideDrawer();
 });
@@ -917,7 +913,8 @@ Then('I am asked to log in', async ({ visitor }) => {
   await (await cl(visitor)).expectAskedToLogIn();
 });
 
-When('I log in', async ({ visitor }) => {
+// My Siddur's stories say "I log in" too, and mean the login page already open, so each has its own by tag.
+When('I log in', { tags: '@sc-49385' }, async ({ visitor }) => {
   await logIn(visitor);
 });
 
