@@ -6,6 +6,7 @@ from dataclasses import asdict
 from typing import Any
 
 from celery import signature
+from django.conf import settings
 from sefaria_llm_interface.sheet_scoring import SheetScoringOutput
 
 from sefaria.celery_setup.app import app
@@ -20,6 +21,8 @@ def save_sheet_scoring(raw_output: dict):
 
 
 def generate_and_save_sheet_scoring(sheet_content: dict[str, Any]) -> object:
+    if not settings.SHEET_SCORING_ENABLED:
+        return None
     llm_queue = CELERY_QUEUES.get("llm")
     tasks_queue = CELERY_QUEUES.get("tasks")
     if not (llm_queue and tasks_queue):  # development environment without tasks pod and llm pod
