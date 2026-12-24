@@ -206,9 +206,12 @@ spec:
           failureThreshold: 40 # 40 attempts x 15 secs = 10 minutes for the pod to successfully start
           periodSeconds: 15
           timeoutSeconds: 10
+        # Liveness only asks "is this process up?" (/healthz-rollout: library loaded). It must not
+        # depend on Redis or Node: when a shared dependency is slow, restarting every web pod makes
+        # the outage worse (2026-12-19).
         livenessProbe:
           httpGet:
-            path: /healthz
+            path: /healthz-rollout
             port: 80
           # initialDelaySeconds: 120
           periodSeconds: 60
