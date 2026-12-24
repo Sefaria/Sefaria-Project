@@ -32,6 +32,7 @@ import {
   settle,
   type,
   within,
+  en,
 } from './developerSettingsTestUtils';
 
 jest.mock('../sefaria/sefaria', () => require('./developerSettingsTestUtils').sefariaMock());
@@ -638,7 +639,7 @@ describe('the first project and key', () => {
     await fillProject();
     await click(button('Continue'));
     type(field(/API key name/), 'Website key');
-    await click(screen.getByRole('switch', { name: 'Limit this key to your website' }));
+    await click(screen.getByRole('switch', { name: en('developer.common.restrict_to_website.label') }));
     await click(button('Create API key'));
     expect(field(/Your website/).getAttribute('aria-invalid')).toBe('true');
     type(field(/Your website/), 'daftracker.org');
@@ -651,7 +652,9 @@ describe('the first project and key', () => {
       'POST keys/' + newProject().keys[0].id,
     ]);
     expect(newProject().websiteUrl).toBe('https://daftracker.org');
-    expect(screen.getByRole('switch', { name: 'Limit Website key to your website' }).checked).toBe(true);
+    expect(
+      screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Website key' }) }).checked
+    ).toBe(true);
   });
 
   it('names the website in the switch when the project has one', async () => {
@@ -659,7 +662,9 @@ describe('the first project and key', () => {
     await fillProject();
     type(field(/^Website/), 'daftracker.org');
     await click(button('Continue'));
-    expect(screen.getByRole('switch', { name: 'Limit this key to daftracker.org' })).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: en('developer.key_form.restrict_to_host.label', { host: 'daftracker.org' }) })
+    ).toBeTruthy();
     expect(document.querySelector('.devE-restrictHint').textContent).toContain(
       'Leave this off if your key is going on a server or in an AI tool. You can change this setting at any time in Developer Settings.'
     );

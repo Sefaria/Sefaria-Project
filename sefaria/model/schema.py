@@ -1303,7 +1303,13 @@ class SchemaNode(TitledTreeNode):
     """
 
     is_virtual = False
-    optional_param_keys = ["match_templates", "numeric_equivalent", "ref_resolver_context_mutations", "referenceable"]
+    optional_param_keys = [
+        "match_templates",
+        "numeric_equivalent",
+        "ref_resolver_context_mutations",
+        "ref_resolver_citation_conventions",
+        "referenceable",
+    ]
 
     def __init__(self, serial=None, **kwargs):
         """
@@ -2169,7 +2175,7 @@ class AddressType:
 
     special_cases = {}
     section_patterns = {"he": None, "en": None}
-    reish_samekh_reg = "(?:\u05e1(?:\u05d9\u05e9\\s+)?|\u05e8(?:\u05d5\u05e3\\s+)?)?"  # matches letters reish or samekh or words reish or sof. these are common prefixes for many address types
+    reish_samekh_reg = "(?:\u05e1(?:\u05d5\u05e3\\s+)?|\u05e8(?:\u05d9\u05e9\\s+)?)?"  # matches letters reish or samekh or words reish or sof. these are common prefixes for many address types
 
     def __init__(self, order, length=None):
         self.order = order
@@ -2279,8 +2285,17 @@ class AddressType:
             for SuperClass in cls.__mro__:  # mro gives all super classes
                 if SuperClass == AddressType:
                     break
-                if SuperClass in {AddressInteger, AddressTalmud} and starti > 0:
-                    continue  # prefixes don't really make sense on AddressInteger or Talmud (in my opinion)
+                if (
+                    SuperClass in {AddressInteger, AddressTalmud}
+                    and starti > 0
+                    and not (starti == 1 and s[0] == "\u05d5" and len(s) > 2)
+                ):
+                    # prefixes don't really make sense on AddressInteger or Talmud (in my opinion)
+                    # exception: a lone vav ("and") prefix, as in a continuation citation "...לג ב ולו א" / "וסי' כד".
+                    # A Hebrew numeral never starts with vav followed by more letters, so stripping it can't change the
+                    # value of a real number. A single letter after the vav ("וב") is left alone: it is almost always an
+                    # amud ("and side b").
+                    continue
                 addr = SuperClass(
                     0
                 )  # somewhat hacky. trying to get access to super class implementation of `regex` but actually only AddressTalmud implements this function. Other classes just overwrite class fields which modify regex's behavior. Simplest to just instantiate the appropriate address and use it.
@@ -2894,6 +2909,8 @@ class AddressSiman(AddressInteger):
             (?:[\u05e1\u05e8](?:"|\u05f4|'')\u05e1\s+)  # (reish or samekh) gershayim samekh. (start or end of siman)
             |(?:\u05e1\u05b4?\u05d9\u05de\u05b8?\u05df\s+)			# Siman spelled out with optional nikud, with a space after
             |(?:\u05e1\u05d9(?:["\u05f4'\u05f3\u2018\u2019](?:['\u05f3\u2018\u2019]|\s+)))		# or Samech, Yued (for 'Siman') maybe followed by a quote of some sort
+            |(?:\u05e4\u05d9?\u05e1\u05e7[\u05d0\u05d4]\s+)			# or Piska spelled out (פסקא/פיסקא/פסקה), used for midrash halakha (Sifrei, Sifra, Pesikta)
+            |(?:\u05e4\u05d9\u05e1['\u05f3\u2018\u2019]\s*)			# or abbreviated פיס'
         )""",
     }
 

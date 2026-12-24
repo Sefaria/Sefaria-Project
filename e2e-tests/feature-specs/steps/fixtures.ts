@@ -4,7 +4,7 @@
 // directly. The wrappers below refuse a step whose body is empty: bddgen prints snippets
 // with empty bodies, and a pasted, unfilled snippet would otherwise pass while checking
 // nothing.
-import { BrowserContext, Page } from '@playwright/test';
+import { Browser, BrowserContext, Page } from '@playwright/test';
 import { test as base, createBdd } from 'playwright-bdd';
 import { goToPageWithLang, goToPageWithUser, hideAllModalsAndPopups } from '../../utils';
 import { BROWSER_SETTINGS, LANGUAGES } from '../../globals';
@@ -28,11 +28,20 @@ export class Visitor {
   readonly notes: Record<string, unknown> = {};
   private _page?: Page;
   private _pm?: PageManager;
+  private readonly extraContexts: BrowserContext[] = [];
 
-  constructor(readonly context: BrowserContext) {}
+  constructor(
+    public context: BrowserContext,
+    private readonly browser?: Browser,
+    private readonly contextOptions: Record<string, unknown> = {}
+  ) {}
 
   urlFor(module: Module, path = '/'): string {
-    const site = this.lang === LANGUAGES.HE ? MODULE_URLS.HE : MODULE_URLS.EN;
+    // Where the environment serves Hebrew on the English host (the CI runner has no Hebrew domain;
+    // local runs serve both languages on one host), HEBREW_ON_ENGLISH_HOST=1 keeps Hebrew there,
+    // chosen by the interfaceLang cookie the entry helper sets.
+    const hebrewHost = this.lang === LANGUAGES.HE && process.env.HEBREW_ON_ENGLISH_HOST !== '1';
+    const site = hebrewHost ? MODULE_URLS.HE : MODULE_URLS.EN;
     const base = module === 'Voices' ? site.VOICES : site.LIBRARY;
     return new URL(path, base.endsWith('/') ? base : base + '/').toString();
   }
@@ -55,6 +64,23 @@ export class Visitor {
     return this._pm;
   }
 
+  /**
+   * Continue as the same person in another browser: a fresh browser context (no cookies, no storage)
+   * with this project's device settings. The next navigation enters the site afresh in it, logged in
+   * through the suite's saved session when the visitor is logged in.
+   */
+  async newBrowser(): Promise<void> {
+    if (!this.browser) throw new Error('No browser to open another context in');
+    this.context = await this.browser.newContext(this.contextOptions);
+    this.extraContexts.push(this.context);
+    this._page = undefined;
+    this._pm = undefined;
+  }
+
+  async close(): Promise<void> {
+    await Promise.all(this.extraContexts.map((c) => c.close()));
+  }
+
   /** Navigate, entering the site through the suite's helpers on first use. */
   async goto(url: string): Promise<Page> {
     if (this._page) {
@@ -75,8 +101,22 @@ export class Visitor {
 type Fixtures = { visitor: Visitor };
 
 export const test = base.extend<Fixtures>({
-  visitor: async ({ context }, use) => {
-    await use(new Visitor(context));
+  visitor: async ({ context, browser }, use, testInfo) => {
+    // The device settings of this project, for a second browser context (Visitor.newBrowser).
+    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, locale, timezoneId, extraHTTPHeaders } =
+      testInfo.project.use;
+    const visitor = new Visitor(context, browser, {
+      viewport,
+      userAgent,
+      deviceScaleFactor,
+      isMobile,
+      hasTouch,
+      locale,
+      timezoneId,
+      extraHTTPHeaders,
+    });
+    await use(visitor);
+    await visitor.close();
   },
 });
 

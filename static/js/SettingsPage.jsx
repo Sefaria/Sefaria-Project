@@ -488,8 +488,8 @@ const AgentInstructions = () => (
         another account later. Press &quot;Continue&quot; [save-project].
       </li>
       <li>
-        Create an API key. Enter an &quot;API key name&quot; (at most 100 characters). Leave the &quot;Limit this key to
-        your website&quot; switch off unless the key is going into a web page&apos;s code (see below). Press
+        Create an API key. Enter an &quot;API key name&quot; (at most 100 characters). Leave the &quot;Restrict this key
+        to your website&quot; switch off unless the key is going into a web page&apos;s code (see below). Press
         &quot;Create API key&quot; [create-key]. Creating the key takes a few seconds, then the page shows the
         user&apos;s projects and keys.
       </li>
@@ -512,12 +512,12 @@ const AgentInstructions = () => (
       </li>
       <li>Send the key in the x-api-key header of each request to the Sefaria API.</li>
       <li>
-        &quot;Limit to website&quot; is a switch in each key&apos;s row. When it is on, Sefaria accepts the key only
+        &quot;Restrict to website&quot; is a switch in each key&apos;s row. When it is on, Sefaria accepts the key only
         from web pages on the project&apos;s website and its subdomains, and refuses it everywhere else (403
         origin_not_allowed), including requests that send no Origin header. Turn it on only for a key that is going into
         a web page&apos;s code. Leave it off for a key used from a server, a script, an app or an AI tool, including
         your own calls. If the project has no website, turning the switch on asks for one; &quot;Add website&quot;
-        [add-website] adds one at any time. Removing a project&apos;s website turns this limit off for its keys.
+        [add-website] adds one at any time. Removing a project&apos;s website turns this restriction off for its keys.
       </li>
       <li>
         If the account&apos;s email address changes, a &quot;Confirm your email address&quot; banner appears. Existing
@@ -742,6 +742,16 @@ const EXIcon = ({ size } = {}) =>
     <React.Fragment>
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </React.Fragment>,
+    size
+  );
+/* Lucide "circle-question-mark", sized like the other resource-link icons. */
+const ELearnIcon = ({ size } = {}) =>
+  eLucide(
+    <React.Fragment>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <path d="M12 17h.01" />
     </React.Fragment>,
     size
   );
@@ -1064,7 +1074,21 @@ const EEntry = ({ onStart, withConfirm, confirmDone, share }) => {
             {tK('developer.welcome.get_started.button')}
           </button>
           <p className="devE-links">
-            {/* Leading icon only, like the home's header links. */}
+            {/* Leading icon only, like the home's header links. "Learn about API keys" comes first: it is the
+                easier starting point than the technical docs. */}
+            <a
+              className="devE-docs"
+              href={vK('developer.common.site_security_learn_more.url')}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => DeveloperAnalytics.clicked('learn_api_keys', { elementType: 'link' })}
+            >
+              <ELearnIcon size={12} />
+              {tK('developer.common.api_keys_learn.link')}
+              <span className="sr-only">
+                {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
+              </span>
+            </a>
             <a
               className="devE-docs"
               href={vK('developer.common.api_docs.url')}
@@ -1669,7 +1693,7 @@ const ESetupProject = ({ dots, title, onBack, backLabel, onSkip, skipLabel, onCr
   );
 };
 
-/* "Limit to website" while creating a key: off by default, since a key used from a server or an AI tool must stay
+/* "Restrict to website" while creating a key: off by default, since a key used from a server or an AI tool must stay
    unlimited. Without a project website, turning it on asks for one here and saves it to the project. */
 const EKeyRestrictField = ({ project, on, setOn, site, setSite, siteError, setSiteError }) => {
   const host = websiteHost(project.websiteUrl);
@@ -1849,7 +1873,7 @@ const EWaiting = ({ dots }) => (
   />
 );
 
-/* Removing a project's website turns off "Limit to website" on its keys, so say so before saving. Keeping the
+/* Removing a project's website turns off "Restrict to website" on its keys, so say so before saving. Keeping the
    website is the main action, since removing it can open those keys to any site. */
 /* Changing the website of a project with limited keys asks first too: change names the new site, and Cancel only
    closes the window. */
@@ -2148,7 +2172,7 @@ const EDeleteKeyDialog = ({ apiKey, onDelete, onCancel }) => {
   );
 };
 
-/* Turning on "Limit to website" when the project has no website: say why, ask for the website here, save it to the
+/* Turning on "Restrict to website" when the project has no website: say why, ask for the website here, save it to the
    project, then limit the key. */
 const ELimitKeyDialog = ({ project, apiKey, run, onDone, onCancel }) => {
   /* Without a key it's the plain "Add your website" window, opened from the project row's Add website. */
@@ -3830,7 +3854,7 @@ const EHome = ({
                                 }
                               />
                             </span>
-                            {/* Phone cards have no column header, so Learn more sits under "Limit to website".
+                            {/* Phone cards have no column header, so Learn more sits under "Restrict to website".
                                 Hidden at desktop widths (s2.css). */}
                             <a
                               className="devE-inlineLink devE-limitLearn"
@@ -4452,6 +4476,20 @@ const DeveloperE = ({ state, developerOn, run, notice, setNotice, connectedMessa
             </span>
           </ETipWrap>
         )}
+        {/* After the Publish action and before the technical docs: the easier starting point. */}
+        <a
+          className="devE-docs"
+          href={vK('developer.common.site_security_learn_more.url')}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => DeveloperAnalytics.clicked('learn_api_keys', { elementType: 'link' })}
+        >
+          <ELearnIcon size={12} />
+          {tK('developer.common.api_keys_learn.link')}
+          <span className="sr-only">
+            {<React.Fragment> {tK('developer.common.opens_in_new_tab.aria')}</React.Fragment>}
+          </span>
+        </a>
         <a
           className="devE-docs"
           href={vK('developer.common.api_docs.url')}

@@ -30,6 +30,7 @@ import { InterfaceStringsPage } from "./interfaceStringsPage"
 import { UserHistoryCookiePage } from "./userHistoryCookiePage"
 import { LinkExplorerPage } from "./linkExplorerPage"
 import { LibraryAssistantSettingsPage } from "./libraryAssistantSettingsPage"
+import { MySiddurPage } from "./mySiddurPage"
 
 
 export class PageManager {
@@ -63,6 +64,7 @@ export class PageManager {
     private readonly userHistoryCookiePage: UserHistoryCookiePage
     private readonly linkExplorerPage: LinkExplorerPage
     private readonly libraryAssistantSettingsPage: LibraryAssistantSettingsPage
+    private readonly mySiddurPage: MySiddurPage
 
 
 
@@ -97,6 +99,7 @@ export class PageManager {
         this.userHistoryCookiePage = new UserHistoryCookiePage(page, language)
         this.linkExplorerPage = new LinkExplorerPage(page, language)
         this.libraryAssistantSettingsPage = new LibraryAssistantSettingsPage(page, language)
+        this.mySiddurPage = new MySiddurPage(page, language)
 
     }
 
@@ -213,6 +216,10 @@ export class PageManager {
     }
     onLibraryAssistantSettings() {
         return this.libraryAssistantSettingsPage
+    }
+
+    onMySiddur() {
+        return this.mySiddurPage
     }
 
 
