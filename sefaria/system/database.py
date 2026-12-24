@@ -379,23 +379,7 @@ def ensure_indices(active_db=None):
         ("user_history", [[("uid", pymongo.ASCENDING), ("server_time_stamp", pymongo.ASCENDING)]], {}),
         ("user_history", [[("uid", pymongo.ASCENDING), ("saved", pymongo.ASCENDING)]], {}),
         ("user_history", [[("uid", pymongo.ASCENDING), ("ref", pymongo.ASCENDING)]], {}),
-        (
-            "user_history",
-            [[("uid", pymongo.ASCENDING), ("book", pymongo.ASCENDING), ("last_place", pymongo.ASCENDING)]],
-            {},
-        ),
-        (
-            "user_history",
-            [
-                [
-                    ("uid", pymongo.ASCENDING),
-                    ("secondary", pymongo.ASCENDING),
-                    ("last_place", pymongo.ASCENDING),
-                    ("time_stamp", pymongo.ASCENDING),
-                ]
-            ],
-            {},
-        ),
+        ("user_history", [[("uid", pymongo.ASCENDING), ("book", pymongo.ASCENDING)]], {}),
         (
             "user_history",
             [[("uid", pymongo.ASCENDING), ("secondary", pymongo.ASCENDING), ("time_stamp", pymongo.ASCENDING)]],

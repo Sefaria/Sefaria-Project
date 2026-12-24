@@ -75,7 +75,7 @@ const TextCategoryPage = ({
         </h1>
       </CategoryHeader>
       {categoryToggle}
-      {multiPanel && Sefaria.interfaceLang !== 'hebrew' && Sefaria._siteSettings.TORAH_SPECIFIC ? (
+      {Sefaria.interfaceLang !== 'hebrew' && Sefaria._siteSettings.TORAH_SPECIFIC ? (
         <LanguageToggleButton toggleLanguage={toggleLanguage} />
       ) : null}
     </div>
