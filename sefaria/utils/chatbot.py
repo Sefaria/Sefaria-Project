@@ -184,7 +184,9 @@ def delete_chatbot_personalization(uid):
         reason = type(e).__name__
     except Exception as e:  # anything else must not break the account deletion either
         reason = f"error_{type(e).__name__}"
-    logger.error(
+    # A 404 means the chatbot has no personalization endpoint yet (not deployed, or switched off): expected, not an error
+    log = logger.warning if reason == "http_404" else logger.error
+    log(
         "chatbot_personalization_delete_failed",
         uid=uid,
         reason=reason,

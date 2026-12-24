@@ -89,7 +89,8 @@ def test_a_failure_returns_false_and_logs_a_retry_without_the_token(post, outcom
 
     [entry] = [e for e in logs if e["event"] == "chatbot_personalization_delete_failed"]
     assert entry["uid"] == UID
-    assert entry["log_level"] == "error"
+    not_deployed = getattr(outcome, "status_code", None) == 404
+    assert entry["log_level"] == ("warning" if not_deployed else "error")
     assert entry["retry"] == f"python manage.py delete_chatbot_personalization {UID}"
     token = post.call_args.kwargs["json"]["userId"]
     assert token not in repr(logs)
