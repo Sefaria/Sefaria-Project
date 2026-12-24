@@ -398,6 +398,10 @@ varnish:
 tasks:
   localsettings: {}
   enabled: false
+  # Replace a worker's child process, between two tasks, once it has used this many KiB of memory.
+  # Keep it well below resources.limits.memory: the parent process and the running task need room too.
+  # 0 turns it off.
+  maxMemoryPerChildKiB: 0
   resources:
     requests:
       memory: "2Gi"

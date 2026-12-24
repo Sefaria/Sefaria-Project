@@ -66,6 +66,9 @@ RULES = [
     ("nginx log_format and scrub maps", ENVS, "ConfigMap", r"^nginx-conf-",
      rf"({BLANK}|\s*#.*|\s*map \$\S+ \$(uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d|request_uri_scrubbed|referer_scrubbed) \{{"
      r"|\s*\"~\*.*\" .*;|\s*default \$(request_uri|http_referer|uri_scrub_\d|referer_scrub_\d|uri_key_\d|referer_key_\d);|\s*\}|\s*log_format structured .*)"),
+    # Prod only: task and find-refs workers replace a child process that has used too much memory.
+    ("prod celery memory recycling", ("prod",), "Rollout", r"^prod[a-z]*-(tasks|find-refs)$",
+     r'\s*args: \["-A", "sefaria\.celery_setup\.app","worker", "-Q", "[\w,-]+", "--concurrency=1", ("--max-memory-per-child=5242880", )?"-l", "INFO"\]'),
     ("staging sync-postgres CronJob", ("staging",), "CronJob", r"sync-postgres", r".*"),
     # Not in the plan's list: one comment line in the ClientTrafficPolicy, a no-op for Kubernetes.
     ("ClientTrafficPolicy comment", ENVS, "ClientTrafficPolicy", r".*", rf"({BLANK}|\s*# Port 80 still serves the site here.*)"),
