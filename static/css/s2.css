@@ -755,10 +755,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   line-height: 1;
   padding: 8px 15px;
 }
-.mobileHeaderLanguageToggle.hebrew .en,
-.mobileHeaderLanguageToggle.english .he {
-  display: none;
-}
 .overlay {
   width: 100%;
   height: 100%;
@@ -939,7 +935,10 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
 }
 .sefariaModalBottomContent {
   font-size: 16px;
-  color: var(--medium-grey);
+  color: var(--text-inverse);
+}
+.sefariaModalBottomContent a {
+  text-decoration: underline;
 }
 .sefariaModalContent .button {
   width: 100%;
@@ -948,6 +947,14 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   width: 16px;
   height: 16px;
   padding-right: 10px;
+  flex-shrink: 0;
+}
+/* The icon stays on the first line of a bullet that wraps: 4px centers it on the 24px line */
+.sefariaModalInnerContent div {
+  align-items: flex-start;
+}
+.sefariaModalInnerContent div img {
+  margin-top: var(--spacing-xsmall);
 }
 .readerApp.interface-hebrew .sefariaModalInnerContent img {
   padding-right: 0;
@@ -1412,12 +1419,7 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   flex-direction: row;
   align-items: center;
   justify-content: center;
-}
-/* Hide ToC language toggle on narrow screens where mobile header shows its own toggle */
-@media (max-width: 842px) {
-  .navTitle .languageToggle {
-    display: none;
-  }
+  flex-shrink: 0;
 }
 .navTitleTab {
   margin-inline-end: 26px;
@@ -1493,9 +1495,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   margin-bottom: 34px;
   padding: 0 44px;
 }
-.navSidebarModule #history .fa {
-  font-size: small;
-}
 .connectionsPanel .navSidebarModule{
   padding: initial;
 }
@@ -1508,37 +1507,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
 .singlePanel .contentInner .navSidebarModule h1 {
   border: none;
   padding: 0;
-}
-.singlePanel .recentlyViewed {
-  background-color: var(--lightest-grey);
-  padding-inline: 10px 10px;
-  margin-inline: -15px -15px;
-  margin-block: -5px -5px;
-  padding-bottom: 10px;
-}
-.singlePanel .recentlyViewed ul {
-  display: revert;
-}
-.singlePanel .recentlyViewed #header {
-  margin-block-end: 10px;
-  margin-inline: 10px 10px;
-  padding-block: 5px 5px;
-  border-bottom: 1px solid var(--light-grey);
-  display: flex;
-  justify-content: space-between;
-}
-.singlePanel .recentlyViewed #header h1 {
-  margin-bottom: 0;
-}
-.singlePanel .recentlyViewed #header h1 span {
-  font-size: 16px;
-  font-family: "Roboto", "Heebo", "Helvetica Neue", Ariel, sans-serif;
-}
-.singlePanel .recentlyViewed #header a {
-  margin-block-start: 5px;
-}
-.singlePanel .recentlyViewed #history span {
-  color: var(--medium-grey);
 }
 
 .gDocAdvertBox {
@@ -1637,13 +1605,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   margin-inline-start: 0;
   margin-inline-end: 0;
   margin-bottom: 0;
-}
-.singlePanel .recentlyViewed .navSidebarLink {
-  padding-inline-start: 25px;
-  padding-inline-end: 25px;
-}
-.multiPanel .recentlyViewed #history span::after {
-  content: "\203A";
 }
 .navSidebarLink > ul > li, .sheetTopicsList > ul > li {
   display: inline;
@@ -2503,6 +2464,12 @@ input.resourcesLink {
 }
 .savedHistoryMessage {
   color: var(--dark-grey);
+}
+/* Saved, History and Notes say they're empty the same way (Notes uses the loading message, otherwise 14px italic) */
+.savedHistoryMessage.sans-serif {
+  font-size: var(--sans-serif-body-font-size);
+  font-style: normal;
+  color: var(--text-muted);
 }
 /* Mobile: Prevent horizontal scroll in Saved/History/Notes views */
 @media (max-width: 540px) {
@@ -6607,6 +6574,13 @@ big {
     top: 47px;
     left: -50px;
 }
+/* Touch screens: a tap that closes the history drawer over the "A" leaves its tooltip on */
+@media (hover: none) {
+  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::before,
+  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::after {
+    display: none;
+  }
+}
 .rightButtons .readerOptions {
   vertical-align: middle;
 }
@@ -8826,6 +8800,16 @@ But not to use a display block directive that might break continuous mode for ot
   flex: 1 1 auto;
   display: flex;
   align-items: center;
+}
+
+button.toolsButton {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.saveToFavoritesCheck {
+  margin-inline-start: var(--spacing-small);
 }
 
 .toolsButton ::before {
@@ -18963,6 +18947,13 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 @media (max-width: 842px) {
   .settingsNav { margin-bottom: 24px; }
   .settingsNav a { border-bottom-width: 2px; /* border-width-thick */ }
+  /* Fixed-width tabs: one row, one equal column per tab, the icon above the short label so three tabs fit down to
+     320px. Replaces the two-column grid, which wrapped a third tab onto a second row. Past three or four tabs,
+     switch to scrollable tabs. */
+  .settingsNav { display: flex; flex-direction: row; flex-wrap: wrap; }
+  .settingsNavTitle { flex: 0 0 100%; }
+  .settingsNav a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; /* spacing-xsmall */ padding-inline: 4px; text-align: center; white-space: normal; }
+  .settingsNav a .settingsNavShort { min-width: 0; overflow-wrap: anywhere; text-align: center; }
 }
 .devPocPage .devE-spinner { border-width: 2px; /* border-width-thick */ }
 .devPocPage .devE-recBadge { margin-inline-start: 8px; }
@@ -19420,3 +19411,150 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .devPocPage .devE-siteLink { height: auto; min-width: 0; max-width: 100%; }
 @media (min-width: 843px) { .devPocPage .devE-siteLink { min-height: 32px; } }
 .devPocPage .devE-siteLink bdi { min-width: 0; overflow-wrap: anywhere; }
+
+/* ==========================================================================
+   Library Assistant settings tab. Semantic tokens of @sefaria/design-system; a raw or core value only where no
+   semantic token fits (marked "no token").
+   ========================================================================== */
+.settingsPanel > .laTabPage { max-width: 660px; }
+.laTabPage {
+  --la-focus: var(--core-blue-700);                 /* No token: focus ring; --border-focus is too light */
+  font-family: var(--english-sans-serif-font-family);
+  color: var(--text-primary);
+}
+.laTabPage :focus-visible { outline: var(--border-width-thick) solid var(--la-focus); outline-offset: var(--spacing-2xsmall); }
+.laTabPage .laSettings { display: flex; flex-direction: column; gap: var(--spacing-large); }
+
+/* Page header: the title as Account and Developer, the save status at the end */
+.laTabPage .laPageHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
+.laTabPage .laPageHeader h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.4; color: var(--text-secondary); }
+.laTabPage .laSaveStatus { display: inline-flex; align-items: center; gap: var(--spacing-xsmall); min-height: var(--spacing-2xlarge); margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-muted); white-space: nowrap; }
+.laTabPage .laSaveStatus.laSaveStatusFail { color: var(--feedback-error-text); }
+.laTabPage .laSavedIcon { width: var(--icon-small); height: var(--icon-small); color: var(--feedback-success); }
+.laTabPage .laSpinner { width: var(--icon-small); height: var(--icon-small); box-sizing: border-box; border: var(--border-width-thick) solid var(--surface-highlighted); border-top-color: var(--action-primary); border-radius: 50%; animation: laSpin .8s linear infinite; }
+@keyframes laSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .laTabPage .laSpinner { animation-duration: 2.4s; } }
+
+.laTabPage .laMessage { margin: 0; padding: var(--spacing-small) var(--spacing-medium); border-radius: var(--radius-xsmall); background: var(--surface-page); font-size: 14px; line-height: 1.5; color: var(--text-primary); overflow-wrap: anywhere; }
+.laTabPage .laMessage.laError { background: var(--feedback-error-background); color: var(--feedback-error-text); }
+
+/* Cards: developer settings' project boxes (surface-selected fill, surface-highlighted border) */
+.laTabPage .laCard { display: flex; flex-direction: column; gap: var(--spacing-large); padding: var(--spacing-xlarge); border: var(--border-width-thin) solid var(--surface-highlighted); border-radius: var(--radius-medium); background: var(--surface-selected); } /* No token: a surface token as a border */
+
+/* Switch rows and the shared ToggleSwitch. The color fade between its states is .devPocPage's (the tab shares that root). */
+.laTabPage .laSwitchRow { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-large); }
+.laTabPage .laSwitchText { display: flex; flex-direction: column; gap: var(--spacing-2xsmall); min-width: 0; }
+.laTabPage .laSwitchLabel { font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-primary); }
+.laTabPage .toggle-switch-container { flex: none; }
+.laTabPage .toggle-switch-inner:before { background-color: var(--action-primary); color: var(--text-inverse); }
+.laTabPage .toggle-switch-inner:after { background-color: var(--core-neutral-gray-300); } /* No token: switch off (as API keys) */
+.laTabPage .toggle-switch-switch { background: var(--surface-page); }
+.laTabPage .toggle-switch-checkbox:disabled + .toggle-switch-label .toggle-switch-inner:after { background-color: var(--action-primary-disabled); }
+.laTabPage .toggle-switch-checkbox:focus-visible + .toggle-switch-label { outline: var(--border-width-thick) solid var(--la-focus); outline-offset: var(--spacing-2xsmall); }
+/* Hebrew (RTL): a switch that is on has its knob on the left. The shared switch is built left-to-right, with no text
+   inside, so it is mirrored whole. */
+.interface-hebrew .laTabPage .toggle-switch { transform: scaleX(-1); }
+
+/* Text */
+.laTabPage .laHint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
+.laTabPage .laMeta { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.laTabPage .laLink { color: var(--text-link); text-decoration: underline; }
+@media (hover: hover) { .laTabPage .laLink:hover { color: var(--text-link-hover); } }
+
+/* Card heads and bodies. Off: what is under the switch is dimmed. */
+.laTabPage .laCardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--spacing-large); }
+.laTabPage .laCardHeadText { display: flex; flex-direction: column; gap: var(--spacing-xsmall); min-width: 0; }
+.laTabPage .laCardTitle { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-primary); }
+.laTabPage .laSwitchPlaceholder { flex: none; width: 46px; height: 24px; } /* a switch's size, while it is not there yet */
+.laTabPage .laBody { display: flex; flex-direction: column; gap: var(--spacing-large); }
+.laTabPage .laBodyOff { opacity: .5; } /* No token: disabled opacity */
+.laTabPage .laBodyOff:focus-within { opacity: 1; }
+
+/* Personalized answers: a heading, not a box. Assistant off: the whole area is dimmed, heading included. */
+.laTabPage .laSectionHead { display: flex; flex-direction: column; gap: var(--spacing-xsmall); margin-block-start: var(--spacing-large); }
+.laTabPage .laH2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-primary); text-transform: none; letter-spacing: normal; }
+.laTabPage .laGroup { display: flex; flex-direction: column; gap: var(--spacing-large); }
+.laTabPage .laGroupOff { opacity: .5; }
+.laTabPage .laGroupOff .laBodyOff { opacity: 1; } /* no double dimming */
+
+/* Profile: one white box, parts separated by space only */
+.laTabPage .laProfileList { list-style: none; margin: 0; display: flex; flex-direction: column; gap: var(--spacing-medium); padding: var(--spacing-xlarge) var(--spacing-2xlarge); border: var(--border-width-thin) solid var(--border-default); border-radius: var(--radius-xsmall); background: var(--surface-page); }
+.laTabPage .laProfileItem { display: flex; flex-direction: column; gap: var(--spacing-2xsmall); }
+.laTabPage .laProfileHeading { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--text-secondary); }
+.laTabPage .laProfileBody { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; } /* pre-wrap keeps single line breaks */
+.laTabPage .laProfileParagraph + .laProfileParagraph { margin-top: var(--spacing-medium); }
+.laTabPage .laBadge { font-size: 12px; line-height: 1.5; color: var(--text-muted); } /* "Just updated": no color change, no flash */
+.laTabPage .laEmpty { padding: var(--spacing-large) var(--spacing-xlarge); border: var(--border-width-thin) dashed var(--border-default); border-radius: var(--radius-xsmall); background: var(--surface-page); }
+.laTabPage .laEmpty .laProfileBody { font-size: 14px; color: var(--text-secondary); }
+.laTabPage .laProfileMetaRow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
+.laTabPage .laEdit { display: flex; flex-direction: column; gap: var(--spacing-medium); }
+/* Instructions: the last-updated line sits close under the field; the buttons a step further down */
+.laTabPage .laInstructionsEdit { gap: var(--spacing-large); }
+.laTabPage .laFieldGroup { display: flex; flex-direction: column; gap: var(--spacing-xsmall); }
+/* Under the Instructions field: last updated at the start, the count at the end (alone, it stays at the end) */
+.laTabPage .laFieldMeta { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: var(--spacing-small) var(--spacing-large); }
+.laTabPage .laFieldMeta .laCount { margin-inline-start: auto; line-height: 1.5; }
+
+/* Inputs (common/Input) */
+.laTabPage .sefaria-input-label { color: var(--text-primary); }
+.laTabPage .sefaria-input-control { color: var(--text-primary); border-color: var(--border-default); background: var(--surface-page); }
+.laTabPage .sefaria-input-control::placeholder { color: var(--text-muted); }
+.laTabPage .sefaria-input-control:focus { border-color: var(--border-strong); }
+.laTabPage .sefaria-input--disabled .sefaria-input-control, .laTabPage .sefaria-input-control:disabled { background: var(--surface-subtle); color: var(--text-disabled); }
+.laTabPage .sefaria-input-error { color: var(--feedback-error-text); }
+.laTabPage .laCount { font-size: 12px; line-height: 1; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.laTabPage .laCountOver { color: var(--feedback-error-text); font-weight: 600; }
+
+/* Buttons. Hover styles only where there is a mouse, so they do not stick after a tap */
+.laTabPage .laActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-small); }
+.laTabPage .laInstructionsActions { justify-content: space-between; } /* Update at the start, Clear at the end */
+.laTabPage .laButton { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--spacing-small); min-height: var(--spacing-4xlarge); padding: 0 var(--spacing-large); border-radius: var(--radius-xsmall); font: 600 14px/1 var(--english-sans-serif-font-family); cursor: pointer; white-space: nowrap; }
+/* The Hebrew interface takes the Hebrew sans-serif (the tab and its buttons name the English one). */
+.interface-hebrew .laTabPage, .interface-hebrew .laTabPage .laButton { font-family: var(--hebrew-sans-serif-font-family); }
+.laTabPage .laButtonPrimary { border: var(--border-width-medium) solid var(--action-primary); background: var(--action-primary); color: var(--text-inverse); }
+@media (hover: hover) { .laTabPage .laButtonPrimary:hover { background: var(--action-primary-hover); border-color: var(--action-primary-hover); } }
+.laTabPage .laButtonPrimary:active { background: var(--action-primary-pressed); border-color: var(--action-primary-pressed); }
+.laTabPage .laButtonPrimary:disabled, .laTabPage .laButtonPrimary[aria-disabled="true"] { background: var(--action-primary-disabled); border-color: var(--action-primary-disabled); color: var(--text-disabled); cursor: not-allowed; }
+.laTabPage .laButtonSecondary { border: var(--border-width-thin) solid var(--border-default); background: var(--surface-page); color: var(--action-secondary); }
+@media (hover: hover) { .laTabPage .laButtonSecondary:hover { background: var(--surface-hover); color: var(--action-secondary-hover); } }
+.laTabPage .laButtonSecondary:disabled { color: var(--text-disabled); cursor: not-allowed; }
+.laTabPage .laButtonDanger { border: var(--border-width-medium) solid var(--feedback-error-text); background: var(--feedback-error-text); color: var(--text-inverse); } /* No token: destructive action */
+@media (hover: hover) { .laTabPage .laButtonDanger:hover { background: var(--feedback-error-hover); border-color: var(--feedback-error-hover); } }
+.laTabPage .laButtonDangerSecondary { border: var(--border-width-thin) solid var(--feedback-error-border); background: var(--surface-page); color: var(--feedback-error-text); } /* No token: destructive action */
+@media (hover: hover) { .laTabPage .laButtonDangerSecondary:hover { background: var(--feedback-error-background); border-color: var(--feedback-error-hover); color: var(--feedback-error-hover); } }
+.laTabPage .laButtonDangerSecondary:disabled { border-color: var(--border-default); color: var(--text-disabled); background: var(--surface-page); cursor: not-allowed; }
+
+/* Clear profile dialog: developer settings' confirm window */
+.laTabPage .laDialogStage { background: var(--surface-backdrop); }
+.laTabPage .laDialog { width: 440px; max-width: calc(100% - 2 * var(--spacing-large)); box-sizing: border-box; padding: var(--spacing-3xlarge) var(--spacing-2xlarge) var(--spacing-2xlarge); border-radius: var(--radius-medium); background: var(--surface-page); box-shadow: var(--shadow-xlarge); color: var(--text-primary); }
+.laTabPage .laDialog h3 { margin: 0 0 var(--spacing-small); font-size: 20px; font-weight: 600; line-height: 1.4; }
+.laTabPage .laDialog p { margin: 0 0 var(--spacing-2xlarge); font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
+.laTabPage .laDialogActions { display: flex; flex-direction: row-reverse; gap: var(--spacing-small); }
+
+/* Loading placeholder of the Profile and Instructions cards. The sizes stand in for a Profile with a few sections
+   and its edit field, and for the Instructions field, so the page keeps its height when the data arrives. */
+.laTabPage .laSkeleton, .laTabPage .laSkeletonBlock, .laTabPage .laSkeletonLine { display: block; background: var(--surface-highlighted); border-radius: var(--radius-xsmall); animation: laPulse 1.4s ease-in-out infinite; }
+.laTabPage .laSkeleton { display: flex; flex-direction: column; gap: var(--spacing-medium); box-sizing: border-box; min-height: 76px; padding: var(--spacing-large) var(--spacing-xlarge); background: var(--surface-page); border: var(--border-width-thin) solid var(--border-default); animation: none; }
+.laTabPage .laSkeleton .laSkeletonLine { height: 16px; }
+.laTabPage .laSkeleton .laSkeletonLine:nth-child(3n) { width: 60%; }
+.laTabPage .laSkeletonLine { height: 14px; }
+.laTabPage .laSkeletonMeta { width: 40%; }
+.laTabPage .laSkeletonText { height: 108px; }
+@keyframes laPulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .laTabPage .laSkeletonBlock, .laTabPage .laSkeletonLine { animation: none; } }
+
+/* Phones and tablets (the header's mobile breakpoint): the save status gets its own line under the title, always
+   there (24px), so "Saving changes…" does not push the page down when it first appears. */
+@media (max-width: 842px) {
+  .laTabPage .laPageHeader { flex-direction: column; align-items: flex-start; gap: var(--spacing-xsmall); }
+  .laTabPage .laCard { padding: var(--spacing-large); }
+  .laTabPage .laProfileList { padding: var(--spacing-large); }
+  .laTabPage .laSkeleton { padding: var(--spacing-large); }
+  .laTabPage .laButton { min-height: var(--spacing-5xlarge); white-space: normal; } /* a long translated label wraps */
+  .laTabPage .laInstructionsActions .laButton { padding-inline: var(--spacing-medium); } /* Update and Clear fit side by side on a phone */
+  .laTabPage .laDialogActions { flex-direction: column; }
+}
+/* Narrower than a 375px phone, Update and Clear would nearly touch: one above the other */
+@media (max-width: 374px) {
+  .laTabPage .laInstructionsActions { flex-direction: column; align-items: flex-start; }
+}

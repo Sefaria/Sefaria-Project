@@ -266,7 +266,8 @@ export const MOBILE_HAMBURGER = {
   // Header / chrome
   MENU_BUTTON_LABEL: 'Menu',
   LIBRARY_LOGO_LABEL: 'Sefaria library logo',
-  HEADER_LANG_TOGGLE: '.mobileHeaderLanguageToggle .languageToggle',
+  HISTORY_BUTTON_LABEL: 'Currently Learning',
+  HEADER_LANG_TOGGLE: '.header .languageToggle',
 
   // Menu container
   NAV_MENU: '.mobileNavMenu',                // open: `.mobileNavMenu` (no `.closed`)

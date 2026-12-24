@@ -63,36 +63,47 @@ export function fireFlowEnded(flowId, status, error = null, outcome = null) {
 // cheap defense-in-depth, not because failure could otherwise reach here.
 const PENDING_MAX_AGE_MS = 10 * 60 * 1000;
 
-// Apple: triggerApple() gets a real synchronous click, so we persist a precise
-// {flowId, attemptId, method} right before the redirect.
-const PENDING_ATTEMPT_KEY = 'sefaria_pending_sso_attempt';
-
-export function persistPendingAttempt({ flowId, attemptId, method }) {
+// sessionStorage can be unavailable (private mode, the server): then nothing is kept.
+function persist(key, data) {
   try {
-    sessionStorage.setItem(PENDING_ATTEMPT_KEY, JSON.stringify({ flowId, attemptId, method, ts: Date.now() }));
+    sessionStorage.setItem(key, JSON.stringify({ ...data, ts: Date.now() }));
   } catch (e) {
-    /* sessionStorage unavailable (private mode, etc.) */
+    /* noop */
   }
 }
 
-function readPendingAttempt() {
+function clearPersisted(key) {
   try {
-    const raw = sessionStorage.getItem(PENDING_ATTEMPT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.flowId || !parsed?.attemptId || Date.now() - parsed.ts > PENDING_MAX_AGE_MS) return null;
-    return parsed;
+    sessionStorage.removeItem(key);
+  } catch (e) {
+    /* noop */
+  }
+}
+
+function readPersisted(key, maxAge) {
+  try {
+    const data = JSON.parse(sessionStorage.getItem(key));
+    return data && Date.now() - data.ts <= maxAge ? data : null;
   } catch (e) {
     return null;
   }
 }
 
+// Apple: triggerApple() gets a real synchronous click, so we persist a precise
+// {flowId, attemptId, method} right before the redirect.
+const PENDING_ATTEMPT_KEY = 'sefaria_pending_sso_attempt';
+
+export function persistPendingAttempt({ flowId, attemptId, method }) {
+  persist(PENDING_ATTEMPT_KEY, { flowId, attemptId, method });
+}
+
+function readPendingAttempt() {
+  const attempt = readPersisted(PENDING_ATTEMPT_KEY, PENDING_MAX_AGE_MS);
+  return attempt?.flowId && attempt.attemptId ? attempt : null;
+}
+
 export function clearPendingAttempt() {
-  try {
-    sessionStorage.removeItem(PENDING_ATTEMPT_KEY);
-  } catch (e) {
-    /* noop */
-  }
+  clearPersisted(PENDING_ATTEMPT_KEY);
 }
 
 // Google: the button lives in a cross-origin iframe with no click signal at all, so
@@ -105,31 +116,30 @@ export function clearPendingAttempt() {
 const ACTIVE_FLOW_KEY = 'sefaria_active_auth_flow';
 
 export function persistActiveFlow({ flowId }) {
-  try {
-    sessionStorage.setItem(ACTIVE_FLOW_KEY, JSON.stringify({ flowId, ts: Date.now() }));
-  } catch (e) {
-    /* noop */
-  }
+  persist(ACTIVE_FLOW_KEY, { flowId });
 }
 
 export function clearActiveFlow() {
-  try {
-    sessionStorage.removeItem(ACTIVE_FLOW_KEY);
-  } catch (e) {
-    /* noop */
-  }
+  clearPersisted(ACTIVE_FLOW_KEY);
 }
 
 function readActiveFlow() {
-  try {
-    const raw = sessionStorage.getItem(ACTIVE_FLOW_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.flowId || Date.now() - parsed.ts > PENDING_MAX_AGE_MS) return null;
-    return parsed;
-  } catch (e) {
-    return null;
-  }
+  const flow = readPersisted(ACTIVE_FLOW_KEY, PENDING_MAX_AGE_MS);
+  return flow?.flowId ? flow : null;
+}
+
+// The sign-up source of a button that opens the auth page with a full page load, which would lose it: kept for that load.
+const SIGNUP_SOURCE_KEY = 'sefaria_signup_source';
+const SIGNUP_SOURCE_MAX_AGE_MS = 60 * 1000;
+
+export function persistSignupSource(source) {
+  persist(SIGNUP_SOURCE_KEY, { source });
+}
+
+export function takeSignupSource() {
+  const kept = readPersisted(SIGNUP_SOURCE_KEY, SIGNUP_SOURCE_MAX_AGE_MS);
+  clearPersisted(SIGNUP_SOURCE_KEY);
+  return kept?.source || null;
 }
 
 // Set by sso.adapters.SefariaAccountAdapter.get_login_redirect_url/get_signup_redirect_url

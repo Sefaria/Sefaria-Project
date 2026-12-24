@@ -71,7 +71,8 @@ from sefaria.constants.model import (
 )
 from sefaria.donors.types import DonorStatus
 from sefaria.google_storage_manager import GoogleStorageManager
-from sefaria.helper import library_assistant
+from sefaria.helper import library_assistant, siddur_map
+from sefaria.helper import siddur as siddur_helper
 from sefaria.helper.category import update_order_of_category_children
 from sefaria.helper.crm.crm_mediator import CrmMediator
 from sefaria.helper.file import get_resized_file
@@ -177,7 +178,7 @@ from sefaria.utils.util import (
     short_to_long_lang_code,
     text_preview,
 )
-from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param
+from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param, safe_next_url
 
 if USE_VARNISH:
     from sefaria.system.varnish.wrapper import invalidate_ref
@@ -421,6 +422,7 @@ def base_props(request):
             "full_name": profile.full_name,
             "profile_pic_url": profile.profile_pic_url,
             "is_history_enabled": profile.settings.get("reading_history", True),
+            "currently_learning_prompts": profile.settings.get("currently_learning_prompts", {}),
             "translationLanguagePreference": request.translation_language_preference,
             "versionPrefsByCorpus": request.version_preferences_by_corpus,
             "following": profile.followees.uids,
@@ -449,6 +451,7 @@ def base_props(request):
             "full_name": "",
             "profile_pic_url": "",
             "is_history_enabled": True,
+            "currently_learning_prompts": {},  # logged-out readers' are kept by the client
             "translationLanguagePreference": request.translation_language_preference,
             "versionPrefsByCorpus": request.version_preferences_by_corpus,
             "following": [],
@@ -467,6 +470,9 @@ def base_props(request):
             "initialPath": request.get_full_path(),
             "interfaceLang": request.interfaceLang,
             "countryCode": request.country_code,
+            # Sent whether or not siddur_personalization is on: the flag gates what is shown.
+            "siddurId": siddur_helper.request_choice(request, profile if request.user.is_authenticated else None),
+            "siddurBooks": siddur_helper.siddur_books_prop(),
             "domainModules": settings.DOMAIN_MODULES,
             "translation_language_preference_suggestion": request.translation_language_preference_suggestion,
             "initialSettings": {
@@ -1684,8 +1690,7 @@ def texts_list(request):
     desc = _(
         "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, Midrash, commentaries and more."
     )
-    props = get_user_history_props(request)
-    return menu_page(request, page="navigation", title=title, desc=desc, props=props)
+    return menu_page(request, page="navigation", title=title, desc=desc, props=get_recent_books_props(request))
 
 
 def calendars(request):
@@ -1732,9 +1737,12 @@ def get_user_history_props(request):
 @login_required
 def user_history_content(request):
     """
-    Unified user history view that works for both library and sheets modules
+    Unified user history view that works for both library and sheets modules.
+    Logged-out readers are sent to log in and come back here.
     """
-    props = get_user_history_props(request)
+    # The library's history page opens on the Texts view, which loads its own data; the activity list loads when
+    # it's chosen, so rendering it here would be wasted.
+    props = get_user_history_props(request) if request.active_module != LIBRARY_MODULE else {}
     title = get_page_title("My User History", module=request.active_module)
     desc = _("See your user history on Sefaria")
     return menu_page(request, props, page="history", title=title, desc=desc)
@@ -4852,10 +4860,14 @@ def profile_api(request, slug=None):
             if la_key in profileUpdate.get("settings", {}):
                 # Public endpoint — coerce so a posted "false" can't read as truthy.
                 profileUpdate["settings"][la_key] = library_assistant.normalize(profileUpdate["settings"][la_key])
+        # Keep only a valid siddur choice; an explicit empty one removes the saved choice.
+        clear_siddur_choice = siddur_helper.clean_settings_update(profileUpdate.get("settings")) is siddur_helper.CLEAR
 
         profile = UserProfile(id=request.user.id)
         la_was_enabled = library_assistant.is_enabled(profile)
         profile.update(profileUpdate)
+        if clear_siddur_choice:
+            siddur_helper.clear_choice(profile)
         library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
 
         error = profile.errors()
@@ -4897,13 +4909,7 @@ def enable_library_assistant(request):
     appears with no extra "Join" click. Normal logins (which don't route through here)
     are unaffected.
     """
-    next_url = request.GET.get("next") or "/"
-    if not url_has_allowed_host_and_scheme(
-        url=next_url,
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
-    ):
-        next_url = "/"
+    next_url = safe_next_url(request, request.GET.get("next"))
 
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
@@ -4914,14 +4920,58 @@ def enable_library_assistant(request):
 
     # The register flow appends ?welcome=to-sefaria to its redirect target; forward
     # it onto the final destination so the new-user welcome still shows after the hop.
-    welcome = request.GET.get("welcome")
-    if welcome:
-        parsed = urllib.parse.urlparse(next_url)
-        next_url = urllib.parse.urlunparse(
-            parsed._replace(query=urllib.parse.urlencode(urllib.parse.parse_qsl(parsed.query) + [("welcome", welcome)]))
-        )
+    if request.GET.get("welcome"):
+        next_url = add_query_param(next_url, "welcome", request.GET["welcome"])
 
     return redirect(next_url)
+
+
+def save_siddur_choice(request):
+    """
+    Saves the siddur a reader chose before logging in, then returns them to where they were.
+    Modelled on enable_library_assistant: My Siddur sends an anonymous reader to login/register
+    with `next` pointing here, so once authentication completes we write settings.siddur
+    (the siddur's id) and redirect to the page they should land on. Under /api/ because
+    Reader Next always passes /api/ to Django.
+    """
+    next_url = safe_next_url(request, request.GET.get("next"))
+
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+
+    # A GET that writes, so it saves only the choice the reader's own browser holds: My Siddur sets
+    # the visit cookie before sending a logged-out reader to login, and another site cannot set
+    # it. Not Sec-Fetch-Site: after Google or Apple sign-in by redirect, the whole chain that
+    # lands here counts as cross-site, and some browsers send no such header at all.
+    siddur_id = request.GET.get("siddur")
+    saved = False
+    if siddur_id and siddur_helper.visit_choice(request) == siddur_id:
+        saved = siddur_helper.set_choice(UserProfile(user_obj=request.user), siddur_id)
+
+    # The register flow appends ?welcome=to-sefaria to its redirect target; forward
+    # it onto the final destination so the new-user welcome still shows after the hop.
+    if request.GET.get("welcome"):
+        next_url = add_query_param(next_url, "welcome", request.GET["welcome"])
+
+    response = redirect(next_url)
+    if saved:
+        # The landing page shows My Siddur's menu note from this (and clears it): only a save that went through.
+        response.set_cookie(
+            siddur_helper.SAVED_COOKIE, "1", max_age=300, path="/", samesite="Lax", secure=request.is_secure()
+        )
+    return response
+
+
+@catch_error_as_json
+def siddur_switch_api(request):
+    """
+    Where a reader at `ref` lands on switching to siddur `book` (My Siddur):
+    {"ref": <ref to open>, "how": same|prayer|fallback|service|book}. For `book` the ref is the
+    book's title: open its table of contents. Reads only; no login needed. All the logic, and the
+    only reader of the section map, is sefaria/helper/siddur_map.py.
+    """
+    ref, how = siddur_map.resolve_switch(request.GET.get("ref"), request.GET.get("book"))
+    return jsonResponse({"ref": ref, "how": how})
 
 
 @login_required
@@ -5071,6 +5121,8 @@ def profile_sync_api(request):
         annotate = bool(int(request.GET.get("annotate", 0)))
         profile = UserProfile(id=request.user.id)
         ret = {"created": []}
+        report_first_place = request.GET.get("first_place") == "1"
+        had_last_place = report_first_place and profile.has_last_place()
         # sync items from request
         for field in syncable_fields:
             if field not in post:
@@ -5090,12 +5142,16 @@ def profile_sync_api(request):
                     field_data[library_assistant.SETTING_KEY] = library_assistant.normalize(
                         field_data[library_assistant.SETTING_KEY]
                     )
+                # Same siddur validation as /api/profile. A client that never sends `siddur` leaves it alone.
+                clear_siddur_choice = siddur_helper.clean_settings_update(field_data) is siddur_helper.CLEAR
                 if settings_time_stamp > profile.attr_time_stamps[field]:
                     # this change happened after other changes in the db
                     profile.attr_time_stamps.update({field: settings_time_stamp})
                     la_was_enabled = library_assistant.is_enabled(profile)
                     settingsInDB = profile.settings
                     settingsInDB.update(field_data)
+                    if clear_siddur_choice:
+                        siddur_helper.clear_choice(profile)
                     profile.update({field: settingsInDB, "attr_time_stamps": profile.attr_time_stamps})
                     library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
                     profile_updated = True
@@ -5119,6 +5175,9 @@ def profile_sync_api(request):
                         # validation failed
                         continue
 
+        if report_first_place:
+            # whether this request saved the user's first ever last place
+            ret["first_place"] = not had_last_place and profile.has_last_place()
         if not no_return:
             # determine return value after new history saved to include new saved and deleted saves
             # send back items after `last_sync`
@@ -5216,6 +5275,50 @@ def _get_anonymous_user_history(request):
     return history
 
 
+HOMEPAGE_RECENT_BOOKS = 3  # the homepage's "currently learning" section
+MAX_RECENT_BOOKS = 20
+
+
+def recent_books_page(request, limit, skip=0):
+    """A page of the user's recent books, with their number counted up to one past MAX_RECENT_BOOKS."""
+    if not request.user.is_authenticated:
+        return {"items": [], "total": 0}
+    profile = UserProfile(user_obj=request.user)
+    return {
+        "items": profile.get_recent_books(limit, skip),
+        "total": profile.count_recent_books(MAX_RECENT_BOOKS + 1),
+    }
+
+
+def get_recent_books_props(request):
+    """SSR data for the homepage's "currently learning" section. Logged-out readers' books are in a cookie the client reads."""
+    if not request.user.is_authenticated or request.active_module != LIBRARY_MODULE:
+        return {}
+    return {"recentBooks": {"limit": HOMEPAGE_RECENT_BOOKS, **recent_books_page(request, HOMEPAGE_RECENT_BOOKS)}}
+
+
+@catch_error_as_json
+def recent_books_api(request):
+    """
+    GET the logged-in user's most recently read books, each at its last place: the "currently learning" lists.
+    :limit: how many books (default 3, at most 20)
+    :skip: how many of the newest books to pass over (default 0)
+    Returns {"items": [...], "total": the number of the user's books, counted up to 21}
+    """
+    limit = min(_int_param(request, "limit", HOMEPAGE_RECENT_BOOKS), MAX_RECENT_BOOKS)
+    skip = _int_param(request, "skip", 0)
+    if limit < 1 or skip < 0:  # Mongo reads a limit of 0 as no limit
+        raise InputError("'limit' must be positive and 'skip' can't be negative")
+    return jsonResponse(recent_books_page(request, limit, skip))
+
+
+def _int_param(request, name, default):
+    try:
+        return int(request.GET.get(name, default))
+    except ValueError:
+        raise InputError(f"'{name}' must be an integer")
+
+
 def user_history_api(request):
     """
     GET API for user history for a particular user. optional URL params are
@@ -5246,7 +5349,6 @@ def user_history_api(request):
                 sheets_only=sheets_only,
                 serialized=True,
                 annotate=annotate,
-                last_place=last_place,
                 skip=skip,
                 limit=limit,
                 book=book,
@@ -5330,7 +5432,7 @@ def _account_settings_props(request, profile):
 @ensure_csrf_cookie
 def settings_page(request, tab="account", project_id=None):
     """
-    Account and developer settings, as one React page. Without DEVELOPER_SETTINGS_ENABLED
+    Account, Library Assistant and developer settings, as one React page. Without DEVELOPER_SETTINGS_ENABLED
     (or for non-staff, with DEVELOPER_SETTINGS_STAFF_ONLY) there is no developer tab: its URLs are a 404 (gated in urls_library.py, before the login
     check) and the page gets no developer state.
     """
@@ -5345,10 +5447,12 @@ def settings_page(request, tab="account", project_id=None):
     titles = {
         "account": "Account Settings",
         "developer": "Developer Settings",
+        "library-assistant": "Library Assistant Settings",
     }
     descs = {
         "account": "Manage your Sefaria account settings.",
         "developer": "Register your projects and manage keys for the Sefaria API.",
+        "library-assistant": "Choose how the Library Assistant answers you.",
     }
     response = menu_page(request, props=props, page="settings", title=titles[tab], desc=descs[tab])
     if props["initialDeveloper"] is not None:

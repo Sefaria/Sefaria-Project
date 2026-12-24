@@ -29,7 +29,7 @@ const ALWAYS_EXCLUDED = 'not @manual';
 // account's history, say). List the feature's tag here, e.g. '@sc-12345'. Their projects have
 // `workers: 1`, so a project's scenarios never overlap, and desktop and mobile never overlap each
 // other: in CI the whole run has one worker, elsewhere mobile waits for desktop.
-const ONE_AT_A_TIME: string[] = [];
+const ONE_AT_A_TIME: string[] = ['@sc-49385'];
 const ONE_AT_A_TIME_TAGS = `(${ONE_AT_A_TIME.join(' or ')})`;
 
 const bdd = (device: 'desktop' | 'mobile', oneAtATime = false) =>

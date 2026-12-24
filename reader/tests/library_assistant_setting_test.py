@@ -3,6 +3,7 @@ from unittest import mock
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.http import JsonResponse
 from django.test import SimpleTestCase, TestCase
 
 from reader.conftest import create_test_user, make_profile_missing_la_setting, page_props, purge_test_profiles
@@ -206,6 +207,61 @@ class AccountSettingsPageTest(LibraryAssistantUserTestCase):
         library_assistant.set_enabled(self.user, False)
 
         self.assertIs(self.account_props()["libraryAssistantEnabled"], False)
+
+
+class LibraryAssistantSettingsPageTest(LibraryAssistantUserTestCase):
+    """
+    The Library Assistant tab is a tab of the settings page, for every signed-in user. menu_page is
+    replaced by a view that hands back what it was given, so these run without the library's TOC.
+    """
+
+    url = "/settings/library-assistant"
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch(
+            "reader.views.menu_page",
+            side_effect=lambda request, props, page, title, desc: JsonResponse(
+                {"props": props, "page": page, "title": title, "desc": desc}
+            ),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def page(self, url=None):
+        self.client.force_login(self.user)
+        return self.client.get(url or self.url)
+
+    def test_requires_login(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("login", response["Location"])
+
+    def test_opens_the_library_assistant_tab(self):
+        page = self.page().json()
+
+        self.assertEqual(page["props"]["initialSettingsTab"], "library-assistant")
+        self.assertEqual(page["page"], "settings")
+        self.assertEqual(page["title"], "Library Assistant Settings")
+        self.assertIn("libraryAssistantEnabled", page["props"]["initialAccountSettings"])
+
+    def test_trailing_slash_opens_the_same_tab(self):
+        response = self.page(self.url + "/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["props"]["initialSettingsTab"], "library-assistant")
+
+    def test_does_not_start_the_assistant_closed(self):
+        self.assertNotIn("chatbotStartClosed", self.page().json()["props"])
+
+    def test_toggle_value_is_the_effective_one(self):
+        self.enroll_in_experiments(True)
+        make_profile_missing_la_setting(self.user)
+
+        props = self.page().json()["props"]
+
+        self.assertIs(props["initialAccountSettings"]["libraryAssistantEnabled"], True)
 
 
 class LoggedOutVisitorTest(TestCase):

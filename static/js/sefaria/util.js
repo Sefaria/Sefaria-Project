@@ -111,11 +111,11 @@ class Util {
     const params = param ? param.split('|') : [];
     return { languageFamilyName: params[0], versionTitle: params.slice(1).join('|') };
   }
-  static localeDate(dateString) {
-    // takes dateString (usually generated from Python datetime object) and returns a human readable string depending on interfaceLang
+  static localeDate(date, dateOptions = { year: 'numeric', month: 'long', day: 'numeric' }) {
+    // takes a Date or a date string (usually generated from Python datetime object) and returns a human readable string
+    // in the interface language, formatted by `dateOptions` (Intl.DateTimeFormat options)
     const locale = Sefaria.interfaceLang === 'english' ? 'en-US' : 'he-Hebr-IL';
-    const dateOptions = { year: 'numeric', month: 'long', day: 'numeric' };
-    return new Date(dateString).toLocaleDateString(locale, dateOptions); // remove comma from english date
+    return new Date(date).toLocaleDateString(locale, dateOptions);
   }
   static createTimeZoneAgnosticDate = (dateString) => {
     if (!dateString) return null;
@@ -188,6 +188,10 @@ class Util {
       }
     }
     return true;
+  }
+  static localDate() {
+    // today as YYYY-MM-DD, in the reader's time zone
+    return new Date().toLocaleDateString('en-CA');
   }
   static epoch_time() {
     // get current epoch time in UTC
