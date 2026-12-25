@@ -26,31 +26,22 @@ data:
         exit 1
     fi
 
-    # Rotation: remove snapshots from 3 weeks ago
-    gsutil rm "gs://${BUCKET}/${PREFIX}history_${three_weeks_ago}.tar.gz" || true
-    gsutil rm "gs://${BUCKET}/${PREFIX}linker_output_${three_weeks_ago}.tar.gz" || true
-    gsutil rm "gs://${BUCKET}/${PREFIX}webpages_text_${three_weeks_ago}.tar.gz" || true
+    # Upload each collection as its own archive; refuse missing or tiny files.
+    for COLLECTION in history linker_output webpages_text; do
+      FILE="${DATADIR}/extra/${COLLECTION}.archive.gz"
+      if [ ! -f "${FILE}" ] || [ "$(wc -c < "${FILE}")" -lt 1024 ]; then
+          echo "ERROR: ${FILE} missing or implausibly small"
+          exit 1
+      fi
+      echo "Uploading ${COLLECTION} dump"
+      gsutil cp "${FILE}" "gs://${BUCKET}/${PREFIX}${COLLECTION}_${today}.archive.gz"
+    done
 
-    # Upload history as its own tarball
-    echo "Uploading history dump"
-    tar czf - -C "${DATADIR}" \
-        "./dump/${DB}/history.bson" \
-        "./dump/${DB}/history.metadata.json" \
-      | gsutil cp - "gs://${BUCKET}/${PREFIX}history_${today}.tar.gz"
-
-    # Upload linker_output as its own tarball
-    echo "Uploading linker_output dump"
-    tar czf - -C "${DATADIR}" \
-        "./dump/${DB}/linker_output.bson" \
-        "./dump/${DB}/linker_output.metadata.json" \
-      | gsutil cp - "gs://${BUCKET}/${PREFIX}linker_output_${today}.tar.gz"
-
-    # Upload webpages_text as its own tarball
-    echo "Uploading webpages_text dump"
-    tar czf - -C "${DATADIR}" \
-        "./dump/${DB}/webpages_text.bson" \
-        "./dump/${DB}/webpages_text.metadata.json" \
-      | gsutil cp - "gs://${BUCKET}/${PREFIX}webpages_text_${today}.tar.gz"
+    # Rotation, only after every upload succeeded: remove snapshots from 3 weeks ago.
+    # Older files from skipped runs are not pruned here.
+    for COLLECTION in history linker_output webpages_text; do
+      gsutil rm "gs://${BUCKET}/${PREFIX}${COLLECTION}_${three_weeks_ago}.archive.gz" || true
+    done
 
     echo "Extra backup upload complete"
 {{- end }}

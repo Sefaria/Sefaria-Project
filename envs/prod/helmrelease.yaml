@@ -29,6 +29,7 @@ spec:
     backup:
       mongo:
         enabled: true
+        extraBackupEnabled: true
         prefix: ""
         public: true
         bucket: sefaria-mongo-backup
