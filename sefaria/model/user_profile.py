@@ -677,7 +677,7 @@ class UserProfile:
         # Only the donor webhook path (sefaria/donors/donor_recording.py) changes these, with one
         # atomic update_one. save() writes them only when it creates the document (see
         # DONOR_FIELDS_SAVE_WRITES_ONLY_ON_PROFILE_CREATION), and user input cannot set them:
-        # the profile_api POST in reader/views.py strips both. Kept as the raw stored string, because update()
+        # the profile_api POST in reader/views.py leaves both out. Kept as the raw stored string, because update()
         # copies Mongo values straight into __dict__; read it through DonorStatus.from_stored_value.
         self.donor_status = DonorStatus.UNKNOWN.value
         self.became_donor_at = None

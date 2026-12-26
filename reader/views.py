@@ -4821,6 +4821,33 @@ def user_profile(request, username):
     )
 
 
+# The only profile fields a user may set through /api/profile. UserProfile.update copies every key it
+# is given onto the object, so a key like `id` or `_id` would act on another account or on internal
+# state. Donor fields are left out on purpose: only trusted webhooks and the CRM sync write donor
+# status, and a forged one would target the user as a donor or break the donor task's date check.
+USER_EDITABLE_PROFILE_FIELDS = frozenset(
+    {
+        "first_name",
+        "last_name",
+        "slug",
+        "bio",
+        "position",
+        "organization",
+        "jewish_education",
+        "website",
+        "location",
+        "public_email",
+        "youtube",
+        "facebook",
+        "twitter",
+        "linkedin",
+        "settings",
+        "version_preferences_by_corpus",
+        "experiments",
+    }
+)
+
+
 @catch_error_as_json
 def profile_api(request, slug=None):
     """
@@ -4844,12 +4871,16 @@ def profile_api(request, slug=None):
         if not profileJSON:
             return jsonResponse({"error": "No post JSON."})
         profileUpdate = json.loads(profileJSON)
-        # Donor status is recorded only from verified webhooks (sefaria/donors/), and
-        # is_sustainer only by the CRM sync. Without this, any logged-in user could POST
-        # {"donor_status": "donor"} or {"is_sustainer": true} and be targeted as a donor, or
-        # store a non-date that would break the donor task's date comparison.
-        for donor_field in ("donor_status", "became_donor_at", "is_sustainer"):
-            profileUpdate.pop(donor_field, None)
+        if not isinstance(profileUpdate, dict):
+            return jsonResponse({"error": "Post JSON must be an object."})
+        dropped = [key for key in profileUpdate if key not in USER_EDITABLE_PROFILE_FIELDS]
+        if dropped:
+            # Names only, and capped: the caller controls both the names and how many there are.
+            names = [key[:50] for key in dropped[:20]]
+            logger.warning(
+                f"profile_api: dropped {len(dropped)} keys a user may not edit: {names}. User ID: {request.user.id}"
+            )
+            profileUpdate = {k: v for k, v in profileUpdate.items() if k in USER_EDITABLE_PROFILE_FIELDS}
         # TEMPORARY (goes with the experiments framework): legacy handling of the
         # `experiments` field.
         if "experiments" in profileUpdate and not user_has_experiments(request.user):

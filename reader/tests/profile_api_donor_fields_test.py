@@ -18,14 +18,14 @@ TRUSTED_DONOR_FIELDS = {
 
 class ProfileApiIgnoresDonorFieldsTest(TestCase):
     """
-    /api/profile is public to any logged-in user and copies every posted key onto the profile
-    (UserProfile.update), so profile_api must drop the donor fields before that happens.
+    /api/profile is public to any logged-in user and UserProfile.update copies every key it is
+    given onto the profile, so profile_api's allow list must leave the donor fields out.
 
     For donor_status and became_donor_at there is a second guard: UserProfile.save() never
     writes them to an existing profile (DONOR_FIELDS_SAVE_WRITES_ONLY_ON_PROFILE_CREATION), so
-    those cases pass even without profile_api's strip. They are kept because the rule tested
+    those cases pass even without profile_api's allow list. They are kept because the rule tested
     is "a POST cannot change donor status", whichever layer enforces it. is_sustainer has only
-    the strip.
+    the allow list.
     """
 
     databases = "__all__"
