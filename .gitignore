@@ -78,6 +78,7 @@ node_modules
 !.claude/hooks/
 .claude/hooks/*
 !.claude/hooks/guard-feature-specs.sh
+!.claude/hooks/reader-lighthouse.sh
 !.claude/skills/mongo-test-fixtures/
 !.claude/skills/mongo-test-fixtures/**
 CLAUDE.md

@@ -72,11 +72,12 @@ PUBLIC_API_ORIGIN=http://localhost:3998 SEFARIA_API_ORIGIN=http://localhost:3998
 | `npm run test:e2e`                                                   | End-to-end (Playwright, Chromium) against the dev server and the API cassette                                           |
 | `npm run build && npm run test:e2e:prod`                             | The production build's server-rendered pages link every stylesheet their first paint needs                              |
 | `npm run build && node scripts/budgets/measure.mjs`                  | The JS and CSS a reader page loads up front, against `scripts/budgets/baseline.json` (2% tolerance)                     |
+| `node scripts/lighthouse/measure.mjs`                               | Lighthouse (phone) on the production build, against `scripts/lighthouse/baseline.json`; about four minutes              |
 | `npm run features:coverage -- --unknown`                             | Every `@feature` tag names a feature that exists in the atlas                                                           |
 | `npm run fixtures:check`                                             | The unit-test fixtures hold no personal data and are minified                                                           |
-| `node --test scripts/cassette/*.test.mjs scripts/budgets/*.test.mjs` | The cassette bundle and budget scripts                                                                                  |
+| `node --test scripts/{cassette,budgets,lighthouse}/*.test.mjs`       | The cassette bundle, budget and Lighthouse scripts                                                                      |
 
-CI runs all of these on a change under `reader-next/` (`.github/workflows/reader-next-client.yaml`). This folder has no
+CI runs all of these except the Lighthouse one on a change under `reader-next/` (`.github/workflows/reader-next-client.yaml`). This folder has no
 lint script of its own; the repository root's `npm run lint` checks the Markdown here with Prettier, and
 `npm run lint:py` the atlas tools' Python.
 

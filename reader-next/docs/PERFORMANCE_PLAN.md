@@ -1,0 +1,212 @@
+# Reader Next: performance plan (Lighthouse)
+
+Written 2026-12-27. Goal: the new reader (`reader-next/`) as fast as it can be, judged by the Lighthouse
+performance score on a phone profile, with every reader interaction measured and no regression allowed back in.
+
+Scope is optimization only. No feature work, no behaviour or wording changes, no visual changes a reader would
+notice.
+
+## 1. Where we stand (measured 2026-12-27)
+
+Production build of `reader-next` at the tip of `reader-next` (after the master merge), served by
+`node server/index.mjs` against the recorded API (`scripts/api-cassette.mjs`), Lighthouse 12, mobile profile
+(simulated slow 4G, 4x CPU), one run per page.
+
+| Page                   | Score | FCP   | LCP   | TBT    | CLS   | Transferred |
+| ---------------------- | ----- | ----- | ----- | ------ | ----- | ----------- |
+| `/Genesis.1`           | 62    | 5.1 s | 6.6 s | 180 ms | 0     | 7.3 MB      |
+| `/Genesis.1.3?with=all`| 64    | 4.9 s | 6.4 s | 100 ms | 0     | 23.4 MB     |
+| `/Berakhot.2a`         | 67    | 4.8 s | 5.5 s | 120 ms | 0.001 | 1.3 MB      |
+| `/Genesis` (book page) | 69    | 4.8 s | 5.1 s | 30 ms  | 0.005 | 4.8 MB      |
+| `/texts`               | 70    | 4.5 s | 5.0 s | 30 ms  | 0.005 | 4.8 MB      |
+
+Caveat: the local server does not compress responses, and production sits behind nginx and Varnish. The byte
+totals above are uncompressed and overstate what a real phone downloads. Step 0 fixes the measurement so it
+matches production before anything is optimized against it.
+
+The team's stated target (docs/DECISIONS.md, 2026-10-28) is Core Web Vitals "good" at p75 on real phones:
+LCP <= 2.5 s, INP <= 200 ms, CLS <= 0.1, with a CI lab gate on a Pixel 7 profile. That lab gate does not exist
+yet; only a bundle-size budget does.
+
+## 2. Problems found
+
+Ordered by how much they are likely to cost. Each needs confirming in Step 1 before it is fixed.
+
+1. **First paint waits on about 24 stylesheets and two Typekit requests.** Lighthouse puts render-blocking
+   at 800 to 920 ms. `use.typekit.net/aeg8div.css` and `p.typekit.net/p.css` are third-party and blocking
+   (about 770 ms each on slow 4G); `fonts-*.css` (21 KB) blocks too. Route CSS for pages that are not on screen
+   is linked on every page (`topic-page-route-*.css`, `NewsletterSignUp-*.css` on a reader page).
+2. **About 93 script requests and 580 KB of JS per page**, 117 to 175 KB of it unused at load.
+   `Workspace-*.js` (94 KB) and `index-*.js` (136 KB) are the largest. `schemas-*.js` (23 KB, zod) loads up
+   front.
+3. **The whole links payload loads on a plain reader page.** `/api/links/Genesis 1?with_text=0&with_sheet_links=1`
+   (6.2 MB uncompressed) is fetched about 1.5 s into every reader page load, sidebar closed. With the sidebar
+   open, `/api/related/Genesis 1` adds 12.1 MB and `/api/index` 3.9 MB.
+4. **`/api/index` (3.9 MB) is fetched in the browser on `/texts` and the book page**, pages the server already
+   rendered.
+5. **The Library Assistant widget script** (`lc-chatbot.umd.cjs`, 118 KB, third origin) loads on every page
+   about 1.5 s in, whether or not the reader opens it.
+6. **Fonts.** Ten font files, about 200 KB. Taamey Frank ships as `.ttf` (30 KB + 24 KB preloaded), as do
+   Cardo and the emoji-flags subset; none are `woff2`. Three Typekit Garamond files at 26 KB each. Lighthouse
+   flags `font-display`.
+7. **The HTML document is 144 KB** for `/Genesis.1` (dehydrated query data plus markup); Lighthouse estimates
+   96 KB of it is avoidable latency.
+8. **The bundle budget is already broken.** `node scripts/budgets/measure.mjs` on the current tip: JS gzip
+   338,036 B against a 330,744 B limit (+4.2%), CSS gzip 72,831 B against 67,514 B (+10.0%). The ports merged
+   on 2026-12-27 (Currently Learning, the save star, My Siddur) caused it. CI's `budgets` job on
+   `reader-next` is expected to be red until this is fixed or the baseline is deliberately rewritten.
+9. **LCP element render delay** of 430 to 680 ms after TTFB on reader pages: the LCP element is the first
+   segment's text, which waits on CSS and fonts.
+
+Not yet measured, and part of Step 1: interaction speed (INP) for every reader interaction, long tasks during
+hydration, scroll and windowing cost, client-side navigation between sections, and the Hebrew interface.
+
+## 3. The plan
+
+### Step 0: a measurement that can be trusted
+
+- A script, `reader-next/scripts/lighthouse/`, that builds, starts the production server against the cassette
+  in replay mode on private ports, runs Lighthouse on a fixed page list with the mobile profile, takes the
+  median of three runs per page, and writes one JSON summary (score, FCP, LCP, TBT, CLS, Speed Index, bytes,
+  request counts).
+- Serve as production does. Find out how production compresses (nginx in `helm-chart/sefaria`, Varnish) and
+  make the measurement server match, or note in the output exactly what differs.
+- A committed baseline (`scripts/lighthouse/baseline.json`) and a compare mode with a noise tolerance derived
+  from measured run-to-run variance, not guessed.
+- Lighthouse is not a dependency of `reader-next`, and the project rule is no new npm dependency. Run it with
+  a pinned `npx lighthouse@<exact version>` and Playwright's installed Chromium. Adding it to `package.json`
+  needs the owner's say-so.
+
+### Step 0b: the hook (built in tandem with Step 0)
+
+A Claude Code hook that runs the Lighthouse check and tells the agent when a score got worse.
+
+- `Stop` hook in `.claude/settings.json`, script in `.claude/hooks/`. It runs when the agent finishes a turn,
+  and only when files under `reader-next/src`, `reader-next/public`, `reader-next/server` or the build config
+  changed since the last measured state (a content hash kept in a git-ignored state file). Otherwise it exits
+  at once.
+- It runs the Step 0 script on a short page list (reader page, sidebar open, library home), compares with the
+  baseline, and on a degradation beyond tolerance exits with code 2 and a message on stderr naming the page,
+  the metric, the before and after values, and the files changed since the last good run. Exit code 2 from a
+  Stop hook hands that message back to the agent, which then keeps working.
+- It must not loop: honour `stop_hook_active`, and report a given degradation once per changed state.
+- It must fail open: if the build breaks, a port is taken or Lighthouse cannot start, it says so in one line
+  and lets the turn end. It never blocks on its own failure.
+- A time budget (a few minutes), and a way to switch it off (`READER_LIGHTHOUSE_HOOK=0`).
+- The existing hook (`guard-feature-specs.sh`) stays as it is.
+- The same script, run in CI as a lab gate, is a follow-up to propose, not to build here.
+
+### Step 1: discover everything (no fixes yet)
+
+Measure each of these on the phone profile and on desktop, English and Hebrew interface, and record numbers:
+
+- Loads: reader page (Tanakh, Talmud, a commentary, a long section), sidebar open, two panels side by side,
+  book page, category page, library home, search results, a topic page, `/history`, a static page.
+- Interactions (INP and long tasks, with Playwright driving and the Performance API or a trace recording):
+  open and close the sidebar, choose a segment, open a connection, switch connection filter, open the display
+  menu and change layout, language and font size, open the table of contents, navigate to the next section by
+  scroll and by link, open a second panel, open and close the header history list and the phone drawer, type
+  in search and open autocomplete, open the phone menu, save a text, client-side route changes between page
+  kinds.
+- Bundle: what is in each up-front chunk and why (a visualizer run kept outside the repo), duplicated modules,
+  what could be lazy.
+- Network: every request a cold load makes, in order, with who started it and whether first paint needs it.
+- Server: TTFB and render time per page kind, the size of dehydrated data, cache headers on HTML, assets and
+  fonts.
+
+Output: a findings table appended to this file (problem, evidence, estimated gain, risk), and a revised order
+for Step 2. Stop and report at this point before fixing.
+
+### Step 2: fixes, largest gain first
+
+One change per commit, each with before and after numbers from the Step 0 script in the commit body.
+
+- **Critical path CSS**: only the current page kind's CSS in the head; fewer, larger stylesheets or inlined
+  critical CSS; non-critical CSS loaded without blocking.
+- **Fonts**: `woff2` for Taamey Frank, Cardo and the flags subset; preload only what the first screen uses;
+  Typekit made non-blocking or self-hosted (self-hosting Adobe fonts is a licence question: ask); correct
+  `font-display` and fallback metrics so nothing shifts.
+- **Defer what first paint does not need**: links for the link map only when a linked panel exists; `/api/index`
+  only when something needs it and never when the server already answered; the assistant script on first open
+  or on idle; analytics and monitoring after load.
+- **JS**: split `Workspace` and the root chunk; lazy-load panels, menus, drawers, prompts, recording, follow,
+  social surface, admin editors, zod schemas where they are not needed to hydrate; drop unused code; get back
+  under the bundle budget and then lower the baseline.
+- **Payload size**: ask the API for less (fields, counts instead of lists) where an endpoint already supports
+  it. A change to a Django endpoint's default or shape is an architecture change: ask first.
+- **HTML**: smaller dehydrated state (only what the first render reads), streaming where TanStack Start
+  supports it.
+- **Interactions**: fix whatever Step 1 shows above 200 ms; break up long hydration tasks.
+- **Caching**: immutable cache headers on hashed assets and fonts, HTML caching as `server/cache-policy.ts`
+  already intends, preconnect and early hints where they help.
+
+### Step 3: lock it in
+
+- Rewrite both baselines (Lighthouse and bundle budget) at the improved numbers.
+- Final table: every page and interaction, before and after.
+- Update `reader-next/docs/DEPLOYMENT.md` and `docs/DECISIONS.md` for anything that changed how the client
+  loads.
+
+## 4. Rules for whoever executes this
+
+- Work on a branch cut from `reader-next`; one PR into `reader-next` per step is fine. Do not push or open a
+  PR without being told to.
+- `reader-next/CONTRIBUTING.md` and the root `AGENTS.md` apply: no new npm dependency, every colour a token,
+  comments say what and why and never cite tickets, tests tagged `// @feature`, no Voices edits, opted-in
+  readers never land in the legacy client.
+- All existing checks stay green: typecheck, lint, unit tests, story tests in three modes, e2e, feature
+  coverage, architecture rules.
+- Ask before: changing a Django endpoint or its defaults, changing nginx, Varnish, the Helm chart or cache
+  rules in production, adding or removing a third-party origin or script, changing CSP or any security header,
+  self-hosting licensed fonts, adding a dependency, removing or visibly changing a feature, or anything that
+  changes what data is sent where.
+- A number is only reported if it was measured. Say what was not measured.
+
+## 5. Open questions for the owner
+
+1. May Lighthouse be added as a dev dependency of `reader-next`, or should it stay a pinned `npx` call?
+2. Typekit: keep Adobe-hosted and make it non-blocking, or self-host (licence check needed)?
+3. Is a target score wanted (for example 90 on the phone profile for the reader page), or "as high as it goes"?
+
+
+## 6. Progress
+
+### Step 0: the measurement (done 2026-12-27)
+
+`node scripts/lighthouse/measure.mjs`. Median of ten runs per page, Lighthouse 12.8.2, phone profile:
+
+| Page | Score | FCP | LCP | TBT | CLS | Transferred | JS | CSS | Requests |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `/Genesis.1` | 68 | 4.30 s | 5.73 s | 123 ms | 0.0015 | 1,687 KB | 631 KB | 75 KB | 148 |
+| `/Genesis.1.3?with=all` | 66 | 4.16 s | 5.58 s | 214 ms | 0 | 2,986 KB | 631 KB | 75 KB | 151 |
+| `/Berakhot.2a` | 67 | 4.30 s | 5.73 s | 123 ms | 0.0027 | 1,096 KB | 631 KB | 75 KB | 148 |
+| `/Genesis` | 69 | 4.16 s | 5.58 s | 37 ms | 0 | 1,240 KB | 521 KB | 60 KB | 143 |
+| `/texts` | 69 | 4.23 s | 5.58 s | 19 ms | 0 | 1,245 KB | 509 KB | 56 KB | 149 |
+
+These replace the table in section 1. What changed is the serving, which now matches production: HTTP/2, the API on the page's own origin,
+and compressed responses. The reader's server and nginx send plain bodies; Cloudflare compresses them with brotli. The API's JSON arrives
+gzipped, by Varnish or Cloudflare (`varnish.gzipJson` is off by default in the chart; production's own value was not checked). Seen on
+www.sefaria.org: `/api/index` is 345 KB on the wire (gzip), Genesis 1's links 657 KB. So the megabyte figures in section 2 are about ten
+times what a phone downloads; parsing them still costs the full size.
+
+Lighthouse loads a page at full speed and works out the slow network's timings afterwards, counting towards LCP each request that
+ended before the page really painted. On a cold server that added up to 4 s to `/Genesis.1`'s LCP, so the script loads every page twice first.
+
+Range over the ten runs, and the tolerance taken from it (the furthest any three of the ten runs' median lands from the page's own, with
+a floor per metric; milliseconds):
+
+| Page | Score | FCP | LCP | TBT | Requests |
+| --- | --- | --- | --- | --- | --- |
+| `/Genesis.1` | 66 to 68 (±2) | 4230 to 4380 (±100) | 5580 to 5880 (±150) | 54 to 148 (±64) | 148 to 148 (±2) |
+| `/Genesis.1.3?with=all` | 63 to 68 (±3) | 4155 to 4155 (±100) | 5580 to 6330 (±750) | 123 to 256 (±73) | 150 to 151 (±2) |
+| `/Berakhot.2a` | 66 to 69 (±2) | 4200 to 4380 (±100) | 5580 to 5880 (±150) | 65 to 145 (±50) | 148 to 148 (±2) |
+| `/Genesis` | 69 to 70 (±2) | 4128 to 4155 (±100) | 5553 to 5580 (±150) | 7 to 44 (±50) | 143 to 143 (±2) |
+| `/texts` | 69 to 69 (±2) | 4200 to 4230 (±100) | 5550 to 5580 (±150) | 8 to 29 (±50) | 149 to 149 (±2) |
+
+Transferred bytes varied by less than 0.1%; their tolerance is 1%.
+
+### Step 0b: the hook (done 2026-12-27)
+
+`.claude/hooks/reader-lighthouse.sh`. Tried on this branch: nothing changed (exits within a second), 200 KB of JS added to the root chunk
+(caught on all three pages, exit 2, once per state), a harmless change (passes in about a minute), a broken build and an exceeded
+time budget (one line, the turn ends).

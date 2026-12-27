@@ -244,6 +244,13 @@ The current numbers and the date they were measured are in `baseline.json`. Who 
 whoever reviews performance) should approve every change to `baseline.json`; a CODEOWNERS entry for
 `reader-next/scripts/budgets/baseline.json` would enforce that (not added here).
 
+**Lighthouse.** `node scripts/lighthouse/measure.mjs` builds, serves the build as production does (HTTP/2, compressed responses, the
+API on the page's own origin, replayed from the cassette), runs Lighthouse's phone profile three times on each of five pages and
+compares the medians with `scripts/lighthouse/baseline.json`. Each page's tolerance comes from how much its own ten baseline runs differed.
+Local only, not in CI. A Claude Code Stop hook (`.claude/hooks/reader-lighthouse.sh`) runs it on three of the pages when a turn changed
+the reader, and tells the agent what got slower; `READER_LIGHTHOUSE_HOOK=0` switches that off. Rewrite the baseline
+(`--write --runs 10`) only for a deliberate change, on an otherwise idle machine.
+
 ## Sign-in (the ported AuthPage)
 
 - `/login`, `/register` and the password-reset link are rendered by this client (`src/routes/_auth*.tsx`, `src/features/auth`); they are
