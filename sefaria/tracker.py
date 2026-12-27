@@ -17,7 +17,7 @@ from sefaria.settings import CELERY_ENABLED, USE_VARNISH
 from sefaria.system.exceptions import InputError
 
 if USE_VARNISH:
-    from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
+    from sefaria.system.varnish.wrapper import invalidate_ref
 
 
 def modify_text(user, oref, vtitle, lang, text, vsource=None, direction=None, **kwargs):

@@ -130,6 +130,10 @@ These functions build the data structures that define what the React reader disp
 
 `profile_api` POST also accepts `settings.reader_version` on the Library host: normalized, dropped when it is `"next"` and the user may not use the new reader, and, when the deployment offers the choice (`READER_OPTIN`), the response sets or clears the routing cookie (`reader_choice.apply_cookie`).
 
+`save_siddur_choice` (`/api/siddur/save-choice?siddur=<id>&next=<path>`) is the `next` target My Siddur gives login and registration: once the reader is authenticated it saves `settings.siddur` (the siddur's id, only a valid one that matches the `siddur_choice` visit cookie My Siddur set before login, so a link from another site saves nothing) and redirects to `next`, sanitized and carrying registration's `welcome`. It mirrors `enable_library_assistant`. `base_props` also sends `siddurId` and `siddurBooks` (the offered siddurim, from `SIDDUR_BOOKS`) whether or not the `siddur_personalization` flag is on.
+
+`siddur_switch_api` (`/api/siddur/switch?ref=<current ref>&book=<target title>`) returns `{ref, how}`: where the reader lands on switching siddur. Read-only, no login; an unknown target or an unparsable ref is an `InputError`. The logic is `resolve_switch` in `sefaria/helper/siddur_map.py`.
+
 #### Calendar & Liturgical APIs
 
 | Function                | Line  | Purpose                     |
