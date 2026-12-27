@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ExperimentCard } from "./ExperimentCard";
 import { Button } from "~/ui/Button/Button";
 
-// @feature SHL-098
+// @feature SHL-105
 const meta: Meta<typeof ExperimentCard> = {
   title: "UI/ExperimentCard",
   component: ExperimentCard,

@@ -61,7 +61,7 @@ const record = (e: LoggedEvent) => {
  *    every page view and event (session.ts setSaMetadata keeps the dimensions when it rewrites the object).
  * A full load's first page view can go before the shell has set it (the shell is a lazy chunk); later page views carry it.
  *
- * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
  */
 const dimensions: Record<string, string> = {};
 export function setAnalyticsDimension(name: string, value: string | null): void {

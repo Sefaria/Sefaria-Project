@@ -2,7 +2,7 @@
  * The Experiments page: every experiment this reader may see, as cards, with Try (the same confirmation sheet a try-link shows) or
  * Exit for the one this browser is in. Read-only experiments can be tried signed out; one that saves asks for an account.
  *
- * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
  */
 import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";

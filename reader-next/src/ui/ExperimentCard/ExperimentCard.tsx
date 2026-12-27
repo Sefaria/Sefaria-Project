@@ -25,7 +25,7 @@ export interface ExperimentCardProps {
  * One experiment on the Experiments page: rank, name, a New chip, the pitch, who runs it, and its actions. An `<li>` for an `<ol>`.
  * Below the phone breakpoint it stacks, with full-width actions.
  *
- * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
  */
 export function ExperimentCard({ title, pitch, ownerName, rank, isNew, active, note, actions, stats }: ExperimentCardProps) {
   const he = useInterfaceLang() === "hebrew";

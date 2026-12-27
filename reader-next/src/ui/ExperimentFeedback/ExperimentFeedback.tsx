@@ -26,7 +26,7 @@ export interface ExperimentFeedbackProps {
 /**
  * The experiment's feedback form, and the exit prompt (a thumbs up or down, an optional comment). Used inside a Modal.
  *
- * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
  */
 export function ExperimentFeedback({ mode, title, sending, error, sent, maxLength = 2000, onSubmit, onSkip, onCancel }: ExperimentFeedbackProps) {
   const he = useInterfaceLang() === "hebrew";

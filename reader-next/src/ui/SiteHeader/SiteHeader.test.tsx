@@ -167,7 +167,7 @@ describe("SiteHeader", () => {
     const menu = screen.getByRole("dialog", { name: "Account menu" });
     expect(within(menu).getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login?next=%2FGenesis.1%3Flang%3Dbi");
   });
-  // @feature SHL-098
+  // @feature SHL-105
   it("signed out or in: the account menu and the phone menu link to Experiments", async () => {
     for (const viewer of [undefined, { name: "Ada" }]) {
       const { unmount } = render(<SiteHeader next="/" search={STUB_SEARCH} viewer={viewer} />);

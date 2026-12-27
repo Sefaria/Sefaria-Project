@@ -2,7 +2,7 @@
  * The Experiments page's title and description, apart from the page itself so the route's head does not pull the page's code into
  * the up-front bundle.
  *
- * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
  */
 import { pageMeta, pageTitle } from "~/lib/library/page-head";
 

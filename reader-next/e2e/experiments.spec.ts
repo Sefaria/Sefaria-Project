@@ -235,7 +235,7 @@ test.describe("reader experiments", () => {
     });
   }
 
-  // @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+  // @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
   test("the Experiments page: find, Try with the sheet, the bar; the card then offers Exit", async ({ page, context }) => {
     await serveCatalogue(page, { row: row({ live_at: new Date().toISOString() }) });
     await serveWrites(page);
@@ -256,7 +256,7 @@ test.describe("reader experiments", () => {
     expect(names).toEqual(expect.arrayContaining(["experiment_catalogue_viewed"]));
   });
 
-  // @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+  // @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
   test("Feedback from the bar is sent with the page it came from; the exit prompt's answer goes with the exit", async ({ page, context }) => {
     await serveCatalogue(page, { row: row() });
     const posts = await serveWrites(page);
@@ -286,7 +286,7 @@ test.describe("reader experiments", () => {
     expect(await expCookie(context)).toBeNull();
   });
 
-  // @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+  // @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
   test("the Experiments page in Hebrew, on a phone: stacked cards and full-width actions @mobile", async ({ page, context }) => {
     await serveCatalogue(page, { row: row() });
     await context.addCookies([{ name: "interfaceLang", value: "hebrew", domain: "localhost", path: "/" }]);

@@ -3,7 +3,7 @@
  * CSRF). Each returns the PostResult; a refusal carries {"error": code}.
  *
  * @feature SHL-102 Reader experiments: active experiment and try-link
- * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
  */
 import { postJson, type PostResult } from "~/lib/auth/http";
 import { parseSlug } from "./slug";

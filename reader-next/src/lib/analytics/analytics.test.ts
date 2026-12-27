@@ -20,7 +20,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-// @feature SHL-098
+// @feature SHL-105
 describe("the experiment dimension", () => {
   afterEach(() => {
     setAnalyticsDimension("experiment", null);

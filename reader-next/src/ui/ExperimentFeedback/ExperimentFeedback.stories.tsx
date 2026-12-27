@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ExperimentFeedback } from "./ExperimentFeedback";
 
-// @feature SHL-098
+// @feature SHL-105
 const meta: Meta<typeof ExperimentFeedback> = {
   title: "UI/ExperimentFeedback",
   component: ExperimentFeedback,
