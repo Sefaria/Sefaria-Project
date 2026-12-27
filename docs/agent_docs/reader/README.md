@@ -119,6 +119,10 @@ These functions build the data structures that define what the React reader disp
 | `delete_user_account_api` | ~4139 | Account deletion           |
 | `profile_upload_photo`    | ~4025 | Profile photo upload       |
 
+`save_siddur_choice` (`/api/siddur/save-choice?siddur=<id>&next=<path>`) is the `next` target My Siddur gives login and registration: once the reader is authenticated it saves `settings.siddur` (the siddur's id, only a valid one that matches the `siddur_choice` visit cookie My Siddur set before login, so a link from another site saves nothing) and redirects to `next`, sanitized and carrying registration's `welcome`. It mirrors `enable_library_assistant`. `base_props` also sends `siddurId` and `siddurBooks` (the offered siddurim, from `SIDDUR_BOOKS`) whether or not the `siddur_personalization` flag is on.
+
+`siddur_switch_api` (`/api/siddur/switch?ref=<current ref>&book=<target title>`) returns `{ref, how}`: where the reader lands on switching siddur. Read-only, no login; an unknown target or an unparsable ref is an `InputError`. The logic is `resolve_switch` in `sefaria/helper/siddur_map.py`.
+
 #### Calendar & Liturgical APIs
 
 | Function                | Line  | Purpose                     |

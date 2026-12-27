@@ -68,6 +68,11 @@ def delete_user_account(uid, confirm=True):
     # Delete User Object
     user = User.objects.get(id=uid)
     user.delete()
+    # The Library Assistant's personalization data. After the account is gone, so a failed deletion
+    # above leaves nothing half done there; this call never raises (it logs a failure for a retry).
+    from sefaria.utils.chatbot import delete_chatbot_personalization
+
+    delete_chatbot_personalization(uid)
 
     # History is left for posterity, but will no longer be tied to a user profile
 

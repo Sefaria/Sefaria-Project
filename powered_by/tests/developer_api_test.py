@@ -99,6 +99,13 @@ class DeveloperApiTestCase(TestCase):
         assert status == 200, state
         return next(p for p in state["projects"] if p["id"] == state["projectId"])
 
+    def staff_publish(self, project_id):
+        """What ticking "Is published" in the admin does."""
+        row = ApiProject.objects.get(id=int(project_id)).profile
+        row.is_published = True
+        row.save()
+        return row
+
     def create_key(self, project_id, label="Production"):
         status, state = self.call("post", f"projects/{project_id}/keys", {"label": label})
         assert status == 200, state
@@ -130,6 +137,37 @@ class VerificationTest(DeveloperApiTestCase):
         html, mimetype = message.alternatives[0]
         self.assertEqual(mimetype, "text/html")
         self.assertIn('href="%s"' % link, html)
+
+    def test_the_confirmation_email_uses_the_reading_pane_width(self):
+        self.call("post", "confirmation")
+
+        self.assertNotIn("max-width", mail.outbox[0].alternatives[0][0])
+
+    def test_the_confirmation_email_is_in_hebrew_for_a_hebrew_interface(self):
+        self.client.cookies["interfaceLang"] = "hebrew"
+
+        self.call("post", "confirmation")
+
+        message = mail.outbox[0]
+        html = message.alternatives[0][0]
+        self.assertEqual(message.subject, "אישור כתובת הדוא״ל להגדרות המפתחים בספריא")
+        self.assertIn("הקישור בתוקף ל־3 ימים.", message.body)
+        self.assertIn('<html lang="he" dir="rtl">', html)
+        self.assertIn("הקישור בתוקף ל־3 ימים.", html)
+
+    def test_the_confirmation_email_is_in_english_for_an_english_interface(self):
+        self.client.cookies["interfaceLang"] = "english"
+
+        self.call("post", "confirmation")
+
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "Confirm your email for Sefaria Developer Settings")
+        self.assertIn('<html lang="en" dir="ltr">', message.alternatives[0][0])
+
+    def test_the_confirmation_email_turns_off_mandrill_click_tracking(self):
+        self.call("post", "confirmation")
+
+        self.assertIs(mail.outbox[0].track_clicks, False)
 
     def test_the_emailed_link_confirms_the_address_without_a_login_and_turns_developer_settings_on(self):
         status, state = self.call("post", "confirmation")
@@ -471,6 +509,31 @@ class EmailChangeTest(DeveloperApiTestCase):
         self.assertEqual(self.call("delete", "keys/" + self.key_id)[0], 200)
         self.assertIsNotNone(ApiKey.objects.get(id=self.key_id).revoked_at)
 
+    def test_submitting_an_existing_project_to_powered_by_is_blocked(self):
+        body = {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+        status, response = self.call("post", "projects/" + self.project["id"], body)
+
+        self.assertEqual(status, 403)
+        self.assertIn("Powered by", response["error"])
+        self.assertFalse(ApiProject.objects.get(id=int(self.project["id"])).profile.show_name)
+
+    def test_making_a_private_project_public_without_powered_by_answers_is_blocked(self):
+        body = {"project": {**PROJECT, "visibility": "public"}}
+        status, response = self.call("post", "projects/" + self.project["id"], body)
+
+        self.assertEqual(status, 403)
+        self.assertIn("Powered by", response["error"])
+        self.assertTrue(ApiProject.objects.get(id=int(self.project["id"])).profile.request_not_to_publish)
+
+    def test_a_project_already_public_can_still_be_edited(self):
+        profile = ApiProject.objects.get(id=int(self.project["id"])).profile
+        profile.request_not_to_publish = False
+        profile.save()
+        body = {"project": {**PROJECT, "name": "Renamed", "visibility": "public"}}
+
+        self.assertEqual(self.call("post", "projects/" + self.project["id"], body)[0], 200)
+        self.assertFalse(ApiProject.objects.get(id=int(self.project["id"])).profile.request_not_to_publish)
+
     def test_a_link_sent_to_the_old_address_is_not_pending_for_the_new_one(self):
         self.user.email = "tova.old@example.org"
         self.user.save()
@@ -575,17 +638,30 @@ class ProjectTest(DeveloperApiTestCase):
         self.assertEqual(project["visibility"], "private")
         self.assertFalse(project["linkedListing"])
 
-    def test_a_public_project_is_listed_and_a_private_one_is_not(self):
-        public = ApiProject.objects.get(id=int(self.create_project(visibility="public")["id"])).profile
+    def test_a_new_public_project_is_unlisted_until_staff_publish_it(self):
+        project = self.create_project(visibility="public")
+        public = ApiProject.objects.get(id=int(project["id"])).profile
         private = ApiProject.objects.get(id=int(self.create_project(visibility="private")["id"])).profile
 
         self.assertFalse(public.request_not_to_publish)
         self.assertTrue(private.request_not_to_publish)
-        self.assertTrue(public.is_published)
+        self.assertFalse(public.is_published, "staff review it first")
         self.assertFalse(private.is_published, "a project its owner keeps private is never published")
         listed = gallery_ids()
-        self.assertIn(public.id, listed)
+        self.assertNotIn(public.id, listed)
         self.assertNotIn(private.id, listed)
+
+        self.staff_publish(project["id"])
+
+        self.assertIn(public.id, gallery_ids())
+
+    def test_editing_a_published_project_keeps_it_listed(self):
+        project = self.create_project(visibility="public")
+        row = self.staff_publish(project["id"])
+
+        self.set_visibility(project["id"], "public")
+
+        self.assertIn(row.id, gallery_ids())
 
     def test_a_project_needs_a_name_and_a_visibility_and_a_valid_website(self):
         for fields in ({"name": ""}, {"visibility": None}, {"websiteUrl": "not a site"}):
@@ -594,6 +670,7 @@ class ProjectTest(DeveloperApiTestCase):
 
     def test_making_a_public_project_private_withdraws_consent_and_unlists_it(self):
         project = self.create_project(visibility="public")
+        self.assertIn(self.staff_publish(project["id"]).id, gallery_ids())
 
         status, state = self.call(
             "post", "projects/" + project["id"], {"project": {**PROJECT, "visibility": "private"}}
@@ -605,6 +682,114 @@ class ProjectTest(DeveloperApiTestCase):
         self.assertFalse(row.is_published, "going private unpublishes; staff republish if it goes public again")
         self.assertNotIn(row.id, gallery_ids())
         self.assertIsNotNone(state["projects"][0]["consentWithdrawnAt"])
+
+    def test_a_public_project_needs_a_website(self):
+        for fields in ({}, {"poweredBy": PUBLISH_ANSWERS}):
+            body = {"project": {**PROJECT, "visibility": "public", "websiteUrl": "", **fields}}
+            status, state = self.call("post", "projects", body)
+            self.assertEqual(status, 400, fields)
+            self.assertEqual(state["error"], developer.WEBSITE_REQUIRED_ERROR)
+        self.assertFalse(ApiProject.objects.filter(owner=self.user).exists())
+
+    def test_a_private_project_is_made_without_a_website(self):
+        project = self.create_project(websiteUrl="")
+
+        self.assertEqual(project["websiteUrl"], "")
+
+    def test_publishing_a_project_without_a_website_is_refused(self):
+        project = self.create_project(websiteUrl="")
+        body = {"project": {**PROJECT, "websiteUrl": "", "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+
+        status, state = self.call("post", "projects/" + project["id"], body)
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.WEBSITE_REQUIRED_ERROR)
+        row = ApiProject.objects.get(id=int(project["id"])).profile
+        self.assertTrue(row.request_not_to_publish)
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_the_website_of_a_public_project_cannot_be_removed(self):
+        project = self.create_project(visibility="public")
+        self.staff_publish(project["id"])
+        body = {"project": {**PROJECT, "name": "Renamed", "websiteUrl": "", "visibility": "public"}}
+
+        status, state = self.call("post", "projects/" + project["id"], body)
+
+        self.assertEqual(status, 400)
+        self.assertEqual(state["error"], developer.WEBSITE_REQUIRED_ERROR)
+        row = ApiProject.objects.get(id=int(project["id"])).profile
+        self.assertEqual((row.project_name, row.project_link), (PROJECT["name"], PROJECT["websiteUrl"]))
+        self.assertIn(row.id, gallery_ids())
+
+    def test_making_a_public_project_private_can_remove_its_website(self):
+        project = self.create_project(visibility="public")
+        body = {"project": {**PROJECT, "websiteUrl": "", "visibility": "private"}}
+
+        status, state = self.call("post", "projects/" + project["id"], body)
+
+        self.assertEqual(status, 200, state)
+        row = ApiProject.objects.get(id=int(project["id"])).profile
+        self.assertEqual(row.project_link, "")
+        self.assertTrue(row.request_not_to_publish)
+
+    def publish(self, project_id):
+        body = {"project": {**PROJECT, "visibility": "public", "poweredBy": PUBLISH_ANSWERS}}
+        status, state = self.call("post", "projects/" + project_id, body)
+        self.assertEqual(status, 200, state)
+        return ApiProject.objects.get(id=int(project_id)).profile
+
+    def set_visibility(self, project_id, visibility):
+        status, state = self.call("post", "projects/" + project_id, {"project": {**PROJECT, "visibility": visibility}})
+        self.assertEqual(status, 200, state)
+
+    def test_publishing_a_project_private_since_it_was_made_waits_for_staff(self):
+        project = self.create_project(visibility="private")
+
+        row = self.publish(project["id"])
+
+        self.assertFalse(row.request_not_to_publish)
+        self.assertFalse(row.is_published)
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_a_project_whose_owner_withdrew_consent_stays_unlisted_when_public_again(self):
+        project = self.create_project(visibility="public")
+        self.staff_publish(project["id"])
+        self.set_visibility(project["id"], "private")
+
+        row = self.publish(project["id"])
+
+        self.assertFalse(row.request_not_to_publish)
+        self.assertFalse(row.is_published, "staff publish it again")
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_a_project_staff_took_down_stays_unlisted_however_its_owner_toggles_it(self):
+        project = self.create_project(visibility="public")
+        profile = ApiProject.objects.get(id=int(project["id"])).profile
+        profile.is_published = False
+        profile.save()
+
+        self.set_visibility(project["id"], "public")
+        self.assertFalse(Project.objects.get(id=profile.id).is_published)
+        self.set_visibility(project["id"], "private")
+        row = self.publish(project["id"])
+
+        self.assertFalse(row.is_published)
+        self.assertNotIn(row.id, gallery_ids())
+
+    def test_a_linked_listing_marked_not_to_publish_stays_unlisted_when_made_public(self):
+        listing = Project.objects.create(
+            submission_source=SubmissionSource.FORMSTACK,
+            project_name="Tehillim Circle",
+            project_link="https://tehillimcircle.org",
+            request_not_to_publish=True,
+        )
+        claimed = str(ApiProject.objects.create(profile=listing, owner=self.user).id)
+
+        row = self.publish(claimed)
+
+        self.assertFalse(row.request_not_to_publish)
+        self.assertFalse(row.is_published, "staff may have unpublished it; only they can tell")
+        self.assertNotIn(row.id, gallery_ids())
 
     def test_deleting_a_project_revokes_its_keys_and_keeps_the_rows(self):
         project = self.create_project()
@@ -824,6 +1009,7 @@ class PublishAnswersTest(DeveloperApiTestCase):
 
     def test_the_gallery_does_not_show_whether_the_name_may_be_shown(self):
         project = self.create_project(visibility="public", poweredBy=PUBLISH_ANSWERS)
+        self.staff_publish(project["id"])
 
         listings = json.loads(Client().get("/api/powered-by").content)["projects"]
         listing = next(p for p in listings if p["id"] == ApiProject.objects.get(id=int(project["id"])).profile_id)
@@ -1163,6 +1349,19 @@ def test_the_website_must_be_on_a_public_host_name():
         assert clean_project_fields({**base, "websiteUrl": good})["websiteUrl"] == good
 
 
+def test_only_a_public_project_needs_a_website():
+    from powered_by.developer import WEBSITE_REQUIRED_ERROR, InputError, clean_project_fields
+
+    for website in ("", "   "):
+        with pytest.raises(InputError, match=re.escape(WEBSITE_REQUIRED_ERROR)):
+            clean_project_fields({"name": "Daf Portal", "visibility": "public", "websiteUrl": website})
+        assert (
+            clean_project_fields({"name": "Daf Portal", "visibility": "private", "websiteUrl": website})["websiteUrl"]
+            == ""
+        )
+    assert clean_project_fields({"name": "Daf Portal", "visibility": "private"})["websiteUrl"] == ""
+
+
 def test_check_restrictable_refuses_shared_hosts_and_single_labels():
     from powered_by.developer import InputError, check_restrictable
 
@@ -1199,6 +1398,15 @@ class ProjectLockTest(DeveloperApiTestCase):
 
         self.assertEqual(status, 200)
         self.assertTrue(any("FOR UPDATE" in q["sql"] and '"api_project"' in q["sql"] for q in queries))
+
+    def test_an_edit_locks_the_listing_so_it_cannot_undo_a_staff_publish(self):
+        with CaptureQueriesContext(connection) as queries:
+            status, _ = self.call(
+                "post", "projects/" + self.project["id"], {"project": {**PROJECT, "visibility": "public"}}
+            )
+        self.assertEqual(status, 200)
+        table = f'FROM "{Project._meta.db_table}"'
+        self.assertTrue(any("FOR UPDATE" in q["sql"] and table in q["sql"] for q in queries))
 
     def test_releasing_an_account_locks_its_project_rows_before_writing_profiles(self):
         with CaptureQueriesContext(connection) as queries:

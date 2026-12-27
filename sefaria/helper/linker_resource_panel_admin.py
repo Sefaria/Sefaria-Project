@@ -10,7 +10,7 @@ from ne_span import NEDoc
 from ne_span.ne_span import LABEL_TO_NAMED_ENTITY_TYPE_ATTR, LABEL_TO_REF_PART_TYPE_ATTR
 
 from sefaria import tracker
-from sefaria.helper.linker.tasks import LinkingArgs, _span_refs, enqueue_linking_chain
+from sefaria.helper.linker.tasks import LinkingArgs, _span_refs, enqueue_linking_chain, invalidate_citing_ref
 from sefaria.model import Link, Ref, library
 from sefaria.model.linker.linker_entity_recognizer import get_linker_normalizer
 from sefaria.model.linker.ref_part import RawRef, RawRefPart, RefPartType, TermContext
@@ -207,6 +207,10 @@ def set_linker_citation_deleted(payload: dict, user_id: int | None, deleted: boo
             f"No stored citation found for {normalized['ref']} ({normalized['lang']}, "
             f"{normalized['versionTitle']}) at {normalized['charRange']} matching that text/targetRef."
         )
+
+    # The reader's text API is cached in Varnish; without this, the citation keeps showing
+    # (or stays hidden after a restore) until the cached section expires.
+    invalidate_citing_ref(normalized["ref"])
 
     return {
         "ok": True,

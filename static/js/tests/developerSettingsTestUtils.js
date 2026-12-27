@@ -59,10 +59,11 @@ export const miscMock = () => {
 let current = null;
 const mounted = [];
 
-/* search: the address's query when the script loads, e.g. '?share' or '?continue'. */
-export const loadSettings = ({ search = '' } = {}) => {
+/* search: the address's query when the script loads, e.g. '?share' or '?continue'. historyState: the history entry's
+   state when it loads, as after a reload. */
+export const loadSettings = ({ search = '', historyState = null } = {}) => {
   jest.resetModules();
-  window.history.replaceState(null, '', '/settings/developer' + search);
+  window.history.replaceState(historyState, '', '/settings/developer' + search);
   if (!document.querySelector('meta[name="csrf-token"]')) {
     const meta = document.createElement('meta');
     meta.name = 'csrf-token';
@@ -379,6 +380,9 @@ export const flush = async () => {
   }
 };
 
+/* Runs a synchronous change (a window event, a callback) inside the renderer's act. */
+export const inAct = (fn) => current.act(fn);
+
 /* Lets pending promises (the fake API's answers) settle inside act. */
 export const settle = async () => {
   await current.act(async () => {
@@ -438,6 +442,9 @@ export const choose = async (label, option) => {
   await click(screen.getByRole('option', { name: option }));
 };
 
+/* English copy straight from the interface file, so tests follow Weblate wording changes. */
+export const en = (id, vars = {}) =>
+  (require('../sefaria/i18n/interface/en.json')[id] ?? id).replace(/\{(\w+)\}/g, (m, v) => (v in vars ? vars[v] : m));
 export const button = (name, root) => (root ? within(root) : screen).getByRole('button', { name });
 export const queryButton = (name, root) => (root ? within(root) : screen).queryByRole('button', { name });
 export const heading = (name) => screen.getByRole('heading', { name });

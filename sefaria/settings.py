@@ -371,6 +371,29 @@ DEVELOPER_SETTINGS_ENABLED = False
 # gets what they would with it off.
 DEVELOPER_SETTINGS_STAFF_ONLY = False
 
+# A read-back mailbox for end-to-end tests on staging (powered_by/e2e_mailbox.py): keeps a copy
+# of emails sent to addresses that TEST_MAILBOX_ADDRESS_REGEX matches in full, served by
+# /api/test-mailbox/latest to requests carrying TEST_MAILBOX_TOKEN. Off unless both the flag and
+# the token are set. The flag, the token and the regex come from the environment; the chart pins
+# the flag off, and preprod and prod set it off explicitly. The TTL is fixed here.
+TEST_MAILBOX_ENABLED = os.getenv("TEST_MAILBOX_ENABLED", "false").lower() == "true"
+TEST_MAILBOX_TOKEN = os.getenv("TEST_MAILBOX_TOKEN") or None
+TEST_MAILBOX_ADDRESS_REGEX = os.getenv("TEST_MAILBOX_ADDRESS_REGEX") or r"[^@\s]+@sefaria-e2e\.test"
+TEST_MAILBOX_TTL_SECONDS = 60 * 60
+
+# Who is told by email about each new Powered by Sefaria submission from developer settings, and each existing
+# project made public there. Empty sends nothing; only prod sets it (envs/prod/helmrelease.yaml).
+POWERED_BY_SUBMISSION_EMAIL = os.getenv("POWERED_BY_SUBMISSION_EMAIL", "")
+
+# Where sync_registry_to_bigquery copies the API key registry and the developer answers (no key values, no personal
+# data). Empty project or dataset: the sync is off. No credentials file: Application Default Credentials.
+REGISTRY_BIGQUERY_PROJECT = os.getenv("REGISTRY_BIGQUERY_PROJECT", "")
+REGISTRY_BIGQUERY_DATASET = os.getenv("REGISTRY_BIGQUERY_DATASET", "")
+REGISTRY_BIGQUERY_LOCATION = os.getenv("REGISTRY_BIGQUERY_LOCATION", "US")
+REGISTRY_BIGQUERY_CREDENTIALS_FILE = os.getenv("REGISTRY_BIGQUERY_CREDENTIALS_FILE", "")
+# Comma-separated names of the tables to sync. Empty or unset: all six, developer_profiles included.
+REGISTRY_BIGQUERY_TABLES = os.getenv("REGISTRY_BIGQUERY_TABLES", "")
+
 # Elasticsearch index names, defaulted here (before local_settings is imported) so that a
 # deployment whose local_settings.py predates one of these constants still boots. Without a
 # default, an omitted name is simply undefined, and `global_settings`
@@ -382,6 +405,13 @@ SEARCH_INDEX_NAME_SHEET = "sheet"
 SEARCH_INDEX_NAME_TOPIC = "topic"
 SEARCH_INDEX_NAME_BOOK = "book"
 SEARCH_INDEX_NAME_CATEGORY = "category"
+
+# Whether this process sees records marked `unreleased` (Categories, Indexes, Versions,
+# Links and their History). Set per environment, through local settings or the environment
+# variable (e.g. a deployment's `web.localsettings`): only the staff site (preprod) sets it True.
+# Never override it per process or script: the environment's caches must only ever hold one
+# mode's view of the library.
+SHOW_UNRELEASED_CONTENT = os.getenv("SHOW_UNRELEASED_CONTENT", "false").lower() == "true"
 
 # Grab environment specific settings from a file which
 # is left out of the repo.

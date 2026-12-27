@@ -18,9 +18,9 @@ import { MODULE_URLS } from '../constants';
  *    a `.storySheetListItem` whose `.saveLine` carries an inline `.saveButton`
  *    (`SaveButton` in `Misc.jsx`) that toggles the bookmark directly (no modal).
  *
- * Icon state is read from the bookmark `<img>` `src` (language-invariant):
- *   filled  = `/static/icons/bookmark-filled.svg`  → saved
- *   outline = `/static/icons/bookmark.svg`         → not saved
+ * Icon state is read from the star `<img>` `src` (language-invariant):
+ *   filled  = `/static/icons/lucide_star_filled.svg` → saved
+ *   outline = `/static/icons/lucide_star.svg`        → not saved
  *
  * Both `/saved` and `/history` are rendered by `UserHistoryPanel.jsx` into the
  * same `.savedHistoryList` container with the same `SheetBlock` rows, so the row
@@ -37,8 +37,8 @@ export class VoicesBookmarksPage extends HelperBase {
     super(page, language);
   }
 
-  private static readonly BOOKMARK_FILLED = '/static/icons/bookmark-filled.svg';
-  private static readonly BOOKMARK_OUTLINE = '/static/icons/bookmark.svg';
+  private static readonly BOOKMARK_FILLED = '/static/icons/lucide_star_filled.svg';
+  private static readonly BOOKMARK_OUTLINE = '/static/icons/lucide_star.svg';
 
   // ----------------------------------------------------------------------------
   // Navigation (the page is already authenticated via goToPageWithUser; these
@@ -146,12 +146,12 @@ export class VoicesBookmarksPage extends HelperBase {
    * Assert the sign-up / log-in prompt appeared instead of a save (anonymous
    * users). Source: `SheetOptions.jsx` opens `toggleSignUpModal(Save)` →
    * `SignUpModal` (`Misc.jsx`) renders `#interruptingMessageBox` with the Save-kind
-   * heading "Want to return to this text?".
+   * heading "Want to save this?".
    */
   async expectSignupPromptForSave(): Promise<void> {
     await expect(this.page.locator('#interruptingMessageBox')).toBeVisible({ timeout: t(10000) });
     await expect(this.page.locator('#interruptingMessage h2'))
-      .toContainText('Want to return to this text?', { timeout: t(5000) });
+      .toContainText('Want to save this?', { timeout: t(5000) });
   }
 
   /** Dismiss the save-confirmation modal (Escape) and wait for it to close. */
