@@ -262,13 +262,6 @@
     color: var(--action-secondary-hover);
   }
 }
-/* No tooltip on touch screens: a tap counts as hover there, so it would stick under the finger. */
-@media (hover: none) {
-  .mySiddurSettingsButton.tooltip-toggle::before,
-  .mySiddurSettingsButton.tooltip-toggle::after {
-    display: none;
-  }
-}
 /* The My Siddur section at the bottom of the display menu, laid out as its other rows. */
 /* Look: a section header. "My Siddur" heads its own group, in the small strong style, with more space above,
    so it reads as a new section rather than one more display option. */

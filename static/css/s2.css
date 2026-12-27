@@ -6574,13 +6574,6 @@ big {
     top: 47px;
     left: -50px;
 }
-/* Touch screens: a tap that closes the history drawer over the "A" leaves its tooltip on */
-@media (hover: none) {
-  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::before,
-  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::after {
-    display: none;
-  }
-}
 .rightButtons .readerOptions {
   vertical-align: middle;
 }
@@ -13782,10 +13775,13 @@ cursor: pointer;
   width: 140px;
   z-index: 1;
 }
-/*Triggering the transition*/
-.tooltip-toggle:hover::before, .tooltip-toggle:hover::after {
-  opacity: 1;
-  transition: all 0.75s ease;
+/* Triggering the transition. Only on devices that really hover: a touch browser keeps :hover on
+   whatever is under the last tap, so an ungated tooltip would show after a tap and stay. */
+@media (hover: hover) {
+  .tooltip-toggle:hover::before, .tooltip-toggle:hover::after {
+    opacity: 1;
+    transition: all 0.75s ease;
+  }
 }
 .largeFollowButton {
   display: inline-flex;
