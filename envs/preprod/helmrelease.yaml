@@ -121,7 +121,7 @@ spec:
           memory: "1Gi"
           cpu: "500m"
         limits:
-          memory: "6Gi"
+          memory: "8Gi"  # same as prod; at 6Gi both workers were OOMKilled while loading the linker
           cpu: "1000m"
       replicaCount: 1
       redis:
