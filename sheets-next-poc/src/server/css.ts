@@ -1,7 +1,9 @@
 // Shared by the reader and the editor, so an author sees what readers will see.
+import { BASE } from './config.ts';
+
 export const CSS = `
-@font-face{font-family:Taamey;src:url(/fonts/TaameyFrankCLM-Medium.ttf);font-display:swap;unicode-range:U+0590-05FF,U+FB1D-FB4F,U+200E-200F,U+25CC}
-@font-face{font-family:Taamey;src:url(/fonts/TaameyFrankCLM-Bold.ttf);font-weight:700;font-display:swap;unicode-range:U+0590-05FF,U+FB1D-FB4F,U+200E-200F,U+25CC}
+@font-face{font-family:Taamey;src:url(${BASE}/fonts/TaameyFrankCLM-Medium.ttf);font-display:swap;unicode-range:U+0590-05FF,U+FB1D-FB4F,U+200E-200F,U+25CC}
+@font-face{font-family:Taamey;src:url(${BASE}/fonts/TaameyFrankCLM-Bold.ttf);font-weight:700;font-display:swap;unicode-range:U+0590-05FF,U+FB1D-FB4F,U+200E-200F,U+25CC}
 :root{--ink:#000;--soft:#666;--line:#e6e5e6;--wash:#fbfbfa;--page:#fff;--blue:#18345d;--serif:Taamey,"adobe-garamond-pro","EB Garamond",Garamond,Georgia,serif;--sans:Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:19px/1.6 var(--serif)}

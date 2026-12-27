@@ -6,8 +6,8 @@ import { eachDir } from '../shared/dir.ts';
 import { esc, mediaInfo, refPath, type Dir } from '../shared/text.ts';
 import type { Json, Sheet } from '../shared/types.ts';
 import { colourOf } from './categories.ts';
+import { LIBRARY } from './config.ts';
 
-export const LIBRARY = process.env.LIBRARY_URL ?? 'https://www.sefaria.org';
 export const SITE = process.env.VOICES_URL ?? 'https://voices.sefaria.org';
 const VOID = new Set(['br', 'hr', 'img']);
 interface Ctx { dirs: Map<Node, Dir>; notes: number; people: Sheet['contributors']; images: number }

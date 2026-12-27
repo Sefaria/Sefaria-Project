@@ -4,3 +4,6 @@
 /.idea
 /.pytest_cache
 /.secrets
+/sheets-next-poc/node_modules
+/sheets-next-poc/dist
+/sheets-next-poc/data

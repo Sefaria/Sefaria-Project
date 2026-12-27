@@ -12,7 +12,7 @@ import './editor.css';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const h = (tag: string, props: Record<string, any> = {}, ...kids: (Node | string)[]) => { const e = document.createElement(tag); for (const k in props) k in e ? ((e as any)[k] = props[k]) : e.setAttribute(k, props[k]); e.append(...kids); return e; };
-const sheet: Sheet & { colours: Record<string, string> } = JSON.parse($('sheet').textContent!);
+const sheet: Sheet & { base: string; colours: Record<string, string> } = JSON.parse($('sheet').textContent!);
 let nextNode = sheet.nextNode;
 const emptyPara = { type: 'paragraph' };
 
@@ -179,7 +179,7 @@ async function saveNow() {
   if (saving || blocked || !dirty) return;
   saving = true; dirty = false; say('Saving…');
   try {
-    const r = await fetch(`/api/sheets/${sheet.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ base: revision, title: title.value, summary: summary.value, doc: editor.getJSON() }) });
+    const r = await fetch(`${sheet.base}/api/sheets/${sheet.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ base: revision, title: title.value, summary: summary.value, doc: editor.getJSON() }) });
     const j = await r.json();
     if (r.status === 409) { blocked = true; dirty = true; say('This sheet was changed in another window. Your changes here are not saved. Copy what you need, then reload.', true); return; }
     if (!r.ok) throw new Error(j.error);
@@ -213,7 +213,7 @@ async function addSource() {
   const q = await ask('Source, in English or Hebrew (for example: Genesis 1:1 or בראשית א א)'); if (!q) return;
   const before = $('status').textContent!; say('Finding source…');
   try {
-    const t = await (await fetch('/api/lookup?ref=' + encodeURIComponent(q))).json(); if (t.error) throw new Error(t.error);
+    const t = await (await fetch(sheet.base + '/api/lookup?ref=' + encodeURIComponent(q))).json(); if (t.error) throw new Error(t.error);
     // The same converter again, so a new source is identical to one that came from an old sheet.
     const b = convertBlock({ ref: t.ref, heRef: t.heRef, text: { he: t.he, en: t.en } }, 0)!; delete b.attrs!.node;
     sheet.colours[t.ref] = t.colour; say(before); addBlock(b);

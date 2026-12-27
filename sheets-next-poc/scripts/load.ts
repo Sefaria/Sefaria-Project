@@ -4,18 +4,12 @@
 //   SHEETS_MONGO=mongodb://... node scripts/load.ts --mongo 712008     from a local Mongo instead
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { MONGO } from './pool.ts';
+import { loadCategories } from '../src/server/categories.ts';
 
 const DIR = new URL('../data/legacy/', import.meta.url);
 mkdirSync(DIR, { recursive: true });
 const args = process.argv.slice(2);
-// Title -> category, for the colour bar beside each source.
-const CATS = new URL('../data/categories.json', import.meta.url);
-if (!existsSync(CATS)) {
-  const out: Record<string, string> = {};
-  const walk = (nodes: any[], path: string[]) => { for (const n of nodes) { if (n.title) out[n.title] = path.includes('Commentary') ? 'Commentary' : path[0]; if (n.contents) walk(n.contents, [...path, n.category]); } };
-  walk(await (await fetch('https://www.sefaria.org/api/index')).json(), []);
-  writeFileSync(CATS, JSON.stringify(out));
-}
+await loadCategories();
 const save = (id: number, sheet: unknown) => writeFileSync(new URL(`${id}.json`, DIR), JSON.stringify(sheet));
 
 if (args[0] === '--mongo') {

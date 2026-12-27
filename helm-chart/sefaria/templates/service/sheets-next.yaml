@@ -1,0 +1,16 @@
+{{- if .Values.sheetsNext.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: sheets-next-{{ .Values.deployEnv }}
+  labels:
+    app: sheets-next-{{ .Values.deployEnv }}
+    deployEnv: "{{ .Values.deployEnv }}"
+    stackRole: sheets-next
+spec:
+  ports:
+  - port: 80
+    targetPort: 4747
+  selector:
+    app: sheets-next-{{ .Values.deployEnv }}
+{{- end }}

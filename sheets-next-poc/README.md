@@ -12,14 +12,25 @@ It runs on its own and touches neither the site's code nor its database.
 
 ## How it fits together
 
-| File | What it does |
-| --- | --- |
-| `src/shared/schema.ts` | The document format. One definition for editor, server and converter. |
-| `src/shared/convert.ts` | Old sheet to new. Also cleans pasted HTML and newly added sources, so there is one way in. |
-| `src/shared/dir.ts` | Decides right-to-left or left-to-right for each paragraph, list and table, for both page and editor. |
-| `src/server/render.ts`, `page.ts` | Sheet to HTML string. No React, no DOM, and the page runs no script. |
-| `src/server/store.ts` | Saves with a revision number, refuses stale saves, keeps every revision. Files here; Mongo in production. |
-| `scripts/verify.ts` | Rebuilds what today's reader shows, and compares letters, formatting, links and structure block by block. |
+| File                              | What it does                                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `src/shared/schema.ts`            | The document format. One definition for editor, server and converter.                                     |
+| `src/shared/convert.ts`           | Old sheet to new. Also cleans pasted HTML and newly added sources, so there is one way in.                |
+| `src/shared/dir.ts`               | Decides right-to-left or left-to-right for each paragraph, list and table, for both page and editor.      |
+| `src/server/render.ts`, `page.ts` | Sheet to HTML string. No React, no DOM, and the page runs no script.                                      |
+| `src/server/store.ts`             | Saves with a revision number, refuses stale saves, keeps every revision. Files here; Mongo in production. |
+| `scripts/verify.ts`               | Rebuilds what today's reader shows, and compares letters, formatting, links and structure block by block. |
+
+## On a cauldron
+
+Set `sheetsNext.enabled: true` in the cauldron's Helm values, with the chart and the node, asset and web images built from
+this branch. Then open `https://<cauldron>/sheets-next/` on its `www` or `voices` host. It is off everywhere by default.
+
+- Sheets and library texts come from the cauldron's own Django, with the visitor's own login, so it has the sheets that
+  cauldron has.
+- Anyone who can open the cauldron can read. Editing needs a staff login there: the server asks Django's `/admin/`.
+- Edits are files on the pod, never Mongo, and are lost when the pod restarts. Run one pod only.
+- `npm run build && node test/deployed.mjs` checks this setup locally with stand-ins for nginx and Django.
 
 ## Rules the format keeps
 
@@ -37,5 +48,5 @@ It runs on its own and touches neither the site's code nor its database.
 
 ## Not in the prototype
 
-Sign-in and permissions, image upload, likes, collections and "add to sheet", the connections panel, assignments, printing
+Sheet ownership and permissions (editing is all staff or, locally, anyone), image upload, likes, collections and "add to sheet", the connections panel, assignments, printing
 options, Hebrew interface text, table editing beyond typing in cells, search indexing and topic updates on save, view counts.
