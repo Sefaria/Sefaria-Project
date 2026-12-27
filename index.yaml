@@ -18,6 +18,21 @@ entries:
     version: 0.101.0-featsalesforce-developer-sync-5a9567e.1
   - apiVersion: v2
     appVersion: v8.7.1
+    created: "2026-12-27T14:52:40.730553098Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: f9b4d2807c0e73064624c349545e8b0400f6f5cfba9ed9e63584ba18f81deb31
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.101.0-claudereader-next-font-order-9893c0d.1.tgz
+    version: 0.101.0-claudereader-next-font-order-9893c0d.1
+  - apiVersion: v2
+    appVersion: v8.7.1
     created: "2026-12-27T14:50:02.39755059Z"
     description: Chart to deploy complete Sefaria environment
     digest: e8ee828405d5b24f5254de99656d3bb498aa50de23dc46824c3bedf723807993
@@ -28725,4 +28740,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-27T14:50:02.39346246Z"
+generated: "2026-12-27T14:52:40.726351297Z"
