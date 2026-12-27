@@ -66,6 +66,7 @@ shared_patterns = [
     path("api/profile/recent_books", reader_views.recent_books_api),
     re_path(r"^api/siddur/save-choice/?$", reader_views.save_siddur_choice, name="save_siddur_choice"),
     re_path(r"^api/siddur/switch/?$", reader_views.siddur_switch_api, name="siddur_switch_api"),
+    re_path(r"^api/siddur/choice/?$", reader_views.siddur_choice_api, name="siddur_choice_api"),
     path("api/profile/sync", reader_views.profile_sync_api),
     path("api/profile/upload-photo", reader_views.profile_upload_photo),
     path("api/profile/experiments/opt-in", reader_views.experiments_opt_in_api),

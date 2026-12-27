@@ -134,6 +134,8 @@ These functions build the data structures that define what the React reader disp
 
 `siddur_switch_api` (`/api/siddur/switch?ref=<current ref>&book=<target title>`) returns `{ref, how}`: where the reader lands on switching siddur. Read-only, no login; an unknown target or an unparsable ref is an `InputError`. The logic is `resolve_switch` in `sefaria/helper/siddur_map.py`.
 
+`siddur_choice_api` (`/api/siddur/choice`) returns `{siddurId, siddurBooks}`, the two values `base_props` sends, for Reader Next, which has no base props. `siddurId` is the profile's choice when logged in, else the `siddur_choice` visit cookie's; read-only, answered whether or not the flag is on, and never cached (`Cache-Control: private, no-store`).
+
 #### Calendar & Liturgical APIs
 
 | Function                | Line  | Purpose                     |
