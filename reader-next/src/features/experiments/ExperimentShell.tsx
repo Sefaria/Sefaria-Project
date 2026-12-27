@@ -15,7 +15,7 @@
  *  - Exit: clears the cookie and reloads the same address, which the browser's usual reader then serves.
  *
  * @feature SHL-102 Reader experiments: active experiment and try-link
- * @feature SHL-097 Reader experiments: the experiment bar
+ * @feature SHL-104 Reader experiments: the experiment bar
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useRouter } from "@tanstack/react-router";
