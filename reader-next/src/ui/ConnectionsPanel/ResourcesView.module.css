@@ -7,3 +7,7 @@
 /* VERIFIED on sefaria.org (1280px): the first tool's text 30px under the header, the headings placed by FilterRow's .heading; "More" in #666 */
 .topTools { padding-block: 0; margin-top: -5px; }
 .more { padding-bottom: 4px; color: var(--sefaria-color-text-dark-grey); }
+
+/* "Save to Favorites" is a phone's way to save (the old single-panel layout, under 842px): wider, the reader's bar has the Save button */
+.phoneOnly { display: none; }
+@media (max-width: 842px) { .phoneOnly { display: block; } }

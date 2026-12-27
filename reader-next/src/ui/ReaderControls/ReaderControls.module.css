@@ -9,7 +9,7 @@
 .options[data-he] img { height: 18px; }
 /* The Hebrew interface's nudges (s2.css): .interface-hebrew .rightButtons { margin-left: -3px }, .rightButtons .readerOptions
    { margin-inline-end: 11px }, .readerOptions .int-he { margin-left: 8px } — the options box 51px with its א 19px in from its
-   left, the save button right after it (measured 2026-11-18 at 375 and 1280: א at 306, the bookmark at 338 on a 1280 panel) */
+   left, the save button right after it (measured 2026-11-18 at 375 and 1280: א at 306, the save star at 338 on a 1280 panel) */
 .options[data-he] { width: 51px; padding-inline-end: 19px; margin-inline-end: -3px; }
 
 /* The tooltip card: white, 13px Roboto, 140px wide, under the button; fades in on hover only */
@@ -32,6 +32,20 @@
 :global([dir="rtl"]) .tooltip::before { left: auto; right: -50px; }
 /* No tooltip where nothing hovers (phones): a tap would leave it showing over the opened menu. */
 @media (hover: none) { .tooltip::before { display: none; } }
+
+/* My Siddur (static/css/my-siddur.scss): on a phone a siddur's text has one settings button, 24px, in the quiet action colour, in
+   place of the "A"; the bookmark keeps its box (the title stays centred) but is hidden. 842px is where the reader becomes one panel. */
+.settingsIcon { display: none; width: 24px; height: 24px; flex-shrink: 0; background-color: currentcolor; -webkit-mask: url("/icons/settings-2.svg") no-repeat center / contain; mask: url("/icons/settings-2.svg") no-repeat center / contain; }
+@media (max-width: 842px) {
+  .options[data-siddur] { color: var(--text-secondary); }
+  .options[data-siddur] img { display: none; }
+  .options[data-siddur] .settingsIcon { display: inline-block; }
+  .options[data-siddur]:active { color: var(--sefaria-color-action-quiet-hover); }
+  .save[data-hidden-on-phone] { visibility: hidden; }
+}
+@media (max-width: 842px) and (hover: hover) {
+  .options[data-siddur]:hover { color: var(--sefaria-color-action-quiet-hover); }
+}
 
 /* Print (legacy s2-print.css .leftButtons, .rightButtons): the header's buttons are not printed */
 @media print { .close, .save, .options { display: none !important; } }

@@ -1,3 +1,4 @@
+import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from enum import Enum, IntEnum
@@ -22,7 +23,11 @@ from sefaria.model.linker.ref_part import (
     TermContext,
 )
 from sefaria.model.linker.ref_part_and_node_match import RefPartAndNodeMatch
-from sefaria.model.linker.referenceable_book_node import NamedReferenceableBookNode, ReferenceableBookNode
+from sefaria.model.linker.referenceable_book_node import (
+    NamedReferenceableBookNode,
+    NumberedReferenceableBookNode,
+    ReferenceableBookNode,
+)
 from sefaria.model.linker.resolved_ref_refiner_factory import resolved_ref_refiner_factory
 from sefaria.model.marked_up_text_chunk import MUTCSpanType
 from sefaria.system.exceptions import InputError
@@ -42,6 +47,22 @@ class ContextType(Enum):
 # maps ContextTypes that will always (I believe) map to certain RefPartTypes
 # they don't necessarily need to map to any RefPart but if they do, they will match these types
 CONTEXT_TO_REF_PART_TYPE = {ContextType.CURRENT_BOOK: {RefPartType.RELATIVE}, ContextType.IBID: {RefPartType.IBID}}
+
+
+_WARNED_UNKNOWN_CONVENTIONS: set[str] = set()
+
+
+class CitationConvention(str, Enum):  # noqa: UP042 -- keep str()/format() output stable
+    """
+    Opt-in citation conventions declared on a book's schema node via `ref_resolver_citation_conventions`.
+    They apply when that book is passed as `book_context_ref`, i.e. while linking the text OF that book.
+    """
+
+    # bare "<tractate> <daf> <amud>" (e.g. "ב"מ ב א", "משנה ב"מ ב א") always means a Bavli daf.
+    # Mishnah citations in such a book always carry explicit markers (פ"ב מ"א).
+    DAF_AMUD_MEANS_BAVLI = "daf_amud_means_bavli"
+    # when Tosefta (Vilna) and Tosefta (Lieberman) both match, prefer the Vilna edition
+    PREFER_VILNA_TOSEFTA = "prefer_vilna_tosefta"
 
 
 class ResolutionThoroughness(IntEnum):
@@ -73,7 +94,12 @@ class ResolvedRef(AbstractResolvedEntity, abst.Cloneable):
         _thoroughness=ResolutionThoroughness.NORMAL,
         _matched_dh_map=None,
         disqualification_reason: str = None,
+        title_prefix_len: int = 0,
     ) -> None:
+        """
+        @param title_prefix_len: number of Hebrew prefix letters stripped from the citation's words to match its
+        title, e.g. 1 for "ובשלח" read as ו + "בשלח". Pruning prefers the reading with the shortest prefix.
+        """
         self._raw_entity = _raw_entity
         self.ref_part_and_node_matches = ref_part_and_node_matches
         self.ref = ref
@@ -83,6 +109,7 @@ class ResolvedRef(AbstractResolvedEntity, abst.Cloneable):
         self._thoroughness = _thoroughness
         self._matched_dh_map = _matched_dh_map or {}
         self.disqualification_reason = disqualification_reason
+        self.title_prefix_len = title_prefix_len
 
     def complies_with_thoroughness_level(self):
         return self._thoroughness >= ResolutionThoroughness.HIGH or not self.ref.is_book_level()
@@ -190,7 +217,6 @@ class ResolvedRef(AbstractResolvedEntity, abst.Cloneable):
                 continue
             curr_start = temp_start if temp_start < curr_start else curr_start
             curr_end = temp_end if temp_end > curr_end else curr_end
-
         # DH words are whitespace-delimited, so the last one can carry the punctuation that follows the citation.
         _, raw_end = curr_span.range
         while curr_end > raw_end and curr_span.doc.text[curr_end - 1] in ",;.:([ ":
@@ -428,9 +454,11 @@ class IbidHistory:
     def _set_last_match(self, oref: text.Ref):
         self._last_refs += [oref]
         title = oref.index.title
-        if title not in self._title_ref_map:
-            self._last_titles += [title]
-        self._title_ref_map[oref.index.title] = oref
+        # keep titles in most-recently-used order so that last_n_titles evicts the least recently cited book
+        if title in self._title_ref_map:
+            self._last_titles.remove(title)
+        self._last_titles += [title]
+        self._title_ref_map[title] = oref
 
         # enforce last_n_titles
         if len(self._last_titles) > self.last_n_titles:
@@ -445,6 +473,12 @@ class IbidHistory:
 
     def get_ref_by_title(self, title: str) -> text.Ref | None:
         return self._title_ref_map.get(title, None)
+
+    def get_all_refs_by_recency(self) -> list[text.Ref]:
+        """
+        One ref per title, most recently cited title first
+        """
+        return [self._title_ref_map[title] for title in reversed(self._last_titles)]
 
 
 class RefResolver:
@@ -477,13 +511,34 @@ class RefResolver:
         self._thoroughness = thoroughness
         if reset_ibids:
             self.reset_ibid_history()
+        for raw_ref in raw_refs:
+            self._retype_mislabeled_relative_parts(raw_ref)
         split_raw_refs = reduce(lambda a, b: a + b, [self.split_non_cts_parts(raw_ref) for raw_ref in raw_refs], [])
         return [self._resolve_raw_ref_and_update_ibid_history(raw_ref, book_context_ref) for raw_ref in split_raw_refs]
+
+    def _retype_mislabeled_relative_parts(self, raw_ref: RawRef) -> None:
+        """
+        The NER model sometimes labels a book title as RELATIVE (e.g. "ע\"ז" in "ע\"ז עה ב").
+        A RELATIVE part is never matched against titles, so such citations always fail. If a RELATIVE part
+        is a known term title, treat it as NAMED.
+        """
+        for part in raw_ref.raw_ref_parts:
+            if part.type != RefPartType.RELATIVE:
+                continue
+            part.type = RefPartType.NAMED
+            if not self._term_matcher.match_term(part):
+                part.type = RefPartType.RELATIVE
 
     def _resolve_raw_ref_and_update_ibid_history(
         self, raw_ref: RawRef, book_context_ref: text.Ref
     ) -> PossiblyAmbigResolvedRef:
         resolved_ref = self.resolve_raw_ref(book_context_ref, raw_ref)
+        if resolved_ref is None or resolved_ref.resolution_failed:
+            truncated_raw_ref = self._truncate_trailing_conjunction_parts(raw_ref)
+            if truncated_raw_ref is not None:
+                truncated_resolved_ref = self.resolve_raw_ref(book_context_ref, truncated_raw_ref)
+                if truncated_resolved_ref is not None and not truncated_resolved_ref.resolution_failed:
+                    raw_ref, resolved_ref = truncated_raw_ref, truncated_resolved_ref
         self._update_ibid_history(raw_ref, resolved_ref)
         if resolved_ref is None:
             return ResolvedRef(raw_ref, [], None, context_ref=book_context_ref)
@@ -540,12 +595,55 @@ class RefResolver:
                 curr_part_start = ipart + 1
         return split_raw_refs
 
+    @staticmethod
+    def _is_conjunction_numbered_part(part: RawRefPart, lang: str) -> bool:
+        """
+        Hebrew citations often list several sections joined by vav, e.g. 'פ"ח ה"ב וה"ד' or 'סי' לא ולב'.
+        A canonical Hebrew numeral never starts with vav unless it is exactly 'ו' (6), so a NUMBERED part
+        whose letters start with vav and have more than one letter is "and <section>".
+        """
+        if lang != "he" or part.type != RefPartType.NUMBERED:
+            return False
+        letters = "".join(c for c in part.text if "א" <= c <= "ת")
+        return len(letters) >= 2 and letters[0] == "ו"
+
+    def _truncate_trailing_conjunction_parts(self, raw_ref: RawRef) -> RawRef | None:
+        """
+        If `raw_ref` ends with one or more NUMBERED parts listing additional sections (e.g. 'רמב"ם שגגות פ"ח ה"ב וה"ד'),
+        return a new RawRef without them (e.g. 'רמב"ם שגגות פ"ח ה"ב'). The full citation usually fails because no
+        node is deep enough to absorb the extra sections; the truncated citation resolves to the first listed section.
+        Returns None if there is nothing to truncate.
+        """
+        parts = raw_ref.raw_ref_parts
+        first_conj = None
+        for i in range(1, len(parts)):
+            if self._is_conjunction_numbered_part(parts[i], self._lang) and parts[i - 1].type in {
+                RefPartType.NUMBERED,
+                RefPartType.RANGE,
+            }:
+                first_conj = i
+                break
+        if first_conj is None:
+            return None
+        if any(part.type != RefPartType.NUMBERED for part in parts[first_conj:]):
+            return None
+        kept_parts = parts[:first_conj]
+        if not any(part.type in {RefPartType.NAMED, RefPartType.IBID} for part in kept_parts):
+            return None
+        try:
+            new_span = raw_ref.subspan(slice(0, first_conj))
+            new_parts = [p.realign_to_new_raw_ref(raw_ref.span, new_span) for p in kept_parts]
+            return RawRef(new_span, self._lang, new_parts)
+        except (AssertionError, AttributeError, IndexError):
+            return None
+
     def set_thoroughness(self, thoroughness: ResolutionThoroughness) -> None:
         self._thoroughness = thoroughness
 
     def resolve_raw_ref(
         self, book_context_ref: text.Ref | None, raw_ref: RawRef, keep_disqualified: bool = False
     ) -> PossiblyAmbigResolvedRef:
+        conventions = self._collect_citation_conventions(book_context_ref)
         context_mutations = self._collect_context_mutations(book_context_ref)
         if context_mutations:
             context_mutations.apply_to(raw_ref, self.get_term_matcher())
@@ -555,6 +653,8 @@ class RefResolver:
         temp_resolved_list = self.refine_ref_part_matches(
             book_context_ref, unrefined_matches, keep_disqualified=keep_disqualified
         )
+        if conventions and not keep_disqualified:
+            temp_resolved_list = _apply_citation_conventions(conventions, raw_ref, temp_resolved_list)
         if len(temp_resolved_list) > 1:
             return AmbiguousResolvedRef(temp_resolved_list)
         if len(temp_resolved_list) == 0:
@@ -613,6 +713,47 @@ class RefResolver:
             matches += [match]
         return matches
 
+    def _get_ibid_ref_for_match(self, match: "ResolvedRef") -> text.Ref | None:
+        """
+        Return the ibid ref that can supply section context to `match`.
+        First choice is the most recent ref to the same book. Otherwise, the most recent ref
+        that shares a base text with `match`, e.g. "Beitzah 35a" for a match on "Rashi on Beitzah".
+        """
+        title = match.ref.index.title
+        oref = self._ibid_history.get_ref_by_title(title)
+        if oref is not None:
+            return oref
+        match_titles = {title} | set(getattr(match.ref.index, "base_text_titles", []) or [])
+        for oref in self._ibid_history.get_all_refs_by_recency():
+            context_titles = {oref.index.title} | set(getattr(oref.index, "base_text_titles", []) or [])
+            if context_titles & match_titles:
+                return oref
+        return None
+
+    @staticmethod
+    def _collect_citation_conventions(book_context_ref: text.Ref | None) -> set[CitationConvention]:
+        """
+        Union of `ref_resolver_citation_conventions` declared on the book context node and its ancestors.
+        Unknown values are ignored.
+        """
+        conventions = set()
+        if book_context_ref is None:
+            return conventions
+        try:
+            curr_node = book_context_ref.index_node
+        except Exception:
+            return conventions
+        while curr_node is not None:
+            for value in getattr(curr_node, "ref_resolver_citation_conventions", None) or []:
+                try:
+                    conventions.add(CitationConvention(value))
+                except ValueError:
+                    if value not in _WARNED_UNKNOWN_CONVENTIONS:
+                        _WARNED_UNKNOWN_CONVENTIONS.add(value)
+                        logger.warning("ref_resolver.unknown_citation_convention", value=value)
+            curr_node = curr_node.parent
+        return conventions
+
     def _collect_context_mutations(self, book_context_ref: text.Ref | None) -> ContextMutationSet | None:
         if book_context_ref is None:
             return None
@@ -641,7 +782,12 @@ class RefResolver:
         return parsed
 
     def _get_unrefined_ref_part_matches_recursive(
-        self, raw_ref: RawRef, title_trie: MatchTemplateTrie = None, ref_parts: list = None, prev_ref_parts: list = None
+        self,
+        raw_ref: RawRef,
+        title_trie: MatchTemplateTrie = None,
+        ref_parts: list = None,
+        prev_ref_parts: list = None,
+        prev_prefix_len: int = 0,
     ) -> list[ResolvedRef]:
         """
         We are now considering all types for trie lookups (not just NAMED) since there seem to be no cases of false positives when we consider all part types
@@ -653,37 +799,77 @@ class RefResolver:
         matches = []
         part_pairs = self._get_named_part_pairs(ref_parts)
         for part in ref_parts + part_pairs:
-            temp_raw_ref = raw_ref
-            temp_title_trie, partial_key_end = title_trie.get_continuations(part.key(), allow_partial=True)
-            if temp_title_trie is None:
-                continue
-            if partial_key_end is None:
-                matched_part = part
-            elif part.type == RefPartType.NAMED and not isinstance(part, RawRefPartPair):
-                try:
-                    temp_raw_ref, apart, bpart = raw_ref.split_part(part, partial_key_end)
-                    matched_part = apart
-                except InputError:
-                    matched_part = part  # fallback on original part
-            else:
-                continue
-            matched_parts = list(matched_part.part_pair) if isinstance(matched_part, RawRefPartPair) else [matched_part]
-            temp_prev_ref_parts = tuple(list(prev_ref_parts) + matched_parts)
-            if LEAF_TRIE_ENTRY in temp_title_trie:
-                for node in temp_title_trie[LEAF_TRIE_ENTRY]:
-                    try:
-                        ref = node.ref()
-                    except InputError:
-                        continue
-                    part_and_node_matches = [RefPartAndNodeMatch(temp_prev_ref_parts, node, True)]
-                    matches += [ResolvedRef(temp_raw_ref, part_and_node_matches, ref, _thoroughness=self._thoroughness)]
-            used_parts = set(part.part_pair) if isinstance(part, RawRefPartPair) else {part}
-            temp_ref_parts = [temp_part for temp_part in ref_parts if temp_part not in used_parts]
-            matches += self._get_unrefined_ref_part_matches_recursive(
-                temp_raw_ref, temp_title_trie, ref_parts=temp_ref_parts, prev_ref_parts=temp_prev_ref_parts
-            )
+            # each prefix strip that reaches the trie is kept as its own reading; pruning picks the shortest one
+            # that resolves (see ResolvedRefPruner.prefer_shortest_title_prefix)
+            for temp_title_trie, partial_key_end, prefix_len in title_trie.get_continuations_by_prefix_len(
+                part.key(), allow_partial=True
+            ):
+                matches += self._get_unrefined_ref_part_matches_for_continuation(
+                    raw_ref,
+                    part,
+                    ref_parts,
+                    prev_ref_parts,
+                    temp_title_trie,
+                    partial_key_end,
+                    prev_prefix_len + prefix_len,
+                )
 
         return ResolvedRefPruner.prune_unrefined_ref_part_matches(matches)
+
+    def _get_unrefined_ref_part_matches_for_continuation(
+        self,
+        raw_ref: RawRef,
+        part,
+        ref_parts: list,
+        prev_ref_parts: list,
+        temp_title_trie: MatchTemplateTrie,
+        partial_key_end: str | None,
+        prefix_len: int,
+    ) -> list[ResolvedRef]:
+        """
+        Matches for one reading of `part` in the title trie: titles that end at `temp_title_trie` plus longer titles
+        that continue into the remaining parts. `prefix_len` counts prefix letters stripped so far in this title.
+        """
+        temp_raw_ref = raw_ref
+        if partial_key_end is None:
+            matched_part = part
+        elif part.type == RefPartType.NAMED and not isinstance(part, RawRefPartPair):
+            try:
+                temp_raw_ref, apart, bpart = raw_ref.split_part(part, partial_key_end)
+                matched_part = apart
+            except InputError:
+                matched_part = part  # fallback on original part
+        else:
+            return []
+        matched_parts = list(matched_part.part_pair) if isinstance(matched_part, RawRefPartPair) else [matched_part]
+        temp_prev_ref_parts = tuple(list(prev_ref_parts) + matched_parts)
+        matches = []
+        if LEAF_TRIE_ENTRY in temp_title_trie:
+            for node in temp_title_trie[LEAF_TRIE_ENTRY]:
+                try:
+                    ref = node.ref()
+                except InputError:
+                    continue
+                part_and_node_matches = [RefPartAndNodeMatch(temp_prev_ref_parts, node, True)]
+                matches += [
+                    ResolvedRef(
+                        temp_raw_ref,
+                        part_and_node_matches,
+                        ref,
+                        _thoroughness=self._thoroughness,
+                        title_prefix_len=prefix_len,
+                    )
+                ]
+        used_parts = set(part.part_pair) if isinstance(part, RawRefPartPair) else {part}
+        temp_ref_parts = [temp_part for temp_part in ref_parts if temp_part not in used_parts]
+        matches += self._get_unrefined_ref_part_matches_recursive(
+            temp_raw_ref,
+            temp_title_trie,
+            ref_parts=temp_ref_parts,
+            prev_ref_parts=temp_prev_ref_parts,
+            prev_prefix_len=prefix_len,
+        )
+        return matches
 
     def refine_ref_part_matches(
         self, book_context_ref: text.Ref | None, matches: list[ResolvedRef], keep_disqualified: bool = False
@@ -705,7 +891,7 @@ class RefResolver:
             # if unrefined_match already used context, make sure it continues to use it
             # otherwise, consider other possible context
             context_ref_list = (
-                [book_context_ref, self._ibid_history.get_ref_by_title(unrefined_match.ref.index.title)]
+                [book_context_ref, self._get_ibid_ref_for_match(unrefined_match)]
                 if unrefined_match.context_ref is None
                 else [unrefined_match.context_ref]
             )
@@ -1042,9 +1228,11 @@ class ResolvedRefPruner:
         return True
 
     @staticmethod
-    def matched_all_explicit_sections(match: ResolvedRef) -> bool:
+    def matched_all_explicit_sections(match: ResolvedRef, ignore_types: Iterable[RefPartType] = ()) -> bool:
         resolved_explicit = set(match.get_resolved_parts(exclude={ContextPart}))
-        to_match_explicit = {part for part in match.raw_entity.parts_to_match if not part.is_context}
+        to_match_explicit = {
+            part for part in match.raw_entity.parts_to_match if not part.is_context and part.type not in ignore_types
+        }
 
         if match.context_type in CONTEXT_TO_REF_PART_TYPE:
             # remove an equivalent number of context parts that were resolved from to_match_explicit to approximate
@@ -1175,10 +1363,62 @@ class ResolvedRefPruner:
         ResolvedRefPruner.annotate_disqualified_matches(resolved_refs)
         temp_resolved_refs = list(filter(ResolvedRefPruner.is_match_correct, resolved_refs))
         if len(temp_resolved_refs) == 0:
+            orig_resolved_refs = list(resolved_refs)
             temp_resolved_refs = ResolvedRefPruner._merge_subset_matches(resolved_refs)
             ResolvedRefPruner.annotate_disqualified_matches(temp_resolved_refs)
             temp_resolved_refs = list(filter(ResolvedRefPruner.is_match_correct, temp_resolved_refs))
+            if len(temp_resolved_refs) == 0:
+                temp_resolved_refs = ResolvedRefPruner._get_unmatched_dh_fallback_matches(orig_resolved_refs)
         return temp_resolved_refs
+
+    @staticmethod
+    def _get_unmatched_dh_fallback_matches(resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
+        """
+        A citation like "Tosafot Yevamot 25b s.v. X" is pinned to a section (the daf) by its numbered parts; the
+        dibur hamatchil only narrows it further. When the DH can't be found in our text (different printing,
+        abbreviated DH, DH of a comment we split differently, etc.) every candidate is disqualified for missing an
+        explicit part and the whole citation fails. Fall back to the section-level match in that case.
+        Only accept matches where
+        - every missed explicit part is a DH part that comes after all resolved explicit parts
+        - at least one NUMBERED part was resolved (so we never fall back to a book-level ref)
+        - the matched book is a commentary. A DH on a base text (e.g. "...; and Bava Metzia 13b s.v. X" continuing a list
+          of Tosafot citations) means the citation really refers to an unnamed commentary, so linking the base text would
+          be wrong.
+        - all the other correctness checks pass
+        """
+        fallbacks = []
+        for match in resolved_refs:
+            if match.ref is None or match.ref.is_book_level():
+                continue
+            if (getattr(match.ref.index, "dependence", None) or "").lower() != "commentary":
+                continue
+            if ResolvedRefPruner.matched_all_explicit_sections(match):
+                continue
+            if not ResolvedRefPruner.matched_all_explicit_sections(match, ignore_types={RefPartType.DH}):
+                continue
+            parts_to_match = match.raw_entity.parts_to_match
+            resolved_explicit = set(match.get_resolved_parts(exclude={ContextPart}))
+            if not any(part.type == RefPartType.NUMBERED for part in match.get_resolved_parts()):
+                continue
+            missed_dh_indexes = [
+                i
+                for i, part in enumerate(parts_to_match)
+                if not part.is_context and part.type == RefPartType.DH and part not in resolved_explicit
+            ]
+            resolved_indexes = [i for i, part in enumerate(parts_to_match) if part in resolved_explicit]
+            if not missed_dh_indexes or (resolved_indexes and min(missed_dh_indexes) < max(resolved_indexes)):
+                continue
+            if not ResolvedRefPruner.context_parts_before_or_between_explicit_parts(match):
+                continue
+            if ResolvedRefPruner.do_explicit_sections_match_before_context_sections(match):
+                continue
+            if ResolvedRefPruner.is_single_part_that_cant_match_out_of_order(match):
+                continue
+            if ResolvedRefPruner.non_named_part_matched_node_with_other_part_out_of_order(match):
+                continue
+            match.disqualification_reason = None
+            fallbacks.append(match)
+        return fallbacks
 
     @staticmethod
     def _get_index_title_context(index: text.Index) -> set[str]:
@@ -1251,9 +1491,75 @@ class ResolvedRefPruner:
             resolved_refs = context_free_matches
 
         resolved_refs = ResolvedRefPruner.get_top_matches_by_order_key(resolved_refs)
+        resolved_refs = ResolvedRefPruner.prefer_other_books_over_citing_book(resolved_refs, book_context_ref)
+        resolved_refs = ResolvedRefPruner.prefer_shortest_title_prefix(resolved_refs)
         resolved_refs = ResolvedRefPruner.remove_superfluous_matches(thoroughness, resolved_refs)
 
         return resolved_refs
+
+    @staticmethod
+    def prefer_other_books_over_citing_book(
+        resolved_refs: list[ResolvedRef], book_context_ref: text.Ref | None
+    ) -> list[ResolvedRef]:
+        """
+        A commentary laid out like its base text (e.g. a Mishneh Torah commentary) can match a labelled section
+        citation such as "בפ"ג" both in the base text and in itself, now that labels parse on Integer levels
+        (`NumberedReferenceableBookNode._parsing_address_class`, `HE_SECTION_NAME_LABELS`). Without a relative
+        word (לעיל, לקמן) the author means another book, so drop the citing book's own matches that only those
+        labels made possible, when another book also matches. Self-matches that parsed before are kept, so
+        e.g. "סימן תצ"ג" in Mishnah Berurah stays ambiguous between Mishnah Berurah and Shulchan Arukh.
+        """
+        if not book_context_ref or any(ResolvedRefPruner._has_relative_part(match) for match in resolved_refs):
+            return resolved_refs
+        citing_title = book_context_ref.index.title
+        dropped = [
+            match
+            for match in resolved_refs
+            if match.ref
+            and match.ref.index.title == citing_title
+            and ResolvedRefPruner._needs_new_section_labels(match)
+        ]
+        if not dropped or len(dropped) == len(resolved_refs):
+            return resolved_refs
+        dropped_ids = {id(match) for match in dropped}
+        return [match for match in resolved_refs if id(match) not in dropped_ids]
+
+    @staticmethod
+    def _needs_new_section_labels(match: ResolvedRef) -> bool:
+        lang = match.raw_entity.lang
+        for part_and_node in match.ref_part_and_node_matches:
+            if not isinstance(part_and_node.node, NumberedReferenceableBookNode):
+                continue
+            for part in part_and_node.parts:
+                if isinstance(part, ContextPart) or part.type != RefPartType.NUMBERED:
+                    continue
+                if not part_and_node.node.parses_without_new_section_labels(lang, part.text):
+                    return True
+        return False
+
+    @staticmethod
+    def prefer_shortest_title_prefix(resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
+        """
+        Among matches that resolved the same parts of the citation, keep those whose title needed the fewest Hebrew
+        prefix letters stripped. E.g. "דבר' יא כו" is Deuteronomy, not ד + "בר'" (Genesis), and "בשלח" is
+        Beshalach, not ב + "שלח" (Shelach). A reading with a longer prefix still wins when it is the only one
+        that resolves, since this runs after every other pruning step.
+        A group whose matches are all whole books is left alone: a bare title says too little to choose a reading.
+        E.g. a bare "במד'" is usually במדרש (in the midrash), not ב + "מד'" (Mishnah Middot) or Numbers.
+        """
+        by_parts = defaultdict(list)
+        for resolved_ref in resolved_refs:
+            by_parts[frozenset(resolved_ref.get_resolved_parts(exclude={ContextPart}))] += [resolved_ref]
+        pruned = []
+        for group in by_parts.values():
+            if all(resolved_ref.ref is not None and resolved_ref.ref.is_book_level() for resolved_ref in group):
+                pruned += group
+                continue
+            min_prefix_len = min(resolved_ref.title_prefix_len for resolved_ref in group)
+            pruned += [resolved_ref for resolved_ref in group if resolved_ref.title_prefix_len == min_prefix_len]
+        # keep the original order
+        kept = {id(resolved_ref) for resolved_ref in pruned}
+        return [resolved_ref for resolved_ref in resolved_refs if id(resolved_ref) in kept]
 
     @staticmethod
     def prune_refined_ref_part_matches_for_debug(thoroughness, resolved_refs: list[ResolvedRef]) -> list[ResolvedRef]:
@@ -1341,3 +1647,97 @@ class ResolvedRefPruner:
             # never dealt with last resolved_ref
             merged_resolved_refs += [resolved_refs[-1]]
         return merged_resolved_refs
+
+
+"""
+CITATION CONVENTIONS (see CitationConvention)
+"""
+
+
+def _is_bavli_index(index: text.Index) -> bool:
+    cats = getattr(index, "categories", []) or []
+    return cats[:2] == ["Talmud", "Bavli"] and not getattr(index, "dependence", None)
+
+
+def _is_mishnah_index(index: text.Index) -> bool:
+    cats = getattr(index, "categories", []) or []
+    return len(cats) > 0 and cats[0] == "Mishnah" and not getattr(index, "dependence", None)
+
+
+def _plain_daf_amud_parts(raw_ref: RawRef) -> tuple[int, str] | None:
+    """
+    If the numbered parts of `raw_ref` are exactly "<daf> <amud>" written without any section markers
+    (e.g. "ב א", "קכו ב", but not "פ"ב מ"א" or "פרק ב משנה א"), return (daf, amud letter).
+    """
+    from sefaria.utils.hebrew import decode_hebrew_numeral
+
+    numbered = [part for part in raw_ref.raw_ref_parts if part.type == RefPartType.NUMBERED]
+    if any(part.type in {RefPartType.RANGE, RefPartType.RANGE_SYMBOL} for part in raw_ref.raw_ref_parts):
+        return None
+    texts = []
+    for part in numbered:
+        texts += part.text.split()
+    if len(texts) != 2:
+        return None
+    daf_str, amud_str = texts[0].strip(), re.sub(r"[.:,;]$", "", texts[1].strip())
+    if not re.fullmatch(r"[\u05d0-\u05ea]{1,3}", daf_str) or amud_str not in ("א", "ב"):
+        return None
+    try:
+        daf = decode_hebrew_numeral(daf_str)
+    except Exception:
+        return None
+    return daf, amud_str
+
+
+def _prefer_bavli_for_daf_amud(raw_ref: RawRef, resolved_list: list[ResolvedRef]) -> list[ResolvedRef]:
+    if len(resolved_list) == 0 or _plain_daf_amud_parts(raw_ref) is None:
+        return resolved_list
+    with_refs = [r for r in resolved_list if r.ref is not None]
+    if len(with_refs) != len(resolved_list):
+        return resolved_list
+    bavli = [r for r in resolved_list if _is_bavli_index(r.ref.index)]
+    mishnah = [r for r in resolved_list if _is_mishnah_index(r.ref.index)]
+    if len(bavli) + len(mishnah) != len(resolved_list) or len(mishnah) == 0:
+        return resolved_list
+    if len(bavli) > 0:
+        return bavli
+    # only Mishnah matched (e.g. "משנה ב"מ ב א" where "משנה ב"מ" is a single title part). Re-point to the Bavli daf.
+    daf, amud = _plain_daf_amud_parts(raw_ref)
+    out = []
+    for resolved in mishnah:
+        talmud_title = resolved.ref.index.title.replace("Mishnah ", "", 1)
+        try:
+            talmud_index = text.library.get_index(talmud_title)
+            if not _is_bavli_index(talmud_index):
+                return resolved_list
+            new_ref = text.Ref(f"{talmud_index.title} {daf}{'a' if amud == 'א' else 'b'}")
+        except Exception:
+            return resolved_list
+        if resolved.ref.sections[:2] != [daf, 1 if amud == "א" else 2]:
+            # Mishnah match didn't come from the same two numbers; don't guess
+            return resolved_list
+        out.append(resolved.clone(ref=new_ref))
+    unique = {r.ref.normal(): r for r in out}
+    return list(unique.values())
+
+
+def _prefer_vilna_tosefta(resolved_list: list[ResolvedRef]) -> list[ResolvedRef]:
+    if len(resolved_list) < 2 or any(r.ref is None for r in resolved_list):
+        return resolved_list
+    titles = [r.ref.index.title for r in resolved_list]
+    if not all(t.startswith("Tosefta ") for t in titles):
+        return resolved_list
+    vilna = [r for r in resolved_list if "(Lieberman)" not in r.ref.index.title]
+    if 0 < len(vilna) < len(resolved_list):
+        return vilna
+    return resolved_list
+
+
+def _apply_citation_conventions(
+    conventions: set[CitationConvention], raw_ref: RawRef, resolved_list: list[ResolvedRef]
+) -> list[ResolvedRef]:
+    if CitationConvention.DAF_AMUD_MEANS_BAVLI in conventions:
+        resolved_list = _prefer_bavli_for_daf_amud(raw_ref, resolved_list)
+    if CitationConvention.PREFER_VILNA_TOSEFTA in conventions:
+        resolved_list = _prefer_vilna_tosefta(resolved_list)
+    return resolved_list

@@ -2,7 +2,10 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { LibraryRoute } from "~/features/library/LibraryRoute";
 import { catalogSliceQueryOptions } from "~/lib/library/catalog-slice";
 import { calendarsQueryOptions } from "~/lib/library/calendars";
-import { recentlyViewed } from "~/lib/library/recently-viewed";
+import { type RecentBooks } from "~/lib/user/recent-books";
+import { ensureRecentBooks } from "~/lib/user/recent-books-query";
+import type { QueryClient } from "@tanstack/react-query";
+import { ensureBookNames } from "~/features/currently-learning/use-currently-learning";
 import { viewerQuery } from "~/features/auth/viewer";
 import { categoryMeta, libraryHomeMeta, pageUrls } from "~/lib/library/page-head";
 import { CANONICAL_ORIGIN } from "~/lib/config";
@@ -12,6 +15,9 @@ import { pageCanonicalOrigin } from "~/lib/routing/canonical";
 const pathOf = (splat: string | undefined) => (splat ?? "").split("/").filter(Boolean).map(decodeURIComponent);
 
 /** /texts/Tanakh/Torah …: a category's page. */
+/** The home's Currently Learning section: the reader's recent books, and a signed-out reader's one book's name. */
+const currentlyLearning = async (qc: QueryClient) => ensureBookNames(qc, (await ensureRecentBooks(qc, qc.ensureQueryData(viewerQuery))) as RecentBooks);
+
 export const Route = createFileRoute("/texts/$")({
   loader: async ({ context, params, location }) => {
     const path = pathOf(params._splat);
@@ -21,7 +27,7 @@ export const Route = createFileRoute("/texts/$")({
     const [tree] = await Promise.all([context.queryClient.ensureQueryData(catalogSliceQueryOptions(context.queryClient, path)), context.queryClient.ensureQueryData(calendarsQueryOptions(context.diaspora)).catch(() => undefined)]);
     // a path that names no category (/texts/history, where Django's /texts/recent redirects) is the library's home, titled as it
     const meta = categoryMeta(tree, path, context.interfaceLang);
-    if (!meta) await recentlyViewed(context.queryClient, context.queryClient.ensureQueryData(viewerQuery)); // the home's Recently Viewed
+    if (!meta) await currentlyLearning(context.queryClient); // the home's Currently Learning
     const urls = pageUrls(location.href, await pageCanonicalOrigin(), { english: CANONICAL_ORIGIN, hebrew: hebrewSiteOrigin(CANONICAL_ORIGIN) });
     return { path, meta: [...(meta ?? libraryHomeMeta(context.interfaceLang)), ...urls.meta], links: urls.links };
   },

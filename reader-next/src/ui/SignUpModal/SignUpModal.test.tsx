@@ -23,6 +23,17 @@ describe("SignUpModal", () => {
     render(<SignUpModal {...base} kind="add-to-sheet" />);
     expect(screen.getByRole("dialog")).toHaveTextContent("Want to make your own source sheet?");
   });
+  // @feature USL-011
+  it("Save: \"Want to save this?\", saving passages and sheets, and the texts being learned; the other kinds keep \"Save texts\"", () => {
+    render(<SignUpModal {...base} kind="save" />);
+    const dialog = screen.getByRole("dialog");
+    expect(screen.getByRole("heading", { name: "Want to save this?" })).toBeInTheDocument();
+    for (const b of ["Save passages and source sheets", "Take notes", "View the texts you are currently learning", "Build & share source sheets"]) expect(dialog).toHaveTextContent(b);
+    expect(SIGNUP_CONTENT.save.bullets.map((b) => b.icon)).toEqual(["star", "note", "history", "file-plus"]);
+    expect(SIGNUP_CONTENT.save).toMatchObject({ h2: { he: "רוצים לשמור את זה?" }, bullets: [{ text: { he: "שמרו קטעים ודפי מקורות" } }, {}, { text: { he: "צפייה בטקסטים שבלימוד כעת" } }, {}] });
+    expect(SIGNUP_CONTENT["view-history"].bullets.map((b) => b.text.en)).toEqual(expect.arrayContaining(["Save texts", "View your reading history"]));
+    expect(SIGNUP_CONTENT.default.bullets[0]!.text.en).toBe("Save texts");
+  });
   it("closes with the close button", async () => {
     const onClose = vi.fn();
     render(<SignUpModal {...base} kind="notes" onClose={onClose} />);

@@ -103,7 +103,7 @@ def apply_session_overrides(dj_settings, sefaria_settings):
     dj_settings.ALLOWED_HOSTS = PYTEST_ALLOWED_HOSTS
     replaced = _replace_dummy_caches(dj_settings)
     _write_webpack_stats_stubs(dj_settings)
-    # With USE_VARNISH on, invalidate_linked() on a large index spawns a
-    # varnishadm subprocess per linked ref and hangs mutation tests for hours.
+    # With USE_VARNISH on, every ban spawns a varnishadm subprocess, which
+    # stalls mutation tests on a host with no Varnish.
     sefaria_settings.USE_VARNISH = False
     return replaced

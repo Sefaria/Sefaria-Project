@@ -202,3 +202,9 @@ class TestLegacyRefsRandomIndex:
         assert Ref.instantiate_ref_with_legacy_parse_fallback(tref_no_legacy_parser).normal() == "Genesis"
         with pytest.raises(PartialRefInputError):
             Ref.instantiate_ref_with_legacy_parse_fallback(tref_no_legacy_parser, fallback_to_partial_match=False)
+
+    def test_partial_match_when_book_ref_was_cached_from_an_object(self, tref_no_legacy_parser):
+        Ref.clear_cache()
+        library.get_index("Genesis").nodes.ref()
+        assert not hasattr(Ref("Genesis"), "_lang")
+        assert Ref.instantiate_ref_with_legacy_parse_fallback(tref_no_legacy_parser).normal() == "Genesis"

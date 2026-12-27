@@ -252,8 +252,8 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
   },
   "save": {
     "h2": {
-      "en": "Want to return to this text?",
-      "he": "רוצים לחזור לטקסט הזה?"
+      "en": "Want to save this?",
+      "he": "רוצים לשמור את זה?"
     },
     "h3": {
       "en": "Create a free account to do more on Sefaria",
@@ -263,8 +263,8 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
       {
         "icon": "star",
         "text": {
-          "en": "Save texts",
-          "he": "שמרו טקסטים"
+          "en": "Save passages and source sheets",
+          "he": "שמרו קטעים ודפי מקורות"
         }
       },
       {
@@ -275,10 +275,10 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
         }
       },
       {
-        "icon": "clock",
+        "icon": "history",
         "text": {
-          "en": "View your reading history",
-          "he": "צפו בהיסטוריית הקריאה שלכם"
+          "en": "View the texts you are currently learning",
+          "he": "צפייה בטקסטים שבלימוד כעת"
         }
       },
       {

@@ -116,6 +116,7 @@ describe('saveUserHistory for a signed-out viewer', () => {
   test('reports a failed reference lookup instead of stalling silently', async () => {
     Sefaria._uid = null;
     Sefaria.is_history_enabled = true;
+    Object.assign(Sefaria, { virtualBooks: [], booksDict: {} });
     jest.spyOn(Sefaria, 'getRef').mockImplementation(() => Promise.reject(new Error('lookup failed')));
     const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 

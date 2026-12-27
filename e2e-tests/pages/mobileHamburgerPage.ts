@@ -44,6 +44,10 @@ export class MobileHamburgerPage extends HelperBase {
     return this.page.getByRole('link', { name: MOBILE_HAMBURGER.LIBRARY_LOGO_LABEL });
   }
 
+  private get historyButton(): Locator {
+    return this.page.getByRole('banner').getByRole('button', { name: MOBILE_HAMBURGER.HISTORY_BUTTON_LABEL });
+  }
+
   private get headerLanguageToggle(): Locator {
     return this.page.locator(MOBILE_HAMBURGER.HEADER_LANG_TOGGLE);
   }
@@ -264,18 +268,10 @@ export class MobileHamburgerPage extends HelperBase {
   async expectMobileHeaderArtifactsVisible(): Promise<void> {
     await expect(this.menuButton).toBeVisible({ timeout: t(5000) });
     await expect(this.libraryLogo).toBeVisible({ timeout: t(5000) });
-    // The A/א toggle renders as <a class="languageToggle"> wrapping two SVG
-    // <img>s — one with class "en" (aleph.svg = "א" glyph shown in EN UI to
-    // *toggle to* Hebrew) and one with class "he" (aye.svg). CSS hides one
-    // based on the parent's interface-language class. Assert both <img> tags
-    // are present in the DOM and the wrapper is the only visible A/א control.
-    await expect(this.headerLanguageToggle).toBeVisible({ timeout: t(5000) });
-    await expect(this.headerLanguageToggle.locator('img.en')).toHaveCount(1, {
-      timeout: t(5000),
-    });
-    await expect(this.headerLanguageToggle.locator('img.he')).toHaveCount(1, {
-      timeout: t(5000),
-    });
+    // The Library header's right side holds the Currently Learning (history) button; the A/א toggle sits beside
+    // the page title, not in the header (Header.jsx `mobileHeaderRight`).
+    await expect(this.historyButton).toBeVisible({ timeout: t(5000) });
+    await expect(this.headerLanguageToggle.filter({ visible: true })).toHaveCount(0);
   }
 
   // ---------------------------------------------------------------------------

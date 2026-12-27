@@ -103,6 +103,30 @@ export function FilterRow({ label, count, color, icon = "book", hasEnglish, desc
 }
 
 /**
+ * The Tools list's "Save to Favorites" (the old SaveToFavoritesButton): saves the selected passage, or removes it. A button, not a
+ * link, drawn as a tool row. The words carry the state ("Saved to Favorites", with a check after them), because a phone has no
+ * hover to show a tooltip; the star fills as the reader bar's does.
+ *
+ * @feature USL-011 @feature CON-076
+ */
+export function SaveToFavoritesRow({ saved, onToggle }: { saved: boolean; onToggle: () => void }) {
+  const lang = useInterfaceLang() === "hebrew" ? "he" : "en";
+  return (
+    <button type="button" className={styles.row} data-tool data-save-to-favorites="" aria-pressed={saved} onClick={onToggle}>
+      <span className={styles.icon} style={{ ["--_color" as string]: "var(--text-muted)" }}><Icon name="star" size="18px" filled={saved} /></span>
+      <span className={styles.main}>
+        <span>
+          <LangText className={styles.label} lang={lang}>
+            {saved ? <InterfaceText en="Saved to Favorites" he="נשמר במועדפים" /> : <InterfaceText en="Save to Favorites" he="שמירה במועדפים" />}
+          </LangText>
+          {saved ? <img className={styles.savedCheck} src="/icons/checkmark.svg" alt="" width={12} height={10} /> : null}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/**
  * A heading with a rule beneath. "label" is the small uppercase one of the Resources home ("Related Texts");
  * "title" is the larger mixed-case one of the About box and sidebar modules ("About This Text", "Related Topics").
  */
