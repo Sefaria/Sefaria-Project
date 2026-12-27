@@ -49,6 +49,16 @@ test("/Genesis.1 without JavaScript: the panel header is laid out (60px), not st
   await ctx.close();
 });
 
+// @feature TXD-054
+test("/Genesis.1: the scripts do not compete with what the first paint needs", async ({ request }) => {
+  const html = await (await request.get("/Genesis.1")).text();
+  const preloads = [...html.matchAll(/<link\b[^>]*rel="modulepreload"[^>]*>/g)].map((m) => m[0]);
+  // the dev server's head has a different set of tags (src/features/shared/PageHead.tsx)
+  test.skip(html.includes("/@vite/client"), "the production build only");
+  expect(preloads.length).toBeGreaterThan(0);
+  for (const tag of preloads) expect(tag).toMatch(/fetchpriority="low"/i);
+});
+
 /** The CSS-module classes (`_name_hash_N`) in rendered markup, grouped by module (the hash). */
 function moduleClasses(html: string): Map<string, string[]> {
   const out = new Map<string, string[]>();
