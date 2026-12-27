@@ -78,6 +78,21 @@ entries:
     version: 0.101.0-claudereader-next-font-order-9893c0d.1
   - apiVersion: v2
     appVersion: v8.7.1
+    created: "2026-12-27T15:27:31.999280978Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: c9205ec2c0ba150bdf58c8b34b69d32c1b4b5e2c1df7eca1c9c86317253a97cb
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.101.0-claudereader-experiments-c8baf2-da7f869.1.tgz
+    version: 0.101.0-claudereader-experiments-c8baf2-da7f869.1
+  - apiVersion: v2
+    appVersion: v8.7.1
     created: "2026-12-27T15:02:00.649369064Z"
     description: Chart to deploy complete Sefaria environment
     digest: 73b2cd56fc8b8eefc13cefe485f0b4d18e14774a168440d988f002990acc582d
@@ -28800,4 +28815,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-27T15:25:29.479166881Z"
+generated: "2026-12-27T15:27:31.994019789Z"
