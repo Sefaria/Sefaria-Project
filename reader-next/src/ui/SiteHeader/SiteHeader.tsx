@@ -31,6 +31,14 @@ export interface SiteHeaderProps {
   /** While the Library Assistant is on the page: the "✦ Library Assistant" pill before the search box opens it (the old
    *  LibraryAssistantHeaderLink, sefaria.org #3934). Absent: no pill. */
   onOpenAssistant?: (source?: "header" | "mobile_nav_menu") => void;
+  /** The history icon and its list of the reader's last texts (features/currently-learning): the desktop row's drop-down, and the
+   *  phone bar's drawer button. Absent: no icon. */
+  historyMenu?: ReactNode;
+  historyDrawerButton?: ReactNode;
+  /** "My Siddur" in the phone menu, under Texts: a signed-in reader's saved siddur (sefaria.org's MobileNavMenu). Absent: no item. */
+  mySiddur?: { href: string; onClick?: () => void } | null;
+  /** Something hung under the phone's menu button (My Siddur's "Your siddur is saved" note); the button gets a soft circle behind it. */
+  menuNote?: ReactNode;
 }
 
 /** The Library Assistant's ✦ (the old LibraryAssistantStar: the widget's own path, 1.125em). */
@@ -173,6 +181,7 @@ const DropdownLanguageToggle = ({ next, lang, globe }: { next: string; lang: "en
  * @feature GUI-011 Mobile navigation menu
  * @feature I18-008 Interface language switcher
  * @feature ANL-003 Header and category line impression events
+ * @feature USL-014 Currently learning: recent books
  */
 /** The opt-in's two items, as drop-down rows (account menu) or phone-menu rows. */
 function OptInItems({ actions, variant, t, onDone }: { actions: HeaderOptInActions; variant: "dropdown" | "mobile"; t: (en: string, he: string) => string; onDone?: () => void }) {
@@ -197,7 +206,7 @@ export const MenuBars = () => (
   <svg viewBox="0 0 1536 1280" width="21" height="17" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1536 1088v128q0 26-19 45t-45 19H64q-26 0-45-19t-19-45v-128q0-26 19-45t45-19h1408q26 0 45 19t19 45zm0-512v128q0 26-19 45t-45 19H64q-26 0-45-19T0 704V576q0-26 19-45t45-19h1408q26 0 45 19t19 45zm0-512v128q0 26-19 45t-45 19H64q-26 0-45-19T0 192V64q0-26 19-45T64 0h1408q26 0 45 19t19 45z" /></svg>
 );
 
-export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, optIn, onOpenAssistant }: SiteHeaderProps) {
+export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, optIn, onOpenAssistant, historyMenu, historyDrawerButton, mySiddur, menuNote }: SiteHeaderProps) {
   const lang = useInterfaceLang();
   // relative on the Library host (in-app), the Library's own address on a Voices host (lib/routing/library-href.ts)
   const lib = useLibraryHref();
@@ -266,12 +275,13 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
           <div className={styles.icons}>
             <a className={styles.iconLink} href={HELP[lang]} target="_blank" rel="noopener noreferrer" aria-label={t("Help", "עזרה")} title={t("Help", "עזרה")}><img src="/icons/help_mdl.svg" alt="" width={18} height={18} /></a>
             {viewer ? (
-              <Link className={styles.iconLink} href="/saved" aria-label={t("Saved items", "שמורים")} title={t("Saved items", "שמורים")} data-testid="saved-link"><img src="/icons/bookmarkset_outline_mdl.svg" alt="" width={18} height={18} /></Link>
+              <Link className={styles.iconLink} href="/saved" aria-label={t("Saved items", "שמורים")} title={t("Saved items", "שמורים")} data-testid="saved-link"><img src="/icons/lucide_star.svg" alt="" width={18} height={18} /></Link>
             ) : (
               <Menu icon="globallanguageswitcher_mdl" label={t("Toggle Interface Language Menu", "החלפת שפת הממשק")} optionsClassName={dd.globe}>
                 <DropdownLanguageToggle next={next} lang={lang} globe />
               </Menu>
             )}
+            {historyMenu}
             <Menu icon="moduleswitcher_mdl" label={t("Library", "ספריה")} anlFeature="module_switcher" optionsClassName={dd.modules}>
               <A href={`${LIBRARY}/about`} className={`${dd.item} ${dd.logoItem}`} data-anl-event={SWITCH} data-anl-text="About Sefaria"><img src={he ? "/brand/sefaria-logo-hebrew.png" : "/brand/sefaria-logo.svg"} alt={t("Sefaria", "ספריא")} /></A>
               <div className={dd.separator} />
@@ -289,7 +299,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
                 <div className={dd.separator} />
                 <A href={`${LIBRARY}/settings/account`} className={dd.item}>{t("Account Settings", "הגדרות")}</A>
                 <Link href={lib("/torahtracker")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Torah Tracker", "לימוד במספרים")}</Link>
-                {/* reader experiments (SHL-098) */}
+                {/* reader experiments (SHL-105) */}
                 <Link href={lib("/experiments")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Experiments", "ניסויים")}</Link>
                 <div className={dd.separator} />
                 <DropdownLanguageToggle next={next} lang={lang} />
@@ -308,7 +318,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
               <DropdownLanguageToggle next={next} lang={lang} />
               <div className={dd.separator} />
               <Link href={lib("/updates")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("New Additions", "חידושים בארון הספרים של ספריא")}</Link>
-              {/* reader experiments (SHL-098): open to signed-out readers too */}
+              {/* reader experiments (SHL-105): open to signed-out readers too */}
               <Link href={lib("/experiments")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Experiments", "ניסויים")}</Link>
               <A href={HELP[lang]} className={dd.item} target="_blank">{t("Help", "עזרה")}</A>
               {optIn ? <><div className={dd.separator} /><OptInItems actions={optIn} variant="dropdown" t={t} /></> : null}
@@ -319,23 +329,33 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
       </div>
 
       <div className={styles.mobileBar}>
-        <div>
-          <button ref={menuButton} type="button" className={styles.menuButton} aria-label={t("Menu", "תפריט")} title={t("Menu", "תפריט")} aria-expanded={mobileOpen} aria-controls="mobile-nav" onClick={() => setMobileOpen((o) => !o)}>
+        <div className={styles.menuCell}>
+          <button ref={menuButton} type="button" className={styles.menuButton} aria-label={t("Menu", "תפריט")} title={t("Menu", "תפריט")} aria-expanded={mobileOpen} aria-controls="mobile-nav" data-noted={menuNote ? true : undefined} onClick={() => setMobileOpen((o) => !o)}>
             {/* the old Font Awesome 4 "fa-bars" glyph at 24px */}
             <MenuBars />
           </button>
+          {menuNote}
         </div>
         <div className={styles.mobileCenter}>
           <A href={lib("/")} className={styles.logo}><img src={logo} alt={logoLabel} /></A>
         </div>
-        {/* a library page puts its content-language toggle here (ContentLanguage, through a portal), as the old mobile header did */}
-        <div id={HEADER_PAGE_ACTION_ID} className={styles.mobileAction} />
+        {/* the bar's right-hand box: a page's own control (none now, as sefaria.org's phone header no longer has a content-language
+            toggle), then the history icon */}
+        <div className={styles.mobileRight}>
+          <div id={HEADER_PAGE_ACTION_ID} className={styles.mobileAction} />
+          {historyDrawerButton}
+        </div>
       </div>
       <nav id="mobile-nav" tabIndex={-1} className={mn.menu} hidden={!mobileOpen} lang={he ? "he" : "en"} aria-label={t("Mobile navigation menu", "תפריט ניווט במובייל")}>
         <div className={mn.searchLine}>
           <HeaderSearch mobile {...search} onSearch={(q) => { setMobileOpen(false); search.onSearch(q); }} onSmartSubmit={(q) => { setMobileOpen(false); search.onSmartSubmit(q); }} onChoose={(x) => { setMobileOpen(false); search.onChoose(x); }} />
         </div>
         <Link href={lib("/texts")} onClick={fullLoadWhereNotOurs}><img src="/icons/book.svg" alt="" /><InterfaceText en="Texts" he="מקורות" /></Link>
+        {mySiddur ? (
+          <Link href={mySiddur.href} data-testid="my-siddur-menu-link" onClick={() => { mySiddur.onClick?.(); setMobileOpen(false); }}>
+            <img src="/icons/book-bookmark.svg" alt="" /><InterfaceText en="My Siddur" he="הסידור שלי" />
+          </Link>
+        ) : null}
         <Link href={lib("/topics")} onClick={fullLoadWhereNotOurs}><img src="/icons/topic.svg" alt="" /><InterfaceText en="Topics" he="נושאים" /></Link>
         {/* the Library Assistant, while it is on the page: purple, its ✦ as the icon (sefaria.org Header.jsx MobileNavMenu, #3934) */}
         {onOpenAssistant ? (
@@ -355,11 +375,11 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
         <div className={mn.accountLinks}>
           {viewer ? (
             <>
-              <Link href="/saved" onClick={() => setMobileOpen(false)}><img src="/icons/bookmarkset_outline_mdl.svg" alt="" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
+              <Link href="/saved" onClick={() => setMobileOpen(false)}><img src="/icons/lucide_star.svg" alt="" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
               <A href={`${LIBRARY}/settings/account`}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Account Settings" he="הגדרות" /></A>
             </>
           ) : null}
-          {/* reader experiments (SHL-098), signed in or out */}
+          {/* reader experiments (SHL-105), signed in or out */}
           <Link href="/experiments" onClick={() => setMobileOpen(false)}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Experiments" he="ניסויים" /></Link>
           <div className={mn.languageToggle}>
             <img src="/icons/globallanguageswitcher_mdl.svg" alt="" />

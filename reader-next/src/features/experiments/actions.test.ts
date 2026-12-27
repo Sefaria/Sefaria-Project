@@ -9,7 +9,7 @@ vi.mock("~/lib/experiments/api", () => api);
 const e = adaptExperiment({ slug: "sample_reading_time", title: { en: "Reading time" }, status: "live", can_enter: true, start_path: "/Genesis.1" })!;
 const clearCookie = () => (document.cookie = "reader_exp=; max-age=0; path=/");
 
-// @feature SHL-098
+// @feature SHL-105
 describe("entering an experiment", () => {
   beforeEach(() => {
     clearCookie();

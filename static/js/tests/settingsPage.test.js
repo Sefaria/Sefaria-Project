@@ -6,6 +6,7 @@
  * confirmation poll in developerSettingsRefusals.test.js.
  */
 import {
+  ACCOUNT_SETTINGS,
   EMAIL_NEW,
   READY,
   SSO_NEW,
@@ -16,9 +17,11 @@ import {
   cleanup,
   click,
   fakeServer,
+  inAct,
   field,
   heading,
   key,
+  listed,
   loadSettings,
   project,
   projectSection,
@@ -29,6 +32,7 @@ import {
   settle,
   type,
   within,
+  en,
 } from './developerSettingsTestUtils';
 
 jest.mock('../sefaria/sefaria', () => require('./developerSettingsTestUtils').sefariaMock());
@@ -36,6 +40,30 @@ jest.mock('../sefaria/sefariaJquery', () => require('./developerSettingsTestUtil
 jest.mock('../Misc', () => require('./developerSettingsTestUtils').miscMock());
 // The profile card's ProfilePic pulls in the image cropper's CSS, which Jest can't parse.
 jest.mock('../ProfilePic', () => ({ ProfilePic: () => null }));
+jest.mock('../LibraryAssistantSettings', () => ({
+  __esModule: true,
+  default: (props) => {
+    const React = require('react');
+    // The panel's save can finish after the panel is gone, so tests call the callback by hand.
+    global.laOnAssistantChanged = props.onAssistantChanged;
+    return React.createElement(
+      'div',
+      {
+        'data-testid': 'library-assistant-settings',
+        'data-enabled': String(props.libraryAssistantEnabled),
+        'data-token': props.chatbot_user_token || '',
+        'data-version': props.chatbot_version || '',
+        'data-base': props.chatbot_api_base_url || '',
+        'data-active': String(props.active),
+      },
+      React.createElement('button', {
+        type: 'button',
+        'data-testid': 'library-assistant-turn-on',
+        onClick: () => props.onAssistantChanged(true),
+      })
+    );
+  },
+}));
 
 const HEBREW = /[֐-׿]/;
 
@@ -57,22 +85,108 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  delete global.laOnAssistantChanged;
   jest.clearAllTimers();
   jest.useRealTimers();
 });
 
 describe('settings tabs', () => {
-  it('has an Account tab and a Developer tab, marking the open one', () => {
+  it('has an Account, a Library Assistant and a Developer tab, marking the open one', () => {
     fakeServer();
     renderSettings('account');
     const nav = screen.getByRole('navigation', { name: 'Settings' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
       ['Account Settings', '/settings/account'],
+      ['Library Assistant', '/settings/library-assistant'],
       ['Developer Settings', '/settings/developer'],
     ]);
     expect(links[0].getAttribute('aria-current')).toBe('page');
     expect(links[1].getAttribute('aria-current')).toBeNull();
+    expect(links[2].getAttribute('aria-current')).toBeNull();
+  });
+
+  it('shows the Library Assistant tab to a user without developer settings, and mounts its panel', () => {
+    fakeServer();
+    const page = renderSettings('library-assistant', null);
+    const nav = screen.getByRole('navigation', { name: 'Settings' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/settings/account', '/settings/library-assistant']);
+    const library = links.find((a) => a.getAttribute('href') === '/settings/library-assistant');
+    expect(library.getAttribute('aria-current')).toBe('page');
+    const panel = screen.getByTestId('library-assistant-settings');
+    expect(panel.getAttribute('data-enabled')).toBe('false');
+    expect(page.props.tab).toBe('library-assistant');
+  });
+
+  it('hands the chatbot token, version and API base to the Library Assistant panel', () => {
+    fakeServer();
+    renderSettings('library-assistant', null, {
+      chatbotProps: {
+        chatbot_user_token: 'tok',
+        chatbot_version: '9298',
+        chatbot_api_base_url: 'https://la.example/api',
+      },
+    });
+    const panel = screen.getByTestId('library-assistant-settings');
+    expect(panel.getAttribute('data-token')).toBe('tok');
+    expect(panel.getAttribute('data-version')).toBe('9298');
+    expect(panel.getAttribute('data-base')).toBe('https://la.example/api');
+  });
+
+  it('tells the Library Assistant panel whether its tab is the open one', () => {
+    fakeServer();
+    renderSettings('library-assistant', null);
+    expect(screen.getByTestId('library-assistant-settings').getAttribute('data-active')).toBe('true');
+    cleanup();
+    renderSettings('account', null);
+    expect(screen.getByTestId('library-assistant-settings').getAttribute('data-active')).toBe('false');
+  });
+
+  it('keeps the Library Assistant on/off the tab saved, so the tab remounts with the new value', async () => {
+    fakeServer();
+    renderSettings('library-assistant', null);
+    expect(screen.getByTestId('library-assistant-settings').getAttribute('data-enabled')).toBe('false');
+    await click(screen.getByTestId('library-assistant-turn-on'));
+    expect(screen.getByTestId('library-assistant-settings').getAttribute('data-enabled')).toBe('true');
+  });
+
+  it('tells ReaderApp (chatbotProps.onAssistantToggled) when the assistant is switched, so the widget follows at once', async () => {
+    fakeServer();
+    const onAssistantToggled = jest.fn();
+    renderSettings('library-assistant', null, { chatbotProps: { onAssistantToggled } });
+    await click(screen.getByTestId('library-assistant-turn-on'));
+    expect(onAssistantToggled).toHaveBeenCalledWith(true);
+    inAct(() => global.laOnAssistantChanged(false));
+    expect(onAssistantToggled).toHaveBeenLastCalledWith(false);
+  });
+
+  it('a save that lands between pagehide and resume is kept when the page resumes', async () => {
+    fakeServer();
+    renderSettings('library-assistant', {});
+    expect(screen.getByTestId('library-assistant-settings').getAttribute('data-enabled')).toBe('false');
+    const pageEvent = (name) => {
+      const event = new Event(name);
+      event.persisted = true;
+      inAct(() => {
+        window.dispatchEvent(event);
+      });
+    };
+    pageEvent('pagehide');
+    expect(screen.queryByTestId('library-assistant-settings')).toBeNull();
+    inAct(() => {
+      global.laOnAssistantChanged(true);
+    });
+    pageEvent('pageshow');
+    await settle();
+    expect(screen.getByTestId('library-assistant-settings').getAttribute('data-enabled')).toBe('true');
+  });
+
+  it('switches to the Library Assistant tab in place', async () => {
+    fakeServer();
+    const page = renderSettings('account');
+    await click(screen.getByRole('link', { name: 'Library Assistant' }));
+    expect(page.props.setTab).toHaveBeenCalledWith('library-assistant');
   });
 
   it('switches tabs in place, without following the link', async () => {
@@ -97,8 +211,8 @@ describe('settings tabs', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.getAttribute('href'))
-    ).toEqual(['/settings/account']);
-    expect(container.querySelectorAll('.settingsPanel').length).toBe(1);
+    ).toEqual(['/settings/account', '/settings/library-assistant']);
+    expect(container.querySelectorAll('.settingsPanel').length).toBe(2);
     expect(container.querySelector('[data-agent-instructions]')).toBeNull();
   });
 
@@ -112,12 +226,13 @@ describe('settings tabs', () => {
 });
 
 describe('agent instructions', () => {
-  it('are in the page, visually hidden but not hidden from assistive tech', () => {
+  it('are in the page text, hidden from screen and from assistive tech, with nothing focusable', () => {
     const { container } = open(SSO_NEW);
     const instructions = container.querySelector('[data-agent-instructions]');
     expect(instructions.className).toBe('sr-only');
-    expect(instructions.closest('[aria-hidden="true"]')).toBeNull();
-    expect(within(instructions).getByRole('heading', { name: 'Instructions for AI agents' })).toBeTruthy();
+    expect(instructions.getAttribute('aria-hidden')).toBe('true');
+    expect(instructions.querySelector('a, button, input, select, textarea, [tabindex]')).toBeNull();
+    expect(instructions.textContent).toContain('Instructions for AI agents');
     expect(instructions.textContent).toContain('https://github.com/Sefaria/Sefaria-Export');
   });
 
@@ -281,9 +396,15 @@ describe('About you', () => {
   it('counts the characters about yourself, up to 250', async () => {
     await startSso();
     const about = field(/Tell us about yourself/);
-    expect(about.getAttribute('maxLength')).toBe('250');
     type(about, 'Hello');
     expect(screen.getByText('5/250')).toBeTruthy();
+    // An emoji is one character, as the server counts it.
+    type(about, 'Hello 👋');
+    expect(screen.getByText('7/250')).toBeTruthy();
+    // Stops at 250 characters.
+    type(about, 'x'.repeat(260));
+    expect(about.value.length).toBe(250);
+    expect(screen.getByText('250/250')).toBeTruthy();
   });
 
   it('turns developer settings on and saves the profile, then asks for the project', async () => {
@@ -332,6 +453,25 @@ describe('About you', () => {
     open({ developerEnabled: true, ssoConnected: false, emailVerified: true });
     expect(heading('Step 2 of 4: About you')).toBeTruthy();
   });
+
+  it('renders the welcome screen first with ?continue, as the server does, so the page hydrates cleanly', () => {
+    // Blind-pass 11: the server can't see ?continue. A first render on About you kept the server's welcome markup on
+    // staging, and the step number lost its circle ("2About you").
+    lib = loadSettings({ search: '?continue' });
+    const ReactDOMServer = require('react-dom/server');
+    const html = ReactDOMServer.renderToString(
+      lib.React.createElement(lib.SettingsPage, {
+        tab: 'developer',
+        projectId: null,
+        accountSettings: ACCOUNT_SETTINGS,
+        initialDeveloper: listed({ developerEnabled: true, ssoConnected: false, emailVerified: true }),
+        setTab: jest.fn(),
+        setProjectId: jest.fn(),
+      })
+    );
+    expect(html).toContain('Get a free API key');
+    expect(html).not.toContain('devE-stepN');
+  });
 });
 
 describe('the first project and key', () => {
@@ -377,6 +517,89 @@ describe('the first project and key', () => {
     expect(heading('Step 2 of 3: Your project')).toBeTruthy();
   });
 
+  it('keeps what was typed for the project after going back to About you and forward again', async () => {
+    await atProjectStep();
+    await fillProject();
+    await click(button('Back'));
+    await click(button('Continue'));
+    expect(heading('Step 2 of 3: Your project')).toBeTruthy();
+    expect(field(/Project name/).value).toBe('Daf Tracker');
+    expect(field(/Short description/).value).toBe('Tracks the daf');
+  });
+
+  it('keeps the key name after going back to the project and forward again', async () => {
+    await atProjectStep();
+    await fillProject();
+    await click(button('Continue'));
+    type(field(/API key name/), 'Website key');
+    await click(button('Back'));
+    await click(button('Save and continue'));
+    expect(heading('Step 3 of 3: Create an API key for Daf Tracker')).toBeTruthy();
+    expect(field(/API key name/).value).toBe('Website key');
+  });
+
+  it('keeps what was typed for the project when saving it fails, after going back and forward again', async () => {
+    await atProjectStep();
+    await fillProject();
+    server.fail('POST', 'projects', 500, 'Server error');
+    await click(button('Continue'));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    await click(button('Back'));
+    await click(button('Continue'));
+    expect(field(/Project name/).value).toBe('Daf Tracker');
+    expect(field(/Short description/).value).toBe('Tracks the daf');
+  });
+
+  it('forgets what was typed for the project once setup is left', async () => {
+    await atProjectStep();
+    await fillProject();
+    await click(button('Skip for now'));
+    await new Promise((r) => setTimeout(r, 20)); // jsdom fires popstate on a later task
+    await settle();
+    expect(heading('No projects or keys yet')).toBeTruthy();
+    // The browser's Forward reopens the skipped step, empty.
+    window.history.go(2);
+    await new Promise((r) => setTimeout(r, 20));
+    await settle();
+    expect(heading('Step 2 of 3: Your project')).toBeTruthy();
+    expect(field(/Project name/).value).toBe('');
+  });
+
+  it('goes home with Back leaving Developer Settings after a reload partway through setup', async () => {
+    await atProjectStep();
+    const reloaded = window.history.state;
+    const saved = server.state;
+    expect(reloaded.devKeys.length).toBe(reloaded.devIdx);
+    cleanup();
+    lib = loadSettings({ historyState: reloaded });
+    open(saved);
+    await settle();
+    expect(heading('Step 2 of 3: Your project')).toBeTruthy();
+    await click(button('Skip for now'));
+    await new Promise((r) => setTimeout(r, 20)); // jsdom fires popstate on a later task
+    await settle();
+    expect(heading('No projects or keys yet')).toBeTruthy();
+    // Home went back to the first Developer Settings entry, so no setup step is left below it.
+    expect(window.history.state.devIdx).toBe(0);
+  });
+
+  it('goes back from About you to the welcome screen with the browser Back', async () => {
+    open(SSO_NEW);
+    await click(button('Get started'));
+    expect(heading('Step 1 of 3: About you')).toBeTruthy();
+    window.history.back();
+    await new Promise((r) => setTimeout(r, 20)); // jsdom fires popstate on a later task
+    await settle();
+    expect(heading('Get a free API key')).toBeTruthy();
+  });
+
+  it('stays on the setup step after a reload', async () => {
+    lib = loadSettings({ historyState: { devIdx: 1, devView: null, devStarted: true } });
+    open(SSO_NEW);
+    await settle();
+    expect(heading('Step 1 of 3: About you')).toBeTruthy();
+  });
+
   it('creates the project, then names its first key as step 3', async () => {
     await atProjectStep();
     await fillProject();
@@ -402,6 +625,12 @@ describe('the first project and key', () => {
     await advance(1);
     const section = projectSection('Daf Tracker');
     expect(within(section).getByRole('row', { name: /Website key/ }).className).toContain('is-new');
+    // A shown key stays out of Hotjar and VWO recordings.
+    const keyText = within(section)
+      .getByRole('row', { name: /Website key/ })
+      .querySelector('.devE-keyText');
+    expect(keyText.hasAttribute('data-hj-suppress')).toBe(true);
+    expect(keyText.className).toContain('nls_protected');
   });
 
   it('asks for the website when the new key is limited to one, and saves it to the project first', async () => {
@@ -410,7 +639,7 @@ describe('the first project and key', () => {
     await fillProject();
     await click(button('Continue'));
     type(field(/API key name/), 'Website key');
-    await click(screen.getByRole('switch', { name: 'Limit this key to your website' }));
+    await click(screen.getByRole('switch', { name: en('developer.common.restrict_to_website.label') }));
     await click(button('Create API key'));
     expect(field(/Your website/).getAttribute('aria-invalid')).toBe('true');
     type(field(/Your website/), 'daftracker.org');
@@ -423,7 +652,9 @@ describe('the first project and key', () => {
       'POST keys/' + newProject().keys[0].id,
     ]);
     expect(newProject().websiteUrl).toBe('https://daftracker.org');
-    expect(screen.getByRole('switch', { name: 'Limit Website key to your website' }).checked).toBe(true);
+    expect(
+      screen.getByRole('switch', { name: en('developer.home.key.restrict.aria', { key_name: 'Website key' }) }).checked
+    ).toBe(true);
   });
 
   it('names the website in the switch when the project has one', async () => {
@@ -431,7 +662,9 @@ describe('the first project and key', () => {
     await fillProject();
     type(field(/^Website/), 'daftracker.org');
     await click(button('Continue'));
-    expect(screen.getByRole('switch', { name: 'Limit this key to daftracker.org' })).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: en('developer.key_form.restrict_to_host.label', { host: 'daftracker.org' }) })
+    ).toBeTruthy();
     expect(document.querySelector('.devE-restrictHint').textContent).toContain(
       'Leave this off if your key is going on a server or in an AI tool. You can change this setting at any time in Developer Settings.'
     );
@@ -626,7 +859,7 @@ describe('developer settings after Back', () => {
     expect(projectSection('Project 2')).toBeTruthy();
   });
 
-  it('has no Developer tab where developer settings are off', async () => {
+  it('has no Developer tab (only Account and Library Assistant) where developer settings are off', async () => {
     fakeServer();
     renderSettings('account', null);
     cleanup();
@@ -638,7 +871,7 @@ describe('developer settings after Back', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.getAttribute('href'))
-    ).toEqual(['/settings/account']);
+    ).toEqual(['/settings/account', '/settings/library-assistant']);
     expect(server.requests).toEqual([]);
   });
 });

@@ -73,7 +73,8 @@ from sefaria.constants.model import (
 )
 from sefaria.donors.types import DonorStatus
 from sefaria.google_storage_manager import GoogleStorageManager
-from sefaria.helper import library_assistant, reader_choice
+from sefaria.helper import library_assistant, reader_choice, siddur_map
+from sefaria.helper import siddur as siddur_helper
 from sefaria.helper.category import update_order_of_category_children
 from sefaria.helper.crm.crm_mediator import CrmMediator
 from sefaria.helper.file import get_resized_file
@@ -113,7 +114,7 @@ from sefaria.image_generator import (
     normalize_social_image_module,
 )
 from sefaria.model import *
-from sefaria.model.abstract import SluggedAbstractMongoRecord
+from sefaria.model.abstract import SluggedAbstractMongoRecord, public_query, show_unreleased_content
 from sefaria.model.collection import CollectionSet
 from sefaria.model.following import general_follow_recommendations
 from sefaria.model.media import get_media_for_ref
@@ -179,10 +180,10 @@ from sefaria.utils.util import (
     short_to_long_lang_code,
     text_preview,
 )
-from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param
+from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param, safe_next_url
 
 if USE_VARNISH:
-    from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
+    from sefaria.system.varnish.wrapper import invalidate_ref
 
 import structlog
 
@@ -413,6 +414,8 @@ def base_props(request):
             "_email": request.user.email,
             "slug": profile.slug if profile else "",
             "is_moderator": request.user.is_staff,
+            # staff site (SHOW_UNRELEASED_CONTENT): moderators see unreleased badges and Release buttons
+            "show_unreleased": request.user.is_staff and show_unreleased_content(),
             "is_editor": UserWrapper(user_obj=request.user).has_permission_group("Editors"),
             "is_sustainer": profile.is_sustainer,
             # Decoded here so a missing or unexpected stored value reaches the page as "unknown".
@@ -421,6 +424,7 @@ def base_props(request):
             "full_name": profile.full_name,
             "profile_pic_url": profile.profile_pic_url,
             "is_history_enabled": profile.settings.get("reading_history", True),
+            "currently_learning_prompts": profile.settings.get("currently_learning_prompts", {}),
             "translationLanguagePreference": request.translation_language_preference,
             "versionPrefsByCorpus": request.version_preferences_by_corpus,
             "following": profile.followees.uids,
@@ -441,6 +445,7 @@ def base_props(request):
             "_email": "",
             "slug": "",
             "is_moderator": False,
+            "show_unreleased": False,
             "is_editor": False,
             "is_sustainer": False,
             "donor_status": DonorStatus.UNKNOWN.value,
@@ -448,6 +453,7 @@ def base_props(request):
             "full_name": "",
             "profile_pic_url": "",
             "is_history_enabled": True,
+            "currently_learning_prompts": {},  # logged-out readers' are kept by the client
             "translationLanguagePreference": request.translation_language_preference,
             "versionPrefsByCorpus": request.version_preferences_by_corpus,
             "following": [],
@@ -466,6 +472,9 @@ def base_props(request):
             "initialPath": request.get_full_path(),
             "interfaceLang": request.interfaceLang,
             "countryCode": request.country_code,
+            # Sent whether or not siddur_personalization is on: the flag gates what is shown.
+            "siddurId": siddur_helper.request_choice(request, profile if request.user.is_authenticated else None),
+            "siddurBooks": siddur_helper.siddur_books_prop(),
             "domainModules": settings.DOMAIN_MODULES,
             "translation_language_preference_suggestion": request.translation_language_preference_suggestion,
             "initialSettings": {
@@ -982,6 +991,11 @@ def _classify_social_image_path(tref: str, module: str) -> SocialImagePageType:
     return SocialImagePageType.MODULE_FALLBACK
 
 
+# Highest `pN` param text_panels reads. The client shows one panel per 360px of window width
+# (ReaderApp.MIN_PANEL_WIDTH), so 10 covers screens up to about 3600px.
+MAX_PANEL_PARAM = 10
+
+
 @sanitize_get_params
 def text_panels(request, ref, version=None, lang=None, sheet=None):
     """
@@ -1044,8 +1058,9 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
         )
 
     # Handle any panels after 1 which are identified with params like `p2`, `v2`, `l2`.
+    # Stop after MAX_PANEL_PARAM: each panel loads a whole section, and a URL could otherwise ask for any number.
     i = 2
-    while True:
+    while i <= MAX_PANEL_PARAM:
         ref = request.GET.get(f"p{i}")
 
         if not ref:
@@ -1679,8 +1694,7 @@ def texts_list(request):
     desc = _(
         "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, Midrash, commentaries and more."
     )
-    props = get_user_history_props(request)
-    return menu_page(request, page="navigation", title=title, desc=desc, props=props)
+    return menu_page(request, page="navigation", title=title, desc=desc, props=get_recent_books_props(request))
 
 
 def calendars(request):
@@ -1727,9 +1741,12 @@ def get_user_history_props(request):
 @login_required
 def user_history_content(request):
     """
-    Unified user history view that works for both library and sheets modules
+    Unified user history view that works for both library and sheets modules.
+    Logged-out readers are sent to log in and come back here.
     """
-    props = get_user_history_props(request)
+    # The library's history page opens on the Texts view, which loads its own data; the activity list loads when
+    # it's chosen, so rendering it here would be wasted.
+    props = get_user_history_props(request) if request.active_module != LIBRARY_MODULE else {}
     title = get_page_title("My User History", module=request.active_module)
     desc = _("See your user history on Sefaria")
     return menu_page(request, props, page="history", title=title, desc=desc)
@@ -1776,22 +1793,27 @@ def linker_editor(request):
     return menu_page(request, props, page="linkerEditor", title=title)
 
 
+# Query params that change what a page shows (a specific translation). Every other param only changes
+# the display (language, open panels, sidebar, tracking, app-link markers), so it stays out of the
+# canonical URL and crawlers treat those variants as the plain page.
+CANONICAL_QUERY_PARAMS = ("ven", "vhe")
+
+
 def canonical_url(request):
     if not SITE_SETTINGS["TORAH_SPECIFIC"]:
         return None
 
-    path = request.get_full_path()
-    if request.interfaceLang == "hebrew":
-        host = "https://www.sefaria.org.il"
-        # Default params for texts, text toc, and text category
-        path = re.sub(r"\?lang=he(&aliyot=0)?$", "", path)
-    else:
-        host = "https://www.sefaria.org"
-        # Default params for texts, text toc, and text category
-        path = re.sub(r"\?lang=bi(&aliyot=0)?$", "", path)
+    # This interface language's domain for the current module (DOMAIN_MODULES), e.g. www.sefaria.org.il
+    # for Hebrew library pages and the voices subdomain for voices pages.
+    host = get_redirect_domain_for_language(request, request.interfaceLang)
+    if not host:
+        return None
+    path, _, query = request.get_full_path().partition("?")
+    # Keep the kept params exactly as they were sent, so their encoding doesn't change.
+    kept = [part for part in query.split("&") if part.partition("=")[0] in CANONICAL_QUERY_PARAMS]
 
-    path = "" if path == "/" else path
-    return host + path
+    path = "" if path == "/" and not kept else path
+    return host + path + ("?" + "&".join(kept) if kept else "")
 
 
 """
@@ -2375,10 +2397,9 @@ def texts_api(request, tref):
                 return jsonResponse({"error": "Text version not found."})
 
             v.delete()
-            record_version_deletion(tref, versionEn, "en", request.user.id)
+            record_version_deletion(tref, versionEn, "en", request.user.id, unreleased=v.is_unreleased())
 
             if USE_VARNISH:
-                invalidate_linked(oref)
                 invalidate_ref(oref, "en", versionEn)
         if versionHe:
             versionHe = versionHe.replace("_", " ")
@@ -2388,10 +2409,9 @@ def texts_api(request, tref):
                 return jsonResponse({"error": "Text version not found."})
 
             v.delete()
-            record_version_deletion(tref, versionHe, "he", request.user.id)
+            record_version_deletion(tref, versionHe, "he", request.user.id, unreleased=v.is_unreleased())
 
             if USE_VARNISH:
-                invalidate_linked(oref)
                 invalidate_ref(oref, "he", versionHe)
 
         return jsonResponse({"status": "ok"})
@@ -2408,7 +2428,7 @@ def complete_version_api(request):
         count_after = int(request.POST.get("count_after", 0))
         version_change = VersionChange(
             raw_version=data,
-            uid=request.user.id,
+            uid=uid,
             method=method,
             patch=patch,
             count_after=count_after,
@@ -2441,15 +2461,17 @@ def complete_version_api(request):
         return jsonResponse({"error": f"No index named: {title}"})
 
     if not request.user.is_authenticated:
-        key = body_data.get("apikey")[0]
+        key = (body_data.get("apikey") or [None])[0]
         if not key:
             return jsonResponse({"error": "You must be logged in or use an API key to save texts."})
         apikey = db.apikeys.find_one({"key": key})
         method = "API"
         if not apikey:
             return jsonResponse({"error": "Unrecognized API key."})
+        uid = apikey["uid"]
     else:
         method = None
+        uid = request.user.id
         internal_do_post = staff_member_required(csrf_protect(internal_do_post))
 
     return internal_do_post(request)
@@ -2669,8 +2691,9 @@ def index_api(request, title, raw=False):
             return jsonResponse({"error": "Only moderators can delete indices."})
 
         title = title.replace("_", " ")
-        library.get_index(title).delete()
-        record_index_deletion(title, request.user.id)
+        index = library.get_index(title)
+        index.delete()
+        record_index_deletion(title, request.user.id, unreleased=index.is_unreleased())
 
         return jsonResponse({"status": "ok"})
 
@@ -2939,15 +2962,18 @@ def links_api(request, link_id_or_ref=None):
         if link_id_or_ref is None:
             return jsonResponse({"error": "Missing text identifier"}, callback)
         # The Ref instantiation is also used to validate the Ref and let an error bubble up.
-        oref = Ref(link_id_or_ref)
-        with_text = int(request.GET.get("with_text", 1))
+        oref = Ref.instantiate_ref_with_legacy_parse_fallback(link_id_or_ref, fallback_to_partial_match=False)
+        with_text = int(request.GET.get("with_text", 0))
         with_sheet_links = int(request.GET.get("with_sheet_links", 0))
-        if with_text and oref.is_book_level():
-            error_msg = "with_text is not supported for whole-book refs. Request a specific section or segment, or set with_text to 0.  Alternatively, the whole database is available as a downloadable export."
+        # With text, allow only one section or less: refs above section level (whole books, whole nodes of a
+        # complex book, or a chapter of a depth-3 commentary) and refs spanning sections load too much text.
+        within_one_section = (oref.is_section_level() or oref.is_segment_level()) and not oref.is_spanning()
+        if with_text and not within_one_section:
+            error_msg = "with_text=1 supports refs within one section, such as a chapter or one side of a daf. Request a smaller ref, or set with_text to 0.  Alternatively, the whole database is available as a downloadable export."
             return jsonResponse({"error": error_msg, "ref": oref.normal()}, callback, 400)
         categories = _get_requested_categories(request)
         return jsonResponse(
-            get_links(link_id_or_ref, with_text=with_text, with_sheet_links=with_sheet_links, categories=categories),
+            get_links(oref.normal(), with_text=with_text, with_sheet_links=with_sheet_links, categories=categories),
             callback,
         )
 
@@ -3127,6 +3153,7 @@ def related_api(request, tref):
     """
     Single API to bundle available content related to `tref`.
     """
+    tref = Ref.instantiate_ref_with_legacy_parse_fallback(tref, fallback_to_partial_match=False).normal()
     if bool(int(request.GET.get("private", False))) and request.user.is_authenticated:
         oref = Ref(tref)
         response = {
@@ -3453,7 +3480,9 @@ def category_api(request, path=None):
         else:
             return jsonResponse({"error": "Only Sefaria Moderators can add or delete categories."})
 
-        j = request.body
+        # The admin UI sends a JSON body; API-key clients (e.g. scripts/move_draft_text.py) send it
+        # form-encoded as json=...&apikey=..., since the key is read from request.POST above.
+        j = request.POST.get("json") or request.body
         if not j:
             return jsonResponse({"error": "Missing data in POST request."})
         j = json.loads(j)
@@ -4068,7 +4097,7 @@ def texts_history_api(request, tref, lang=None, version=None):
         query = {"ref": {"$regex": refRe}, "language": lang, "version": version.replace("_", " ")}
     else:
         query = {"ref": {"$regex": refRe}}
-    history = db.history.find(query)
+    history = db.history.find(public_query(query))
 
     summary = {"copiers": set(), "translators": set(), "editors": set(), "reviewers": set()}
     updated = history[0]["date"].isoformat() if len(history) else "Unknown"
@@ -4998,10 +5027,14 @@ def profile_api(request, slug=None):
             if la_key in profileUpdate.get("settings", {}):
                 # Public endpoint — coerce so a posted "false" can't read as truthy.
                 profileUpdate["settings"][la_key] = library_assistant.normalize(profileUpdate["settings"][la_key])
+        # Keep only a valid siddur choice; an explicit empty one removes the saved choice.
+        clear_siddur_choice = siddur_helper.clean_settings_update(profileUpdate.get("settings")) is siddur_helper.CLEAR
 
         profile = UserProfile(id=request.user.id)
         la_was_enabled = library_assistant.is_enabled(profile)
         profile.update(profileUpdate)
+        if clear_siddur_choice:
+            siddur_helper.clear_choice(profile)
         library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
 
         error = profile.errors()
@@ -5159,13 +5192,7 @@ def enable_library_assistant(request):
     appears with no extra "Join" click. Normal logins (which don't route through here)
     are unaffected.
     """
-    next_url = request.GET.get("next") or "/"
-    if not url_has_allowed_host_and_scheme(
-        url=next_url,
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
-    ):
-        next_url = "/"
+    next_url = safe_next_url(request, request.GET.get("next"))
 
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
@@ -5176,14 +5203,74 @@ def enable_library_assistant(request):
 
     # The register flow appends ?welcome=to-sefaria to its redirect target; forward
     # it onto the final destination so the new-user welcome still shows after the hop.
-    welcome = request.GET.get("welcome")
-    if welcome:
-        parsed = urllib.parse.urlparse(next_url)
-        next_url = urllib.parse.urlunparse(
-            parsed._replace(query=urllib.parse.urlencode(urllib.parse.parse_qsl(parsed.query) + [("welcome", welcome)]))
-        )
+    if request.GET.get("welcome"):
+        next_url = add_query_param(next_url, "welcome", request.GET["welcome"])
 
     return redirect(next_url)
+
+
+def save_siddur_choice(request):
+    """
+    Saves the siddur a reader chose before logging in, then returns them to where they were.
+    Modelled on enable_library_assistant: My Siddur sends an anonymous reader to login/register
+    with `next` pointing here, so once authentication completes we write settings.siddur
+    (the siddur's id) and redirect to the page they should land on. Under /api/ because
+    Reader Next always passes /api/ to Django.
+    """
+    next_url = safe_next_url(request, request.GET.get("next"))
+
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+
+    # A GET that writes, so it saves only the choice the reader's own browser holds: My Siddur sets
+    # the visit cookie before sending a logged-out reader to login, and another site cannot set
+    # it. Not Sec-Fetch-Site: after Google or Apple sign-in by redirect, the whole chain that
+    # lands here counts as cross-site, and some browsers send no such header at all.
+    siddur_id = request.GET.get("siddur")
+    saved = False
+    if siddur_id and siddur_helper.visit_choice(request) == siddur_id:
+        saved = siddur_helper.set_choice(UserProfile(user_obj=request.user), siddur_id)
+
+    # The register flow appends ?welcome=to-sefaria to its redirect target; forward
+    # it onto the final destination so the new-user welcome still shows after the hop.
+    if request.GET.get("welcome"):
+        next_url = add_query_param(next_url, "welcome", request.GET["welcome"])
+
+    response = redirect(next_url)
+    if saved:
+        # The landing page shows My Siddur's menu note from this (and clears it): only a save that went through.
+        response.set_cookie(
+            siddur_helper.SAVED_COOKIE, "1", max_age=300, path="/", samesite="Lax", secure=request.is_secure()
+        )
+    return response
+
+
+def siddur_choice_api(request):
+    """
+    My Siddur's data for a client that has no base props (Reader Next): {"siddurId": <the reader's choice or null>,
+    "siddurBooks": <the siddurim offered>}, the same two values base_props sends. The choice is the profile's when
+    logged in, else the visit cookie's. Reads only; answered whether or not siddur_personalization is on, as in
+    base props: the flag gates what the client shows.
+    """
+    profile = UserProfile(user_obj=request.user) if request.user.is_authenticated else None
+    response = jsonResponse(
+        {"siddurId": siddur_helper.request_choice(request, profile), "siddurBooks": siddur_helper.siddur_books_prop()}
+    )
+    # The answer differs per reader: no shared cache may keep it.
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@catch_error_as_json
+def siddur_switch_api(request):
+    """
+    Where a reader at `ref` lands on switching to siddur `book` (My Siddur):
+    {"ref": <ref to open>, "how": same|prayer|fallback|service|book}. For `book` the ref is the
+    book's title: open its table of contents. Reads only; no login needed. All the logic, and the
+    only reader of the section map, is sefaria/helper/siddur_map.py.
+    """
+    ref, how = siddur_map.resolve_switch(request.GET.get("ref"), request.GET.get("book"))
+    return jsonResponse({"ref": ref, "how": how})
 
 
 @login_required
@@ -5333,6 +5420,8 @@ def profile_sync_api(request):
         annotate = bool(int(request.GET.get("annotate", 0)))
         profile = UserProfile(id=request.user.id)
         ret = {"created": []}
+        report_first_place = request.GET.get("first_place") == "1"
+        had_last_place = report_first_place and profile.has_last_place()
         # sync items from request
         for field in syncable_fields:
             if field not in post:
@@ -5352,12 +5441,16 @@ def profile_sync_api(request):
                     field_data[library_assistant.SETTING_KEY] = library_assistant.normalize(
                         field_data[library_assistant.SETTING_KEY]
                     )
+                # Same siddur validation as /api/profile. A client that never sends `siddur` leaves it alone.
+                clear_siddur_choice = siddur_helper.clean_settings_update(field_data) is siddur_helper.CLEAR
                 if settings_time_stamp > profile.attr_time_stamps[field]:
                     # this change happened after other changes in the db
                     profile.attr_time_stamps.update({field: settings_time_stamp})
                     la_was_enabled = library_assistant.is_enabled(profile)
                     settingsInDB = profile.settings
                     settingsInDB.update(field_data)
+                    if clear_siddur_choice:
+                        siddur_helper.clear_choice(profile)
                     profile.update({field: settingsInDB, "attr_time_stamps": profile.attr_time_stamps})
                     library_assistant.show_floating_button_if_turned_on(profile, la_was_enabled)
                     profile_updated = True
@@ -5368,7 +5461,7 @@ def profile_sync_api(request):
                             "error": f"Length of user history sync too large. Maximum supported is {MAX_LEN_USER_HISTORY}."
                         }
                     )
-                # loop thru `field_data` reversed to apply `last_place` to the last item read in each book
+                # oldest first (clients send newest first), so each book's newest item becomes its UserLastPlace
                 for hist in reversed(field_data):
                     if "ref" not in hist:
                         logger.warning(f"Ref not in hist. History item: {hist}. User ID: {request.user.id}")
@@ -5381,6 +5474,9 @@ def profile_sync_api(request):
                         # validation failed
                         continue
 
+        if report_first_place:
+            # whether this request saved the user's first ever last place
+            ret["first_place"] = not had_last_place and profile.has_last_place()
         if not no_return:
             # determine return value after new history saved to include new saved and deleted saves
             # send back items after `last_sync`
@@ -5391,7 +5487,7 @@ def profile_sync_api(request):
             else:
                 last_sync = json.loads(post.get("last_sync", str(profile.last_sync_web)))
 
-            uhs = UserHistory.get_sync_items(request.user.id, last_sync)
+            uhs = profile.get_sync_history(last_sync)
             ret["last_sync"] = now
             ret["user_history"] = [uh.contents(for_api=True, annotate=False) for uh in uhs]
             ret["settings"] = profile.settings
@@ -5478,6 +5574,50 @@ def _get_anonymous_user_history(request):
     return history
 
 
+HOMEPAGE_RECENT_BOOKS = 3  # the homepage's "currently learning" section
+MAX_RECENT_BOOKS = 20
+
+
+def recent_books_page(request, limit, skip=0):
+    """A page of the user's recent books, with their number counted up to one past MAX_RECENT_BOOKS."""
+    if not request.user.is_authenticated:
+        return {"items": [], "total": 0}
+    profile = UserProfile(user_obj=request.user)
+    return {
+        "items": profile.get_recent_books(limit, skip),
+        "total": profile.count_recent_books(MAX_RECENT_BOOKS + 1),
+    }
+
+
+def get_recent_books_props(request):
+    """SSR data for the homepage's "currently learning" section. Logged-out readers' books are in a cookie the client reads."""
+    if not request.user.is_authenticated or request.active_module != LIBRARY_MODULE:
+        return {}
+    return {"recentBooks": {"limit": HOMEPAGE_RECENT_BOOKS, **recent_books_page(request, HOMEPAGE_RECENT_BOOKS)}}
+
+
+@catch_error_as_json
+def recent_books_api(request):
+    """
+    GET the logged-in user's most recently read books, each at its last place: the "currently learning" lists.
+    :limit: how many books (default 3, at most 20)
+    :skip: how many of the newest books to pass over (default 0)
+    Returns {"items": [...], "total": the number of the user's books, counted up to 21}
+    """
+    limit = min(_int_param(request, "limit", HOMEPAGE_RECENT_BOOKS), MAX_RECENT_BOOKS)
+    skip = _int_param(request, "skip", 0)
+    if limit < 1 or skip < 0:  # Mongo reads a limit of 0 as no limit
+        raise InputError("'limit' must be positive and 'skip' can't be negative")
+    return jsonResponse(recent_books_page(request, limit, skip))
+
+
+def _int_param(request, name, default):
+    try:
+        return int(request.GET.get(name, default))
+    except ValueError:
+        raise InputError(f"'{name}' must be an integer")
+
+
 def user_history_api(request):
     """
     GET API for user history for a particular user. optional URL params are
@@ -5497,6 +5637,9 @@ def user_history_api(request):
         limit = int(request.GET.get("limit", 100))
         annotate = bool(int(request.GET.get("annotate", 0)))
         sheets_only = bool(int(request.GET.get("sheets_only", 0)))
+        if last_place:
+            places = user.get_last_places(book=book)[skip : skip + limit]
+            return jsonResponse([uh.contents(for_api=True, annotate=annotate) for uh in places])
         return jsonResponse(
             user.get_history(
                 oref=oref,
@@ -5505,7 +5648,6 @@ def user_history_api(request):
                 sheets_only=sheets_only,
                 serialized=True,
                 annotate=annotate,
-                last_place=last_place,
                 skip=skip,
                 limit=limit,
                 book=book,
@@ -5594,7 +5736,7 @@ def _account_settings_props(request, profile):
 @ensure_csrf_cookie
 def settings_page(request, tab="account", project_id=None):
     """
-    Account and developer settings, as one React page. Without DEVELOPER_SETTINGS_ENABLED
+    Account, Library Assistant and developer settings, as one React page. Without DEVELOPER_SETTINGS_ENABLED
     (or for non-staff, with DEVELOPER_SETTINGS_STAFF_ONLY) there is no developer tab: its URLs are a 404 (gated in urls_library.py, before the login
     check) and the page gets no developer state.
     """
@@ -5609,10 +5751,12 @@ def settings_page(request, tab="account", project_id=None):
     titles = {
         "account": "Account Settings",
         "developer": "Developer Settings",
+        "library-assistant": "Library Assistant Settings",
     }
     descs = {
         "account": "Manage your Sefaria account settings.",
         "developer": "Register your projects and manage keys for the Sefaria API.",
+        "library-assistant": "Choose how the Library Assistant answers you.",
     }
     response = menu_page(request, props=props, page="settings", title=titles[tab], desc=descs[tab])
     if props["initialDeveloper"] is not None:
@@ -5841,12 +5985,14 @@ def translations_api(request, lang=None):
     """
     bundle_commentaries_langs = ["en", "he"]
     if not lang:
-        res = db.texts.distinct("actualLanguage")
+        # The actualLanguage filter lets the {actualLanguage, unreleased} index cover this; with the
+        # unreleased filter alone Mongo reads every text document.
+        res = db.texts.distinct("actualLanguage", public_query({"actualLanguage": {"$type": "string"}}))
         return jsonResponse(res)
     # import time
     # t0 = time.time()
     aggregation_query = [
-        {"$match": {"actualLanguage": lang}},
+        {"$match": public_query({"actualLanguage": lang})},
         {"$lookup": {"from": "index", "localField": "title", "foreignField": "title", "as": "index"}},
         {"$lookup": {"from": "vstate", "localField": "title", "foreignField": "title", "as": "vstate"}},
     ]

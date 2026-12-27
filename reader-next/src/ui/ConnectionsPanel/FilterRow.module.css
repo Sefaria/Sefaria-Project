@@ -62,3 +62,6 @@
    .navSidebarModule h1 / .aboutBox h2, 22px #666 on a normal line over a 1px #ccc rule, 13px under the words and 15px above
    what follows (measured 2026-11-18, Genesis 1:1 with About, 1280) */
 .headingTitle { font-size: 22px; line-height: normal; color: var(--sefaria-color-text-dark-grey); border-bottom-color: var(--sefaria-color-border-strong); padding-bottom: 13px; margin-bottom: 15px; }
+
+/* "Saved to Favorites": the check 8px after the words (sefaria.org's .saveToFavoritesCheck, margin-inline-start: var(--spacing-small)) */
+.savedCheck { margin-inline-start: 8px; }

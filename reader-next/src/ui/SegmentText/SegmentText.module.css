@@ -36,8 +36,9 @@
 /* An open footnote, in place after its marker (s2.css .segment i.footnote): 0.8em, #666, upright, half an em either side */
 .text :global(i.footnote) { font-size: 0.8em; font-style: normal; margin-inline: 0.5em; color: var(--sefaria-color-text-dark-grey); }
 
-/* Words a search matched (SRC-058): the old reader's pale blue (s2.css .segment .queryTextHighlight) */
-.text :global(.queryTextHighlight) { background-color: #d2dcff; box-shadow: 0 0 0 2px #d2dcff; } /* a shadow, not padding: removing the highlight must not re-wrap the line */
+/* Search matches (SRC-058) use the reader’s phrase color without changing line breaks. */
+.text :global(.queryTextHighlight) { background-color: var(--sefaria-color-selection); color: var(--sefaria-labs-ink-strong); box-shadow: 0 0 0 2px var(--sefaria-color-selection); }
+.text :global(.queryTextHighlight)::selection { background: var(--sefaria-labs-gold-bright); color: var(--sefaria-labs-night); }
 
 /* Images (TXD-026; legacy s2.css .segment img, .image-in-text, .image-in-text-title). A segment that is only an image is the image,
    centred, two-thirds of the column on a wide screen, with its alt text as a caption under it. */

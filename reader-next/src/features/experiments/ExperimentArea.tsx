@@ -6,7 +6,7 @@
  * and the bar arrive after hydration. Once the shell has loaded it stays mounted, so a notice it shows outlives the experiment it
  * ejected. A malformed `reader_exp` is cleared here, with one guarded reload (lib/experiments/eject.ts).
  *
- * @feature SHL-097 Reader experiments: the experiment bar
+ * @feature SHL-104 Reader experiments: the experiment bar
  */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";

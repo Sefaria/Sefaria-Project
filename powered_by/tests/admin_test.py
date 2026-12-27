@@ -10,6 +10,7 @@ from html.parser import HTMLParser
 
 import pytest
 from django.contrib import admin
+from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -156,6 +157,51 @@ class ProjectAdminTest(TestCase):
         project_before.pop("updated_at"), project_after.pop("updated_at")
         self.assertEqual(project_after, project_before)
         self.assertEqual(row(ApiKey, self.key.pk), key_before)
+
+    def test_publishing_from_the_change_form(self):
+        Project.objects.filter(pk=self.listing.pk).update(is_published=False)
+        data = self.change_form()
+        data["is_published"] = "on"
+
+        response = self.save(data)
+
+        self.assertEqual(response.status_code, 302, response.content.decode()[:2000])
+        self.assertTrue(Project.objects.get(pk=self.listing.pk).is_published)
+
+    def test_publishing_from_a_page_opened_before_the_owner_went_private_saves_nothing(self):
+        Project.objects.filter(pk=self.listing.pk).update(is_published=False)
+        data = self.change_form()
+        data["is_published"] = "on"
+        listing = Project.objects.get(pk=self.listing.pk)
+        listing.request_not_to_publish = True
+        listing.project_name = "Renamed"
+        listing.save()
+
+        # A second try from the same page must not get through either.
+        for data in (data, None):
+            response = self.save(data or form_data(response.content.decode()))
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "This project was changed after you opened this page")
+
+        saved = Project.objects.get(pk=self.listing.pk)
+        self.assertTrue(saved.request_not_to_publish)
+        self.assertFalse(saved.is_published)
+        self.assertEqual(saved.project_name, "Renamed")
+
+    def test_the_add_form_and_the_view_only_page_render(self):
+        self.assertEqual(self.client.get(admin_url("add")).status_code, 200)
+        viewer = create_test_user("pbviewer")
+        viewer.is_staff = True
+        viewer.save()
+        viewer.user_permissions.add(
+            Permission.objects.get(codename="view_project", content_type__app_label="powered_by")
+        )
+        self.client.force_login(viewer)
+
+        response = self.client.get(self.change_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "opened_version")
 
     def test_N_M11_an_invalid_domain_is_rejected(self):
         data = self.api_change_form()

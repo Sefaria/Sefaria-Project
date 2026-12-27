@@ -12,6 +12,8 @@ import {
   InterfaceText,
   EnglishText,
   HebrewText,
+  getSaveButtonImage,
+  useSavedItem,
 } from './Misc';
 import { ContentText } from './ContentText';
 import { MediaList } from './Media';
@@ -34,6 +36,7 @@ import TranslationsBox from './TranslationsBox';
 import LinkerAdminBox from './LinkerAdminBox';
 import LexiconHeadwordEditBox from './LexiconHeadwordEditBox';
 import LexiconContentEditBox from './LexiconContentEditBox';
+import { useIsLexiconBook } from './LexiconEntryEditBox';
 import ExtendedNotes from './ExtendedNotes';
 import classNames from 'classnames';
 import Component from 'react-class';
@@ -405,6 +408,9 @@ class ConnectionsPanel extends Component {
               toggleSignUpModal={this.props.toggleSignUpModal}
               openComparePanel={this.props.multiPanel ? this.props.openComparePanel : null}
               counts={toolsButtonsCounts}
+              savedItem={
+                !this.props.multiPanel && { ref: Sefaria.humanRef(this.props.srefs), versions: this.props.currVersions }
+              }
             />
           </ConnectionsPanelSection>
         </div>
@@ -843,7 +849,31 @@ ResourcesList.propTypes = {
   counts: PropTypes.object.isRequired,
 };
 
-const ToolsList = ({ setConnectionsMode, toggleSignUpModal, openComparePanel, counts, masterPanelMode }) => {
+// Saves the selected passage, in the versions open, or removes it. The label carries the state: phones have no hover.
+const SaveToFavoritesButton = ({ historyObject, toggleSignUpModal }) => {
+  const [saved, toggle] = useSavedItem(historyObject, toggleSignUpModal);
+  return (
+    <div className="toolsButtonContainer">
+      <button
+        className="toolsButton saveToFavorites interfaceControl systemTypeface noselect"
+        aria-pressed={saved}
+        onClick={toggle}
+      >
+        <img src={getSaveButtonImage(saved)} className="toolsButtonIcon" alt="" aria-hidden="true" />
+        <span className="toolsButtonText">
+          <InterfaceText>{`connections_panel.${saved ? 'saved' : 'save'}_to_favorites`}</InterfaceText>
+        </span>
+        {saved && <img src="/static/icons/checkmark.svg" className="saveToFavoritesCheck" alt="" aria-hidden="true" />}
+      </button>
+    </div>
+  );
+};
+SaveToFavoritesButton.propTypes = {
+  historyObject: PropTypes.shape({ ref: PropTypes.string, versions: PropTypes.object }).isRequired,
+  toggleSignUpModal: PropTypes.func.isRequired,
+};
+
+const ToolsList = ({ setConnectionsMode, toggleSignUpModal, openComparePanel, counts, masterPanelMode, savedItem }) => {
   // A list of Resources in addition to connection
   return (
     <div className="toolButtonsList">
@@ -867,6 +897,7 @@ const ToolsList = ({ setConnectionsMode, toggleSignUpModal, openComparePanel, co
       {openComparePanel ? (
         <ToolsButton en="Compare Text" he="טקסט להשוואה" image="compare-panel.svg" onClick={openComparePanel} />
       ) : null}
+      {savedItem && <SaveToFavoritesButton historyObject={savedItem} toggleSignUpModal={toggleSignUpModal} />}
       <ToolsButton
         en="Notes"
         he="הערות"
@@ -891,6 +922,7 @@ ToolsList.propTypes = {
   setConnectionsMode: PropTypes.func.isRequired,
   toggleSignUpModal: PropTypes.func.isRequired,
   counts: PropTypes.object.isRequired,
+  savedItem: PropTypes.oneOfType([PropTypes.object, PropTypes.bool]),
 };
 
 class ConnectionsSummary extends Component {
@@ -1291,9 +1323,11 @@ const AdvancedToolsList = ({
   toggleSignUpModal,
 }) => {
   const { textsData } = useContext(ReaderPanelContext);
-  const isDictionaryBook = Sefaria.ref(currentlyVisibleRef)?.categories?.includes('Dictionary');
+  // Lexicon books get the lexicon tools alongside Edit Text. On a ref that isn't a lexicon entry
+  // (e.g. a preface) the lexicon tools fail from the server; on an entry, Edit Text fails on save.
+  const isLexiconBook = useIsLexiconBook(currentlyVisibleRef);
   const editText =
-    canEditText && textsData && !isDictionaryBook
+    canEditText && textsData
       ? function () {
           const isTranslation = masterPanelLanguage === 'english';
           const versionType = isTranslation ? 'translation' : 'primary';
@@ -1349,7 +1383,7 @@ const AdvancedToolsList = ({
       {Sefaria.is_moderator && (
         <ToolsButton en="Linker Admin Tools" he="כלי ניהול לינקר" icon="wrench" onClick={openLinkerAdminTools} />
       )}
-      {Sefaria.is_moderator && isDictionaryBook && (
+      {Sefaria.is_moderator && isLexiconBook && (
         <ToolsButton
           en="Change Lexicon Headword"
           he="שינוי ערך ראשי במילון"
@@ -1357,7 +1391,7 @@ const AdvancedToolsList = ({
           onClick={() => setConnectionsMode('LexiconHeadwordEdit')}
         />
       )}
-      {Sefaria.is_moderator && isDictionaryBook && (
+      {Sefaria.is_moderator && isLexiconBook && (
         <ToolsButton
           en="Edit Lexicon Content"
           he="עריכת תוכן ערך מילוני"
@@ -2031,4 +2065,4 @@ const ConnectionsPanelSection = ({ title, children }) => {
   );
 };
 
-export { ConnectionsPanel, ConnectionsPanelHeader, ToolsButton, ShareBox };
+export { ConnectionsPanel, ConnectionsPanelHeader, ToolsButton, SaveToFavoritesButton, ShareBox };

@@ -64,10 +64,29 @@ class MiddlewareURLMixin:
         return True
 
 
+def adopt_newer_last_cached(shared_value):
+    """
+    Pages link /data.<last_cached>.js, which browsers and the CDN cache for a year, so the URL must
+    change whenever the TOC does. Library.last_cached is read from the shared cache once per process,
+    so when one process rebuilds the TOC (Library.set_last_cached_time writes time.time() to the
+    shared "last_cached"), every other process kept linking the old bundle -- a TOC without newly
+    added books -- until it restarted. Adopt the shared value, but only a timestamp newer than ours,
+    so the link never moves backwards (e.g. after a shared cache restored from an older snapshot).
+    """
+    if isinstance(shared_value, bool) or not isinstance(shared_value, (int, float)):
+        return
+    from sefaria.model import library
+
+    if shared_value > (library.last_cached or 0):
+        library.last_cached = shared_value
+
+
 class SharedCacheMiddleware(MiddlewareMixin):
     def process_request(self, request):
         last_cached = get_shared_cache_elem("last_cached")
-        if not last_cached:
+        if last_cached:
+            adopt_newer_last_cached(last_cached)
+        else:
             regen_in_progress = get_shared_cache_elem("regenerating")
             if not regen_in_progress:
                 set_shared_cache_elem("regenerating", True)

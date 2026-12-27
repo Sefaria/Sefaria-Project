@@ -26,7 +26,7 @@ End-to-end tests for **bookmarking Source Sheets on the Voices module**, the **/
 | **VBM-006** | Bookmark sheets A → B → C (spaced so server `time_stamp`s differ) → on `/saved` they appear newest-first: C, then B, then A (asserted as _relative_ order, see §4)                                 |
 | **VBM-007** | Bookmark in one browser context; open a **second, independent** context for the same account → the bookmark is still on `/saved`. Proves bookmarks are server-side and survive a new session       |
 | **VBM-008** | Clicking a `/saved` row's title link navigates to the correct `/sheets/<id>` and the sheet's title renders                                                                                         |
-| **VBM-009** | **Logged out**: clicking **Save** in the Options menu opens the sign-up prompt ("Want to return to this text?"); no save modal appears and nothing is silently bookmarked                          |
+| **VBM-009** | **Logged out**: clicking **Save** in the Options menu opens the sign-up prompt ("Want to save this?"); no save modal appears and nothing is silently bookmarked                                    |
 | **VBM-010** | `/saved` shows the correct, non-blank, non-"undefined" title **and** author for bookmarks from different authors                                                                                   |
 
 ---
@@ -85,7 +85,7 @@ The CSV describes a "flag/ribbon icon near the title". On the current Voices she
 
 ### Icon state is read from the `<img src>`, not the label
 
-`bookmark-filled.svg` = saved, `bookmark.svg` = not saved (source: `getSaveButtonImage` in [`Misc.jsx`](../../../../Sefaria-Project-Master/static/js/Misc.jsx)). These are interface-language-invariant, so assertions key off `src` (per [CLAUDE.md §2.15](../../CLAUDE.md)). The "Save"/"Remove" label is checked too, but only because this suite is English-only.
+`lucide_star_filled.svg` = saved, `lucide_star.svg` = not saved (source: `getSaveButtonImage` in [`Misc.jsx`](../../../../Sefaria-Project-Master/static/js/Misc.jsx)). These are interface-language-invariant, so assertions key off `src` (per [CLAUDE.md §2.15](../../CLAUDE.md)). The "Save"/"Remove" label is checked too, but only because this suite is English-only.
 
 ### `/saved` inline bookmark icon is hover-gated
 

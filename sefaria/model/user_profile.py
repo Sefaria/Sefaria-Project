@@ -72,6 +72,7 @@ import csv
 import json
 import sys
 from datetime import datetime
+from itertools import islice
 from random import randint
 
 from django.utils.translation import gettext as _
@@ -79,7 +80,7 @@ from django.utils.translation import ngettext_lazy
 
 from sefaria.constants.model import LIBRARY_ASSISTANT_SETTING_KEY, VOICES_MODULE
 from sefaria.donors.types import DonorStatus
-from sefaria.system.exceptions import InputError, SheetNotFoundError
+from sefaria.system.exceptions import BookNameError, InputError, SheetNotFoundError
 
 # Profile fields that save() writes only when it creates the document. Every other save leaves
 # them as stored, because the donor webhook can change them while a request holds an older copy
@@ -98,10 +99,11 @@ if not hasattr(sys, "_doc_build"):
 
 import structlog
 from django.utils import translation
+from pymongo.errors import DuplicateKeyError
 
 from sefaria.model.blocking import BlockeesSet, BlockersSet
 from sefaria.model.following import FolloweesSet, FollowersSet, general_follow_recommendations
-from sefaria.model.text import Ref
+from sefaria.model.text import Ref, library
 from sefaria.system.cache import gen_cache
 from sefaria.system.database import db
 from sefaria.system.progress_context import report_progress
@@ -124,7 +126,6 @@ class UserHistory(abst.AbstractMongoRecord):
         "versions",  # dict: {en: str, he: str}
         "time_stamp",  # int: time this ref was read in epoch time
         "server_time_stamp",  # int: time this was saved on the server in epoch time
-        "last_place",  # bool: True if this is the last ref read for this user in this book
         "book",  # str: index title
         "saved",  # bool: True if saved
         "secondary",  # bool: True when view is from sidebar
@@ -142,13 +143,16 @@ class UserHistory(abst.AbstractMongoRecord):
         "sheet_owner",  # str: ditto
         "sheet_id",  # int: ditto
         "delete_saved",  # bool: True if this item was saved and but then was deleted
+        "last_place",  # bool: legacy, still on old records; not written or read
     ]
 
-    def __init__(self, attrs=None, load_existing=False, field_updates=None, update_last_place=False):
+    def __init__(self, attrs=None, load_existing=False, field_updates=None, ref_as_sent=None):
         """
         :param attrs:
         :param load_existing: True if you want to load an existing mongo record if it exists to avoid duplicates
         :param field_updates: dict of updates in case load_existing finds a record
+        :param ref_as_sent: the ref as the client sent it, when attrs["ref"] is its normal form: an existing record may
+        have been stored with either
         """
         if attrs is None:
             attrs = {}
@@ -157,8 +161,6 @@ class UserHistory(abst.AbstractMongoRecord):
             attrs["saved"] = False
         if "secondary" not in attrs:
             attrs["secondary"] = False
-        if "last_place" not in attrs:
-            attrs["last_place"] = False
         # remove empty versions
         if not hasattr(attrs.get("versions"), "items"):
             attrs["versions"] = {}  # if versions doesn't have 'items', make it an empty dict
@@ -169,7 +171,7 @@ class UserHistory(abst.AbstractMongoRecord):
             temp = UserHistory().load(
                 {
                     "uid": attrs["uid"],
-                    "ref": attrs["ref"],
+                    "ref": {"$in": list({attrs["ref"], ref_as_sent or attrs["ref"]})},
                     "versions": attrs["versions"],
                     "secondary": attrs["secondary"],
                 }
@@ -179,13 +181,6 @@ class UserHistory(abst.AbstractMongoRecord):
             # in the race-condition case where you're creating the saved item before the history item, do the update outside the previous if
             if field_updates:
                 attrs.update(field_updates)
-        if update_last_place:
-            temp = UserHistory().load({"uid": attrs["uid"], "book": attrs["book"], "last_place": True})
-            if temp is not None:
-                temp.last_place = False
-                temp.save()
-            attrs["last_place"] = True
-
         super().__init__(attrs=attrs)
 
     def _validate(self):
@@ -271,10 +266,16 @@ class UserHistory(abst.AbstractMongoRecord):
         if time_stamp is None:
             time_stamp = epoch_time()
         hist["uid"] = uid
+        ref_as_sent = hist["ref"]
+        # A read of a whole section is a read of its start: history is kept per segment.
+        ref = UserHistory.normal_ref(ref_as_sent, section_to_start=action is None)
+        if ref != ref_as_sent:
+            hist["ref"] = ref
+            hist.pop("he_ref", None)  # recomputed below: it was sent for another ref, or for a form like "Esther.2.1"
         if "he_ref" not in hist or "book" not in hist:
-            oref = Ref(hist["ref"])
-            hist["he_ref"] = oref.he_normal()
-            hist["book"] = oref.index.title
+            hist["he_ref"] = Ref(hist["ref"]).he_normal()
+        # Always the text's title: for a complex text, clients may send a section's ("Pesach Haggadah, Kadesh")
+        hist["book"] = UserHistory.book_of(hist["ref"]) or hist["book"]
         hist["server_time_stamp"] = (
             time_stamp if "server_time_stamp" not in hist else hist["server_time_stamp"]
         )  # DEBUG: helpful to include this field for debugging
@@ -283,7 +284,7 @@ class UserHistory(abst.AbstractMongoRecord):
         uh = UserHistory(
             hist,
             load_existing=(action is not None),
-            update_last_place=(action is None),
+            ref_as_sent=ref_as_sent,
             field_updates={
                 "saved": saved,
                 "server_time_stamp": hist["server_time_stamp"],
@@ -294,9 +295,37 @@ class UserHistory(abst.AbstractMongoRecord):
         return uh
 
     @staticmethod
+    def normal_ref(tref, section_to_start=False):
+        """
+        The normal form of `tref`, as history stores it. Sheet refs and what isn't a ref are returned as they are.
+        :section_to_start: a whole section (or a range of sections) becomes its first segment.
+        The web reader saves a section only when nothing is highlighted, i.e. when the reader is at its top. The app
+        still saves a section wherever the reader is in it (until it saves segments too), and its start is where
+        continuing that section opens anyway.
+        """
+        try:
+            oref = Ref(tref)
+        except InputError:
+            return tref
+        if oref.is_sheet():
+            return tref
+        if section_to_start and oref.is_section_level():
+            oref = oref.first_segment_ref()
+        return oref.normal()
+
+    @staticmethod
+    def book_of(tref):
+        try:
+            return Ref(tref).index.title
+        except InputError:
+            return None
+
+    @staticmethod
     def remove_history_item(uid, hist):
         hist["uid"] = uid
-        uh = UserHistory(hist, load_existing=True)
+        ref_as_sent = hist["ref"]
+        hist["ref"] = UserHistory.normal_ref(ref_as_sent)
+        uh = UserHistory(hist, load_existing=True, ref_as_sent=ref_as_sent)
         uh.delete()
 
     @staticmethod
@@ -305,7 +334,6 @@ class UserHistory(abst.AbstractMongoRecord):
         oref=None,
         saved=None,
         secondary=None,
-        last_place=None,
         sheets_only=False,
         serialized=False,
         annotate=False,
@@ -327,8 +355,6 @@ class UserHistory(abst.AbstractMongoRecord):
         query["is_sheet"] = sheets_only
         if secondary is not None:
             query["secondary"] = secondary
-        if last_place is not None:
-            query["last_place"] = last_place
         if serialized:
             items = [
                 uh.contents(for_api=True, annotate=annotate)
@@ -340,28 +366,26 @@ class UserHistory(abst.AbstractMongoRecord):
         return UserHistorySet(query, sort=[("time_stamp", -1)], limit=limit, skip=skip)
 
     @staticmethod
-    def delete_user_history(uid, exclude_saved=True, exclude_last_place=False):
+    def delete_user_history(uid, exclude_saved=True):
         if not uid:
             raise InputError("Cannot delete user history without an id")
         query = {"uid": uid}
         if exclude_saved:
             query["saved"] = False
-        if exclude_last_place:
-            query["last_place"] = False
         UserHistorySet(query).delete(bulk_delete=True)
 
     @staticmethod
     def get_sync_items(uid, last_sync, limit=MAX_SYNC_RESPONSE_HISTORY):
         """
         History items to return to a syncing client: the newest `limit` items changed since `last_sync`,
-        plus every saved / unsaved / last_place item in that window, so saved and last place stay complete.
+        plus every saved / unsaved item in that window, so saved stays complete.
         A full pull (last_sync == 0) would otherwise return a user's entire history.
+        Last places come from UserLastPlace (UserProfile.get_sync_history).
         """
         user_query = {"uid": uid}
         changed_query = user_query | {"server_time_stamp": {"$gt": last_sync}}
         saved_filter = {"saved": True}
         unsaved_filter = {"delete_saved": True}
-        last_place_filter = {"last_place": True}
 
         by_time_index = "uid_1_server_time_stamp_1"
         recent_items = UserHistorySet(changed_query, sort=[("server_time_stamp", -1)], limit=limit, hint=by_time_index)
@@ -369,15 +393,18 @@ class UserHistory(abst.AbstractMongoRecord):
             flagged_items = UserHistorySet(
                 {
                     **changed_query,
-                    "$or": [saved_filter, unsaved_filter, last_place_filter],
+                    "$or": [saved_filter, unsaved_filter],
                 },  # client has saved items, so it needs unsaved to remove them
                 hint=by_time_index,
             )  # changed window is usually small. It's slow only if the user read a lot on the site between two uses of the app
-        else:  # full pull: the time index doesn't narrow anything - query separately to use the saved and last_place indexes
-            saved_items = UserHistorySet(user_query | saved_filter)
-            last_place_items = UserHistorySet(user_query | last_place_filter)
-            flagged_items = [*saved_items, *last_place_items]
-        items_by_id = {uh._id: uh for uh in [*recent_items, *flagged_items]}
+        else:  # full pull: the time index doesn't narrow anything - query separately to use the saved index
+            flagged_items = UserHistorySet(user_query | saved_filter)
+        return UserHistory.dedupe_and_sort_for_sync([*recent_items, *flagged_items])
+
+    @staticmethod
+    def dedupe_and_sort_for_sync(items):
+        """`items` (UserHistory records, some possibly repeated) once each, oldest change first."""
+        items_by_id = {uh._id: uh for uh in items}
         return sorted(items_by_id.values(), key=lambda uh: uh.server_time_stamp)
 
     @staticmethod
@@ -408,6 +435,100 @@ class UserHistorySet(abst.AbstractMongoSet):
         # documents changes the total by ~0.57%, so it's not worth fetching and hydrating every
         # matching document to account for. count() already handles skip/limit/hint correctly.
         return self.count()
+
+
+class UserLastPlace(abst.AbstractMongoRecord):
+    """
+    A user's last place in a book: one record per (uid, book).
+
+    Serves "Continue reading" and the sync's last places without scanning user_history, and points at
+    the user_history record of that place (`history_id`), which the sync returns.
+    Sheets and sidebar (secondary) reads aren't tracked.
+    Written only by update_for_read(), an upsert that keeps the newest read when two requests race.
+    """
+
+    collection = "user_last_place"
+
+    required_attrs = [
+        "uid",
+        "book",  # str: index title
+        "ref",  # str: the last segment read
+        "he_ref",
+        "versions",
+        "time_stamp",  # int: epoch time of the read, from the client
+        "server_time_stamp",  # int: epoch time the read reached the server
+        "history_id",  # ObjectId: the user_history record of this read
+    ]
+
+    optional_attrs = [
+        "language",  # None when the read's user_history record has none (records from before the field existed)
+    ]
+
+    @staticmethod
+    def tracks(uh):
+        return not uh.secondary and uh.book != "Sheet"
+
+    @classmethod
+    def update_for_read(cls, uh):
+        """Make the saved UserHistory `uh` its book's last place, unless a newer read of the book is already recorded."""
+        place = {
+            "ref": uh.ref,
+            "he_ref": uh.he_ref,
+            "versions": uh.versions,
+            "time_stamp": uh.time_stamp,
+            "server_time_stamp": uh.server_time_stamp,
+            "history_id": uh._id,
+            "language": getattr(uh, "language", None),  # sent by both the web and the app, but optional on UserHistory
+        }
+        try:
+            getattr(db, cls.collection).update_one(
+                {"uid": uh.uid, "book": uh.book, "time_stamp": {"$lte": uh.time_stamp}}, {"$set": place}, upsert=True
+            )
+        except DuplicateKeyError:
+            pass  # the filter missed because a newer read is recorded, and the upsert hit the unique (uid, book) index
+
+    def as_history_item(self):
+        """An unsaved UserHistory standing in for this place when its user_history record is gone."""
+        attrs = {
+            "_id": self.history_id,
+            "uid": self.uid,
+            "book": self.book,
+            "ref": self.ref,
+            "he_ref": self.he_ref,
+            "versions": self.versions,
+            "time_stamp": self.time_stamp,
+            "server_time_stamp": self.server_time_stamp,
+            "language": getattr(self, "language", None),
+        }
+        return UserHistory(attrs)
+
+    def as_recent_book(self):
+        """This place as a recent book for the "currently learning" lists, or None when its book isn't in the library."""
+        try:
+            index = library.get_index(self.book)
+        except BookNameError:
+            return None
+        return {
+            "book": self.book,
+            "title": {"en": index.get_title("en"), "he": index.get_title("he")},
+            "category": index.categories[0] if index.categories else "",
+            "ref": self.ref,
+            "he_ref": self.he_ref,
+            "versions": self.versions,
+            "time_stamp": self.time_stamp,
+        }
+
+    @staticmethod
+    def as_history_items(last_places):
+        """The user_history records of `last_places`, in the same order."""
+        if not last_places:
+            return []
+        by_id = {uh._id: uh for uh in UserHistorySet({"_id": {"$in": [lp.history_id for lp in last_places]}})}
+        return [by_id.get(lp.history_id) or lp.as_history_item() for lp in last_places]
+
+
+class UserLastPlaceSet(abst.AbstractMongoSet):
+    recordClass = UserLastPlace
 
 
 """
@@ -635,7 +756,6 @@ class UserProfile:
                     "ref": recent[0],
                     "he_ref": recent[1],
                     "book": Ref(recent[0]).index.title,
-                    "last_place": True,
                     "time_stamp": epoch_time(parser.parse(recent[2]).replace(tzinfo=None))
                     if recent[2] is not None
                     else default_epoch_time,
@@ -858,7 +978,10 @@ class UserProfile:
         if (
             self.settings.get("reading_history", True) or action == "add_saved"
         ):  # regular case where history enabled, save/unsave saved item etc. or save history in either case
-            return UserHistory.save_history_item(self.id, hist, action, time_stamp)
+            uh = UserHistory.save_history_item(self.id, hist, action, time_stamp)
+            if action is None and UserLastPlace.tracks(uh):  # a plain read, not a save/unsave
+                UserLastPlace.update_for_read(uh)
+            return uh
         if action == "delete_saved":  # user has disabled history and is "unsaving", therefore deleting this item.
             UserHistory.remove_history_item(self.id, hist)
             return None
@@ -871,7 +994,6 @@ class UserProfile:
         saved=None,
         secondary=None,
         sheets_only=False,
-        last_place=None,
         serialized=False,
         annotate=False,
         limit=0,
@@ -884,7 +1006,6 @@ class UserProfile:
         :param book: index title, to only get items of this book
         :param saved: True if you only want saved. False if not. None if you dont care
         :param secondary: ditto
-        :param last_place: ditto
         :param sheets_only: ditto
         :param serialized: for return from API call
         :param limit: Passed on to Mongo to limit # of results
@@ -898,7 +1019,6 @@ class UserProfile:
             saved=saved,
             secondary=secondary,
             sheets_only=sheets_only,
-            last_place=last_place,
             serialized=serialized,
             annotate=annotate,
             limit=limit,
@@ -906,8 +1026,55 @@ class UserProfile:
             book=book,
         )
 
+    def get_last_places(self, book=None):
+        """The user's last place in each book (or in `book`), newest first, as UserHistory records."""
+        if not self.settings.get("reading_history", True):
+            return []
+        book_query = {} if book is None else {"book": book}
+        return UserLastPlace.as_history_items(
+            UserLastPlaceSet({"uid": self.id, **book_query}, sort=[("time_stamp", -1)])
+        )
+
+    def get_sync_history(self, last_sync, limit=MAX_SYNC_RESPONSE_HISTORY):
+        """History items for a syncing client (UserHistory.get_sync_items) plus the last places changed since `last_sync`."""
+        items = UserHistory.get_sync_items(self.id, last_sync, limit=limit)
+        if last_sync:
+            changed = UserLastPlaceSet({"uid": self.id, "server_time_stamp": {"$gt": last_sync}})
+            last_places = UserLastPlace.as_history_items(changed)
+        else:
+            last_places = self.get_last_places()
+        return UserHistory.dedupe_and_sort_for_sync([*items, *last_places])
+
+    def get_recent_books(self, limit, skip=0):
+        """
+        The user's most recently read books, each at its last place, for the "currently learning" lists: `limit`
+        of them after the `skip` newest.
+        """
+        return list(islice(self._recent_books(), skip, skip + limit))
+
+    def count_recent_books(self, limit):
+        """How many books the user has a last place in, counted up to `limit`."""
+        return sum(1 for _ in islice(self._recent_books(), limit))
+
+    def _recent_books(self):
+        """
+        The user's recent books, newest first, read as they're asked for. Books no longer in the library are left out
+        here, before any paging, so that pages stay full and the count matches them.
+        """
+        if not self.settings.get("reading_history", True):
+            return
+        for record in db.user_last_place.find({"uid": self.id}, sort=[("time_stamp", -1)]):
+            book = UserLastPlace().load_from_dict(record, True).as_recent_book()
+            if book:
+                yield book
+
+    def has_last_place(self):
+        return db.user_last_place.find_one({"uid": self.id}, {"_id": 1}) is not None
+
     def delete_user_history(self, exclude_saved=True, exclude_last_place=False):
-        UserHistory.delete_user_history(uid=self.id, exclude_saved=exclude_saved, exclude_last_place=exclude_last_place)
+        UserHistory.delete_user_history(uid=self.id, exclude_saved=exclude_saved)
+        if not exclude_last_place:
+            UserLastPlaceSet({"uid": self.id}).delete(bulk_delete=True)
 
     def follow_recommendations(self, lang="english", n=4):
         """
@@ -1214,3 +1381,8 @@ def process_index_title_change_in_user_history(indx, **kwargs):
             o.save()
         except InputError:
             logger.warning("Failed to convert user history from: {} to {}".format(kwargs["old"], kwargs["new"]))
+    for lp in UserLastPlaceSet({"$or": queries}):
+        lp.ref = lp.ref.replace(kwargs["old"], kwargs["new"], 1)
+        if lp.book == kwargs["old"]:
+            lp.book = kwargs["new"]
+        lp.save()

@@ -41,7 +41,7 @@ function endingDate(endsAt: string | null | undefined, now: number): Date | null
  * Exit. It cannot be dismissed. Exit is a real button, first in the tab order (drawn last). Its own colours (the Labs night palette),
  * so it is never mistaken for a promotion banner. Its height is a token reserved in the first paint.
  *
- * @feature SHL-097 Reader experiments: the experiment bar
+ * @feature SHL-104 Reader experiments: the experiment bar
  */
 export function ExperimentBar({ title, endsAt, now = Date.now(), failed, leaving, onExit, onFeedback, float, onExpand }: ExperimentBarProps) {
   const lang = useInterfaceLang();

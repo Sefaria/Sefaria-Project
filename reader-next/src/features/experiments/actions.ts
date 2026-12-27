@@ -4,7 +4,7 @@
  * experiment starts.
  *
  * @feature SHL-102 Reader experiments: active experiment and try-link
- * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
  */
 import type { QueryClient } from "@tanstack/react-query";
 import { experimentAnalytics } from "~/lib/analytics";

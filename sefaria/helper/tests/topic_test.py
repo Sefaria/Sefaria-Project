@@ -386,6 +386,7 @@ def test_get_topic_omits_orphaned_ref_links():
         t.delete()
 
 
+@pytest.mark.needs_corpus
 def test_get_topic_v2_answers_the_topics_pools():
     """The v2 topic API carries the topic's pools: the new reader decides from them whether /topics/<slug> is the Library's page
     (reader/views.py topic_page answers 404 for a topic outside the active module's pool). v1 is unchanged."""

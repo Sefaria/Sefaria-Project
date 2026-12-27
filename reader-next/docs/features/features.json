@@ -2852,7 +2852,8 @@
    "ReaderControls mobile: MenuButton (hamburger -> mobile nav menu) instead of CloseButton; Connections panels in single-panel mode hide reader header (hideHeader) (ReaderPanel.jsx:1399,1455-1460).",
    "Site header hidden on mobile while viewing text (first panel mode Text/TextAndConnections, no menu) unless mobile nav menu open (Header.jsx:223-232).",
    "VERIFIED 2026-10-05 with a phone User-Agent (iPhone, 390px): the site header is hidden while reading; the panel's own header has, left to right, a hamburger (opens the site's mobile navigation menu, which then shows over the text), the title + version, a bookmark (Save) and the display 'A'. Rebuild: menu button in the panel header (CSS swaps it with Close at ≤842px), shared open/closed state (features/shell/mobile-menu.ts), the menu closes on navigation and Escape.",
-   "FOUND: the earlier phone parity runs used a desktop User-Agent at 390px, and sefaria.org decides single-panel mode from the User-Agent, so the phone-only rules were never seen. Re-probe phone behaviour with a phone UA (see scripts/parity-search.mjs --mobile)."
+   "FOUND: the earlier phone parity runs used a desktop User-Agent at 390px, and sefaria.org decides single-panel mode from the User-Agent, so the phone-only rules were never seen. Re-probe phone behaviour with a phone UA (see scripts/parity-search.mjs --mobile).",
+   "CHANGED 2026-12-27 (the star redesign): the phone's panel header no longer has the Save button: hamburger, title and version, the display 'A' (and the history icon of Currently Learning before it). Saving is in the sidebar (CON-076)."
   ],
   "audience": "all",
   "platform": "mobile",
@@ -3108,7 +3109,8 @@
    "VERIFIED: the text header has a Save button (aria-label 'Save \"Genesis 1\"', a bookmark) before the display-options 'A'. Signed out it opens the 'Want to return to this text?' sign-up modal (Save texts / Take notes / View your reading history / Build & share source sheets; Sign Up, Already have an account? Sign in). Rebuild: built (it was missing); the modal is the existing 'save' kind.",
    "VERIFIED geometry (1280px, no sidebar): the text header's controls sit inside the text's own 700px column (Close at x=290, title centred at 640, Save at 932, display 'A' at 969), not at the panel's edges; title 18px Cardo, version line 15px italic #6f6f6f; the bar is 60px under a 4px category colour line. Rebuilt (the bar was full-width with a 13px subtitle).",
    "Rebuild guard (found when the 15px version line made two subtitle lines taller than the bar): the text header is ALWAYS 60px — title on a 21px line, version/attribution lines 17px each — so choosing a version (which adds a line) never moves the text below it (e2e/about.spec.ts).",
-   "2026-10-07: the Save button now works (USL-011)."
+   "2026-10-07: the Save button now works (USL-011).",
+   "CHANGED 2026-12-27 (the star redesign): multi-panel: Close and the hidden placeholder SaveButton on the left, Save (a star) and the display 'A' on the right. Single-panel: the menu button on the left and no Save button on either side. Signed out, Save opens the 'Want to save this?' modal (GUI-004)."
   ],
   "audience": "all",
   "platform": "all",
@@ -3340,7 +3342,7 @@
    "The frame is sandbox=\"allow-scripts\" only (opaque origin: no cookies, storage, forms, popups or top navigation). A previewed file gets a Content-Security-Policy meta tag at the top of its head: no network beyond the trusted script CDNs. A stored asset is framed by URL so its server's CSP applies.",
    "Address: a<n> in the panel's slot of sefaria.org's numbering; the loader loads only p<n> texts. Closing the text closes the assets linked to it.",
    "Surfaces (SurfaceHost 1.x) see text panels only (src/lib/surfaces/workspace-view.ts); a surface's navigation keeps the assets beside their texts.",
-      "On reader-next.cauldron.sefaria.org and loopback only, an asset can request a host-owned YouTube player above its sandboxed frame. Loading requires a viewer click; the player persists across source changes. A private media port reports the actual playback clock, with pause, buffering and manual ad holds (docs/ASSET_VIDEO_EXPERIMENT.md)."
+   "On reader-next.cauldron.sefaria.org and loopback only, an asset can request a host-owned YouTube player above its sandboxed frame. Loading requires a viewer click; the player persists across source changes. A private media port reports the actual playback clock, with pause, buffering and manual ad holds (docs/ASSET_VIDEO_EXPERIMENT.md)."
   ],
   "src": "reader-next: src/features/assets/AssetPanel.tsx, src/features/assets/source.ts, src/lib/workspace/types.ts, src/lib/workspace/url.ts, src/lib/surfaces/workspace-view.ts, public/assets/samples/seven-days.html",
   "audience": "all",
@@ -3354,12 +3356,13 @@
   "area": "reader-shell",
   "group": "Linked panels",
   "name": "Asset protocol",
-  "summary": "How an asset and the reader talk: the asset posts sefaria:ready to its parent; the reader answers sefaria:connect with a MessagePort; then init and place go to the asset, place and open come back. The asset inlines a ~1 kB shim (SefariaLink.onPlace / setPlace / open) that does nothing outside the reader.",
+  "summary": "How an asset and the reader talk: the asset posts sefaria:ready to its parent; the reader answers sefaria:connect with a MessagePort; then init and place go to the asset, place, open, highlight and clear-highlight come back. The asset inlines a SefariaLink shim that does nothing outside the reader.",
   "details": [
    "Manifest inside the file: <script type=\"application/json\" id=\"sefaria-asset\"> {v:1, title, description?, lang?, refs:[{ref,label?}]} (src/lib/assets/manifest.ts).",
-   "Reader side (src/features/assets/use-asset-channel.ts): hello accepted only from its own frame's window; messages validated with zod, at most 10 a second; the asset's place reports are ignored for 400 ms after the reader sent it one and while a replay drives the reader.",
+   "Reader side (src/features/assets/use-asset-channel.ts): hello accepted only from its own frame's window; messages validated with zod, at most 10 a second (highlight commands have their own 12 a second, and a clear is honoured even during a replay); the asset's place reports are ignored for 400 ms after the reader sent it one and while a replay drives the reader.",
    "Linked text → asset: every focus change of the text (reading, a link, a replay: owner decision D9 needs no new slice). Asset → text: place scrolls the text (another book: sends it there, replaced); open takes it to another text with a history entry of its own.",
-   "The shim (src/lib/assets/shim.ts) is the reference copy; the MCP skill ships the same text."
+   "For any linked page, use SefariaLink.highlight(ref, quote, word?, occurrence?) on an exact segment listed in the manifest. The phrase is matched in the primary text, ignoring vowel points. Word and occurrence are zero-based. Omit word for phrase only. Call SefariaLink.clearHighlight() to remove the marks. These commands do not change the linked ref.",
+   "The shim (src/lib/assets/shim.ts) is the reference copy. Earlier shims remain compatible for navigation."
   ],
   "src": "reader-next: src/lib/assets/protocol.ts, src/lib/assets/shim.ts, src/lib/assets/manifest.ts, src/features/assets/use-asset-channel.ts, src/features/workspace/links.tsx",
   "audience": "all",
@@ -3411,7 +3414,7 @@
   "refs": []
  },
  {
-  "id": "SHL-097",
+  "id": "SHL-104",
   "area": "reader-shell",
   "group": "Reader experiments",
   "name": "The experiment bar",
@@ -3428,7 +3431,7 @@
   "refs": []
  },
  {
-  "id": "SHL-098",
+  "id": "SHL-105",
   "area": "reader-shell",
   "group": "Reader experiments",
   "name": "The Experiments page, feedback and the exit prompt",
@@ -4627,7 +4630,7 @@
   "details": [
    "highlightedRefs explicit -> highlight those segments or all if list contains section ref/first spanning ref; otherwise basetext highlights segments flagged by makeSegments.",
    "showHighlight toggles visible .highlight; .invisibleHighlight always set as scroll anchor. ReaderPanel showHighlight = state.showHighlight || highlightedRefs.length > 1.",
-   "CSS: .basetext .segment.highlight #F0F7FF (sepia #E3E3E1, dark #444); focus/active #f5faff.",
+   "Reader Next uses the Labs gold wash for selected and focused passages and the lighter gold tint on arrival.",
    "SSR highlights segment/range URLs.",
    "VERIFIED 2026-10-04: /Genesis.1.3 and /Genesis.1.3-5 with the sidebar closed show no .segment.highlight; with=all shows it (rgb(240,247,255)).",
    "VERIFIED 2026-10-04: the `highlightedRefs.length > 1` branch never shows a whole range in practice — the range URL collapses to its first segment about 1s after load (TXD-055), so with the sidebar open only that first segment is highlighted.",
@@ -4790,7 +4793,7 @@
   "area": "text-display",
   "group": "Scrolling",
   "name": "Current-segment highlight follows the reader",
-  "summary": "With the connections sidebar open, the light-blue highlight moves from segment to segment as you scroll, and the sidebar's content follows the highlighted segment.",
+  "summary": "With the connections sidebar open, the gold highlight moves from segment to segment as you scroll, and the sidebar's content follows the highlighted segment.",
   "details": [
    "VERIFIED 2026-10-04: /Genesis.1.3?with=all, scroll 400px → highlight moves to Genesis 1:8 and the URL to /Genesis.1.8; sidebar shows 1:8's connections.",
    "Same focus rule and 100ms debounce as TXD-055 (adjustHighlightedAndVisible → setTextListHighlight). Without the sidebar the focus is tracked (URL) but not painted.",
@@ -4853,7 +4856,7 @@
   "details": [
    "handleTextSelection on mouseup finds spanned .segments and highlights those refs; getNormalizedSelectionString removes .segmentNumber, .titleBox and hidden-language spans per panel class; calls setSelectedWords.",
    "Mousedown with detail > 1 at a different position than last click is prevented (avoids accidental multi-click selection).",
-   "Selection color #D2DCFF.",
+   "Reader Next uses the Labs gold phrase color for text selection.",
    "The click that ends a drag-selection is ignored (old TextRange.handleClick: window.getSelection().type === 'Range'); the rebuild does the same in Segment. Selection text excludes segment numbers, link dots, footnote markers and bodies.",
    "BUILT 2026-11-10 (legacy parity, VERIFIED 2026-11-10 on www.sefaria.org (Playwright, interfaceLang=english; lane-D report, legacy-ranges probe)): text selected across several segments highlights them (blue) with the sidebar open or closed and never opens it; with the sidebar open the address becomes the range (/Genesis.1.30-2.2?with=all) and the sidebar shows it; closed, the address becomes the range only when it lies in the section being read (/Genesis.1.3-5), otherwise it stays (/Genesis.1.29); the entry is replaced, not added. Choosing a verse or reading on drops it. Tests: e2e/ranges.spec.ts ('selecting text across segments').",
    "BUILT 2026-11-10: a selection made by keyboard (Shift+arrows) or touch (a long press and its handles) makes a range as a mouse one does: a debounced selectionchange reports it once (300 ms after a key, 700 ms for touch), only within 1 s of a selecting key or 10 s of a touch or pen going down, so a selection made by script or by find in page changes nothing; ignored while a mouse button is down (released on pointerup, pointercancel, contextmenu, blur) and outside the column. Deliberate difference: sefaria.org listens to mouseup only (static/js/TextColumn.jsx), so there such a selection makes no range (VERIFIED 2026-11-10 on www.sefaria.org (Playwright, read-only, interfaceLang=english; lane-R report)). Tests: src/features/reader/TextColumn.selection.test.ts, e2e/ranges.spec.ts (keyboard; a selection by script with no gesture changes nothing; phone context: a finger held 800 ms through CDP, then the selection made by script, as Playwright cannot long-press to select)."
@@ -6003,6 +6006,27 @@
    "static/js/ConnectionsPanel.jsx:687"
   ],
   "src": "inv_04_connections.md#2.5"
+ },
+ {
+  "id": "CON-076",
+  "area": "connections",
+  "group": "Resources view",
+  "name": "Save to Favorites in the Tools list (phones)",
+  "summary": "In the single-panel (phone) layout the Tools list has a Save to Favorites button that saves the selected passage, or removes it; its words say whether it is saved. It stands in for the reader bar's Save button, which a phone no longer has.",
+  "details": [
+   "SaveToFavoritesButton in ToolsList, after Compare Text and before Notes, given only when not multiPanel: savedItem = {ref: Sefaria.humanRef(srefs), versions: currVersions} (ConnectionsPanel.jsx).",
+   "A button with aria-pressed: the star (lucide_star.svg, lucide_star_filled.svg once saved), \"Save to Favorites\" / \"Saved to Favorites\" (connections_panel.save_to_favorites, connections_panel.saved_to_favorites; Hebrew \"שמירה במועדפים\" / \"נשמר במועדפים\") and, once saved, checkmark.svg 8px after the words (.saveToFavoritesCheck). No tooltip: a phone has no hover, so the words carry the state.",
+   "Shares useSavedItem with the reader bar's SaveButton: one post at a time, the event Saved / saving, and signed out the Save sign-up modal (static/js/tests/saveButtons.test.js)."
+  ],
+  "audience": "all",
+  "platform": "mobile",
+  "status": "live",
+  "tier": "core",
+  "refs": [
+   "static/js/ConnectionsPanel.jsx:852",
+   "static/js/Misc.jsx:1512"
+  ],
+  "src": "Sefaria-Project master 33b40c2b54"
  },
  {
   "id": "CON-016",
@@ -7882,7 +7906,8 @@
    "LanguageToggleButton only if interface lang != hebrew AND Sefaria._siteSettings.TORAH_SPECIFIC.",
    "Class noLangToggleInHebrew always applied.",
    "VERIFIED: the aleph/ayin language button also sits on /texts, category pages and book pages (not in the Hebrew interface). It turns that page's CONTENT to Hebrew — titles, ordering, numerals (ב. ב: ג.), right-to-left, tabs mirrored — without changing the site's language or the address; the second icon is the English 'A'. Rebuild: ContentLanguage (state in the page; icons from the old site).",
-   "The aleph/ayin toggle is the old .languageToggle: 34px, 1px #ccc border, 6px corners. On a phone (≤842px, the old singlePanel) it is hidden in the page (.navTitle .languageToggle display:none) and shown at the right of the mobile header instead, for the 'navigation' menus (home and category pages) — the old Header's hasLanguageToggle; never in the Hebrew interface. Verified on www.sefaria.org with Playwright, 2026-10-29."
+   "The aleph/ayin toggle is the old .languageToggle: 34px, 1px #ccc border, 6px corners. On a phone (≤842px, the old singlePanel) it is hidden in the page (.navTitle .languageToggle display:none) and shown at the right of the mobile header instead, for the 'navigation' menus (home and category pages) — the old Header's hasLanguageToggle; never in the Hebrew interface. Verified on www.sefaria.org with Playwright, 2026-10-29.",
+   "CHANGED 2026-12-27 (the star redesign): the page's own toggle shows at every width: the rule that hid .navTitle .languageToggle at 842px or less is gone, and the category and book pages no longer require multiPanel for theirs (TextCategoryPage.jsx, BookPage.jsx)."
   ],
   "audience": "all",
   "platform": "all",
@@ -8400,11 +8425,12 @@
    "'All history' -> /history; if logged out opens sign-up modal (SignUpModalKind.ViewHistory) instead.",
    "mobile variant: list below header and different phrase id. Hidden if no history.",
    "VERIFIED 2026-11-10 on www.sefaria.org (Playwright at 1280px and with a phone User-Agent, a user_history cookie of six items): the module shows the newest item of each of the first three books, sheets left out (Genesis 1:3, Berakhot 2a, Exodus 3), after the promo slot and before Translations; items 18px serif black with a bullet between, 'All history ›' 16px grey under them; signed out, All history opens the sign-up modal (view history). Phone: a #fbfbfa band above the categories, its header row the 16px title and 'All History' right-aligned, the list under it.",
-   "BUILT 2026-11-10: src/lib/library/recently-viewed.ts (GET /api/profile/user_history?secondary=0&annotate=1&limit=20, asked by the server with the reader's cookies when there is a session or a user_history cookie, so it is in the first paint), src/features/library/RecentlyViewedModule.tsx, src/ui/NavSidebar/NavSidebar.tsx RecentlyViewed. The old recently_viewed gtag events (ref, all_history with logged_in). Tests: src/lib/library/recently-viewed.test.ts, e2e/library.spec.ts ('Recently Viewed on the library home')."
+   "BUILT 2026-11-10: src/lib/library/recently-viewed.ts (GET /api/profile/user_history?secondary=0&annotate=1&limit=20, asked by the server with the reader's cookies when there is a session or a user_history cookie, so it is in the first paint), src/features/library/RecentlyViewedModule.tsx, src/ui/NavSidebar/NavSidebar.tsx RecentlyViewed. The old recently_viewed gtag events (ref, all_history with logged_in). Tests: src/lib/library/recently-viewed.test.ts, e2e/library.spec.ts ('Recently Viewed on the library home').",
+   "CHANGED 2026-12-27 (Currently Learning): the Recently Viewed module is gone from the library home, on desktop and phones: Currently Learning (USL-014) shows the reader's last texts above Browse the Library."
   ],
   "audience": "all",
   "platform": "all",
-  "status": "live",
+  "status": "legacy",
   "tier": "standard",
   "refs": [
    "static/js/NavSidebar.jsx:109-169"
@@ -12042,7 +12068,7 @@
    "TextRange.addHighlights wraps matches in <span class='queryTextHighlight'> tolerating inline HTML tags between words.",
    "Cleared via unsetTextHighlight when highlighted segment changes.",
    "Works only on in-app clicks (textHighlights passed via onResultClick).",
-   "Rebuild: words from the hit's highlight (highlightsOf) travel in router history state ({nav:'go', terms}), not the URL; the verse the result names wraps them in span.queryTextHighlight (pale blue #D2DCFF from s2.css). Matching ignores case, Hebrew vowels/cantillation, and tags between words (src/lib/text/highlight-terms.ts). Cleared by the next scroll-driven history update, a reload, or any other navigation.",
+   "Rebuild: words from the hit's highlight (highlightsOf) travel in router history state ({nav:'go', terms}), not the URL; the verse the result names wraps them in span.queryTextHighlight (Labs gold phrase highlight). Matching ignores case, Hebrew vowels/cantillation, and tags between words (src/lib/text/highlight-terms.ts). Cleared by the next scroll-driven history update, a reload, or any other navigation.",
    "Rebuild deviation: the blue padding is a box-shadow so removing the highlight never re-wraps the line (reading must not jump). Applies to both the search page and the sidebar search."
   ],
   "audience": "all",
@@ -15402,11 +15428,12 @@
   "id": "USL-001",
   "area": "user-library",
   "group": "Saved items",
-  "name": "Save (bookmark) button in text header",
+  "name": "Save (star) button in text header",
   "summary": "Signed-in readers can save the current text or sheet; anonymous users are invited to sign up.",
   "details": [
    "SaveButton with history object (ref, versions, language, sheet owner/title): toggles saved item, prompts SignUpModal(Save) if not signed in, prevents double posts, event 'Saved / saving' (Misc.jsx:1352-1396).",
-   "BUILT 2026-10-07: the header's Save button is filled when the reader's saved items hold this place in these versions (GET /api/profile/user_history?saved=1&secondary=0&annotate=0), and a click sends POST /api/profile/sync?no_return=1 with user_history=[{ref, versions, time_stamp, action: add_saved|delete_saved}] and client=web (X-CSRFToken), as Sefaria.toggleSavedItem; signed out it opens the sign-up modal. The place is the old getHistoryObject's: the chosen verse while the sidebar is open, else the section. src/lib/user/history.ts, src/features/reader/use-reader-history.ts. Found: before this the button always opened the sign-up modal, even for signed-in readers."
+   "BUILT 2026-10-07: the header's Save button is filled when the reader's saved items hold this place in these versions (GET /api/profile/user_history?saved=1&secondary=0&annotate=0), and a click sends POST /api/profile/sync?no_return=1 with user_history=[{ref, versions, time_stamp, action: add_saved|delete_saved}] and client=web (X-CSRFToken), as Sefaria.toggleSavedItem; signed out it opens the sign-up modal. The place is the old getHistoryObject's: the chosen verse while the sidebar is open, else the section. src/lib/user/history.ts, src/features/reader/use-reader-history.ts. Found: before this the button always opened the sign-up modal, even for signed-in readers.",
+   "CHANGED 2026-12-27 (the star redesign): the button is a star, and only the multi-panel layout has it in the text header; in the single-panel (phone) layout saving is the Tools list's Save to Favorites (CON-076)."
   ],
   "audience": "all",
   "platform": "all",
@@ -15451,7 +15478,8 @@
    "/texts/notes via MyNotesPanel; lazy rendering: 2 notes initially then 3 more on scroll within 500px; every note rendered as placeholder so ctrl-F works.",
    "Empty state 'You haven't written any notes yet.'; NoteListing has 'Add to Sheet' opening modal AddToSourceSheetWindow with note text as sheet comment, and link /<ref>?with=Notes.",
    "/api/notes/all?private=1 returns all of a user's notes (reader/views.py:2599-2610).",
-   "BUILT 2026-11-05: /texts/notes is the Notes tab of the Saved / History / Notes page (its own route, no longer the /texts/$ category page, which rendered a wrong page there). Tests: e2e/user-history-page.spec.ts."
+   "BUILT 2026-11-05: /texts/notes is the Notes tab of the Saved / History / Notes page (its own route, no longer the /texts/$ category page, which rendered a wrong page there). Tests: e2e/user-history-page.spec.ts.",
+   "CHANGED 2026-12-27 (the star redesign): the empty message has the class savedHistoryMessage, so it reads as the Saved and History pages' (16px, upright, --text-muted)."
   ],
   "audience": "signed-in",
   "platform": "all",
@@ -15561,7 +15589,9 @@
    "Items: sheets -> SheetBlock (title, save button, author ProfileListing with follow); texts -> TextPassage (ref link with version params, save button, he/en content)",
    "History disabled -> message linking to account settings; empty states; /history requires login",
    "BUILT 2026-11-05: /saved and /history in the new reader (signed out: 302 to /login?next=, as login_required), tabs Saved / History / Notes routed in the app, /api/profile/user_history 20 at a time with scroll-to-load, history deduped by consecutive book with its time stamp, the reading-history-off message. Not built: the per-item save button, the language toggle. Tests: e2e/user-history-page.spec.ts, src/lib/user/user-history-page.test.ts, src/ui/UserHistoryPage/UserHistoryPage.test.tsx.",
-   "2026-11-10: each text and sheet on /saved and /history has its Save button (old SaveLine: after the title, before the time stamp; shown on hover, always on touch screens and while focused), filled while saved; a click removes or saves it again with the item's versions. The language toggle (old LanguageToggleButton beside the title, desktop English interface) is not built. Tests: src/features/user-history/UserHistoryRoute.test.tsx, src/ui/UserHistoryPage/UserHistoryPage.test.tsx."
+   "2026-11-10: each text and sheet on /saved and /history has its Save button (old SaveLine: after the title, before the time stamp; shown on hover, always on touch screens and while focused), filled while saved; a click removes or saves it again with the item's versions. The language toggle (old LanguageToggleButton beside the title, desktop English interface) is not built. Tests: src/features/user-history/UserHistoryRoute.test.tsx, src/ui/UserHistoryPage/UserHistoryPage.test.tsx.",
+   "CHANGED 2026-12-27 (the star redesign): the tabs' icons are lucide_star.svg, lucide_history.svg and lucide_square_pen.svg; the Saved page's empty message is user_history_panel.saved_empty.star_hint, \"Click the star icon on texts or sheets to save them here.\" / \"לחיצה על סמל הכוכב בתוך מקורות או דפי מקורות תשמור אותם כאן.\"; Saved, History and Notes say they are empty in one style (.savedHistoryMessage.sans-serif: 16px, upright, --text-muted); the language toggle is not shown in the Library module.",
+   "CHANGED 2026-12-27 (Currently Learning): the Library's History page has Texts and All activity views, ten at a time with Show more (USL-015)."
   ],
   "audience": "signed-in",
   "platform": "all",
@@ -15610,7 +15640,8 @@
    "Sefaria.saveUserHistory only if is_history_enabled; logged in -> /api/profile/sync?no_return=1&annotate=1",
    "Anonymous: user_history cookie trimmed to 3000 encoded bytes, newest first, with heRef lookup",
    "Profile sync handles timestamped settings + history (max 3000 items) (reader/views.py:4346-4440)",
-   "BUILT 2026-10-07: reading history as ReaderApp.saveLastPlace — recorded when a text panel opens and when its sidebar opens (the chosen verse), and after 3 s on the same place when the place or version changes; signed in POST /api/profile/sync?no_return=1&annotate=1 with user_history=[{ref, versions, book, language, time_stamp}]; signed out the user_history cookie, newest first, trimmed to 3000 encoded bytes (MAX_ANON_HISTORY_BYTES), sidebar items not kept. The server itself skips history when the reader turned it off (user_profile.py:657). Found: nothing was recorded before. Not yet: sidebar (secondary) history, CON-036."
+   "BUILT 2026-10-07: reading history as ReaderApp.saveLastPlace — recorded when a text panel opens and when its sidebar opens (the chosen verse), and after 3 s on the same place when the place or version changes; signed in POST /api/profile/sync?no_return=1&annotate=1 with user_history=[{ref, versions, book, language, time_stamp}]; signed out the user_history cookie, newest first, trimmed to 3000 encoded bytes (MAX_ANON_HISTORY_BYTES), sidebar items not kept. The server itself skips history when the reader turned it off (user_profile.py:657). Found: nothing was recorded before. Not yet: sidebar (secondary) history, CON-036.",
+   "CHANGED 2026-12-27 (Currently Learning): the place saved is the segment at the reading line, not the section; the sync asks first_place=1 so the first-read note can show (USL-016); a place still waiting is sent as a beacon when the page is hidden; the signed-out cookie keeps one place a book, five books, fourteen days, and is merged into the account on signing in."
   ],
   "audience": "all",
   "platform": "all",
@@ -15627,14 +15658,15 @@
   "id": "USL-011",
   "area": "user-library",
   "group": "Saving",
-  "name": "Save (bookmark) button",
-  "summary": "Users can save texts and sheets to their saved list with a bookmark button; anonymous users are prompted to sign up.",
+  "name": "Save (star) button",
+  "summary": "Users can save texts and sheets to their saved list with a star button; anonymous users are prompted to sign up.",
   "details": [
    "SaveButton toggles via Sefaria.toggleSavedItem; on notSignedIn opens SignUpModal(Save)",
    "Tracks Saved/saving; debounces concurrent posts",
    "SaveButtonWithText variant for dropdown menu (Save / Remove)",
    "toggleSavedItem POSTs /api/profile/sync?no_return=1 with user_history [{ref,versions,time_stamp,action add_saved|delete_saved,sheet_owner,sheet_title}], client web",
-   "BUILT 2026-10-07: the header's Save button is filled when the reader's saved items hold this place in these versions (GET /api/profile/user_history?saved=1&secondary=0&annotate=0), and a click sends POST /api/profile/sync?no_return=1 with user_history=[{ref, versions, time_stamp, action: add_saved|delete_saved}] and client=web (X-CSRFToken), as Sefaria.toggleSavedItem; signed out it opens the sign-up modal. The place is the old getHistoryObject's: the chosen verse while the sidebar is open, else the section. src/lib/user/history.ts, src/features/reader/use-reader-history.ts. Found: before this the button always opened the sign-up modal, even for signed-in readers."
+   "BUILT 2026-10-07: the header's Save button is filled when the reader's saved items hold this place in these versions (GET /api/profile/user_history?saved=1&secondary=0&annotate=0), and a click sends POST /api/profile/sync?no_return=1 with user_history=[{ref, versions, time_stamp, action: add_saved|delete_saved}] and client=web (X-CSRFToken), as Sefaria.toggleSavedItem; signed out it opens the sign-up modal. The place is the old getHistoryObject's: the chosen verse while the sidebar is open, else the section. src/lib/user/history.ts, src/features/reader/use-reader-history.ts. Found: before this the button always opened the sign-up modal, even for signed-in readers.",
+   "CHANGED 2026-12-27 (the star redesign): the Save icon is a star (getSaveButtonImage: /static/icons/lucide_star.svg, lucide_star_filled.svg once saved), and the saving logic is the useSavedItem hook, shared with the Tools list's Save to Favorites (CON-076). Sefaria._isSavedItemOf: a saved item is this one when its versions are the same and its ref is the item's as given or its human form (the server saves \"Genesis.1.4-6\" as \"Genesis 1:4-6\"); getSavedItem and removeSavedItem both use it."
   ],
   "audience": "all",
   "platform": "all",
@@ -15670,6 +15702,79 @@
    "static/js/sefaria/sefaria.js:2985"
   ],
   "src": "inv_08_other.md#5.2"
+ },
+ {
+  "id": "USL-014",
+  "group": "Currently learning",
+  "name": "Currently learning: recent books",
+  "summary": "The reader's most recently read books, each at its last place: a section on the library home above Browse the Library, and a history icon in the header whose list opens as a drop-down on desktop and a drawer on phones (also from the phone reader bar).",
+  "details": [
+   "GET /api/profile/recent_books?limit=<n>&skip=<n> -> {items: [{book, title{en,he}, category, ref, he_ref, versions, time_stamp}], total}; total is counted only up to 21 and shown as '20+' (reader/views.py recent_books_api, UserLastPlace.as_recent_book).",
+   "Library home (currentlyLearning/HomeSection.jsx): three cards on desktop and tablet (two columns from 843 to 1086px), compact one-line rows on a tinted band on phones; fewer than three texts leaves a dashed 'What you learn next will appear here.' slot. Nothing with no texts or with reading history off. It took the place of Recently Viewed (LIB-025).",
+   "Signed out: only the latest text, from the user_history cookie (one place a book, five books, fourteen days), with 'Sign up or log in for free to save your spot in all your texts.'; no All history link.",
+   "History icon (currentlyLearning/HistoryList.jsx): desktop drop-down 480px wide with five texts and 'All history (n)'; phone drawer from the trailing edge (85%, 420px at most) with as many rows as fit, focus kept inside, Escape and the scrim close it. Loaded again on each open, after the place being saved is sent. States: loading (the panel keeps its size), empty, one text, load failed with Try again, reading history off with a link to account settings, signed out with a sign-up pitch.",
+   "Each row: a category-colour stripe, the title, 'Left off at {place} . {day}' (Today, 'Nov 29', or with the year once that month has come round again), an arrow; a link to the place in the versions it was read in.",
+   "Analytics: section_viewed on the home section (attributes {state, books_shown, books_total}); section_clicked on its cards and links; nav_clicked in the history list, with item_type book and the position."
+  ],
+  "refs": [
+   "static/js/currentlyLearning/HomeSection.jsx",
+   "static/js/currentlyLearning/HistoryList.jsx",
+   "static/js/currentlyLearning/parts.jsx",
+   "static/css/currently-learning.css"
+  ],
+  "area": "user-library",
+  "audience": "all",
+  "platform": "both",
+  "status": "live",
+  "tier": "core",
+  "src": "Sefaria-Project master 33b40c2b54"
+ },
+ {
+  "id": "USL-015",
+  "group": "Currently learning",
+  "name": "History page: Texts and All activity",
+  "summary": "The Library's /history has two views: Texts, one row per book at its last place, and All activity, everything read newest first; each shows ten at a time with Show more.",
+  "details": [
+   "Tabs Texts / All activity (UserHistoryPanel.jsx HistoryTabs, role=tablist); Texts is first. With no texts read the tabs show only if All activity has something (sheets, say).",
+   "Texts: GET /api/profile/recent_books?limit=10&skip=<shown>; Show more while a full page came back and more are counted; a failed page offers Try again in place of Show more. Empty: 'Texts you learn will appear here, with your place saved as you move through each one.'",
+   "All activity: the old history list, ten shown at a time with Show more in place of loading on scroll.",
+   "Reading history off: 'You turned off reading history in settings. Turn it back on to see the texts you're currently learning.', the link to /settings/account, and no tabs.",
+   "Analytics: section_viewed history_texts / history_activity; section_clicked on a tab (it belongs to the list it leaves), on rows and on Show more."
+  ],
+  "refs": [
+   "static/js/currentlyLearning/HistoryPage.jsx",
+   "static/js/UserHistoryPanel.jsx"
+  ],
+  "area": "user-library",
+  "audience": "all",
+  "platform": "both",
+  "status": "live",
+  "tier": "core",
+  "src": "Sefaria-Project master 33b40c2b54"
+ },
+ {
+  "id": "USL-016",
+  "group": "Currently learning",
+  "name": "Currently learning: welcome back and first-read prompts",
+  "summary": "Prompts that hang from the history icon while reading: a one-time note when the reader's first place is saved, a Welcome back card with Take me there when they open a text away from their saved place, and, signed out, a sign-up step after it.",
+  "details": [
+   "First-read note: once ever, when the server (first_place=1 on the sync) or the cookie says this was the reader's first saved place and they have been in a text 30 s; closes itself after 8 s unless hovered or focused.",
+   "Welcome back: the saved place in the opened book (GET /api/profile/user_history?book=...&last_place=1&secondary=0&limit=1, looked up before this page's first save replaces it; signed out, the cookie) is over 30 minutes old and 3 or more segments from where the reader landed; shown 3 s after landing. Not on a page load that showed a modal.",
+   "Take me there opens the place and ends the card for good, as does its close button or opening the history list; a signed-in reader who leaves it alone three times stops getting it; signed out it shows once a day per book.",
+   "Signed out, 1.5 s after Take me there: 'Back at {place}' with sign-up.",
+   "What was seen is kept in profile.settings.currently_learning_prompts (POST /api/profile) or, signed out, localStorage currently_learning_prompts; on signing in, what was used or seen and the cookie's places move into the account.",
+   "Analytics: message_presented / message_clicked / message_dismissed with project currently_learning and message_name first_read, welcome_back, welcome_back_followup_signup."
+  ],
+  "refs": [
+   "static/js/currentlyLearning/Prompts.jsx",
+   "static/js/sefaria/sefaria.js"
+  ],
+  "area": "user-library",
+  "audience": "all",
+  "platform": "both",
+  "status": "live",
+  "tier": "core",
+  "src": "Sefaria-Project master 33b40c2b54"
  },
  {
   "id": "NTF-001",
@@ -15916,10 +16021,11 @@
   "area": "global-ui",
   "group": "Header",
   "name": "Mobile header bar",
-  "summary": "The mobile header shows hamburger, logo and a context-specific language toggle.",
+  "summary": "The mobile header shows hamburger, logo and, in the Library, the history icon.",
   "details": [
    "Hamburger, centered logo (TORAH_SPECIFIC only), language toggle (aleph/aye) only for menus navigation/saved/history/notes with non-Hebrew interface; toggles first panel between hebrew and english (Header.jsx:323-345; ReaderApp.jsx:2112-2119).",
-   "The old .headerInner.mobile: 15px side padding, three boxes spread across (space-between) — the Font Awesome 4 'fa-bars' glyph at 24px in #6f6f6f (20.57x17.14px, its top 4.3px into a 24px line), the 154x25 logo (centred only between the other two boxes, so x≈111 with the 34px toggle, ≈128 without), and the page's content-language toggle or an empty box. There is no interface-language control in the bar (that is in the menu). Verified on www.sefaria.org with Playwright, 2026-10-29."
+   "The old .headerInner.mobile: 15px side padding, three boxes spread across (space-between) — the Font Awesome 4 'fa-bars' glyph at 24px in #6f6f6f (20.57x17.14px, its top 4.3px into a 24px line), the 154x25 logo (centred only between the other two boxes, so x≈111 with the 34px toggle, ≈128 without), and the page's content-language toggle or an empty box. There is no interface-language control in the bar (that is in the menu). Verified on www.sefaria.org with Playwright, 2026-10-29.",
+   "CHANGED 2026-12-27 (the star redesign): the mobile header has no language toggle on any page; the box at its right holds the Currently Learning history icon in the Library. The .mobileHeaderLanguageToggle rules are gone from s2.css."
   ],
   "audience": "all",
   "platform": "mobile",
@@ -15995,7 +16101,8 @@
    "VERIFIED 2026-10-05 (signed out, Genesis 1:1): Tools > Notes opens the modal 'Don’t lose that thought!' / 'Create a free account to do more on Sefaria' with four bullets (Take notes on this text; Build & create source sheets; Connect with other users; Get updates on new features), 'Sign Up' and 'Already have an account? Sign in'; Tools > Add to Sheet opens 'Want to make your own source sheet?' / 'Create a free account to join the conversation'. The address bar does not change and the sidebar stays on Resources behind the modal.",
    "Hebrew strings: Sign Up = 'להרשמה', 'כבר יש לכם חשבון?', 'התחברו', close = 'סגירה'.",
    "A11y (old): the modal is a div box with an overlay div and a '×' role=button; no focus trap, no dialog role. Rebuild: native <dialog> (focus kept inside, Escape, backdrop click, focus restored).",
-   "REBUILD (2026-10-06, owner decision 7-1): the modal's Sign Up / Sign in go to the client's own auth page (/register, /login ?next=<current address>), in-app."
+   "REBUILD (2026-10-06, owner decision 7-1): the modal's Sign Up / Sign in go to the client's own auth page (/register, /login ?next=<current address>), in-app.",
+   "CHANGED 2026-12-27 (the star redesign): the Save kind reads 'Want to save this?' / 'רוצים לשמור את זה?', with the bullets 'Save passages and source sheets' / 'שמרו קטעים ודפי מקורות' (lucide-star-white.svg) and 'View the texts you are currently learning' / 'צפייה בטקסטים שבלימוד כעת' (history-white.svg) in place of 'Save texts' and 'View your reading history'. The other kinds are unchanged."
   ],
   "audience": "all",
   "platform": "all",
@@ -22097,6 +22204,123 @@
   "audience": "all",
   "platform": "all",
   "status": "rebuild-only",
+  "refs": []
+ },
+ {
+  "id": "SHL-097",
+  "area": "reader-shell",
+  "group": "Reader controls",
+  "name": "My Siddur sheet",
+  "summary": "A sheet to choose a nusach and a siddur: four nusachim (Ashkenaz, Sefard, Edot HaMizrach, Chabad), and under a nusach with several siddurim, a list of them by nickname. Two buttons: Save to my account, Continue without saving.",
+  "details": [
+   "Behind the remote-config switch `siddur_personalization` (off by default); phones only.",
+   "A dialog (role=dialog, aria-modal, labelled by its title) rendered into <body>: a bottom sheet at 540px and under, a centred 420px dialog above. 44px tap targets.",
+   "Opens with the page's nusach and siddur selected, not the saved choice. Choosing a nusach selects its first siddur; a nusach with one siddur shows no list. The English interface shows each nusach's English and Hebrew name, the Hebrew interface its Hebrew name.",
+   "Focus moves to the dialog itself on open, stays inside it (Tab and Shift+Tab wrap) and returns on close to where it was, or to the settings button. ×, Escape and a tap outside close it; Escape never reaches the panel behind.",
+   "The siddurim, their ids, order, nicknames and pinned versions come from the server (sefaria/helper/siddur.py SIDDUR_BOOKS)."
+  ],
+  "tier": "standard",
+  "src": "static/js/MySiddurSheet.jsx; static/css/my-siddur.scss",
+  "audience": "all",
+  "platform": "mobile",
+  "status": "live",
+  "refs": []
+ },
+ {
+  "id": "SHL-098",
+  "area": "reader-shell",
+  "group": "Reader controls",
+  "name": "My Siddur opens by itself, once",
+  "summary": "The sheet opens by itself on a reader's first siddur text: when the reader has no choice yet, has not closed it this visit, and nothing else covers the page. Never on a table of contents, never in the server's render.",
+  "details": [
+   "Behind the remote-config switch `siddur_personalization` (off by default); phones only.",
+   "A choice is a siddur's id the server still offers: saved in the profile (settings.siddur) when signed in, else the visit cookie `siddur_choice`.",
+   "Closing or answering the sheet sets the session cookie `siddur_picker_seen`; the sheet also stays closed for the page where cookies are refused.",
+   "The sheet and the promo (interrupting) modal never cover each other: each says when it covers the page and waits for the other (usePageCover)."
+  ],
+  "tier": "standard",
+  "src": "static/js/MySiddur.jsx; static/js/context.js (PageCoverProvider)",
+  "audience": "all",
+  "platform": "mobile",
+  "status": "live",
+  "refs": []
+ },
+ {
+  "id": "SHL-099",
+  "area": "reader-shell",
+  "group": "Reader controls",
+  "name": "Saving and switching siddur",
+  "summary": "Save to my account saves the siddur to the profile; signed out, it goes through login or registration and returns the reader to their prayer with the choice saved. Continue without saving opens the chosen siddur. A switch lands on the same prayer, or near it.",
+  "details": [
+   "Behind the remote-config switch `siddur_personalization` (off by default); phones only.",
+   "Signed in: POST /api/profile with settings.siddur = the siddur's id. An invalid id is dropped by the server.",
+   "Signed out: the choice is kept in the session cookie `siddur_choice`, the sheet stays up with its controls off, and login opens with next=/api/siddur/save-choice?siddur=<id>&next=<where the reader lands>. save-choice saves only a siddur that matches the reader's own cookie, sets `siddur_saved` for five minutes and redirects.",
+   "Continue without saving: signed out, the choice lasts for the visit; signed in, the account's saved siddur is never changed.",
+   "Switching: GET /api/siddur/switch?ref=<the ref being read>&book=<title> answers {ref, how} (same, prayer, fallback, service, book). The text opens in place (history entry replaced) with the siddur's pinned version; `book` opens the table of contents. A failed lookup leaves the reader where they are. A screen reader hears 'Opened in your siddur'."
+  ],
+  "tier": "standard",
+  "src": "static/js/MySiddur.jsx; static/js/sefaria/siddur.js; reader/views.py (save_siddur_choice, siddur_switch_api)",
+  "audience": "all",
+  "platform": "mobile",
+  "status": "live",
+  "refs": []
+ },
+ {
+  "id": "SHL-100",
+  "area": "reader-shell",
+  "group": "Reading settings menu",
+  "name": "My Siddur settings button and Current Siddur",
+  "summary": "On a siddur's text the reader bar has one settings button in place of the bookmark and the A; its menu ends with 'Current Siddur', the open siddur's name and a Change link that opens the sheet.",
+  "details": [
+   "Behind the remote-config switch `siddur_personalization` (off by default); phones only.",
+   "The button's name is Preferences. The bookmark keeps its place, hidden, so the title stays centred.",
+   "The open siddur is named by its nusach, and its nickname too where the nusach has several ('Sefard · Standard').",
+   "Change's accessible name says what it changes ('Change: Current Siddur, Sefard · Standard') and that it opens a dialog; it closes the menu first."
+  ],
+  "tier": "standard",
+  "src": "static/js/ReaderPanel.jsx; static/js/ReaderDisplayOptionsMenu.jsx; static/js/MySiddur.jsx (MySiddurMenuSection)",
+  "audience": "all",
+  "platform": "mobile",
+  "status": "live",
+  "refs": []
+ },
+ {
+  "id": "SHL-101",
+  "area": "reader-shell",
+  "group": "Single vs multi-panel",
+  "name": "My Siddur in the phone menu",
+  "summary": "The phone's menu has a 'My Siddur' link under Texts for a signed-in reader with a saved siddur. After the first save a note under the menu button ('Your siddur is saved') points to it, once.",
+  "details": [
+   "Behind the remote-config switch `siddur_personalization` (off by default); phones only.",
+   "The link opens the saved siddur at its first section, with its pinned version (its table of contents until the first section is known; looked up only once the menu is open). A choice kept only for the visit shows no link.",
+   "The note is armed by a signed-in save that the server confirmed, or by `siddur_saved` on the way back from login. localStorage `mySiddurMenuNote` is 'pending', then 'done' once shown: it never shows twice in a browser.",
+   "The note fades by itself after eight seconds (held while hovered or focused), and closes on its × or a tap on the menu button it hangs from; the button has a soft circle behind it meanwhile."
+  ],
+  "tier": "standard",
+  "src": "static/js/Header.jsx (MobileNavMenu); static/js/MySiddurMenuNote.jsx",
+  "audience": "signed-in",
+  "platform": "mobile",
+  "status": "live",
+  "refs": []
+ },
+ {
+  "id": "ANL-018",
+  "area": "analytics",
+  "group": "Shell events",
+  "name": "My Siddur analytics",
+  "summary": "GA4 events of My Siddur: the sheet and the menu note as messages (presented, clicked, dismissed with how), the phone menu as nav_clicked, a save's outcome as action_completed, and the settings button and Change as element_clicked.",
+  "details": [
+   "message_presented / message_clicked / message_dismissed: project my_siddur; message_name siddur_picker (modal) or siddur_saved_note (toast); message_view_id pairs a showing with its clicks and its end. exit: close_button, escape_key, background_clicked, timed_out, menu_opened, navigated, page_closed, or the value of the button clicked.",
+   "Clicked values are fixed English snake_case in either interface: a nusach ('edot_hamizrach'), a siddur with its nusach first ('sefard_weekday_linear'), save_to_my_account, continue_without_saving.",
+   "nav_clicked: header/menu/mobile_menu on opening the phone menu; mobile_menu/page/my_siddur on the link.",
+   "action_completed: flow my_siddur, action siddur_saved, status success or failure, error http_<status>, network_error or unknown, item_type book, item_id the siddur's title. Sent once the server has answered.",
+   "element_clicked, flow reader: icon/preferences (menu, preferences_menu) on opening the settings menu; button/change_siddur (setting, my_siddur) for Change. Every event goes by beacon."
+  ],
+  "tier": "standard",
+  "src": "static/js/mySiddurAnalytics.js; static/js/uiAnalytics.js",
+  "audience": "system",
+  "platform": "mobile",
+  "status": "live",
   "refs": []
  }
 ]

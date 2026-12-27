@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { SHIM_SOURCE } from "../src/lib/assets/shim";
 import { open } from "./helpers";
 
 /**
@@ -71,5 +72,35 @@ test.describe("asset panel", () => {
     await expect(status(page)).toHaveText(/Day five/);
     await page.locator('section[data-panel-id="p1"]').getByRole("button", { name: "Close this text" }).click();
     await expect.poll(() => new URL(page.url()).pathname).toBe("/texts");
+  });
+
+  // @feature SHL-094 Asset protocol
+  test("a non-video asset can change a word within one phrase and clear it", async ({ page }) => {
+    await open(page, "/Genesis.1.1?lang=bi");
+    await page.getByRole("button", { name: "Text display options" }).click();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Open an interactive page…" }).click();
+    const html = `<!doctype html><html><head>
+      <script type="application/json" id="sefaria-asset">{"v":1,"title":"Two words","refs":[{"ref":"Genesis 1:1"}]}</script>
+      <script>${SHIM_SOURCE}</script></head><body>
+      <button onclick="SefariaLink.highlight('Genesis 1:1','בראשית ברא',0)">First</button>
+      <button onclick="SefariaLink.highlight('Genesis 1:1','בראשית ברא',1)">Next</button>
+      <button onclick="SefariaLink.highlight('Genesis 1:2','והארץ',0)">Undeclared</button>
+      <button onclick="SefariaLink.clearHighlight()">Clear</button>
+      </body></html>`;
+    await (await chooser).setFiles({ name: "words.html", mimeType: "text/html", buffer: Buffer.from(html) });
+    const marks = () => page.evaluate(() => ["phrase", "word"].map((key) =>
+      Array.from(CSS.highlights.get("sefaria-song-" + key) ?? []).map((r) => r.toString().replace(/[^א-ת]/g, "")).join("")));
+    const press = (name: string) => asset(page).getByRole("button", { name }).click();
+    await press("First");
+    await expect.poll(marks).toEqual(["בראשיתברא", "בראשית"]);
+    await press("Next");
+    await expect.poll(marks).toEqual(["בראשיתברא", "ברא"]);
+    await press("Undeclared");
+    await expect.poll(marks).toEqual(["", ""]);
+    await press("Next");
+    await expect.poll(marks).toEqual(["בראשיתברא", "ברא"]);
+    await press("Clear");
+    await expect.poll(marks).toEqual(["", ""]);
   });
 });
