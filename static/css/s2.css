@@ -7854,15 +7854,15 @@ But not to use a display block directive that might break continuous mode for ot
   outline: var(--border-width-thick) solid var(--border-strong);
   outline-offset: calc(-1 * var(--spacing-xsmall));
 }
-.connectionsPanelClose svg {
-  width: var(--icon-medium);
-  height: var(--icon-medium);
-}
-.dark .connectionsPanelClose {
-  color: var(--light-grey);
-}
-.dark .connectionsPanelClose:focus-visible {
-  outline-color: var(--light-grey);
+/* The icon is a mask so it takes the button's color. The X nearly fills its file, so 14px draws it at
+   the size of an 18px Lucide icon. */
+.connectionsPanelClose::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: url("/static/icons/lucide_x.svg") center/contain no-repeat;
+  mask: url("/static/icons/lucide_x.svg") center/contain no-repeat;
 }
 /* Keeps the row of category filters from running under the close button: its 48px, less the header's
    15px padding. The side is physical because the row takes the direction of the content language, while
