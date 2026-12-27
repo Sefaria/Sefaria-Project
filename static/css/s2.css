@@ -7864,10 +7864,15 @@ But not to use a display block directive that might break continuous mode for ot
 .dark .connectionsPanelClose:focus-visible {
   outline-color: var(--light-grey);
 }
-/* Keeps the row of category filters from running under the close button. Padding the whole header
-   instead would push the centered "Resources" title off center. */
-.singlePanel .connectionsHeader .recentFilterSet.topFilters {
-  margin-inline-end: var(--spacing-2xlarge);
+/* Keeps the row of category filters from running under the close button: its 48px, less the header's
+   15px padding. The side is physical because the row takes the direction of the content language, while
+   the button follows the interface. Padding the whole header instead would push the centered
+   "Resources" title off center. */
+.interface-english .singlePanel .connectionsHeader .recentFilterSet.topFilters {
+  margin-right: 33px;
+}
+.interface-hebrew .singlePanel .connectionsHeader .recentFilterSet.topFilters {
+  margin-left: 33px;
 }
 .connectionsPanel .flashMessage {
   font-size: 18px;
