@@ -37,3 +37,17 @@
 .sessionButton:hover, .sessionLink:hover { text-decoration: underline; }
 .sessionButton:focus-visible, .sessionLink:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 .recordDot { width: 10px; height: 10px; border-radius: 50%; background: var(--sefaria-color-danger); }
+
+/* My Siddur's section (static/css/my-siddur.scss .mySiddurMenu…): a small strong heading over the open siddur's name, with Change on
+   the name's first line even when the name wraps; Change's tap area is 44px tall around its text */
+.siddur { box-sizing: border-box; padding: var(--sefaria-space-3) var(--sefaria-space-5); text-align: start; }
+.siddurTitle { margin-bottom: var(--sefaria-space-1); font-size: var(--sefaria-text-sans-small); font-weight: 600; line-height: 1.4; color: var(--sefaria-color-text-on-band); }
+.siddurRow { display: flex; justify-content: space-between; align-items: first baseline; gap: var(--sefaria-space-2); }
+.siddurValue { min-width: 0; font-size: var(--sefaria-text-sans-small); line-height: 1.4; color: var(--sefaria-color-text); }
+.siddurChange { position: relative; flex-shrink: 0; padding: 0 var(--sefaria-space-1); border: none; border-radius: var(--sefaria-radius-lg); background: none; color: var(--sefaria-color-brand); font: inherit; font-size: var(--sefaria-text-sans-small); line-height: 1.4; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.siddurChange::before { content: ""; position: absolute; inset: calc((100% - 44px) / 2) 0; }
+.siddurChange:active { color: var(--sefaria-color-brand-hover); }
+@media (hover: hover) {
+  .siddurChange:hover { color: var(--sefaria-color-brand-hover); }
+}
+.siddurChange:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
