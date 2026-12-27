@@ -152,7 +152,7 @@ describe("SiteHeader", () => {
     expect(within(mobile).queryByRole("link", { name: "התנתקות", hidden: true })).toBeNull();
   });
   // @feature GUI-001 Mobile header bar
-  it("phone bar: the menu button and the logo; the right-hand slot is empty until a library page puts its toggle there", () => {
+  it("phone bar: the menu button and the logo; the right-hand slot is empty (no content-language toggle)", () => {
     render(<SiteHeader next="/" search={STUB_SEARCH} />);
     expect(screen.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-controls", "mobile-nav");
     expect(document.getElementById("header-page-action")).toBeEmptyDOMElement();
@@ -248,5 +248,39 @@ describe("SiteHeader Library Assistant pill", () => {
   it("the phone menu's item in Hebrew is עוזר הספרייה", () => {
     render(<InterfaceLangProvider lang="hebrew"><SiteHeader next="/" search={STUB_SEARCH} onOpenAssistant={() => {}} /></InterfaceLangProvider>);
     expect(within(document.getElementById("mobile-nav")!).getByTestId("assistant-menu-item")).toHaveTextContent("עוזר הספרייה");
+  });
+});
+
+// @feature SHL-101
+describe("SiteHeader: My Siddur in the phone menu", () => {
+  const mobileLinks = () => [...document.querySelectorAll("#mobile-nav > a")].map((a) => a.textContent);
+  it("no item unless a saved siddur is given", () => {
+    render(<SiteHeader next="/" search={STUB_SEARCH} />);
+    expect(screen.queryByTestId("my-siddur-menu-link")).toBeNull();
+  });
+  it("sits under Texts, with the book-bookmark icon, and opens the saved siddur", () => {
+    render(<SiteHeader next="/" search={STUB_SEARCH} mySiddur={{ href: "/Siddur_Sefard,_Upon_Arising,_Modeh_Ani" }} />);
+    const link = screen.getByTestId("my-siddur-menu-link");
+    expect(link).toHaveAttribute("href", "/Siddur_Sefard,_Upon_Arising,_Modeh_Ani");
+    expect(link.querySelector("img")).toHaveAttribute("src", "/icons/book-bookmark.svg");
+    expect(mobileLinks().slice(0, 3)).toEqual(["Texts", "My Siddur", "Topics"]);
+  });
+  it("in Hebrew", () => {
+    render(<InterfaceLangProvider lang="hebrew"><SiteHeader next="/" search={STUB_SEARCH} mySiddur={{ href: "/Siddur_Sefard" }} /></InterfaceLangProvider>);
+    expect(screen.getByTestId("my-siddur-menu-link")).toHaveTextContent("הסידור שלי");
+  });
+  it("tapping it reports the click, then closes the menu", async () => {
+    const onClick = vi.fn();
+    const onMenuOpenChange = vi.fn();
+    render(<SiteHeader next="/" search={STUB_SEARCH} menuOpen onMenuOpenChange={onMenuOpenChange} mySiddur={{ href: "#siddur", onClick }} />);
+    await userEvent.click(screen.getByTestId("my-siddur-menu-link"));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onMenuOpenChange).toHaveBeenCalledWith(false);
+  });
+  it("a note hung from the menu button sits beside it, and the button is marked", () => {
+    render(<SiteHeader next="/" search={STUB_SEARCH} menuNote={<div data-testid="note" />} />);
+    const button = document.querySelector<HTMLElement>('button[aria-controls="mobile-nav"]')!;
+    expect(button).toHaveAttribute("data-noted", "true");
+    expect(button.parentElement).toContainElement(screen.getByTestId("note"));
   });
 });

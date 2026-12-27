@@ -7,8 +7,9 @@ import { ReaderPanelContext } from './context';
 import LayoutButtons from './LayoutButtons';
 import FontSizeButtons from './FontSizeButton';
 import ToggleSwitchLine from './common/ToggleSwitchLine';
+import { MySiddurMenuSection } from './MySiddur';
 
-const ReaderDisplayOptionsMenu = () => {
+const ReaderDisplayOptionsMenu = ({ siddurBook = null }) => {
   const {
     language,
     setOption,
@@ -205,8 +206,17 @@ const ReaderDisplayOptionsMenu = () => {
           )}
         </>
       )}
+      {siddurBook && (
+        <>
+          {/* The font-size row already ends in a line when no toggle follows it. */}
+          {(isSidePanel || showVowelsToggle() || showCantillationToggle() || showPunctuationToggle()) && borderLine}
+          <MySiddurMenuSection book={siddurBook} closeMenu={onClose} />
+        </>
+      )}
     </div>
   );
 };
-ReaderDisplayOptionsMenu.propTypes = {};
+ReaderDisplayOptionsMenu.propTypes = {
+  siddurBook: PropTypes.string, // the siddur whose text is showing, when My Siddur is on
+};
 export default ReaderDisplayOptionsMenu;

@@ -64,8 +64,36 @@ class ApiKeyInline(admin.TabularInline):
         return False
 
 
+class ProjectForm(forms.ModelForm):
+    """
+    Refuses a save when the row changed after the page was opened. The form writes every column, so publishing from
+    an old page could list a project its owner has since made private, and put back its old name and link.
+    """
+
+    # The row's updated_at as it was when the page rendered.
+    opened_version = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is not None:
+            self.fields["opened_version"].initial = self.instance.updated_at.isoformat()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.instance.pk is not None:
+            # The admin runs validation and save in one transaction, so the row stays locked until the save.
+            current = Project.objects.select_for_update().values_list("updated_at", flat=True).get(pk=self.instance.pk)
+            if self.cleaned_data.get("opened_version") != current.isoformat():
+                raise forms.ValidationError(
+                    "This project was changed after you opened this page, so nothing was saved. "
+                    "Open the page again to see the current version, then make your changes."
+                )
+        return cleaned_data
+
+
 @admin.register(Project)
 class ProjectAdmin(admin.ModelAdmin):
+    form = ProjectForm
     list_display = (
         "project_name",
         "status",
@@ -102,6 +130,12 @@ class ProjectAdmin(admin.ModelAdmin):
                 )
             )
         )
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None or not self.has_change_permission(request, obj):
+            return fieldsets
+        return (*fieldsets, (None, {"fields": ("opened_version",)}))
 
     @admin.display(description="API project")
     def live_api_project(self, obj):

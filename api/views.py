@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 
 import structlog
 from django.conf import settings
@@ -240,6 +241,10 @@ class KnnSearch(View):
     LINKED_REF_ENHANCEMENT_MIN_COUNT = 3
     LINKED_REF_FULL_TEXT_CHAR_LIMIT = 1300
     LINKED_REF_SEMANTIC_CHUNK_LIMIT = 2
+    # Each oversized linked ref runs its own vector search, up to linked_ref_limit of them. Past
+    # this many seconds into the request, the rest are omitted instead of searched, so one request
+    # cannot add up many statement timeouts and outlast the gunicorn timeout.
+    LINKED_REF_SEARCH_BUDGET_SECONDS = 15
 
     @method_decorator(csrf_exempt)
     def dispatch(self, *args, **kwargs):
@@ -322,7 +327,7 @@ class KnnSearch(View):
         return [], None
 
     @classmethod
-    def _serialize_linked_ref(cls, ref, include_text, query_embedding=None, filters=None):
+    def _serialize_linked_ref(cls, ref, include_text, query_embedding=None, filters=None, deadline=None):
         serialized = {"ref": ref}
         if include_text:
             if not cls._is_supported_linked_ref(ref):
@@ -334,6 +339,19 @@ class KnnSearch(View):
                 )
                 return serialized
             text = cls._ref_text(ref)
+            if (
+                len(text) > cls.LINKED_REF_FULL_TEXT_CHAR_LIMIT
+                and deadline is not None
+                and time.monotonic() >= deadline
+            ):
+                serialized.update(
+                    {
+                        "text": "",
+                        "text_source": "omitted_search_time_budget",
+                        "original_text_char_count": len(text),
+                    }
+                )
+                return serialized
             if len(text) > cls.LINKED_REF_FULL_TEXT_CHAR_LIMIT and query_embedding is not None:
                 chunks, ref_field = cls._semantic_chunks_for_linked_ref(ref, query_embedding, filters)
                 if chunks:
@@ -379,10 +397,10 @@ class KnnSearch(View):
         return serialized
 
     @classmethod
-    def _serialize_linked_refs(cls, refs, include_text, query_embedding=None, filters=None):
+    def _serialize_linked_refs(cls, refs, include_text, query_embedding=None, filters=None, deadline=None):
         serialized_refs = []
         for ref in refs:
-            serialized = cls._serialize_linked_ref(ref, include_text, query_embedding, filters)
+            serialized = cls._serialize_linked_ref(ref, include_text, query_embedding, filters, deadline)
             if isinstance(serialized, list):
                 serialized_refs.extend(serialized)
             else:
@@ -400,6 +418,7 @@ class KnnSearch(View):
         ]
 
     def post(self, request):
+        started = time.monotonic()
         body, err = _load_json_body(request)
         if err:
             return err
@@ -429,11 +448,15 @@ class KnnSearch(View):
         except ValueError as e:
             return jsonResponse({"error": str(e)}, status=400)
 
+        from django.db import OperationalError
+
         from semantic_search.embedder import EmbeddingError
 
         if not getattr(settings, "GEMINI_API_KEY", ""):
             return jsonResponse({"error": "Semantic search is not configured"}, status=503)
 
+        # The upstream error text stays in the log: it can name hosts and URLs the client
+        # has no business seeing.
         try:
             from semantic_search.search import (
                 get_query_embedding,
@@ -444,27 +467,40 @@ class KnnSearch(View):
             search_limit = max(result_limit, self.LINKED_REF_ENHANCEMENT_LIMIT) if include_linked_refs else result_limit
             query_embedding = get_query_embedding(query)
             search_results = semantic_search_by_embedding(query_embedding, filters=filters, limit=search_limit)
-        except EmbeddingError as e:
-            return jsonResponse({"error": str(e)}, status=502)
-        results = search_results[:result_limit]
+            results = search_results[:result_limit]
 
-        response = {"results": [self._serialize_search_result(r, include_text) for r in results]}
+            response = {"results": [self._serialize_search_result(r, include_text) for r in results]}
 
-        if include_linked_refs:
-            from semantic_search.linked_refs import get_mean_std_linked_ref_enhancements
+            if include_linked_refs:
+                from semantic_search.linked_refs import get_mean_std_linked_ref_enhancements
 
-            enhancement = get_mean_std_linked_ref_enhancements(
-                search_results[: self.LINKED_REF_ENHANCEMENT_LIMIT],
-                link_depth=self.LINKED_REF_ENHANCEMENT_DEPTH,
-                std_threshold=self.LINKED_REF_ENHANCEMENT_STD_THRESHOLD,
-                min_count=self.LINKED_REF_ENHANCEMENT_MIN_COUNT,
-            )
-            top_linked_refs = self._top_linked_refs(enhancement, linked_ref_limit)
-            response.update(
-                {
-                    "linked_refs": self._serialize_linked_refs(top_linked_refs, include_text, query_embedding, filters),
-                }
-            )
+                enhancement = get_mean_std_linked_ref_enhancements(
+                    search_results[: self.LINKED_REF_ENHANCEMENT_LIMIT],
+                    link_depth=self.LINKED_REF_ENHANCEMENT_DEPTH,
+                    std_threshold=self.LINKED_REF_ENHANCEMENT_STD_THRESHOLD,
+                    min_count=self.LINKED_REF_ENHANCEMENT_MIN_COUNT,
+                )
+                top_linked_refs = self._top_linked_refs(enhancement, linked_ref_limit)
+                response.update(
+                    {
+                        "linked_refs": self._serialize_linked_refs(
+                            top_linked_refs,
+                            include_text,
+                            query_embedding,
+                            filters,
+                            deadline=started + self.LINKED_REF_SEARCH_BUDGET_SECONDS,
+                        ),
+                    }
+                )
+        except EmbeddingError:
+            logger.warning("knn-search query embedding failed", exc_info=True)
+            return jsonResponse({"error": "The query could not be embedded. Try again shortly."}, status=502)
+        except OperationalError:
+            # Includes a query cancelled by the statement timeout in semantic_search.search.
+            logger.warning("knn-search vector query failed or timed out", exc_info=True)
+            busy = jsonResponse({"error": "Semantic search is busy. Try again shortly."}, status=503)
+            busy["Retry-After"] = "5"
+            return busy
 
         http_response = jsonResponse(response)
         # This is the same selection helper used by semantic_search_by_embedding.
