@@ -6101,7 +6101,20 @@ class Library:
         named_entity_types_to_topics = {
             "PERSON": {"ontology_roots": ["people", "group-of-people"], "single_slugs": ["god", "the-tetragrammaton"]},
         }
-        return NamedEntityResolver(TopicMatcher(lang, named_entity_types_to_topics))
+        return NamedEntityResolver(
+            TopicMatcher(lang, named_entity_types_to_topics), Library._build_named_entity_disambiguator(lang)
+        )
+
+    @staticmethod
+    def _build_named_entity_disambiguator(lang: str):
+        """BERURIA-NEL disambiguation on the GPU server; off unless NEL_DISAMBIGUATION is set. The model is English-only."""
+        from sefaria import settings
+
+        from .linker.named_entity_disambiguator import NamedEntityDisambiguator
+
+        if lang != "en" or not getattr(settings, "NEL_DISAMBIGUATION", False):
+            return None
+        return NamedEntityDisambiguator(settings.GPU_SERVER_URL, lang)
 
     @staticmethod
     def _build_named_entity_recognizer(lang: str):

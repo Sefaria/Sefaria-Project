@@ -293,6 +293,8 @@ GOOGLE_APPLICATION_CREDENTIALS_FILEPATH = ""
 GEOIP_DATABASE = "data/geoip/GeoLiteCity.dat"
 GEOIPV6_DATABASE = "data/geoip/GeoLiteCityv6.dat"
 GPU_SERVER_URL = "http://localhost:5000"
+# Context-aware disambiguation of ambiguous people/groups with BERURIA-NEL on the GPU server (English only)
+NEL_DISAMBIGUATION = False
 
 # SSO (Google + Apple Sign In via django-allauth)
 GOOGLE_SSO_CLIENT_ID = ""

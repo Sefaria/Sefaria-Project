@@ -5,6 +5,7 @@ from functools import reduce
 import re2 as re
 
 from sefaria.model.linker.abstract_resolved_entity import AbstractResolvedEntity
+from sefaria.model.linker.named_entity_disambiguator import DisambiguationRequest, NamedEntityDisambiguator
 from sefaria.model.linker.ref_part import RawNamedEntity
 from sefaria.model.marked_up_text_chunk import MUTCSpanType
 from sefaria.model.topic import Topic
@@ -160,12 +161,46 @@ class TopicMatcher:
 
 
 class NamedEntityResolver:
-    def __init__(self, topic_matcher: TopicMatcher):
-        self._topic_matcher = topic_matcher
+    # the BERURIA-NEL tag for each linker entity type: the model's tagger marks nations and groups as Person
+    DISAMBIGUATION_TYPES = {"PERSON": "Person", "GROUP": "Person"}
 
-    def bulk_resolve(self, raw_named_entities: list[RawNamedEntity]) -> list[ResolvedNamedEntity]:
-        resolved = []
-        for named_entity in raw_named_entities:
-            matched_topics = self._topic_matcher.match(named_entity)
-            resolved += [ResolvedNamedEntity(named_entity, matched_topics)]
-        return resolved
+    def __init__(self, topic_matcher: TopicMatcher, disambiguator: NamedEntityDisambiguator | None = None):
+        self._topic_matcher = topic_matcher
+        self._disambiguator = disambiguator
+
+    def bulk_resolve(
+        self, raw_named_entities: list[RawNamedEntity], book_context_ref=None
+    ) -> list[ResolvedNamedEntity]:
+        """
+        Resolve each named entity by its title. With a disambiguator, entities whose title matched several topics or
+        none are sent with their context to the disambiguator; a topic it returns replaces the title matches.
+        @param book_context_ref: Ref the text came from, if known; the disambiguator uses its book as context.
+        """
+        matched = [self._topic_matcher.match(named_entity) for named_entity in raw_named_entities]
+        if self._disambiguator:
+            matched = self._disambiguate(raw_named_entities, matched, book_context_ref)
+        return [ResolvedNamedEntity(named_entity, topics) for named_entity, topics in zip(raw_named_entities, matched)]
+
+    def _disambiguate(self, raw_named_entities, matched, book_context_ref):
+        ref = book_context_ref.normal() if book_context_ref else ""
+        todo = [
+            i
+            for i, (named_entity, topics) in enumerate(zip(raw_named_entities, matched))
+            if len(topics) != 1 and named_entity.type.name in self.DISAMBIGUATION_TYPES and named_entity.span
+        ]
+        reqs = [self._request(raw_named_entities[i], ref) for i in todo]
+        for i, slug in zip(todo, self._disambiguator.bulk_disambiguate(reqs)):
+            topic = Topic.init(slug) if slug else None
+            if topic:
+                matched[i] = [topic]
+        return matched
+
+    def _request(self, named_entity: RawNamedEntity, ref: str) -> DisambiguationRequest:
+        start, end = named_entity.span.range
+        return DisambiguationRequest(
+            text=named_entity.span.doc.text,
+            start=start,
+            end=end,
+            type=self.DISAMBIGUATION_TYPES[named_entity.type.name],
+            ref=ref,
+        )
