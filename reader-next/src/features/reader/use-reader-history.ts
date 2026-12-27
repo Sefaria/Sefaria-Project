@@ -1,8 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { uaEvent } from "~/lib/analytics";
 import type { Viewer } from "~/lib/auth/session";
-import { findSaved, saveAnonHistory, savedItemsQuery, setSaved, syncHistory, type HistoryItem, type LegacyVersions, type SavedRecord } from "~/lib/user/history";
+import { beforeFirstSave, ownSettingsQuery, readAnonPrompts, welcomeBackAllowed, type PromptsSeen } from "~/lib/user/currently-learning-prompts";
+import { firstPlaceSaved, registerPendingHistory, trackHistorySave } from "~/lib/user/history-pending";
+import { beaconHistory, findSaved, isSavedItemOf, saveAnonHistory, savedItemsQuery, setSaved, syncHistory, type HistoryItem, type LegacyVersions, type SavedRecord } from "~/lib/user/history";
+import { recentBooksChanged } from "~/lib/user/recent-books-query";
 
 /** What a panel is on, as the old getHistoryObject: the chosen verse while the sidebar is open, else the section being read. */
 export interface PanelPlace {
@@ -16,21 +19,50 @@ export interface PanelPlace {
 const INTENT_MS = 3000;
 const key = (p: PanelPlace) => `${p.ref}|${JSON.stringify(p.versions)}`;
 
-function record(viewer: Viewer | null, place: PanelPlace) {
+/** Which prompts this reader has seen: the account's (as far as this page has read them), else this browser's. */
+const promptsSeen = (qc: QueryClient, viewer: Viewer | null): PromptsSeen =>
+  viewer ? (qc.getQueryData(ownSettingsQuery(viewer.profileUrl).queryKey)?.currently_learning_prompts ?? {}) : readAnonPrompts();
+
+/**
+ * Records `place` (the old saveUserHistory). Signed in it goes to the server — with a beacon while the page is being left — and
+ * signed out to the `user_history` cookie. This page's first save in a book first waits for the place saved there before (the
+ * welcome back card compares the two), and until the first-read note has shown, the save asks whether it was the reader's first
+ * place ever. Afterwards the lists of recent books are stale.
+ */
+function record(qc: QueryClient, viewer: Viewer | null, place: PanelPlace, { beacon = false }: { beacon?: boolean } = {}) {
   const item: HistoryItem = { ref: place.ref, versions: place.versions, book: place.book, language: place.language };
-  if (viewer) void syncHistory([item]).catch(() => undefined);
-  else saveAnonHistory([{ ...item, ...(place.heRef ? { he_ref: place.heRef } : {}) }]);
+  const seen = promptsSeen(qc, viewer);
+  const askFirstPlace = !seen.firstReadShown;
+  if (!viewer) {
+    if (saveAnonHistory([{ ...item, ...(place.heRef ? { he_ref: place.heRef } : {}) }]) && askFirstPlace) firstPlaceSaved();
+    void recentBooksChanged(qc);
+    return;
+  }
+  if (beacon && beaconHistory([item])) return;
+  const after = beforeFirstSave(viewer.id, place.book, welcomeBackAllowed(seen, place.book, true));
+  const save = (after ?? Promise.resolve()).then(() => syncHistory([item], { askFirstPlace }));
+  void trackHistorySave(save).then(
+    ({ firstPlace }) => {
+      if (firstPlace) firstPlaceSaved();
+      void recentBooksChanged(qc);
+    },
+    () => undefined,
+  );
 }
 
 /**
- * Reading history for one panel, as the old ReaderApp.saveLastPlace (ReaderApp.jsx:236, 1549-1556, 1805, 1849, 2161):
- * recorded at once when the panel opens and when its sidebar opens (the chosen verse), and after 3 s on the same place when the
- * place or the version changes (checkPanelScrollIntentAndSaveRecent). Signed in it goes to the server, signed out to the
- * `user_history` cookie. The server skips it when the reader turned reading history off (user_profile.py:657).
+ * Reading history for one panel, as the old ReaderApp.saveLastPlace and checkPanelScrollIntentAndSaveRecent: recorded at once when
+ * the panel opens and when its sidebar opens, and after 3 s on the same place when the place or the version changes. A place still
+ * waiting out those seconds is recorded early when the reader opens a list of their recent reading and when the page is left
+ * (lib/user/history-pending.ts). The server skips it when the reader turned reading history off.
+ *
+ * `place` is the segment at the reading line (the chosen verses while the sidebar is open); a place that is a whole section is
+ * kept by the server as its first segment.
  *
  * @feature USL-010
  */
 export function useReaderHistory(viewer: Viewer | null, place: PanelPlace | null, hasSidebar: boolean) {
+  const qc = useQueryClient();
   const viewerRef = useRef(viewer);
   viewerRef.current = viewer;
   const last = useRef<string | null>(null);
@@ -43,15 +75,23 @@ export function useReaderHistory(viewer: Viewer | null, place: PanelPlace | null
     if (last.current === null || openedSidebar) {
       // the panel just opened, or its sidebar did: recorded at once
       last.current = k;
-      record(viewerRef.current, place);
+      record(qc, viewerRef.current, place);
       return;
     }
     if (last.current === k) return;
-    const t = setTimeout(() => {
+    const save = (how: { beacon?: boolean } = {}) => {
+      clearTimeout(t);
+      unregister();
+      if (last.current === k) return;
       last.current = k;
-      record(viewerRef.current, place);
-    }, INTENT_MS);
-    return () => clearTimeout(t);
+      record(qc, viewerRef.current, place, how);
+    };
+    const t = setTimeout(save, INTENT_MS);
+    const unregister = registerPendingHistory(save);
+    return () => {
+      clearTimeout(t);
+      unregister();
+    };
   }, [place?.ref, place && JSON.stringify(place.versions), hasSidebar]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed on the place's content (ref, versions); `place` is a new object each render
 }
 
@@ -72,7 +112,7 @@ export function useSaved(viewer: Viewer | null, place: PanelPlace | null, onSign
       qc.setQueryData<SavedRecord[]>(savedItemsQuery(uid).queryKey, (list = []) =>
         save
           ? [created ?? { ref: p.ref, versions: p.versions, saved: true }, ...list]
-          : list.filter((s) => !(s.ref === p.ref && findSaved([s], p))),
+          : list.filter((s) => !isSavedItemOf(s, p)), // the old removeSavedItem
       );
     },
   });

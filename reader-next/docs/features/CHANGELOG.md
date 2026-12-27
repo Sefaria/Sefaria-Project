@@ -4,6 +4,72 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-27 — Currently Learning
+
+The old client's Currently Learning (Sefaria-Project master `33b40c2b54`). Applied by `tools/apply_2026_12_27_currently_learning.py`.
+
+### Added
+
+- **USL-014** Currently learning: recent books — the library home's section and the history icon's list (a drop-down on desktop, a drawer on phones).
+- **USL-015** History page: Texts and All activity.
+- **USL-016** Currently learning: the first-read note, the welcome back card and the signed-out sign-up step.
+
+### Changed
+
+- **LIB-025** Recently Viewed is `legacy`: Currently Learning took its place on the library home, and the rebuild's module is removed.
+- **USL-010** the place saved is the segment at the reading line; the signed-out cookie keeps one place a book, five books, fourteen days, and moves into the account on signing in.
+- **USL-008**, **GUI-001** rebuild status `done`: the history page's two views and the phone header's history icon are built.
+
+### Deliberate differences
+
+- Signed out, the history list and the sign-up step offer Sign up and Log in links to this client's own pages, not the round Google / Apple / email buttons.
+- A signed-out reader's section is in the server's first paint (read from the cookie); such a page is never shared-cached.
+- The prompts are not checked against a live signed-in session.
+
+## 2026-12-27 — the save star, and Save to Favorites on a phone
+
+The old client's save redesign (Sefaria-Project master `33b40c2b54`, which also brought Currently Learning: that part is ported separately). Applied by `tools/apply_2026_12_27_save_star.py`.
+
+### Added
+
+- **CON-076** (new) In the single-panel (phone) layout the Tools list has "Save to Favorites" / "Saved to Favorites" (a star that fills, a check after the words once saved, `aria-pressed`), after Compare Text and before Notes. Built: shown at 842px or less, it is the panel's own Save.
+
+### Changed
+
+- **USL-011**, **USL-001** The Save icon is a star (`lucide_star.svg`, `lucide_star_filled.svg`), in the reader's bar, the site header's Saved link, the phone menu's "Saved, History & Notes" row and each item of the Saved and History pages. A saved item matches a ref given in its address form too ("Genesis.1.4-6" is the saved "Genesis 1:4-6"), for showing it saved and for removing it.
+- **SHL-074**, **SHL-062** A phone's reader bar has no Save button; the multi-panel bar keeps it.
+- **GUI-004** The Save sign-up modal: "Want to save this?", "Save passages and source sheets", "View the texts you are currently learning" (and the Hebrew). The other kinds are unchanged.
+- **USL-008**, **USL-003** The Saved / History / Notes tabs' icons are the star, history and square-pen; the Saved page's empty message names the star; the three pages say they are empty in one style (16px, upright, the muted grey).
+- **GUI-001**, **LIB-002** The phone header no longer carries the content-language toggle: the home and category pages show their own at every width, as the book page already did here.
+
+### Deliberate differences
+
+- The Tools row's star, the tabs' icons and the sign-up modal's bullets are drawn from this client's icon set (Lucide's own paths) in the text's colour, so they follow the theme; the reader's bar and the site header use the old client's image files.
+- The multi-panel bar has no hidden Save placeholder on its left: its grid centres the title without one.
+- The phone header's right-hand box is empty here until Currently Learning's history icon is built.
+
+## 2026-12-27 — My Siddur
+
+### Added
+
+Siddur personalization shipped on sefaria.org behind the remote-config switch `siddur_personalization` (off by default), for phones.
+Six entries describe it, added by `tools/apply_2026_12_27_my_siddur.py`:
+
+- **SHL-097** My Siddur sheet: choose a nusach, and a siddur where the nusach has several; Save to my account or Continue without
+  saving.
+- **SHL-098** The sheet opens by itself on a reader's first siddur text, once; never over a promo modal, never on a table of contents.
+- **SHL-099** Saving (to the profile; through login when signed out) and switching siddur to the same prayer or near it.
+- **SHL-100** One settings button on a siddur's reader bar; its menu names the current siddur, with Change.
+- **SHL-101** "My Siddur" in the phone menu for a reader with a saved siddur, and the note that points to it after the first save.
+- **ANL-018** Its GA4 events: messages, nav_clicked, action_completed, element_clicked.
+
+### Built
+
+- **SHL-097 – SHL-101, ANL-018** Ported to the new reader, same words, addresses, cookies and events. The siddurim and the reader's
+  choice come from a new read-only endpoint, `GET /api/siddur/choice` (the old client has them in its page props). Deliberate
+  differences, each in `rebuild-status.json`: a phone is a screen 842px wide or less, not a User-Agent; login and the way back stay
+  in this client; the page-cover rule has only the sheet as a participant, since this client has no promo modal.
+
 ## 2026-12-22 — Hebrew serif font order
 
 ### Corrected

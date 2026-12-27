@@ -11,6 +11,7 @@ import {
   type ReaderSettings,
   type Vowels,
 } from "~/lib/reader/settings";
+import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { SegmentedControl } from "../SegmentedControl/SegmentedControl";
 import { Switch } from "../Switch/Switch";
@@ -31,6 +32,8 @@ export interface DisplaySettingsMenuProps {
   onLoadRecording?: () => void;
   /** Open an interactive page (a Claude asset file) beside this text, linked to it (lab `linked_panels`, SHL-093). */
   onOpenAsset?: () => void;
+  /** On a siddur's text while My Siddur is on (a phone): the "Current Siddur" section, naming the open siddur, with Change. */
+  siddur?: { label: string; onChange: () => void };
 }
 
 type LayoutOption = Layout | BiLayout;
@@ -65,7 +68,9 @@ const t = (en: string, he: string): ReactNode => <InterfaceText en={en} he={he} 
  * @feature SHL-017 @feature TXD-031 @feature TXD-033 @feature TXD-034 @feature TXD-036 @feature TXD-037 @feature TXD-038
  * @feature TXD-041 @feature SHL-019 @feature SHL-020
  */
-export function DisplaySettingsMenu({ settings, availability: a, layoutKey, onChange, directions, onRecordSession, onLoadRecording, onOpenAsset }: DisplaySettingsMenuProps) {
+export function DisplaySettingsMenu({ settings, availability: a, layoutKey, onChange, directions, onRecordSession, onLoadRecording, onOpenAsset, siddur }: DisplaySettingsMenuProps) {
+  // Change's accessible name says what it changes ("Change: Current Siddur, Sefard · Standard"), in the interface's language
+  const he = useInterfaceLang() === "hebrew";
   const bilingual = settings.language === "bilingual";
   const layoutValue: Layout | BiLayout = bilingual ? settings.biLayout : settings[layoutKey];
 
@@ -144,6 +149,22 @@ export function DisplaySettingsMenu({ settings, availability: a, layoutKey, onCh
           disabledReason={t("Turn on vowels first", "יש להפעיל ניקוד תחילה")}
           onCheckedChange={(on) => onChange({ vowels: (on ? "all" : "partial") as Vowels })}
         />
+      ) : null}
+
+      {/* My Siddur's section, the last of sefaria.org's menu: the open siddur and Change, which opens the sheet */}
+      {siddur ? (
+        <>
+          <hr className={styles.divider} />
+          <section className={styles.siddur} data-testid="my-siddur-menu-section">
+            <div className={styles.siddurTitle}>{t("Current Siddur", "הסידור הנוכחי")}</div>
+            <div className={styles.siddurRow}>
+              <span className={styles.siddurValue}>{siddur.label}</span>
+              <button type="button" className={styles.siddurChange} aria-haspopup="dialog" aria-label={`${he ? "שינוי" : "Change"}: ${he ? "הסידור הנוכחי" : "Current Siddur"}, ${siddur.label}`} data-testid="my-siddur-change" onClick={siddur.onChange}>
+                {t("Change", "שינוי")}
+              </button>
+            </div>
+          </section>
+        </>
       ) : null}
 
       {/* Not on sefaria.org: the reader state API's recording (docs/READER_STATE_API.md), last so the old menu above stays as measured */}

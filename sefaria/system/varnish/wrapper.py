@@ -77,14 +77,6 @@ def _invalidate_related_for_client(oref, purge):
         logger.exception("Could not invalidate the new reader's /api/related URLs", ref=str(oref))
 
 
-def invalidate_linked(oref):
-    for linkref in {r.section_ref() for r in oref.linkset().refs_from(oref)}:
-        try:
-            invalidate_ref(linkref)
-        except UnicodeDecodeError:
-            logger.warn(f"Unable to invalidate {linkref.normal()}. We cannot invalidate unicode at this time")
-
-
 @graceful_exception(logger=logger, return_value=None, exception_type=UnicodeDecodeError)
 def invalidate_counts(indx):
     if isinstance(indx, Index):

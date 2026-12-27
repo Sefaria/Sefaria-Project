@@ -8,3 +8,5 @@ export { readerAnalytics } from "./reader";
 export { searchFlow, tabLabel, type SearchApi } from "./search-flow";
 export { startWebVitals, vitalsEnabled } from "./web-vitals";
 export { readerChoiceAnalytics, type ReaderChoiceSource } from "./reader-choice";
+export { sendBeaconEvent, trackNavClick, useMessageTracking, type MessageTracking } from "./messages";
+export { MY_SIDDUR, mySiddurAnalytics } from "./my-siddur";

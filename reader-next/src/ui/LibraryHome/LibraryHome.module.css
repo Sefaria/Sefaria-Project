@@ -28,10 +28,6 @@
 .dedication p { display: inline; margin: 0; }
 .dedication a { color: inherit; text-decoration: underline; }
 
-/* the toggle is in the site header at 842px or less (the old `.navTitle .languageToggle` rule), so the title row is only as tall as the title */
-@media (max-width: 842px) {
-  .titleBar { min-height: 0; }
-}
 /* the phone layout (700px or less, where the sidebar goes under the page) */
 @media (max-width: 700px) {
   .phoneAbout { display: block; }

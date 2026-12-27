@@ -178,10 +178,12 @@
     <link rel="stylesheet" href="{%  static 'css/common-component.css' %}">
     <link rel="stylesheet" href="{%  static 'css/auth.css' %}">
     <link rel="stylesheet" href="{%  static 'css/s2.css' %}">
+    <link rel="stylesheet" href="{%  static 'css/my-siddur.css' %}">
     <link rel="stylesheet" href="{%  static 'css/mobile-menu-auth.css' %}">
     <link rel="stylesheet" href="{%  static 'css/change-translation-link.css' %}">
     <link rel="stylesheet" href="{%  static 'css/cookies-notification.css' %}">
     <link rel="stylesheet" href="{%  static 'css/library-assistant.css' %}">
+    <link rel="stylesheet" href="{%  static 'css/currently-learning.css' %}">
     <link rel="stylesheet" href="{%  static 'css/s2-print.css' %}" media="print" />
     <link rel="stylesheet" href="{%  static 'css/lexicon-edit.css' %}">
     {% if page == 'modtools' %}
@@ -369,7 +371,7 @@
             });
 
             <!-- attach analyticsEventTracker -->
-            AnalyticsEventTracker.attach("#s2, #staticContentWrapper", ['click', 'scrollIntoView', 'toggle', 'mouseover', 'input', 'inputStart']);
+            AnalyticsEventTracker.attach("body", ['click', 'scrollIntoView', 'toggle', 'mouseover', 'input', 'inputStart']);
           </script>
       <!-- End Google tag -->
     {% endif %}

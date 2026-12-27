@@ -273,3 +273,4 @@ spec:
       # Developer settings open to every logged-in user, as on prod (preprod shares prod's database).
       DEVELOPER_SETTINGS_ENABLED: "True"
       DEVELOPER_SETTINGS_STAFF_ONLY: "False"
+      TEST_MAILBOX_ENABLED: "False"

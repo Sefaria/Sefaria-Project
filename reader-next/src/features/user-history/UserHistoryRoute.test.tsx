@@ -29,7 +29,7 @@ const withSaved = (saved: unknown[]) => {
 };
 
 // @feature USL-008 Per-item save button on /saved and /history (the old SaveLine's SaveButton)
-describe("each item's bookmark on Saved and History", () => {
+describe("each item's star on Saved and History", () => {
   it("a saved text shows filled; a click removes it with its versions; another click saves it again", async () => {
     const versions = { en: { versionTitle: "The Contemporary Torah, Jewish Publication Society, 2006", languageFamilyName: "english" }, he: null };
     const qc = withSaved([{ ref: "Genesis 1:3", versions, saved: true }]);
