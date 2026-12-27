@@ -39,6 +39,11 @@
   .mobileCenter { display: flex; }
   .mobileCenter .logo img { height: 25px; }
   .mobileAction { display: flex; }
+  /* the old .mobileHeaderRight: the page's own control, then the history icon (a 40px button around a 24px icon, drawn out to the
+     bar's 15px inset); the bar's two sides share the room so the logo stays in the middle */
+  .mobileBar > :first-child, .mobileRight { flex: 1 1 0; }
+  .mobileRight { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+  .mobileRight > button:last-child { margin-inline-end: -8px; }
 }
 
 /* VERIFIED on sefaria.org (1280px): the old .icon-only images, 18px and 20px apart, the last 30px from the edge */

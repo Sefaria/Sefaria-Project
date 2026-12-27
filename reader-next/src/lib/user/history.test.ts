@@ -1,6 +1,6 @@
 // @feature USL-010 @feature USL-011 @feature USL-001
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findSaved, legacyVersions, MAX_ANON_HISTORY_BYTES, saveAnonHistory, setSaved, syncHistory, trimForCookie, versionsEqual, type HistoryItem } from "./history";
+import { findSaved, legacyVersions, MAX_ANON_HISTORY_BYTES, saveAnonHistory, setSaved, syncHistory, trimForCookie, versionsEqual, type HistoryItem, readAnonHistory, addToAnonHistory } from "./history";
 
 const NONE = { en: null, he: null };
 const KOREN = { en: { versionTitle: "The Koren Jerusalem Bible", languageFamilyName: "english" }, he: null };
@@ -78,5 +78,24 @@ describe("signed out: the user_history cookie (_trimUserHistoryForCookie)", () =
     const kept = trimForCookie(many);
     expect(encodeURIComponent(JSON.stringify(kept)).length).toBeLessThanOrEqual(MAX_ANON_HISTORY_BYTES);
     expect(encodeURIComponent(JSON.stringify(many.slice(0, kept.length + 1))).length).toBeGreaterThan(MAX_ANON_HISTORY_BYTES);
+  });
+});
+
+describe("signed out: one place a book, five books, fourteen days (the old _anonRecentBooks rules)", () => {
+  const now = 1_800_000_000;
+  const cookie = (items: unknown[]) => `user_history=${encodeURIComponent(JSON.stringify(items))}`;
+  it("reads one item a book, newest first, without those older than 14 days", () => {
+    const items = readAnonHistory(cookie([
+      { ref: "Genesis 6:3", book: "Genesis", versions: {}, time_stamp: now - 10 },
+      { ref: "Genesis 2:1", book: "Genesis", versions: {}, time_stamp: now - 20 },
+      { ref: "Exodus 1:1", book: "Exodus", versions: {}, time_stamp: now - 15 * 24 * 60 * 60 },
+      { ref: "Berakhot 2a:1", book: "Berakhot", versions: {}, time_stamp: now - 13 * 24 * 60 * 60 },
+    ]), now);
+    expect(items.map((x) => x.ref)).toEqual(["Genesis 6:3", "Berakhot 2a:1"]);
+  });
+  it("a new place replaces its book's, and only five books are kept", () => {
+    const old = ["A", "B", "C", "D", "E"].map((b) => ({ ref: `${b} 1:1`, book: b, versions: { en: null, he: null }, time_stamp: now }));
+    const kept = addToAnonHistory(old, [{ ref: "C 2:2", book: "C", versions: { en: null, he: null }, time_stamp: now }, { ref: "F 1:1", book: "F", versions: { en: null, he: null }, time_stamp: now }]);
+    expect(kept.map((x) => x.ref)).toEqual(["C 2:2", "F 1:1", "A 1:1", "B 1:1", "D 1:1"]);
   });
 });

@@ -31,6 +31,10 @@ export interface SiteHeaderProps {
   /** While the Library Assistant is on the page: the "✦ Library Assistant" pill before the search box opens it (the old
    *  LibraryAssistantHeaderLink, sefaria.org #3934). Absent: no pill. */
   onOpenAssistant?: (source?: "header" | "mobile_nav_menu") => void;
+  /** The history icon and its list of the reader's last texts (features/currently-learning): the desktop row's drop-down, and the
+   *  phone bar's drawer button. Absent: no icon. */
+  historyMenu?: ReactNode;
+  historyDrawerButton?: ReactNode;
 }
 
 /** The Library Assistant's ✦ (the old LibraryAssistantStar: the widget's own path, 1.125em). */
@@ -173,6 +177,7 @@ const DropdownLanguageToggle = ({ next, lang, globe }: { next: string; lang: "en
  * @feature GUI-011 Mobile navigation menu
  * @feature I18-008 Interface language switcher
  * @feature ANL-003 Header and category line impression events
+ * @feature USL-014 Currently learning: recent books
  */
 /** The opt-in's two items, as drop-down rows (account menu) or phone-menu rows. */
 function OptInItems({ actions, variant, t, onDone }: { actions: HeaderOptInActions; variant: "dropdown" | "mobile"; t: (en: string, he: string) => string; onDone?: () => void }) {
@@ -197,7 +202,7 @@ export const MenuBars = () => (
   <svg viewBox="0 0 1536 1280" width="21" height="17" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1536 1088v128q0 26-19 45t-45 19H64q-26 0-45-19t-19-45v-128q0-26 19-45t45-19h1408q26 0 45 19t19 45zm0-512v128q0 26-19 45t-45 19H64q-26 0-45-19T0 704V576q0-26 19-45t45-19h1408q26 0 45 19t19 45zm0-512v128q0 26-19 45t-45 19H64q-26 0-45-19T0 192V64q0-26 19-45T64 0h1408q26 0 45 19t19 45z" /></svg>
 );
 
-export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, optIn, onOpenAssistant }: SiteHeaderProps) {
+export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, optIn, onOpenAssistant, historyMenu, historyDrawerButton }: SiteHeaderProps) {
   const lang = useInterfaceLang();
   // relative on the Library host (in-app), the Library's own address on a Voices host (lib/routing/library-href.ts)
   const lib = useLibraryHref();
@@ -272,6 +277,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
                 <DropdownLanguageToggle next={next} lang={lang} globe />
               </Menu>
             )}
+            {historyMenu}
             <Menu icon="moduleswitcher_mdl" label={t("Library", "ספריה")} anlFeature="module_switcher" optionsClassName={dd.modules}>
               <A href={`${LIBRARY}/about`} className={`${dd.item} ${dd.logoItem}`} data-anl-event={SWITCH} data-anl-text="About Sefaria"><img src={he ? "/brand/sefaria-logo-hebrew.png" : "/brand/sefaria-logo.svg"} alt={t("Sefaria", "ספריא")} /></A>
               <div className={dd.separator} />
@@ -325,7 +331,10 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
           <A href={lib("/")} className={styles.logo}><img src={logo} alt={logoLabel} /></A>
         </div>
         {/* a library page puts its content-language toggle here (ContentLanguage, through a portal), as the old mobile header did */}
-        <div id={HEADER_PAGE_ACTION_ID} className={styles.mobileAction} />
+        <div className={styles.mobileRight}>
+          <div id={HEADER_PAGE_ACTION_ID} className={styles.mobileAction} />
+          {historyDrawerButton}
+        </div>
       </div>
       <nav id="mobile-nav" tabIndex={-1} className={mn.menu} hidden={!mobileOpen} lang={he ? "he" : "en"} aria-label={t("Mobile navigation menu", "תפריט ניווט במובייל")}>
         <div className={mn.searchLine}>

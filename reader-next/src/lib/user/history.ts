@@ -7,8 +7,11 @@
  *  - a save toggle: {ref, versions, time_stamp, action: "add_saved" | "delete_saved"} plus `client=web`; the answer's `created`
  *    holds the saved record.
  * The saved list is read with `GET /api/profile/user_history?saved=1&secondary=0&annotate=0` (the old page had it in its props).
- * Signed out, history goes to the `user_history` cookie (newest first, at most 3000 bytes encoded), which the server reads for
- * anonymous history requests; saving opens the sign-up modal.
+ * Signed out, history goes to the `user_history` cookie: the last place in each of the reader's five most recent books, newest
+ * first, kept 14 days (at most 3000 bytes encoded); the server reads it for anonymous history requests, and it moves into the
+ * account when the reader signs in (mergeAnonHistory). Saving opens the sign-up modal.
+ *
+ * A place is a segment: a read of a whole section is kept as a read of its first segment, as the server keeps it.
  *
  * Writes carry the session cookie and `X-CSRFToken` (src/lib/auth/http.ts), same origin.
  *
@@ -18,6 +21,7 @@
  * @feature USL-001 @feature USL-009
  */
 import { queryOptions } from "@tanstack/react-query";
+import { getCsrfToken } from "~/lib/auth/csrf";
 import { postForm, sameOrigin } from "~/lib/auth/http";
 import { POLICIES } from "~/lib/cache/policies";
 
@@ -75,10 +79,25 @@ export const findSaved = (saved: readonly SavedRecord[], item: { ref: string; ve
 
 // ── signed in ────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Record history items (the old saveUserHistory, signed in). */
-export async function syncHistory(items: HistoryItem[]): Promise<void> {
-  const stamped = items.map((i) => ({ ...i, time_stamp: i.time_stamp ?? now() }));
-  await postForm("/api/profile/sync?no_return=1&annotate=1", new URLSearchParams({ user_history: JSON.stringify(stamped) }));
+const SYNC_PATH = "/api/profile/sync?no_return=1";
+const stamp = (items: HistoryItem[]) => items.map((i) => ({ ...i, time_stamp: i.time_stamp ?? now() }));
+
+/**
+ * Record history items (the old saveUserHistory → _syncHistoryItems, signed in). `askFirstPlace`: have the server say whether this
+ * is the reader's first saved place ever (`first_place=1`); resolves to that answer, false when not asked.
+ */
+export async function syncHistory(items: HistoryItem[], { askFirstPlace = false }: { askFirstPlace?: boolean } = {}): Promise<{ firstPlace: boolean }> {
+  const res = await postForm(`${SYNC_PATH}&annotate=1${askFirstPlace ? "&first_place=1" : ""}`, new URLSearchParams({ user_history: JSON.stringify(stamp(items)) }));
+  return { firstPlace: (res.data as { first_place?: boolean }).first_place === true };
+}
+
+/**
+ * The same save while the page is being left, with `navigator.sendBeacon` (a fetch started then may never be sent). A beacon cannot
+ * set the CSRF header, so the token goes in the form body. False when the browser has no beacon or refused it.
+ */
+export function beaconHistory(items: HistoryItem[]): boolean {
+  if (typeof navigator === "undefined" || !navigator.sendBeacon) return false;
+  return navigator.sendBeacon(sameOrigin(SYNC_PATH), new URLSearchParams({ user_history: JSON.stringify(stamp(items)), csrfmiddlewaretoken: getCsrfToken() }));
 }
 
 /** Save or un-save (the old toggleSavedItem). Resolves to the server's record when one was created, else null. Throws on failure. */
@@ -109,6 +128,9 @@ export const savedItemsQuery = (uid: number | null) =>
 
 export const ANON_HISTORY_COOKIE = "user_history";
 export const MAX_ANON_HISTORY_BYTES = 3000;
+/** The cookie keeps the last place in this many books, for this many days (the old ANON_HISTORY_MAX_BOOKS / _DAYS). */
+export const ANON_HISTORY_MAX_BOOKS = 5;
+export const ANON_HISTORY_DAYS = 14;
 
 /** The old _trimUserHistoryForCookie: newest first, the longest prefix whose encoded JSON fits the budget. */
 export function trimForCookie(items: HistoryItem[]): HistoryItem[] {
@@ -117,22 +139,50 @@ export function trimForCookie(items: HistoryItem[]): HistoryItem[] {
   return items.slice(0, n);
 }
 
-function readAnonHistory(): HistoryItem[] {
-  const m = document.cookie.split("; ").find((c) => c.startsWith(`${ANON_HISTORY_COOKIE}=`));
+/**
+ * The cookie's items, newest first, without those older than {@link ANON_HISTORY_DAYS} and with one item a book (the old
+ * _readAnonHistory): cookies written before the cookie kept one place a book hold several items of one text.
+ */
+export function readAnonHistory(cookies: string = typeof document === "undefined" ? "" : document.cookie, nowSeconds = now()): HistoryItem[] {
+  const m = cookies.split("; ").find((c) => c.startsWith(`${ANON_HISTORY_COOKIE}=`));
   if (!m) return [];
+  let items: unknown;
   try {
-    const v = JSON.parse(decodeURIComponent(m.slice(ANON_HISTORY_COOKIE.length + 1)));
-    return Array.isArray(v) ? v : [];
+    items = JSON.parse(decodeURIComponent(m.slice(ANON_HISTORY_COOKIE.length + 1)));
   } catch {
     return [];
   }
+  if (!Array.isArray(items)) return [];
+  const oldest = nowSeconds - ANON_HISTORY_DAYS * 24 * 60 * 60;
+  const seen = new Set<string>();
+  return (items as (HistoryItem | null)[]).filter((x): x is HistoryItem => {
+    if (!x || !x.book || !x.ref || (x.time_stamp ?? 0) < oldest || seen.has(x.book)) return false;
+    seen.add(x.book);
+    return true;
+  });
 }
 
-/** Signed out: the newest items first in the `user_history` cookie (secondary items are not kept). */
-export function saveAnonHistory(items: HistoryItem[]): void {
-  if (typeof document === "undefined") return;
+/** The old _addToAnonHistory: both newest first; a new item replaces its book's item; the newest books are kept. */
+export function addToAnonHistory(items: readonly HistoryItem[], fresh: readonly HistoryItem[]): HistoryItem[] {
+  const books = new Set(fresh.map((x) => x.book));
+  return [...fresh, ...items.filter((x) => !books.has(x.book))].slice(0, ANON_HISTORY_MAX_BOOKS);
+}
+
+/**
+ * Signed out: the reader's place in each of their newest books, in the `user_history` cookie (secondary items are not kept).
+ * Resolves nothing; returns whether these were the first places this browser kept (the first-read note waits for that).
+ */
+export function saveAnonHistory(items: HistoryItem[]): boolean {
+  if (typeof document === "undefined") return false;
   const fresh = items.filter((i) => !i.secondary).map((i) => ({ ...i, time_stamp: i.time_stamp ?? now() }));
-  if (!fresh.length) return;
-  const all = trimForCookie([...fresh, ...readAnonHistory()]);
-  document.cookie = `${ANON_HISTORY_COOKIE}=${encodeURIComponent(JSON.stringify(all))}; path=/`;
+  if (!fresh.length) return false;
+  const kept = readAnonHistory();
+  const all = trimForCookie(addToAnonHistory(kept, fresh));
+  document.cookie = `${ANON_HISTORY_COOKIE}=${encodeURIComponent(JSON.stringify(all))}; path=/; max-age=${ANON_HISTORY_DAYS * 24 * 60 * 60}`;
+  return !kept.length;
+}
+
+/** Forget the cookie (after its places moved into the account). */
+export function clearAnonHistory(): void {
+  if (typeof document !== "undefined") document.cookie = `${ANON_HISTORY_COOKIE}=; path=/; max-age=0`;
 }

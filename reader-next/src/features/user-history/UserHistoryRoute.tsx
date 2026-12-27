@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useViewer, viewerQuery } from "~/features/auth/viewer";
 import { withNext } from "~/lib/auth/utils";
 import { tocQueryOptions } from "~/lib/catalog/toc";
@@ -28,6 +28,8 @@ import { NoteListing, NotesList, SheetItem, TextPassageItem, UserHistoryList, Us
 import { SaveTextButton } from "~/ui/ReaderControls/ReaderControls";
 import { useSaved, type PanelPlace } from "~/features/reader/use-reader-history";
 import type { LegacyVersions } from "~/lib/user/history";
+import { CurrentlyLearningHistory, HISTORY_PAGE_SIZE, HistoryPageOff, HistoryTabs, historyTextsQuery, type HistoryView } from "~/features/currently-learning/CurrentlyLearningHistory";
+import { ShowMoreButton } from "~/ui/CurrentlyLearning/parts";
 
 /** The pages' heads (reader/views.py saved_content, user_history_content, notes: get_page_title(<title>, module=library) and desc). */
 export const USER_HISTORY_HEAD: Record<UserHistoryTab, { title: string; description: string }> = {
@@ -67,12 +69,13 @@ const SIDEBAR = (
  * @feature USL-003 My Notes page
  * @feature USL-004 Note listing with delete and sheet-aware links
  * @feature USL-005 Private notes list
+ * @feature USL-015 History page: Texts and All activity
  */
 export function UserHistoryRoute({ tab }: { tab: UserHistoryTab }) {
   const lang = useInterfaceLang();
   return (
     <UserHistoryPage tab={tab} hrefs={TAB_HREF} sidebar={SIDEBAR} footer={<SidebarFooter />}>
-      {tab === "notes" ? <NotesTab /> : <ItemsTab key={tab} tab={tab} lang={langCode(lang)} />}
+      {tab === "notes" ? <NotesTab /> : tab === "history" ? <HistoryTab lang={langCode(lang)} /> : <ItemsTab key={tab} tab={tab} lang={langCode(lang)} />}
     </UserHistoryPage>
   );
 }
@@ -112,6 +115,51 @@ function ItemsTab({ tab, lang }: { tab: "saved" | "history"; lang: "en" | "he" }
       items={items?.filter((x) => x !== null)}
       sentinel={<div ref={sentinel} aria-hidden="true" data-load-more="" />}
     />
+  );
+}
+
+/**
+ * `/history`: Texts (one row per text, at its last place) and All activity (everything read, newest first), each ten at a time
+ * with "Show more" (the old UserHistoryPanel's library history). With no texts read yet the two tabs show only if All activity has
+ * something, such as sheets. With reading history off: a note, and the link to turn it back on.
+ *
+ * @feature USL-015 History page: Texts and All activity
+ */
+function HistoryTab({ lang }: { lang: "en" | "he" }) {
+  const viewer = useViewer();
+  const uid = viewer?.id ?? null;
+  const enabled = useQuery({ ...readingHistoryQuery(viewer?.profileUrl), enabled: !!viewer }).data;
+  const on = enabled !== false;
+  const [view, setView] = useState<HistoryView>("texts");
+  const [shownCount, setShownCount] = useState(HISTORY_PAGE_SIZE);
+  const texts = useInfiniteQuery({ ...historyTextsQuery(uid), enabled: uid !== null && on });
+  const nothingRead = texts.data?.pages[0]?.items.length === 0;
+  // all activity loads when its tab is chosen, or to learn whether there is any when no text has been read
+  const activity = useInfiniteQuery({ ...userHistoryQuery(uid, "history"), enabled: uid !== null && on && (view === "activity" || nothingRead) });
+  const books = useQuery({ ...tocQueryOptions(), enabled: view === "activity" }).data?.books;
+  const all = useMemo(() => (activity.data ? dedupeItems(activity.data.pages.flat()) : undefined), [activity.data]);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = activity;
+  // more is fetched when fewer are on hand than are to be shown
+  useEffect(() => {
+    if (view === "activity" && all && all.length < shownCount && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [view, all, shownCount, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const items = useMemo(() => all?.slice(0, shownCount).map((item, i) => renderItem(item, `${item.ref}|${item.time_stamp}|${i}`, "history", lang, books)).filter((x) => x !== null), [all, shownCount, lang, books]);
+
+  if (!on) return <HistoryPageOff />;
+  const showsTabs = !nothingRead || (all?.length ?? 0) > 0;
+  const hasMore = !!all && (all.length > shownCount || hasNextPage);
+  return (
+    <>
+      {showsTabs ? <HistoryTabs current={view} onSelect={setView} /> : null}
+      {view === "texts" ? (
+        <CurrentlyLearningHistory uid={uid} />
+      ) : (
+        <div data-anl-event="section_viewed:scrollIntoView" data-anl-page_type="history" data-anl-section_name="history_activity" data-anl-section_position="1">
+          <UserHistoryList tab="history" settingsHref="/settings/account" items={items} />
+          {hasMore ? <ShowMoreButton onClick={() => setShownCount((n) => n + HISTORY_PAGE_SIZE)} /> : null}
+        </div>
+      )}
+    </>
   );
 }
 

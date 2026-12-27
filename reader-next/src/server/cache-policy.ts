@@ -6,7 +6,7 @@
  */
 /**
  * A page that carries one reader's own data: signed in (`sessionid`), or signed out with a reading history (`user_history`, which the
- * server reads to draw the library home's Recently Viewed, src/lib/library/recently-viewed.ts).
+ * server reads to draw the library home's Currently Learning section, src/lib/user/recent-books.ts).
  */
 const PERSONAL_COOKIE = /(?:^|;\s*)(?:sessionid|user_history)=[^;]+/;
 

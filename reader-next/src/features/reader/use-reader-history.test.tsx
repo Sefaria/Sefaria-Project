@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetPlaceLookups } from "~/lib/user/currently-learning-prompts";
+import { resetPendingHistory } from "~/lib/user/history-pending";
 import { useReaderHistory, useSaved, type PanelPlace } from "./use-reader-history";
 
 const viewer = { id: 7, name: "Test Reader" };
@@ -13,6 +15,8 @@ let savedList: unknown[];
 beforeEach(() => {
   posts = [];
   savedList = [];
+  resetPlaceLookups();
+  resetPendingHistory();
   document.cookie = "csrftoken=tok; path=/";
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
@@ -35,7 +39,7 @@ const wrapper = () => {
 describe("reading history (saveLastPlace)", () => {
   it("records at once when the panel opens; a new place only after 3 s on it; the sidebar opening at once", async () => {
     vi.useFakeTimers();
-    const { rerender } = renderHook(({ p, side }) => useReaderHistory(viewer, p, side), { initialProps: { p: place("Genesis 1"), side: false } });
+    const { rerender } = renderHook(({ p, side }) => useReaderHistory(viewer, p, side), { wrapper: wrapper(), initialProps: { p: place("Genesis 1"), side: false } });
     await vi.waitFor(() => expect(posts.map((x) => x.items[0]!.ref)).toEqual(["Genesis 1"]));
     rerender({ p: place("Genesis 2"), side: false });
     await act(() => vi.advanceTimersByTimeAsync(1000));
@@ -48,7 +52,7 @@ describe("reading history (saveLastPlace)", () => {
   });
 
   it("signed out: nothing is sent; the place goes to the user_history cookie", async () => {
-    renderHook(() => useReaderHistory(null, place("Exodus 1"), false));
+    renderHook(() => useReaderHistory(null, place("Exodus 1"), false), { wrapper: wrapper() });
     expect(posts).toEqual([]);
     expect(decodeURIComponent(document.cookie)).toContain('"ref":"Exodus 1"');
   });

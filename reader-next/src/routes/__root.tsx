@@ -20,6 +20,8 @@ import { notFoundTitle, type TitleLang } from "~/lib/reader/page-title";
 import { forgetTopicSortOff } from "~/lib/topics/topic-sort-carry";
 import { useHeaderSearch } from "~/features/shell/useHeaderSearch";
 import { SiteHeader } from "~/ui/SiteHeader/SiteHeader";
+import { HeaderHistoryMenu, HistoryDrawerMenu } from "~/features/currently-learning/HistoryMenu";
+import { useCarryAnonReading } from "~/features/currently-learning/use-currently-learning";
 import { setMobileMenuOpen, useMobileMenuOpen } from "~/features/shell/mobile-menu";
 import { SkipLink } from "~/ui/SkipLink/SkipLink";
 import { siteHeadLinks, siteHeadMeta } from "~/lib/shell/site-head";
@@ -210,6 +212,8 @@ function Shell() {
   const viewer = useViewer();
   // visitor marking and once-per-session events (the old ReaderApp mount)
   useAppAnalytics(!!viewer);
+  // what was read and seen while signed out moves into the account once signed in
+  useCarryAnonReading(viewer);
   // sign-in plumbing of the old ReaderApp: close out an SSO redirect's funnel attempt, remember which control started a sign-up,
   // and (signed out, a Google client configured) load Google Identity Services for One Tap, as the old base.html did
   useEffect(() => {
@@ -273,7 +277,7 @@ function Shell() {
     <div ref={appRef} className={appCss.app} data-reading={reading ? "true" : undefined} data-menu={menuOpen ? "open" : undefined}>
       <SkipLink />
       <div className={appCss.header}>
-        <SiteHeader next={loc.pathname + (loc.searchStr ?? "")} search={search} viewer={viewer} menuOpen={menuOpen} onMenuOpenChange={setMobileMenuOpen} optIn={optIn.actions} onOpenAssistant={assistantShown ? openAssistantFromHeader : undefined} />
+        <SiteHeader next={loc.pathname + (loc.searchStr ?? "")} search={search} viewer={viewer} menuOpen={menuOpen} onMenuOpenChange={setMobileMenuOpen} optIn={optIn.actions} onOpenAssistant={assistantShown ? openAssistantFromHeader : undefined} historyMenu={<HeaderHistoryMenu />} historyDrawerButton={<HistoryDrawerMenu place="phone" />} />
       </div>
       {/* the page and the Library Assistant side by side: docked, the widget is a full-height column in this row and the page narrows
           beside it (sefaria.org's #main, a flex row of .panelContainer and <lc-chatbot>) */}
