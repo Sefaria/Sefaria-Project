@@ -325,9 +325,8 @@ def _upsert_batch(lexicon, upsert_one):
                 result["error_details"].append({"_id": data.get("_id") if isinstance(data, dict) else None, "error": f"{type(e).__name__}: {e}"})
         if upsert_one is _upsert_entry and (result["created"] or result["updated"]) and getattr(lex, "index_title", None):
             # Cached Refs of a dictionary Index embed the entries they point to (see LexiconEntryView.patch).
+            # TODO: clears only this process's cache, as in LexiconEntryView.patch.
             Ref.remove_index_from_cache(lex.index_title)
-            if MULTISERVER_ENABLED:
-                server_coordinator.publish_event("Ref", "remove_index_from_cache", [lex.index_title])
         return jsonResponse(result)
     return write
 
