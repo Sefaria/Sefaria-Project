@@ -29,6 +29,11 @@ describe("pageCacheHeaders", () => {
     expect(pageCacheHeaders("user_history=", html()).get("cache-control")).toBe("no-cache"); // an empty cookie carries nothing
     expect(pageCacheHeaders("xuser_history=1", html()).get("cache-control")).toBe("no-cache");
   });
+  // @feature SHL-098
+  it("a signed-out reader with a siddur chosen for the visit: private and never stored (the page's data says which)", () => {
+    expect(pageCacheHeaders("siddur_choice=chabad-weekday", html()).get("cache-control")).toBe("private, no-store");
+    expect(pageCacheHeaders("siddur_picker_seen=1", html()).get("cache-control")).toBe("no-cache"); // says nothing the server reads
+  });
   it("a cookie merely named like the session one does not count", () => {
     expect(pageCacheHeaders("xsessionid=1", html()).get("cache-control")).toBe("no-cache");
   });

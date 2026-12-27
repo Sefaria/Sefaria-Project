@@ -62,6 +62,9 @@ import { segmentIn } from "~/lib/user/currently-learning-prompts";
 import { encodeHebrewNumeral } from "~/lib/ref/hebrew-numerals";
 import { dirFor } from "~/lib/i18n/direction";
 import { useRecordSessionEntry } from "~/features/reader-state/recording/entry";
+import { useMySiddurPanel } from "~/features/siddur/MySiddur";
+import { MySiddurMenuNoteHost, useMySiddurNoteShown } from "~/features/siddur/MySiddurMenu";
+import { mySiddurAnalytics } from "~/lib/analytics";
 
 export interface TextPanelProps {
   panel: TextPanelState;
@@ -807,6 +810,19 @@ export function TextPanel({ panel, data, innerSizes, alone, first }: TextPanelPr
     return split("row", [leaf(MAIN), asides], innerSizes && innerSizes.length === 2 ? innerSizes : [0.68, 0.32]);
   }, [panel.asides, panel.asideLayout, innerSizes]);
 
+  // ── My Siddur: on a phone a siddur's text has one settings button, and a sheet to choose the siddur (src/features/siddur) ──────
+  const mySiddur = useMySiddurPanel({
+    book: section.indexTitle,
+    // where a switch starts from: the verse being read while there is one, else the section in view
+    currentRef: useCallback(() => currentPlace.current.ref ?? currentPlace.current.passage.sectionRef, []),
+    signedIn: !!viewer,
+    openInPanel: (ref, v) => void apply((ws) => closeAside(updatePanel(ws, id, { ref, versions: v }), id), { replace: true, state: { nav: "go", panel: id } }),
+    hrefInPanel: (ref, v) => nav.href(closeAside(updatePanel(nav.current(), id, { ref, versions: v }), id)),
+  });
+  const siddurNoteShown = useMySiddurNoteShown();
+  // on a phone the one button is "Preferences" (known after the first render; the icon itself is swapped in CSS)
+  const optionsLabel = mySiddur.active ? (he ? "העדפות" : "Preferences") : displayOptionsLabel;
+
   const main = (
     <div className={styles.text} ref={textBox}>
       {first ? <CurrentlyLearningPrompts book={section.indexTitle} landedRef={data.ref} landed={landedSection} versions={data.versions} /> : null}
@@ -830,7 +846,7 @@ export function TextPanel({ panel, data, innerSizes, alone, first }: TextPanelPr
         start={
           <>
             <span className={styles.notPhone}><CloseTextButton label={override ? (he ? override.label.he : override.label.en) : alone ? (he ? "חזרה לספריה" : "Back to the library") : he ? "סגירת הטקסט" : "Close this text"} onClick={() => void closePanel()} /></span>
-            <span className={styles.onlyPhone}><button type="button" className={styles.phoneMenu} data-he={he || undefined} aria-label={he ? "תפריט" : "Menu"} title={he ? "תפריט" : "Menu"} aria-expanded={phoneMenuOpen} aria-controls="mobile-nav" onClick={() => setMobileMenuOpen(!phoneMenuOpen)}><MenuBars /></button></span>
+            <span className={styles.onlyPhone}><span className={styles.phoneMenuBox}><button type="button" className={styles.phoneMenu} data-he={he || undefined} aria-label={he ? "תפריט" : "Menu"} title={he ? "תפריט" : "Menu"} aria-expanded={phoneMenuOpen} aria-controls="mobile-nav" data-noted={siddurNoteShown || undefined} onClick={() => setMobileMenuOpen(!phoneMenuOpen)}><MenuBars /></button><MySiddurMenuNoteHost /></span></span>
           </>
         }
         end={
@@ -841,6 +857,7 @@ export function TextPanel({ panel, data, innerSizes, alone, first }: TextPanelPr
           <span className={styles.notPhone}>
             <SaveTextButton
               saved={viewer ? save.isSaved : undefined}
+              hiddenOnPhone={mySiddur.offered}
               label={saveLabel(save.isSaved, he, place?.ref ?? section.ref, place ? place.heRef : section.heSectionRef)}
               onClick={save.click}
             />
@@ -850,22 +867,25 @@ export function TextPanel({ panel, data, innerSizes, alone, first }: TextPanelPr
             onOpenChange={(o) => {
               // the old DisplaySettingsButton's click event (onclick_ToolTipped), on opening the menu
               if (o && !menuOpen) readerAnalytics.displayOptionsClicked({ categories: section.categories, book: section.book, refs: view && selectedRefs.length === 1 ? [section.ref, selectedRefs[0]!] : [section.ref], interfaceLang });
+              if (o && !menuOpen && mySiddur.active) mySiddurAnalytics.preferencesOpened();
               setMenuOpen(o);
             }}
-            label={displayOptionsLabel}
+            label={optionsLabel}
             flush
             panelClassName={styles.displayMenu}
-            trigger={(p) => <DisplayOptionsButton {...p} label={displayOptionsLabel} />}
+            trigger={(p) => <DisplayOptionsButton {...p} label={optionsLabel} siddur={mySiddur.offered} />}
           >
             <DisplaySettingsMenu settings={settings} availability={availability} layoutKey={layoutKeyFor(section.primaryCategory)} onChange={onChange} directions={{ primary: section.primaryVersion?.direction, translation: section.translationVersion?.direction }}
               onOpenAsset={links.enabled ? () => (setMenuOpen(false), assetFile.current?.click()) : undefined}
               onRecordSession={sessionEntry ? () => (setMenuOpen(false), sessionEntry.onRecordSession()) : undefined}
-              onLoadRecording={sessionEntry ? () => (setMenuOpen(false), sessionEntry.onLoadRecording()) : undefined} />
+              onLoadRecording={sessionEntry ? () => (setMenuOpen(false), sessionEntry.onLoadRecording()) : undefined}
+              siddur={mySiddur.active ? { label: mySiddur.label, onChange: () => (setMenuOpen(false), mySiddur.change()) } : undefined} />
           </Popover>
           </>
         }
       />
       <VisuallyHidden role="status" aria-live="polite" aria-atomic="true" data-testid="reader-announcer">{announced}</VisuallyHidden>
+      {mySiddur.sheet}
       {links.enabled ? (
         <input ref={assetFile} type="file" accept=".html,.htm,text/html" hidden data-testid="open-asset-file" onChange={(e) => {
           const file = e.target.files?.[0];

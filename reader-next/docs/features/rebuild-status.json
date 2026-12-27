@@ -4240,5 +4240,35 @@
   "status": "done",
   "note": "First-read note, welcome back card and the signed-out sign-up step (Sign up / Log in links), for the first panel. Not checked against a live session",
   "by": "src/features/currently-learning/CurrentlyLearningPrompts.tsx, src/ui/CurrentlyLearning/Prompts.tsx, src/lib/user/currently-learning-prompts.ts"
+ },
+ "SHL-097": {
+  "status": "done",
+  "note": "Same sheet, words (English and Hebrew), test ids and keyboard behaviour. The primary button is this client's Button, which marks itself aria-disabled rather than disabled. A siddur with no Hebrew nickname shows its English title (sefaria.org falls back to the index's Hebrew title); no offered siddur is shown that way today.",
+  "by": "src/ui/MySiddurSheet/MySiddurSheet.tsx, src/lib/siddur/books.ts"
+ },
+ "SHL-098": {
+  "status": "done",
+  "note": "Deliberate difference: a phone is a screen 842px wide or less (this client's one-panel rule), known after the first render; sefaria.org decides from the User-Agent on the server. The siddurim and the reader's choice come from GET /api/siddur/choice (the old client has them in its page props), fetched only while the switch is on. This client has no promo modal, so the page-cover rule has one participant for now (src/features/shell/page-cover.ts).",
+  "by": "src/features/siddur/MySiddur.tsx, src/features/siddur/data.ts, src/features/shell/page-cover.ts"
+ },
+ "SHL-099": {
+  "status": "done",
+  "note": "Login and the way back stay in this client: /login is its own page and the landing address is one it serves. A switch updates the panel through the workspace (replace), so the address is written by the router.",
+  "by": "src/features/siddur, src/lib/siddur, src/ui/MySiddurSheet/MySiddurSheet.tsx, src/lib/siddur/choice.ts"
+ },
+ "SHL-100": {
+  "status": "done",
+  "note": "The icon swap is in CSS (842px), so the server's markup is the same for every screen; the button's name becomes Preferences after the first render. The section sits after sefaria.org's rows and before this client's own (session recording, interactive page).",
+  "by": "src/ui/ReaderControls/ReaderControls.tsx, src/ui/DisplaySettingsMenu/DisplaySettingsMenu.tsx, src/features/reader/TextPanel.tsx"
+ },
+ "SHL-101": {
+  "status": "done",
+  "note": "The menu icon has an empty alt (its label is beside it), as this menu's other items. One note at a time: in the site header where it shows, in the reader's own bar while reading.",
+  "by": "src/features/siddur/MySiddurMenu.tsx, src/ui/MySiddurMenuNote/MySiddurMenuNote.tsx, src/ui/SiteHeader/SiteHeader.tsx"
+ },
+ "ANL-018": {
+  "status": "done",
+  "note": "Same event names and fields. Events are asserted on the analytics log; not checked against a live GA4 property.",
+  "by": "src/lib/analytics/messages.ts, src/lib/analytics/my-siddur.ts"
  }
 }

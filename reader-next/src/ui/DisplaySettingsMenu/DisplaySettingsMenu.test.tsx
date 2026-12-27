@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, displayMenuAvailability, type ReaderSettings } from "~/lib/reader/settings";
+import { InterfaceLangProvider } from "~/lib/i18n/interface-lang";
 import { DisplaySettingsMenu } from "./DisplaySettingsMenu";
 
 const HE = "בְּרֵאשִׁ֖ית";
@@ -145,5 +146,42 @@ describe("DisplaySettingsMenu: session recording", () => {
     await userEvent.click(screen.getByRole("button", { name: "Load recording…" }));
     expect(onRecordSession).toHaveBeenCalledTimes(1);
     expect(onLoadRecording).toHaveBeenCalledTimes(1);
+  });
+});
+
+// @feature SHL-100
+describe("DisplaySettingsMenu: My Siddur's section", () => {
+  const menu = (siddur?: { label: string; onChange: () => void }, lang: "english" | "hebrew" = "english") =>
+    render(
+      <InterfaceLangProvider lang={lang}>
+        <DisplaySettingsMenu settings={DEFAULT_SETTINGS} availability={displayMenuAvailability({ settings: DEFAULT_SETTINGS, showsSource: true, primaryCategory: "Liturgy", book: "Siddur Sefard", hebrewSample: HE })} layoutKey="layoutDefault" onChange={() => {}} siddur={siddur} />
+      </InterfaceLangProvider>,
+    );
+  it("absent unless the open text is a siddur with My Siddur on", () => {
+    menu();
+    expect(screen.queryByTestId("my-siddur-menu-section")).toBeNull();
+  });
+  it("names the current siddur, with Change, which says what it changes and that it opens a dialog", async () => {
+    const onChange = vi.fn();
+    menu({ label: "Sefard · Standard", onChange });
+    const section = screen.getByTestId("my-siddur-menu-section");
+    expect(section).toHaveTextContent("Current Siddur");
+    expect(section).toHaveTextContent("Sefard · Standard");
+    const change = screen.getByRole("button", { name: "Change: Current Siddur, Sefard · Standard" });
+    expect(change).toHaveAttribute("aria-haspopup", "dialog");
+    expect(change).toHaveTextContent("Change");
+    await userEvent.click(change);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+  it("is the menu's last section of sefaria.org's own", () => {
+    menu({ label: "Chabad", onChange: () => {} });
+    const section = screen.getByTestId("my-siddur-menu-section");
+    expect(section.previousElementSibling?.tagName).toBe("HR");
+    expect(section.nextElementSibling).toBeNull();
+  });
+  it("in Hebrew", () => {
+    menu({ label: "ספרד · רגיל", onChange: () => {} }, "hebrew");
+    expect(screen.getByTestId("my-siddur-menu-section")).toHaveTextContent("הסידור הנוכחי");
+    expect(screen.getByRole("button", { name: "שינוי: הסידור הנוכחי, ספרד · רגיל" })).toHaveTextContent("שינוי");
   });
 });

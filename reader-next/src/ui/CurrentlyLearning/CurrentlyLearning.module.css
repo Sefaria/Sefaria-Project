@@ -120,7 +120,7 @@ button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
 .currentlyLearning a.clAllHistory, .currentlyLearning .clHistoryOff a { color: var(--sefaria-color-brand); }
 .currentlyLearning a.clAllHistory:hover { color: var(--sefaria-color-brand-hover); }
 .clDrawerBox { position: fixed; inset: 0; z-index: var(--sefaria-z-overlay); }
-.clDrawerScrim { position: absolute; inset: 0; background: var(--sefaria-color-backdrop); animation: cl-fade-in 0.2s ease-out; }
+.clDrawerScrim { position: absolute; inset: 0; background: var(--sefaria-color-drawer-backdrop); animation: cl-fade-in 0.2s ease-out; }
 .currentlyLearning.clDrawer { --row-space: 16px; }
 .currentlyLearning.clDrawer { position: absolute; inset-block: 0; inset-inline-end: 0; display: flex; flex-direction: column; width: 85%; max-width: 420px; box-sizing: border-box; padding: 8px 16px 24px; background: var(--sefaria-color-surface); box-shadow: var(--sefaria-shadow-drawer); overflow-y: auto; animation: cl-slide-from-end 0.25s ease-out; }
 .currentlyLearning.clDrawer[dir=rtl] { animation-name: cl-slide-from-start; }

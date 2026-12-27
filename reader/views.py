@@ -5242,6 +5242,22 @@ def save_siddur_choice(request):
     return response
 
 
+def siddur_choice_api(request):
+    """
+    My Siddur's data for a client that has no base props (Reader Next): {"siddurId": <the reader's choice or null>,
+    "siddurBooks": <the siddurim offered>}, the same two values base_props sends. The choice is the profile's when
+    logged in, else the visit cookie's. Reads only; answered whether or not siddur_personalization is on, as in
+    base props: the flag gates what the client shows.
+    """
+    profile = UserProfile(user_obj=request.user) if request.user.is_authenticated else None
+    response = jsonResponse(
+        {"siddurId": siddur_helper.request_choice(request, profile), "siddurBooks": siddur_helper.siddur_books_prop()}
+    )
+    # The answer differs per reader: no shared cache may keep it.
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 @catch_error_as_json
 def siddur_switch_api(request):
     """
