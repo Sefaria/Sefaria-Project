@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { uaEvent } from "~/lib/analytics";
 import type { Viewer } from "~/lib/auth/session";
-import { findSaved, saveAnonHistory, savedItemsQuery, setSaved, syncHistory, type HistoryItem, type LegacyVersions, type SavedRecord } from "~/lib/user/history";
+import { findSaved, isSavedItemOf, saveAnonHistory, savedItemsQuery, setSaved, syncHistory, type HistoryItem, type LegacyVersions, type SavedRecord } from "~/lib/user/history";
 
 /** What a panel is on, as the old getHistoryObject: the chosen verse while the sidebar is open, else the section being read. */
 export interface PanelPlace {
@@ -72,7 +72,7 @@ export function useSaved(viewer: Viewer | null, place: PanelPlace | null, onSign
       qc.setQueryData<SavedRecord[]>(savedItemsQuery(uid).queryKey, (list = []) =>
         save
           ? [created ?? { ref: p.ref, versions: p.versions, saved: true }, ...list]
-          : list.filter((s) => !(s.ref === p.ref && findSaved([s], p))),
+          : list.filter((s) => !isSavedItemOf(s, p)), // the old removeSavedItem
       );
     },
   });

@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { InterfaceLangProvider } from "~/lib/i18n/interface-lang";
 import { linkSummary, topLevelSummary, type CategorySummary } from "~/lib/connections/summary";
 import { linksForRefs } from "~/lib/connections/links";
@@ -163,5 +163,48 @@ describe("ResourcesView", () => {
       const tools = within(screen.getByRole("region", { name: "Tools" }));
       expect(tools.getAllByRole("link").map((l) => l.textContent)).toEqual(["Add to Sheet", "Dictionaries", "Notes", "Share", "Feedback", "Advanced"]);
     });
+  });
+});
+
+// @feature CON-076 @feature USL-011
+describe("Save to Favorites in the Tools list (a phone's Save)", () => {
+  const summary = topLevelSummary([cat("Commentary", 1)]);
+  const tools = () => within(screen.getByRole("region", { name: "Tools" }));
+  const row = () => tools().getByRole("button", { name: /Favorites/ });
+
+  it("is not there unless the panel offers it", () => {
+    view(summary);
+    expect(screen.queryByRole("button", { name: /Favorites/ })).toBeNull();
+  });
+
+  it("not saved: \"Save to Favorites\" with an outline star and no check, after Dictionaries and before Notes", async () => {
+    const onToggle = vi.fn();
+    render(<ResourcesView summary={summary} catalog={STORY_CATALOG} basePath="/Genesis.1.1" saveToFavorites={{ saved: false, onToggle }} />);
+    expect(row()).toHaveTextContent(/^Save to Favorites$/);
+    expect(row()).toHaveAttribute("aria-pressed", "false");
+    expect(row().querySelector("svg")).toHaveAttribute("fill", "none");
+    expect(row().querySelector("img")).toBeNull();
+    const names = [...screen.getByRole("region", { name: "Tools" }).querySelectorAll("a, button")].map((e) => e.textContent);
+    expect(names).toEqual(["Add to Sheet", "Dictionaries", "Save to Favorites", "Notes", "Share", "Feedback", "Advanced"]);
+    await userEvent.click(row());
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("saved: \"Saved to Favorites\" with a filled star and a check after the words; the words carry the state, no tooltip", () => {
+    render(<ResourcesView summary={summary} catalog={STORY_CATALOG} basePath="/Genesis.1.1" saveToFavorites={{ saved: true, onToggle: () => {} }} />);
+    expect(row()).toHaveTextContent(/^Saved to Favorites$/);
+    expect(row()).toHaveAttribute("aria-pressed", "true");
+    expect(row().querySelector("svg")).toHaveAttribute("fill", "currentColor");
+    expect(row().querySelector("img")).toHaveAttribute("src", "/icons/checkmark.svg");
+    expect(row()).not.toHaveAttribute("title");
+    expect(row()).not.toHaveAttribute("data-tooltip");
+  });
+
+  it("Hebrew interface: שמירה במועדפים / נשמר במועדפים", () => {
+    const ui = (saved: boolean) => <InterfaceLangProvider lang="hebrew"><ResourcesView summary={summary} catalog={STORY_CATALOG} basePath="/Genesis.1.1" saveToFavorites={{ saved, onToggle: () => {} }} /></InterfaceLangProvider>;
+    const { rerender } = render(ui(false));
+    expect(screen.getByRole("button", { name: "שמירה במועדפים" })).toHaveAttribute("aria-pressed", "false");
+    rerender(ui(true));
+    expect(screen.getByRole("button", { name: "נשמר במועדפים" })).toHaveAttribute("aria-pressed", "true");
   });
 });

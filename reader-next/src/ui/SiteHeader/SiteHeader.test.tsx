@@ -152,7 +152,7 @@ describe("SiteHeader", () => {
     expect(within(mobile).queryByRole("link", { name: "התנתקות", hidden: true })).toBeNull();
   });
   // @feature GUI-001 Mobile header bar
-  it("phone bar: the menu button and the logo; the right-hand slot is empty until a library page puts its toggle there", () => {
+  it("phone bar: the menu button and the logo; the right-hand slot is empty (no content-language toggle)", () => {
     render(<SiteHeader next="/" search={STUB_SEARCH} />);
     expect(screen.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-controls", "mobile-nav");
     expect(document.getElementById("header-page-action")).toBeEmptyDOMElement();

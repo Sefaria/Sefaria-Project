@@ -1,5 +1,5 @@
 /**
- * Reading history and saved items ("Save" / bookmarks), as the old client keeps them (static/js/sefaria/sefaria.js
+ * Reading history and saved items ("Save", the star), as the old client keeps them (static/js/sefaria/sefaria.js
  * saveUserHistory / toggleSavedItem / getSavedItem; server reader/views.py profile_sync_api, user_history_api).
  *
  * Signed in, both go to `POST /api/profile/sync?no_return=1` with one form field, `user_history` = a JSON array of items:
@@ -14,12 +14,13 @@
  *
  * @feature USL-010 Reading history logging
  * @feature USL-002 @feature USL-012
- * @feature USL-011 Save (bookmark) button
+ * @feature USL-011 Save (star) button
  * @feature USL-001 @feature USL-009
  */
 import { queryOptions } from "@tanstack/react-query";
 import { postForm, sameOrigin } from "~/lib/auth/http";
 import { POLICIES } from "~/lib/cache/policies";
+import { urlToRef } from "~/lib/ref/url";
 
 /** The old `currVersions` shape: per pseudo-language (he = the source, en = the translation), or null. */
 export interface LegacyVersion {
@@ -69,9 +70,15 @@ export function versionsEqual(a: SavedRecord["versions"] | LegacyVersions | unde
   });
 }
 
+/**
+ * The old _isSavedItemOf: a saved record is this item's when its versions are these and its ref is the item's, as given or in its
+ * normal form. The server saves a ref in its normal form, so an item named "Genesis.1.4-6" is saved as "Genesis 1:4-6".
+ */
+export const isSavedItemOf = (saved: SavedRecord, item: { ref: string; versions: LegacyVersions }) =>
+  (saved.ref === item.ref || saved.ref === urlToRef(item.ref)) && versionsEqual(saved.versions, item.versions);
+
 /** The old getSavedItem: the saved record for this ref in these versions. */
-export const findSaved = (saved: readonly SavedRecord[], item: { ref: string; versions: LegacyVersions }) =>
-  saved.find((s) => s.ref === item.ref && versionsEqual(s.versions, item.versions));
+export const findSaved = (saved: readonly SavedRecord[], item: { ref: string; versions: LegacyVersions }) => saved.find((s) => isSavedItemOf(s, item));
 
 // ── signed in ────────────────────────────────────────────────────────────────────────────────────────────
 

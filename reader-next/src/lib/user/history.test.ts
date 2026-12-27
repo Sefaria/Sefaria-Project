@@ -21,6 +21,16 @@ describe("versions and saved items (getSavedItem / areVersionsEqual)", () => {
     expect(findSaved(saved, { ref: "Genesis 1", versions: KOREN })).toBeUndefined();
     expect(findSaved(saved, { ref: "Genesis 2", versions: KOREN })).toBeTruthy();
   });
+  // @feature USL-011
+  it("matches a saved record by the ref's normal form too: the server saves \"Genesis.1.4-6\" as \"Genesis 1:4-6\"", () => {
+    const saved = [{ ref: "Genesis 1:4-6", versions: {} }, { ref: "Mishnah Berakhot 2:3", versions: KOREN }];
+    expect(findSaved(saved, { ref: "Genesis.1.4-6", versions: NONE })).toBe(saved[0]);
+    expect(findSaved(saved, { ref: "Genesis 1:4-6", versions: NONE })).toBe(saved[0]);
+    expect(findSaved(saved, { ref: "Mishnah_Berakhot.2.3", versions: KOREN })).toBe(saved[1]);
+    // the versions still have to be the same, and another passage is not this one
+    expect(findSaved(saved, { ref: "Genesis.1.4-6", versions: KOREN })).toBeUndefined();
+    expect(findSaved(saved, { ref: "Genesis.1.4-7", versions: NONE })).toBeUndefined();
+  });
 });
 
 describe("requests (profile_sync_api)", () => {

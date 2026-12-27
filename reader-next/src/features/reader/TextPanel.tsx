@@ -816,11 +816,14 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
         }
         end={
           <>
-          <SaveTextButton
-            saved={viewer ? save.isSaved : undefined}
-            label={saveLabel(save.isSaved, he, place?.ref ?? section.ref, place ? place.heRef : section.heSectionRef)}
-            onClick={save.click}
-          />
+          {/* A phone's bar has no Save button: there, saving is the sidebar's "Save to Favorites" (sefaria.org's single-panel layout) */}
+          <span className={styles.notPhone}>
+            <SaveTextButton
+              saved={viewer ? save.isSaved : undefined}
+              label={saveLabel(save.isSaved, he, place?.ref ?? section.ref, place ? place.heRef : section.heSectionRef)}
+              onClick={save.click}
+            />
+          </span>
           <Popover
             open={menuOpen}
             onOpenChange={(o) => {
@@ -956,6 +959,8 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
                 // a bilingual sidebar (an old link's lang2=bi) shows as the text's language for now
                 lang={aside?.lang === "bi" ? undefined : aside?.lang}
                 onLang={onSidebarLang}
+                // the sidebar's "Save to Favorites" (a phone's Save) is this panel's Save: the chosen verses while the sidebar is open
+                save={{ saved: save.isSaved, onToggle: save.click }}
               />
             </div>
           ) : null
@@ -968,7 +973,7 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
 /** How long the reader stays in a new section before the live region names it (a fling through several says only the last). */
 const ANNOUNCE_SETTLE_MS = 700;
 
-/** The bookmark button's name: Save "Genesis 1" / Remove "Genesis 1", in Hebrew שמירת "בראשית א׳" / הסרת "בראשית א׳". */
+/** The Save button's name: Save "Genesis 1" / Remove "Genesis 1", in Hebrew שמירת "בראשית א׳" / הסרת "בראשית א׳". */
 function saveLabel(saved: boolean, he: boolean, ref: string, heRef: string | undefined): string {
   if (he) return `${saved ? "הסרת" : "שמירת"} "${heRef ?? ref}"`;
   return `${saved ? "Remove" : "Save"} "${ref}"`;

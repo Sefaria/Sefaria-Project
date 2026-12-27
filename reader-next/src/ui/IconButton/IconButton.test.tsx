@@ -10,9 +10,9 @@ describe("IconButton", () => {
   });
 
   it("exposes toggle state via aria-pressed", () => {
-    const { rerender } = render(<IconButton icon="bookmark" label="Save" pressed={false} />);
+    const { rerender } = render(<IconButton icon="star" label="Save" pressed={false} />);
     expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-pressed", "false");
-    rerender(<IconButton icon="bookmark" label="Save" pressed />);
+    rerender(<IconButton icon="star" label="Save" pressed />);
     expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-pressed", "true");
   });
 
