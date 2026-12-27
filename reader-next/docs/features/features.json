@@ -2852,7 +2852,8 @@
    "ReaderControls mobile: MenuButton (hamburger -> mobile nav menu) instead of CloseButton; Connections panels in single-panel mode hide reader header (hideHeader) (ReaderPanel.jsx:1399,1455-1460).",
    "Site header hidden on mobile while viewing text (first panel mode Text/TextAndConnections, no menu) unless mobile nav menu open (Header.jsx:223-232).",
    "VERIFIED 2026-10-05 with a phone User-Agent (iPhone, 390px): the site header is hidden while reading; the panel's own header has, left to right, a hamburger (opens the site's mobile navigation menu, which then shows over the text), the title + version, a bookmark (Save) and the display 'A'. Rebuild: menu button in the panel header (CSS swaps it with Close at ≤842px), shared open/closed state (features/shell/mobile-menu.ts), the menu closes on navigation and Escape.",
-   "FOUND: the earlier phone parity runs used a desktop User-Agent at 390px, and sefaria.org decides single-panel mode from the User-Agent, so the phone-only rules were never seen. Re-probe phone behaviour with a phone UA (see scripts/parity-search.mjs --mobile)."
+   "FOUND: the earlier phone parity runs used a desktop User-Agent at 390px, and sefaria.org decides single-panel mode from the User-Agent, so the phone-only rules were never seen. Re-probe phone behaviour with a phone UA (see scripts/parity-search.mjs --mobile).",
+   "CHANGED 2026-12-27 (the star redesign): the phone's panel header no longer has the Save button: hamburger, title and version, the display 'A' (and the history icon of Currently Learning before it). Saving is in the sidebar (CON-076)."
   ],
   "audience": "all",
   "platform": "mobile",
@@ -3108,7 +3109,8 @@
    "VERIFIED: the text header has a Save button (aria-label 'Save \"Genesis 1\"', a bookmark) before the display-options 'A'. Signed out it opens the 'Want to return to this text?' sign-up modal (Save texts / Take notes / View your reading history / Build & share source sheets; Sign Up, Already have an account? Sign in). Rebuild: built (it was missing); the modal is the existing 'save' kind.",
    "VERIFIED geometry (1280px, no sidebar): the text header's controls sit inside the text's own 700px column (Close at x=290, title centred at 640, Save at 932, display 'A' at 969), not at the panel's edges; title 18px Cardo, version line 15px italic #6f6f6f; the bar is 60px under a 4px category colour line. Rebuilt (the bar was full-width with a 13px subtitle).",
    "Rebuild guard (found when the 15px version line made two subtitle lines taller than the bar): the text header is ALWAYS 60px — title on a 21px line, version/attribution lines 17px each — so choosing a version (which adds a line) never moves the text below it (e2e/about.spec.ts).",
-   "2026-10-07: the Save button now works (USL-011)."
+   "2026-10-07: the Save button now works (USL-011).",
+   "CHANGED 2026-12-27 (the star redesign): multi-panel: Close and the hidden placeholder SaveButton on the left, Save (a star) and the display 'A' on the right. Single-panel: the menu button on the left and no Save button on either side. Signed out, Save opens the 'Want to save this?' modal (GUI-004)."
   ],
   "audience": "all",
   "platform": "all",
@@ -3340,7 +3342,7 @@
    "The frame is sandbox=\"allow-scripts\" only (opaque origin: no cookies, storage, forms, popups or top navigation). A previewed file gets a Content-Security-Policy meta tag at the top of its head: no network beyond the trusted script CDNs. A stored asset is framed by URL so its server's CSP applies.",
    "Address: a<n> in the panel's slot of sefaria.org's numbering; the loader loads only p<n> texts. Closing the text closes the assets linked to it.",
    "Surfaces (SurfaceHost 1.x) see text panels only (src/lib/surfaces/workspace-view.ts); a surface's navigation keeps the assets beside their texts.",
-      "On reader-next.cauldron.sefaria.org and loopback only, an asset can request a host-owned YouTube player above its sandboxed frame. Loading requires a viewer click; the player persists across source changes. A private media port reports the actual playback clock, with pause, buffering and manual ad holds (docs/ASSET_VIDEO_EXPERIMENT.md)."
+   "On reader-next.cauldron.sefaria.org and loopback only, an asset can request a host-owned YouTube player above its sandboxed frame. Loading requires a viewer click; the player persists across source changes. A private media port reports the actual playback clock, with pause, buffering and manual ad holds (docs/ASSET_VIDEO_EXPERIMENT.md)."
   ],
   "src": "reader-next: src/features/assets/AssetPanel.tsx, src/features/assets/source.ts, src/lib/workspace/types.ts, src/lib/workspace/url.ts, src/lib/surfaces/workspace-view.ts, public/assets/samples/seven-days.html",
   "audience": "all",
@@ -5890,6 +5892,27 @@
   "src": "inv_04_connections.md#2.5"
  },
  {
+  "id": "CON-076",
+  "area": "connections",
+  "group": "Resources view",
+  "name": "Save to Favorites in the Tools list (phones)",
+  "summary": "In the single-panel (phone) layout the Tools list has a Save to Favorites button that saves the selected passage, or removes it; its words say whether it is saved. It stands in for the reader bar's Save button, which a phone no longer has.",
+  "details": [
+   "SaveToFavoritesButton in ToolsList, after Compare Text and before Notes, given only when not multiPanel: savedItem = {ref: Sefaria.humanRef(srefs), versions: currVersions} (ConnectionsPanel.jsx).",
+   "A button with aria-pressed: the star (lucide_star.svg, lucide_star_filled.svg once saved), \"Save to Favorites\" / \"Saved to Favorites\" (connections_panel.save_to_favorites, connections_panel.saved_to_favorites; Hebrew \"שמירה במועדפים\" / \"נשמר במועדפים\") and, once saved, checkmark.svg 8px after the words (.saveToFavoritesCheck). No tooltip: a phone has no hover, so the words carry the state.",
+   "Shares useSavedItem with the reader bar's SaveButton: one post at a time, the event Saved / saving, and signed out the Save sign-up modal (static/js/tests/saveButtons.test.js)."
+  ],
+  "audience": "all",
+  "platform": "mobile",
+  "status": "live",
+  "tier": "core",
+  "refs": [
+   "static/js/ConnectionsPanel.jsx:852",
+   "static/js/Misc.jsx:1512"
+  ],
+  "src": "Sefaria-Project master 33b40c2b54"
+ },
+ {
   "id": "CON-016",
   "area": "connections",
   "group": "Resources view",
@@ -7767,7 +7790,8 @@
    "LanguageToggleButton only if interface lang != hebrew AND Sefaria._siteSettings.TORAH_SPECIFIC.",
    "Class noLangToggleInHebrew always applied.",
    "VERIFIED: the aleph/ayin language button also sits on /texts, category pages and book pages (not in the Hebrew interface). It turns that page's CONTENT to Hebrew — titles, ordering, numerals (ב. ב: ג.), right-to-left, tabs mirrored — without changing the site's language or the address; the second icon is the English 'A'. Rebuild: ContentLanguage (state in the page; icons from the old site).",
-   "The aleph/ayin toggle is the old .languageToggle: 34px, 1px #ccc border, 6px corners. On a phone (≤842px, the old singlePanel) it is hidden in the page (.navTitle .languageToggle display:none) and shown at the right of the mobile header instead, for the 'navigation' menus (home and category pages) — the old Header's hasLanguageToggle; never in the Hebrew interface. Verified on www.sefaria.org with Playwright, 2026-10-29."
+   "The aleph/ayin toggle is the old .languageToggle: 34px, 1px #ccc border, 6px corners. On a phone (≤842px, the old singlePanel) it is hidden in the page (.navTitle .languageToggle display:none) and shown at the right of the mobile header instead, for the 'navigation' menus (home and category pages) — the old Header's hasLanguageToggle; never in the Hebrew interface. Verified on www.sefaria.org with Playwright, 2026-10-29.",
+   "CHANGED 2026-12-27 (the star redesign): the page's own toggle shows at every width: the rule that hid .navTitle .languageToggle at 842px or less is gone, and the category and book pages no longer require multiPanel for theirs (TextCategoryPage.jsx, BookPage.jsx)."
   ],
   "audience": "all",
   "platform": "all",
@@ -15287,11 +15311,12 @@
   "id": "USL-001",
   "area": "user-library",
   "group": "Saved items",
-  "name": "Save (bookmark) button in text header",
+  "name": "Save (star) button in text header",
   "summary": "Signed-in readers can save the current text or sheet; anonymous users are invited to sign up.",
   "details": [
    "SaveButton with history object (ref, versions, language, sheet owner/title): toggles saved item, prompts SignUpModal(Save) if not signed in, prevents double posts, event 'Saved / saving' (Misc.jsx:1352-1396).",
-   "BUILT 2026-10-07: the header's Save button is filled when the reader's saved items hold this place in these versions (GET /api/profile/user_history?saved=1&secondary=0&annotate=0), and a click sends POST /api/profile/sync?no_return=1 with user_history=[{ref, versions, time_stamp, action: add_saved|delete_saved}] and client=web (X-CSRFToken), as Sefaria.toggleSavedItem; signed out it opens the sign-up modal. The place is the old getHistoryObject's: the chosen verse while the sidebar is open, else the section. src/lib/user/history.ts, src/features/reader/use-reader-history.ts. Found: before this the button always opened the sign-up modal, even for signed-in readers."
+   "BUILT 2026-10-07: the header's Save button is filled when the reader's saved items hold this place in these versions (GET /api/profile/user_history?saved=1&secondary=0&annotate=0), and a click sends POST /api/profile/sync?no_return=1 with user_history=[{ref, versions, time_stamp, action: add_saved|delete_saved}] and client=web (X-CSRFToken), as Sefaria.toggleSavedItem; signed out it opens the sign-up modal. The place is the old getHistoryObject's: the chosen verse while the sidebar is open, else the section. src/lib/user/history.ts, src/features/reader/use-reader-history.ts. Found: before this the button always opened the sign-up modal, even for signed-in readers.",
+   "CHANGED 2026-12-27 (the star redesign): the button is a star, and only the multi-panel layout has it in the text header; in the single-panel (phone) layout saving is the Tools list's Save to Favorites (CON-076)."
   ],
   "audience": "all",
   "platform": "all",
@@ -15336,7 +15361,8 @@
    "/texts/notes via MyNotesPanel; lazy rendering: 2 notes initially then 3 more on scroll within 500px; every note rendered as placeholder so ctrl-F works.",
    "Empty state 'You haven't written any notes yet.'; NoteListing has 'Add to Sheet' opening modal AddToSourceSheetWindow with note text as sheet comment, and link /<ref>?with=Notes.",
    "/api/notes/all?private=1 returns all of a user's notes (reader/views.py:2599-2610).",
-   "BUILT 2026-11-05: /texts/notes is the Notes tab of the Saved / History / Notes page (its own route, no longer the /texts/$ category page, which rendered a wrong page there). Tests: e2e/user-history-page.spec.ts."
+   "BUILT 2026-11-05: /texts/notes is the Notes tab of the Saved / History / Notes page (its own route, no longer the /texts/$ category page, which rendered a wrong page there). Tests: e2e/user-history-page.spec.ts.",
+   "CHANGED 2026-12-27 (the star redesign): the empty message has the class savedHistoryMessage, so it reads as the Saved and History pages' (16px, upright, --text-muted)."
   ],
   "audience": "signed-in",
   "platform": "all",
@@ -15446,7 +15472,8 @@
    "Items: sheets -> SheetBlock (title, save button, author ProfileListing with follow); texts -> TextPassage (ref link with version params, save button, he/en content)",
    "History disabled -> message linking to account settings; empty states; /history requires login",
    "BUILT 2026-11-05: /saved and /history in the new reader (signed out: 302 to /login?next=, as login_required), tabs Saved / History / Notes routed in the app, /api/profile/user_history 20 at a time with scroll-to-load, history deduped by consecutive book with its time stamp, the reading-history-off message. Not built: the per-item save button, the language toggle. Tests: e2e/user-history-page.spec.ts, src/lib/user/user-history-page.test.ts, src/ui/UserHistoryPage/UserHistoryPage.test.tsx.",
-   "2026-11-10: each text and sheet on /saved and /history has its Save button (old SaveLine: after the title, before the time stamp; shown on hover, always on touch screens and while focused), filled while saved; a click removes or saves it again with the item's versions. The language toggle (old LanguageToggleButton beside the title, desktop English interface) is not built. Tests: src/features/user-history/UserHistoryRoute.test.tsx, src/ui/UserHistoryPage/UserHistoryPage.test.tsx."
+   "2026-11-10: each text and sheet on /saved and /history has its Save button (old SaveLine: after the title, before the time stamp; shown on hover, always on touch screens and while focused), filled while saved; a click removes or saves it again with the item's versions. The language toggle (old LanguageToggleButton beside the title, desktop English interface) is not built. Tests: src/features/user-history/UserHistoryRoute.test.tsx, src/ui/UserHistoryPage/UserHistoryPage.test.tsx.",
+   "CHANGED 2026-12-27 (the star redesign): the tabs' icons are lucide_star.svg, lucide_history.svg and lucide_square_pen.svg; the Saved page's empty message is user_history_panel.saved_empty.star_hint, \"Click the star icon on texts or sheets to save them here.\" / \"לחיצה על סמל הכוכב בתוך מקורות או דפי מקורות תשמור אותם כאן.\"; Saved, History and Notes say they are empty in one style (.savedHistoryMessage.sans-serif: 16px, upright, --text-muted); the language toggle is not shown in the Library module."
   ],
   "audience": "signed-in",
   "platform": "all",
@@ -15512,14 +15539,15 @@
   "id": "USL-011",
   "area": "user-library",
   "group": "Saving",
-  "name": "Save (bookmark) button",
-  "summary": "Users can save texts and sheets to their saved list with a bookmark button; anonymous users are prompted to sign up.",
+  "name": "Save (star) button",
+  "summary": "Users can save texts and sheets to their saved list with a star button; anonymous users are prompted to sign up.",
   "details": [
    "SaveButton toggles via Sefaria.toggleSavedItem; on notSignedIn opens SignUpModal(Save)",
    "Tracks Saved/saving; debounces concurrent posts",
    "SaveButtonWithText variant for dropdown menu (Save / Remove)",
    "toggleSavedItem POSTs /api/profile/sync?no_return=1 with user_history [{ref,versions,time_stamp,action add_saved|delete_saved,sheet_owner,sheet_title}], client web",
-   "BUILT 2026-10-07: the header's Save button is filled when the reader's saved items hold this place in these versions (GET /api/profile/user_history?saved=1&secondary=0&annotate=0), and a click sends POST /api/profile/sync?no_return=1 with user_history=[{ref, versions, time_stamp, action: add_saved|delete_saved}] and client=web (X-CSRFToken), as Sefaria.toggleSavedItem; signed out it opens the sign-up modal. The place is the old getHistoryObject's: the chosen verse while the sidebar is open, else the section. src/lib/user/history.ts, src/features/reader/use-reader-history.ts. Found: before this the button always opened the sign-up modal, even for signed-in readers."
+   "BUILT 2026-10-07: the header's Save button is filled when the reader's saved items hold this place in these versions (GET /api/profile/user_history?saved=1&secondary=0&annotate=0), and a click sends POST /api/profile/sync?no_return=1 with user_history=[{ref, versions, time_stamp, action: add_saved|delete_saved}] and client=web (X-CSRFToken), as Sefaria.toggleSavedItem; signed out it opens the sign-up modal. The place is the old getHistoryObject's: the chosen verse while the sidebar is open, else the section. src/lib/user/history.ts, src/features/reader/use-reader-history.ts. Found: before this the button always opened the sign-up modal, even for signed-in readers.",
+   "CHANGED 2026-12-27 (the star redesign): the Save icon is a star (getSaveButtonImage: /static/icons/lucide_star.svg, lucide_star_filled.svg once saved), and the saving logic is the useSavedItem hook, shared with the Tools list's Save to Favorites (CON-076). Sefaria._isSavedItemOf: a saved item is this one when its versions are the same and its ref is the item's as given or its human form (the server saves \"Genesis.1.4-6\" as \"Genesis 1:4-6\"); getSavedItem and removeSavedItem both use it."
   ],
   "audience": "all",
   "platform": "all",
@@ -15801,10 +15829,11 @@
   "area": "global-ui",
   "group": "Header",
   "name": "Mobile header bar",
-  "summary": "The mobile header shows hamburger, logo and a context-specific language toggle.",
+  "summary": "The mobile header shows hamburger, logo and, in the Library, the history icon.",
   "details": [
    "Hamburger, centered logo (TORAH_SPECIFIC only), language toggle (aleph/aye) only for menus navigation/saved/history/notes with non-Hebrew interface; toggles first panel between hebrew and english (Header.jsx:323-345; ReaderApp.jsx:2112-2119).",
-   "The old .headerInner.mobile: 15px side padding, three boxes spread across (space-between) — the Font Awesome 4 'fa-bars' glyph at 24px in #6f6f6f (20.57x17.14px, its top 4.3px into a 24px line), the 154x25 logo (centred only between the other two boxes, so x≈111 with the 34px toggle, ≈128 without), and the page's content-language toggle or an empty box. There is no interface-language control in the bar (that is in the menu). Verified on www.sefaria.org with Playwright, 2026-10-29."
+   "The old .headerInner.mobile: 15px side padding, three boxes spread across (space-between) — the Font Awesome 4 'fa-bars' glyph at 24px in #6f6f6f (20.57x17.14px, its top 4.3px into a 24px line), the 154x25 logo (centred only between the other two boxes, so x≈111 with the 34px toggle, ≈128 without), and the page's content-language toggle or an empty box. There is no interface-language control in the bar (that is in the menu). Verified on www.sefaria.org with Playwright, 2026-10-29.",
+   "CHANGED 2026-12-27 (the star redesign): the mobile header has no language toggle on any page; the box at its right holds the Currently Learning history icon in the Library. The .mobileHeaderLanguageToggle rules are gone from s2.css."
   ],
   "audience": "all",
   "platform": "mobile",
@@ -15880,7 +15909,8 @@
    "VERIFIED 2026-10-05 (signed out, Genesis 1:1): Tools > Notes opens the modal 'Don’t lose that thought!' / 'Create a free account to do more on Sefaria' with four bullets (Take notes on this text; Build & create source sheets; Connect with other users; Get updates on new features), 'Sign Up' and 'Already have an account? Sign in'; Tools > Add to Sheet opens 'Want to make your own source sheet?' / 'Create a free account to join the conversation'. The address bar does not change and the sidebar stays on Resources behind the modal.",
    "Hebrew strings: Sign Up = 'להרשמה', 'כבר יש לכם חשבון?', 'התחברו', close = 'סגירה'.",
    "A11y (old): the modal is a div box with an overlay div and a '×' role=button; no focus trap, no dialog role. Rebuild: native <dialog> (focus kept inside, Escape, backdrop click, focus restored).",
-   "REBUILD (2026-10-06, owner decision 7-1): the modal's Sign Up / Sign in go to the client's own auth page (/register, /login ?next=<current address>), in-app."
+   "REBUILD (2026-10-06, owner decision 7-1): the modal's Sign Up / Sign in go to the client's own auth page (/register, /login ?next=<current address>), in-app.",
+   "CHANGED 2026-12-27 (the star redesign): the Save kind reads 'Want to save this?' / 'רוצים לשמור את זה?', with the bullets 'Save passages and source sheets' / 'שמרו קטעים ודפי מקורות' (lucide-star-white.svg) and 'View the texts you are currently learning' / 'צפייה בטקסטים שבלימוד כעת' (history-white.svg) in place of 'Save texts' and 'View your reading history'. The other kinds are unchanged."
   ],
   "audience": "all",
   "platform": "all",

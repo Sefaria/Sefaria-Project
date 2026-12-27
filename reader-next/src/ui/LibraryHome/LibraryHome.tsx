@@ -23,7 +23,7 @@ export function LibraryHome({ tree, sidebar, footer, admin, beforeGrid, beforeTi
   return (
     <NavPage sidebar={sidebar} footer={footer} top={{ main: 60, side: 60 }}>
       {admin?.editor ?? (
-        <ContentLanguage phoneHeader>
+        <ContentLanguage>
           <HomeMain tree={tree} admin={admin} beforeGrid={beforeGrid} beforeTitle={beforeTitle} />
         </ContentLanguage>
       )}

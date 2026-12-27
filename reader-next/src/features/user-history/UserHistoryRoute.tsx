@@ -63,7 +63,7 @@ const SIDEBAR = (
 
 /**
  * `/saved`, `/history` and `/texts/notes`: the reader's saved items, reading history and notes (the old UserHistoryPanel), so an
- * opted-in reader who follows the header's bookmark, the account menu or the Notes tool's "Go to My Notes" stays in this client.
+ * opted-in reader who follows the header's star, the account menu or the Notes tool's "Go to My Notes" stays in this client.
  *
  * @feature USL-008 Saved items and reading history pages
  * @feature USL-003 My Notes page
@@ -171,7 +171,7 @@ function itemVersions(item: UserHistoryEntry): LegacyVersions {
 }
 
 /**
- * Each item's bookmark (the old SaveLine's SaveButton): filled while the item is saved; a click removes or saves it again. The item
+ * Each item's star (the old SaveLine's SaveButton): filled while the item is saved; a click removes or saves it again. The item
  * stays on the list until the page is reloaded, as on sefaria.org.
  *
  * @feature USL-008 @feature USL-011

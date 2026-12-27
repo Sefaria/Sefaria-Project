@@ -9,7 +9,7 @@
 .options[data-he] img { height: 18px; }
 /* The Hebrew interface's nudges (s2.css): .interface-hebrew .rightButtons { margin-left: -3px }, .rightButtons .readerOptions
    { margin-inline-end: 11px }, .readerOptions .int-he { margin-left: 8px } — the options box 51px with its א 19px in from its
-   left, the save button right after it (measured 2026-11-18 at 375 and 1280: א at 306, the bookmark at 338 on a 1280 panel) */
+   left, the save button right after it (measured 2026-11-18 at 375 and 1280: א at 306, the save star at 338 on a 1280 panel) */
 .options[data-he] { width: 51px; padding-inline-end: 19px; margin-inline-end: -3px; }
 
 /* The tooltip card: white, 13px Roboto, 140px wide, under the button; fades in on hover only */

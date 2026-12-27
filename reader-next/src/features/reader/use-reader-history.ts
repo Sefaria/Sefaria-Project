@@ -4,7 +4,7 @@ import { uaEvent } from "~/lib/analytics";
 import type { Viewer } from "~/lib/auth/session";
 import { beforeFirstSave, ownSettingsQuery, readAnonPrompts, welcomeBackAllowed, type PromptsSeen } from "~/lib/user/currently-learning-prompts";
 import { firstPlaceSaved, registerPendingHistory, trackHistorySave } from "~/lib/user/history-pending";
-import { beaconHistory, findSaved, saveAnonHistory, savedItemsQuery, setSaved, syncHistory, type HistoryItem, type LegacyVersions, type SavedRecord } from "~/lib/user/history";
+import { beaconHistory, findSaved, isSavedItemOf, saveAnonHistory, savedItemsQuery, setSaved, syncHistory, type HistoryItem, type LegacyVersions, type SavedRecord } from "~/lib/user/history";
 import { recentBooksChanged } from "~/lib/user/recent-books-query";
 
 /** What a panel is on, as the old getHistoryObject: the chosen verse while the sidebar is open, else the section being read. */
@@ -112,7 +112,7 @@ export function useSaved(viewer: Viewer | null, place: PanelPlace | null, onSign
       qc.setQueryData<SavedRecord[]>(savedItemsQuery(uid).queryKey, (list = []) =>
         save
           ? [created ?? { ref: p.ref, versions: p.versions, saved: true }, ...list]
-          : list.filter((s) => !(s.ref === p.ref && findSaved([s], p))),
+          : list.filter((s) => !isSavedItemOf(s, p)), // the old removeSavedItem
       );
     },
   });

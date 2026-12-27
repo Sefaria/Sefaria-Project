@@ -4,6 +4,28 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-27 — the save star, and Save to Favorites on a phone
+
+The old client's save redesign (Sefaria-Project master `33b40c2b54`, which also brought Currently Learning: that part is ported separately). Applied by `tools/apply_2026_12_27_save_star.py`.
+
+### Added
+
+- **CON-076** (new) In the single-panel (phone) layout the Tools list has "Save to Favorites" / "Saved to Favorites" (a star that fills, a check after the words once saved, `aria-pressed`), after Compare Text and before Notes. Built: shown at 842px or less, it is the panel's own Save.
+
+### Changed
+
+- **USL-011**, **USL-001** The Save icon is a star (`lucide_star.svg`, `lucide_star_filled.svg`), in the reader's bar, the site header's Saved link, the phone menu's "Saved, History & Notes" row and each item of the Saved and History pages. A saved item matches a ref given in its address form too ("Genesis.1.4-6" is the saved "Genesis 1:4-6"), for showing it saved and for removing it.
+- **SHL-074**, **SHL-062** A phone's reader bar has no Save button; the multi-panel bar keeps it.
+- **GUI-004** The Save sign-up modal: "Want to save this?", "Save passages and source sheets", "View the texts you are currently learning" (and the Hebrew). The other kinds are unchanged.
+- **USL-008**, **USL-003** The Saved / History / Notes tabs' icons are the star, history and square-pen; the Saved page's empty message names the star; the three pages say they are empty in one style (16px, upright, the muted grey).
+- **GUI-001**, **LIB-002** The phone header no longer carries the content-language toggle: the home and category pages show their own at every width, as the book page already did here.
+
+### Deliberate differences
+
+- The Tools row's star, the tabs' icons and the sign-up modal's bullets are drawn from this client's icon set (Lucide's own paths) in the text's colour, so they follow the theme; the reader's bar and the site header use the old client's image files.
+- The multi-panel bar has no hidden Save placeholder on its left: its grid centres the title without one.
+- The phone header's right-hand box is empty here until Currently Learning's history icon is built.
+
 ## 2026-12-13 — assets on a phone
 
 ### Built

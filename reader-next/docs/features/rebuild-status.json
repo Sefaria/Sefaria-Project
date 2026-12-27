@@ -745,7 +745,7 @@
  },
  "GUI-004": {
   "status": "done",
-  "note": "Modal, all eight kinds; links to the client's own auth page",
+  "note": "Modal, all eight kinds; links to the client's own auth page. Bullet icons are this client's icon set's (the Save kind: star and history), not the old white image files",
   "by": "src/ui/SignUpModal, src/ui/Modal"
  },
  "CON-011": {
@@ -1199,7 +1199,7 @@
  },
  "LIB-002": {
   "status": "done",
-  "note": "Heading, aleph/ayin content-language toggle and moderator buttons (Add Category, Reorder) built",
+  "note": "Heading, aleph/ayin content-language toggle (on the page at every width) and moderator buttons (Add Category, Reorder) built",
   "by": "src/ui/LibraryHome, src/ui/ContentLanguage, src/ui/AdminButtons, src/ui/CategoryEditor"
  },
  "LIB-005": {
@@ -1580,8 +1580,8 @@
  },
  "USL-001": {
   "status": "done",
-  "note": "Save/remove on the server, state from the saved list; sheets wait for Voices",
-  "by": "src/features/reader/use-reader-history.ts"
+  "note": "Save/remove on the server, state from the saved list (a ref matched in its normal form too); the star; sheets wait for Voices. Hidden at 842px or less, where Save to Favorites (CON-076) saves. No hidden placeholder on the left: the bar's grid centres the title",
+  "by": "src/features/reader/use-reader-history.ts, src/features/reader/TextPanel.tsx"
  },
  "USL-009": {
   "status": "done",
@@ -1590,8 +1590,8 @@
  },
  "USL-011": {
   "status": "done",
-  "note": "Save/remove on the server, state from the saved list; sheets wait for Voices",
-  "by": "src/features/reader/use-reader-history.ts"
+  "note": "Save/remove on the server, state from the saved list (a ref matched in its normal form too); the star; sheets wait for Voices",
+  "by": "src/features/reader/use-reader-history.ts, src/lib/user/history.ts, src/ui/ReaderControls"
  },
  "USL-002": {
   "status": "done",
@@ -1642,8 +1642,8 @@
   "by": "src/ui/TopicsView/TopicSearch.tsx, src/ui/TopicsView/TopicCreateForm.tsx"
  },
  "GUI-001": {
-  "status": "done",
-  "note": "Pixel parity with a phone User-Agent (scripts/parity-page.mjs)",
+  "status": "partial",
+  "note": "Hamburger and logo; no content-language toggle, as sefaria.org now. The right-hand box is empty: the Currently Learning history icon is not built",
   "by": "src/ui/SiteHeader"
  },
  "PRM-014": {
@@ -1902,7 +1902,7 @@
  },
  "USL-008": {
   "status": "partial",
-  "note": "Saved and History pages with per-item Save; the language toggle not built",
+  "note": "Saved and History pages with per-item Save; no language toggle (sefaria.org's Library no longer has one here). The tabs' star, history and square-pen icons are drawn in the tab's colour from this client's icon set. History's Texts / All activity views are not built",
   "by": "src/routes/saved.tsx, src/routes/history.tsx, src/features/user-history, src/ui/UserHistoryPage"
  },
  "USL-003": {
@@ -4219,5 +4219,10 @@
   "status": "done",
   "note": "New in this reader (no old-client equivalent), behind the findings lab",
   "by": "src/ui/FindingsView/FindingsView.tsx"
+ },
+ "CON-076": {
+  "status": "done",
+  "note": "Shown at 842px or less by CSS, as this client decides every phone layout. It is the panel's own Save (the chosen verses while the sidebar is open). Its star is this client's icon set's, drawn in the row's colour, as the other tools' icons",
+  "by": "src/ui/ConnectionsPanel/FilterRow.tsx, src/ui/ConnectionsPanel/ResourcesView.tsx, src/features/reader/TextPanel.tsx"
  }
 }

@@ -271,7 +271,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
           <div className={styles.icons}>
             <a className={styles.iconLink} href={HELP[lang]} target="_blank" rel="noopener noreferrer" aria-label={t("Help", "עזרה")} title={t("Help", "עזרה")}><img src="/icons/help_mdl.svg" alt="" width={18} height={18} /></a>
             {viewer ? (
-              <Link className={styles.iconLink} href="/saved" aria-label={t("Saved items", "שמורים")} title={t("Saved items", "שמורים")} data-testid="saved-link"><img src="/icons/bookmarkset_outline_mdl.svg" alt="" width={18} height={18} /></Link>
+              <Link className={styles.iconLink} href="/saved" aria-label={t("Saved items", "שמורים")} title={t("Saved items", "שמורים")} data-testid="saved-link"><img src="/icons/lucide_star.svg" alt="" width={18} height={18} /></Link>
             ) : (
               <Menu icon="globallanguageswitcher_mdl" label={t("Toggle Interface Language Menu", "החלפת שפת הממשק")} optionsClassName={dd.globe}>
                 <DropdownLanguageToggle next={next} lang={lang} globe />
@@ -330,7 +330,8 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
         <div className={styles.mobileCenter}>
           <A href={lib("/")} className={styles.logo}><img src={logo} alt={logoLabel} /></A>
         </div>
-        {/* a library page puts its content-language toggle here (ContentLanguage, through a portal), as the old mobile header did */}
+        {/* the bar's right-hand box: a page's own control (none now, as sefaria.org's phone header no longer has a content-language
+            toggle), then the history icon */}
         <div className={styles.mobileRight}>
           <div id={HEADER_PAGE_ACTION_ID} className={styles.mobileAction} />
           {historyDrawerButton}
@@ -360,7 +361,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
         <div className={mn.accountLinks}>
           {viewer ? (
             <>
-              <Link href="/saved" onClick={() => setMobileOpen(false)}><img src="/icons/bookmarkset_outline_mdl.svg" alt="" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
+              <Link href="/saved" onClick={() => setMobileOpen(false)}><img src="/icons/lucide_star.svg" alt="" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
               <A href={`${LIBRARY}/settings/account`}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Account Settings" he="הגדרות" /></A>
             </>
           ) : null}

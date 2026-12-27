@@ -72,6 +72,15 @@ describe("Save (toggleSavedItem)", () => {
     expect(posts.at(-1)!.items[0]).toMatchObject({ ref: "Genesis 2", action: "add_saved" });
   });
 
+  it("a passage named in its address form is the one the server saved in its normal form: shown saved, and a click removes it", async () => {
+    savedList = [{ ref: "Genesis 1:4-6", versions: {}, saved: true }, { ref: "Genesis 2", versions: {}, saved: true }];
+    const { result } = renderHook(() => useSaved(viewer, place("Genesis.1.4-6"), () => undefined), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.isSaved).toBe(true));
+    act(() => result.current.click());
+    await waitFor(() => expect(result.current.isSaved).toBe(false));
+    expect(posts.at(-1)!.items[0]).toMatchObject({ ref: "Genesis.1.4-6", action: "delete_saved" });
+  });
+
   it("signed out: a click asks to sign up, nothing is sent", async () => {
     const asked = vi.fn();
     const { result } = renderHook(() => useSaved(null, place("Genesis 1"), asked), { wrapper: wrapper() });

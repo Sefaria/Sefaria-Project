@@ -134,6 +134,8 @@ export interface ConnectionsPaneProps {
   onOpenTranslation: (v: TranslationVersion) => void;
   /** A source version's Open Text: a new panel in that version (as a translation's). */
   onOpenSource?: (v: VersionMeta) => void;
+  /** The Tools list's "Save to Favorites" on a phone: the panel's own Save state and action (USL-011), for what is selected. */
+  save?: { saved: boolean; onToggle: () => void };
   /** The texts open in every panel (each panel's chosen verse or section), for Add Connection (the old allOpenRefs). */
   allOpenRefs?: string[];
   onClose: () => void;
@@ -849,6 +851,7 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
               notesCount={notesQ.data?.length ?? 0}
               findingsCount={findingsCount}
               assetsCount={assetsLab ? selectedAssets.length : undefined}
+              saveToFavorites={props.save}
             />
             {/* the connections above came from /api/links; a cold /api/related (sheets, topics…) can end in a 504 after 15 s */}
             <PartLoad q={resourcesQ} what={RESOURCES} />
