@@ -46,7 +46,8 @@ def test_needs_scoring(sheet, expected):
     assert needs_scoring(sheet) is expected
 
 
-@pytest.mark.parametrize(("processed", "expected"), [("2026-12-01 09:59:59.1", True), ("2026-12-01 10:00:01.1", False)])
+# dateModified is in the server's time zone (Halifax, UTC-4 in December), processed_datetime is in UTC
+@pytest.mark.parametrize(("processed", "expected"), [("2026-12-01 13:59:59.1", True), ("2026-12-01 14:00:01.1", False)])
 def test_sheets_scored_before_hashes_are_compared_by_date(processed, expected):
     scoring = {"sheet": {"creativity_score": 0.5}, "processed_datetime": processed}
     assert needs_scoring(make_sheet(llm_scoring=scoring)) is expected

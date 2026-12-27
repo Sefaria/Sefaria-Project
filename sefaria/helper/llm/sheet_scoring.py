@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 from sefaria_llm_interface.sheet_scoring import SheetScoringInput, SheetScoringOutput
@@ -38,8 +39,12 @@ def needs_scoring(sheet: dict[str, Any]) -> bool:
         return True
     if scoring.get("content_hash"):
         return scoring["content_hash"] != get_scored_content_hash(sheet)
-    # Scored before hashes were saved. One date is written with "T" and the other with a space.
-    return sheet.get("dateModified", "").replace("T", " ") > scoring.get("processed_datetime", "").replace("T", " ")
+    # Scored before hashes were saved, so compare dates
+    if not (sheet.get("dateModified") and scoring.get("processed_datetime")):
+        return True
+    # save_sheet writes the server's local time, the LLM worker writes UTC
+    modified = datetime.fromisoformat(sheet["dateModified"]).astimezone(UTC)
+    return modified > datetime.fromisoformat(scoring["processed_datetime"]).replace(tzinfo=UTC)
 
 
 def _prepare_sheet_payload(result: SheetScoringOutput) -> dict[str, Any]:
