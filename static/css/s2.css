@@ -7823,6 +7823,52 @@ But not to use a display block directive that might break continuous mode for ot
   vertical-align: middle;
   margin-top: -2px;
 }
+/* The close button of the Resources panel on mobile web (ConnectionsPanelHeader) */
+.connectionsPanelClose {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: var(--spacing-xsmall); /* right in English, left in Hebrew */
+  transform: translateY(-50%);
+  width: 44px; /* minimum touch target */
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--icon-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* the icon darkens instead */
+}
+.connectionsPanelClose:active {
+  color: var(--icon-default);
+}
+@media (hover: hover) {
+  .connectionsPanelClose:hover {
+    color: var(--icon-default);
+  }
+}
+.connectionsPanelClose:focus-visible {
+  outline: var(--border-width-thick) solid var(--border-strong);
+  outline-offset: calc(-1 * var(--spacing-xsmall));
+}
+.connectionsPanelClose svg {
+  width: var(--icon-medium);
+  height: var(--icon-medium);
+}
+.dark .connectionsPanelClose {
+  color: var(--light-grey);
+}
+.dark .connectionsPanelClose:focus-visible {
+  outline-color: var(--light-grey);
+}
+/* Keeps the row of category filters from running under the close button. Padding the whole header
+   instead would push the centered "Resources" title off center. */
+.singlePanel .connectionsHeader .recentFilterSet.topFilters {
+  margin-inline-end: var(--spacing-2xlarge);
+}
 .connectionsPanel .flashMessage {
   font-size: 18px;
   color: var(--medium-grey);

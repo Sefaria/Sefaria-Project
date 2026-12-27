@@ -44,6 +44,10 @@ export class ReaderScrollPage extends HelperBase {
   }
 
 
+  private get connectionsCloseButton() {
+    return this.connectionsOverlay.getByRole('button', { name: /^(Close|סגירה)$/ });
+  }
+
   private get highlightedSegment() {
     return this.page.locator('.segment.invisibleHighlight').first();
   }
@@ -342,14 +346,32 @@ export class ReaderScrollPage extends HelperBase {
   }
 
   /**
-   * MW-009: close the connections overlay and return to normal reading.
-   * The mobile TextAndConnections overlay renders no close button — opening it
-   * pushes a history entry (?with=all), and browser Back is the designed exit
-   * (verified against the live DOM: .connectionsPanelHeader has only a title).
+   * MW-009: close the connections overlay with browser Back and return to normal
+   * reading. Opening it pushes a history entry (?with=all).
    */
   async closeConnectionsOverlay() {
     await this.page.goBack();
     await expect(this.connectionsOverlay).toBeHidden({ timeout: t(15000) });
+  }
+
+  /** MW-026: close the connections overlay with the X in its header. */
+  async tapConnectionsCloseButton() {
+    await this.connectionsCloseButton.tap();
+  }
+
+  /**
+   * MW-026: the X is a 44x44 touch target at the end of the header: right in English,
+   * left in Hebrew.
+   */
+  async expectConnectionsCloseButtonAtHeaderEnd(side: 'left' | 'right') {
+    await expect(this.connectionsCloseButton).toBeVisible({ timeout: t(10000) });
+    const button = await this.connectionsCloseButton.boundingBox();
+    const header = await this.connectionsOverlay.locator('.connectionsHeader').boundingBox();
+    expect(button.width).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    const gap = side === 'left' ? button.x - header.x : header.x + header.width - (button.x + button.width);
+    expect(gap, `distance of the close button from the ${side} edge`).toBeGreaterThanOrEqual(0);
+    expect(gap, `distance of the close button from the ${side} edge`).toBeLessThan(20);
   }
 
   async expectConnectionsClosed() {
