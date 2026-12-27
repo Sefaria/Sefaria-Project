@@ -118,7 +118,7 @@ spec:
       enabled: true
       resources:
         requests:
-          memory: "1Gi"
+          memory: "6Gi"  # same as prod; the workers use about 7.7Gi, and at 1Gi one was evicted from a full node
           cpu: "500m"
         limits:
           memory: "8Gi" # same as prod; at 6Gi both workers were OOMKilled while loading the linker
