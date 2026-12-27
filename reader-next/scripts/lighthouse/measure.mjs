@@ -6,6 +6,7 @@
 //   --pages /Genesis.1,/texts    only these pages             --runs <n>     runs per page (default 3; the median counts)
 //   --no-build                   measure dist/ as it is       --out <file>   write the JSON summary there
 //   --desktop                    Lighthouse's desktop preset (not comparable with the baseline: prints only)
+//   --hebrew                     the Hebrew interface (likewise prints only)
 //   --reports <dir>              keep each run's full Lighthouse report
 //
 // The pages are served by server/index.mjs with the API replayed from e2e/.cassette (node scripts/cassette/bundle.mjs fetch), behind
@@ -86,7 +87,7 @@ async function answers(p, url, what) {
 }
 
 /** The cassette, the reader's server and the front, on free ports. */
-async function serve() {
+export async function serve() {
   if (!existsSync(join(ROOT, "e2e/.cassette"))) throw new Error("no recordings in e2e/.cassette: run `node scripts/cassette/bundle.mjs fetch`");
   const apiPort = await freePort();
   const appPort = await freePort();
@@ -145,15 +146,26 @@ const CHROME_FLAGS = [
   "--mute-audio",
   "--use-mock-keychain",
   "--password-store=basic",
+  // Chromium refuses to start as root with its sandbox on, and containers usually run as root. It only ever loads this build's pages.
+  ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
 ];
 
+/** Sets the interface-language cookie in the browser Lighthouse is about to use (it clears caches before a run, not cookies). */
+async function hebrewInterface(port, url) {
+  const { chromium: c } = await import("playwright");
+  const browser = await c.connectOverCDP(`http://127.0.0.1:${port}`);
+  await browser.contexts()[0].addCookies([{ name: "interfaceLang", value: "hebrew", url: new URL(url).origin }]);
+  await browser.close(); // disconnects; the browser stays
+}
+
 /** One Lighthouse run in a fresh browser with an empty profile. */
-async function lighthouse(chromePath, url, { desktop, report }) {
+async function lighthouse(chromePath, url, { desktop, hebrew, report }) {
   const dir = mkdtempSync(join(tmpdir(), "reader-lighthouse-"));
   const port = await freePort();
   const chrome = start(chromePath, [...CHROME_FLAGS, `--remote-debugging-port=${port}`, `--user-data-dir=${join(dir, "profile")}`, "about:blank"]);
   try {
     await answers(chrome, `http://127.0.0.1:${port}/json/version`, "Chromium");
+    if (hebrew) await hebrewInterface(port, url);
     const out = join(dir, "report.json");
     await run(`Lighthouse on ${url}`, "npx", [
       "-y",
@@ -180,13 +192,25 @@ async function lighthouse(chromePath, url, { desktop, report }) {
 const summarize = (results) => Object.fromEntries(Object.entries(results).map(([page, r]) => [page, { median: medianRun(r), runs: r }]));
 
 /**
- * Builds (unless told not to), serves and measures; resolves to the summary. `enough` is asked after each round, with the pages so
- * far, whether the remaining runs can be skipped.
+ * Up to `runs` rounds of `runPage(page, round)` over the pages. Round by round, so a busy spell on the machine touches every page once
+ * instead of one page three times. `enough` is asked after each round, with the pages so far, whether the remaining ones can be skipped.
  */
-export async function measure({ pages = PAGES, runs = 3, build = true, desktop = false, reports, log = () => {}, enough = () => false } = {}) {
-  if (build) {
+export async function rounds({ pages, runs, runPage, enough = () => false }) {
+  const results = Object.fromEntries(pages.map((p) => [p, []]));
+  for (let i = 1; i <= runs; i++) {
+    for (const page of pages) results[page].push(await runPage(page, i));
+    if (enough({ pages: summarize(results) })) break;
+  }
+  return summarize(results);
+}
+
+export const build = () => run("the build", "npm", ["run", "build"]);
+
+/** Builds (unless told not to), serves and measures; resolves to the summary. `enough`: see {@link rounds}. */
+export async function measure({ pages = PAGES, runs = 3, build: fresh = true, desktop = false, hebrew = false, reports, log = () => {}, enough } = {}) {
+  if (fresh) {
     log("building");
-    await run("the build", "npm", ["run", "build"]);
+    await build();
   }
   if (!existsSync(join(ROOT, "dist/server/server.js"))) throw new Error("no build in dist/: run `npm run build`");
   const chromePath = await chromium();
@@ -195,17 +219,17 @@ export async function measure({ pages = PAGES, runs = 3, build = true, desktop =
   try {
     log("warming up");
     await warmUp(site.origin, pages);
-    const results = Object.fromEntries(pages.map((p) => [p, []]));
-    // round by round, so a busy spell on the machine touches every page once instead of one page three times
-    for (let i = 0; i < runs; i++) {
-      for (const page of pages) {
-        const report = reports && join(reports, `${page.replace(/\W+/g, "_")}-${i + 1}.json`);
-        const r = await lighthouse(chromePath, site.origin + page, { desktop, report });
-        results[page].push(r);
-        log(`run ${i + 1}/${runs}  ${page}  score ${r.score}  LCP ${r.lcp} ms  TBT ${r.tbt} ms`);
-      }
-      if (enough({ pages: summarize(results) })) break;
-    }
+    const measured = await rounds({
+      pages,
+      runs,
+      enough,
+      runPage: async (page, i) => {
+        const report = reports && join(reports, `${page.replace(/\W+/g, "_")}-${i}.json`);
+        const r = await lighthouse(chromePath, site.origin + page, { desktop, hebrew, report });
+        log(`run ${i}/${runs}  ${page}  score ${r.score}  LCP ${r.lcp} ms  TBT ${r.tbt} ms`);
+        return r;
+      },
+    });
     const misses = await site.misses();
     if (misses.length) throw new Error(`the pages asked for API answers that are not recorded, so their numbers are not real:\n  ${misses.join("\n  ")}`);
     return {
@@ -213,7 +237,7 @@ export async function measure({ pages = PAGES, runs = 3, build = true, desktop =
       profile: desktop ? "desktop" : "mobile",
       measured: new Date().toISOString().slice(0, 10),
       differsFromProduction: DIFFERENCES,
-      pages: summarize(results),
+      pages: measured,
     };
   } finally {
     site.close();
@@ -237,20 +261,21 @@ async function main() {
       reports: { type: "string" },
       write: { type: "boolean", default: false },
       desktop: { type: "boolean", default: false },
+      hebrew: { type: "boolean", default: false },
       "no-build": { type: "boolean", default: false },
     },
   });
   const runs = Number(o.runs);
   if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs takes a whole number");
-  if (o.write && (o.desktop || o.pages || runs < 5)) throw new Error("--write needs every page on the phone profile and --runs 5 or more (the tolerance comes from the runs)");
-  const summary = await measure({ pages: o.pages?.split(","), runs, build: !o["no-build"], desktop: o.desktop, reports: o.reports, log: (m) => console.error(m) });
+  if (o.write && (o.desktop || o.hebrew || o.pages || runs < 5)) throw new Error("--write needs every page on the phone profile in the English interface and --runs 5 or more (the tolerance comes from the runs)");
+  const summary = await measure({ pages: o.pages?.split(","), runs, build: !o["no-build"], desktop: o.desktop, hebrew: o.hebrew, reports: o.reports, log: (m) => console.error(m) });
   if (o.out) writeFileSync(o.out, JSON.stringify(summary, null, 2) + "\n");
   console.log(`\n${table(summary.pages)}\n\nDiffers from production: ${DIFFERENCES.join("; ")}.`);
   if (o.write) {
     for (const p of Object.values(summary.pages)) p.tolerance = tolerances(p.runs);
     writeFileSync(BASELINE, JSON.stringify(summary, null, 2) + "\n");
     console.log(`\nwrote ${BASELINE}`);
-  } else if (!o.desktop && existsSync(BASELINE)) {
+  } else if (!o.desktop && !o.hebrew && existsSync(BASELINE)) {
     const { worse, better, notes } = compare(readBaseline(), summary);
     for (const n of notes) console.log(`note: ${n}`);
     if (better.length) console.log(`\nbetter than the baseline:\n  ${better.map(describe).join("\n  ")}`);

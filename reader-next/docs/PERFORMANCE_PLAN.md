@@ -207,6 +207,29 @@ Transferred bytes varied by less than 0.1%; their tolerance is 1%.
 
 ### Step 0b: the hook (done 2026-12-27)
 
-`.claude/hooks/reader-lighthouse.sh`. Tried on this branch: nothing changed (exits within a second), 200 KB of JS added to the root chunk
-(caught on all three pages, exit 2, once per state), a harmless change (passes in about a minute), a broken build and an exceeded
-time budget (one line, the turn ends).
+`.claude/hooks/reader-lighthouse.sh`, set in the shared `.claude/settings.json`: **it runs for everyone who uses Claude Code in this
+repository**, though it measures only when a turn changed the reader's build inputs. To switch it off for yourself, put
+`{ "env": { "READER_LIGHTHOUSE_HOOK": "0" } }` in `.claude/settings.local.json`. Whether it stays in the shared settings is the owner's
+decision when this branch is merged.
+
+One run per page ends the check when nothing is beyond its tolerance. Otherwise up to three are run, and the median decides: one noisy
+run raises no alarm. A page whose own baseline runs differ by more than 450 ms on FCP, LCP or Speed Index is not judged on that metric,
+and the output says so. Today that is the sidebar page's LCP (±750 ms); it is still judged on score, FCP, TBT, sizes and requests.
+
+Tried after those changes, on a scratch copy of this branch with a baseline measured on the same machine (a Linux container, slower than
+the one the committed baseline comes from):
+
+| Case | Result |
+| --- | --- |
+| The branch as it is | passes, 97 s; the first round was beyond tolerance, the median of two was not |
+| Nothing changed since | passes, under 1 s |
+| 200 KB of JS added to the root chunk | exit 2 after 136 s: `/Genesis.1` 61 to 58, sidebar 53 to 47, `/texts` 72 to 68, naming the changed file |
+| The same state again | passes, not reported twice |
+| The change undone | passes, under 1 s |
+| A comment added | passes, 96 s |
+
+A broken build and an exceeded time budget (one line, the turn ends) were tried before those changes only. The hook has been run as a
+script, not yet by Claude Code itself.
+
+On a machine much slower than the baseline's (CPU benchmark under 75% of it) only sizes and request counts are compared, and where
+Typekit or the Library Assistant are blocked the sizes come out smaller than the baseline's.
