@@ -183,6 +183,21 @@ entries:
     version: 0.100.1-designapi-keys-limits-ui-166ab1c.1
   - apiVersion: v2
     appVersion: v8.7.0
+    created: "2026-12-27T07:34:42.74527556Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: 76396bc8d36d1997d9e622423dcdbbd0588fffec462ff67a123dec254e71fa97
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.100.1-chorerobots-txt-exasearchbot-api-62f19d3.1.tgz
+    version: 0.100.1-chorerobots-txt-exasearchbot-api-62f19d3.1
+  - apiVersion: v2
+    appVersion: v8.7.0
     created: "2026-12-24T14:47:48.770136435Z"
     description: Chart to deploy complete Sefaria environment
     digest: 9a23bccb6bce8fa5cc4d7750fd2a1510c6050440cda94bce2db866b43ce9c292
@@ -28665,4 +28680,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-27T07:14:44.01669998Z"
+generated: "2026-12-27T07:34:42.741130075Z"
