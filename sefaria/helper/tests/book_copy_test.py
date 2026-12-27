@@ -543,6 +543,28 @@ def test_import_is_a_dry_run_unless_told_to_execute(importer):
     assert dst[bc.RUNS].count_documents({}) == 0
 
 
+def test_latest_takes_the_cauldrons_newest_export_and_names_it_for_the_real_run(importer, monkeypatch):
+    from types import SimpleNamespace
+
+    from sefaria.google_storage_manager import GoogleStorageManager
+
+    run, path, _ = importer
+    names = ["new-20261201-100000", "new-20261203-090000", "new-shmuel-20261227-163505", "new-kehati"]
+    blobs = [SimpleNamespace(name=f"book_copy/{n}.bson.gz") for n in names]
+    listing = SimpleNamespace(list_blobs=lambda prefix: [b for b in blobs if b.name.startswith(prefix)])
+    monkeypatch.setattr(GoogleStorageManager, "get_bucket", lambda name: listing)
+    bundle = bc.read_bundle(path)
+    monkeypatch.setattr(bc, "read_bundle", lambda file: bundle)
+    monkeypatch.setenv("BOOK_COPY_BUCKET", "bkt")
+    monkeypatch.setenv("BOOK_COPY_LAUNCHER", "run.sh prod production")
+
+    output = run("--latest", "new")
+
+    assert "run.sh prod production import_books gs://bkt/book_copy/new-20261203-090000.bson.gz --execute" in output
+    with pytest.raises(CommandError, match="no exports from other"):
+        run("--latest", "other")
+
+
 def test_import_then_undo(importer):
     run, path, dst = importer
     before = {c: dst[c].count_documents({}) for c in bc.INSERT_ORDER}

@@ -6,7 +6,6 @@ need, to one file for `import_books` on prod. Changes nothing here. How to run i
     ./manage.py export_books --titles "Book A" "Book B" --out /tmp/books.bson.gz
 """
 
-import datetime
 import os
 
 from django.core.management.base import BaseCommand, CommandError
@@ -29,7 +28,7 @@ class Command(BaseCommand):
         env, bucket = os.environ.get("ENV_NAME", "local"), os.environ.get("BOOK_COPY_BUCKET")
         if not (out or bucket):
             raise CommandError("give --out, or set BOOK_COPY_BUCKET (bookCopy.bucket in the Helm values)")
-        out = out or f"gs://{bucket}/book_copy/{env}-{datetime.datetime.now():%Y%m%d-%H%M%S}.bson.gz"
+        out = out or f"gs://{bucket}/{book_copy.export_name(env)}"
 
         from sefaria.helper import book_export  # loads the library
         from sefaria.system.database import db
@@ -44,4 +43,8 @@ class Command(BaseCommand):
         docs = book_copy.collect(books, db)
         self.stdout.write(f"documents: { {coll: len(d) for coll, d in docs.items()} }")
         book_copy.write_bundle(out, env, books, docs)
-        self.stdout.write(self.style.SUCCESS(f"Now, on prod: import_books {out}"))
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Next, a dry run on prod:\n  scripts/k8s/run-book-copy.sh prod production import_books {out}"
+            )
+        )

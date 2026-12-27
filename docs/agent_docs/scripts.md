@@ -79,7 +79,7 @@ Two Django management commands, each run as a Kubernetes job inside its own clus
 # 1. In the cauldron: validate the books and write them to one file in a private bucket. Changes nothing.
 scripts/k8s/run-book-copy.sh dev <cauldron> export_books --category "A/B/C"      # or --titles "X" "Y"
 # 2. In prod: a dry run, then the real thing (~90 minutes, most of it waiting between pods)
-scripts/k8s/run-book-copy.sh prod production import_books gs://<bucket>/<file>
+scripts/k8s/run-book-copy.sh prod production import_books --latest <cauldron>
 scripts/k8s/run-book-copy.sh prod production import_books gs://<bucket>/<file> --execute
 # Later
 scripts/k8s/run-book-copy.sh prod production import_books --list
@@ -87,7 +87,8 @@ scripts/k8s/run-book-copy.sh prod production import_books --resume <run>        
 scripts/k8s/run-book-copy.sh prod production import_books --undo <run> --execute  # remove what a run inserted
 ```
 
-The script only starts the job and shows its log; closing it, or the laptop, doesn't stop the job. To rehearse,
+Run the script with no arguments for every option. The dry run ends with the `--execute` command for the exact file
+it checked (step 2 above), so a newer export can't slip in between. The script only starts the job and shows its log; closing it, or the laptop, doesn't stop the job. To rehearse,
 import into another cauldron (`dev <other cauldron> import_books ...`).
 
 **Setup, once:** `cronJobs.bookCopy.enabled: true` and `cronJobs.bookCopy.bucket` in the Helm values of the

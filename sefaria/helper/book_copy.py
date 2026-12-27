@@ -75,6 +75,9 @@ class BookCopyError(Exception):
 # --- the bundle: a gzipped stream of BSON entries {"kind", ...}, so documents move exactly as they are ---
 
 
+EXPORTS = "book_copy"  # the bucket's folder
+
+
 def collect(books, db):
     """What the bundle carries for `books` ({title: info}, from book_export.check_book): the raw documents."""
     valid = {title: info for title, info in books.items() if not info["errors"]}
@@ -129,6 +132,23 @@ def read_bundle(path):
     if not complete:
         raise BookCopyError(f"{path} is incomplete; export the books again")
     return bundle
+
+
+def export_name(source):
+    """Where in the bucket an export from `source` (a cauldron) goes; latest_export finds it by this name."""
+    return f"{EXPORTS}/{source}-{datetime.datetime.now(datetime.UTC):%Y%m%d-%H%M%S}.bson.gz"
+
+
+def latest_export(bucket, source):
+    """gs:// URL of the newest export from `source`. Matches the whole name: "new" is not "new-shmuel"."""
+    from sefaria.google_storage_manager import GoogleStorageManager
+
+    pattern = re.compile(rf"{EXPORTS}/{re.escape(source)}-\d{{8}}-\d{{6}}\.bson\.gz")
+    blobs = GoogleStorageManager.get_bucket(bucket).list_blobs(prefix=f"{EXPORTS}/{source}-")
+    names = [b.name for b in blobs if pattern.fullmatch(b.name)]
+    if not names:
+        raise BookCopyError(f"no exports from {source} in gs://{bucket}/{EXPORTS}/")
+    return f"gs://{bucket}/{max(names)}"
 
 
 def _blob(url):

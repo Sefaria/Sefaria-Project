@@ -4,6 +4,7 @@ a time so they learn the books. Runs as a job in the cluster. How to run it: doc
 
     ./manage.py import_books gs://<bucket>/<file>              # dry run: what would go in, and what can't
     ./manage.py import_books gs://<bucket>/<file> --execute
+    ./manage.py import_books --latest <cauldron>               # its newest export, instead of a file name
     ./manage.py import_books --list                            # past runs
     ./manage.py import_books --resume <run>                    # finish a run that stopped part way
     ./manage.py import_books --undo <run> [--execute]          # remove what a run inserted
@@ -26,6 +27,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         what = parser.add_mutually_exclusive_group(required=True)
         what.add_argument("file", nargs="?", help="the file export_books wrote")
+        what.add_argument("--latest", metavar="CAULDRON", help="that cauldron's newest export in BOOK_COPY_BUCKET")
         what.add_argument("--undo", metavar="RUN", help="remove the books that run inserted")
         what.add_argument("--resume", metavar="RUN", help="finish a run that stopped part way")
         what.add_argument("--list", action="store_true", help="list past runs")
@@ -35,7 +37,11 @@ class Command(BaseCommand):
         self.stdout.write(message)
         self.stdout.flush()
 
-    def handle(self, *args, file, undo, resume, execute, **options):
+    def command(self, arguments):
+        """The full command to paste: through the launcher, if it started this job."""
+        return f"\n  {os.environ.get('BOOK_COPY_LAUNCHER', './manage.py')} import_books {arguments}"
+
+    def handle(self, *args, file, latest, undo, resume, execute, **options):
         from sefaria.system.database import db
 
         self.db, self.env = db, os.environ.get("ENV_NAME", "local")
@@ -50,6 +56,12 @@ class Command(BaseCommand):
             elif undo:
                 self.undo(undo, execute)
             else:
+                if latest:
+                    bucket = os.environ.get("BOOK_COPY_BUCKET")
+                    if not bucket:
+                        raise CommandError("--latest needs BOOK_COPY_BUCKET (bookCopy.bucket in the Helm values)")
+                    file = book_copy.latest_export(bucket, latest)
+                    self.log(f"Newest export from {latest}: {file}")
                 self.copy(file, execute)
         except book_copy.BookCopyError as e:
             raise CommandError(str(e))
@@ -73,7 +85,7 @@ class Command(BaseCommand):
         if not plan.books:
             raise book_copy.BookCopyError("nothing to copy")
         if not execute:
-            self.log("Dry run: nothing was inserted. Run again with --execute.")
+            self.log(f"Dry run: nothing was inserted. To insert exactly this:{self.command(f'{file} --execute')}")
             return
         if not self.db.client.admin.command("hello").get("isWritablePrimary"):
             raise book_copy.BookCopyError("Mongo is not a writable primary here; nothing was inserted")
@@ -91,7 +103,7 @@ class Command(BaseCommand):
             refresher(run).go(expect_present=True, done_status="done")
         finally:
             run.release()
-        self.log(f"Done. If the books look wrong on the site: --undo {run.id} --execute")
+        self.log(f"Done. If the books look wrong on the site:{self.command(f'--undo {run.id}')}")
 
     def undo(self, run_id, execute):
         run = book_copy.Run(self.db, run_id)
@@ -108,7 +120,7 @@ class Command(BaseCommand):
             self.log(f"keeping, used outside this run: {', '.join(plan.kept_names)}")
         self.log(f"to delete: { {coll: len(ids) - len(plan.keep.get(coll, [])) for coll, ids in inserted.items()} }")
         if not execute:
-            self.log("Dry run: nothing was deleted. Run again with --execute.")
+            self.log(f"Dry run: nothing was deleted. To delete these:{self.command(f'--undo {run_id} --execute')}")
             return
         refresher = self.refresher()
         run.claim()
