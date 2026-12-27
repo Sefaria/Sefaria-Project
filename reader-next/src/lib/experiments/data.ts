@@ -5,7 +5,7 @@
  * would refuse anyway (a bad key, a value over the size limit) without a request. Every call rejects with an ExperimentDataError
  * whose `code` is the server's error code (`signin_required`, `not_enrolled`, `no_data`, `too_large`, `too_many_keys`, …).
  *
- * @feature SHL-100 Reader experiments: saving (the data store)
+ * @feature SHL-107 Reader experiments: saving (the data store)
  */
 import { deleteRequest, putJson, sameOrigin, type PostResult } from "~/lib/auth/http";
 import { dataRoute } from "./api";

@@ -1,4 +1,4 @@
-// @feature SHL-099 Reader experiments: the leaderboard and votes
+// @feature SHL-106 Reader experiments: the leaderboard and votes
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { InterfaceLangProvider } from "~/lib/i18n/interface-lang";

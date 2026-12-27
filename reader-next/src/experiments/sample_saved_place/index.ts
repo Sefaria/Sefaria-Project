@@ -3,7 +3,7 @@
  * (`host.data`). It proves the data routes, their rules and that a value survives a reload and another browser (Reader Experiments,
  * phase 2). Kept in `draft` in the catalogue; it needs an account (it stores data).
  *
- * @feature SHL-100 Reader experiments: saving (the data store)
+ * @feature SHL-107 Reader experiments: saving (the data store)
  */
 import type { ExperimentModule } from "~/lib/experiments/types";
 import { reactSlot } from "~/lib/experiments/react-slot";

@@ -4,7 +4,7 @@
  * null (hidden at the source), and sorting treats a hidden count as 0. Most loved uses the server's `loved_rank` (the raw Wilson
  * bound would give away hidden vote counts, so only staff receive it).
  *
- * @feature SHL-099 Reader experiments: the leaderboard and votes
+ * @feature SHL-106 Reader experiments: the leaderboard and votes
  */
 import type { Experiment } from "./catalogue";
 import type { Sort } from "./sort";

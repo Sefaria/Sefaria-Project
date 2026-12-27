@@ -19,7 +19,7 @@ const codeOf = (e: unknown) => (e && typeof e === "object" && "code" in e && typ
  * The side panel of the sample experiment that saves: Mark my place keeps the section open in this panel (one value, `place`, in the
  * experiment's data store); Go there brings the reader back to it, on this browser or another one; Clear forgets it.
  *
- * @feature SHL-100 Reader experiments: saving (the data store)
+ * @feature SHL-107 Reader experiments: saving (the data store)
  */
 export function SavedPlace({ host, panelId }: SlotProps) {
   const [ref, setRef] = useState(() => sectionOf(host, panelId));

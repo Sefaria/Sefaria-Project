@@ -2,7 +2,7 @@
  * The one value the sample "Mark my place" experiment saves: where the reader marked, as the section's ref and the reader's own address
  * at that moment. Parsing is strict (a value the experiment did not write is ignored).
  *
- * @feature SHL-100 Reader experiments: saving (the data store)
+ * @feature SHL-107 Reader experiments: saving (the data store)
  */
 export const PLACE_KEY = "place";
 

@@ -303,7 +303,7 @@ test.describe("reader experiments", () => {
 
   // ── phase 2: the leaderboard, votes, saving ────────────────────────────────────────────────────────────────────────────────
 
-  // @feature SHL-099 Reader experiments: the leaderboard and votes
+  // @feature SHL-106 Reader experiments: the leaderboard and votes
   test("the leaderboard: ranks with three live, counts below 10 hidden, the order in ?sort=, Vote signed out asks for an account", async ({ page }) => {
     const day = 86_400_000;
     const rows = [
@@ -344,7 +344,7 @@ test.describe("reader experiments", () => {
     await expect(page.getByRole("dialog").locator(`a[href*="${back}"]`).first()).toBeVisible();
   });
 
-  // @feature SHL-099 Reader experiments: the leaderboard and votes
+  // @feature SHL-106 Reader experiments: the leaderboard and votes
   test("back from sign-up with ?vote=: cast when enrolled, else told to try it first; the address is cleaned", async ({ page }) => {
     await signIn(page);
     const enrolled = { aaa_one: true, bbb_two: false };
@@ -380,7 +380,7 @@ test.describe("reader experiments", () => {
     await page.route(/\/api\/user_stats\/7/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ name: "Reader", isStaff: false }) }));
   };
 
-  // @feature SHL-099 Reader experiments: the leaderboard and votes
+  // @feature SHL-106 Reader experiments: the leaderboard and votes
   test("enrolled: Vote is a toggle, sent to the server, the count from the refetched catalogue", async ({ page }) => {
     await signIn(page);
     const state = { voted: false, votes: 11 };
@@ -407,7 +407,7 @@ test.describe("reader experiments", () => {
     expect((await events(page)).filter((e) => e.name === "experiment_vote_changed").map((e) => e.params?.voted)).toEqual([true, false]);
   });
 
-  // @feature SHL-100 Reader experiments: saving (the data store)
+  // @feature SHL-107 Reader experiments: saving (the data store)
   test("the sample that saves: a marked place survives a reload and another browser", async ({ page, browser }) => {
     const SAVES = "sample_saved_place";
     const store = new Map<string, unknown>();
@@ -454,7 +454,7 @@ test.describe("reader experiments", () => {
     await other.close();
   });
 
-  // @feature SHL-097 Reader experiments: the experiment bar
+  // @feature SHL-104 Reader experiments: the experiment bar
   test("an experiment ending within 14 days says so on the bar", async ({ page, context }) => {
     const ends = new Date(Date.now() + 5 * 86_400_000);
     await serveCatalogue(page, { row: row({ ends_at: ends.toISOString() }) });

@@ -1,5 +1,5 @@
-// @feature SHL-099 Reader experiments: the leaderboard and votes
-// @feature SHL-100 Reader experiments: saving (the data store)
+// @feature SHL-106 Reader experiments: the leaderboard and votes
+// @feature SHL-107 Reader experiments: saving (the data store)
 import { describe, expect, it, vi } from "vitest";
 import { adaptExperiment, type Experiment } from "./catalogue";
 import { createDataStore, DATA_MAX_VALUE_BYTES, ExperimentDataError } from "./data";

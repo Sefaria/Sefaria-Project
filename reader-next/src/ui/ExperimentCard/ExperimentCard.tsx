@@ -87,7 +87,7 @@ const pct = (share: number, he: boolean) => `${Math.round(share * 100).toLocaleS
  * "Tried by 1,200 · 25% came back · 56 votes", leaving out every count the server hid (below 10). When it hid them all (a new
  * experiment, few readers yet) the line says "New" in their place. Staff also see the up and down ratings.
  *
- * @feature SHL-099 Reader experiments: the leaderboard and votes
+ * @feature SHL-106 Reader experiments: the leaderboard and votes
  */
 export function ExperimentStatsLine({ tried, cameBackShare, votes, up, down, sayNew = true }: ExperimentStatsLineProps) {
   const parts: ReactNode[] = [];
@@ -133,7 +133,7 @@ export interface VoteButtonProps {
  * Vote on an experiment: a toggle (`aria-pressed`) whose label carries the count. Disabled while the request is pending; there is no
  * optimistic count (the page refetches the catalogue after a vote).
  *
- * @feature SHL-099 Reader experiments: the leaderboard and votes
+ * @feature SHL-106 Reader experiments: the leaderboard and votes
  */
 export function VoteButton({ voted, count, pending, disabled, hint, onToggle }: VoteButtonProps) {
   const he = useInterfaceLang() === "hebrew";

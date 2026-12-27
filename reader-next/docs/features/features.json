@@ -3451,7 +3451,7 @@
   "refs": []
  },
  {
-  "id": "SHL-099",
+  "id": "SHL-106",
   "area": "reader-shell",
   "group": "Reader experiments",
   "name": "The leaderboard and votes",
@@ -3471,7 +3471,7 @@
   "refs": []
  },
  {
-  "id": "SHL-100",
+  "id": "SHL-107",
   "area": "reader-shell",
   "group": "Reader experiments",
   "name": "Saving: an experiment's data store",

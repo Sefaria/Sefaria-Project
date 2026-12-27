@@ -5,7 +5,7 @@
  * section the reader already has costs no request.
  *
  * @feature SHL-103 Reader experiments: modules, slots and the host
- * @feature SHL-100 Reader experiments: saving (the data store)
+ * @feature SHL-107 Reader experiments: saving (the data store)
  */
 import { useEffect, useMemo, useRef } from "react";
 import { useRouter } from "@tanstack/react-router";

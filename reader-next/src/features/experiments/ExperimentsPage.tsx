@@ -7,8 +7,8 @@
  * experiments this account is in. Signed out, Vote asks for an account and carries the vote through the sign-up's return address
  * (`?vote=<slug>`): back on the page it is cast if the account is in that experiment, else the page says to try it first.
  *
- * @feature SHL-098 Reader experiments: the Experiments page, feedback and the exit prompt
- * @feature SHL-099 Reader experiments: the leaderboard and votes
+ * @feature SHL-105 Reader experiments: the Experiments page, feedback and the exit prompt
+ * @feature SHL-106 Reader experiments: the leaderboard and votes
  */
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
