@@ -3,12 +3,16 @@ GET /api/library-assistant (reader/views.py library_assistant_api): the new read
 and eligibility, the same rule and token as base_props.
 """
 
+from unittest.mock import patch
+
 from django.test import TestCase
 
 from reader.conftest import create_test_user, purge_test_profiles
-from reader.views import CHATBOT_USER_ID_SECRET as SECRET  # the value the view signs with (imported at module load)
 from sefaria.helper import library_assistant
 from sefaria.utils.chatbot import get_user_id_from_chatbot_user_token
+
+# The view signs with reader.views.CHATBOT_USER_ID_SECRET, and no token is issued where that is unset (CI). The test sets its own.
+SECRET = "library-assistant-api-test-secret"
 
 
 class LibraryAssistantApiTest(TestCase):
@@ -33,6 +37,7 @@ class LibraryAssistantApiTest(TestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(self.url).json()["userToken"], None)
 
+    @patch("reader.views.CHATBOT_USER_ID_SECRET", SECRET)
     def test_signed_in_with_the_assistant_gets_a_token_naming_them(self):
         library_assistant.set_enabled(self.user, True)
         self.client.force_login(self.user)

@@ -265,6 +265,18 @@ def _address_id_of_link(key):
         return None
 
 
+def account_of_link(key):
+    """
+    The id of the account an emailed link was sent to, or None if we didn't sign it or its address is gone. Only for
+    analytics: the link pages need no login, and this ties a visit to them to the account (the id GA already gets as
+    user_id for signed-in users).
+    """
+    pk = _address_id_of_link(key)
+    if pk is None:
+        return None
+    return EmailAddress.objects.filter(pk=pk).values_list("user_id", flat=True).first()
+
+
 def address_of_link(key):
     """The address an emailed link was sent for, or None if we didn't sign it or the address is gone."""
     pk = _address_id_of_link(key)
@@ -529,11 +541,14 @@ def require_developer(request):
     return profile
 
 
-def require_verified_developer(request):
-    """Developer settings were set up and the current account email is verified: needed to add projects and keys."""
+def require_verified_developer(request, message="Confirm your email address to create projects and keys."):
+    """
+    Developer settings were set up and the current account email is verified: needed to add projects and keys,
+    and to submit a project to Powered by.
+    """
     profile = require_developer(request)
     if not account_verified(request):
-        raise PermissionError("Confirm your email address to create projects and keys.")
+        raise PermissionError(message)
     return profile
 
 
@@ -642,6 +657,9 @@ def mark_confirmation_sent(user, sent):
 # --- Projects ----------------------------------------------------------------
 
 
+WEBSITE_REQUIRED_ERROR = "Add the project's website to make it public."
+
+
 def clean_project_fields(data):
     if not isinstance(data, dict):
         raise InputError("The project must be a JSON object.")
@@ -672,6 +690,9 @@ def clean_project_fields(data):
                 raise ValidationError("not a public host name")
         except ValidationError:
             raise InputError("The website is not a valid web address.")
+    elif fields["visibility"] == "public":
+        # Public projects are listed on Powered by Sefaria, and a listing links to the project.
+        raise InputError(WEBSITE_REQUIRED_ERROR)
     if fields["contactEmail"]:
         try:
             validate_email(fields["contactEmail"])
@@ -770,8 +791,10 @@ def _apply_fields(project, fields):
 def _set_visibility(project, visibility):
     """
     Public is the owner's consent to be listed on Powered by Sefaria; private sets request_not_to_publish,
-    which also unpublishes (Project.save). Only staff publish, so a project made public again stays
-    unlisted until staff republish it.
+    which also unpublishes (Project.save).
+
+    Going public only submits the project: it stays unlisted until staff review it and publish it in the admin.
+    A project already public keeps whatever staff decided.
     """
     if visibility == "public":
         project.request_not_to_publish = False
@@ -794,7 +817,8 @@ def _lock_owned_project(user, project_id):
     project edits and deletion of one project run one at a time. Call inside transaction.atomic().
 
     The profile is read only after the lock is held: one joined into the locking query can be the version from
-    before the edit this lock waited for, since Postgres re-checks only the locked row.
+    before the edit this lock waited for, since Postgres re-checks only the locked row. The profile's row is locked
+    too: staff publish it in the admin without touching the API project, and a save here writes every column.
     """
     try:
         api_project = ApiProject.objects.select_for_update().get(
@@ -802,7 +826,7 @@ def _lock_owned_project(user, project_id):
         )
     except (ApiProject.DoesNotExist, ValueError):
         raise LookupError("No such project.")
-    api_project.profile = Project.objects.get(pk=api_project.profile_id)
+    api_project.profile = Project.objects.select_for_update().get(pk=api_project.profile_id)
     return api_project
 
 
@@ -826,9 +850,21 @@ def _unpublish(profile):
     profile.save()
 
 
+def _after_submission(on_submitted, api_project):
+    """Calls on_submitted(api_project_id, submitted_at) once the transaction commits."""
+    if on_submitted is None:
+        return
+    api_project_id, submitted_at = api_project.id, timezone.now()
+    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at))
+
+
 @transaction.atomic
-def create_project(user, data):
-    """Creates the profile of a settings-made project and its API project. Returns the API project."""
+def create_project(user, data, on_submitted=None):
+    """
+    Creates the profile of a settings-made project and its API project. Returns the API project.
+    A public project is submitted for review: it stays unlisted until staff publish it, and on_submitted runs
+    after commit, with or without the publish form's answers, so none waits unseen.
+    """
     fields = clean_project_fields(data)
     _check_project_limit(user)
     profile = Project(
@@ -837,23 +873,29 @@ def create_project(user, data):
         creator=user.get_full_name(),
         creator_email=user.email,
         request_not_to_publish=fields["visibility"] != "public",
+        is_published=False,
     )
     _apply_fields(profile, fields)
     profile.save()
-    return ApiProject.objects.create(profile=profile, owner=user, contact_email=fields["contactEmail"] or "")
+    api_project = ApiProject.objects.create(profile=profile, owner=user, contact_email=fields["contactEmail"] or "")
+    if fields["visibility"] == "public":
+        _after_submission(on_submitted, api_project)
+    return api_project
 
 
 @transaction.atomic
-def update_project(user, project_id, data):
+def update_project(user, project_id, data, on_submitted=None):
     """
     Restricted keys follow the website to a new address. Removing the website turns the website
     limit off on every key that had it, in the same save: the settings page warns first and names
-    those keys (Penina, 2026-11-09).
+    those keys (Penina, 2026-11-09). on_submitted runs after commit when the save makes a private project public,
+    with or without the publish form's answers.
     """
     api_project = _lock_owned_project(user, project_id)
     profile = api_project.profile
     fields = clean_project_fields(data)
     old_link = profile.project_link
+    was_public = not profile.request_not_to_publish
     restricted_keys = list(api_project.api_keys.filter(revoked_at__isnull=True).exclude(allowed_origins=[]))
     if fields["websiteUrl"] != old_link and fields["websiteUrl"] and restricted_keys:
         check_restrictable(domain_of(fields["websiteUrl"]))
@@ -868,6 +910,8 @@ def update_project(user, project_id, data):
         for api_key in restricted_keys:
             api_key.allowed_origins = new_origins
             api_key.save(update_fields=["allowed_origins"])
+    if fields["visibility"] == "public" and not was_public:
+        _after_submission(on_submitted, api_project)
     return get_owned_project(user, project_id)
 
 

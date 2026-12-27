@@ -64,7 +64,7 @@ test.describe("panel title and the address's language", () => {
     await open(page, "/Genesis.1.4?lang=en&p2=Genesis.6.16&lang2=en");
     const bg = (panel: string, ref: string) =>
       page.locator(`section[data-panel-id="${panel}"] [data-reader-scroller] [role="group"][data-ref="${ref}"]`).evaluate((el) => getComputedStyle(el).backgroundColor);
-    await expect.poll(() => bg("p2", "Genesis 6:16")).toBe("rgb(245, 250, 255)");
+    await expect.poll(() => bg("p2", "Genesis 6:16")).toBe("rgb(253, 249, 236)");
     expect(await bg("p1", "Genesis 1:4")).toBe("rgba(0, 0, 0, 0)");
   });
 
@@ -86,13 +86,13 @@ test.describe("panel title and the address's language", () => {
     await open(page, "/Genesis.1.4?lang=en");
     const verse = page.locator('[data-reader-scroller] [role="group"][data-ref="Genesis 1:4"]');
     const tint = () => verse.evaluate((el) => getComputedStyle(el).backgroundColor);
-    // sefaria.org's focus tint, #f5faff
-    await expect.poll(tint).toBe("rgb(245, 250, 255)");
+    // Labs gold arrival tint
+    await expect.poll(tint).toBe("rgb(253, 249, 236)");
     await expect(page.locator('[data-reader-scroller] [role="group"][data-ref="Genesis 1:5"]')).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await verse.hover();
     await page.mouse.wheel(0, 200);
     await page.waitForTimeout(400);
-    expect(await tint()).toBe("rgb(245, 250, 255)");
+    expect(await tint()).toBe("rgb(253, 249, 236)");
     await page.locator('section[data-panel-id="p1"] header').first().click({ position: { x: 4, y: 30 } });
     await expect.poll(tint).toBe("rgba(0, 0, 0, 0)");
   });

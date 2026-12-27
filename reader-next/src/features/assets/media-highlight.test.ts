@@ -50,4 +50,29 @@ describe("song source highlights", () => {
       expect(registry.get("sefaria-song-word")!.size).toBe(0);
     } finally { a.clear(); b.clear(); document.body.replaceChildren(); vi.unstubAllGlobals(); }
   });
+  it("scrolls the linked column to a new command once, not again when the segment remounts", () => {
+    vi.stubGlobal("CSS", { highlights: new Map(), escape: (s: string) => s });
+    vi.stubGlobal("Highlight", class extends Set<Range> { priority = 0; constructor(...ranges: Range[]) { super(ranges); } });
+    const segment = '<div role="group" data-ref="Genesis 1:1"><span data-side="primary"><span lang="he">בְּרֵאשִׁית בָּרָא</span></span></div>';
+    document.body.innerHTML = `<section data-panel-id="p1"><div data-reader-scroller style="overflow-y: auto">${segment}</div></section>`;
+    const scroller = document.querySelector<HTMLElement>("[data-reader-scroller]")!;
+    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 300, height: 300 }) as DOMRect;
+    const rect = vi.fn(() => ({ top: 900, bottom: 920, height: 20 }) as DOMRect);
+    const original = document.createRange.bind(document);
+    document.createRange = () => Object.assign(original(), { getBoundingClientRect: rect });
+    const h = createMediaHighlighter();
+    try {
+      h.set(mediaHighlight.parse({ type: "highlight", ref: "Genesis 1:1", quote: "בראשית ברא", word: 1 }));
+      h.refresh("p1", ["Genesis 1:1"]);
+      const first = scroller.scrollTop;
+      expect(first).toBeGreaterThan(0);
+      scroller.scrollTop = 0; // the reader scrolls away
+      scroller.innerHTML = segment; // and the segment remounts
+      h.refresh("p1", ["Genesis 1:1"]);
+      expect(scroller.scrollTop).toBe(0);
+      h.set(mediaHighlight.parse({ type: "highlight", ref: "Genesis 1:1", quote: "בראשית ברא", word: 0 }));
+      h.refresh("p1", ["Genesis 1:1"]);
+      expect(scroller.scrollTop).toBe(first);
+    } finally { h.clear(); document.createRange = original; document.body.replaceChildren(); vi.unstubAllGlobals(); }
+  });
 });

@@ -51,7 +51,7 @@ export function CategoryPage({ cats, contents, he, hebrewContent, sidebar, foote
   return (
     <NavPage colorCategory={cats[0]} sidebar={sidebar} footer={footer}>
       {admin?.editor ?? (
-        <ContentLanguage phoneHeader>
+        <ContentLanguage>
           <CategoryMain cats={cats} contents={contents} he={he} hebrewContent={hebrewContent} description={description} admin={admin} />
         </ContentLanguage>
       )}

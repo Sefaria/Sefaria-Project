@@ -11,7 +11,7 @@ body {
 }
 /* Font choice follows the `lang` attribute carried by payload data and InterfaceText, not a CSS flag. */
 :lang(he), :lang(arc), :lang(yi) { font-family: var(--sefaria-font-ui-he); }
-::selection { background: var(--sefaria-color-selection); }
+::selection { background: var(--sefaria-color-selection); color: var(--sefaria-labs-ink-strong); }
 :focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

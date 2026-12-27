@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
-import { rateLimiter } from "~/lib/assets/protocol";
+import { MAX_HIGHLIGHTS_PER_SECOND, rateLimiter } from "~/lib/assets/protocol";
 import { contentClock, mediaCommand, mediaHostAllowed, mediaRequest, type MediaRequest } from "./media-protocol";
 import { createMediaHighlighter, mediaHighlight } from "./media-highlight";
 import styles from "./AssetPanel.module.css";
@@ -59,7 +59,7 @@ export function AssetVideo({ frame, targetPanelId, allowedRefs }: { frame: RefOb
   useEffect(() => {
     if (!mediaHostAllowed(window.location.hostname)) return;
     const allow = rateLimiter(4);
-    const allowHighlight = rateLimiter(12);
+    const allowHighlight = rateLimiter(MAX_HIGHLIGHTS_PER_SECOND);
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || port.current || !allow()) return;
       const parsed = mediaRequest.safeParse(event.data);

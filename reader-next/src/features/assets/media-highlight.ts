@@ -1,16 +1,6 @@
-import { z } from "zod";
+import type { MediaHighlight } from "~/lib/assets/protocol";
+export { mediaHighlight } from "~/lib/assets/protocol";
 
-/** Exact, occurrence-aware source text. No HTML or arbitrary DOM selectors cross the port. */
-export const mediaHighlight = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("clear-highlight") }),
-  z.object({
-    type: z.literal("highlight"), ref: z.string().min(1).max(500),
-    quote: z.string().min(1).max(700),
-    occurrence: z.number().int().min(0).max(100).default(0),
-    word: z.number().int().min(0).max(150).optional(),
-  }),
-]);
-export type MediaHighlight = z.infer<typeof mediaHighlight>;
 type Point = { node: Text; offset: number };
 type Token = { key: string; start: Point; end: Point };
 const normal = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -59,20 +49,22 @@ export function createMediaHighlighter() {
   let current: Exclude<MediaHighlight, { type: "clear-highlight" }> | null = null;
   let lastRoot: Element | null = null;
   let lastKey = "";
-  const clear = () => { current = null; lastRoot = null; lastKey = ""; active.delete(id); paint(); };
+  /** A new command scrolls its word into view once; a later repaint (the segment remounting as the reader scrolls) does not. */
+  let follow = false;
+  const clear = () => { current = null; lastRoot = null; lastKey = ""; follow = false; if (active.delete(id)) paint(); };
   return {
     clear,
-    set(command: MediaHighlight) { if (command.type === "clear-highlight") clear(); else current = command; },
+    set(command: MediaHighlight) { if (command.type === "clear-highlight") clear(); else { current = command; follow = true; } },
     refresh(panelId: string | undefined, allowedRefs: readonly string[]) {
       if (!current) return;
       if (!panelId || !allowedRefs.includes(current.ref)) { clear(); return; }
       const panel = document.querySelector(`section[data-panel-id="${CSS.escape(panelId)}"]`);
       const segment = [...(panel?.querySelectorAll("[role=group][data-ref]") ?? [])].find((el) => el.getAttribute("data-ref") === current!.ref);
-      const root = segment?.querySelector('[data-side="primary"] [lang="he"], [data-side="primary"] [lang="hebrew"]') ?? null;
-      if (!root) { active.delete(id); lastRoot = null; paint(); return; }
+      const root = segment?.querySelector('[data-side="primary"] [lang]') ?? segment?.querySelector('[data-side="primary"]') ?? null;
+      if (!root) { lastRoot = null; if (active.delete(id)) paint(); return; }
       const key = JSON.stringify(current);
       const previous = active.get(id);
-      if (root === lastRoot && key === lastKey && previous?.phrase.startContainer.isConnected) return;
+      if (root === lastRoot && key === lastKey && previous?.phrase.startContainer.isConnected && !previous.phrase.collapsed) { follow = false; return; }
       lastRoot = root; lastKey = key;
       const ranges = sourceRanges(root, current.quote, current.occurrence, current.word);
       if (ranges) active.set(id, ranges); else active.delete(id);
@@ -81,6 +73,8 @@ export function createMediaHighlighter() {
       // Move only the linked column; never scroll the outer page away from its media player.
       const scroller = panel?.querySelector<HTMLElement>("[data-reader-scroller]");
       const focus = ranges?.word ?? ranges?.phrase;
+      if (!focus || !follow) return;
+      follow = false;
       if (scroller && focus && /auto|scroll/.test(getComputedStyle(scroller).overflowY) && typeof focus.getBoundingClientRect === "function") {
         const bounds = scroller.getBoundingClientRect(), rect = focus.getBoundingClientRect();
         if (rect.height > 0 && (rect.top < bounds.top + 36 || rect.bottom > bounds.bottom - 36))

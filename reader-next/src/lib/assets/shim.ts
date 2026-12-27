@@ -1,11 +1,13 @@
 /**
- * The script an asset inlines to talk to the reader (LINKED_PANELS_AND_ASSETS_PLAN.md §5.4). This copy is the reference: the MCP's skill
- * ships the same text (ai-chatbot server/skills_catalog/skills/sefaria-linked-asset/references/shim.js), and the sample asset inlines it
+ * The script an asset inlines to talk to the reader (LINKED_PANELS_AND_ASSETS_PLAN.md §5.4). This copy is the reference: keep the MCP skill
+ * in sync (ai-chatbot server/skills_catalog/skills/sefaria-linked-asset/references/shim.js), and the sample asset inlines it
  * (a test keeps them equal).
  *
  *   SefariaLink.onPlace(function (place) { … })   place = { ref, segments, cause } (cause "link" | "replay"; none on arrival)
  *   SefariaLink.setPlace("Genesis 1:6")            only on the viewer's own scroll or click
  *   SefariaLink.open("Psalms 104:19")              take the linked text panel to another text
+ *   SefariaLink.highlight("Genesis 1:1", "בראשית ברא", 1)   exact source segment, phrase, optional zero-based word and occurrence
+ *   SefariaLink.clearHighlight()                    remove this asset’s marks
  *   SefariaLink.info                               the init message (theme, dir, context…), or null
  *
  * Outside the reader (Claude's preview, a plain tab) no one answers, and the asset works on its own. setPlace calls made while a place
@@ -43,6 +45,12 @@ export const SHIM_SOURCE = `/* SefariaLink v1: links this page to the Sefaria re
   }
   w.SefariaLink = {
     info: null,
+    highlight: function (ref, quote, word, occurrence) {
+      if (port) port.postMessage({ type: "highlight", ref: ref, quote: quote, word: word, occurrence: occurrence });
+    },
+    clearHighlight: function () {
+      if (port) port.postMessage({ type: "clear-highlight" });
+    },
     connected: function () { return !!port; },
     onPlace: function (fn) { if (typeof fn === "function") handlers.push(fn); },
     setPlace: function (ref) {

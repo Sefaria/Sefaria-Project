@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
-import { EmptyState, LoadingState } from "../Feedback/Feedback";
+import { LoadingState } from "../Feedback/Feedback";
 import { Icon } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { LangText } from "../LangText/LangText";
@@ -20,10 +20,11 @@ export interface UserHistoryPageProps {
   footer?: ReactNode;
 }
 
-const TABS: { id: UserHistoryTabId; icon: "bookmark" | "clock" | "note"; en: string; he: string }[] = [
-  { id: "saved", icon: "bookmark", en: "Saved", he: "שמורים" },
-  { id: "history", icon: "clock", en: "History", he: "היסטוריה" },
-  { id: "notes", icon: "note", en: "Notes", he: "הערות" },
+// The tabs' icons are sefaria.org's lucide_star.svg, lucide_history.svg and lucide_square_pen.svg, drawn in the tab's own colour
+const TABS: { id: UserHistoryTabId; icon: "star" | "history" | "square-pen"; en: string; he: string }[] = [
+  { id: "saved", icon: "star", en: "Saved", he: "שמורים" },
+  { id: "history", icon: "history", en: "History", he: "היסטוריה" },
+  { id: "notes", icon: "square-pen", en: "Notes", he: "הערות" },
 ];
 
 /**
@@ -126,11 +127,11 @@ export function UserHistoryList({ tab, items, sentinel, disabled, settingsHref }
   if (!items) return <LoadingState />;
   if (!items.length) {
     return (
-      <p className={styles.message}>
+      <p className={`${styles.message} ${styles.empty}`}>
         {tab === "history" ? (
           <InterfaceText en="Texts and sheets that you read will be available for you to see here." he="מקורות ודפי מקורות שקראתם יהיו זמינים עבורכם כאן לעיון חוזר." />
         ) : (
-          <InterfaceText en="Click the bookmark icon on texts or sheets to save them here." he="לחצו על סמל הסימניה בתוך מקורות או דפי מקורות כדי לשמור מראי מקומות מסוימים כאן." />
+          <InterfaceText en="Click the star icon on texts or sheets to save them here." he="לחיצה על סמל הכוכב בתוך מקורות או דפי מקורות תשמור אותם כאן." />
         )}
       </p>
     );
@@ -166,9 +167,9 @@ export function NoteListing({ citation, href, text, onDelete }: NoteListingProps
   );
 }
 
-/** Notes: loading, the old empty message, or the notes. */
+/** Notes: loading, the old empty message (said as Saved and History say theirs), or the notes. */
 export function NotesList({ notes }: { notes: ReactNode[] | undefined }) {
   if (!notes) return <LoadingState />;
-  if (!notes.length) return <EmptyState title={<InterfaceText en="You haven't written any notes yet." he="טרם הוספת רשומות משלך" />} />;
+  if (!notes.length) return <p className={`${styles.message} ${styles.empty}`}><InterfaceText en="You haven't written any notes yet." he="טרם הוספת רשומות משלך" /></p>;
   return <div data-notes-list="">{notes}</div>;
 }
