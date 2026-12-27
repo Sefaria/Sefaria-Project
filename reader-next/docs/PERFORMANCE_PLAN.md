@@ -233,3 +233,75 @@ script, not yet by Claude Code itself.
 
 On a machine much slower than the baseline's (CPU benchmark under 75% of it) only sizes and request counts are compared, and where
 Typekit or the Library Assistant are blocked the sizes come out smaller than the baseline's.
+
+### Step 1: findings, and the first fixes (2026-12-27)
+
+Measured in a cloud container (4 CPUs, Lighthouse CPU benchmark about 1,750) with the API answering from recordings. Typekit, the Library
+Assistant and Google Sheets are blocked there. These numbers compare with each other, not with `baseline.json` or section 1.
+
+**Severity** = impact (1-5: how much a reader notices) x reach (1-5: how many page views), out of 25. The scores are a judgement from the
+evidence beside them. Where this table and section 2 disagree, this table is the later measurement.
+
+| # | Problem | Impact x reach | Severity | Evidence | Status |
+|---|---|---|---|---|---|
+| 1 | The server compressed every static file again on every request | 4 x 5 | **20** | main script: 880 ms before the first byte here, 1.1 s on the cauldron, the same on a repeat request | Fixed: about 1 ms |
+| 2 | Scripts competed with the stylesheets that hold up the first paint | 4 x 5 | **20** | really throttled phone, `/Genesis.1`: first paint 2.8 s | Fixed: 1.8 s; usable at 5.9 s before and after |
+| 3 | Slow taps in the sidebar on a phone | 4 x 4 | **16** | seven interactions over 200 ms | Partly fixed, see below |
+| 4 | Too much script on a reader page | 3 x 5 | **15** | 339 KB gzip, 4.5% over the budget's baseline (2% allowed); page usable at 5.9 s | Open: split the main chunk |
+| 5 | `/api/links` sends whole links to draw the dots | 3 x 5 | **15** | Genesis 1: 5.5 MB to parse, 643 KB gzip; the dots' fields alone 181 KB. No Lighthouse gain from removing it, but it costs data and memory | Open: needs a Django change |
+| 6 | `/api/related` ignores `with_links=0&sheets=count` in production | 3 x 4 | **12** | 1.33 MB gzip in production; 141 KB before compression on the cauldron, which runs this branch's Django | Solved when this branch's Django is deployed |
+| 7 | A two-panel link on a phone requested links without end | 5 x 2 | **10** | 329 requests in 5.4 s | Fixed |
+| 8 | Typekit's stylesheet blocks the first paint | 2 x 5 | **10** | removing it: first paint 0.3 s sooner, score unchanged; blocked here, so its real cost is unknown | Open: measure where Typekit is reachable |
+| 9 | `/api/index` (the whole catalog) on library, book, search and sidebar | 2 x 4 | **8** | 341 KB gzip, 3.6 MB to parse | Open |
+| 10 | Large inlined page data | 2 x 3 | **6** | `/topics/moses` 293 KB, `/search` 248 KB, `/Genesis.1` 75 KB of inline script | Open |
+| 11 | Stylesheets of other pages on a reader page | 1 x 5 | **5** | CSS 9.9% over baseline, but leaving them out changed no score or paint time | Open, for the budget only |
+
+**Compression: cauldron against production.** The Hebrew fonts reported as uncompressed were a fault of the measuring front, not of
+either site: it left out `.ttf` files. The cauldron sends the Medium file as 31 KB and production as 37 KB (105 KB uncompressed). The front is
+fixed. There is a real difference elsewhere: the cauldron sends pages and API answers uncompressed, because it has no Cloudflare in front.
+
+| | Cauldron | Production |
+|---|---|---|
+| `/Genesis.1` HTML (new reader there, old one here) | 145 KB, plain | 30 KB, brotli |
+| `/api/links/Genesis 1` | 6.2 MB, plain | 657 KB, gzip |
+| `/api/index` | 4.0 MB, plain | 345 KB, gzip |
+
+So a cauldron feels slower than production will. The chart's `varnish.gzipJson` (off by default) would close the API part.
+
+**Loads**, Lighthouse phone, median of 5, the two builds measured in turn:
+
+| Page | Score | First paint | Largest paint | Blocking time |
+|---|---|---|---|---|
+| `/Genesis.1` | 68 → 66 | 3.7 → 2.1 s | 4.5 → 4.5 s | 352 → 642 ms |
+| `/Genesis.1.3?with=all` | 56 → 57 | 3.6 → 2.1 s | 4.5 → 4.5 s | 884 → 1,399 ms |
+| `/Berakhot.2a` | 62 → 62 | 4.2 → 2.6 s | 5.1 → 5.0 s | 371 → 644 ms |
+| `/Genesis` | 78 → 81 | 3.6 → 2.3 s | 4.2 → 4.3 s | 6 → 165 ms |
+| `/texts` | 76 → 82 | 3.6 → 2.1 s | 4.5 → 4.4 s | 108 → 146 ms |
+
+Blocking time is counted from the first paint, so an earlier paint counts more of the same script work. That holds the reader pages' score
+where it was; less script (4) is what will move it. The Stop hook compares with a baseline recorded before this and may report the blocking
+time until the baseline is recorded again.
+
+**Interactions**, phone, English, INP, median of 3 (goal 200 ms). "Before" is the first full run; runs vary by about 30 ms.
+
+| Interaction | Before | After |
+|---|---|---|
+| open a connections category | 608 ms | 576 ms |
+| open a connection | 568 ms | 424 ms |
+| open the sidebar | 504 ms | 392 ms |
+| open the table of contents | 296 ms | 296 ms |
+| choose another verse | 288 ms | 208 ms |
+| close the sidebar | 264 ms | 224 ms |
+| change the language | 232 ms | 264 ms |
+
+On desktop every interaction is under 200 ms (one run each); the slowest is book page → reader, 184 ms. What is left in a category is
+spread over 203 rows and about 1,600 elements, with no single cause.
+
+**Tried and dropped**, `/Genesis.1`, against a score of 67: preloading the main reader script made it worse (62); inlining the CSS, leaving out
+other pages' CSS, not preloading the Hebrew fonts and answering links with nothing each stayed within a point.
+
+**Not measured:** the Hebrew interface beyond three interactions, desktop page loads, Typekit and the Library Assistant, two phone interactions
+(the layout control is not offered in bilingual mode on a phone; the connection filter could not be tapped), and load on a real server.
+
+**Order from here:** split the main script (4); measure Typekit (8); then `/api/index` (9) and page data (10). Decisions for the owner: a
+slimmer links answer in Django (5), turning on `varnish.gzipJson`, and whether long sidebar lists may fill in in stages (3).
