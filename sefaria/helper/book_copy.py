@@ -1,36 +1,27 @@
 """
-Copy new books from a cauldron to prod: decide with the ORM on the cauldron, move raw documents
-from the laptop, refresh prod's web pods one at a time.
+Publish new books from a cauldron to prod: what to copy, inserting it, undoing it.
 
 Why: saving books through the API saves one Index at a time, and every save makes every prod
 process rebuild its index maps and TOC at once; dozens in a row took prod's web pods down
-(2026-12-02). Here nothing on prod is bumped: the documents are inserted raw, then each web pod is
-restarted in turn, so at most one is rebuilding.
+(2026-12-02). Here nothing on prod is bumped: the documents are inserted raw, then the pods are
+restarted one at a time, so at most one is rebuilding.
 
-The pieces and where they run (pod scripts live in book_copy_pod_scripts/, read by pod_script()):
-  source.py       cauldron scratch pod, ORM: validates the books, lists what they need
-  this module     laptop, pymongo: checks the destination, fetches raw documents, inserts, undoes
-  mongo_info.py   a cauldron web pod: which Mongo it uses
-  prepare.py      destination web pod, no library: drops the shared-cache keys new processes read
-  pod_check.py    each destination web pod: does its own gunicorn serve the books?
-  finish.py       destination web pod, no library: checks the rebuilt TOC, re-stamps data.js, bans Varnish
+  manage.py export_books   a job in the cauldron: validates the books with the ORM (book_export.py),
+                           writes them and what they need to one file (a "bundle")
+  manage.py import_books   a job in prod: plans, inserts and undoes (this module), then restarts the
+                           pods and refreshes the caches (book_refresh.py)
+
+This module is plain pymongo: it never loads the library.
 """
 
-import json
+import datetime
+import gzip
 import re
+import tempfile
 from dataclasses import dataclass, field
-from pathlib import Path
 
+import bson
 from bson import ObjectId
-from pymongo.errors import BulkWriteError
-
-POD_SCRIPTS_DIR = Path(__file__).with_name("book_copy_pod_scripts")
-
-
-def pod_script(name):
-    """The source of a script run inside a pod (book_copy_pod_scripts/<name>.py)."""
-    return (POD_SCRIPTS_DIR / f"{name}.py").read_text()
-
 
 # What may follow a book title in a ref: nothing (whole book), a titled node ("Title, Introduction"),
 # or a section number ("Title 1:2").
@@ -77,6 +68,79 @@ def ref_book(ref, titles):
     return max(matches, key=len) if matches else None
 
 
+class BookCopyError(Exception):
+    """Stops a run, with a message for whoever runs it."""
+
+
+# --- the bundle: a gzipped stream of BSON entries {"kind", ...}, so documents move exactly as they are ---
+
+
+def collect(books, db):
+    """What the bundle carries for `books` ({title: info}, from book_export.check_book): the raw documents."""
+    valid = {title: info for title, info in books.items() if not info["errors"]}
+    titles = list(valid)
+    paths = [list(p) for p in sorted({tuple(p) for info in valid.values() for p in info["category_paths"]})]
+    terms = sorted({t for info in valid.values() for t in info["terms"]})
+    link_ids = list({ObjectId(i) for info in valid.values() for i in info["link_ids"]})
+    return {
+        "term": list(db.term.find({"name": {"$in": terms}})),
+        "category": list(db.category.find({"$or": [{"path": p} for p in paths]})) if paths else [],
+        "index": list(db.index.find({"title": {"$in": titles}})),
+        "vstate": list(db.vstate.find({"title": {"$in": titles}})),
+        "texts": list(db.texts.find({"title": {"$in": titles}})),
+        "links": list(db.links.find({"_id": {"$in": link_ids}})),
+    }
+
+
+def write_bundle(path, source, books, docs):
+    """Write the bundle to `path`, a local file or gs://bucket/name."""
+    with tempfile.NamedTemporaryFile(suffix=".bson.gz") as tmp:
+        with gzip.open(tmp.name, "wb") as f:
+            f.write(bson.encode({"kind": "source", "name": source}))
+            for title, info in books.items():
+                f.write(bson.encode({"kind": "book", "title": title, "info": info}))
+            for coll, coll_docs in docs.items():
+                for doc in coll_docs:
+                    f.write(bson.encode({"kind": "doc", "coll": coll, "doc": doc}))
+            f.write(bson.encode({"kind": "end"}))
+        if path.startswith("gs://"):
+            _blob(path).upload_from_filename(tmp.name)
+        else:
+            with open(tmp.name, "rb") as written, open(path, "wb") as out:
+                out.write(written.read())
+
+
+def read_bundle(path):
+    """-> {"source", "books": {title: info}, "docs": {collection: [documents]}}"""
+    with tempfile.NamedTemporaryFile(suffix=".bson.gz") as tmp:
+        if path.startswith("gs://"):
+            _blob(path).download_to_filename(tmp.name)
+            path = tmp.name
+        bundle, complete = {"source": None, "books": {}, "docs": {}}, False
+        with gzip.open(path, "rb") as f:
+            for entry in bson.decode_file_iter(f):
+                if entry["kind"] == "source":
+                    bundle["source"] = entry["name"]
+                elif entry["kind"] == "book":
+                    bundle["books"][entry["title"]] = entry["info"]
+                elif entry["kind"] == "doc":
+                    bundle["docs"].setdefault(entry["coll"], []).append(entry["doc"])
+                complete = entry["kind"] == "end"
+    if not complete:
+        raise BookCopyError(f"{path} is incomplete; export the books again")
+    return bundle
+
+
+def _blob(url):
+    from sefaria.google_storage_manager import GoogleStorageManager
+
+    bucket, _, name = url.removeprefix("gs://").partition("/")
+    return GoogleStorageManager.get_bucket(bucket).blob(name)
+
+
+# --- planning ---
+
+
 @dataclass
 class Plan:
     dest: str = "prod"  # where the books go, for messages
@@ -105,16 +169,16 @@ class Plan:
         return "\n".join(lines)
 
 
-def build_plan(source_report, src, dst, dest="prod"):
+def build_plan(bundle, dst, dest="prod"):
     """
-    :param source_report: source.py's result -- what the cauldron's ORM validated and found needed
-    :param src: the cauldron's Mongo database (raw reads of the documents to move)
-    :param dst: the destination's Mongo database (prod, or a cauldron when rehearsing)
+    :param bundle: read_bundle's result
+    :param dst: the destination's Mongo database
+    :param dest: its name, for messages
     """
     plan = Plan(dest=dest)
-    plan.errors += source_report.get("errors", [])
+    source = {coll: bundle["docs"].get(coll, []) for coll in INSERT_ORDER}
     books = {}
-    for title, info in source_report["books"].items():
+    for title, info in bundle["books"].items():
         if info.get("errors"):
             plan.dropped[title] = "invalid on the cauldron: " + "; ".join(info["errors"])
         else:
@@ -138,6 +202,26 @@ def build_plan(source_report, src, dst, dest="prod"):
             drop(title, f"vstate already on {dest}")
         elif dst.links.find_one(links_query(title), {"_id": 1}):
             drop(title, f"links already on {dest}")
+
+    # Unreleased content (the `unreleased` flag hides it from the public site): publishing is a decision
+    # of its own, so a book that would arrive hidden is dropped, not silently released.
+    hidden_books = {d["title"] for d in source["index"] if d.get("unreleased")}
+    hidden_versions = {d["title"] for d in source["texts"] if d.get("unreleased")}
+    hidden_paths = {tuple(c["path"]) for c in source["category"] if c.get("unreleased")}
+    hidden_paths_there = {tuple(c["path"]) for c in dst.category.find({"unreleased": True}, {"path": 1})}
+    hidden_books_there = set(dst.index.distinct("title", {"unreleased": True}))
+    for title, info in list(books.items()):
+        paths = {tuple(p) for p in info["category_paths"]}
+        if title in hidden_books:
+            drop(title, "marked unreleased on the cauldron")
+        elif title in hidden_versions:
+            drop(title, "has a version marked unreleased on the cauldron")
+        elif paths & hidden_paths:
+            drop(title, "in a category marked unreleased on the cauldron")
+        elif paths & hidden_paths_there:
+            drop(title, f"in a category marked unreleased on {dest}")
+        elif hidden_books_there & set(info.get("base_text_titles", [])):
+            drop(title, f"its base text is marked unreleased on {dest}")
 
     # Authors: the destination must have each AuthorTopic slug (prod's Index validation requires it).
     slugs = sorted({a for info in books.values() for a in info.get("authors", [])})
@@ -170,11 +254,16 @@ def build_plan(source_report, src, dst, dest="prod"):
     if paths:  # exact whole-path matches ($in over arrays isn't portable across Mongo implementations)
         existing = {tuple(c["path"]) for c in dst.category.find({"$or": [{"path": p} for p in paths]}, {"path": 1})}
     plan.existing_categories = [list(p) for p in sorted(existing)]
-    plan.docs["category"] = [src.category.find_one({"path": p}) for p in paths if tuple(p) not in existing]
+    category_docs = {tuple(c["path"]): c for c in source["category"]}
+    plan.docs["category"] = [category_docs[tuple(p)] for p in paths if tuple(p) not in existing]
 
     plan.existing_terms = [t["name"] for t in dst.term.find({"name": {"$in": sorted(term_names)}}, {"name": 1})]
+    term_docs = {t["name"]: t for t in source["term"]}
     for name in sorted(term_names - set(plan.existing_terms)):
-        term = src.term.find_one({"name": name})
+        term = term_docs.get(name)
+        if not term:
+            plan.errors.append(f"term {name}: missing on the cauldron")
+            continue
         texts = [t["text"] for t in term.get("titles", [])]
         clash = dst.term.find_one({"titles.text": {"$in": texts}}, {"name": 1})
         if clash:
@@ -183,9 +272,9 @@ def build_plan(source_report, src, dst, dest="prod"):
             plan.docs["term"].append(term)
 
     plan.books = sorted(books)
-    plan.docs["index"] = list(src.index.find({"title": {"$in": plan.books}}))
-    plan.docs["vstate"] = list(src.vstate.find({"title": {"$in": plan.books}}))
-    plan.docs["texts"] = list(src.texts.find({"title": {"$in": plan.books}}))
+    plan.docs["index"] = [d for d in source["index"] if d["title"] in books]
+    plan.docs["vstate"] = [d for d in source["vstate"] if d["title"] in books]
+    plan.docs["texts"] = [d for d in source["texts"] if d["title"] in books]
 
     # Links (ids from the cauldron's ORM): every ref must be on prod or in this copy.
     for t in plan.books:
@@ -196,18 +285,24 @@ def build_plan(source_report, src, dst, dest="prod"):
     for doc in dst.index.find({}, {"title": 1, "schema.titles.text": 1}):
         for t in [doc["title"]] + [x["text"] for x in doc.get("schema", {}).get("titles", [])]:
             owner[t] = doc["title"]
-    for title, info in source_report["books"].items():
+    for title, info in bundle["books"].items():
         for t in [title] + info.get("titles", []):
             owner[t] = title
     # A dropped book that is already on the destination still has its refs there: keep links to it.
     dropped = {t for t in plan.dropped if t not in prod_titles}
-    ids = list({ObjectId(i) for t in plan.books for i in books[t]["link_ids"]})
-    for link in src.links.find({"_id": {"$in": ids}}):
+    ids = {i for t in plan.books for i in books[t]["link_ids"]}
+    for link in source["links"]:
+        if str(link["_id"]) not in ids:
+            continue
         owners = [owner.get(ref_book(r, owner)) for r in link.get("refs", [])]
         if None in owners:
             plan.skipped_links.append((link.get("refs"), f"a ref is on neither {dest} nor in this copy"))
         elif dropped & set(owners):
             plan.skipped_links.append((link.get("refs"), "a ref is in a dropped book"))
+        elif link.get("unreleased"):
+            plan.skipped_links.append((link.get("refs"), "marked unreleased on the cauldron"))
+        elif hidden_books_there & set(owners):
+            plan.skipped_links.append((link.get("refs"), f"a ref is in a book marked unreleased on {dest}"))
         else:
             plan.docs["links"].append(link)
 
@@ -222,26 +317,14 @@ def build_plan(source_report, src, dst, dest="prod"):
 
 
 def execute(plan, dst, record):
-    """Insert in dependency order. `record(collection, ids)` runs after each collection, so even a
-    failure part way leaves an exact list of what was inserted."""
+    """Insert in dependency order. `record(collection, ids)` runs before each collection goes in, so however
+    the insert stops, undo knows every id that may be there (deleting one that never went in is a no-op)."""
     if plan.errors:
-        raise RuntimeError("the plan has errors; nothing was inserted")
+        raise BookCopyError("the plan has errors; nothing was inserted")
     for coll in INSERT_ORDER:
-        docs = plan.docs[coll]
-        if not docs:
-            continue
-        ids = [d["_id"] for d in docs]
-        try:
-            dst[coll].insert_many(docs, ordered=True)
-        except BulkWriteError as e:
-            record(coll, ids[: (e.details or {}).get("nInserted", 0)])  # ordered: the first n went in
-            raise
-        except Exception:
-            # e.g. a dropped tunnel or a failover part way through pymongo's batches: what went in is
-            # unknown, so record them all -- undo deletes by _id, a no-op for any never inserted.
-            record(coll, ids)
-            raise
-        record(coll, ids)
+        if plan.docs[coll]:
+            record(coll, [d["_id"] for d in plan.docs[coll]])
+            dst[coll].insert_many(plan.docs[coll], ordered=True)
 
 
 def _shared_titles(node, found):
@@ -322,17 +405,60 @@ def undo(dst, inserted, keep=None):
     return counts
 
 
-def parse_source_output(text):
-    """source.py's output lines -> the report build_plan takes."""
-    report = {"books": {}, "errors": []}
-    done = False
-    for line in text.splitlines():
-        if line.startswith("BOOK "):
-            book = json.loads(line[5:])
-            report["books"][book["title"]] = book["info"]
-        elif line.startswith("SOURCE_DONE "):
-            report.update(json.loads(line[12:]))
-            done = True
-    if not done:
-        raise ValueError("the validation didn't finish (no SOURCE_DONE line)")
-    return report
+# --- the run record, in the destination's Mongo: what undo and resume work from ---
+
+RUNS, RUN_IDS = "book_copy_runs", "book_copy_run_ids"
+IDS_PER_DOCUMENT = 100_000  # keeps a record of a big copy far below Mongo's 16 MB document limit
+ABANDONED_AFTER = datetime.timedelta(minutes=10)
+
+
+def now():
+    return datetime.datetime.now(datetime.UTC).replace(tzinfo=None)  # as Mongo returns dates: UTC, naive
+
+
+class Run:
+    """One executed copy. `status`: copying -> refreshing copy -> done; undoing -> refreshing undo -> undone."""
+
+    def __init__(self, db, run_id):
+        self.db, self.id = db, run_id
+        if not self.doc():
+            raise BookCopyError(f"no run {run_id}; list them with import_books --list")
+
+    @classmethod
+    def create(cls, db, **fields):
+        unfinished = db[RUNS].find_one({"status": {"$nin": ["done", "undone"]}})
+        if unfinished:
+            raise BookCopyError(
+                f"run {unfinished['_id']} is unfinished ({unfinished['status']}); --resume or --undo it first"
+            )
+        run_id = now().strftime("%Y%m%d-%H%M%S")
+        db[RUNS].insert_one({"_id": run_id, "status": "copying", "beat": now(), **fields})
+        return cls(db, run_id)
+
+    def doc(self):
+        return self.db[RUNS].find_one({"_id": self.id})
+
+    def set(self, **fields):
+        self.db[RUNS].update_one({"_id": self.id}, {"$set": {"beat": now(), **fields}})
+
+    def record(self, coll, ids):
+        chunks = [ids[i : i + IDS_PER_DOCUMENT] for i in range(0, len(ids), IDS_PER_DOCUMENT)]
+        self.db[RUN_IDS].insert_many([{"run": self.id, "coll": coll, "ids": chunk} for chunk in chunks])
+
+    def inserted(self):
+        result = {}
+        for d in self.db[RUN_IDS].find({"run": self.id}):
+            result.setdefault(d["coll"], []).extend(d["ids"])
+        return result
+
+    def claim(self):
+        """Take over the run, unless another job is still working on it (its beat is recent)."""
+        free = {"$or": [{"beat": None}, {"beat": {"$lt": now() - ABANDONED_AFTER}}]}
+        if not self.db[RUNS].update_one({"_id": self.id, **free}, {"$set": {"beat": now()}}).matched_count:
+            raise BookCopyError(f"another job is still working on run {self.id}")
+
+    def beat(self):
+        self.set()
+
+    def release(self):
+        self.db[RUNS].update_one({"_id": self.id}, {"$set": {"beat": None}})

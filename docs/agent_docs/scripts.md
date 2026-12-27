@@ -67,52 +67,53 @@ The ~238 files at the root of `scripts/` are largely ad-hoc, one-off utilities. 
 - **`count_*` / `*_stats.py`** — reporting (`bavli_word_count.py`, `daf-yomi-stats.py`, `contributor_stats.py`)
 - **Book-specific importers** — e.g. `arukh_hashulchan.py`, `bootstrap_topics.py`, `ImportAshlagTopics.py`, `catch_refs_yerushalmi_translation.py`
 
-### Copying new books from a cauldron to prod: `copy_books_to_prod.py`
+### Publishing new books from a cauldron to prod: `export_books` / `import_books`
 
 Use this, not `move_draft_text.py` / `move_many_texts.sh`, to publish new books from a cauldron. Saving books
 through the API saves one Index at a time, and every save makes every prod web process and Celery worker
 rebuild its index maps and TOC at once; dozens in a row took every prod web pod down (2026-12-02).
 
-Run from a laptop. Logic in `sefaria/helper/book_copy.py` (plain pymongo); the scripts run inside pods are
-files in `sefaria/helper/book_copy_pod_scripts/`. Kubernetes access uses the official `kubernetes` client with
-the kubeconfig contexts `kubectl` uses; SSH uses `paramiko` (host key checked against `~/.ssh/known_hosts`,
-never written).
-
-1. **Validate on the cauldron with the ORM**, in a scratch pod cloned from its web pod (a second library
-   inside a live web container OOM-killed it): the books, their versions and link refs, and what they need
-   (terms from schema and alt structs, category terms, `collective_title`, author topics, category paths).
-2. **Check the destination** (raw pymongo; cauldron Mongo by Kubernetes port-forward, prod Mongo by SSH
-   through the jump host): a book is dropped if its index, texts, vstate or links exist there, a title
-   collides, its base text is missing, or an author topic is missing; terms and categories already there are
-   skipped. Links whose other ref is nowhere are skipped. Dry run stops here.
-3. **`--execute`**: raw inserts (term, category, index, vstate, texts, links, search-queue items), ids
-   recorded in `~/.sefaria/book_copy/<timestamp>/run.json`.
-4. **Refresh without a cache bump**: drop the shared-cache keys a starting process reads, restart the web
-   pods one at a time (each checked to serve the books from its own gunicorn, then 10 minutes to warm up --
-   ~70 minutes on prod), check every pod and the TOC, re-stamp `data.js`, ban the titles in Varnish.
-   If the shared TOC lacks the books (a text saved on a not-yet-restarted process publishes that process's old
-   TOC), one more pod is restarted to rebuild it.
+Two Django management commands, each run as a Kubernetes job inside its own cluster:
 
 ```bash
-export SEFARIA_PROD_JUMP=<user>@<jump host>        # not in the repo (public)
-python scripts/copy_books_to_prod.py --cauldron <name> -f <key, chmod 600> --category "A/B/C"   # dry run
-... --execute
-python scripts/copy_books_to_prod.py --undo <run dir> -f <key>    # remove what a run inserted, refresh
-python scripts/copy_books_to_prod.py --resume <run dir>           # finish a run that stopped part way
-... --to-cauldron <other cauldron>                                # rehearse anywhere but prod; no key
+# 1. In the cauldron: validate the books and write them to one file in a private bucket. Changes nothing.
+scripts/k8s/run-book-copy.sh dev <cauldron> export_books --category "A/B/C"      # or --titles "X" "Y"
+# 2. In prod: a dry run, then the real thing (~90 minutes, most of it waiting between pods)
+scripts/k8s/run-book-copy.sh prod production import_books gs://<bucket>/<file>
+scripts/k8s/run-book-copy.sh prod production import_books gs://<bucket>/<file> --execute
+# Later
+scripts/k8s/run-book-copy.sh prod production import_books --list
+scripts/k8s/run-book-copy.sh prod production import_books --resume <run>          # finish a run that stopped
+scripts/k8s/run-book-copy.sh prod production import_books --undo <run> --execute  # remove what a run inserted
 ```
 
-Gotchas: link queries must start with a plain `^title` prefix -- any `|` in a `$regex` makes Mongo scan all
-links. A sleeping (scaled-to-zero) cauldron has no web pod; open its URL first. Not copied: topic links,
-marked-up chunks, manuscripts, history. Needs `SharedCacheMiddleware` adopting the shared `last_cached` (else
-browsers keep an old `data.js` TOC).
+The script only starts the job and shows its log; closing it, or the laptop, doesn't stop the job. To rehearse,
+import into another cauldron (`dev <other cauldron> import_books ...`).
 
-Tasks and name-service pods are not restarted; they learn the books on their next restart. Until then, a version
-POSTed through the API runs on a tasks pod and publishes that pod's old TOC, so the new books drop out of the
-site's TOC: `/admin/reset/toc` puts them back.
+**Setup, once:** `cronJobs.bookCopy.enabled: true` and `cronJobs.bookCopy.bucket` in the Helm values of the
+cauldron and of prod. That adds a suspended CronJob (the job template) and a service account that may list and
+delete pods.
+
+- **Export** (`sefaria/helper/book_export.py`, ORM): validates the books, their versions and link refs, and
+  lists what they need (terms, categories, author topics, base texts).
+- **Plan** (`sefaria/helper/book_copy.py`, plain pymongo): a book is dropped if any of it is already on the
+  destination, a title collides, its base text or an author topic is missing, or it (or its category, a version
+  or its base text) is marked `unreleased`. Terms and categories already there are skipped, and so are links
+  whose other ref is nowhere. The dry run stops here.
+- **Insert**: raw documents, plus search-queue items. The run and every id are recorded first, in the
+  destination's Mongo (`book_copy_runs`, `book_copy_run_ids`), so anyone can undo or resume it.
+- **Refresh** (`sefaria/helper/book_refresh.py`), with no cache bump: drops the shared-cache keys a starting
+  process reads; restarts the web pods one at a time (each checked to serve the books, then 10 minutes to warm
+  up), then the autocomplete (`name`) and Celery (`tasks`, `find-refs`) pods; checks the shared TOC; re-stamps
+  `data.js`; bans the titles in Varnish; updates the book search.
+
+Gotchas: link queries must start with a plain `^title` prefix -- any `|` in a `$regex` makes Mongo scan all
+links. Don't call `library.rebuild()` in this code: it bumps `index_map`, the fleet-wide rebuild this avoids. A
+sleeping (scaled-to-zero) cauldron may need waking first: open its URL. Not copied: topic links, marked-up
+chunks, manuscripts, history.
 
 `--undo` keeps terms and categories that other books use by then, refuses if another book is a commentary on one
-of the run's books, and warns about versions and links added since. It does not remove search documents the cron
+of the run's books, and warns about versions and links added since. It does not remove segments the search cron
 already indexed; they drop out at the next full search rebuild.
 
 ## Common Patterns

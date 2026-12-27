@@ -1,11 +1,19 @@
+import datetime
 import re
+from io import StringIO
 
 import mongomock
 import pytest
-from bson import ObjectId
-from pymongo.errors import AutoReconnect, BulkWriteError
+from bson import Int64, ObjectId
+from django.core.management import CommandError, call_command
 
 from sefaria.helper import book_copy as bc
+from sefaria.helper import book_refresh as br
+
+
+def _plan(report, src, dst, **kwargs):
+    """What import_books would do with an export of `report`'s books from `src`."""
+    return bc.build_plan({"books": report["books"], "docs": bc.collect(report["books"], src)}, dst, **kwargs)
 
 
 def test_title_regex_matches_only_refs_of_the_book():
@@ -49,7 +57,7 @@ def _index(title, categories, he=None):
 
 
 def _book(title, base, errors=(), authors=()):
-    """One book as book_copy_pod_scripts/source.py reports it."""
+    """One book as book_export.check_book reports it."""
     return {
         "errors": list(errors),
         "titles": [title, title[::-1]],
@@ -100,7 +108,7 @@ def dbs():
 def test_plan_copies_only_whats_new_and_drops_books_that_cant_go(dbs):
     report, src, dst = dbs
 
-    plan = bc.build_plan(report, src, dst)
+    plan = _plan(report, src, dst)
 
     assert plan.books == ["Kehati on Mishnah Berakhot"]
     assert "base text" in plan.dropped["Kehati on Mishnah Peah"]
@@ -117,14 +125,14 @@ def test_plan_copies_only_whats_new_and_drops_books_that_cant_go(dbs):
 def test_execute_then_undo_leaves_prod_as_it_was(dbs):
     report, src, dst = dbs
     before = {c: dst[c].count_documents({}) for c in bc.INSERT_ORDER}
-    plan = bc.build_plan(report, src, dst)
+    plan = _plan(report, src, dst)
     inserted = {}
 
     bc.execute(plan, dst, lambda coll, ids: inserted.__setitem__(coll, ids))
 
     assert dst.index.find_one({"title": "Kehati on Mishnah Berakhot"})
     assert dst.category.find_one({"path": KEHATI})
-    assert bc.build_plan(report, src, dst).books == []  # now it's on prod, so a second run drops it
+    assert _plan(report, src, dst).books == []  # now it's on prod, so a second run drops it
 
     bc.undo(dst, inserted)
     assert {c: dst[c].count_documents({}) for c in bc.INSERT_ORDER} == before
@@ -134,7 +142,7 @@ def test_a_title_collision_drops_the_book(dbs):
     report, src, dst = dbs
     dst.index.insert_one(_index("Other Name", ["Mishnah"], he="Kehati on Mishnah Berakhot"))
 
-    plan = bc.build_plan(report, src, dst)
+    plan = _plan(report, src, dst)
 
     assert "Kehati on Mishnah Berakhot" not in plan.books
     assert "already on prod" in plan.dropped["Kehati on Mishnah Berakhot"]  # dest defaults to prod
@@ -144,10 +152,10 @@ def test_a_new_term_reusing_an_existing_title_blocks_the_copy(dbs):
     report, src, dst = dbs
     dst.term.insert_one({"name": "Kehati-ish", "titles": [{"text": "Kehati"}]})
 
-    plan = bc.build_plan(report, src, dst)
+    plan = _plan(report, src, dst)
 
     assert any("Kehati-ish" in e for e in plan.errors)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(bc.BookCopyError):
         bc.execute(plan, dst, lambda *a: None)
 
 
@@ -160,7 +168,7 @@ def test_a_link_citing_a_prod_book_by_an_alternate_title_is_kept(dbs):
         {"_id": ORPHAN_LINK}, {"$set": {"refs": ["Kehati on Mishnah Berakhot 1:1:2", "M. Berakhot 1:2"]}}
     )
 
-    plan = bc.build_plan(report, src, dst)
+    plan = _plan(report, src, dst)
 
     assert sorted(link["_id"] for link in plan.docs["links"]) == sorted([GOOD_LINK, ORPHAN_LINK])
     assert plan.skipped_links == []
@@ -170,7 +178,7 @@ def test_messages_name_the_destination(dbs):
     report, src, dst = dbs
     dst.index.insert_one(_index("Other Name", ["Mishnah"], he="Kehati on Mishnah Berakhot"))
 
-    plan = bc.build_plan(report, src, dst, dest="currently-learning")
+    plan = _plan(report, src, dst, dest="currently-learning")
 
     assert "already on currently-learning" in plan.dropped["Kehati on Mishnah Berakhot"]
     assert "prod" not in plan.summary()
@@ -182,12 +190,12 @@ def test_a_book_whose_author_topic_is_missing_on_the_destination_is_dropped(dbs)
     dst.topics.insert_one({"slug": "not-an-author", "subclass": "person"})
     report["books"]["Kehati on Mishnah Berakhot"]["authors"] = ["pinchas-kehati", "not-an-author"]
 
-    plan = bc.build_plan(report, src, dst)
+    plan = _plan(report, src, dst)
 
     assert "author topic not on prod: not-an-author" in plan.dropped["Kehati on Mishnah Berakhot"]
 
     report["books"]["Kehati on Mishnah Berakhot"]["authors"] = ["pinchas-kehati"]
-    assert bc.build_plan(report, src, dst).books == ["Kehati on Mishnah Berakhot"]
+    assert _plan(report, src, dst).books == ["Kehati on Mishnah Berakhot"]
 
 
 def test_links_to_a_selected_book_already_on_the_destination_are_kept(dbs):
@@ -196,77 +204,101 @@ def test_links_to_a_selected_book_already_on_the_destination_are_kept(dbs):
     report, src, dst = dbs
     report["books"]["Mishnah Berakhot"] = _book("Mishnah Berakhot", "Mishnah Berakhot")
 
-    plan = bc.build_plan(report, src, dst)
+    plan = _plan(report, src, dst)
 
     assert "already on prod" in plan.dropped["Mishnah Berakhot"]
     assert GOOD_LINK in [link["_id"] for link in plan.docs["links"]]
 
 
-class _FailingCollection:
-    def __init__(self, error):
-        self.error = error
+def test_an_insert_stopped_by_ctrl_c_has_already_recorded_its_ids(dbs):
+    report, src, dst = dbs
+    plan = _plan(report, src, dst)
+    inserted = {}
 
-    def insert_many(self, docs, ordered=True):
-        raise self.error
+    class Interrupted:
+        def insert_many(self, docs, ordered=True):
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        bc.execute(plan, {"term": Interrupted()}, lambda coll, ids: inserted.__setitem__(coll, ids))
+
+    assert inserted == {"term": [d["_id"] for d in plan.docs["term"]]}
 
 
 @pytest.mark.parametrize(
-    "error, recorded",
+    "where, collection, query, reason",
     [
-        (BulkWriteError({"nInserted": 1, "writeErrors": []}), 1),  # ordered: exactly the first n went in
-        (AutoReconnect("tunnel dropped"), 2),  # unknown how many went in: record them all
+        ("src", "index", {"title": "Kehati on Mishnah Berakhot"}, "marked unreleased on the cauldron"),
+        ("src", "texts", {"title": "Kehati on Mishnah Berakhot"}, "has a version marked unreleased"),
+        ("src", "category", {"path": KEHATI}, "in a category marked unreleased on the cauldron"),
+        ("dst", "category", {"path": KEHATI[:2]}, "in a category marked unreleased on prod"),
+        ("dst", "index", {"title": "Mishnah Berakhot"}, "base text is marked unreleased on prod"),
     ],
 )
-def test_a_failed_insert_still_records_what_may_have_gone_in(dbs, error, recorded):
+def test_a_book_that_would_arrive_hidden_is_dropped(dbs, where, collection, query, reason):
     report, src, dst = dbs
-    plan = bc.build_plan(report, src, dst)
-    plan.docs = {c: [] for c in bc.INSERT_ORDER}
-    plan.docs["texts"] = [{"_id": ObjectId()}, {"_id": ObjectId()}]
-    inserted = {}
+    {"src": src, "dst": dst}[where][collection].update_one(query, {"$set": {"unreleased": True}})
 
-    with pytest.raises(type(error)):
-        bc.execute(plan, {"texts": _FailingCollection(error)}, lambda coll, ids: inserted.__setitem__(coll, ids))
+    plan = _plan(report, src, dst)
 
-    assert len(inserted["texts"]) == recorded
+    assert plan.books == []
+    assert reason in plan.dropped["Kehati on Mishnah Berakhot"]
 
 
-def _finish_helpers():
-    """toc_titles and ban_pattern from the finish pod script, without running the script."""
-    import ast
+def test_an_unreleased_link_is_skipped(dbs):
+    report, src, dst = dbs
+    src.links.update_one({"_id": GOOD_LINK}, {"$set": {"unreleased": True}})
 
-    tree = ast.parse(bc.pod_script("finish"))
-    namespace = {"re": re}
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef):
-            exec(compile(ast.Module(body=[node], type_ignores=[]), "finish.py", "exec"), namespace)
-    return namespace["toc_titles"], namespace["ban_pattern"]
+    plan = _plan(report, src, dst)
+
+    assert plan.docs["links"] == []
+    assert any("unreleased" in reason for _, reason in plan.skipped_links)
 
 
-def test_finish_compares_whole_titles_in_the_toc():
-    toc_titles, _ = _finish_helpers()
+def test_a_bundle_carries_documents_exactly(tmp_path):
+    path = str(tmp_path / "b.bson.gz")
+    doc = {"_id": ObjectId(), "n": Int64(5), "f": 1.0, "t": "בראשית", "when": datetime.datetime(2026, 1, 2)}
+    bc.write_bundle(path, "my-cauldron", {"B": {"errors": []}}, {"texts": [doc]})
+
+    bundle = bc.read_bundle(path)
+
+    assert bundle == {"source": "my-cauldron", "books": {"B": {"errors": []}}, "docs": {"texts": [doc]}}
+    assert isinstance(bundle["docs"]["texts"][0]["n"], Int64)
+
+
+def test_a_bundle_without_its_end_is_refused(tmp_path):
+    import gzip
+
+    import bson
+
+    path = tmp_path / "b.bson.gz"
+    path.write_bytes(gzip.compress(bson.encode({"kind": "source", "name": "c"})))
+    with pytest.raises(bc.BookCopyError, match="incomplete"):
+        bc.read_bundle(str(path))
+
+
+def test_the_toc_check_compares_whole_titles_in_the_toc():
     toc = [
         {"category": "Mishnah", "contents": [{"title": "Kehati on Mishnah Berakhot 2"}, {"title": "פירוש"}]},
         {"category": "Kehati on Mishnah Berakhot notes", "contents": []},
     ]
 
-    titles = toc_titles(toc)
+    titles = br.toc_titles(toc)
 
     assert "Kehati on Mishnah Berakhot" not in titles  # only inside longer strings
     assert "פירוש" in titles  # non-ASCII matches as itself
 
 
-def test_finish_escapes_ban_patterns_like_the_varnish_wrapper():
-    _, ban_pattern = _finish_helpers()
-
+def test_escapes_ban_patterns_like_the_varnish_wrapper():
     # Same steps as url_regex/invalidate_title: ":" -> ".", re.escape, spaces -> "_", backslashes doubled.
-    assert ban_pattern("A (B): C") == r"A\\_\\(B\\)\\.\\_C"
+    assert br.ban_pattern("A (B): C") == r"A\\_\\(B\\)\\.\\_C"
 
 
 def test_a_base_text_dropped_for_its_author_drops_its_commentary_too(dbs):
     report, src, dst = dbs
     report["books"]["Mishnah Peah"] = _book("Mishnah Peah", "Mishnah Berakhot", authors=["nobody"])
 
-    plan = bc.build_plan(report, src, dst)
+    plan = _plan(report, src, dst)
 
     assert "author topic" in plan.dropped["Mishnah Peah"]
     assert "base text" in plan.dropped["Kehati on Mishnah Peah"]
@@ -277,7 +309,7 @@ def copied(dbs):
     """(dst, ids inserted) after copying Kehati on Mishnah Berakhot with its new term and category."""
     report, src, dst = dbs
     inserted = {}
-    bc.execute(bc.build_plan(report, src, dst), dst, lambda coll, ids: inserted.__setitem__(coll, ids))
+    bc.execute(_plan(report, src, dst), dst, lambda coll, ids: inserted.__setitem__(coll, ids))
     return dst, inserted
 
 
@@ -324,88 +356,220 @@ def test_undo_is_blocked_by_a_later_commentary_and_warns_of_later_additions(copi
     assert "1 versions and 1 links" in plan.warnings[0]
 
 
-# --- the script's refresh, with a fake cluster ---
+# --- the run record ---
 
 
 @pytest.fixture
-def script(monkeypatch):
-    import importlib.util
+def db():
+    return mongomock.MongoClient()["dst"]
 
-    path = bc.POD_SCRIPTS_DIR.parents[2] / "scripts" / "copy_books_to_prod.py"
-    spec = importlib.util.spec_from_file_location("copy_books_to_prod", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    monkeypatch.setattr(module.time, "sleep", lambda seconds: None)
-    return module
+
+def test_a_run_records_ids_in_chunks(db, monkeypatch):
+    monkeypatch.setattr(bc, "IDS_PER_DOCUMENT", 2)
+    run, ids = bc.Run.create(db, books=["B"]), [ObjectId() for _ in range(5)]
+
+    run.record("links", ids)
+
+    assert db[bc.RUN_IDS].count_documents({}) == 3
+    assert bc.Run(db, run.id).inserted() == {"links": ids}
+
+
+def test_a_new_run_is_refused_while_another_is_unfinished(db):
+    run = bc.Run.create(db, books=["B"])
+    with pytest.raises(bc.BookCopyError, match="unfinished"):
+        bc.Run.create(db, books=["C"])
+
+    db[bc.RUNS].update_one({"_id": run.id}, {"$set": {"_id": run.id, "status": "done"}})
+    db[bc.RUNS].insert_one({"_id": "earlier", "status": "undone"})
+    db[bc.RUNS].delete_one({"_id": run.id})  # ids are per second; this test is faster
+    bc.Run.create(db, books=["C"])
+
+
+def test_a_run_can_be_taken_over_only_when_its_job_is_gone(db):
+    run = bc.Run.create(db, books=["B"])
+    with pytest.raises(bc.BookCopyError, match="still working"):
+        run.claim()
+
+    db[bc.RUNS].update_one({"_id": run.id}, {"$set": {"beat": bc.now() - datetime.timedelta(minutes=11)}})
+    run.claim()  # its job died without a word
+
+    run.release()
+    run.claim()  # its job stopped and said so
+
+
+# --- the refresh, over a fake cluster ---
 
 
 class _FakeCluster:
-    """Web pods only; a deleted pod is replaced at once by a new Ready one."""
+    """A deleted pod is replaced at once by a new Ready one."""
 
-    def __init__(self, created):
-        self.web = {"p-web-0": created}
+    def __init__(self, pools, created):
+        self.pools = {pool: [br.Pod(f"{pool}-{i}", True, created, "ip") for i in range(n)] for pool, n in pools.items()}
+        self.deleted = []
 
-    def pods(self, prefix, created=False):
-        return {name: (True, when) if created else True for name, when in self.web.items()}
+    def pods(self, pool):
+        return sorted(self.pools.get(pool, []), key=lambda p: p.name)
 
-    def ready_pod(self, prefix):
-        return sorted(self.web)[0]
-
-    def delete_pod(self, name):
-        import datetime
-
-        del self.web[name]
-        self.web[f"{name}-new"] = datetime.datetime.now(datetime.UTC)
-
-
-def _refresh(script, monkeypatch, tmp_path, pod_age_hours, finish_results):
-    """Run a resumed refresh whose restarts began an hour ago; returns (steps, run)."""
-    import datetime
-
-    now = datetime.datetime.now(datetime.UTC)
-    cluster, steps = _FakeCluster(now - datetime.timedelta(hours=pod_age_hours)), []
-    results = iter(finish_results)
-
-    def run_script(cluster_, pod, name, args, marker):
-        steps.append(name)
-        return {"prepare": dict, "pod_check": lambda: {"wrong": []}, "finish": lambda: next(results)}[name]()
-
-    monkeypatch.setattr(script, "Cluster", lambda context: cluster)
-    monkeypatch.setattr(script, "run_script", run_script)
-    run = {"books": ["B"], "refresh_started": (now - datetime.timedelta(hours=1)).isoformat()}
-    target = {"context": "c", "web_pods": "p-web-", "host": "h"}
-    script.refresh(target, str(tmp_path), run, expect_present=True, done_status="done")
-    return steps, run
+    def delete(self, name):
+        self.deleted.append(name)
+        for pods in self.pools.values():
+            for i, pod in enumerate(pods):
+                if pod.name == name:
+                    pods[i] = br.Pod(f"{name}-new", True, bc.now() + datetime.timedelta(seconds=1), "ip")
 
 
-def test_resume_with_every_pod_restarted_doesnt_drop_the_toc_it_then_checks(script, monkeypatch, tmp_path):
-    steps, run = _refresh(script, monkeypatch, tmp_path, 0, [{"toc_wrong": []}])
+class _FakeCaches:
+    def __init__(self, toc_results=()):
+        self.steps, self.toc_results = [], iter(toc_results)
 
-    assert "prepare" not in steps
-    assert run["status"] == "done"
+    def drop_startup_keys(self):
+        self.steps.append("drop")
+
+    def wrong_in_toc(self, titles, expect_present):
+        self.steps.append("toc")
+        return next(self.toc_results, [])
+
+    def restamp(self):
+        self.steps.append("restamp")
+
+    def ban(self, titles):
+        self.steps.append("ban")
+        return []
+
+    def update_book_search(self, titles, present):
+        self.steps.append(("search", present))
 
 
-def test_refresh_rebuilds_a_stale_toc_by_restarting_one_more_pod(script, monkeypatch, tmp_path):
-    steps, run = _refresh(script, monkeypatch, tmp_path, 0, [{"toc_wrong": ["B"]}, {"toc_wrong": []}])
-
-    assert steps == ["pod_check", "finish", "prepare", "pod_check", "finish"]
-    assert run["status"] == "done"
-
-
-def test_refresh_stops_if_the_toc_is_still_wrong(script, monkeypatch, tmp_path):
-    with pytest.raises(SystemExit, match="missing from the rebuilt TOC"):
-        _refresh(script, monkeypatch, tmp_path, 2, [{"toc_wrong": ["B"]}, {"toc_wrong": ["B"]}])
+@pytest.fixture
+def pods_answer(monkeypatch):
+    """What each pod check reports as wrong (nothing, unless a test adds to it); and no real sleeping."""
+    wrong = []
+    monkeypatch.setattr(br, "wrong_in_pod", lambda *args: list(wrong))
+    monkeypatch.setattr(br.Refresh, "_sleep", lambda self, seconds: None)
+    return wrong
 
 
-def test_validation_stops_when_its_scratch_pod_is_gone(script):
-    class Gone:
-        def exec(self, pod, command, timeout=None):
-            if "job.rc 2>" in command[-1]:
-                raise ConnectionError("container not running")
-            return 0, "", ""
+def _refresh(db, pools=None, pod_age_hours=2, toc_results=()):
+    """A refresh that began an hour ago, so pods older than that are still to restart."""
+    run = bc.Run.create(db, books=["B"])
+    run.set(refresh_started=bc.now() - datetime.timedelta(hours=1))
+    cluster = _FakeCluster(
+        pools or {"web": 2, "name": 1, "tasks": 2}, bc.now() - datetime.timedelta(hours=pod_age_hours)
+    )
+    caches = _FakeCaches(toc_results)
+    return run, cluster, caches, br.Refresh(run, cluster, caches, "host", lambda message: None)
 
-        def ended(self, pod):
-            return "DeadlineExceeded"
 
-    with pytest.raises(SystemExit, match="DeadlineExceeded"):
-        script.run_detached(Gone(), "scratch", "source", {})
+def test_refresh_restarts_web_pods_then_the_others(db, pods_answer):
+    run, cluster, caches, refresh = _refresh(db)
+
+    refresh.go(expect_present=True, done_status="done")
+
+    assert cluster.deleted == ["web-0", "web-1", "name-0", "tasks-0", "tasks-1"]
+    assert caches.steps == ["drop", "toc", "restamp", "ban", ("search", True)]
+    assert run.doc()["status"] == "done"
+    assert run.doc()["refresh_started"] is None
+
+
+def test_resume_with_every_pod_restarted_doesnt_drop_the_toc_it_then_checks(db, pods_answer):
+    _, cluster, caches, refresh = _refresh(db, pod_age_hours=0)
+
+    refresh.go(expect_present=True, done_status="done")
+
+    assert cluster.deleted == []
+    assert "drop" not in caches.steps
+
+
+def test_refresh_rebuilds_a_stale_toc_by_restarting_one_more_pod(db, pods_answer):
+    run, cluster, caches, refresh = _refresh(db, pod_age_hours=0, toc_results=[["B"], []])
+
+    refresh.go(expect_present=True, done_status="done")
+
+    assert cluster.deleted == ["web-0"]
+    assert caches.steps[:3] == ["toc", "drop", "toc"]
+    assert run.doc()["status"] == "done"
+
+
+def test_refresh_stops_if_the_toc_is_still_wrong(db, pods_answer):
+    run, _, caches, refresh = _refresh(db, toc_results=[["B"], ["B"]])
+
+    with pytest.raises(bc.BookCopyError, match="missing from the rebuilt TOC"):
+        refresh.go(expect_present=True, done_status="done")
+    assert "restamp" not in caches.steps
+    assert run.doc()["status"] != "done"
+
+
+def test_a_pod_that_doesnt_serve_the_books_stops_the_restarts(db, pods_answer):
+    pods_answer.append("B: not served")
+    _, cluster, _, refresh = _refresh(db)
+
+    with pytest.raises(bc.BookCopyError, match="No more pods restarted"):
+        refresh.go(expect_present=True, done_status="done")
+    assert cluster.deleted == ["web-0"]
+
+
+# --- the import command, end to end but for the cluster and the caches ---
+
+
+@pytest.fixture
+def importer(dbs, tmp_path, monkeypatch, pods_answer):
+    """(run import_books with these arguments and return its output, path of an exported file, destination)"""
+    import sefaria.system.database as database
+
+    report, src, dst = dbs
+    path = str(tmp_path / "books.bson.gz")
+    bc.write_bundle(path, "my-cauldron", report["books"], bc.collect(report["books"], src))
+    monkeypatch.setattr(database, "db", dst)
+    monkeypatch.setattr(
+        type(dst.client.admin), "command", lambda self, name: {"isWritablePrimary": True}, raising=False
+    )
+    monkeypatch.setattr(br, "Cluster", lambda env, ns: _FakeCluster({"web": 1}, datetime.datetime(2026, 1, 1)))
+    monkeypatch.setattr(br, "Caches", _FakeCaches)
+
+    def run(*args):
+        out = StringIO()
+        call_command("import_books", *args, stdout=out)
+        return out.getvalue()
+
+    return run, path, dst
+
+
+def test_import_is_a_dry_run_unless_told_to_execute(importer):
+    run, path, dst = importer
+
+    assert "nothing was inserted" in run(path)
+
+    assert not dst.index.find_one({"title": "Kehati on Mishnah Berakhot"})
+    assert dst[bc.RUNS].count_documents({}) == 0
+
+
+def test_import_then_undo(importer):
+    run, path, dst = importer
+    before = {c: dst[c].count_documents({}) for c in bc.INSERT_ORDER}
+
+    run(path, "--execute")
+
+    record = dst[bc.RUNS].find_one()
+    assert (record["status"], record["beat"]) == ("done", None)
+    assert dst.index.find_one({"title": "Kehati on Mishnah Berakhot"})
+
+    assert "nothing was deleted" in run("--undo", record["_id"])
+    assert dst.index.find_one({"title": "Kehati on Mishnah Berakhot"})
+
+    run("--undo", record["_id"], "--execute")
+    assert {c: dst[c].count_documents({}) for c in bc.INSERT_ORDER} == before
+    assert "undone" in run("--list")
+
+
+def test_a_run_that_stopped_during_the_restarts_can_be_resumed(importer, pods_answer):
+    run, path, dst = importer
+    pods_answer.append("not served")
+    with pytest.raises(CommandError, match="No more pods restarted"):
+        run(path, "--execute")
+    record = dst[bc.RUNS].find_one()
+    assert record["status"] == "refreshing copy"
+
+    pods_answer.clear()
+    run("--resume", record["_id"])
+
+    assert dst[bc.RUNS].find_one()["status"] == "done"

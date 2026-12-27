@@ -1,0 +1,139 @@
+"""
+Publish the books in a file written by `export_books`: insert them, then restart this deployment's pods one at
+a time so they learn the books. Runs as a job in the cluster. How to run it: docs/agent_docs/scripts.md.
+
+    ./manage.py import_books gs://<bucket>/<file>              # dry run: what would go in, and what can't
+    ./manage.py import_books gs://<bucket>/<file> --execute
+    ./manage.py import_books --list                            # past runs
+    ./manage.py import_books --resume <run>                    # finish a run that stopped part way
+    ./manage.py import_books --undo <run> [--execute]          # remove what a run inserted
+"""
+
+import os
+import signal
+import sys
+import urllib.parse
+
+from django.core.management.base import BaseCommand, CommandError
+
+from sefaria.helper import book_copy, book_refresh
+
+
+class Command(BaseCommand):
+    help = "Publish books exported from a cauldron, without a fleet-wide cache rebuild."
+    requires_system_checks = []
+
+    def add_arguments(self, parser):
+        what = parser.add_mutually_exclusive_group(required=True)
+        what.add_argument("file", nargs="?", help="the file export_books wrote")
+        what.add_argument("--undo", metavar="RUN", help="remove the books that run inserted")
+        what.add_argument("--resume", metavar="RUN", help="finish a run that stopped part way")
+        what.add_argument("--list", action="store_true", help="list past runs")
+        parser.add_argument("--execute", action="store_true", help="really insert, or undo (default: a dry run)")
+
+    def log(self, message):
+        self.stdout.write(message)
+        self.stdout.flush()
+
+    def handle(self, *args, file, undo, resume, execute, **options):
+        from sefaria.system.database import db
+
+        self.db, self.env = db, os.environ.get("ENV_NAME", "local")
+        # So a deleted or evicted job still releases its run.
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))
+        try:
+            if options["list"]:
+                for run in db[book_copy.RUNS].find().sort("_id", 1):
+                    self.log(f"{run['_id']}  {run['status']}  from {run['source']}: {', '.join(run['books'])}")
+            elif resume:
+                self.resume(resume)
+            elif undo:
+                self.undo(undo, execute)
+            else:
+                self.copy(file, execute)
+        except book_copy.BookCopyError as e:
+            raise CommandError(str(e))
+
+    def refresher(self):
+        """Built before anything is written, so a job that can't reach the cluster changes nothing."""
+        from django.conf import settings
+
+        cluster = book_refresh.Cluster(self.env, os.environ.get("K8S_NAMESPACE", "default"))
+        if not cluster.pods(book_refresh.WEB):
+            raise book_copy.BookCopyError(f"no web pods found for {self.env}")
+        host = urllib.parse.urlparse(settings.FRONT_END_URL).netloc
+        return lambda run: book_refresh.Refresh(run, cluster, book_refresh.Caches(), host, self.log)
+
+    def copy(self, file, execute):
+        bundle = book_copy.read_bundle(file)
+        plan = book_copy.build_plan(bundle, self.db, dest=self.env)
+        self.log(plan.summary())
+        if plan.errors:
+            raise book_copy.BookCopyError("fix the errors above first; nothing was inserted")
+        if not plan.books:
+            raise book_copy.BookCopyError("nothing to copy")
+        if not execute:
+            self.log("Dry run: nothing was inserted. Run again with --execute.")
+            return
+        if not self.db.client.admin.command("hello").get("isWritablePrimary"):
+            raise book_copy.BookCopyError("Mongo is not a writable primary here; nothing was inserted")
+        refresher = self.refresher()
+        run = book_copy.Run.create(
+            self.db, source=bundle["source"], file=file, books=plan.books, dropped=list(map(list, plan.dropped.items()))
+        )
+        self.log(f"Run {run.id}")
+        try:
+            try:
+                book_copy.execute(plan, self.db, run.record)
+            except Exception as e:
+                raise book_copy.BookCopyError(f"insert failed: {e}. Remove what went in: --undo {run.id} --execute")
+            run.set(status="refreshing copy")
+            refresher(run).go(expect_present=True, done_status="done")
+        finally:
+            run.release()
+        self.log(f"Done. If the books look wrong on the site: --undo {run.id} --execute")
+
+    def undo(self, run_id, execute):
+        run = book_copy.Run(self.db, run_id)
+        if run.doc()["status"] in ("undone", "refreshing undo"):
+            raise book_copy.BookCopyError(f"run {run_id} is {run.doc()['status']}")
+        inserted = run.inserted()
+        plan = book_copy.plan_undo(self.db, inserted)
+        if plan.blockers:
+            blockers = "\n  ".join(plan.blockers)
+            raise book_copy.BookCopyError(f"undoing would break books outside this run; nothing deleted:\n  {blockers}")
+        for warning in plan.warnings:
+            self.log(f"WARNING {warning}")
+        if plan.kept_names:
+            self.log(f"keeping, used outside this run: {', '.join(plan.kept_names)}")
+        self.log(f"to delete: { {coll: len(ids) - len(plan.keep.get(coll, [])) for coll, ids in inserted.items()} }")
+        if not execute:
+            self.log("Dry run: nothing was deleted. Run again with --execute.")
+            return
+        refresher = self.refresher()
+        run.claim()
+        try:
+            # refresh_started: pods the copy restarted hold the books too, so every pod restarts again.
+            run.set(status="undoing", refresh_started=None)
+            self.log(f"deleted: {book_copy.undo(self.db, inserted, plan.keep)}")
+            run.set(status="refreshing undo")
+            refresher(run).go(expect_present=False, done_status="undone")
+        finally:
+            run.release()
+        self.log("Undone. Segments the search cron already indexed drop out at the next full search rebuild.")
+
+    def resume(self, run_id):
+        run = book_copy.Run(self.db, run_id)
+        status = run.doc()["status"]
+        if status in ("copying", "undoing"):
+            raise book_copy.BookCopyError(f"it stopped while {status}; run --undo {run_id} --execute")
+        if status not in ("refreshing copy", "refreshing undo"):
+            raise book_copy.BookCopyError(f"nothing to resume: the run is {status}")
+        refresher = self.refresher()
+        run.claim()
+        try:
+            copied = status == "refreshing copy"
+            refresher(run).go(expect_present=copied, done_status="done" if copied else "undone")
+        finally:
+            run.release()
+        self.log("Done.")

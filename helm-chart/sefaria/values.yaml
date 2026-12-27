@@ -697,6 +697,20 @@ cronJobs:
     credentialsSecretKey: "key.json"
     # Overrides the ServiceAccount used by the CronJob (wins over workloadIdentity.create).
     serviceAccountName: ""
+  # Publishing new books from a cauldron to prod (docs/agent_docs/scripts.md). A suspended CronJob: never
+  # scheduled, only the template scripts/k8s/run-book-copy.sh starts jobs from. Enable it in the cauldron
+  # the books are on and in prod, with the same private bucket.
+  bookCopy:
+    enabled: false
+    # Private bucket for the exported books. The app's Google service account (backupManager) must be able to
+    # write it from the cauldron and read it from prod.
+    bucket: ""
+    resources:
+      requests:
+        memory: "4Gi"
+        cpu: "500m"
+      limits:
+        memory: "8Gi"
   reindexElasticSearch:
     enabled: false
     # Set true only for prod/preprod cronjobs that intentionally swap the shared "text"/"sheet"
