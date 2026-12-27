@@ -4,6 +4,28 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-27 — Currently Learning
+
+The old client's Currently Learning (Sefaria-Project master `33b40c2b54`). Applied by `tools/apply_2026_12_27_currently_learning.py`.
+
+### Added
+
+- **USL-014** Currently learning: recent books — the library home's section and the history icon's list (a drop-down on desktop, a drawer on phones).
+- **USL-015** History page: Texts and All activity.
+- **USL-016** Currently learning: the first-read note, the welcome back card and the signed-out sign-up step.
+
+### Changed
+
+- **LIB-025** Recently Viewed is `legacy`: Currently Learning took its place on the library home, and the rebuild's module is removed.
+- **USL-010** the place saved is the segment at the reading line; the signed-out cookie keeps one place a book, five books, fourteen days, and moves into the account on signing in.
+- **USL-008**, **GUI-001** rebuild status `done`: the history page's two views and the phone header's history icon are built.
+
+### Deliberate differences
+
+- Signed out, the history list and the sign-up step offer Sign up and Log in links to this client's own pages, not the round Google / Apple / email buttons.
+- A signed-out reader's section is in the server's first paint (read from the cookie); such a page is never shared-cached.
+- The prompts are not checked against a live signed-in session.
+
 ## 2026-12-27 — the save star, and Save to Favorites on a phone
 
 The old client's save redesign (Sefaria-Project master `33b40c2b54`, which also brought Currently Learning: that part is ported separately). Applied by `tools/apply_2026_12_27_save_star.py`.
@@ -25,6 +47,7 @@ The old client's save redesign (Sefaria-Project master `33b40c2b54`, which also 
 - The Tools row's star, the tabs' icons and the sign-up modal's bullets are drawn from this client's icon set (Lucide's own paths) in the text's colour, so they follow the theme; the reader's bar and the site header use the old client's image files.
 - The multi-panel bar has no hidden Save placeholder on its left: its grid centres the title without one.
 - The phone header's right-hand box is empty here until Currently Learning's history icon is built.
+
 ## 2026-12-27 — My Siddur
 
 ### Added
