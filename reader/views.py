@@ -33,7 +33,7 @@ from django.urls import Resolver404, resolve
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.utils.encoding import iri_to_uri
-from django.utils.html import strip_tags
+from django.utils.html import escape, strip_tags
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.clickjacking import xframe_options_deny
@@ -1175,11 +1175,12 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
 
 def _meta_desc_from_segment(segment_html):
     """
-    Returns a segment's text as a plain-text page description of about 160 characters, ending on a whole word.
-    bleach returns HTML (`&` becomes `&amp;`), so unescape it: the template does the escaping.
+    Returns a segment's text as a page description of about 160 characters, ending on a whole word.
+    bleach returns HTML (`&` becomes `&amp;`), so unescape it before cutting, to avoid cutting an entity in half.
+    The result is escaped and marked safe, so the template neither strips `&lt;word&gt;` as a tag nor escapes it again.
     """
     text = unescape(bleach.clean(segment_html, strip=True, tags=()))
-    return text[:160].rsplit(" ", 1)[0] + "..."
+    return escape(text[:160].rsplit(" ", 1)[0] + "...")
 
 
 def _reduce_ranged_ref_text_to_first_section(text_list):

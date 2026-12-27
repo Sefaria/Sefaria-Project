@@ -2,6 +2,8 @@
 Tests for the {% meta_title %} and {% meta_desc %} template tags.
 """
 
+from html import unescape
+
 import pytest
 from django.template import Context, Template
 from django.utils.safestring import mark_safe
@@ -60,7 +62,14 @@ def test_segment_text_is_escaped_once_on_the_page():
     assert "&amp;amp;" not in html
 
 
+def test_segment_text_in_escaped_angle_brackets_is_kept():
+    """`&lt;to Moses&gt;` is text, so the template's striptags must not take it for a tag."""
+    desc = _meta_desc_from_segment("He said &lt;to Moses&gt; go up now")
+    html = _render("meta_desc", "{{ desc|striptags }}", desc=desc)
+    assert html.count("He said &lt;to Moses&gt; go up...") == TAGS_PER_BLOCK
+
+
 def test_segment_description_is_cut_at_a_whole_word():
-    desc = _meta_desc_from_segment("word & " * 60)
+    desc = unescape(_meta_desc_from_segment("word & " * 60))
     assert len(desc) <= 163
     assert desc.endswith((" word...", " &..."))
