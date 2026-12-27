@@ -4,6 +4,28 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-27 — My Siddur
+
+### Added
+
+Siddur personalization shipped on sefaria.org behind the remote-config switch `siddur_personalization` (off by default), for phones.
+Six entries describe it, added by `tools/apply_2026_12_27_my_siddur.py`:
+
+- **SHL-097** My Siddur sheet: choose a nusach, and a siddur where the nusach has several; Save to my account or Continue without
+  saving.
+- **SHL-098** The sheet opens by itself on a reader's first siddur text, once; never over a promo modal, never on a table of contents.
+- **SHL-099** Saving (to the profile; through login when signed out) and switching siddur to the same prayer or near it.
+- **SHL-100** One settings button on a siddur's reader bar; its menu names the current siddur, with Change.
+- **SHL-101** "My Siddur" in the phone menu for a reader with a saved siddur, and the note that points to it after the first save.
+- **ANL-018** Its GA4 events: messages, nav_clicked, action_completed, element_clicked.
+
+### Built
+
+- **SHL-097 – SHL-101, ANL-018** Ported to the new reader, same words, addresses, cookies and events. The siddurim and the reader's
+  choice come from a new read-only endpoint, `GET /api/siddur/choice` (the old client has them in its page props). Deliberate
+  differences, each in `rebuild-status.json`: a phone is a screen 842px wide or less, not a User-Agent; login and the way back stay
+  in this client; the page-cover rule has only the sheet as a participant, since this client has no promo modal.
+
 ## 2026-12-13 — assets on a phone
 
 ### Built
