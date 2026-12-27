@@ -20,6 +20,8 @@ import { notFoundTitle, type TitleLang } from "~/lib/reader/page-title";
 import { forgetTopicSortOff } from "~/lib/topics/topic-sort-carry";
 import { useHeaderSearch } from "~/features/shell/useHeaderSearch";
 import { SiteHeader } from "~/ui/SiteHeader/SiteHeader";
+import { HeaderHistoryMenu, HistoryDrawerMenu } from "~/features/currently-learning/HistoryMenu";
+import { useCarryAnonReading } from "~/features/currently-learning/use-currently-learning";
 import { setMobileMenuOpen, useMobileMenuOpen } from "~/features/shell/mobile-menu";
 import { SkipLink } from "~/ui/SkipLink/SkipLink";
 import { siteHeadLinks, siteHeadMeta } from "~/lib/shell/site-head";
@@ -37,6 +39,10 @@ import { SurfaceBesideClose, SurfaceBesidePane, SurfaceBesideToggle, useBeside, 
 import { installLegacyEvents } from "~/lib/integration/legacy-events";
 import { remoteConfigQueryOptions } from "~/lib/shell/remote-config";
 import { useViewer, viewerQuery } from "~/features/auth/viewer";
+import { siddurDataQuery } from "~/features/siddur/data";
+import { MySiddurMenuNoteHost, useMySiddurMenuLink, useMySiddurNoteShown, useMySiddurSavedAfterLogin } from "~/features/siddur/MySiddurMenu";
+import { MySiddurSwitchAnnouncer } from "~/features/siddur/switched";
+import { siddurFlagOn } from "~/lib/siddur/choice";
 import { installSignupSourceCapture } from "~/features/auth/signup-source";
 import { useGoogleOneTap } from "~/features/auth/use-google-one-tap";
 import { resumePendingAuthAttempt } from "~/lib/auth/analytics";
@@ -111,7 +117,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // who is signed in, in the first paint (the query forwards the request's cookie on the server: src/features/auth/viewer.ts)
   // and the remote-config switches (the promo banner is in the first paint, so it cannot push the page down later)
   loader: async ({ context }) => {
-    const [viewer] = await Promise.all([context.queryClient.ensureQueryData(viewerQuery), context.queryClient.ensureQueryData(remoteConfigQueryOptions()).catch(() => undefined)]);
+    const [viewer, remoteConfig] = await Promise.all([context.queryClient.ensureQueryData(viewerQuery), context.queryClient.ensureQueryData(remoteConfigQueryOptions()).catch(() => undefined)]);
+    // My Siddur, only while its switch is on: the siddurim and the reader's choice, so a siddur's reader bar is right in the first paint
+    if (siddurFlagOn(remoteConfig)) await context.queryClient.ensureQueryData(siddurDataQuery).catch(() => undefined);
     return { viewer };
   },
   notFoundComponent: NotFoundPage,
@@ -210,6 +218,8 @@ function Shell() {
   const viewer = useViewer();
   // visitor marking and once-per-session events (the old ReaderApp mount)
   useAppAnalytics(!!viewer);
+  // what was read and seen while signed out moves into the account once signed in
+  useCarryAnonReading(viewer);
   // sign-in plumbing of the old ReaderApp: close out an SSO redirect's funnel attempt, remember which control started a sign-up,
   // and (signed out, a Google client configured) load Google Identity Services for One Tap, as the old base.html did
   useEffect(() => {
@@ -264,6 +274,10 @@ function Shell() {
   const assistantShown = useAssistantShown();
   // "Back to the classic reader" / "Report a problem" while the reader has opted in (src/features/shell/ReaderChoice.tsx)
   const optIn = useReaderOptIn(viewer);
+  // "My Siddur" in the phone menu, for a signed-in reader with a saved siddur (src/features/siddur)
+  const mySiddurLink = useMySiddurMenuLink(menuOpen);
+  useMySiddurSavedAfterLogin();
+  const siddurNoteShown = useMySiddurNoteShown();
   // a text open beside the social page (src/lib/surfaces/beside.ts)
   const beside = useBeside();
   const besideCollapsed = useBesideCollapsed();
@@ -273,7 +287,11 @@ function Shell() {
     <div ref={appRef} className={appCss.app} data-reading={reading ? "true" : undefined} data-menu={menuOpen ? "open" : undefined}>
       <SkipLink />
       <div className={appCss.header}>
-        <SiteHeader next={loc.pathname + (loc.searchStr ?? "")} search={search} viewer={viewer} menuOpen={menuOpen} onMenuOpenChange={setMobileMenuOpen} optIn={optIn.actions} onOpenAssistant={assistantShown ? openAssistantFromHeader : undefined} />
+        <SiteHeader next={loc.pathname + (loc.searchStr ?? "")} search={search} viewer={viewer} menuOpen={menuOpen} onMenuOpenChange={setMobileMenuOpen} optIn={optIn.actions} onOpenAssistant={assistantShown ? openAssistantFromHeader : undefined}
+          historyMenu={<HeaderHistoryMenu />} historyDrawerButton={<HistoryDrawerMenu place="phone" />}
+          mySiddur={mySiddurLink}
+          // while reading on a phone this header is hidden and the reader's own bar carries the note (TextPanel)
+          menuNote={siddurNoteShown && !reading ? <MySiddurMenuNoteHost /> : undefined} />
       </div>
       {/* the page and the Library Assistant side by side: docked, the widget is a full-height column in this row and the page narrows
           beside it (sefaria.org's #main, a flex row of .panelContainer and <lc-chatbot>) */}
@@ -292,6 +310,7 @@ function Shell() {
       <CookieNotice />
       <BannerImpressionProbe />
       {optIn.dialog}
+      <MySiddurSwitchAnnouncer />
       <Monitoring signedIn={!!viewer} />
     </div>
   );

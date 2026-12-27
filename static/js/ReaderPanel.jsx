@@ -20,6 +20,11 @@ import EditCollectionPage from './EditCollectionPage';
 import { NotificationsPanel } from './NotificationsPanel';
 import { UserProfile } from './UserProfile';
 import CalendarsPage from './CalendarsPage';
+import { trackPreferencesOpened } from './mySiddurAnalytics';
+import MySiddur from './MySiddur';
+import MySiddurMenuNote from './MySiddurMenuNote';
+import { offeredSiddur } from './sefaria/siddur';
+import { isTextMode, isViewingText } from './sefaria/panelMode';
 import UserStats from './UserStats';
 import SettingsPage, { EmailConfirmedPage, EmailLinkPage } from './SettingsPage';
 import ModeratorToolsPanel from './ModeratorToolsPanel';
@@ -42,6 +47,7 @@ import { ElasticSearchQuerier } from './ElasticSearchQuerier';
 import { SheetsHomePage } from './sheets/SheetsHomePage';
 import { TopicsLandingPage } from './TopicLandingPage/TopicsLandingPage';
 import ReaderDisplayOptionsMenu from './ReaderDisplayOptionsMenu';
+import { CurrentlyLearningMobileButton } from './currentlyLearning/HistoryList';
 import GuideOverlay from './GuideOverlay';
 import { shouldUseEditor } from './sefaria/sheetsUtils';
 import { DropdownMenu } from './common/DropdownMenu';
@@ -63,11 +69,7 @@ class ReaderPanel extends Component {
   }
   conditionalSetTextData() {
     this.setState({ data: null });
-    if (
-      this.state.mode === 'Text' ||
-      this.state.mode === 'TextAndConnections' ||
-      this.state.connectionsMode === 'Advanced Tools'
-    ) {
+    if (isTextMode(this.state.mode) || this.state.connectionsMode === 'Advanced Tools') {
       const ref = this.state.currentlyVisibleRef;
       Sefaria.getTextFromCurrVersions(
         ref,
@@ -423,6 +425,16 @@ class ReaderPanel extends Component {
       navigationTopicTitle: null,
       topicTitle: null,
     });
+  }
+  refBeingRead() {
+    // The ref the reader is actually looking at. Scrolling sets currentlyVisibleRef to the section only, and the
+    // segment being read to highlightedRefs: that segment while it is inside the section, else the section.
+    const section = this.state.currentlyVisibleRef;
+    const segment = (this.state.highlightedRefs || [])[0];
+    if (section && segment && segment.startsWith(section) && /^[ :]\d/.test(segment.slice(section.length))) {
+      return segment;
+    }
+    return section || this.currentRef();
   }
   setNavigationCategories(categories) {
     this.conditionalSetState({ navigationCategories: categories });
@@ -817,7 +829,7 @@ class ReaderPanel extends Component {
     };
     const contextContentLang = { language: this.getContentLanguageOverrideStateful() };
 
-    if (this.state.mode === 'Text' || this.state.mode === 'TextAndConnections') {
+    if (isTextMode(this.state.mode)) {
       const oref = Sefaria.parseRef(this.state.refs[0]);
       const showHighlight = this.state.showHighlight || this.state.highlightedRefs.length > 1;
       const index = oref && oref.index ? Sefaria.index(oref.index) : null;
@@ -1190,6 +1202,7 @@ class ReaderPanel extends Component {
           projectId={this.state.developerProjectId}
           accountSettings={this.state.accountSettings}
           initialDeveloper={this.state.developer}
+          chatbotProps={this.props.chatbotProps}
           setTab={this.setSettingsTab.bind(this)}
           setProjectId={this.setDeveloperProjectId.bind(this)}
         />
@@ -1266,6 +1279,7 @@ class ReaderPanel extends Component {
       this.state.mode === 'Sheet' ||
       this.state.menuOpen ||
       this.props.hideNavHeader;
+    const siddurBook = isViewingText(this.state) ? offeredSiddur(this.currentBook()) : null;
     return (
       <ReaderPanelContext.Provider value={readerPanelContextData}>
         <div
@@ -1309,6 +1323,7 @@ class ReaderPanel extends Component {
               closePanel={this.props.closePanel}
               toggleLanguage={this.toggleLanguage}
               interfaceLang={this.props.interfaceLang}
+              siddurBook={siddurBook}
               toggleSignUpModal={this.props.toggleSignUpModal}
               historyObject={this.props.getHistoryObject(this.state, this.props.hasSidebar)}
               connectionData={this.state.connectionData}
@@ -1327,6 +1342,12 @@ class ReaderPanel extends Component {
           ) : null}
 
           {menu}
+          <MySiddur
+            book={siddurBook}
+            currentRef={siddurBook ? this.refBeingRead() : null}
+            openURL={this.props.openURL}
+            onAuthNavigate={this.props.onAuthNavigate}
+          />
           {/* Guide overlay - currently only shows on the sheets editor but can be extended for other guide types */}
           {(() => {
             const guideType = this.getGuideType();
@@ -1346,6 +1367,7 @@ class ReaderPanel extends Component {
   }
 }
 ReaderPanel.propTypes = {
+  onAuthNavigate: PropTypes.func, // ReaderApp.handleAuthNavigate
   initialState: PropTypes.object,
   interfaceLang: PropTypes.string,
   setCentralState: PropTypes.func,
@@ -1650,27 +1672,62 @@ class ReaderControls extends Component {
       </div>
     );
 
+    // In the single-panel layout the reader's controls stand in for the site header, which has the history icon;
+    // CSS hides it wherever the site header shows (wider than a phone).
+    const showCurrentlyLearning = !this.props.multiPanel && Sefaria.activeModule === Sefaria.LIBRARY_MODULE;
     let leftControls =
       hideHeader || connectionsHeader ? null : (
         <div className="leftButtons">
-          {this.props.multiPanel ? <CloseButton onClick={this.props.closePanel} /> : null}
-          {this.props.multiPanel ? null : <MenuButton onClick={this.props.openMobileNavMenu} />}
-          <SaveButton placeholder={true} />
+          {this.props.multiPanel ? (
+            <>
+              <CloseButton onClick={this.props.closePanel} />
+              {/* Balances the save button on the right, so the title stays centered. */}
+              <SaveButton placeholder={true} />
+            </>
+          ) : (
+            <>
+              <MenuButton onClick={this.props.openMobileNavMenu} />
+              <MySiddurMenuNote anchorSelector=".readerNavMenuMenuButton" />
+            </>
+          )}
         </div>
       );
 
-    const displaySettingsButton = <DisplaySettingsButton />;
-    let displaySettingsMenu = <ReaderDisplayOptionsMenu />;
+    // Siddur text pages (My Siddur on): one settings button replaces the bookmark and the A/Aleph. It opens the same
+    // display menu, with a My Siddur section at the bottom. A hidden bookmark keeps the title centred against the
+    // left buttons.
+    const { siddurBook } = this.props;
+    const displaySettingsButton = siddurBook ? (
+      <DisplaySettingsButton
+        icon={<span className="mySiddurSettingsIcon" aria-hidden="true" />}
+        altText={Sefaria._('my_siddur.preferences')}
+        className="mySiddurSettingsButton"
+      />
+    ) : (
+      <DisplaySettingsButton />
+    );
+    let displaySettingsMenu = <ReaderDisplayOptionsMenu siddurBook={siddurBook} />;
     let rightControls =
       hideHeader || connectionsHeader ? null : (
         <div className="rightButtons">
           {this.props.showGuide && <GuideButton onShowGuide={this.props.showGuide} tooltip={true} />}
-          <SaveButton
-            historyObject={this.props.historyObject}
-            tooltip={true}
-            toggleSignUpModal={this.props.toggleSignUpModal}
-          />
-          <DropdownMenu positioningClass="readerDropdownMenu" buttonComponent={displaySettingsButton}>
+          {showCurrentlyLearning && <CurrentlyLearningMobileButton />}
+          {/* On phones saving is in the resources panel. */}
+          {this.props.multiPanel &&
+            (siddurBook ? (
+              <SaveButton placeholder={true} />
+            ) : (
+              <SaveButton
+                historyObject={this.props.historyObject}
+                tooltip={true}
+                toggleSignUpModal={this.props.toggleSignUpModal}
+              />
+            ))}
+          <DropdownMenu
+            positioningClass="readerDropdownMenu"
+            buttonComponent={displaySettingsButton}
+            onOpen={siddurBook ? trackPreferencesOpened : null}
+          >
             {displaySettingsMenu}
           </DropdownMenu>
         </div>
@@ -1730,6 +1787,7 @@ ReaderControls.propTypes = {
   setTranslationLanguagePreference: PropTypes.func.isRequired,
   backButtonSettings: PropTypes.object,
   showTips: PropTypes.func,
+  siddurBook: PropTypes.string, // the siddur whose text is showing, when My Siddur is on
 };
 
 export { ReaderControls };

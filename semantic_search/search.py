@@ -1,4 +1,7 @@
+from contextlib import contextmanager
+
 from django.conf import settings
+from django.db import connections, transaction
 
 from semantic_search.embedder import embed_query
 from semantic_search.models import (
@@ -7,6 +10,29 @@ from semantic_search.models import (
     SemanticTextChunk,
     Vector,
 )
+
+VECTOR_DB_ALIAS = "vector_db"
+
+# Postgres cancels a vector query that runs longer than this, so a slow query cannot hold a web
+# thread. (Connecting is bounded separately: vector_db sets connect_timeout 3 in the helm local settings.) SET LOCAL scopes it to the search's own transaction; the embedding jobs that write
+# through the same connection settings are not affected.
+VECTOR_QUERY_TIMEOUT_MS = 5000
+
+
+@contextmanager
+def bounded_vector_query():
+    """Run the vector queries inside it under VECTOR_QUERY_TIMEOUT_MS.
+
+    A query past the limit raises django.db.OperationalError. Tests drop the vector_db alias
+    (sefaria/conftest.py), so without it this does nothing.
+    """
+    if VECTOR_DB_ALIAS not in connections.databases:
+        yield
+        return
+    with transaction.atomic(using=VECTOR_DB_ALIAS):
+        with connections[VECTOR_DB_ALIAS].cursor() as cursor:
+            cursor.execute("SET LOCAL statement_timeout = %s", [VECTOR_QUERY_TIMEOUT_MS])
+        yield
 
 
 def get_search_table_version() -> str:
@@ -40,8 +66,9 @@ def semantic_search_by_embedding(
     embedding_model_id: int = DEFAULT_EMBEDDING_MODEL_ID,
 ) -> list[ChunkMetadata | SemanticTextChunk]:
     table_version = get_search_table_version()
-    if table_version == "new":
-        return Vector().search_by_embedding(
-            embedding, limit=limit, filters=filters, embedding_model_id=embedding_model_id
-        )
-    return SemanticTextChunk().search_by_embedding(embedding, limit=limit, filters=filters)
+    with bounded_vector_query():
+        if table_version == "new":
+            return Vector().search_by_embedding(
+                embedding, limit=limit, filters=filters, embedding_model_id=embedding_model_id
+            )
+        return SemanticTextChunk().search_by_embedding(embedding, limit=limit, filters=filters)

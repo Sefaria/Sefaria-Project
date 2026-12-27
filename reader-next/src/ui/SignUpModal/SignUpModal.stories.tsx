@@ -14,5 +14,7 @@ type Story = StoryObj<typeof meta>;
 export const Notes: Story = {};
 export const AddToSheet: Story = { args: { kind: "add-to-sheet" } };
 export const AddTranslation: Story = { args: { kind: "add-translation" } };
+// @feature USL-011
+export const Save: Story = { args: { kind: "save" } };
 export const Default: Story = { args: { kind: "default" } };
 export const HebrewInterface: Story = { decorators: [(Story) => <InterfaceLangProvider lang="hebrew"><Story /></InterfaceLangProvider>] };

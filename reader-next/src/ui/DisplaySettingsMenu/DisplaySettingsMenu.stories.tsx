@@ -31,3 +31,8 @@ export const SidePanel: Story = { render: () => <Live layoutKey="layoutDefault" 
 export const NarrowBilingual: Story = { render: () => <Live layoutKey="layoutTanakh" ctx={{ primaryCategory: "Tanakh", book: "Genesis", hebrewSample: HE_FULL, panelWidth: 480 }} /> };
 export const VowelsOff: Story = { render: () => <Live layoutKey="layoutTanakh" over={{ vowels: "none" }} ctx={{ primaryCategory: "Tanakh", book: "Genesis", hebrewSample: HE_FULL }} />, parameters: { docs: { description: { story: "Cantillation is disabled, with the reason shown." } } } };
 export const HebrewInterface: Story = { globals: { interfaceLang: "hebrew" }, render: () => <Live layoutKey="layoutTanakh" ctx={{ primaryCategory: "Tanakh", book: "Genesis", hebrewSample: HE_FULL }} /> };
+// @feature SHL-100
+export const SiddurWithMySiddur: Story = {
+  args: { siddur: { label: "Sefard · Standard", onChange: () => {} } },
+  parameters: { docs: { description: { story: "On a siddur's text on a phone, while My Siddur is on: the menu ends with the current siddur and Change, which opens the sheet." } } },
+};

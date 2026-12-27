@@ -57,7 +57,9 @@ helper/
 │   └── tasks.py                     # Text Celery tasks
 ├── reader_choice.py                 # Legacy vs new reader choice (cookie, audience, kill switch, middleware)
 ├── file.py                          # Image resize/scrape
-└── webpages.py                      # URL normalization
+├── webpages.py                      # URL normalization
+├── siddur.py                        # My Siddur: siddurim offered, reader's choice (utilities.md)
+└── siddur_map.py                    # My Siddur: section map, resolve_switch (utilities.md)
 ```
 
 ## reader_choice.py

@@ -15,7 +15,7 @@ import { LoadingState } from "~/ui/Feedback/Feedback";
 import { LibraryHome } from "~/ui/LibraryHome/LibraryHome";
 import { AboutSefaria, AboutTextCategory, DafYomi, LearningSchedules, PromoSlot, Resources, SidebarFooter, SupportSefaria, Translations, Visualizations, WeeklyTorahPortion } from "~/ui/NavSidebar/NavSidebar";
 import { useReaderSettings } from "../reader/settings-context";
-import { RecentlyViewedModule } from "./RecentlyViewedModule";
+import { CurrentlyLearningHome } from "~/features/currently-learning/CurrentlyLearningHome";
 import { DedicationBanner } from "./DedicationBanner";
 
 /**
@@ -83,7 +83,8 @@ export function LibraryRoute({ path }: { path: string[] }) {
       <LibraryHome
         tree={catalog.tree}
         footer={footer}
-        beforeGrid={<><DedicationBanner /><RecentlyViewedModule phone /></>}
+        beforeTitle={<><CurrentlyLearningHome /><CurrentlyLearningHome phone /></>}
+        beforeGrid={<DedicationBanner />}
         admin={
           staff
             ? ({
@@ -110,7 +111,6 @@ export function LibraryRoute({ path }: { path: string[] }) {
           <>
             <AboutSefaria wideOnly />
             <PromoSlot />
-            <RecentlyViewedModule />
             <Translations />
             <LearningSchedules items={calendars} />
             <Resources />
