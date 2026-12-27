@@ -6,6 +6,11 @@ you mean. Anything else is fine too: an engineer will write the step.
 
 `{text}` means a value in double quotes, e.g. `"Genesis 1"`.
 
+Interface text (a button's name, a message) may be written as its Weblate key, e.g.
+`"assistant_settings.profile.title"`. The step looks the key up in `en.json` or `he.json`
+(whichever the interface language is) and fills `{placeholders}` where it can; a quoted string
+that is not a key stays plain text.
+
 | Sentence                                                  | Meaning                                          |
 | --------------------------------------------------------- | ------------------------------------------------ |
 | `Given I am a logged-out visitor`                         | Anonymous visitor (the default)                  |
@@ -15,8 +20,9 @@ you mean. Anything else is fine too: an engineer will write the step.
 | `When I open the Voices page {path}`                      | Go to a path on Voices, e.g. `"/topics"`         |
 | `When I click the {name} link`                            | Click a link by its visible name                 |
 | `When I click the {name} button`                          | Click a button by its visible name               |
-| `Then I see {text}`                                       | Some text is visible on the page                 |
+| `Then I see {text}` / `And then I see {text}`             | Some text is visible on the page                 |
 | `Then I do not see {text}`                                | That text is not on the page                     |
 | `Then I see a {name} link` / `Then I see a {name} button` | A link or button with that name is visible       |
+| `Then I see a button {name}`                              | Same as `I see a {name} button`                  |
 | `Then the address contains {text}`                        | The URL contains this text                       |
 | `Then the page title contains {text}`                     | The browser tab title contains this text         |

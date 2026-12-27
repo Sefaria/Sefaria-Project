@@ -37,7 +37,7 @@ test.describe('Library Texts Tree Traversal Tests - Tanach', { tag: '@sanity' },
         await page.getByRole('link', { name: 'Genesis', exact: true }).click();
 
         // Click Versions tab
-        await page.getByRole('tab', { name: 'Versions' }).click();
+        await page.getByRole('tab', { name: 'Versions & Licenses' }).click();
 
         // Click any available version
         await clickFirstAvailableVersion(page);
@@ -125,7 +125,7 @@ test.describe('Library Texts Tree Traversal Tests - Tanach', { tag: '@sanity' },
         await page.locator('.navBlockTitle').filter({ hasText: 'Tanakh' }).first().click();
         await page.getByRole('link', { name: 'Chatam Sofer on Torah' }).click();
 
-        await page.getByRole('tab', { name: 'Versions' }).click();
+        await page.getByRole('tab', { name: 'Versions & Licenses' }).click();
         await clickFirstAvailableVersion(page);
         await expect(page).toHaveURL(/vhe=|ven=/);
     });

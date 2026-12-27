@@ -60,14 +60,6 @@ def invalidate_ref(oref, lang=None, version=None, purge=False):
     ban_url(f"/api/related/{url_regex(oref)}")
 
 
-def invalidate_linked(oref):
-    for linkref in {r.section_ref() for r in oref.linkset().refs_from(oref)}:
-        try:
-            invalidate_ref(linkref)
-        except UnicodeDecodeError:
-            logger.warn(f"Unable to invalidate {linkref.normal()}. We cannot invalidate unicode at this time")
-
-
 @graceful_exception(logger=logger, return_value=None, exception_type=UnicodeDecodeError)
 def invalidate_counts(indx):
     if isinstance(indx, Index):

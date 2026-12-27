@@ -9,7 +9,8 @@ import { t } from '../globals';
  * `Sefaria.saveUserHistory` (static/js/sefaria/sefaria.js) writes it to a cookie
  * instead. `Sefaria._trimUserHistoryForCookie` bounds that cookie to
  * `Sefaria.MAX_ANON_HISTORY_BYTES` so it can't push the request's combined
- * `Cookie:` header past what nginx accepts.
+ * `Cookie:` header past what nginx accepts. The cookie keeps one entry per book
+ * (its latest place), for at most `Sefaria.ANON_HISTORY_MAX_BOOKS` books.
  *
  * This page object has no locators: the behavior under test is JS + cookie
  * state, with no DOM surface of its own. It still lives here rather than in the
@@ -30,6 +31,11 @@ export class UserHistoryCookiePage extends HelperBase {
   /** The budget the app compiled with, so assertions track the source constant. */
   async maxHistoryBytes(): Promise<number> {
     return this.page.evaluate(() => (window as any).Sefaria.MAX_ANON_HISTORY_BYTES);
+  }
+
+  /** How many books the cookie keeps, as the app compiled it. */
+  async maxBooks(): Promise<number> {
+    return this.page.evaluate(() => (window as any).Sefaria.ANON_HISTORY_MAX_BOOKS);
   }
 
   /** True when this page is running as a logged-out user. */
@@ -71,8 +77,18 @@ export class UserHistoryCookiePage extends HelperBase {
     });
   }
 
+  /** The `book` of every entry in the cookie, newest first. */
+  async cookieBooks(): Promise<string[]> {
+    return this.page.evaluate(() => {
+      const raw = document.cookie.split('; ')
+        .find(c => c.startsWith('user_history='))?.slice('user_history='.length);
+      return raw ? JSON.parse(decodeURIComponent(raw)).map((h: any) => h.book) : [];
+    });
+  }
+
   /**
-   * Save `count` history entries through the real `saveUserHistory` path.
+   * Save one history entry per ref in `refs`, in order, through the real `saveUserHistory` path. Each ref's book is
+   * its title, e.g. "Genesis" for "Genesis 3:1".
    *
    * Saves are serialized deliberately. `saveUserHistory` is fire-and-forget: it
    * kicks off an async `Sefaria.getRef` lookup for the Hebrew ref and only reads
@@ -82,8 +98,8 @@ export class UserHistoryCookiePage extends HelperBase {
    * one starts. That is a data dependency, not a sleep — no fixed delay is used
    * to "wait for state".
    */
-  async saveHistoryEntries(count: number, timeoutPerEntry = t(15000)): Promise<void> {
-    await this.page.evaluate(async ({ count, timeoutPerEntry }) => {
+  async saveHistoryEntries(refs: string[], timeoutPerEntry = t(15000)): Promise<void> {
+    await this.page.evaluate(async ({ refs, timeoutPerEntry }) => {
       const Sefaria = (window as any).Sefaria;
 
       const headRef = (): string | undefined => {
@@ -93,9 +109,8 @@ export class UserHistoryCookiePage extends HelperBase {
         try { return JSON.parse(decodeURIComponent(raw))[0]?.ref; } catch { return undefined; }
       };
 
-      for (let i = 1; i <= count; i++) {
-        const ref = `Genesis ${i}:1`;
-        Sefaria.saveUserHistory({ ref, book: 'Genesis', versions: {} });
+      for (const ref of refs) {
+        Sefaria.saveUserHistory({ ref, book: ref.replace(/ [\d:-]+$/, ''), versions: {} });
 
         const deadline = Date.now() + timeoutPerEntry;
         while (headRef() !== ref) {
@@ -105,7 +120,7 @@ export class UserHistoryCookiePage extends HelperBase {
           await new Promise(r => setTimeout(r, 25));
         }
       }
-    }, { count, timeoutPerEntry });
+    }, { refs, timeoutPerEntry });
   }
 
   /** Remove the cookie so a test starts from a known-empty state. */

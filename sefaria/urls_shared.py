@@ -9,6 +9,7 @@ import api.lexicon_admin_views as lexicon_api_views
 import api.linker_admin_views as linker_api_views
 import api.mcp_auth_views as mcp_auth_views
 import api.newsletter_views as newsletter_views
+import api.release_views as release_views
 import api.views as api_views
 import guides.views as guides_views
 import powered_by.views as powered_by_views
@@ -58,6 +59,9 @@ shared_patterns = [
     re_path(r"^people/Talmud/?$", reader_views.talmud_person_index_redirect),
     re_path(r"^people/?$", reader_views.person_index_redirect),
     path("api/profile/user_history", reader_views.user_history_api),
+    path("api/profile/recent_books", reader_views.recent_books_api),
+    re_path(r"^api/siddur/save-choice/?$", reader_views.save_siddur_choice, name="save_siddur_choice"),
+    re_path(r"^api/siddur/switch/?$", reader_views.siddur_switch_api, name="siddur_switch_api"),
     path("api/profile/sync", reader_views.profile_sync_api),
     path("api/profile/upload-photo", reader_views.profile_upload_photo),
     path("api/profile/experiments/opt-in", reader_views.experiments_opt_in_api),
@@ -158,6 +162,12 @@ shared_patterns = [
     path("_api/linker-admin/segment/rerun", linker_api_views.LinkerAdminRerunSegmentView.as_view()),
     path("_api/linker-admin/dataset/ref", linker_api_views.LinkerAdminAddRefDatasetView.as_view()),
     path("_api/linker-admin/dataset/ref-part", linker_api_views.LinkerAdminAddRefPartDatasetView.as_view()),
+    # Unreleased books: inspect and release, from the staff site. See sefaria/helper/release.py.
+    path("_api/release/status", release_views.ReleaseStatusView.as_view()),
+    path("_api/release/category", release_views.ReleaseCategoryView.as_view()),
+    path("_api/release/index", release_views.ReleaseIndexView.as_view()),
+    path("_api/release/version", release_views.ReleaseVersionView.as_view()),
+    path("_api/release/links", release_views.ReleaseLinksView.as_view()),
     path("api/ref/<path:tref>", api_views.RefView.as_view()),
     re_path(r"^api/category/?(?P<path>.+)?$", reader_views.category_api),
     re_path(r"^api/tag-category/?(?P<path>.+)?$", reader_views.tag_category_api),
