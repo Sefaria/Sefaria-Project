@@ -16,6 +16,7 @@
 // Lighthouse measures loads only, so these numbers are not part of the baseline comparison. The API answers from recordings, so `shown`
 // leaves out the network.
 import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium, devices } from "playwright";
 import { median } from "./compare.mjs";
@@ -190,9 +191,11 @@ async function main() {
   }
 }
 
-for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => void stopAll().then(() => process.exit(1)));
-main().catch(async (e) => {
-  console.error(`interactions: ${e.message}`);
-  await stopAll();
-  process.exit(1);
-});
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => void stopAll().then(() => process.exit(1)));
+  main().catch(async (e) => {
+    console.error(`interactions: ${e.message}`);
+    await stopAll();
+    process.exit(1);
+  });
+}

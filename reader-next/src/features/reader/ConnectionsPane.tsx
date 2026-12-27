@@ -216,6 +216,9 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
     [selected, catalog, props.baseCategory, sectionLinks, narrower, sidebarHebrew],
   );
 
+  // the chapter's essays, picked out once and not from all its links on every render
+  const essayLinks = useMemo(() => sectionLinks?.filter((l) => l.category === "Essay") ?? [], [sectionLinks]);
+
   const link = hrefFor;
   const resourcesHref = link({ view: "resources" });
 
@@ -840,7 +843,7 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
           <>
             <ResourcesView
               lang={shownLang}
-              summary={topLevelSummary(summary, essaysFor(sectionLinks, props.shownVersions))}
+              summary={topLevelSummary(summary, essaysFor(essayLinks, props.shownVersions))}
               catalog={catalog}
               hrefFor={hrefFor}
               onNavigate={nav}

@@ -34,15 +34,21 @@ export interface RelatedLink {
   isSheet?: boolean;
 }
 
+/** Lists dedupeLinks made: a verse can have thousands of links, and its list goes through here again on the way to the summary. */
+const deduped = new WeakSet<readonly RelatedLink[]>();
+
 /** Same link attached via different segments of a spanning ref: keep one. */
-export function dedupeLinks(links: readonly RelatedLink[]): RelatedLink[] {
+export function dedupeLinks(links: readonly RelatedLink[]): readonly RelatedLink[] {
+  if (deduped.has(links)) return links;
   const byKey = new Map<string, RelatedLink>();
   for (const l of links) byKey.set(`${l.anchorRef}|${l.sourceRef}|${l.type}`, l);
-  return [...byKey.values()];
+  const out = [...byKey.values()];
+  deduped.add(out);
+  return out;
 }
 
 /** The links that attach to any of the given segment refs. */
-export function linksForRefs(links: readonly RelatedLink[], segmentRefs: readonly string[]): RelatedLink[] {
+export function linksForRefs(links: readonly RelatedLink[], segmentRefs: readonly string[]): readonly RelatedLink[] {
   const wanted = new Set(segmentRefs);
   return dedupeLinks(links.filter((l) => l.anchorRefExpanded.some((r) => wanted.has(r))));
 }
