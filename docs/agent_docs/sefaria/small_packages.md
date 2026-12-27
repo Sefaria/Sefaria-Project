@@ -23,7 +23,7 @@ A collection of small, focused packages that handle cross-cutting concerns: HTTP
 - `format_link_object_for_client(link, with_text, ref, pos)` -- transforms a `Link` model object into the dict format expected by the reader UI; includes commentary metadata, version info, merged source attribution, and text content
 - `format_note_object_for_client(note)` -- formats user notes for display alongside links
 - `format_object_for_client(obj)` -- dispatcher for Link or Note objects
-- `get_links(tref, with_text, with_sheet_links, categories)` -- main link retrieval function. Fetches all links for a ref, caches section-level text lookups to minimize DB calls, handles spanning refs, merged versions, and "bound texts" (e.g. Steinsaltz automatically includes links from the underlying Talmud text)
+- `get_links(tref, with_text, with_sheet_links, categories)` -- main link retrieval function. Fetches all links for a ref, loads the linked texts book by book (`load_merged_top_sections` in `sefaria/model/text.py`: one query per 25 sections of a book), handles spanning refs, merged versions, and "bound texts" (e.g. Steinsaltz automatically includes links from the underlying Talmud text)
 - `get_notes(oref, public, uid)` -- retrieves formatted notes for a ref
 
 ### `sefaria/gauth/` -- Google OAuth2

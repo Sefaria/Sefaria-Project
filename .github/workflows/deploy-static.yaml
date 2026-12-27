@@ -119,6 +119,7 @@ jobs:
           if [[ -n "${{ steps.semantic.outputs.new_release_version }}" ]]; then
             echo "chart_version=${{ steps.semantic.outputs.new_release_version }}" >> $GITHUB_OUTPUT
           else
+            # Only a tag on HEAD counts. See helm-chart/release-rules.sh for when this finds none.
             tag=$(git tag --points-at HEAD -l 'helm-chart-*' | head -1)
             if [[ -n "$tag" ]]; then
               echo "chart_version=${tag#helm-chart-}" >> $GITHUB_OUTPUT

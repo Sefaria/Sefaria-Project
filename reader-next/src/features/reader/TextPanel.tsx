@@ -56,8 +56,15 @@ import { readerAnalytics } from "~/lib/analytics";
 import { useViewer } from "~/features/auth/viewer";
 import { legacyVersions } from "~/lib/user/history";
 import { useReaderHistory, useSaved, type PanelPlace } from "./use-reader-history";
+import { HistoryDrawerMenu } from "~/features/currently-learning/HistoryMenu";
+import { CurrentlyLearningPrompts } from "~/features/currently-learning/CurrentlyLearningPrompts";
+import { segmentIn } from "~/lib/user/currently-learning-prompts";
+import { encodeHebrewNumeral } from "~/lib/ref/hebrew-numerals";
 import { dirFor } from "~/lib/i18n/direction";
 import { useRecordSessionEntry } from "~/features/reader-state/recording/entry";
+import { useMySiddurPanel } from "~/features/siddur/MySiddur";
+import { MySiddurMenuNoteHost, useMySiddurNoteShown } from "~/features/siddur/MySiddurMenu";
+import { mySiddurAnalytics } from "~/lib/analytics";
 
 export interface TextPanelProps {
   panel: TextPanelState;
@@ -66,6 +73,8 @@ export interface TextPanelProps {
   innerSizes?: number[];
   /** Whether other panels are open (closing this one then keeps the reader in the workspace). */
   alone: boolean;
+  /** The main panel (the first): the Currently Learning prompts are about the text it shows. */
+  first?: boolean;
 }
 
 const SINGLE_PANEL_QUERY = "(max-width: 842px)";
@@ -81,7 +90,7 @@ const MAIN = "main" as const;
  *
  * @feature SHL-031 Text panel (reading column) @feature SHL-033 Connections sidebar panel @feature SHL-046
  */
-export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
+export function TextPanel({ panel, data, innerSizes, alone, first }: TextPanelProps) {
   const { settings: stored, update } = useReaderSettings();
   // Stable object identity so memoised sections don't re-render when nothing changed.
   const settings0 = useMemo(() => applySearchToSettings(stored, { lang: panel.lang, aliyot: panel.aliyot }), [stored, panel.lang, panel.aliyot]);
@@ -710,7 +719,19 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
       language: settings.language,
     };
   }, [view, deferredRefs, sidebarSection, section.sectionRef, section.heSectionRef, section.indexTitle, versions, settings.language]);
-  useReaderHistory(viewer, place, Boolean(view));
+  // Reading history keeps the segment at the reading line (the old saveLastPlace: the highlighted segment, sidebar open or not);
+  // the chosen verses while the sidebar is open stay as chosen. With no segment known yet it is the section's first, as the server
+  // keeps a read of a whole section.
+  const historyPlace: PanelPlace | null = useMemo(() => {
+    if (!place || place.ref !== section.sectionRef) return place;
+    const at = (current.ref ? segmentIn(current.ref, section.sectionRef) : null) ?? 1;
+    const sep = section.textDepth > 1 ? ":" : " ";
+    return { ...place, ref: `${section.sectionRef}${sep}${at}`, heRef: `${section.heSectionRef}${sep}${encodeHebrewNumeral(at)}` };
+  }, [place, current.ref, section.sectionRef, section.heSectionRef, section.textDepth]);
+  useReaderHistory(viewer, historyPlace, Boolean(view));
+  // the section the reader landed in, for the welcome back card to tell how far the saved place is
+  const landedAt = initial[0];
+  const landedSection = useMemo(() => ({ sectionRef: landedAt?.sectionRef ?? section.sectionRef, next: landedAt?.next ?? null, prev: landedAt?.prev ?? null, length: landedAt?.segments.length ?? 0 }), [landedAt, section.sectionRef]);
   const save = useSaved(viewer, place, () => setSaveAsked(true));
   // The title names the panel's current ref (lib/reader/header.ts titleVerses): what the address named on arrival (a segment, a range's
   // verses in this section; an address of whole sections names none, so the section) until the reader scrolls, then the section in
@@ -789,8 +810,22 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
     return split("row", [leaf(MAIN), asides], innerSizes && innerSizes.length === 2 ? innerSizes : [0.68, 0.32]);
   }, [panel.asides, panel.asideLayout, innerSizes]);
 
+  // ── My Siddur: on a phone a siddur's text has one settings button, and a sheet to choose the siddur (src/features/siddur) ──────
+  const mySiddur = useMySiddurPanel({
+    book: section.indexTitle,
+    // where a switch starts from: the verse being read while there is one, else the section in view
+    currentRef: useCallback(() => currentPlace.current.ref ?? currentPlace.current.passage.sectionRef, []),
+    signedIn: !!viewer,
+    openInPanel: (ref, v) => void apply((ws) => closeAside(updatePanel(ws, id, { ref, versions: v }), id), { replace: true, state: { nav: "go", panel: id } }),
+    hrefInPanel: (ref, v) => nav.href(closeAside(updatePanel(nav.current(), id, { ref, versions: v }), id)),
+  });
+  const siddurNoteShown = useMySiddurNoteShown();
+  // on a phone the one button is "Preferences" (known after the first render; the icon itself is swapped in CSS)
+  const optionsLabel = mySiddur.active ? (he ? "העדפות" : "Preferences") : displayOptionsLabel;
+
   const main = (
     <div className={styles.text} ref={textBox}>
+      {first ? <CurrentlyLearningPrompts book={section.indexTitle} landedRef={data.ref} landed={landedSection} versions={data.versions} /> : null}
       <PanelHeader
         sticky
         category={section.categories}
@@ -811,37 +846,46 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
         start={
           <>
             <span className={styles.notPhone}><CloseTextButton label={override ? (he ? override.label.he : override.label.en) : alone ? (he ? "חזרה לספריה" : "Back to the library") : he ? "סגירת הטקסט" : "Close this text"} onClick={() => void closePanel()} /></span>
-            <span className={styles.onlyPhone}><button type="button" className={styles.phoneMenu} data-he={he || undefined} aria-label={he ? "תפריט" : "Menu"} title={he ? "תפריט" : "Menu"} aria-expanded={phoneMenuOpen} aria-controls="mobile-nav" onClick={() => setMobileMenuOpen(!phoneMenuOpen)}><MenuBars /></button></span>
+            <span className={styles.onlyPhone}><span className={styles.phoneMenuBox}><button type="button" className={styles.phoneMenu} data-he={he || undefined} aria-label={he ? "תפריט" : "Menu"} title={he ? "תפריט" : "Menu"} aria-expanded={phoneMenuOpen} aria-controls="mobile-nav" data-noted={siddurNoteShown || undefined} onClick={() => setMobileMenuOpen(!phoneMenuOpen)}><MenuBars /></button><MySiddurMenuNoteHost /></span></span>
           </>
         }
         end={
           <>
-          <SaveTextButton
-            saved={viewer ? save.isSaved : undefined}
-            label={saveLabel(save.isSaved, he, place?.ref ?? section.ref, place ? place.heRef : section.heSectionRef)}
-            onClick={save.click}
-          />
+          {/* phones: the reader's bar stands in for the site header, which has the history icon (CSS hides it on wider screens) */}
+          <HistoryDrawerMenu place="bar" />
+          {/* A phone's bar has no Save button: there, saving is the sidebar's "Save to Favorites" (sefaria.org's single-panel layout) */}
+          <span className={styles.notPhone}>
+            <SaveTextButton
+              saved={viewer ? save.isSaved : undefined}
+              hiddenOnPhone={mySiddur.offered}
+              label={saveLabel(save.isSaved, he, place?.ref ?? section.ref, place ? place.heRef : section.heSectionRef)}
+              onClick={save.click}
+            />
+          </span>
           <Popover
             open={menuOpen}
             onOpenChange={(o) => {
               // the old DisplaySettingsButton's click event (onclick_ToolTipped), on opening the menu
               if (o && !menuOpen) readerAnalytics.displayOptionsClicked({ categories: section.categories, book: section.book, refs: view && selectedRefs.length === 1 ? [section.ref, selectedRefs[0]!] : [section.ref], interfaceLang });
+              if (o && !menuOpen && mySiddur.active) mySiddurAnalytics.preferencesOpened();
               setMenuOpen(o);
             }}
-            label={displayOptionsLabel}
+            label={optionsLabel}
             flush
             panelClassName={styles.displayMenu}
-            trigger={(p) => <DisplayOptionsButton {...p} label={displayOptionsLabel} />}
+            trigger={(p) => <DisplayOptionsButton {...p} label={optionsLabel} siddur={mySiddur.offered} />}
           >
             <DisplaySettingsMenu settings={settings} availability={availability} layoutKey={layoutKeyFor(section.primaryCategory)} onChange={onChange} directions={{ primary: section.primaryVersion?.direction, translation: section.translationVersion?.direction }}
               onOpenAsset={links.enabled ? () => (setMenuOpen(false), assetFile.current?.click()) : undefined}
               onRecordSession={sessionEntry ? () => (setMenuOpen(false), sessionEntry.onRecordSession()) : undefined}
-              onLoadRecording={sessionEntry ? () => (setMenuOpen(false), sessionEntry.onLoadRecording()) : undefined} />
+              onLoadRecording={sessionEntry ? () => (setMenuOpen(false), sessionEntry.onLoadRecording()) : undefined}
+              siddur={mySiddur.active ? { label: mySiddur.label, onChange: () => (setMenuOpen(false), mySiddur.change()) } : undefined} />
           </Popover>
           </>
         }
       />
       <VisuallyHidden role="status" aria-live="polite" aria-atomic="true" data-testid="reader-announcer">{announced}</VisuallyHidden>
+      {mySiddur.sheet}
       {links.enabled ? (
         <input ref={assetFile} type="file" accept=".html,.htm,text/html" hidden data-testid="open-asset-file" onChange={(e) => {
           const file = e.target.files?.[0];
@@ -957,6 +1001,8 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
                 // a bilingual sidebar (an old link's lang2=bi) shows as the text's language for now
                 lang={aside?.lang === "bi" ? undefined : aside?.lang}
                 onLang={onSidebarLang}
+                // the sidebar's "Save to Favorites" (a phone's Save) is this panel's Save: the chosen verses while the sidebar is open
+                save={{ saved: save.isSaved, onToggle: save.click }}
               />
             </div>
           ) : null
@@ -969,7 +1015,7 @@ export function TextPanel({ panel, data, innerSizes, alone }: TextPanelProps) {
 /** How long the reader stays in a new section before the live region names it (a fling through several says only the last). */
 const ANNOUNCE_SETTLE_MS = 700;
 
-/** The bookmark button's name: Save "Genesis 1" / Remove "Genesis 1", in Hebrew שמירת "בראשית א׳" / הסרת "בראשית א׳". */
+/** The Save button's name: Save "Genesis 1" / Remove "Genesis 1", in Hebrew שמירת "בראשית א׳" / הסרת "בראשית א׳". */
 function saveLabel(saved: boolean, he: boolean, ref: string, heRef: string | undefined): string {
   if (he) return `${saved ? "הסרת" : "שמירת"} "${heRef ?? ref}"`;
   return `${saved ? "Remove" : "Save"} "${ref}"`;

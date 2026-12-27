@@ -22,6 +22,9 @@
   --sefaria-color-surface: light-dark(#ffffff, #1c1c1b);
   --sefaria-color-surface-subtle: light-dark(#fbfbfa, #242423);
   --sefaria-color-surface-muted: light-dark(#fafafa, #2a2a29);
+  --sefaria-color-surface-highlighted: light-dark(#e4eaf3, #2a3648); /* the circle behind the history icon while a prompt points at it */
+  --sefaria-color-prompt-shadow: rgb(0 0 0 / 0.14); /* under a prompt that hangs from the history icon */
+  --sefaria-color-drawer-backdrop: rgb(0 0 0 / 0.4); /* the dimmed page behind a drawer */
   --sefaria-color-surface-disabled: light-dark(#f5f5f5, #2f2f2e);
   --sefaria-color-page: light-dark(#ffffff, #121211);
   --sefaria-color-border: light-dark(#e6e6e6, #3a3a38);
@@ -46,13 +49,20 @@
   --sefaria-color-focus: light-dark(#1976d2, #6fb1ff);
   --sefaria-color-highlight: light-dark(#ddeeff, #243649);
   --sefaria-color-highlight-soft: light-dark(#f0f7ff, #1f2b38);
-  /* the verse the address named, on arrival (sefaria.org's .segment:focus #f5faff); dark: two thirds of the way from the surface to
-     highlight-soft, as #f5faff is from white to #f0f7ff */
-  --sefaria-color-focus-tint: light-dark(#f5faff, #1e262e);
+  /* Reader marks progress from arrival to a focused passage, a phrase, and a single active word. */
+  --sefaria-color-focus-tint: var(--sefaria-labs-gold-tint);
+  --sefaria-color-passage: var(--sefaria-labs-gold-wash);
   --sefaria-color-highlight-voices: light-dark(#f1fcf5, #1d2d22);
-  --sefaria-color-selection: light-dark(#d2dcff, #3b4a78);
+  --sefaria-color-selection: var(--sefaria-labs-highlight);
   /* the old site's link blue (--commentary-blue #4B71B7: topic descriptions, "Select" on versions); --sefaria-color-link is #4871BF */
   --sefaria-color-link-blue: light-dark(#4b71b7, #86a9e8);
+  /* My Siddur's sheet and menu note, from sefaria.org's design system: --surface-selected (the chosen nusach's card),
+     --surface-highlighted (the circle behind the menu button), --text-disabled, --action-secondary-hover */
+  --sefaria-color-surface-selected: light-dark(#f2f5fa, #232d3b);
+  --sefaria-color-surface-highlighted: light-dark(#e4eaf3, #2c394b);
+  --sefaria-color-text-disabled: light-dark(#999999, #6b6b67);
+  --sefaria-color-action-quiet-hover: light-dark(#333333, #ededec);
+  --sefaria-color-backdrop: rgb(0 0 0 / 0.55); /* the dimmed page behind a sheet (the Modal's backdrop value) */
   /* the old grey chip and band greys (#EDEDEC buttons and counts, #EDEDED sidebar header) and the #595959 text on them */
   --sefaria-color-chip: light-dark(#ededec, #333331);
   --sefaria-color-chip-hover: light-dark(#e4e4e2, #3d3d3a);
@@ -213,7 +223,10 @@
   --sefaria-shadow-card: 0 0 10px -1px rgb(83 83 83 / 0.04);
   --sefaria-shadow-raised: 0 4px 4px 0 rgb(0 0 0 / 0.25);
   --sefaria-shadow-modal: 0 2px 10px rgb(0 0 0 / 0.1);
+  --sefaria-shadow-drawer: 0 10px 20px 0 rgb(0 0 0 / 0.08), 0 1px 2px 0 rgb(0 0 0 / 0.08);
   --sefaria-shadow-toggle: 0 1px 3px rgb(0 0 0 / 0.1); /* the old search toggle's chosen option (s2.css .searchToggle__slider) */
+  --sefaria-shadow-dialog: 0 40px 80px 0 rgb(0 0 0 / 0.18), 0 1px 2px 0 rgb(0 0 0 / 0.08); /* the design system's --shadow-xlarge: My Siddur's sheet */
+  --sefaria-shadow-note: 0 2px 8px rgb(0 0 0 / 0.14); /* a note hung from a button (My Siddur's menu note), as a drop-shadow */
 
   /* ── Layers: only portaled components use overlay and above ── */
   --sefaria-z-base: 0;

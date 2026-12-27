@@ -24,12 +24,11 @@ test("no Ask the Library Assistant banner: sefaria.org removed it (#3934, 2026-1
 // @feature LIB-002 @feature GUI-001
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  test("the content-language toggle is in the site header, not the page, and turns the categories Hebrew", async ({ page }) => {
+  test("the content-language toggle is on the page, not in the site header, and turns the categories Hebrew", async ({ page }) => {
     await open(page, "/texts");
-    const banner = page.getByRole("banner");
-    const toggle = banner.getByRole("button", { name: "Hebrew Language Toggle Icon" });
+    const toggle = page.locator("main").getByRole("button", { name: "Hebrew Language Toggle Icon" });
     await expect(toggle).toBeVisible();
-    await expect(page.locator("main").getByRole("button", { name: "Hebrew Language Toggle Icon" })).toBeHidden();
+    await expect(page.getByRole("banner").getByRole("button", { name: "Hebrew Language Toggle Icon" })).toHaveCount(0);
     await toggle.click();
     await expect(page.locator("main").getByRole("link", { name: 'תנ"ך' }).first()).toBeVisible();
   });

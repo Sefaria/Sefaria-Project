@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { ExperimentBar } from "./ExperimentBar";
 
-// @feature SHL-097
+// @feature SHL-104
 const NOW = Date.parse("2026-12-03T12:00:00Z");
 const meta = {
   title: "Shell/ExperimentBar",
@@ -14,7 +14,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "While a reader experiment is active: a strip under the site header on every page, naming it, with Feedback and Exit (first in the tab order). Labs night colours, a fixed height reserved in the first paint. On a phone it floats as a pill after the first scroll and expands on tap. Atlas: SHL-097.",
+          "While a reader experiment is active: a strip under the site header on every page, naming it, with Feedback and Exit (first in the tab order). Labs night colours, a fixed height reserved in the first paint. On a phone it floats as a pill after the first scroll and expands on tap. Atlas: SHL-104.",
       },
     },
   },

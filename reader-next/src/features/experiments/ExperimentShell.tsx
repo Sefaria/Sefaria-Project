@@ -16,7 +16,7 @@
  *  - Return visits: while active and signed in, enters again once a UTC day per browser (actions.ts enterOncePerDay).
  *
  * @feature SHL-102 Reader experiments: active experiment and try-link
- * @feature SHL-097 Reader experiments: the experiment bar
+ * @feature SHL-104 Reader experiments: the experiment bar
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useRouter } from "@tanstack/react-router";
@@ -41,6 +41,7 @@ import { resetActiveExperiment, setActiveExperiment, useActiveExperiment } from 
 import { storeActiveSlug, useActiveSlug } from "./active-slug";
 import { hasModule, loadExperimentModule } from "./load";
 import { ConfirmSheet, ExperimentNotice } from "./ConfirmSheet";
+import { useCoverTurn } from "./cover-turn";
 import { ExperimentSlot } from "./ExperimentSlot";
 import styles from "./experiments.module.css";
 
@@ -288,6 +289,9 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
   const replacing = sheet && active ? (state.title ?? { en: active, he: active }) : null;
   const float = phone && reading && scrolled ? (expanded ? "bar" : "pill") : undefined;
 
+  // a try-link's sheet appears over the page by itself, as My Siddur's does: never over it, nor it over ours (cover-turn.ts)
+  const showSheet = useCoverTurn("experiment-try-link", !!sheet && !notice);
+
   return (
     <>
       {active ? (
@@ -305,7 +309,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
       {active && state.slug === active && state.module?.slots.persistent ? (
         <ExperimentSlot slug={active} slot="persistent" mount={state.module.slots.persistent} className={styles.persistent} />
       ) : null}
-      {sheet && !notice ? <ConfirmSheet experiment={sheet} needsSignIn={needsSignIn} replacing={replacing} starting={starting} onStart={start} onSignIn={signIn} onCancel={leaveLink} /> : null}
+      {showSheet && sheet ? <ConfirmSheet experiment={sheet} needsSignIn={needsSignIn} replacing={replacing} starting={starting} onStart={start} onSignIn={signIn} onCancel={leaveLink} /> : null}
       {prompt && active ? (
         <Modal open onClose={() => !leaving && setPrompt(null)} label={prompt === "exit" ? (interfaceHe ? "יציאה מהניסוי" : "Exit the experiment") : interfaceHe ? "משוב" : "Feedback"}>
           <ExperimentFeedback
