@@ -266,7 +266,8 @@ export const MOBILE_HAMBURGER = {
   // Header / chrome
   MENU_BUTTON_LABEL: 'Menu',
   LIBRARY_LOGO_LABEL: 'Sefaria library logo',
-  HEADER_LANG_TOGGLE: '.mobileHeaderLanguageToggle .languageToggle',
+  HISTORY_BUTTON_LABEL: 'Currently Learning',
+  HEADER_LANG_TOGGLE: '.header .languageToggle',
 
   // Menu container
   NAV_MENU: '.mobileNavMenu',                // open: `.mobileNavMenu` (no `.closed`)
@@ -306,9 +307,9 @@ export const MOBILE_HAMBURGER = {
   // Module-switcher row — selector pattern + the per-row text.
   MODULE_SWITCHER_ANCHOR: 'a.mobileModuleSwitcher',
 
-  // Login/signup wrappers
-  SIGNUP_LINK_CLASS: 'a.login.signupLink',
-  LOGIN_LINK_CLASS: 'a.login.loginLink',
+  // Sign up • Log in row at the top of the menu (logged-out only), Header.jsx MobileAuthRow
+  SIGNUP_LINK_CLASS: '.mobileAuthRow a.signupLink',
+  LOGIN_LINK_CLASS: '.mobileAuthRow a.loginLink',
 
   // Search dropdown — the open-shadow-pierced selectors already exist as
   // SEARCH_DROPDOWN above; mobile reuses them verbatim. The expected sections

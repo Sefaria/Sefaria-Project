@@ -141,11 +141,14 @@ function useScrollNearBottom({ getScrollCandidate, margin, onNearBottom, enabled
  * @param {function} options.setter - Callback to handle fetched data (receives array of items)
  * @param {number} [options.itemsPreLoaded=0] - Number of items already in cache; skips initial fetch if > 0
  * @param {number} [options.pageSize=20] - Number of items to fetch per request
+ * @param {boolean} [options.loadOnScroll=true] - Load the next page on scroll; when false, only `loadMore` does
+ * @returns {{loadMore: function, isAtEnd: boolean}} - load the next page; whether the last page has loaded
  */
-function useScrollToLoad({ scrollableRef, url, setter, itemsPreLoaded = 0, pageSize = 20 }) {
+function useScrollToLoad({ scrollableRef, url, setter, itemsPreLoaded = 0, pageSize = 20, loadOnScroll = true }) {
   const loadedToEndRef = useRef(false);
   const loadingRef = useRef(false);
   const fetchedCountRef = useRef(itemsPreLoaded);
+  const [isAtEnd, setIsAtEnd] = useState(false);
 
   const loadMore = useCallback(() => {
     if (loadedToEndRef.current || loadingRef.current) return;
@@ -163,6 +166,7 @@ function useScrollToLoad({ scrollableRef, url, setter, itemsPreLoaded = 0, pageS
       fetchedCountRef.current += data.length;
       if (data.length < pageSize) {
         loadedToEndRef.current = true;
+        setIsAtEnd(true);
       }
       loadingRef.current = false;
     });
@@ -180,8 +184,10 @@ function useScrollToLoad({ scrollableRef, url, setter, itemsPreLoaded = 0, pageS
     getScrollCandidate: () => scrollableRef.current,
     margin: 600,
     onNearBottom: loadMore,
+    enabled: loadOnScroll,
     deps: [scrollableRef.current],
   });
+  return { loadMore, isAtEnd };
 }
 
 function usePaginatedDisplay(scrollable_element_ref, input, pageSize, bottomMargin, initialRenderSize) {
@@ -335,4 +341,29 @@ function usePaginatedLoad(fetchDataByPage, setter, identityElement, numPages, re
   }, [fetchPage]);
 }
 
-export { useScrollNearBottom, useScrollToLoad, usePaginatedDisplay, useDebounce, useContentLang, useIncrementalLoad };
+/** False on the server's render and the first render in the browser (hydration), true after. */
+function useMounted() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted;
+}
+
+/**
+ * Whether the window is at the phone breakpoint. Until mounted it is the server's guess (phones get the single-panel
+ * layout), so hydration matches the server's markup. ReaderApp re-renders on resize, which keeps it current.
+ */
+function useIsPhone() {
+  const mounted = useMounted();
+  return mounted ? Sefaria.getBreakpoint() === Sefaria.breakpoints.MOBILE : !Sefaria.multiPanel;
+}
+
+export {
+  useScrollNearBottom,
+  useScrollToLoad,
+  usePaginatedDisplay,
+  useDebounce,
+  useContentLang,
+  useIncrementalLoad,
+  useMounted,
+  useIsPhone,
+};

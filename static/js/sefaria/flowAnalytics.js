@@ -9,6 +9,9 @@
  *                       the page stopped it first (a failure, e.g. a required field left empty)
  *   element_clicked  -- a click with no outcome of its own (navigation, copy, show, outbound links)
  *
+ * element_shown (an element came into view) shares these fields too, but is not sent from here: it comes from a
+ * data-anl-event attribute, as on the reader's "Change translation" link (ReaderPanel.jsx).
+ *
  * The feature is named by the `flow` field, so a new feature adds a flow value, not new event names
  * ("API Keys Flow -- Generic Flow Events", Nov 2026). Fields are shared by every flow; a flow's detail goes
  * into the values of step, action and element_value, or into item_type + item_id. Never send free text:

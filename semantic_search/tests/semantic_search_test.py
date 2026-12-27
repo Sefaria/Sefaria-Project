@@ -10,9 +10,18 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from django.test import override_settings
 
-from semantic_search.embedder import embed_query, l2_normalize_vector
+from semantic_search.embedder import (
+    QUERY_INITIAL_BACKOFF_SECONDS,
+    QUERY_MAX_RETRIES,
+    QUERY_TIMEOUT_SECONDS,
+    EmbeddingError,
+    GeminiEmbedder,
+    embed_query,
+    l2_normalize_vector,
+)
 from semantic_search.linked_refs import (
     _is_dictionary_oref,
     get_linked_ref_counts,
@@ -27,7 +36,12 @@ from semantic_search.models import (
     Vector,
 )
 from semantic_search.router import SemanticSearchRouter
-from semantic_search.search import semantic_search, semantic_search_by_embedding
+from semantic_search.search import (
+    VECTOR_QUERY_TIMEOUT_MS,
+    bounded_vector_query,
+    semantic_search,
+    semantic_search_by_embedding,
+)
 
 
 def make_chunk(**overrides):
@@ -581,7 +595,57 @@ class TestEmbedQuery:
         mock_embedder_cls.return_value.embed_text.return_value = [0.0] * 1536
         mock_norm.return_value = [0.0] * 1536
         embed_query("test", api_key="my-secret-key")
-        mock_embedder_cls.assert_called_once_with(api_key="my-secret-key")
+        mock_embedder_cls.assert_called_once_with(
+            api_key="my-secret-key",
+            timeout_seconds=QUERY_TIMEOUT_SECONDS,
+            max_retries=QUERY_MAX_RETRIES,
+            initial_backoff_seconds=QUERY_INITIAL_BACKOFF_SECONDS,
+        )
+
+    def test_a_query_waits_at_most_about_twenty_seconds(self):
+        connect, read = QUERY_TIMEOUT_SECONDS
+        backoff_ceiling = sum(QUERY_INITIAL_BACKOFF_SECONDS * (2**i + 1) for i in range(QUERY_MAX_RETRIES - 1))
+        assert QUERY_MAX_RETRIES * (connect + read) + backoff_ceiling <= 20
+
+    def test_a_slow_gemini_is_tried_twice_then_given_up(self):
+        with patch("semantic_search.embedder.time.sleep"):
+            embedder = GeminiEmbedder(
+                api_key="k",
+                timeout_seconds=QUERY_TIMEOUT_SECONDS,
+                max_retries=QUERY_MAX_RETRIES,
+                initial_backoff_seconds=QUERY_INITIAL_BACKOFF_SECONDS,
+            )
+            with (
+                patch.object(embedder.session, "post", side_effect=requests.exceptions.ReadTimeout("slow")) as post,
+                pytest.raises(EmbeddingError),
+            ):
+                embedder.embed_text("q", "RETRIEVAL_QUERY")
+        assert post.call_count == 2
+        assert post.call_args.kwargs["timeout"] == QUERY_TIMEOUT_SECONDS
+
+
+class TestGeminiApiKeyPlacement:
+    """The key goes in a header: requests puts the URL in its error messages."""
+
+    def test_the_key_is_sent_as_a_header_and_not_in_the_url(self):
+        embedder = GeminiEmbedder(api_key="AIza-secret")
+        response = MagicMock(status_code=200, ok=True)
+        response.json.return_value = {"embedding": {"values": [0.1]}}
+        with patch.object(embedder.session, "post", return_value=response) as post:
+            embedder.embed_text("q", "RETRIEVAL_QUERY")
+        assert embedder.session.headers["x-goog-api-key"] == "AIza-secret"
+        assert "params" not in post.call_args.kwargs
+        assert "AIza-secret" not in post.call_args.args[0]
+
+    def test_a_connection_error_message_does_not_carry_the_key(self):
+        embedder = GeminiEmbedder(api_key="AIza-secret", max_retries=1)
+
+        def refuse(adapter, request, **kwargs):
+            raise requests.exceptions.ConnectionError(f"Max retries exceeded with url: {request.url}")
+
+        with patch.object(requests.adapters.HTTPAdapter, "send", refuse), pytest.raises(EmbeddingError) as raised:
+            embedder.embed_text("q", "RETRIEVAL_QUERY")
+        assert "AIza-secret" not in str(raised.value)
 
 
 # ---------------------------------------------------------------------------
@@ -660,3 +724,50 @@ class TestSemanticSearchCutover:
             assert semantic_search_by_embedding([0.1] * 1536) == []
             vector.return_value.search_by_embedding.assert_called_once()
             legacy.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Statement timeout on vector queries
+# ---------------------------------------------------------------------------
+
+
+class TestBoundedVectorQuery:
+    def test_sets_a_local_statement_timeout_inside_a_vector_db_transaction(self):
+        with (
+            patch("semantic_search.search.connections") as conns,
+            patch("semantic_search.search.transaction") as txn,
+        ):
+            conns.databases = {"vector_db": {}}
+            cursor = conns.__getitem__.return_value.cursor.return_value.__enter__.return_value
+            with bounded_vector_query():
+                txn.atomic.assert_called_once_with(using="vector_db")
+                txn.atomic.return_value.__enter__.assert_called_once()
+                cursor.execute.assert_called_once_with("SET LOCAL statement_timeout = %s", [VECTOR_QUERY_TIMEOUT_MS])
+                txn.atomic.return_value.__exit__.assert_not_called()
+            txn.atomic.return_value.__exit__.assert_called_once()
+
+    def test_does_nothing_without_the_vector_db_alias(self):
+        with (
+            patch("semantic_search.search.connections") as conns,
+            patch("semantic_search.search.transaction") as txn,
+        ):
+            conns.databases = {"default": {}}
+            with bounded_vector_query():
+                pass
+            txn.atomic.assert_not_called()
+
+    @pytest.mark.parametrize("backend", ["new", "legacy"])
+    def test_both_backends_search_inside_the_bound(self, backend):
+        order = []
+        with (
+            override_settings(SEMANTIC_SEARCH_TABLE_VERSION=backend),
+            patch("semantic_search.search.bounded_vector_query") as bound,
+            patch("semantic_search.search.Vector") as vector,
+            patch("semantic_search.search.SemanticTextChunk") as legacy,
+        ):
+            bound.return_value.__enter__.side_effect = lambda: order.append("enter")
+            bound.return_value.__exit__.side_effect = lambda *exc: order.append("exit")
+            searched = vector if backend == "new" else legacy
+            searched.return_value.search_by_embedding.side_effect = lambda *a, **k: order.append("search") or []
+            semantic_search_by_embedding([0.1])
+        assert order == ["enter", "search", "exit"]
