@@ -1144,10 +1144,7 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
                 else:
                     desc = enDesc or heDesc  # if no english, fall back on hebrew
 
-                desc = bleach.clean(desc, strip=True, tags=())
-                desc = (
-                    desc[:160].rsplit(" ", 1)[0] + "..."
-                )  # truncate as close to 160 characters as possible while maintaining whole word. Append ellipses.
+                desc = _meta_desc_from_segment(desc)
 
             except (IndexError, KeyError):
                 desc = _("Explore 3,000 years of Jewish texts in Hebrew and English translation.")
@@ -1174,6 +1171,15 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
             "noindex": noindex,
         },
     )
+
+
+def _meta_desc_from_segment(segment_html):
+    """
+    Returns a segment's text as a plain-text page description of about 160 characters, ending on a whole word.
+    bleach returns HTML (`&` becomes `&amp;`), so unescape it: the template does the escaping.
+    """
+    text = unescape(bleach.clean(segment_html, strip=True, tags=()))
+    return text[:160].rsplit(" ", 1)[0] + "..."
 
 
 def _reduce_ranged_ref_text_to_first_section(text_list):
