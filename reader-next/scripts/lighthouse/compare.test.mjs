@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compare, describe, median, medianRun, METRICS, readReport, tolerances } from "./compare.mjs";
 import { encodingFor } from "./front.mjs";
-import { changedFiles, hashOf, message } from "./hook.mjs";
+import { changedFiles, hashOf, message, settled } from "./hook.mjs";
+import { rounds } from "./measure.mjs";
 
 const run = (over = {}) => ({ score: 67, fcp: 4400, lcp: 5900, tbt: 100, si: 4400, cls: 0.001, bytes: 1_700_000, jsBytes: 640_000, cssBytes: 76_000, requests: 148, cpu: 3000, ...over });
 const baseline = (runs = [run(), run(), run()]) => ({ pages: { "/a": { median: medianRun(runs), tolerance: tolerances(runs) } } });
@@ -42,6 +43,42 @@ test("a slower or busier machine is compared on sizes and request counts only, a
   const { worse, notes } = compare(baseline(), now({ cpu: 2000, score: 40, lcp: 9000, jsBytes: 700_000, requests: 160 }));
   assert.deepEqual(metrics(worse), ["jsBytes", "requests"]);
   assert.match(notes.join(), /slower or busier/);
+});
+
+test("a page whose own runs differ too much on a metric is not judged on it, and the output says so", () => {
+  const wild = baseline([run(), run(), run(), run({ lcp: 6650 }), run({ lcp: 6650 })]);
+  assert.equal(wild.pages["/a"].tolerance.lcp, 750);
+  const { worse, notes } = compare(wild, now({ lcp: 9000, bytes: 1_800_000 }));
+  assert.deepEqual(metrics(worse), ["bytes"]);
+  assert.match(notes.join(), /not judged on LCP, which differs by up to 750 ms/);
+});
+
+/** What the hook does with a page whose runs come out as given: how many it took, and what it reports. */
+async function hookOn(...outcomes) {
+  const base = baseline();
+  const pages = await rounds({ pages: ["/a"], runs: 3, runPage: async (_page, i) => run(outcomes[i - 1]), enough: settled(base) });
+  return { runs: pages["/a"].runs.length, worse: metrics(compare(base, { pages }).worse) };
+}
+
+test("the hook's early exit: one clean run ends it", async () => {
+  assert.deepEqual(await hookOn({}), { runs: 1, worse: [] });
+});
+
+test("the hook's early exit: one noisy run brings the other two, and their median raises no alarm", async () => {
+  assert.deepEqual(await hookOn({ lcp: 8000, score: 55 }, {}, {}), { runs: 3, worse: [] });
+  // two different kinds of noise in two runs still leave each metric's middle run a normal one
+  assert.deepEqual(await hookOn({ tbt: 400 }, { lcp: 8000 }, {}), { runs: 3, worse: [] });
+});
+
+test("the hook's early exit: a real regression is judged on three runs and reported", async () => {
+  const slow = { lcp: 6500, score: 62 };
+  assert.deepEqual(await hookOn(slow, slow, slow), { runs: 3, worse: ["score", "lcp"] });
+});
+
+test("the hook's early exit: a busy first run settles nothing, though its timings were left out of the comparison", async () => {
+  const slow = { lcp: 6500, score: 62 };
+  assert.deepEqual(await hookOn({ ...slow, cpu: 1000 }, slow, slow), { runs: 3, worse: ["score", "lcp"] });
+  assert.deepEqual(await hookOn({ lcp: 9000, score: 40, cpu: 1000 }, {}, {}), { runs: 3, worse: [] });
 });
 
 test("a page the baseline does not have is a note, not a failure", () => {

@@ -180,10 +180,20 @@ async function lighthouse(chromePath, url, { desktop, report }) {
 const summarize = (results) => Object.fromEntries(Object.entries(results).map(([page, r]) => [page, { median: medianRun(r), runs: r }]));
 
 /**
- * Builds (unless told not to), serves and measures; resolves to the summary. `enough` is asked after each round, with the pages so
- * far, whether the remaining runs can be skipped.
+ * Up to `runs` rounds of `runPage(page, round)` over the pages. Round by round, so a busy spell on the machine touches every page once
+ * instead of one page three times. `enough` is asked after each round, with the pages so far, whether the remaining ones can be skipped.
  */
-export async function measure({ pages = PAGES, runs = 3, build = true, desktop = false, reports, log = () => {}, enough = () => false } = {}) {
+export async function rounds({ pages, runs, runPage, enough = () => false }) {
+  const results = Object.fromEntries(pages.map((p) => [p, []]));
+  for (let i = 1; i <= runs; i++) {
+    for (const page of pages) results[page].push(await runPage(page, i));
+    if (enough({ pages: summarize(results) })) break;
+  }
+  return summarize(results);
+}
+
+/** Builds (unless told not to), serves and measures; resolves to the summary. `enough`: see {@link rounds}. */
+export async function measure({ pages = PAGES, runs = 3, build = true, desktop = false, reports, log = () => {}, enough } = {}) {
   if (build) {
     log("building");
     await run("the build", "npm", ["run", "build"]);
@@ -195,17 +205,17 @@ export async function measure({ pages = PAGES, runs = 3, build = true, desktop =
   try {
     log("warming up");
     await warmUp(site.origin, pages);
-    const results = Object.fromEntries(pages.map((p) => [p, []]));
-    // round by round, so a busy spell on the machine touches every page once instead of one page three times
-    for (let i = 0; i < runs; i++) {
-      for (const page of pages) {
-        const report = reports && join(reports, `${page.replace(/\W+/g, "_")}-${i + 1}.json`);
+    const measured = await rounds({
+      pages,
+      runs,
+      enough,
+      runPage: async (page, i) => {
+        const report = reports && join(reports, `${page.replace(/\W+/g, "_")}-${i}.json`);
         const r = await lighthouse(chromePath, site.origin + page, { desktop, report });
-        results[page].push(r);
-        log(`run ${i + 1}/${runs}  ${page}  score ${r.score}  LCP ${r.lcp} ms  TBT ${r.tbt} ms`);
-      }
-      if (enough({ pages: summarize(results) })) break;
-    }
+        log(`run ${i}/${runs}  ${page}  score ${r.score}  LCP ${r.lcp} ms  TBT ${r.tbt} ms`);
+        return r;
+      },
+    });
     const misses = await site.misses();
     if (misses.length) throw new Error(`the pages asked for API answers that are not recorded, so their numbers are not real:\n  ${misses.join("\n  ")}`);
     return {
@@ -213,7 +223,7 @@ export async function measure({ pages = PAGES, runs = 3, build = true, desktop =
       profile: desktop ? "desktop" : "mobile",
       measured: new Date().toISOString().slice(0, 10),
       differsFromProduction: DIFFERENCES,
-      pages: summarize(results),
+      pages: measured,
     };
   } finally {
     site.close();

@@ -75,6 +75,15 @@ function writeState(state) {
 
 const list = (files, max = 20) => files.slice(0, max).map((f) => `  reader-next/${f}`).join("\n") + (files.length > max ? `\n  and ${files.length - max} more` : "");
 
+/**
+ * One run per page settles it when nothing got worse beyond its tolerance and the machine was quiet enough to say so. Otherwise all
+ * three are run and their median decides, so neither one noisy run nor one busy moment gives the verdict.
+ */
+export const settled = (baseline) => (soFar) => {
+  const { worse, unsure } = compare(baseline, soFar);
+  return !worse.length && !unsure;
+};
+
 /** What the agent is told. Claude Code ignores exit code 2 when stderr holds "No such file" or "can't open", so no tool output goes in here. */
 export function message(worse, files) {
   return [
@@ -118,16 +127,16 @@ async function main() {
   let timer;
   try {
     const baseline = readBaseline();
-    // One run per page settles it when nothing got worse beyond its tolerance; otherwise the median of three decides
-    const enough = (soFar) => !compare(baseline, soFar).worse.length;
     const summary = await Promise.race([
-      measure({ pages: HOOK_PAGES, enough }),
+      measure({ pages: HOOK_PAGES, enough: settled(baseline) }),
       new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`it took longer than ${budget} s`)), budget * 1000))),
     ]);
     const { worse, notes } = compare(baseline, summary);
     if (!worse.length) {
       writeState({ hash, good: files });
-      return pass(notes.length ? notes[0] : `no page got slower (${HOOK_PAGES.map((p) => `${p} ${summary.pages[p].median.score}`).join(", ")}).`);
+      const runs = summary.pages[HOOK_PAGES[0]].runs.length;
+      const scores = HOOK_PAGES.map((p) => `${p} ${summary.pages[p].median.score}`).join(", ");
+      return pass([`no page got slower (scores: ${scores}; ${runs === 1 ? "one run each" : `median of ${runs} runs`}).`, ...notes.map((n) => `Note: ${n}.`)].join(" "));
     }
     console.error(message(worse, good ? changedFiles(good, files) : branchFiles()));
     return 2;

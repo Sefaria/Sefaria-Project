@@ -3,14 +3,15 @@
 
 /**
  * What is compared, and the least change worth reporting (`floor`). A tolerance is never below its floor, however quiet the page was
- * when the baseline was measured. `timing` metrics depend on the machine; the others count what the page asks for.
+ * when the baseline was measured. `timing` metrics depend on the machine; the others count what the page asks for. A page whose own runs
+ * differ by more than `ceiling` is not judged on that metric: a tolerance that wide would only hide regressions behind a pass.
  */
 export const METRICS = {
   score: { label: "score", floor: 2, timing: true, higherIsBetter: true, unit: "" },
-  fcp: { label: "FCP", floor: 100, timing: true, unit: " ms" },
-  lcp: { label: "LCP", floor: 150, timing: true, unit: " ms" },
+  fcp: { label: "FCP", floor: 100, ceiling: 450, timing: true, unit: " ms" },
+  lcp: { label: "LCP", floor: 150, ceiling: 450, timing: true, unit: " ms" },
   tbt: { label: "TBT", floor: 50, timing: true, unit: " ms" },
-  si: { label: "Speed Index", floor: 150, timing: true, unit: " ms" },
+  si: { label: "Speed Index", floor: 150, ceiling: 450, timing: true, unit: " ms" },
   cls: { label: "CLS", floor: 0.01, timing: true, unit: "" },
   bytes: { label: "bytes transferred", floor: 5_000, relativeFloor: 0.01, unit: " B" },
   jsBytes: { label: "JS transferred", floor: 2_000, relativeFloor: 0.01, unit: " B" },
@@ -85,12 +86,14 @@ export function tolerances(runs, sample = 3) {
 
 /**
  * Each metric of each measured page against the baseline: `worse` (beyond the tolerance), `better` (beyond it the other way) and
- * `notes` (what could not be compared). A page the baseline does not have is a note, not a failure.
+ * `notes` (what could not be compared). A page the baseline does not have is a note, not a failure. `unsure` is true when a page's timings
+ * were left out because the machine was busy: more runs may settle it.
  */
 export function compare(baseline, current) {
   const worse = [];
   const better = [];
   const notes = [];
+  let unsure = false;
   for (const [page, { median: now }] of Object.entries(current.pages)) {
     const base = baseline.pages[page];
     if (!base) {
@@ -98,19 +101,24 @@ export function compare(baseline, current) {
       continue;
     }
     const slow = now.cpu < base.median.cpu * MIN_CPU_RATIO;
+    unsure ||= slow;
     if (slow) notes.push(`${page}: this machine is slower or busier than the baseline's (CPU benchmark ${now.cpu}, was ${base.median.cpu}); only sizes and request counts were compared`);
     for (const [metric, m] of Object.entries(METRICS)) {
       if (slow && m.timing) continue;
       const before = base.median[metric];
       const after = now[metric];
       const tolerance = base.tolerance[metric];
+      if (tolerance > m.ceiling) {
+        notes.push(`${page}: not judged on ${m.label}, which differs by up to ${tolerance}${m.unit} between runs of the same build`);
+        continue;
+      }
       const loss = m.higherIsBetter ? before - after : after - before;
       const row = { page, metric, before, after, tolerance };
       if (loss > tolerance) worse.push(row);
       else if (-loss > tolerance) better.push(row);
     }
   }
-  return { worse, better, notes };
+  return { worse, better, notes, unsure };
 }
 
 export const describe = ({ page, metric, before, after, tolerance }) => {
