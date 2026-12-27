@@ -249,7 +249,9 @@ export function useReadingScroll(opts: ReadingScrollOptions): ReadingScroll {
 
   const checkEdges = useCallback(() => {
     const content = optsRef.current.contentRef.current;
-    if (!content) return;
+    // A column that is not displayed (a phone shows one panel at a time) has no edges to be near. Measured, its box is all zeroes, which
+    // read as "the end is on screen": it added a section and trimmed it again on every frame. Shown again, its resize runs this check.
+    if (!content || !content.getClientRects().length) return;
     const b = content.getBoundingClientRect();
     const top = b.top - viewportTop();
     const bottom = b.bottom - viewportTop();
