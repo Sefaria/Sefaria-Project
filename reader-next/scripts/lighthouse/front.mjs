@@ -2,7 +2,8 @@
 //
 //  - one origin: /api/ and /static/ go to the API (the cassette), everything else to the reader's server, as nginx routes them;
 //  - HTTP/2 over TLS (a throwaway self-signed certificate), so ~100 small files are not queued six at a time as over HTTP/1.1;
-//  - compression as a browser receives it. The reader's server and nginx send plain bodies; what is in front of them compresses. Checked on
+//  - compression as a browser receives it. The reader's server compresses its own files (scripts, stylesheets, fonts), and those go on as
+//    they are. It sends pages plain, and Django and nginx send plain bodies; what is in front of them compresses. Checked on
 //    www.sefaria.org on 2026-12-27: /api/ JSON arrives as gzip, at the size level 6 gives (by Varnish if varnish.gzipJson is on there,
 //    which the chart leaves off by default, else by Cloudflare), and other text as Cloudflare's brotli (quality 4 is its default).
 //
@@ -61,7 +62,7 @@ export function startFront({ appPort, apiPort }) {
     const headers = Object.fromEntries(Object.entries(req.headers).filter(([k]) => !k.startsWith(":") && !DROP.has(k)));
     headers.host = req.headers[":authority"] ?? req.headers.host;
     headers["x-forwarded-proto"] = "https";
-    headers["accept-encoding"] = "identity";
+    if (api) headers["accept-encoding"] = "identity"; // the cassette's body, compressed here as production does
     const key = req.method === "GET" && (api || req.url.startsWith("/assets/")) ? `${req.headers["accept-encoding"]} ${req.url}` : null;
     const hit = key && cache.get(key);
     if (hit) return void res.writeHead(hit.status, hit.headers).end(hit.body);
