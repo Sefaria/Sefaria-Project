@@ -1600,7 +1600,7 @@
  },
  "USL-010": {
   "status": "done",
-  "note": "Primary and sidebar (secondary) history; signed out in the cookie",
+  "note": "Primary and sidebar (secondary) history, at the segment being read; signed out in the cookie (one place a book), merged into the account on signing in",
   "by": "src/features/reader/use-reader-history.ts"
  },
  "USL-012": {
@@ -1642,8 +1642,8 @@
   "by": "src/ui/TopicsView/TopicSearch.tsx, src/ui/TopicsView/TopicCreateForm.tsx"
  },
  "GUI-001": {
-  "status": "partial",
-  "note": "Hamburger and logo; no content-language toggle, as sefaria.org now. The right-hand box is empty: the Currently Learning history icon is not built",
+  "status": "done",
+  "note": "Hamburger, logo and the Currently Learning history icon; no content-language toggle, as sefaria.org now",
   "by": "src/ui/SiteHeader"
  },
  "PRM-014": {
@@ -1901,8 +1901,8 @@
   "by": "src/lib/routing/django-paths.ts"
  },
  "USL-008": {
-  "status": "partial",
-  "note": "Saved and History pages with per-item Save; no language toggle (sefaria.org's Library no longer has one here). The tabs' star, history and square-pen icons are drawn in the tab's colour from this client's icon set. History's Texts / All activity views are not built",
+  "status": "done",
+  "note": "Saved and History pages with per-item Save; no language toggle (sefaria.org's Library no longer has one here). The tabs' star, history and square-pen icons are drawn in the tab's colour from this client's icon set. History has the Texts and All activity views (USL-015). History has the Texts and All activity views (USL-015).",
   "by": "src/routes/saved.tsx, src/routes/history.tsx, src/features/user-history, src/ui/UserHistoryPage"
  },
  "USL-003": {
@@ -2781,8 +2781,9 @@
   "by": "src/routes/updates.tsx, src/features/updates/UpdatesRoute.tsx, src/ui/UpdatesPage, src/lib/updates/updates.ts"
  },
  "LIB-025": {
-  "status": "done",
-  "by": "src/features/library/RecentlyViewedModule.tsx"
+  "status": "replaced",
+  "note": "Removed with the old client's: Currently Learning (USL-014) took its place",
+  "by": "src/features/currently-learning/CurrentlyLearningHome.tsx"
  },
  "LIB-027": {
   "status": "done",
@@ -4224,5 +4225,20 @@
   "status": "done",
   "note": "Shown at 842px or less by CSS, as this client decides every phone layout. It is the panel's own Save (the chosen verses while the sidebar is open). Its star is this client's icon set's, drawn in the row's colour, as the other tools' icons",
   "by": "src/ui/ConnectionsPanel/FilterRow.tsx, src/ui/ConnectionsPanel/ResourcesView.tsx, src/features/reader/TextPanel.tsx"
+ },
+ "USL-014": {
+  "status": "done",
+  "note": "Home section, header drop-down, phone drawer (site header and reader bar). Signed out, the list offers Sign up / Log in links to this client's own pages in place of the round Google / Apple / email buttons; a signed-out reader's section is in the first paint (the server reads the cookie)",
+  "by": "src/features/currently-learning, src/ui/CurrentlyLearning, src/lib/user/recent-books.ts"
+ },
+ "USL-015": {
+  "status": "done",
+  "note": "Texts and All activity, ten at a time with Show more",
+  "by": "src/features/user-history/UserHistoryRoute.tsx, src/features/currently-learning/CurrentlyLearningHistory.tsx"
+ },
+ "USL-016": {
+  "status": "done",
+  "note": "First-read note, welcome back card and the signed-out sign-up step (Sign up / Log in links), for the first panel. Not checked against a live session",
+  "by": "src/features/currently-learning/CurrentlyLearningPrompts.tsx, src/ui/CurrentlyLearning/Prompts.tsx, src/lib/user/currently-learning-prompts.ts"
  }
 }

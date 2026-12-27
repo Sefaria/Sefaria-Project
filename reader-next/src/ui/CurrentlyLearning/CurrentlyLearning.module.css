@@ -67,7 +67,8 @@ button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
 .currentlyLearning.clHome .clSignUpSlotLine, .currentlyLearning.clHome .clSignUpLine { font-size: 14px; line-height: 1.45; color: var(--sefaria-color-text-on-band); }
 .currentlyLearning.clHome .clSignUpSlotLine a, .currentlyLearning.clHome .clSignUpLine a { color: var(--sefaria-color-brand); text-decoration: underline; }
 .currentlyLearning.clHome .clSignUpSlotLine { margin: 8px 0 0; }
-.currentlyLearning.clHome.clHomePhone { margin: 0 calc(-1 * 16px) 28px; padding: 12px 16px 4px; background: var(--sefaria-color-surface-muted); }
+/* to the screen's edges: this client's page has 15px at its sides on a phone */
+.currentlyLearning.clHome.clHomePhone { margin: 0 -15px 28px; padding: 12px 15px 4px; background: var(--sefaria-color-surface-muted); }
 .currentlyLearning.clHome.clHomePhone .clHeader { margin-bottom: 8px; }
 .currentlyLearning.clHome.clHomePhone a.clAllHistory { margin-block: calc((1lh - 40px) / 2); }
 .currentlyLearning.clHome.clHomePhone .clRow:last-of-type { border-bottom: none; }
