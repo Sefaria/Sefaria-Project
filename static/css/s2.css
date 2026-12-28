@@ -7823,6 +7823,57 @@ But not to use a display block directive that might break continuous mode for ot
   vertical-align: middle;
   margin-top: -2px;
 }
+/* The close button of the Resources panel on mobile web (ConnectionsPanelHeader) */
+.connectionsPanelClose {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: var(--spacing-xsmall); /* right in English, left in Hebrew */
+  transform: translateY(-50%);
+  width: 44px; /* minimum touch target */
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--icon-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* the icon darkens instead */
+}
+.connectionsPanelClose:active {
+  color: var(--icon-default);
+}
+@media (hover: hover) {
+  .connectionsPanelClose:hover {
+    color: var(--icon-default);
+  }
+}
+.connectionsPanelClose:focus-visible {
+  outline: var(--border-width-thick) solid var(--border-strong);
+  outline-offset: calc(-1 * var(--spacing-xsmall));
+}
+/* The icon is a mask so it takes the button's color. The X nearly fills its file, so 14px draws it at
+   the size of an 18px Lucide icon. */
+.connectionsPanelClose::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: url("/static/icons/lucide_x.svg") center/contain no-repeat;
+  mask: url("/static/icons/lucide_x.svg") center/contain no-repeat;
+}
+/* Keeps the row of category filters from running under the close button: its 48px, less the header's
+   15px padding. The side is physical because the row takes the direction of the content language, while
+   the button follows the interface. Padding the whole header instead would push the centered
+   "Resources" title off center. */
+.interface-english .singlePanel .connectionsHeader .recentFilterSet.topFilters {
+  margin-right: 33px;
+}
+.interface-hebrew .singlePanel .connectionsHeader .recentFilterSet.topFilters {
+  margin-left: 33px;
+}
 .connectionsPanel .flashMessage {
   font-size: 18px;
   color: var(--medium-grey);
