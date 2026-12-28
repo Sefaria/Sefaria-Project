@@ -1,11 +1,12 @@
 """Fixtures shared by the powered_by suite.
 
-The API tier rows (developer, partner, internal and their semantic meter limits) come from migration
-0006. CI runs pytest with --reuse-db, which keeps the test database without rerunning migrations, and
-a TransactionTestCase flush at teardown empties api_tier. Without the rows, every API project insert
-fails its foreign key. So before each database test this fixture re-runs the same seed the migration
-uses. It is idempotent. It seeds only the aliases the test may use (a test that allows no `default`
-is left alone) and skips an alias while its tables do not exist (the migration tests drop and rebuild them).
+The API tier rows (developer, partner, internal, mcp and their semantic meter limits) come from migration
+0006, and their general monthly limits from migration 0017. CI runs pytest with --reuse-db, which keeps the
+test database without rerunning migrations, and a TransactionTestCase flush at teardown empties api_tier.
+Without the rows, every API project insert fails its foreign key. So before each database test this fixture
+re-runs the same seeds those migrations use. It is idempotent. It seeds only the aliases the test may use (a
+test that allows no `default` is left alone) and skips an alias while its tables do not exist (the migration
+tests drop and rebuild them).
 """
 
 import importlib
@@ -16,6 +17,7 @@ from django.db import connections
 from django.test import TransactionTestCase
 
 SEED = importlib.import_module("powered_by.migrations.0006_api_project_schema")
+GENERAL_SEED = importlib.import_module("powered_by.migrations.0017_seed_general_monthly_limits")
 
 
 TRANSACTIONAL_FIXTURES = ("transactional_db", "django_db_reset_sequences")
@@ -75,4 +77,5 @@ def seed_api_tiers_before_each_test(request, django_db_blocker):
             for alias in sorted(_permitted_aliases(request)):
                 if alias in connections and "api_tier" in connections[alias].introspection.table_names():
                     SEED.seed_api_tiers(apps, using=alias)
+                    GENERAL_SEED.seed_general_limits(apps, using=alias)
     return
