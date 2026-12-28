@@ -15,9 +15,10 @@ from sefaria.client.util import jsonResponse
 from sefaria.helper.parallels import TIMEOUT, ParallelsError, find_dicta_parallels, find_parallels
 from sefaria.system.cache import get_shared_cache_elem, set_shared_cache_elem
 
-# A long text can take over a minute, and the gateway ends a request after 15 seconds. So a search that isn't done after WAIT seconds
+# A long text can take over a minute, and the gateway ends a request after 15 seconds, waiting for a free
+# server thread included. So a search that isn't done after WAIT seconds
 # goes on in its thread, and the client gets an id to ask for the answer with.
-WAIT = 10
+WAIT = 2
 KEEP = 600  # seconds an answer is kept
 searches = ThreadPoolExecutor(16, thread_name_prefix="parallels")
 
