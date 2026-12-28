@@ -385,6 +385,10 @@ TEST_MAILBOX_TTL_SECONDS = 60 * 60
 # project made public there. Empty sends nothing; only prod sets it (envs/prod/helmrelease.yaml).
 POWERED_BY_SUBMISSION_EMAIL = os.getenv("POWERED_BY_SUBMISSION_EMAIL", "")
 
+# Sends developers, whether they have an API key, and their Powered by submissions to Salesforce
+# (powered_by/salesforce_sync.py). Also needs CRM_TYPE "SALESFORCE" and the SALESFORCE_* credentials.
+SALESFORCE_DEVELOPER_SYNC_ENABLED = False
+
 # Where sync_registry_to_bigquery copies the API key registry and the developer answers (no key values, no personal
 # data). Empty project or dataset: the sync is off. No credentials file: Application Default Credentials.
 REGISTRY_BIGQUERY_PROJECT = os.getenv("REGISTRY_BIGQUERY_PROJECT", "")
