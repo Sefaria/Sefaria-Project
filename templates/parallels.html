@@ -98,6 +98,15 @@
         border-radius: 6px;
         padding: 7px 14px;
       }
+      select {
+        font: inherit;
+        color: inherit;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 8px;
+        max-width: 100%;
+      }
       button.main {
         background: var(--blue);
         border-color: var(--blue);
@@ -271,6 +280,20 @@
               <output id="minOut">0</output></label
             >
           </div>
+          <div class="bar" style="border-top: 1px solid var(--line); border-bottom: 0">
+            <label
+              >Category
+              <select id="category"></select
+            ></label>
+            <label
+              >Order by
+              <select id="order">
+                <option value="score">Score</option>
+                <option value="book">Category and book</option>
+              </select></label
+            >
+            <button type="button" class="push" id="download">Download as a spreadsheet (CSV)</button>
+          </div>
         </section>
         <div id="groups"></div>
       </div>
@@ -290,6 +313,7 @@
       };
       let state = null,
         show = 'all',
+        shown = [],
         run = 0;
 
       function el(tag, cls, ...kids) {
@@ -413,14 +437,66 @@
           ['Sefaria', x.o],
           ['Dicta', x.d],
         ].map(([who, rs]) => rs.length && `${who} ${rs.map((r) => r.score.toFixed(1)).join(', ')}`);
-        meta.append(el('span', 'side', el('span', 'tag', KINDS[x.kind]), ' ' + scores.filter(Boolean).join(' · ')));
+        meta.append(el('span', 'side', el('span', 'tag', label(x.kind)), ' ' + scores.filter(Boolean).join(' · ')));
         return el('div', 'hit ' + x.kind, meta, passage(r.passage));
+      }
+
+      // "Only" can be said only when both searches answered
+      const label = (k) => {
+        const other = { ours: state.dicta, dicta: state.ours }[k];
+        return other?.error ? KINDS[k].replace('Only', 'Found by') : KINDS[k];
+      };
+      const main = (x) => x.o[0] || x.d[0];
+      const category = (x) => main(x).categories[0] || 'Other';
+      const byName = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+
+      function drawCategories(items) {
+        const n = {},
+          chosen = $('category').value;
+        for (const x of items) n[category(x)] = (n[category(x)] || 0) + 1;
+        if (chosen && !n[chosen]) n[chosen] = 0;
+        const option = (label, value) => Object.assign(el('option', '', label), { value });
+        const names = Object.keys(n).sort((a, b) => n[b] - n[a] || byName(a, b));
+        $('category').replaceChildren(
+          option(`All (${items.length})`, ''),
+          ...names.map((k) => option(`${k} (${n[k]})`, k))
+        );
+        $('category').value = chosen;
+      }
+
+      // The rows on the page now, with a byte order mark so that Excel reads the Hebrew
+      function csv(rows) {
+        // A cell that starts like a formula is kept as text
+        const cell = (v) =>
+          `"${String(v ?? '')
+            .replace(/^(?=[=+\-@\t\r])/, "'")
+            .replace(/"/g, '""')}"`;
+        const top = (rs) => (rs.length ? Math.max(...rs.map((r) => r.score)) : '');
+        const head = [
+          'Found by',
+          'Ref',
+          'Hebrew ref',
+          'Category',
+          'Sefaria score',
+          'Dicta score',
+          'Your text',
+          'Passage',
+        ];
+        const lines = rows.map((x) => {
+          const r = main(x);
+          return [label(x.kind), r.ref, r.heRef, category(x), top(x.o), top(x.d), r.query.text, r.passage?.match];
+        });
+        return '\ufeff' + [head, ...lines].map((l) => l.map(cell).join(',')).join('\r\n');
       }
 
       function draw() {
         const { text, ours, dicta, items } = state,
           min = +$('min').value,
-          inScore = items.filter((x) => x.score >= min),
+          scored = items.filter((x) => x.score >= min),
+          inKind = scored.filter((x) => show === 'all' || x.kind === show);
+        drawCategories(inKind);
+        const chosen = $('category').value,
+          inScore = scored.filter((x) => !chosen || category(x) === chosen),
           n = (k) => inScore.filter((x) => x.kind === k).length;
         $('minOut').textContent = min;
         $('tiles').replaceChildren(
@@ -437,7 +513,7 @@
                   : String(n(k))
               )
             );
-            t.append(KINDS[k]);
+            t.append(label(k));
             return t;
           })
         );
@@ -459,7 +535,7 @@
         $('notes').classList.toggle('error', !!(ours.error || dicta.error));
         $('filters').replaceChildren(
           ...Object.keys(KINDS).map((k) => {
-            const b = el('button', '', KINDS[k]);
+            const b = el('button', '', label(k));
             b.type = 'button';
             b.style.margin = '3px 6px 3px 0';
             b.setAttribute('aria-pressed', show === k);
@@ -470,7 +546,12 @@
             return b;
           })
         );
-        const gs = group(inScore.filter((x) => show === 'all' || x.kind === show));
+        const gs = group(inKind.filter((x) => !chosen || category(x) === chosen));
+        if ($('order').value === 'book')
+          for (const g of gs)
+            g.items.sort((a, b) => byName(category(a), category(b)) || byName(main(a).ref, main(b).ref));
+        shown = gs.flatMap((g) => g.items);
+        $('download').disabled = !shown.length;
         const q = $('question');
         q.replaceChildren();
         let at = 0;
@@ -529,7 +610,14 @@
         $('text').oninput();
         $('form').requestSubmit();
       };
-      $('min').oninput = () => state && draw();
+      $('min').oninput = $('category').onchange = $('order').onchange = () => state && draw();
+      $('download').onclick = () => {
+        const a = el('a');
+        a.href = URL.createObjectURL(new Blob([csv(shown)], { type: 'text/csv' }));
+        a.download = 'parallels.csv';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      };
       $('form').onsubmit = async (e) => {
         e.preventDefault();
         const text = $('text').value.trim();
@@ -543,6 +631,7 @@
           state = { text, ours, dicta, items: join(ours.results, dicta.results) };
           show = 'all';
           $('min').value = 0;
+          $('category').value = '';
           $('out').hidden = false;
           draw();
         } finally {
