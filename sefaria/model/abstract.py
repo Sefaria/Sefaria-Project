@@ -11,6 +11,7 @@ import structlog
 
 # Should we import "from abc import ABCMeta, abstractmethod" and make these explicity abstract?
 #
+from bson.errors import InvalidId
 from bson.objectid import ObjectId
 from cerberus import Validator
 
@@ -18,6 +19,39 @@ from sefaria.system.database import db
 from sefaria.system.exceptions import InputError, SluggedMongoRecordMissingError
 
 logger = structlog.get_logger(__name__)
+
+
+def merge_queries(query, extra):
+    """
+    Combine two mongo queries with $and, so that a key present in both is not overwritten.
+    Returns `query` untouched when there is nothing to add.
+    """
+    query = query or {}
+    if not extra:
+        return query
+    if not query:
+        return extra
+    return {"$and": [query, extra]}
+
+
+def show_unreleased_content():
+    """
+    True in processes that see unreleased records: the staff site (preprod) only.
+    Set per environment in local settings, never per run.
+    """
+    from django.conf import settings
+
+    return bool(getattr(settings, "SHOW_UNRELEASED_CONTENT", False))
+
+
+def unreleased_filter():
+    """Query fragment hiding unreleased records, or None where they are shown."""
+    return None if show_unreleased_content() else {"unreleased": {"$ne": True}}
+
+
+def public_query(query=None):
+    """`query` with unreleased records excluded, for direct db.* reads of a collection that carries `unreleased`."""
+    return merge_queries(query, unreleased_filter())
 
 
 class AbstractMongoRecord:
@@ -36,6 +70,7 @@ class AbstractMongoRecord:
     track_pkeys = False
     pkeys = []  # list of fields that others may depend on
     history_noun = None  # Label for history records
+    has_release_flag = False  # True for collections whose records may carry `unreleased` and are hidden by it
     ALLOWED_TAGS = list(bleach.ALLOWED_TAGS) + [
         "p",
         "br",
@@ -49,16 +84,62 @@ class AbstractMongoRecord:
         self.pkeys_orig_values = {}
         self.load_from_dict(attrs, True)
 
+    @classmethod
+    def visibility_filter(cls):
+        """
+        Extra query merged into every read of this collection. None means no filter.
+        """
+        return unreleased_filter() if cls.has_release_flag else None
+
+    def is_unreleased(self):
+        return bool(getattr(self, "unreleased", False))
+
+    def _unreleased_parent(self):
+        """
+        If a record this one depends on is unreleased, return a short description of it; otherwise None.
+        A record under an unreleased parent must itself be unreleased. Subclasses override.
+        """
+        return
+
+    def _apply_release_rules(self, is_new_obj):
+        """
+        A new record under an unreleased parent that doesn't set the flag is stamped unreleased; one that
+        sets it to False is refused, like any public record under an unreleased parent.
+        A record may go from unreleased to public, never back.
+        """
+        parent = self._unreleased_parent()
+        if parent and is_new_obj and getattr(self, "unreleased", None) is None:
+            self.unreleased = True
+        if self.is_unreleased():
+            if not is_new_obj:
+                stored = getattr(db, self.collection).find_one({"_id": self._id}, {"unreleased": 1})
+                if stored is not None and not stored.get("unreleased"):
+                    raise InputError(f"{self} is public and can not be made unreleased.")
+        else:
+            if parent:
+                raise InputError(f"{self} must be unreleased because {parent} is unreleased.")
+            if hasattr(self, "unreleased"):
+                delattr(self, "unreleased")  # only True is ever stored
+
     def load_by_id(self, _id=None):
         if _id is None:
             raise Exception(type(self).__name__ + ".load() expects an _id as an argument. None provided.")
 
         if isinstance(_id, str):
             # allow _id as either string or ObjectId
-            _id = ObjectId(_id)
+            try:
+                _id = ObjectId(_id)
+            except InvalidId:
+                raise InputError(f"{type(self).__name__}.load_by_id() expects a valid ObjectId string.")
+        elif not isinstance(_id, ObjectId):
+            # refuse query operators and other non-id values rather than passing them into the query
+            raise InputError(
+                f"{type(self).__name__}.load_by_id() expects a string or ObjectId, not {type(_id).__name__}."
+            )
         return self.load({"_id": _id})
 
     def load(self, query, proj=None):
+        query = merge_queries(query, self.visibility_filter())
         obj = getattr(db, self.collection).find_one(query, proj)
         if obj:
             assert set(obj.keys()) <= set(self._saveable_attr_keys()), (
@@ -111,6 +192,8 @@ class AbstractMongoRecord:
         is_new_obj = self.is_new()
 
         self._normalize()
+        if self.has_release_flag:
+            self._apply_release_rules(is_new_obj)
         self._validate()
         self._sanitize()
         self._pre_save()
@@ -336,19 +419,35 @@ class AbstractMongoSet(collections.abc.Iterable):
     recordClass = AbstractMongoRecord
 
     def __init__(
-        self, query=None, page=0, limit=0, sort=None, proj=None, skip=None, hint=None, record_kwargs=None
+        self,
+        query=None,
+        page=0,
+        limit=0,
+        sort=None,
+        proj=None,
+        skip=None,
+        hint=None,
+        record_kwargs=None,
+        raw_records=None,
     ):  # default sort used to be =[("_id", 1)]
-        self.query = query or {}
+        """
+        :param raw_records: documents that were already read (e.g. by an aggregation), in the order to keep. With
+            them, no query is made, and query, page, limit, sort, proj, skip and hint are ignored.
+        """
+        self.query = merge_queries(query, self.recordClass.visibility_filter())
         self.record_kwargs = record_kwargs or {}  # kwargs to pass to record when instantiating
-        self.raw_records = getattr(db, self.recordClass.collection).find(self.query, proj)
-        if sort:
-            self.raw_records = self.raw_records.sort(sort)
         self.skip = skip if skip is not None else page * limit
-        self.raw_records = self.raw_records.skip(self.skip).limit(limit)
         self.hint = hint
         self.limit = limit
-        if hint:
-            self.raw_records.hint(hint)
+        if raw_records is not None:
+            self.raw_records = raw_records
+        else:
+            self.raw_records = getattr(db, self.recordClass.collection).find(self.query, proj)
+            if sort:
+                self.raw_records = self.raw_records.sort(sort)
+            self.raw_records = self.raw_records.skip(self.skip).limit(limit)
+            if hint:
+                self.raw_records.hint(hint)
         # self.has_more = limit != 0 and self.raw_records.count() == limit
         self.records = None
         self.current = 0

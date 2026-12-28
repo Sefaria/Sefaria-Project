@@ -25,6 +25,7 @@ class Link(abst.AbstractMongoRecord):
 
     collection = "links"
     history_noun = "link"
+    has_release_flag = True
 
     required_attrs = [
         "type",  # string of connection type
@@ -49,6 +50,7 @@ class Link(abst.AbstractMongoRecord):
         "inline_citation",  # bool acts as a flag for wrapped refs logic to run on the segments where this citation is inline.
         "versions",  # only for cases when type is `essay`: list of versionTitles corresponding to `refs`, where first versionTitle corresponds to Index of first ref, and each value is a dictionary of language and title of version
         "displayedText",  # only for cases when type is `essay`: dictionary of en and he strings to be displayed
+        "unreleased",  # bool. unreleased link, hidden where SHOW_UNRELEASED_CONTENT is False. Set automatically when either ref's book is unreleased.
     ]
 
     def _normalize(self):
@@ -60,6 +62,17 @@ class Link(abst.AbstractMongoRecord):
 
         if getattr(self, "_id", None):
             self._id = ObjectId(self._id)
+
+    def _unreleased_parent(self):
+        # The versions a link may name (essay `versions`, `charLevelData`) are deliberately not considered.
+        for tref in getattr(self, "refs", None) or []:
+            try:
+                index = text.Ref(tref).index
+            except InputError:
+                continue  # an unresolvable ref fails validation on its own
+            if index.is_unreleased():
+                return f"its book {index.title}"
+        return None
 
     def _validate(self):
         assert super()._validate()
@@ -390,22 +403,28 @@ def process_index_title_change_in_links(indx, **kwargs):
     queries = [{"refs": {"$regex": pattern}} for pattern in patterns]
     links = LinkSet({"$or": queries})
     for l in links:
-        l.refs = [r.replace(kwargs["old"], kwargs["new"], 1) if re.search("|".join(patterns), r) else r for r in l.refs]
-        l.expandedRefs0 = [
-            r.replace(kwargs["old"], kwargs["new"], 1) if re.search("|".join(patterns), r) else r
-            for r in l.expandedRefs0
-        ]
-        l.expandedRefs1 = [
-            r.replace(kwargs["old"], kwargs["new"], 1) if re.search("|".join(patterns), r) else r
-            for r in l.expandedRefs1
-        ]
         try:
+            l.refs = [
+                r.replace(kwargs["old"], kwargs["new"], 1) if re.search("|".join(patterns), r) else r for r in l.refs
+            ]
+            l.expandedRefs0 = [
+                r.replace(kwargs["old"], kwargs["new"], 1) if re.search("|".join(patterns), r) else r
+                for r in l.expandedRefs0
+            ]
+            l.expandedRefs1 = [
+                r.replace(kwargs["old"], kwargs["new"], 1) if re.search("|".join(patterns), r) else r
+                for r in l.expandedRefs1
+            ]
             l._skip_lang_check = True
             l._skip_expanded_refs_set = True
             l.save()
         except InputError:  # TODO: this belongs in a better place - perhaps in abstract
-            logger.warning(f"Deleting link that failed to save: {l.refs[0]} - {l.refs[1]}")
-            l.delete()
+            # The renamed ref no longer validates. Keep the link rather than deleting it; it is left pointing at the old title.
+            logger.warning(f"Leaving link {l._id} with stale refs after failed save", link_id=str(l._id))
+        except Exception:
+            # Unexpected failure (e.g. a connection error or a legacy link without expanded refs): never delete on
+            # error, log the link id, and keep cascading to the remaining links.
+            logger.exception(f"Leaving link {l._id} with stale refs after unexpected failure", link_id=str(l._id))
 
 
 def process_index_delete_in_links(indx, **kwargs):

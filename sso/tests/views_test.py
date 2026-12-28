@@ -588,6 +588,15 @@ class PasswordResetApiTest(TestCase):
         self.assertEqual(kwargs["email_template_name"], "registration/password_reset_email.txt")
         self.assertEqual(kwargs["html_email_template_name"], "registration/password_reset_email.html")
 
+    def test_reset_email_turns_off_mandrill_click_tracking(self):
+        from django.core import mail
+
+        User.objects.create_user(username="track@test.com", email="track@test.com", password="x")
+        self._post({"email": "track@test.com"})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("/password/reset/confirm/", mail.outbox[0].body)
+        self.assertIs(mail.outbox[0].track_clicks, False)
+
     def test_unknown_email_still_returns_200(self):
         # Django's PasswordResetForm silently no-ops for unknown emails (prevents
         # account enumeration) — the API must not leak whether the address exists.

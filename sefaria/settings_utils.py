@@ -1,3 +1,4 @@
+import re
 from urllib.parse import urlsplit
 
 import sentry_sdk
@@ -16,9 +17,38 @@ IGNORED_EXCEPTIONS = (
     SuspiciousOperation,
 )
 
+# The prefix may be percent-encoded, as in a URL, and so may any byte of the body: the body is a run of letters, digits
+# and percent-encoded bytes (% and two hex digits). The prefix may also be double-encoded (sfr%255F), and the key must
+# not continue a longer name ("newsfr_campaign2024" is not a key): it starts the string or follows a character that is
+# not a letter, digit or underscore, or an encoded byte such as %3D.
+API_KEY_RE = re.compile(
+    r"(?i)(?:(?<![A-Za-z0-9_])|(?<=%[0-9A-Fa-f]{2}))"
+    r"(?:s|%73|%2573)(?:f|%66|%2566)(?:r|%72|%2572)(?:_|%5f|%255f)(?:[A-Za-z0-9]|%[0-9A-Fa-f]{2})+"
+)
+API_KEY_REPLACEMENT = "sfr_[Filtered]"
+
+# An error event carrying this tag is always sent, whatever the sample rate. For failures nobody would otherwise hear
+# about: set it on the scope around the log call or capture.
+ALWAYS_REPORT_TAG = "always_report"
+
+
+def scrub_api_keys(value):
+    """Replaces Sefaria API key values (sfr_...) in every string of a Sentry event."""
+    if isinstance(value, str):
+        return API_KEY_RE.sub(API_KEY_REPLACEMENT, value)
+    if isinstance(value, dict):
+        return {scrub_api_keys(k): scrub_api_keys(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(scrub_api_keys(v) for v in value)
+    return value
+
+
 # Custom secret-bearing headers that send_default_pii=False does not strip: the Salesforce
-# webhook's shared secret and the Svix signature. Stored lowercase; compared against name.lower().
-WEBHOOK_SECRET_HEADER_NAMES = frozenset({"x-sefaria-webhook-secret", "svix-signature", "webhook-signature"})
+# webhook's shared secret, the Svix signature and the e2e test mailbox token. Stored lowercase;
+# compared against name.lower().
+WEBHOOK_SECRET_HEADER_NAMES = frozenset(
+    {"x-sefaria-webhook-secret", "svix-signature", "webhook-signature", "x-test-mailbox-token"}
+)
 WEBHOOK_URL_PATH_PREFIX = "/api/webhooks/"
 DONOR_TASK_NAME = "webhooks.process_event_indicating_person_is_donor"
 
@@ -79,6 +109,10 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
     """
 
     def before_send(event, hint):
+        event = filter_event(event, hint)
+        return scrub_api_keys(event) if event is not None else None
+
+    def filter_event(event, hint):
         if "exception" not in event:
             # Drop non-exception events (messages/log records).
             return None
@@ -94,19 +128,26 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
         if isinstance(exc_value, IGNORED_EXCEPTIONS):
             return None
 
-        # If an exception carries a status code, only keep server errors (5xx).
+        # If an exception carries a status code, only keep server errors (5xx), unless tagged always_report.
         status_code = getattr(exc_value, "status_code", None)
-        if isinstance(status_code, int) and status_code < 500:
+        always_report = (event.get("tags") or {}).get(ALWAYS_REPORT_TAG)
+        if isinstance(status_code, int) and status_code < 500 and not always_report:
             return None
 
         return remove_webhook_secrets_and_payloads(event)
 
     def before_send_transaction(event: Event, hint: Hint) -> Event:
         # Sentry calls this hook with (event, hint), unlike our one-argument scrub function.
-        return remove_webhook_secrets_and_payloads(event)
+        event = remove_webhook_secrets_and_payloads(event)
+        return scrub_api_keys(event) if event is not None else None
 
     sentry_config = remoteConfigCache.get(SENTRY_CONFIG_JSON) or {}
     sample_rate = sentry_config.get("sample_rate", 0.01)
+
+    def error_sampler(event, hint):
+        # Sentry ignores sample_rate once error_sampler is set, so untagged errors get the configured rate here.
+        return 1.0 if (event.get("tags") or {}).get(ALWAYS_REPORT_TAG) else sample_rate
+
     traces_sample_rate = sentry_config.get("traces_sample_rate", 0.0)
     profiles_sample_rate = sentry_config.get("profiles_sample_rate", 0.0)
 
@@ -114,7 +155,7 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
         dsn=sentry_dsn,
         environment=sentry_environment,
         integrations=[DjangoIntegration()],
-        sample_rate=sample_rate,
+        error_sampler=error_sampler,
         traces_sample_rate=traces_sample_rate,
         profiles_sample_rate=profiles_sample_rate,
         send_default_pii=False,

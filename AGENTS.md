@@ -44,6 +44,7 @@ agent_docs/
 | Reader views (the main reading app)                 | [`agent_docs/reader/README.md`](./agent_docs/reader/README.md)                               |
 | API, sourcesheets, chatbot, guides, etc.            | [`agent_docs/apps/README.md`](./agent_docs/apps/README.md)                                   |
 | Scripts / one-off jobs                              | [`agent_docs/scripts.md`](./agent_docs/scripts.md)                                           |
+| Production slowness / performance incidents         | [`docs/runbooks/performance-triage.md`](./docs/runbooks/performance-triage.md)               |
 | Config, exports, stats, sitemap, image gen          | [`agent_docs/sefaria/config_and_utilities.md`](./agent_docs/sefaria/config_and_utilities.md) |
 
 ## Core Conventions Every Agent Should Know
@@ -92,13 +93,21 @@ No Redux. State lives in React component state, a few Contexts, and the global `
 
 Linker disambiguation, LLM calls, search indexing, CRM syncs, and email are all Celery tasks. Never block an HTTP request on an LLM call.
 
-### 9. Linting & Formatting
+### 9. Mongo-backed tests use recorded fixtures
+
+Markers (`pytest.ini`): `needs_mongo` runs on mongomock seeded from a recorded fixture; `needs_corpus` runs the full library on a real Mongo restored from the public dump (corpus CI job); `needs_linker` runs in the linker job. Unmarked tests run on mongomock seeded with `_base.json` only. Fixtures live in `sefaria/tests/fixtures/mongo/` (`_base.json`, one overlay per `needs_mongo` test, `_manifest.json`, `_shapes.json`); never hand-edit them, and keep the total under 20 MiB. If you change a Mongo query, filter or projection, a model's `required_attrs`/`optional_attrs`/`attr_schemas`, or add, rename, re-parametrize or delete a `needs_mongo` test, run `python scripts/pytest_minimal_dataset/rerecord_fixtures.py [--only <nodeid>]` (needs docker) and commit the diff under `sefaria/tests/fixtures/mongo/`. CI (`check_fixtures.py`, `sefaria/tests/fixture_schema_test.py`, the shape guard in every `needs_mongo` test) fails with this exact command otherwise. Never set `SEFARIA_MOCK_MONGO_INCOMPLETE_OK` or `SEFARIA_FIXTURE_SHAPES=off` in CI. Runbook: Sefaria wiki `runbooks/pytest-fixture-maintenance.md`.
+
+### 10. Linting & Formatting
 
 Python is linted/formatted with Ruff (`pyproject.toml`), JS/JSX with ESLint + Prettier, SCSS with Stylelint + Prettier.
 A husky pre-commit hook and the `Linting` GitHub workflow enforce it. Run `npm run lint` / `npm run lint:py` to check and
 `npm run lint:fix` to auto-fix. Don't reformat unrelated code in feature PRs. Deferred rules live in the `ignore` lists
 with explanatory comments. See [`docs/linting.md`](./docs/linting.md); the one-time bulk cleanup procedure is in
 [`docs/runbooks/linting-rollout.md`](./docs/runbooks/linting-rollout.md).
+
+### 11. UI Strings Are Added and Changed Only in Weblate
+
+Add a translatable UI string key, or change its text or translation, only in [Weblate](https://weblate.sefaria.org), never by editing `static/js/sefaria/i18n/interface/*.json` directly; Weblate opens its own `chore(i18n): Translations update` PRs from the `weblate` branch. If code needs a new key, the code references the ID and the product team creates the key in Weblate. Why: direct edits conflict with Weblate's copy and have to be resolved by hand.
 
 ## External References
 

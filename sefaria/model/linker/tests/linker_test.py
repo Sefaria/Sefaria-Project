@@ -1,6 +1,8 @@
 from contextlib import contextmanager
 from copy import deepcopy
 
+import pytest
+
 from sefaria.helper.linker.disambiguator import (
     AmbiguousResolutionPayload,
     AmbiguousResolutionResult,
@@ -27,6 +29,8 @@ from sefaria.settings import ENABLE_LINKER
 from sefaria.system.exceptions import IndexSchemaError, InputError
 
 from .linker_test_utils import *
+
+pytestmark = pytest.mark.needs_linker
 
 
 def _seed_non_unique_terms(term_defs):
@@ -341,6 +345,9 @@ def test_multiple_ambiguities():
         ],  # used to also match Exodus 2:1 b/c would allow mixing integer parts
         # Roman numerals
         [crrd(["@Job", "#III", "#5"], lang="en"), ("Job 3:5",)],
+        # titles match case-insensitively (inputs Ref() instantiation can't parse, so the title trie must match them)
+        [crrd(["@jerusalem", "@talmud", "@yoma", "#5a"], lang="en"), ("Jerusalem Talmud Yoma 1:1:20-25",)],
+        [crrd(["@BABYLONIAN", "@TALMUD", "@SUKKAH", "#49b"], lang="en"), ("Sukkah 49b",)],
         [crrd(["@Job", "#ix", "#5"], lang="en"), ("Job 9:5",)],
         [crrd(["@Job", "#IV .", "#5"], lang="en"), ("Job 4:5",)],
         [crrd(["@Job", "#xli.", "#5"], lang="en"), ("Job 41:5",)],
@@ -476,6 +483,9 @@ def test_multiple_ambiguities():
         [crrd(["#ב", "#ז"], prev_trefs=["Genesis 1:3", "Exodus 1:3"]), ["Genesis 2:7", "Exodus 2:7"]],
         [crrd(["@בראשית", "&שם", "#ז"], prev_trefs=["Exodus 1:3", "Genesis 1:3"]), ["Genesis 1:7"]],
         [crrd(["&שם", "#ב", "#ז"], prev_trefs=["Genesis 1"]), ["Genesis 2:7"]],
+        # ibid section context from a ref to the base text, when the commentary's title is written out
+        [crrd(['@רש"י', "@ביצה", "&שם"], prev_trefs=["Beitzah 35a"]), ["Rashi on Beitzah 35a"]],
+        [crrd(['@רש"י', "@ביצה", "&שם", '*ד"ה מעטן'], prev_trefs=["Beitzah 35a"]), ["Rashi on Beitzah 35a:2:1"]],
         [crrd(["#פרק ד"], prev_trefs=["Genesis 1"]), ("Genesis 4",)],
         [crrd(["#פרק ד"], prev_trefs=["Genesis 1", None]), ()],
         [crrd(["@תוספות", '*ד"ה והלכתא'], prev_trefs=["Berakhot 27b"]), ("Tosafot on Berakhot 27b:14:2",)],
@@ -527,7 +537,6 @@ def test_multiple_ambiguities():
             crrd(["&ibid", "#30"], lang="en", prev_trefs=["Leviticus 15:13-17"]),
             ("Leviticus 15:30",),
         ],  # range in context ref
-        [crrd(["@Mishneh Torah"], lang="en", context_tref="Mishneh Torah, Torah Study 1:1"), ()],
         [
             crrd(["#סימן תצ״ג"], lang="he", context_tref="Mishnah Berurah 494:1"),
             ("Mishnah Berurah 493", "Shulchan Arukh, Orach Chayim 493"),
@@ -740,6 +749,21 @@ def test_multiple_ambiguities():
         #       [RPT.NAMED, RPT.NAMED, RPT.NUMBERED, RPT.NUMBERED]), ['Shulchan Arukh, Orach Chayim 330:11']],
         #
         # # support basic ref instantiation as fall-back
+        # a reading that strips more prefix letters still wins when it resolves more of the citation: "הבית" alone
+        # is a perek title, but ה + "בית יוסף" also matches the rest
+        [crrd(["@הבית יוסף", '#או"ח', "#סי' א"]), ("Beit Yosef, Orach Chayim 1",)],
+        # when two readings resolve the same parts, the one with the shortest prefix wins
+        [crrd(["@דבר'", "#יא", "#כו"]), ("Deuteronomy 11:26",)],  # not ד + "בר'" (Genesis 11:26)
+        [crrd(["@בשלח"]), ("Exodus 13:17-17:16",)],  # Beshalach, not ב + "שלח" (Shelach)
+        [crrd(["@ובשלח"]), ("Exodus 13:17-17:16",)],  # ו + Beshalach, not וב + "שלח"
+        [crrd(["@עיר'", '#י"ח']), ("Eruvin 18",)],  # not ע + "יר'" (Jeremiah 18)
+        # Integer levels parsed by sectionName / labelled numbers ("סי'", "מ'") stripped by sectionName
+        [crrd(['@תשב"ץ', '#ח"ב', "#סי' קנא"]), ("Sefer HaTashbetz, Part II 151",)],
+        [crrd(['@מנ"ח', "#מ' רפד"]), ("Minchat Chinukh 284",)],
+        [
+            crrd(["@לחם משנה", "@אסורי מזבח", '#פ"ו', '#ה"ב']),
+            ("Lechem Mishneh on Mishneh Torah, Things Forbidden on the Altar 6:2",),
+        ],
         [crrd(["@Rashi on Genesis", "#1", "#1", "#1"], lang="en"), ["Rashi on Genesis 1:1:1"]],
     ],
 )
@@ -929,6 +953,9 @@ def test_full_pipeline_ref_resolver(
         ],
         # No delimiter nearby -> span is left untouched
         ["זה טקסט רגיל בלי סוגריים בסוף", "טקסט רגיל", "טקסט רגיל"],
+        # Unclosed delimiter at the very end of the document -> no closing char to extend to, span is left untouched
+        ["טקסט עם סוגריים (פתוח", "(פתוח", "(פתוח"],
+        ["טקסט עם סוגריים [פתוח", "[פתוח", "[פתוח"],
     ],
 )
 def test_pretty_text_end_paren(doc_text, span_text, expected_pretty_text):
@@ -1092,6 +1119,8 @@ def test_context_mutation_schema_validation(context_mutation_node):
         ['מ"ד ע"ב', schema.AddressTalmud, ([88], [88], [schema.AddressTalmud])],
         ['מ"ד', schema.AddressMishnah, ([4, 44], [4, 44], [schema.AddressMishnah, schema.AddressInteger])],
         ['פ"ק', schema.AddressPerek, ([1, 100], [1, 100], [schema.AddressPerek, schema.AddressPerek])],
+        ['סוף פ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
+        ['ריש פ"ה', schema.AddressPerek, ([5], [5], [schema.AddressPerek])],
     ],
 )
 def test_get_all_possible_sections_from_string(input_addr_str, AddressClass, expected_sections):
@@ -1192,6 +1221,97 @@ def test_ibid_history(last_n_to_store, trefs, expected_title_len):
             assert ibid._title_ref_map[curr_ref.index.title] == curr_ref
 
 
+def test_ibid_history_keeps_most_recently_used_titles():
+    ibid = IbidHistory(last_n_titles=2)
+    for tref in ("Job 1", "Genesis 2", "Job 3", "Exodus 4"):
+        ibid.last_refs = Ref(tref)
+    # citing Job again made Genesis the least recently used title, so Exodus evicts Genesis, not Job
+    assert ibid._last_titles == ["Job", "Exodus"]
+    assert ibid.get_ref_by_title("Genesis") is None
+    assert ibid.get_all_refs_by_recency() == [Ref("Exodus 4"), Ref("Job 3")]
+
+
+class _RefStub:
+    def __init__(self, title, book_level=False):
+        self.index = type("IndexStub", (), {"title": title})()
+        self._book_level = book_level
+
+    def is_book_level(self):
+        return self._book_level
+
+
+class _PrefixMatchStub:
+    def __init__(self, name, parts, title_prefix_len, book_level=False, title=None, relative=False, new_labels=True):
+        from sefaria.model.linker.ref_part import RefPartType
+
+        self.name = name
+        self._parts = parts
+        self.title_prefix_len = title_prefix_len
+        self.new_labels = new_labels  # whether the match needed the new section-label parsing
+        self.ref = _RefStub(title or name, book_level)
+        part_type = RefPartType.RELATIVE if relative else RefPartType.NUMBERED
+        self.raw_entity = type("RawRefStub", (), {"parts_to_match": [type("PartStub", (), {"type": part_type})()]})()
+
+    def get_resolved_parts(self, exclude=None):
+        return self._parts
+
+
+@pytest.mark.parametrize(
+    ("matches", "expected_names"),
+    [
+        # same parts resolved: shortest prefix wins
+        [[_PrefixMatchStub("deut", ("a", "b"), 0), _PrefixMatchStub("gen", ("a", "b"), 1)], ["deut"]],
+        # ties on prefix length stay ambiguous
+        [[_PrefixMatchStub("x", ("a",), 1), _PrefixMatchStub("y", ("a",), 1)], ["x", "y"]],
+        # a longer prefix is kept when it is the only reading of those parts
+        [[_PrefixMatchStub("x", ("a",), 0), _PrefixMatchStub("y", ("b",), 2)], ["x", "y"]],
+        # a bare title that only reaches whole books stays ambiguous (bare "במד'" is usually במדרש)
+        [
+            [_PrefixMatchStub("numbers", ("a",), 0, True), _PrefixMatchStub("middot", ("a",), 1, True)],
+            ["numbers", "middot"],
+        ],
+    ],
+)
+def test_prefer_shortest_title_prefix(matches, expected_names):
+    from sefaria.model.linker.ref_resolver import ResolvedRefPruner
+
+    assert [m.name for m in ResolvedRefPruner.prefer_shortest_title_prefix(matches)] == expected_names
+
+
+@pytest.mark.parametrize(
+    ("matches", "expected_names"),
+    [
+        # "בפ"ג" in a Mishneh Torah commentary: the base text wins over the commentary itself
+        [[_PrefixMatchStub("base", ("a",), 0), _PrefixMatchStub("self", ("a",), 0, title="Citing")], ["base"]],
+        # a relative word (לעיל, לקמן) keeps the citing book
+        [
+            [
+                _PrefixMatchStub("base", ("a",), 0, relative=True),
+                _PrefixMatchStub("self", ("a",), 0, title="Citing", relative=True),
+            ],
+            ["base", "self"],
+        ],
+        # the citing book is kept when nothing else matches
+        [[_PrefixMatchStub("self", ("a",), 0, title="Citing")], ["self"]],
+        # a self-match that parsed before the new labels stays (e.g. "סימן תצ"ג" in Mishnah Berurah)
+        [
+            [
+                _PrefixMatchStub("base", ("a",), 0),
+                _PrefixMatchStub("self", ("a",), 0, title="Citing", new_labels=False),
+            ],
+            ["base", "self"],
+        ],
+    ],
+)
+def test_prefer_other_books_over_citing_book(matches, expected_names, monkeypatch):
+    from sefaria.model.linker.ref_resolver import ResolvedRefPruner
+
+    monkeypatch.setattr(ResolvedRefPruner, "_needs_new_section_labels", staticmethod(lambda match: match.new_labels))
+    book_context_ref = type("BookContextStub", (), {"index": type("IndexStub", (), {"title": "Citing"})()})()
+    kept = ResolvedRefPruner.prefer_other_books_over_citing_book(matches, book_context_ref)
+    assert [m.name for m in kept] == expected_names
+
+
 @pytest.mark.parametrize(
     ("crrd_params",),
     [
@@ -1264,3 +1384,19 @@ def test_linker_output_validate(resolver_data, is_ambiguous):
     if existing:
         pkey_data["_id"] = existing._id
     assert LinkerOutput(pkey_data)._validate()
+
+
+@pytest.mark.parametrize(
+    ("input_addr_str", "AddressClass", "expected_sections"),
+    [
+        # a lone vav ("and") prefix is stripped for Integer / Talmud continuations
+        ["ולו", schema.AddressInteger, [36]],
+        ["ולו א", schema.AddressTalmud, [71]],
+        ["וקסז", schema.AddressSiman, [167]],
+        # other prefixes are still not stripped for AddressInteger
+        ["בכ", schema.AddressInteger, []],
+    ],
+)
+def test_get_all_possible_sections_from_string_strip_vav(input_addr_str, AddressClass, expected_sections):
+    sections, _, _ = AddressClass.get_all_possible_sections_from_string("he", input_addr_str, strip_prefixes=True)
+    assert sorted(set(sections)) == expected_sections

@@ -30,7 +30,7 @@ if [[ "${dest}" == "prod" ]]; then
   dest="https://www.sefaria.org"
 fi
 
-echo -e "-v all -l $links -d $dest -k $apikey \n\n"
+echo -e "-v all -l $links -d $dest\n\n"
 
 for book in "${books[@]}"; do
   echo -e "====== $book =======\n\n"

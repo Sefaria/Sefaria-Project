@@ -71,9 +71,31 @@ class SefariaAccountAdapter(DefaultAccountAdapter):
     # mechanism and never reaches these fallbacks. Keep this name in sync with the JS.
     SSO_NEXT_COOKIE = "sefaria_sso_next"
 
+    def is_open_for_signup(self, request):
+        # Email/password accounts are created only by Sefaria's own /register, which has the captcha.
+        # This closes allauth's headless signup endpoint; SSO signups are opened by the social adapter.
+        return False
+
     def populate_username(self, request, user):
         # emailusernames requires username == email
         user.username = user.email
+
+    def confirm_email(self, request, email_address):
+        # allauth's own confirm page (/accounts/confirm-email/<key>/) and headless verify endpoint accept the key of an
+        # emailed developer-settings link, because it is an allauth confirmation key. They would confirm it without the
+        # account's row lock and the checks of powered_by.developer.confirm_email. allauth sends no confirmation mail of
+        # its own here (ACCOUNT_EMAIL_VERIFICATION is "none"), so refusing every other confirmation loses nothing.
+        from powered_by.developer import EMAIL_CONFIRMATION_FLAG
+
+        if not getattr(request, EMAIL_CONFIRMATION_FLAG, False):
+            return False
+        return super().confirm_email(request, email_address)
+
+    def render_mail(self, template_prefix, email, context, headers=None):
+        # Account mail carries one-time links: Mandrill click tracking would rewrite them to its own redirect.
+        message = super().render_mail(template_prefix, email, context, headers=headers)
+        message.track_clicks = False
+        return message
 
     def is_safe_url(self, url):
         # DefaultAccountAdapter.is_safe_url falls back to settings.ALLOWED_HOSTS, which
@@ -110,6 +132,10 @@ class SefariaAccountAdapter(DefaultAccountAdapter):
 
 
 class SefariaSocialAccountAdapter(DefaultSocialAccountAdapter):
+    def is_open_for_signup(self, request, sociallogin):
+        # The default defers to the account adapter, which refuses email/password signups.
+        return True
+
     def pre_social_login(self, request, sociallogin):
         """
         Called after sociallogin.lookup() has run (so is_existing already

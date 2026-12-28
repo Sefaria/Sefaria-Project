@@ -186,7 +186,8 @@ ACTIVECAMPAIGN_ACCOUNT_NAME = None
 MANAGERS = ADMINS
 
 SECRET_KEY = "insert your long random secret key here !"
-CHATBOT_USER_ID_SECRET = "insert your chatbot user id secret here"
+# Read from the environment so no real secret lives in this file; unset disables chatbot user tokens.
+CHATBOT_USER_ID_SECRET = os.getenv("CHATBOT_USER_ID_SECRET")
 # Secret shared with the AI chatbot for MCP sign-in, and the chatbot callback URLs it may
 # redirect to (e.g. ["http://localhost:8001/oauth/sefaria/callback"]). None disables MCP sign-in.
 MCP_TOKEN_SECRET = None
@@ -211,6 +212,9 @@ EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 # If ElasticSearch server has a password use the following format: http(s)://{username}:{password}@{base_url}
 SEARCH_URL = "http://localhost:9200"
 
+SHOW_UNRELEASED_CONTENT = (
+    False  # Only the staff site (preprod) sets True. When False, records marked unreleased are invisible.
+)
 SEARCH_INDEX_ON_SAVE = False  # Whether to send texts and source sheet to Search Host for indexing after save
 SEARCH_INDEX_NAME_TEXT = "text"  # name of the ElasticSearch index to use
 SEARCH_INDEX_NAME_SHEET = "sheet"

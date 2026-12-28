@@ -17,6 +17,7 @@ from sefaria.model import library
 from sefaria.settings import *
 from sefaria.site.site_settings import SITE_SETTINGS
 from sefaria.utils.chatbot import CLEAR_STORAGE_COOKIE
+from sefaria.utils.design_system import design_system_preview
 from sefaria.utils.util import is_int
 
 logger = structlog.get_logger(__name__)
@@ -78,6 +79,9 @@ def global_settings(request):
         "GOOGLE_TAG_MANAGER_CODE": GOOGLE_TAG_MANAGER_CODE,
         "GOOGLE_GTAG": GOOGLE_GTAG,
         "HOTJAR_ID": HOTJAR_ID,
+        # Session recording and heatmap tools (Hotjar, VWO) could capture API keys and project details shown in
+        # Developer Settings. The settings tabs switch on the client, so every settings page leaves them out.
+        "SESSION_RECORDING_OFF": request.path.startswith("/settings/"),
         "DEBUG": DEBUG,
         "OFFLINE": OFFLINE,
         "SITE_SETTINGS": SITE_SETTINGS,
@@ -177,6 +181,12 @@ def chatbot_user_token(request):
         "chatbot_script_type": script_type,
         **clearing,
     }
+
+
+@user_only
+def design_system(request):
+    """The unreleased design-system version to preview, outside production (sefaria/utils/design_system.py)."""
+    return {"design_system_preview": design_system_preview(request)}
 
 
 def _chatbot_storage_clearing(request):
