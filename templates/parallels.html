@@ -1,21 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="he" dir="rtl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Find Parallels | Sefaria</title>
+    <title>איתור מקבילות | ספריא</title>
     <style>
       :root {
         --ink: #1f2328;
-        --soft: #666;
-        --line: #dcdcda;
-        --page: #f6f6f4;
+        --soft: #5f6368;
+        --line: #d9d9d9;
+        --page: #f4f5f6;
+        --head: #ededee;
         --blue: #18345d;
+        --link: #1d5fa8;
         --both: #2f6f4f;
         --ours: #1d5fa8;
         --dicta: #a3541c;
-        --mark: #fbeeb8;
+        --cell: #e3edf8;
+        --differs: #fbeeb8;
       }
       * {
         box-sizing: border-box;
@@ -26,156 +29,184 @@
         color: var(--ink);
         font:
           16px/1.5 Roboto,
-          'Helvetica Neue',
+          'Open Sans Hebrew',
           Arial,
           sans-serif;
       }
-      .he {
+      .src {
         direction: rtl;
         text-align: right;
         font-family: 'Taamey Frank', 'Taamey Frank CLM', 'Frank Ruehl CLM', 'Times New Roman', serif;
-        font-size: 20px;
-        line-height: 1.65;
+        font-size: 19px;
+        line-height: 1.6;
       }
       header {
         background: var(--blue);
         color: #fff;
       }
-      header div,
+      header > div,
       main {
-        max-width: 1120px;
+        max-width: 1140px;
         margin: 0 auto;
-        padding: 14px 20px;
+        padding: 10px 20px;
+      }
+      header > div {
+        display: flex;
+        align-items: center;
+        gap: 16px;
       }
       h1 {
-        font-size: 21px;
+        font-size: 20px;
         margin: 0;
+        line-height: 1.25;
       }
       header p {
-        margin: 2px 0 0;
+        margin: 0;
         font-size: 14px;
         opacity: 0.85;
       }
       h2 {
-        font-size: 17px;
+        font-size: 22px;
+        font-weight: 400;
         margin: 0;
       }
-      .card {
-        background: #fff;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        margin: 16px 0;
-        overflow: hidden;
-      }
-      .bar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px 18px;
-        align-items: center;
-        padding: 12px 16px;
-        border-bottom: 1px solid var(--line);
-      }
-      .bar .push {
-        margin-inline-start: auto;
-      }
-      textarea {
-        display: block;
-        width: 100%;
-        min-height: 190px;
-        border: 0;
-        padding: 16px;
-        resize: vertical;
-        outline-offset: -2px;
-        background: #fff;
+      button,
+      select,
+      input {
+        font: inherit;
         color: inherit;
       }
       button {
-        font: inherit;
         cursor: pointer;
-        border: 1px solid var(--line);
         background: #fff;
-        color: inherit;
-        border-radius: 6px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
         padding: 7px 14px;
-      }
-      select {
-        font: inherit;
-        color: inherit;
-        background: #fff;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        padding: 6px 8px;
-        max-width: 100%;
       }
       button.main {
         background: var(--blue);
         border-color: var(--blue);
         color: #fff;
-        padding: 9px 22px;
+        padding: 9px 34px;
       }
-      button[aria-pressed='true'] {
-        background: var(--blue);
-        border-color: var(--blue);
+      button.plain {
+        background: none;
+        border: 0;
+        padding: 4px 6px;
+      }
+      header button {
+        background: none;
         color: #fff;
+        border-color: #fff;
       }
       button:disabled {
-        opacity: 0.55;
+        opacity: 0.5;
         cursor: default;
       }
+      select,
+      input[type='text'] {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 6px 8px;
+        max-width: 100%;
+      }
       :focus-visible {
-        outline: 2px solid var(--ours);
+        outline: 2px solid var(--link);
         outline-offset: 2px;
+      }
+      header :focus-visible {
+        outline-color: #fff;
+      }
+      .end {
+        margin-inline-start: auto;
+      }
+      .card {
+        background: #fff;
+        border-radius: 6px;
+        box-shadow: 0 1px 4px rgb(0 0 0 / 0.22);
+        margin: 18px 0;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        background: var(--head);
+        border-radius: 6px 6px 0 0;
+        padding: 8px 16px;
       }
       .muted {
         color: var(--soft);
         font-size: 14px;
       }
-      #question {
-        padding: 14px 18px;
-        margin: 0;
+      .error {
+        color: #a12622;
       }
-      #question button {
-        all: unset;
-        cursor: pointer;
-        color: var(--ours);
+      #form {
+        max-width: 860px;
+        margin: 26px auto;
+        padding: 20px 28px 26px;
+      }
+      #form label {
+        font-size: 22px;
+      }
+      .box {
+        border: 1px solid var(--link);
+        margin-top: 12px;
+      }
+      .box textarea {
+        display: block;
+        width: 100%;
+        min-height: 330px;
+        border: 0;
+        padding: 14px;
+        resize: vertical;
+        background: #fff;
+        color: inherit;
+        outline-offset: -2px;
+      }
+      .box > div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        padding: 10px;
+      }
+      #form p {
+        margin: 10px 0 0;
+      }
+      #question {
+        margin: 0;
+        padding: 16px 20px 22px;
+      }
+      .num {
+        background: none;
+        border: 0;
+        padding: 0 3px;
+        color: var(--link);
         font:
-          600 14px Roboto,
+          15px Roboto,
           Arial,
           sans-serif;
-        padding: 0 4px;
       }
-      #question button:focus-visible {
-        outline: 2px solid var(--ours);
+      #kinds {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px 16px 0;
       }
-      .tiles {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
+      #kinds button {
+        border-inline-start: 4px solid var(--c, var(--blue));
       }
-      .tiles > div {
-        padding: 12px 16px;
-        border-inline-start: 1px solid var(--line);
+      #kinds b {
+        margin-inline-start: 4px;
       }
-      .tiles > div:first-child {
-        border: 0;
-      }
-      .tiles b {
-        display: block;
-        font-size: 24px;
-        line-height: 1.2;
-      }
-      .group > .he {
-        padding: 10px 16px;
-        background: #fafaf8;
-        border-bottom: 1px solid var(--line);
-        color: #444;
-      }
-      .hit {
-        padding: 12px 16px;
-        border-bottom: 1px solid var(--line);
-        border-inline-start: 4px solid var(--c);
-      }
-      .hit:last-child {
-        border-bottom: 0;
+      #kinds button[aria-pressed='true'] {
+        background: var(--blue);
+        color: #fff;
+        border-color: var(--blue);
+        border-inline-start-color: var(--c, var(--blue));
       }
       .both {
         --c: var(--both);
@@ -187,57 +218,201 @@
       .outside {
         --c: var(--dicta);
       }
-      .meta {
+      #notes {
+        margin: 0;
+        padding: 10px 16px 0;
+      }
+      #minOut {
+        margin-inline-start: 10px;
+        color: var(--ink);
+      }
+      #groups {
+        padding: 4px 16px 18px;
+      }
+      .group {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        margin-top: 14px;
+        scroll-margin-top: 10px;
+      }
+      .base {
+        display: flex;
+        gap: 8px;
+        padding: 8px 12px;
+        color: var(--soft);
+      }
+      .sum {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 4px 14px;
-        align-items: baseline;
-        font-size: 14px;
+        border-block: 1px solid var(--line);
+        padding: 4px 12px;
+        font-size: 15px;
       }
-      .meta a,
-      .meta .ref {
-        font-weight: 600;
-        color: var(--ink);
+      .hit {
+        padding: 12px 16px 10px;
+        margin-inline-start: 0;
+        border-inline-start: 4px solid var(--c);
+        border-bottom: 1px solid #ececec;
+        background: #fcfcfc;
+      }
+      .hit .m {
+        font-weight: 400;
+      }
+      .hit mark {
+        background: none;
+        color: inherit;
+        font-weight: 700;
+      }
+      .foot {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 16px;
+        align-items: baseline;
+        font-size: 15px;
+      }
+      .foot a {
+        color: var(--link);
+        text-decoration: none;
+      }
+      .foot a:hover {
+        text-decoration: underline;
       }
       .tag {
         color: var(--c);
         font-weight: 600;
       }
-      .meta .side {
-        margin-inline-start: auto;
-      }
-      mark {
-        background: var(--mark);
-        color: inherit;
-      }
-      .hit .he {
-        color: #666;
-      }
-      .hit .he .m {
-        color: var(--ink);
-      }
-      .more {
+      .open {
+        display: block;
         width: 100%;
         border: 0;
+        border-radius: 0 0 6px 6px;
+        background: #fcfcfc;
+        padding: 8px;
+      }
+      .open svg {
+        vertical-align: middle;
+      }
+      .empty {
+        margin: 18px 4px 4px;
+      }
+      dialog {
+        border: 0;
+        border-radius: 6px;
+        padding: 0;
+        width: min(960px, 94vw);
+        max-height: 88vh;
+        color: inherit;
+        box-shadow: 0 8px 40px rgb(0 0 0 / 0.35);
+      }
+      dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      dialog::backdrop {
+        background: rgb(0 0 0 / 0.45);
+      }
+      dialog .bar {
         border-radius: 0;
-        color: var(--ours);
       }
-      .note {
-        padding: 12px 16px;
-        margin: 0;
+      .scroll {
+        overflow: auto;
+        min-height: 0;
+        padding: 0 16px 16px;
       }
-      .error {
-        color: #a12622;
+      .tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        padding: 14px 16px;
+        align-items: center;
       }
-      @media (max-width: 700px) {
-        .tiles {
-          grid-template-columns: 1fr 1fr;
+      table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+      }
+      th,
+      td {
+        text-align: start;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      #filter th {
+        position: sticky;
+        top: 0;
+        background: var(--cell);
+        font-weight: 600;
+      }
+      #versions {
+        width: min(1200px, 96vw);
+      }
+      #versions table {
+        width: auto;
+        direction: rtl;
+      }
+      #versions th {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+        background: #fff;
+        font-weight: 400;
+        font-size: 14px;
+        min-width: 210px;
+        max-width: 210px;
+        line-height: 1.35;
+        border-inline-end: 2px solid var(--link);
+        text-align: right;
+      }
+      #versions td {
+        background: var(--cell);
+        text-align: center;
+        white-space: nowrap;
+        border-inline-end: 1px solid #fff;
+        border-bottom-color: #fff;
+      }
+      #versions td.differs {
+        background: var(--differs);
+      }
+      #versions td.none {
+        background: #f3f3f3;
+      }
+      #versions tr:first-child > * {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--head);
+        font-weight: 700;
+      }
+      #versions tr:first-child th {
+        z-index: 3;
+      }
+      .key {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        vertical-align: -2px;
+        margin-inline-end: 4px;
+        border: 1px solid var(--line);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 640px) {
+        header > div,
+        main {
+          padding-inline: 12px;
         }
-        .tiles > div:nth-child(3) {
-          border-inline-start: 0;
+        #form {
+          padding: 14px;
         }
-        .bar .push {
-          margin: 0;
+        .box textarea {
+          min-height: 220px;
+        }
+        #versions th {
+          min-width: 120px;
+          max-width: 120px;
         }
       }
     </style>
@@ -245,76 +420,246 @@
   <body>
     <header>
       <div>
-        <h1>Find Parallels</h1>
-        <p>Where else a text's wording appears: Sefaria's search next to Dicta's</p>
+        <div>
+          <h1 data-t="title"></h1>
+          <p data-t="subtitle"></p>
+        </div>
+        <button type="button" class="end" id="lang"></button>
       </div>
     </header>
     <main>
       <form class="card" id="form">
-        <div class="bar">
-          <h2><label for="text">Enter a Hebrew or Aramaic text</label></h2>
-          <span class="muted push" id="count">0 of 300 words</span>
+        <label for="text" data-t="enter"></label>
+        <div class="box">
+          <textarea class="src" id="text" name="text" dir="rtl" lang="he"></textarea>
+          <div>
+            <button type="button" id="upload" data-t="upload"></button
+            ><input type="file" id="file" accept=".txt,text/plain" hidden />
+            <button type="button" id="sample" data-t="sample"></button>
+            <span class="muted" id="count"></span>
+            <button class="main end" id="go"></button>
+          </div>
         </div>
-        <textarea class="he" id="text" name="text" dir="rtl" lang="he"></textarea>
-        <div class="bar" style="border-top: 1px solid var(--line); border-bottom: 0">
-          <button type="button" id="sample">Try an example</button>
-          <span class="muted">The text is also sent to Dicta.</span>
-          <button class="main push" id="go">Find parallels</button>
-        </div>
+        <p class="muted" data-t="sent"></p>
       </form>
-      <div id="out" aria-live="polite" hidden>
+      <div id="out" hidden>
         <section class="card">
           <div class="bar">
-            <h2>Your text</h2>
-            <span class="muted">Click a number to jump to its parallels</span>
+            <h2 data-t="text"></h2>
+            <button type="button" class="plain end" id="again"></button>
           </div>
-          <p class="he" id="question" lang="he"></p>
+          <p class="src" id="question" lang="he"></p>
         </section>
         <section class="card">
-          <div class="tiles" id="tiles"></div>
-          <p class="note" id="notes" style="border-top: 1px solid var(--line)" hidden></p>
-          <div class="bar" style="border-top: 1px solid var(--line); border-bottom: 0">
-            <span id="filters" role="group" aria-label="Show"></span>
-            <label class="push"
-              >Lowest score <input type="range" id="min" min="0" max="20" step="0.5" value="0" />
-              <output id="minOut">0</output></label
-            >
-          </div>
-          <div class="bar" style="border-top: 1px solid var(--line); border-bottom: 0">
-            <label
-              >Category
-              <select id="category"></select
+          <div class="bar">
+            <h2 data-t="parallels"></h2>
+            <span id="total" role="status"></span>
+            <label class="end muted"
+              ><span data-t="low"></span> <input type="range" id="min" min="0" max="25" step="0.5" value="0" />
+              <span data-t="high"></span> <output id="minOut"></output
             ></label>
-            <label
-              >Order by
-              <select id="order">
-                <option value="score">Score</option>
-                <option value="book">Category and book</option>
-              </select></label
-            >
-            <button type="button" class="push" id="download">Download as a spreadsheet (CSV)</button>
+            <button type="button" id="openFilter" aria-haspopup="dialog"></button>
+            <button type="button" id="download" data-t="download"></button>
           </div>
+          <div id="kinds" role="group"></div>
+          <p class="muted" id="notes"></p>
+          <div id="groups"></div>
         </section>
-        <div id="groups"></div>
       </div>
     </main>
+    <dialog id="filter" aria-labelledby="filterTitle">
+      <div class="bar">
+        <h2 id="filterTitle" data-t="filterTitle"></h2>
+        <button type="button" class="end" data-close data-t="done"></button>
+      </div>
+      <div class="tools">
+        <label><span data-t="bookName"></span> <input type="text" id="bookName" /></label>
+        <label
+          ><span data-t="category"></span>
+          <select id="category"></select
+        ></label>
+        <label
+          ><span data-t="order"></span>
+          <select id="order">
+            <option value="score" data-t="byScore"></option>
+            <option value="book" data-t="byBook"></option></select
+        ></label>
+        <button type="button" class="end" id="clear" data-t="clear"></button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th data-t="book"></th>
+              <th data-t="category"></th>
+              <th data-t="parallels"></th>
+            </tr>
+          </thead>
+          <tbody id="books"></tbody>
+        </table>
+      </div>
+    </dialog>
+    <dialog id="versions" aria-labelledby="versionsTitle">
+      <div class="bar">
+        <h2 id="versionsTitle" data-t="versions"></h2>
+        <button type="button" class="end" data-close data-t="close"></button>
+      </div>
+      <div class="tools muted">
+        <span><i class="key" style="background: var(--cell)"></i><span data-t="same"></span></span
+        ><span><i class="key" style="background: var(--differs)"></i><span data-t="differs"></span></span
+        ><span><i class="key" style="background: #f3f3f3"></i><span data-t="missing"></span></span
+        ><span id="versionsNote"></span>
+      </div>
+      <div class="scroll"><table id="table"></table></div>
+    </dialog>
     <script>
       const $ = (id) => document.getElementById(id),
         MAX_WORDS = 300,
-        FIRST = 5;
+        MAX_VERSIONS = 60;
       const SAMPLE =
         'אמר רבי יצחק לא היה צריך להתחיל את התורה אלא מהחודש הזה לכם שהיא מצוה ראשונה שנצטוו בה ישראל ומה טעם פתח בבראשית משום כח מעשיו הגיד לעמו לתת להם נחלת גוים';
-      const KINDS = {
-        all: 'All',
-        both: 'Found by both',
-        ours: 'Only Sefaria',
-        dicta: 'Only Dicta',
-        outside: "Dicta, not in Sefaria's library",
+      const TEXTS = {
+        he: {
+          title: 'איתור מקבילות',
+          subtitle: 'החיפוש של ספריא לצד החיפוש של דיקטה',
+          other: 'English',
+          enter: 'הזינו כאן טקסט כדי למצוא מקבילות',
+          upload: 'העלאת קובץ',
+          sample: 'דוגמה',
+          sent: 'הטקסט נשלח גם לדיקטה.',
+          go: 'מצא מקבילות',
+          busy: 'מחפש…',
+          words: (n) => `${n} מתוך ${MAX_WORDS} מילים`,
+          text: 'טקסט',
+          again: 'טקסט חדש ←',
+          parallels: 'מקבילות',
+          total: (n) => (n === 1 ? 'נמצאה מקבילה אחת' : `נמצאו ${n} מקבילות`),
+          versionsFound: (n) => (n === 1 ? 'נמצאה גרסה מקבילה אחת' : `נמצאו ${n} גרסאות מקבילות`),
+          low: 'דיוק נמוך',
+          high: 'דיוק גבוה',
+          atLeast: (n) => (n ? `ציון ${n} ומעלה` : 'כל הציונים'),
+          filter: 'סינון ומיון',
+          filterOn: (n) => `סינון ומיון (${n})`,
+          filterTitle: 'סינון ומיון',
+          done: 'סגירה',
+          close: 'סגירה',
+          bookName: 'שם הספר',
+          category: 'קטגוריה',
+          order: 'סדר',
+          byScore: 'לפי ציון',
+          byBook: 'לפי קטגוריה וספר',
+          clear: 'איפוס',
+          book: 'ספר',
+          every: 'הכול',
+          download: 'הורדה (CSV)',
+          versions: 'השוואת גרסאות',
+          same: 'כמו בטקסט',
+          differs: 'שונה או נוסף',
+          missing: 'חסר',
+          yourText: 'הטקסט שלכם',
+          firstOf: (a, b) => `מוצגות ${a} הגרסאות הראשונות מתוך ${b}.`,
+          more: (n) => `עוד ${n}`,
+          less: 'פחות',
+          none: 'אין מקבילות להצגה.',
+          nobody: 'אף אחד מהחיפושים לא ענה.',
+          goTo: (n) => `מעבר למקבילות ${n}`,
+          sefaria: 'ספריא',
+          dictaName: 'דיקטה',
+          noCategory: 'ללא קטגוריה',
+          all: 'הכול',
+          both: 'נמצאו בשניהם',
+          ours: 'רק ספריא',
+          dicta: 'רק דיקטה',
+          outside: 'דיקטה, לא בספריא',
+          foundOurs: 'ספריא',
+          foundDicta: 'דיקטה',
+          failed: (who, why) => `החיפוש של ${who} לא ענה (${why}).`,
+          partial: 'לא ניתן היה לחפש בחלק מהספרייה, ולכן חסרות תוצאות של ספריא.',
+          cut: (who, n, m) => `${who}: נמצאו ${n}, ומושוות ${m} הטובות ביותר.`,
+          time: (a, b) => `זמן: ספריא ${a} שניות, דיקטה ${b} שניות.`,
+          csv: [
+            'נמצא אצל',
+            'מראה מקום',
+            'מראה מקום באנגלית',
+            'קטגוריה',
+            'ציון ספריא',
+            'ציון דיקטה',
+            'הטקסט שלכם',
+            'המקבילה',
+          ],
+        },
+        en: {
+          title: 'Find Parallels',
+          subtitle: "Sefaria's search next to Dicta's",
+          other: 'עברית',
+          enter: 'Enter a Hebrew or Aramaic text to find its parallels',
+          upload: 'Upload a file',
+          sample: 'Example',
+          sent: 'The text is also sent to Dicta.',
+          go: 'Find parallels',
+          busy: 'Searching…',
+          words: (n) => `${n} of ${MAX_WORDS} words`,
+          text: 'Text',
+          again: 'New text →',
+          parallels: 'Parallels',
+          total: (n) => (n === 1 ? '1 parallel found' : `${n} parallels found`),
+          versionsFound: (n) => (n === 1 ? '1 parallel version' : `${n} parallel versions`),
+          low: 'Low precision',
+          high: 'High precision',
+          atLeast: (n) => (n ? `Score ${n} or more` : 'All scores'),
+          filter: 'Filter and order',
+          filterOn: (n) => `Filter and order (${n})`,
+          filterTitle: 'Filter and order',
+          done: 'Close',
+          close: 'Close',
+          bookName: 'Book name',
+          category: 'Category',
+          order: 'Order',
+          byScore: 'By score',
+          byBook: 'By category and book',
+          clear: 'Reset',
+          book: 'Book',
+          every: 'All',
+          download: 'Download (CSV)',
+          versions: 'Compare versions',
+          same: 'As in your text',
+          differs: 'Different or added',
+          missing: 'Missing',
+          yourText: 'Your text',
+          firstOf: (a, b) => `Showing the first ${a} of ${b} versions.`,
+          more: (n) => `${n} more`,
+          less: 'Fewer',
+          none: 'No parallels to show.',
+          nobody: 'Neither search answered.',
+          goTo: (n) => `Go to parallels ${n}`,
+          sefaria: 'Sefaria',
+          dictaName: 'Dicta',
+          noCategory: 'No category',
+          all: 'All',
+          both: 'Found by both',
+          ours: 'Only Sefaria',
+          dicta: 'Only Dicta',
+          outside: 'Dicta, not in Sefaria',
+          foundOurs: 'Sefaria',
+          foundDicta: 'Dicta',
+          failed: (who, why) => `${who}'s search did not answer (${why}).`,
+          partial: "Part of the library could not be searched, so some of Sefaria's results are missing.",
+          cut: (who, n, m) => `${who} found ${n}; the best ${m} are compared.`,
+          time: (a, b) => `Time: Sefaria ${a} s, Dicta ${b} s.`,
+          csv: ['Found by', 'Ref', 'Hebrew ref', 'Category', 'Sefaria score', 'Dicta score', 'Your text', 'Passage'],
+        },
       };
-      let state = null,
+      const KINDS = ['all', 'both', 'ours', 'dicta', 'outside'];
+      let lang = 'he',
+        state = null,
         show = 'all',
+        books = new Set(),
         shown = [],
-        run = 0;
+        opened = new Set(),
+        run = 0,
+        busy = false;
+      const T = (k) => TEXTS[lang][k];
 
       function el(tag, cls, ...kids) {
         const e = document.createElement(tag);
@@ -322,7 +667,16 @@
         e.append(...kids);
         return e;
       }
-      const words = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+      function button(cls, label, onclick) {
+        const b = el('button', cls, label);
+        b.type = 'button';
+        b.onclick = onclick;
+        return b;
+      }
+      const words = (t) => (t.trim() ? t.trim().split(/\s+/) : []);
+      const plain = (t) => t.toLowerCase().replace(/[״“”]/g, '"').replace(/[׳‘’]/g, "'");
+      const letters = (t) => t.replace(/[^\u05d0-\u05ea]/g, '');
+      const byName = (a, b) => a.localeCompare(b, lang, { numeric: true });
 
       async function ask(url, text) {
         const t = performance.now();
@@ -333,10 +687,10 @@
             body: JSON.stringify({ text, limit: 1000 }),
           });
           const d = await r.json();
-          if (!r.ok) return { error: d.error || 'Something went wrong', results: [] };
+          if (!r.ok) return { error: d.error || `HTTP ${r.status}`, results: [] };
           return { ...d, seconds: (performance.now() - t) / 1000 };
         } catch {
-          return { error: 'No answer', results: [] };
+          return { error: 'no connection', results: [] };
         }
       }
 
@@ -344,7 +698,6 @@
       // book under an older title; then the words around the match show that it is the same passage.
       const overlap = (a, b) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
       const daf = (id) => id.replace(/^(.*\.\d+[ab])\..*$/, '$1');
-      const letters = (t) => t.replace(/[^\u05d0-\u05ea]/g, '');
       function sameContext(a, b) {
         if (!a || !b) return false;
         const [a0, b0, a1, b1] = [a.before, b.before, a.after, b.after].map(letters);
@@ -355,6 +708,7 @@
       function join(ours, dicta) {
         const left = new Set(dicta),
           found = new Map(),
+          rows = new Map(),
           out = [];
         const tests = [
           (o, d) => d.id === o.id || (d.in_sefaria && d.ref === o.ref),
@@ -370,7 +724,6 @@
             found.set(o, c[0]);
             left.delete(c[0]);
           }
-        const rows = new Map();
         for (const o of ours) {
           const d = found.get(o);
           rows.set(o, { kind: d ? 'both' : 'ours', o: [o], d: d ? [d] : [], q: o.query, score: o.score });
@@ -383,17 +736,18 @@
           else out.push({ kind: d.in_sefaria ? 'dicta' : 'outside', o: [], d: [d], q: d.query, score: d.score });
         }
         for (const o of ours) {
-          const d = rows.get(o).kind === 'ours' && dicta.find((d) => alike(o, d));
-          const p = d && ours.find((p) => rows.get(p)?.d.includes(d));
-          if (!p) continue;
-          rows.get(p).o.push(o);
-          rows.delete(o);
+          const d = rows.get(o).kind === 'ours' && dicta.find((d) => alike(o, d)),
+            p = d && ours.find((p) => rows.get(p)?.d.includes(d));
+          if (p) {
+            rows.get(p).o.push(o);
+            rows.delete(o);
+          }
         }
         out.push(...rows.values());
         return out.sort((a, b) => b.score - a.score);
       }
 
-      // Parallels to the same stretch of the text go together, as in Dicta's page: a match joins a group it mostly shares words with
+      // Parallels to the same stretch of the text go together: a match joins a group it mostly shares words with
       function group(items) {
         const gs = [];
         for (const x of items) {
@@ -404,8 +758,17 @@
         return gs.sort((a, b) => a.start - b.start || b.end - a.end);
       }
 
+      const main = (x) => x.o[0] || x.d[0];
+      const pick = (he, en) => (lang === 'he' ? he || en : en) || '';
+      const refOf = (x) => pick(main(x).heRef, main(x).ref),
+        bookOf = (x) => pick(main(x).heIndexTitle, main(x).indexTitle);
+      const category = (x) => pick(main(x).heCategories[0], main(x).categories[0]) || T('noCategory');
+      // "Only" can be said only when both searches answered
+      const label = (k) =>
+        k === 'ours' && state.dicta.error ? T('foundOurs') : k === 'dicta' && state.ours.error ? T('foundDicta') : T(k);
+
       function passage(p) {
-        const e = el('div', 'he');
+        const e = el('div', 'src');
         e.lang = 'he';
         if (!p) {
           e.textContent = '—';
@@ -421,196 +784,369 @@
         e.append(p.before, m, p.after);
         return e;
       }
-
       function hit(x) {
-        const r = x.o[0] || x.d[0],
-          meta = el('div', 'meta');
-        if (r.url) {
-          const a = el('a', '', r.ref);
-          a.href = '/' + r.url;
+        const r = main(x),
+          foot = el('div', 'foot'),
+          path = [...(lang === 'he' ? r.heCategories : r.categories), refOf(x)].join(lang === 'he' ? ': ' : ' › ');
+        const link = r.url ? '/' + r.url : r.id.startsWith('https://library.dicta.org.il/') && r.id;
+        if (link) {
+          const a = el('a', '', path);
+          a.href = link;
           a.target = '_blank';
           a.rel = 'noopener';
-          meta.append(a);
-        } else meta.append(el('span', 'ref', r.ref));
-        if (r.heRef) meta.append(el('span', 'muted', r.heRef));
+          foot.append(a);
+        } else foot.append(el('span', '', path));
         const scores = [
-          ['Sefaria', x.o],
-          ['Dicta', x.d],
-        ].map(([who, rs]) => rs.length && `${who} ${rs.map((r) => r.score.toFixed(1)).join(', ')}`);
-        meta.append(el('span', 'side', el('span', 'tag', label(x.kind)), ' ' + scores.filter(Boolean).join(' · ')));
-        return el('div', 'hit ' + x.kind, meta, passage(r.passage));
+          ['sefaria', x.o],
+          ['dictaName', x.d],
+        ]
+          .filter(([, rs]) => rs.length)
+          .map(([who, rs]) => `${T(who)} ${rs.map((r) => r.score.toFixed(1)).join(', ')}`);
+        foot.append(el('span', 'end', el('span', 'tag', label(x.kind)), ' · ' + scores.join(' · ')));
+        return el('div', 'hit ' + x.kind, passage(r.passage), foot);
       }
 
-      // "Only" can be said only when both searches answered
-      const label = (k) => {
-        const other = { ours: state.dicta, dicta: state.ours }[k];
-        return other?.error ? KINDS[k].replace('Only', 'Found by') : KINDS[k];
-      };
-      const main = (x) => x.o[0] || x.d[0];
-      const category = (x) => main(x).categories[0] || 'Other';
-      const byName = (a, b) => a.localeCompare(b, 'en', { numeric: true });
-
-      function drawCategories(items) {
-        const n = {},
-          chosen = $('category').value;
-        for (const x of items) n[category(x)] = (n[category(x)] || 0) + 1;
-        if (chosen && !n[chosen]) n[chosen] = 0;
-        const option = (label, value) => Object.assign(el('option', '', label), { value });
-        const names = Object.keys(n).sort((a, b) => n[b] - n[a] || byName(a, b));
-        $('category').replaceChildren(
-          option(`All (${items.length})`, ''),
-          ...names.map((k) => option(`${k} (${n[k]})`, k))
+      function visible() {
+        const min = +$('min').value,
+          name = plain($('bookName').value.trim()),
+          cat = $('category').value;
+        return state.items.filter(
+          (x) =>
+            x.score >= min &&
+            (!books.size || books.has(main(x).indexTitle)) &&
+            (!cat || (main(x).categories[0] || '') === cat.slice(1)) &&
+            (!name || plain(bookOf(x)).includes(name))
         );
-        $('category').value = chosen;
-      }
-
-      // The rows on the page now, with a byte order mark so that Excel reads the Hebrew
-      function csv(rows) {
-        // A cell that starts like a formula is kept as text
-        const cell = (v) =>
-          `"${String(v ?? '')
-            .replace(/^(?=[=+\-@\t\r])/, "'")
-            .replace(/"/g, '""')}"`;
-        const top = (rs) => (rs.length ? Math.max(...rs.map((r) => r.score)) : '');
-        const head = [
-          'Found by',
-          'Ref',
-          'Hebrew ref',
-          'Category',
-          'Sefaria score',
-          'Dicta score',
-          'Your text',
-          'Passage',
-        ];
-        const lines = rows.map((x) => {
-          const r = main(x);
-          return [label(x.kind), r.ref, r.heRef, category(x), top(x.o), top(x.d), r.query.text, r.passage?.match];
-        });
-        return '\ufeff' + [head, ...lines].map((l) => l.map(cell).join(',')).join('\r\n');
       }
 
       function draw() {
-        const { text, ours, dicta, items } = state,
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+        document.title = T('title') + (lang === 'he' ? ' | ספריא' : ' | Sefaria');
+        for (const e of document.querySelectorAll('[data-t]')) e.textContent = T(e.dataset.t);
+        const n = words($('text').value).length;
+        $('lang').textContent = T('other');
+        $('lang').lang = lang === 'he' ? 'en' : 'he';
+        $('again').textContent = T('again');
+        $('count').textContent = T('words')(n);
+        $('count').classList.toggle('error', n > MAX_WORDS);
+        $('go').textContent = T(busy ? 'busy' : 'go');
+        $('go').disabled = busy || n > MAX_WORDS;
+        $('form').hidden = !!state;
+        $('out').hidden = !state;
+        if (state) results();
+      }
+
+      function results() {
+        const { text, ours, dicta } = state,
           min = +$('min').value,
-          scored = items.filter((x) => x.score >= min),
-          inKind = scored.filter((x) => show === 'all' || x.kind === show);
-        drawCategories(inKind);
-        const chosen = $('category').value,
-          inScore = scored.filter((x) => !chosen || category(x) === chosen),
-          n = (k) => inScore.filter((x) => x.kind === k).length;
-        $('minOut').textContent = min;
-        $('tiles').replaceChildren(
-          ...['both', 'ours', 'dicta', 'outside'].map((k) => {
-            const t = el(
-              'div',
-              k,
-              el(
-                'b',
-                'tag',
-                (k === 'ours' ? ours.error : k !== 'both' && dicta.error) ||
-                  (k === 'both' && (ours.error || dicta.error))
-                  ? '–'
-                  : String(n(k))
-              )
-            );
-            t.append(label(k));
-            return t;
-          })
-        );
-        const notes = [];
-        if (ours.error) notes.push("Sefaria's search: " + ours.error + '.');
-        if (dicta.error) notes.push('Dicta: ' + dicta.error + '.');
-        if (ours.complete === false)
-          notes.push("Part of the library could not be searched, so some of Sefaria's results are missing.");
-        for (const [who, r] of [
-          ['Sefaria', ours],
-          ['Dicta', dicta],
-        ])
-          if (r.total > r.results.length)
-            notes.push(`${who} found ${r.total}; the best ${r.results.length} are compared.`);
-        if (!ours.error && !dicta.error)
-          notes.push(`Time: Sefaria ${ours.seconds.toFixed(1)} s, Dicta ${dicta.seconds.toFixed(1)} s.`);
-        $('notes').textContent = notes.join(' ');
-        $('notes').hidden = !notes.length;
-        $('notes').classList.toggle('error', !!(ours.error || dicta.error));
-        $('filters').replaceChildren(
-          ...Object.keys(KINDS).map((k) => {
-            const b = el('button', '', label(k));
-            b.type = 'button';
-            b.style.margin = '3px 6px 3px 0';
-            b.setAttribute('aria-pressed', show === k);
-            b.onclick = () => {
+          rows = visible();
+        $('minOut').textContent = T('atLeast')(min);
+        const on = books.size + !!$('category').value + !!$('bookName').value.trim();
+        $('openFilter').textContent = on ? T('filterOn')(on) : T('filter');
+        $('kinds').replaceChildren(
+          ...KINDS.map((k) => {
+            const bad =
+              k === 'both' ? ours.error || dicta.error : k === 'ours' ? ours.error : k !== 'all' && dicta.error;
+            const b = button(k, label(k) + ' ', () => {
               show = k;
               draw();
-            };
+            });
+            b.append(
+              el('b', '', bad ? '–' : String(k === 'all' ? rows.length : rows.filter((x) => x.kind === k).length))
+            );
+            b.setAttribute('aria-pressed', show === k);
             return b;
           })
         );
-        const gs = group(inKind.filter((x) => !chosen || category(x) === chosen));
+        const notes = [];
+        if (ours.error) notes.push(T('failed')(T('sefaria'), ours.error));
+        if (dicta.error) notes.push(T('failed')(T('dictaName'), dicta.error));
+        if (ours.complete === false) notes.push(T('partial'));
+        for (const [who, r] of [
+          ['sefaria', ours],
+          ['dictaName', dicta],
+        ])
+          if (r.total > r.results.length) notes.push(T('cut')(T(who), r.total, r.results.length));
+        if (!ours.error && !dicta.error) notes.push(T('time')(ours.seconds.toFixed(1), dicta.seconds.toFixed(1)));
+        $('notes').textContent = notes.join(' ');
+        $('notes').classList.toggle('error', !!(ours.error || dicta.error || ours.complete === false));
+
+        const gs = group(rows.filter((x) => show === 'all' || x.kind === show));
         if ($('order').value === 'book')
-          for (const g of gs)
-            g.items.sort((a, b) => byName(category(a), category(b)) || byName(main(a).ref, main(b).ref));
+          for (const g of gs) g.items.sort((a, b) => byName(category(a), category(b)) || byName(refOf(a), refOf(b)));
         shown = gs.flatMap((g) => g.items);
+        $('total').textContent = T('total')(shown.length);
         $('download').disabled = !shown.length;
+
         const q = $('question');
         q.replaceChildren();
         let at = 0;
         gs.map((g, i) => [g.end, i])
-          .sort((a, b) => a[0] - b[0])
+          .sort((a, b) => a[0] - b[0] || a[1] - b[1])
           .forEach(([end, i]) => {
             q.append(text.slice(at, end));
             at = end;
-            const b = el('button', '', `[${i + 1}]`);
-            b.setAttribute('aria-label', `Go to parallels ${i + 1}`);
-            b.onclick = () =>
+            const b = button('num', `[${i + 1}]`, () =>
               $('g' + i).scrollIntoView({
                 behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-              });
+              })
+            );
+            b.setAttribute('aria-label', T('goTo')(i + 1));
             q.append(b);
           });
         q.append(text.slice(at));
+
         $('groups').replaceChildren(
           ...gs.map((g, i) => {
-            const c = el('section', 'card group');
+            const key = g.start + '-' + g.end,
+              c = el('section', 'group'),
+              list = el('div');
             c.id = 'g' + i;
+            const base = el('div', 'src', text.slice(g.start, g.end));
+            base.lang = 'he';
+            const b = el('div', 'base', el('span', 'num', `[${i + 1}]`), base);
+            b.dir = 'rtl';
             c.append(
+              b,
               el(
                 'div',
-                'bar',
-                el('h2', '', `[${i + 1}]`),
-                el('span', '', `${g.items.length} parallel${g.items.length > 1 ? 's' : ''}`)
-              )
+                'sum',
+                el('span', '', T('versionsFound')(g.items.length)),
+                button('plain end', T('versions'), () => versions(g))
+              ),
+              list
             );
-            const t = el('div', 'he', text.slice(g.start, g.end));
-            t.lang = 'he';
-            c.append(t, ...g.items.slice(0, FIRST).map(hit));
-            if (g.items.length > FIRST) {
-              const b = el('button', 'more', `Show ${g.items.length - FIRST} more`);
-              b.type = 'button';
-              b.onclick = () => b.replaceWith(...g.items.slice(FIRST).map(hit));
-              c.append(b);
+            const fill = () => list.replaceChildren(...(opened.has(key) ? g.items : g.items.slice(0, 1)).map(hit));
+            fill();
+            if (g.items.length > 1) {
+              const t = button('open', '', () => {
+                if (opened.has(key)) opened.delete(key);
+                else opened.add(key);
+                fill();
+                name();
+              });
+              const name = () => {
+                const o = opened.has(key);
+                t.textContent = o ? '▲ ' + T('less') : '▼ ' + T('more')(g.items.length - 1);
+                t.setAttribute('aria-expanded', o);
+              };
+              name();
+              c.append(t);
             }
             return c;
           })
         );
-        if (!gs.length)
-          $('groups').append(
-            el('p', 'card note', ours.error && dicta.error ? 'Neither search answered.' : 'No parallels to show.')
-          );
+        if (!gs.length) $('groups').append(el('p', 'empty', ours.error && dicta.error ? T('nobody') : T('none')));
       }
 
-      $('text').oninput = () => {
-        const n = words($('text').value);
-        $('count').textContent = `${n} of ${MAX_WORDS} words`;
-        $('count').classList.toggle('error', n > MAX_WORDS);
-        $('go').disabled = n > MAX_WORDS;
+      // Each version's words set against the text's: exact words first, then similar ones, else a word added between two of the text's
+      const near = (a, b) => {
+        if (a === b) return 3;
+        if (!a || !b) return -1;
+        const [s, l] = a.length < b.length ? [a, b] : [b, a];
+        if (s.length > 1 && l.length - s.length <= 2 && l.includes(s)) return 2;
+        let row = [...Array(b.length + 1).keys()];
+        for (let i = 1; i <= a.length; i++) {
+          const next = [i];
+          for (let j = 1; j <= b.length; j++)
+            next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+          row = next;
+        }
+        if (row[b.length] <= Math.max(1, Math.floor(l.length / 3)) && l.length > 2) return 1.5;
+        return a[0] === b[0] && s.length <= 2 ? 0.5 : -1;
+      };
+      function align(base, other) {
+        const B = base.map(letters),
+          O = other.map(letters),
+          n = B.length,
+          m = O.length,
+          S = Array.from({ length: n + 1 }, () => new Float64Array(m + 1)),
+          N = B.map((b) => O.map((o) => near(b, o)));
+        for (let i = n - 1; i >= 0; i--)
+          for (let j = m - 1; j >= 0; j--)
+            S[i][j] = Math.max(S[i + 1][j], S[i][j + 1], N[i][j] > 0 ? S[i + 1][j + 1] + N[i][j] : 0);
+        const at = Array(n).fill(null),
+          extra = Array.from({ length: n + 1 }, () => []);
+        let i = 0,
+          j = 0;
+        while (j < m) {
+          if (i < n && N[i][j] > 0 && S[i][j] === S[i + 1][j + 1] + N[i][j]) {
+            at[i] = [other[j], N[i][j] === 3];
+            i++;
+            j++;
+          } else if (i < n && S[i][j] === S[i + 1][j]) i++;
+          else {
+            extra[i].push(other[j]);
+            j++;
+          }
+        }
+        return { at, extra };
+      }
+      function versions(g) {
+        const base = words(state.text.slice(g.start, g.end)),
+          items = g.items.filter((x) => main(x).passage).slice(0, MAX_VERSIONS);
+        const lines = items.map((x) => {
+          const r = main(x);
+          return align(base, words(r.passage.match));
+        });
+        const gaps = base.map((_, i) => lines.some((l) => l.extra[i].length));
+        gaps.push(lines.some((l) => l.extra[base.length].length));
+        const cell = (t, cls) => {
+          const c = el('td', 'src ' + cls, t);
+          c.lang = 'he';
+          return c;
+        };
+        const line = (name, at, extra) => {
+          const tr = el('tr', '', name);
+          base.forEach((_, i) => {
+            if (gaps[i]) tr.append(extra(i));
+            tr.append(at(i));
+          });
+          if (gaps[base.length]) tr.append(extra(base.length));
+          return tr;
+        };
+        const name = (t) => {
+          const th = el('th', '', t);
+          th.scope = 'row';
+          return th;
+        };
+        $('table').replaceChildren(
+          line(
+            name(T('yourText')),
+            (i) => cell(base[i], ''),
+            () => cell('', '')
+          ),
+          ...items.map((x, k) =>
+            line(
+              name(refOf(x)),
+              (i) => {
+                const w = lines[k].at[i];
+                return cell(w ? w[0] : '', w ? (w[1] ? '' : 'differs') : 'none');
+              },
+              (i) => {
+                const w = lines[k].extra[i];
+                return cell(w.join(' '), w.length ? 'differs' : 'none');
+              }
+            )
+          )
+        );
+        $('versionsNote').textContent = g.items.length > items.length ? T('firstOf')(items.length, g.items.length) : '';
+        $('versions').showModal();
+      }
+
+      function drawFilter() {
+        const by = (key, name) => {
+          const m = new Map();
+          for (const x of state.items) {
+            const k = key(x);
+            if (!m.has(k)) m.set(k, { k, name: name(x), cat: category(x), c: main(x).categories[0] || '', n: 0 });
+            m.get(k).n++;
+          }
+          return [...m.values()].sort((a, b) => b.n - a.n || byName(a.name, b.name));
+        };
+        const chosen = $('category').value,
+          option = (label, value) => Object.assign(el('option', '', label), { value });
+        $('category').replaceChildren(
+          option(T('every'), ''),
+          ...by((x) => main(x).categories[0] || '', category).map((c) => option(`${c.name} (${c.n})`, '=' + c.k))
+        );
+        $('category').value = chosen;
+        const name = plain($('bookName').value.trim());
+        $('books').replaceChildren(
+          ...by((x) => main(x).indexTitle, bookOf)
+            .filter((b) => (!chosen || '=' + b.c === chosen) && (!name || plain(b.name).includes(name)))
+            .map((b, i) => {
+              const box = Object.assign(el('input'), { type: 'checkbox', id: 'b' + i, checked: books.has(b.k) });
+              box.onchange = () => {
+                if (box.checked) books.add(b.k);
+                else books.delete(b.k);
+                draw();
+              };
+              const l = el('label', '', b.name);
+              l.htmlFor = box.id;
+              return el('tr', '', el('td', '', box), el('td', '', l), el('td', '', b.cat), el('td', '', String(b.n)));
+            })
+        );
+      }
+
+      // The rows on the page now, with a byte order mark so that Excel reads the Hebrew
+      function csv(rows) {
+        const cell = (v) =>
+          `"${String(v ?? '')
+            .replace(/^(?=[=+\-@\t\r])/, "'")
+            .replace(/"/g, '""')}"`; // a cell that starts like a formula is kept as text
+        const top = (rs) => (rs.length ? Math.max(...rs.map((r) => r.score)) : '');
+        const lines = rows.map((x) => {
+          const r = main(x);
+          return [
+            label(x.kind),
+            ...(lang === 'he' ? [r.heRef, r.ref] : [r.ref, r.heRef]),
+            category(x),
+            top(x.o),
+            top(x.d),
+            r.query.text,
+            r.passage?.match,
+          ];
+        });
+        return '\ufeff' + [T('csv'), ...lines].map((l) => l.map(cell).join(',')).join('\r\n');
+      }
+
+      function reset() {
+        show = 'all';
+        books.clear();
+        opened.clear();
+        $('min').value = 0;
+        $('category').value = '';
+        $('bookName').value = '';
+        $('order').value = 'score';
+      }
+      $('lang').onclick = () => {
+        lang = lang === 'he' ? 'en' : 'he';
+        draw();
+      };
+      $('text').oninput = draw;
+      $('upload').onclick = () => $('file').click();
+      $('file').onchange = async (e) => {
+        const f = e.target.files[0];
+        e.target.value = '';
+        if (f) {
+          $('text').value = await f.text();
+          draw();
+        }
       };
       $('sample').onclick = () => {
         $('text').value = SAMPLE;
-        $('text').oninput();
         $('form').requestSubmit();
       };
-      $('min').oninput = $('category').onchange = $('order').onchange = () => state && draw();
+      $('again').onclick = () => {
+        state = null;
+        draw();
+        $('text').focus();
+      };
+      $('min').oninput = draw;
+      $('openFilter').onclick = () => {
+        drawFilter();
+        $('filter').showModal();
+      };
+      for (const id of ['bookName', 'category', 'order'])
+        $(id).addEventListener('input', () => {
+          drawFilter();
+          draw();
+        });
+      $('clear').onclick = () => {
+        books.clear();
+        $('category').value = '';
+        $('bookName').value = '';
+        $('order').value = 'score';
+        drawFilter();
+        draw();
+      };
+      for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+      for (const d of document.querySelectorAll('dialog'))
+        d.onclick = (e) => {
+          if (e.target === d) d.close();
+        };
       $('download').onclick = () => {
         const a = el('a');
         a.href = URL.createObjectURL(new Blob([csv(shown)], { type: 'text/csv' }));
@@ -620,27 +1156,26 @@
       };
       $('form').onsubmit = async (e) => {
         e.preventDefault();
-        const text = $('text').value.trim();
-        if (!text || words(text) > MAX_WORDS) return;
+        const text = $('text').value.trim(),
+          n = words(text).length;
+        if (busy || !n || n > MAX_WORDS) return;
         const me = ++run;
-        $('go').disabled = true;
-        $('go').textContent = 'Searching…';
+        busy = true;
+        draw();
         try {
           const [ours, dicta] = await Promise.all([ask('/api/parallels', text), ask('/api/parallels/dicta', text)]);
           if (me !== run) return;
+          reset();
           state = { text, ours, dicta, items: join(ours.results, dicta.results) };
-          show = 'all';
-          $('min').value = 0;
-          $('category').value = '';
-          $('out').hidden = false;
-          draw();
+          scrollTo(0, 0);
         } finally {
           if (me === run) {
-            $('go').disabled = false;
-            $('go').textContent = 'Find parallels';
+            busy = false;
+            draw();
           }
         }
       };
+      draw();
     </script>
   </body>
 </html>

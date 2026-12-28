@@ -12,6 +12,7 @@ from django.conf import settings
 
 from sefaria.model import Ref
 from sefaria.system.exceptions import InputError
+from sefaria.utils.hebrew import hebrew_term
 
 DICTA_URL = "https://parallels-3-0a.loadbalancer.dicta.org.il/parallels/api/findincorpus"
 DICTA_PARAMS = {"minthreshold": 5, "maxdistance": 10}
@@ -33,13 +34,34 @@ class ParallelsError(Exception):
 
 
 def _names(ref_id):
-    """English ref, Hebrew ref, URL and categories of a ref in URL form ("Berakhot.2a.1")"""
+    """What to call a ref in URL form ("Berakhot.2a.1"), in English and Hebrew, with its URL, book and categories"""
     try:
         oref = Ref(ref_id)
-        return {"ref": oref.normal(), "heRef": oref.he_normal(), "url": oref.url(), "categories": oref.index.categories}
+        index = oref.index
+        return {
+            "ref": oref.normal(),
+            "heRef": oref.he_normal(),
+            "url": oref.url(),
+            "indexTitle": index.title,
+            "heIndexTitle": index.get_title("he"),
+            "categories": index.categories,
+            "heCategories": [hebrew_term(c) or c for c in index.categories],
+        }
     except (InputError, AttributeError, KeyError):
         # A book this database doesn't have
-        return {"ref": ref_id.replace("_", " "), "heRef": None, "url": None, "categories": []}
+        return _names_of_unknown(ref_id.replace("_", " "), None)
+
+
+def _names_of_unknown(ref, he_ref, title=None, he_title=None):
+    return {
+        "ref": ref,
+        "heRef": he_ref,
+        "url": None,
+        "indexTitle": title or ref,
+        "heIndexTitle": he_title or he_ref,
+        "categories": [],
+        "heCategories": [],
+    }
 
 
 def _result(text, ref_id, names, score, start, end, passage):
@@ -95,7 +117,10 @@ def find_dicta_parallels(text, limit):
             names = _names(ref_id)
         else:
             ref_id = url
-            names = {"ref": hit["compName"], "heRef": hit["compNameHe"], "url": None, "categories": []}
+            # "Dicta OCR Library, Sifrei Chasidut, <author>, <title>, page 2"
+            ref, he_ref = hit["compName"], hit["compNameHe"]
+            title, he_title = ([x.strip() for x in name.split(",")][-2:][0] for name in (ref, he_ref))
+            names = _names_of_unknown(ref, he_ref, title, he_title)
         full, start, length = hit["compMatchedText"], hit["compStartChar"], hit["compTextLength"]
         match = full[start : start + length]
         before, after = full[max(0, start - CONTEXT_CHARS) : start], full[start + length :][:CONTEXT_CHARS]

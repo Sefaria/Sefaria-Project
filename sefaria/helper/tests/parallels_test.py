@@ -50,6 +50,9 @@ def test_our_results():
     assert status == 200 and data["total"] == 2 and len(data["results"]) == 1
     result = data["results"][0]
     assert result["ref"] == "Genesis 1:1" and result["url"] == "Genesis.1.1" and result["categories"][0] == "Tanakh"
+    assert (
+        result["indexTitle"] == "Genesis" and result["heIndexTitle"] == "בראשית" and result["heCategories"][0] == 'תנ"ך'
+    )
     assert result["query"] == {"start": 0, "end": 16, "text": TEXT}
     assert result["passage"]["marks"] == [[0, 6]]
 

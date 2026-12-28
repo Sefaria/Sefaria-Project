@@ -23760,7 +23760,14 @@
             "description": "The ref in URL form.",
             "example": "Rashi_on_Genesis.1.1.1"
           },
+          "indexTitle": { "type": "string", "description": "The book.", "example": "Rashi on Genesis" },
+          "heIndexTitle": { "type": "string", "nullable": true, "description": "The book in Hebrew." },
           "categories": { "type": "array", "items": { "type": "string" }, "description": "The book's categories." },
+          "heCategories": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The categories in Hebrew."
+          },
           "score": { "type": "number", "description": "How strong the match is. Higher is stronger." },
           "query": {
             "type": "object",
