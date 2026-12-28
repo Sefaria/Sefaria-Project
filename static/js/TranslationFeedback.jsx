@@ -12,6 +12,11 @@ import Sefaria from './sefaria/sefaria';
  * the reader only has to edit what they would change. Double-clicks on the primary (source) text are
  * ignored, and the browser's own double-click selection is left untouched, so the existing selection
  * behavior (selected-words lookup, segment highlight) keeps working.
+ *
+ * The dialog has two tabs. "OG" is the form described above and goes to /translation-feedback.
+ * "Comment Only" takes just a comment (its Copy button copies the translation as plain text, with
+ * footnotes and formatting removed) and goes to /translation-feedback2, where an LLM scores the
+ * comment and rewrites the segment.
  */
 
 const MAX_SUGGESTION_LEN = 10000;
@@ -46,13 +51,42 @@ export const segmentTextsUrl = ({ref, versionTitle, actualLanguage}) => {
 
 const stopPropagation = (e) => e.stopPropagation();
 
+export const FEEDBACK_TABS = [
+  {id: 'og', label: 'OG'},
+  {id: 'comment', label: 'Comment Only'},
+];
+
+export async function copyToClipboard(text) {
+  // navigator.clipboard needs a secure context; fall back to a hidden textarea + execCommand.
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  (document.querySelector('dialog[open]') || document.body).appendChild(area);
+  area.select();
+  try {
+    if (!document.execCommand('copy')) { throw new Error('Copy failed'); }
+  } finally {
+    area.remove();
+  }
+}
+
 export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
   const dialogRef = useRef(null);
   const suggestionRef = useRef(null);
+  const [tab, setTab] = useState('og');
   const [heText, setHeText] = useState(null);           // null while loading
   const [translation, setTranslation] = useState(target.translationText || '');
+  const [plainTranslation, setPlainTranslation] = useState(null);  // no footnotes or markup, for Copy
   const [suggestion, setSuggestion] = useState('');
   const [comment, setComment] = useState('');
+  const [commentOnly, setCommentOnly] = useState('');
+  const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
@@ -77,17 +111,46 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
       if (!data || data.error) { setHeText(''); return; }
       setHeText(data.he || '');
       if (data.translation) { setTranslation(data.translation); }
+      if (data.plain) { setPlainTranslation(data.plain); }
     }, () => { if (!cancelled) { setHeText(''); } });
     return () => { cancelled = true; };
   }, []);
 
   const unchanged = normalizeSpace(suggestion) === normalizeSpace(translation);
   const hasSuggestion = suggestion.trim().length > 0 && !unchanged;
-  const canSave = !saving && (hasSuggestion || comment.trim().length > 0);
+  const canSave = !saving && (tab === 'comment' ? commentOnly.trim().length > 0 :
+                              (hasSuggestion || comment.trim().length > 0));
 
   const startWithExisting = () => {
     setSuggestion(translation);
     if (suggestionRef.current) { suggestionRef.current.focus(); }
+  };
+
+  const copyPlain = async () => {
+    setError(null);
+    try {
+      await copyToClipboard(plainTranslation || normalizeSpace(translation));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      setError('Could not copy the text. Please select and copy it by hand.');
+    }
+  };
+
+  const switchTab = (id) => {
+    setTab(id);
+    setError(null);
+  };
+
+  const onTabKeyDown = (e) => {
+    // Left/Right arrows move between tabs (WAI-ARIA tabs pattern).
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') { return; }
+    e.preventDefault();
+    const i = FEEDBACK_TABS.findIndex(t => t.id === tab);
+    const next = FEEDBACK_TABS[(i + (e.key === 'ArrowRight' ? 1 : FEEDBACK_TABS.length - 1)) % FEEDBACK_TABS.length];
+    switchTab(next.id);
+    const button = dialogRef.current && dialogRef.current.querySelector(`#translationFeedbackTab-${next.id}`);
+    if (button) { button.focus(); }
   };
 
   const save = async (e) => {
@@ -96,13 +159,22 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
     setSaving(true);
     setError(null);
     try {
-      await Sefaria.apiRequestWithBody('/api/translation-feedback', null, {
-        ref: target.ref,
-        versionTitle: target.versionTitle,
-        actualLanguage: target.actualLanguage,
-        suggestion: hasSuggestion ? suggestion.trim() : '',
-        comment: comment.trim(),
-      });
+      if (tab === 'comment') {
+        await Sefaria.apiRequestWithBody('/api/translation-feedback2', null, {
+          ref: target.ref,
+          versionTitle: target.versionTitle,
+          actualLanguage: target.actualLanguage,
+          comment: commentOnly.trim(),
+        });
+      } else {
+        await Sefaria.apiRequestWithBody('/api/translation-feedback', null, {
+          ref: target.ref,
+          versionTitle: target.versionTitle,
+          actualLanguage: target.actualLanguage,
+          suggestion: hasSuggestion ? suggestion.trim() : '',
+          comment: comment.trim(),
+        });
+      }
       onSaved();
     } catch (err) {
       setSaving(false);
@@ -127,6 +199,16 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
               aria-labelledby="translationFeedbackTitle">
         <form className="translationFeedbackForm" onSubmit={save}>
           <h2 id="translationFeedbackTitle">Translation Feedback</h2>
+          <div className="translationFeedbackTabs" role="tablist" aria-label="Kind of feedback" onKeyDown={onTabKeyDown}>
+            {FEEDBACK_TABS.map(t => (
+              <button key={t.id} type="button" role="tab" id={`translationFeedbackTab-${t.id}`}
+                      aria-selected={tab === t.id} aria-controls="translationFeedbackPanel"
+                      tabIndex={tab === t.id ? 0 : -1}
+                      className={`translationFeedbackTab${tab === t.id ? ' active' : ''}`}
+                      onClick={() => switchTab(t.id)}>{t.label}</button>
+            ))}
+          </div>
+          <div id="translationFeedbackPanel" role="tabpanel" aria-labelledby={`translationFeedbackTab-${tab}`}>
           <div className="translationFeedbackField">
             <label>Ref</label>
             <div className="readOnlyValue">{target.ref}</div>
@@ -144,6 +226,21 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
             <label>Current translation</label>
             <div className="readOnlyValue translationFeedbackCurrent">{translation}</div>
           </div>
+          {tab === 'comment' ?
+          <div className="translationFeedbackField">
+            <div className="translationFeedbackLabelRow">
+              <label htmlFor="translationFeedbackCommentOnly">Comment</label>
+              <button type="button" className="translationFeedbackStartButton" onClick={copyPlain}
+                      disabled={heText === null}
+                      title="Copy the translation as plain text, without footnotes or formatting">
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <div className="translationFeedbackHelp">Tell us what could be better about this translation. You can copy it and quote the part you mean.</div>
+            <textarea id="translationFeedbackCommentOnly" rows={6} value={commentOnly} maxLength={MAX_COMMENT_LEN}
+                      autoFocus onChange={e => setCommentOnly(e.target.value)} />
+          </div> :
+          <>
           <div className="translationFeedbackField">
             <div className="translationFeedbackLabelRow">
               <label htmlFor="translationFeedbackSuggestion">Change Suggestion <span className="optional">(optional)</span></label>
@@ -161,6 +258,8 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
             <div className="translationFeedbackHelp">If you make a suggestion, describe your reasoning. If you have general feedback, let us know what’s on your mind!</div>
             <textarea id="translationFeedbackComment" rows={4} value={comment} maxLength={MAX_COMMENT_LEN}
                       onChange={e => setComment(e.target.value)} />
+          </div>
+          </>}
           </div>
           {error ? <div className="translationFeedbackError">{error}</div> : null}
           <div className="translationFeedbackButtons">

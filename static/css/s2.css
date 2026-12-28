@@ -19615,6 +19615,35 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   letter-spacing: normal;
   text-align: left;
 }
+.translationFeedbackTabs {
+  display: flex;
+  gap: 4px;
+  margin: -6px 0 18px;
+  border-bottom: 1px solid var(--light-grey, #CCC);
+}
+.translationFeedbackTab {
+  font: inherit;
+  font-size: 15px;
+  padding: 8px 14px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--dark-grey, #666);
+  cursor: pointer;
+}
+.translationFeedbackTab:hover {
+  color: #000;
+}
+.translationFeedbackTab.active {
+  color: #000;
+  font-weight: 500;
+  border-bottom-color: var(--sefaria-blue, #18345D);
+}
+.translationFeedbackTab:focus-visible {
+  outline: 2px solid var(--sefaria-blue, #18345D);
+  outline-offset: -2px;
+}
 .translationFeedbackField {
   margin-bottom: 16px;
 }
