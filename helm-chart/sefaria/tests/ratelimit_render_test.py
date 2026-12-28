@@ -135,6 +135,12 @@ def main():
     check_order(rs)
     values = yaml.safe_load((CHART / "values.yaml").read_text())["authService"]
     assert "general" not in values["meters"], "general is not a meter: it would insert a rule at position 2"
+    try:
+        policy("authService.meters.general[0]=/api/texts")
+    except subprocess.CalledProcessError as e:
+        assert "authService.meters.general is reserved" in e.stderr, e.stderr
+    else:
+        raise AssertionError("a meter named general must not render")
     assert rs[4]["limit"]["requests"] == values["rateLimit"]["defaults"]["generalMonthlyPerProject"], (
         "rule 5 fallback limit"
     )

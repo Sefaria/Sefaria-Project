@@ -1,5 +1,8 @@
 {{- if and .Values.authService.enabled .Values.gateway.enabled .Values.authService.rateLimit.enabled }}
 {{- $rl := .Values.authService.rateLimit }}
+{{- if hasKey .Values.authService.meters "general" }}
+{{- fail "authService.meters.general is reserved: general is the monthly limit on every keyed API request, not a metered product" }}
+{{- end }}
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: BackendTrafficPolicy
 metadata:

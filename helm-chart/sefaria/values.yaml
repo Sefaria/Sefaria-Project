@@ -250,6 +250,8 @@ authService:
   # request path (none elsewhere), and the monthly limit of a project for that meter comes from the api_tier_meter_limit
   # table, not from here. The meter name is the same slug as api_tier_meter_limit.meter and limit_month_<meter>.
   # The name general is reserved and must not be listed: it is the monthly limit on every keyed request (rateLimit).
+  # Each meter renders its own rule right after rule 1, so adding one moves the later rules and restarts their counters,
+  # the general monthly one included. To add one, change the template to append its rule after the last.
   meters:
     semantic: ["/api/knn-search"]
   rateLimit:

@@ -357,7 +357,7 @@ test_general_monthly() {
   done
   if [ "$mode" = shadow ]; then
     if [ "$ok" -eq "$total" ]; then
-      pass "$name" "mode=shadow limit=$limit 200=$ok other=$other"
+      pass "$name" "mode=shadow limit=$limit 200=$ok other=$other; proves nothing unless the general counter in Redis is now above $limit, so read it"
     else
       fail "$name" "mode=shadow limit=$limit 200=$ok other=$other (want $total x 200; is the cauldron in shadow mode?)"
     fi
@@ -370,7 +370,7 @@ test_general_monthly() {
   if [ "$refused_at" -eq $((limit + 1)) ] && [ "$limited" -eq 1 ] && [ "${retry:-0}" -gt 60 ] && [ "$page_code" = 200 ]; then
     pass "$name" "mode=enforce limit=$limit refused_at_call=$refused_at retry_after=$retry page_after=$page_code"
   else
-    fail "$name" "mode=enforce refused_at_call=$refused_at (want $((limit + 1))) rate_limited=$limited retry_after=${retry:-none} (want > 60) page_after=$page_code (want 200) 200=$ok other=$other; the monthly counter may already be used this month"
+    fail "$name" "mode=enforce refused_at_call=$refused_at (want $((limit + 1))) rate_limited=$limited retry_after=${retry:-none} (want > 60) page_after=$page_code (want 200) 200=$ok other=$other; the monthly counter may already be used this month, or (retry_after 60 or less) the per-minute limit refused the call"
   fi
 }
 
