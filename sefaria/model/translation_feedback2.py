@@ -78,7 +78,7 @@ class TranslationFeedback2(AbstractMongoRecord):
     def has_rewrite(self):
         """True when the LLM proposed a change to the segment."""
         rewrite = getattr(self, "llm_rewrite", None)
-        return bool(rewrite) and normalize_html_space(rewrite) != normalize_html_space(getattr(self, "segment_text", "") or "")
+        return bool(rewrite) and normalize_for_compare(rewrite) != normalize_for_compare(getattr(self, "segment_text", "") or "")
 
     def status_label(self):
         """"undecided", "accepted" or "rejected". Records without a status count as undecided."""
@@ -96,9 +96,15 @@ class TranslationFeedback2Set(AbstractMongoSet):
 # Pure helpers (no DB)
 # ---------------------------------------------------------------------------
 
-def normalize_html_space(text):
-    """Collapse whitespace so that a rewrite differing only in spacing counts as unchanged."""
-    return " ".join((text or "").split())
+_QUOTE_FOLD = str.maketrans({"\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2018": "'", "\u2019": "'", "\u201a": "'"})
+
+
+def normalize_for_compare(text):
+    """
+    Collapse whitespace and fold curly quotes to straight ones, so that a rewrite that differs from
+    the segment only in spacing or quote style counts as unchanged (models tend to straighten quotes).
+    """
+    return " ".join((text or "").translate(_QUOTE_FOLD).split())
 
 
 def plain_text(raw):

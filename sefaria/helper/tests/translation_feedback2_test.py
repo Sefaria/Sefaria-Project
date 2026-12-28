@@ -52,6 +52,10 @@ class TestParseResponse:
         rewrite = SEGMENT_EN.replace("; and", ";\n  and")  # whitespace only
         assert parse_response(_reply("4", rewrite=rewrite), SEGMENT_EN)[2] == SEGMENT_EN
 
+    def test_quote_style_only_rewrite_is_the_segment(self):
+        segment = "He said, \u201cLet there be light.\u201d"
+        assert parse_response(_reply("4", rewrite='He said, "Let there be light."'), segment)[2] == segment
+
     def test_missing_rewrite_keeps_score_and_says_so(self):
         assessment, note, rewrite = parse_response("<assessment>3</assessment><note>Not an error.</note>", SEGMENT_EN)
         assert (assessment, rewrite) == ("3", None)

@@ -62,3 +62,6 @@ class TestHasRewrite:
     def test_none_or_whitespace_only_does_not(self):
         assert not self._fb("In the beginning", None).has_rewrite()
         assert not self._fb("In the beginning", "In  the\nbeginning ").has_rewrite()
+
+    def test_quote_style_only_does_not(self):
+        assert not self._fb("\u201cLight\u201d, he said", '"Light", he said').has_rewrite()
