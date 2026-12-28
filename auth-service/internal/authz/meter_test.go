@@ -1,6 +1,9 @@
 package authz
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseMeters(t *testing.T) {
 	ok, err := ParseMeters("semantic=/api/knn-search, semantic=/api/search")
@@ -34,5 +37,13 @@ func TestMeterForUsesCleanedPath(t *testing.T) {
 		if got := meterFor(cfg, path); got != want {
 			t.Fatalf("meterFor(%q) = %q, want %q", path, got, want)
 		}
+	}
+}
+
+// A product meter named general would share limit_month_general with the limit on every keyed request.
+func TestParseMetersReservesGeneral(t *testing.T) {
+	_, err := ParseMeters("semantic=/api/knn-search,general=/api/texts")
+	if err == nil || !strings.Contains(err.Error(), `"general"`) || !strings.Contains(err.Error(), "reserved") {
+		t.Fatalf("want an error saying general is reserved, got %v", err)
 	}
 }

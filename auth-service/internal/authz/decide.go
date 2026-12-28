@@ -57,12 +57,14 @@ type Decision struct {
 	Tier    string
 	// Meter is the metered product the request counts against, MeterNone off every metered path.
 	Meter string
-	// Keyed is true when an active key was allowed; only then do PerMinute and MonthlyLimit carry the tier's numbers.
-	Keyed        bool
-	PerMinute    int
-	MonthlyLimit *int64
-	Result       string
-	Message      string
+	// Keyed is true when an active key was allowed; only then do PerMinute, MonthlyLimit and GeneralMonthlyLimit
+	// carry the tier's numbers. MonthlyLimit is the request's meter; GeneralMonthlyLimit counts every keyed request.
+	Keyed               bool
+	PerMinute           int
+	MonthlyLimit        *int64
+	GeneralMonthlyLimit *int64
+	Result              string
+	Message             string
 	// KeyNotAccepted is true when the request carried an sfr_ key that failed the gate (unknown, revoked or
 	// comma-joined). Survives observe mode. Surfaced to the caller as x-sefaria-key-status: not_accepted.
 	KeyNotAccepted bool
@@ -120,6 +122,10 @@ func gated(cfg Config, raw string) bool {
 // MeterNone is the x-sefaria-meter value of a request that belongs to no metered product.
 const MeterNone = "none"
 
+// meterGeneral is the api_tier_meter_limit meter of the monthly limit on every keyed request. It is not a product
+// meter: a request carries it next to its own meter, so no path may be mapped to it.
+const meterGeneral = "general"
+
 // Meter maps a path prefix to the metered product whose monthly quota the request counts against.
 type Meter struct{ Name, Prefix string }
 
@@ -127,7 +133,7 @@ var meterName = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 
 // ParseMeters parses METERED_PATHS, comma-separated meter=prefix entries such as semantic=/api/knn-search. A meter
 // may list several prefixes. Empty input is no meters; a malformed entry is an error, so a typo cannot silently
-// leave a product unmetered.
+// leave a product unmetered. The names none and general are reserved.
 func ParseMeters(spec string) ([]Meter, error) {
 	if strings.TrimSpace(spec) == "" {
 		return nil, nil
@@ -141,6 +147,8 @@ func ParseMeters(spec string) ([]Meter, error) {
 			return nil, fmt.Errorf("METERED_PATHS entry %q is not meter=prefix", entry)
 		case !meterName.MatchString(name) || name == MeterNone:
 			return nil, fmt.Errorf("METERED_PATHS meter name %q must match %s and not be %q", name, meterName, MeterNone)
+		case name == meterGeneral:
+			return nil, fmt.Errorf("METERED_PATHS meter name %q is reserved for the monthly limit on every keyed request", name)
 		case !strings.HasPrefix(prefix, "/"):
 			return nil, fmt.Errorf("METERED_PATHS prefix %q for %s must start with /", prefix, name)
 		}
@@ -207,6 +215,9 @@ func decide(l Lookup, cfg Config, r Request, meter string) Decision {
 		d.PerMinute = k.PerMinute
 		if v, ok := k.MonthlyLimits[meter]; ok && meter != MeterNone {
 			d.MonthlyLimit = &v
+		}
+		if v, ok := k.MonthlyLimits[meterGeneral]; ok {
+			d.GeneralMonthlyLimit = &v
 		}
 		return d
 	}

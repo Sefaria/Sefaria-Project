@@ -146,6 +146,23 @@ func TestLoadJoinsApiProjectAndTier(t *testing.T) {
 	}
 }
 
+// The general monthly limit is an ordinary meter row, loaded next to the product meters.
+func TestLoadGeneralMonthlyLimit(t *testing.T) {
+	db, _ := freshSchema(t)
+	exec(t, db, `INSERT INTO powered_by_project(id) VALUES (1)`)
+	exec(t, db, `INSERT INTO api_tier_meter_limit(tier_id,meter,monthly_per_project) VALUES
+		('developer','semantic',1000), ('developer','general',900000)`)
+	exec(t, db, `INSERT INTO api_project(id,profile_id,tier_id) VALUES (1,1,'developer')`)
+	exec(t, db, `INSERT INTO powered_by_apikey(key,project_id,label) VALUES ('sfr_general00000000000000000000001',1,'Dev')`)
+	keys, err := LoadAll(context.Background(), db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != 1 || keys[0].MonthlyLimits["general"] != 900000 || keys[0].MonthlyLimits["semantic"] != 1000 {
+		t.Fatalf("want both meter rows, got %+v", keys)
+	}
+}
+
 // An old image still writes powered_by_project.tier; the tier that counts is the one on the API project.
 func TestLoadIgnoresLegacyTierColumn(t *testing.T) {
 	db, _ := freshSchema(t)
