@@ -21,7 +21,7 @@ DICTA_HEADERS = {
     "Origin": "https://parallels.dicta.org.il",
     "Referer": "https://parallels.dicta.org.il/",
 }
-TIMEOUT = 50  # seconds; under gunicorn's own limit
+TIMEOUT = 180  # seconds: thousands of words take a while. Under gunicorn's own limit
 CONTEXT_CHARS = 90
 
 

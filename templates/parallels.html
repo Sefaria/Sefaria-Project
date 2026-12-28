@@ -515,7 +515,7 @@
     </dialog>
     <script>
       const $ = (id) => document.getElementById(id),
-        MAX_WORDS = 300,
+        MAX_WORDS = 5000,
         MAX_VERSIONS = 60;
       const SAMPLE =
         'אמר רבי יצחק לא היה צריך להתחיל את התורה אלא מהחודש הזה לכם שהיא מצוה ראשונה שנצטוו בה ישראל ומה טעם פתח בבראשית משום כח מעשיו הגיד לעמו לתת להם נחלת גוים';
@@ -684,7 +684,7 @@
           const r = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text, limit: 1000 }),
+            body: JSON.stringify({ text, limit: 10000 }),
           });
           const d = await r.json();
           if (!r.ok) return { error: d.error || `HTTP ${r.status}`, results: [] };

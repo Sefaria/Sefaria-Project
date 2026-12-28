@@ -25,8 +25,8 @@ class Parallels(ParallelsEnabledMixin, View):
     """POST api/parallels: passages in the library that share wording with a text. Documented in docs/openAPI.json"""
 
     DEFAULT_LIMIT = 100
-    MAX_LIMIT = 1000
-    MAX_CHARS = 10000  # the service limits the number of words
+    MAX_LIMIT = 10000
+    MAX_CHARS = 100000  # the service limits the number of words
 
     search = staticmethod(find_parallels)
 

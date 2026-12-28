@@ -39,7 +39,7 @@ def test_bad_requests(body):
 
 
 def test_too_long():
-    assert post(Parallels, {"text": "א" * 10001})[0] == 413
+    assert post(Parallels, {"text": "א" * 100001})[0] == 413
 
 
 def test_our_results():
