@@ -661,6 +661,26 @@ export class ReaderScrollPage extends HelperBase {
   }
 
   /**
+   * SC-48394: one tap on the "A" opens the display menu and shows no tooltip. A touch browser
+   * keeps :hover on whatever was tapped last, so the tooltip must not depend on :hover alone.
+   */
+  async tapDisplaySettingsAndExpectNoTooltip() {
+    const button = this.page.locator('.readerControls .readerOptionsTooltip').first();
+    await expect(button).toBeVisible({ timeout: t(15000) });
+    await button.tap();
+
+    await expect(this.page.locator('.texts-properties-menu[role="dialog"]')).toBeVisible({ timeout: t(10000) });
+    // The tap leaves the button hovered; without that, the opacity check would prove nothing
+    expect(await button.evaluate((el) => el.matches(':hover'))).toBe(true);
+    // The end value of the fade, not a frame of it: 0 straight after the tap could still be fading in
+    const opacity = await button.evaluate(async (el) => {
+      await Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished));
+      return getComputedStyle(el, '::before').opacity;
+    });
+    expect(opacity, 'the "A" tooltip shows after a tap').toBe('0');
+  }
+
+  /**
    * The live scroller responds to input. Which one is live is decided by
    * `multiPanel`, a prop the server sets from the User-Agent (reader/views.py:344)
    * and which never changes client-side — see expectLayoutSurvivesResize.
