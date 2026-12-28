@@ -15,7 +15,8 @@ import mockSefaria from '../sefaria/sefaria';
 const target = {ref: 'Genesis 1:1', versionTitle: 'Test Version', actualLanguage: 'en',
                 translationText: 'In the beginning1 God created'};
 const segment = {ref: 'Genesis 1:1', he: 'בראשית ברא', translation: 'In the beginning1 A note God created',
-                 plain: 'In the beginning God created'};
+                 plain: 'In the beginning God created', direction: 'ltr',
+                 html: 'In the <b>beginning</b><sup class="footnote-marker">1</sup><i class="footnote">A note</i> God created'};
 
 let container;
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
@@ -101,4 +102,22 @@ test('arrow keys move between tabs', async () => {
     tab('OG').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
   });
   expect(tab('Comment Only').getAttribute('aria-selected')).toBe('true');
+});
+
+test('Comment Only shows the translation as the reader does, with footnotes that toggle', async () => {
+  await render();
+  const current = () => container.querySelector('.translationFeedbackCurrent');
+  expect(current().querySelector('.translationFeedbackReaderView')).toBeNull();  // OG keeps plain text
+  expect(current().textContent).toBe(segment.translation);
+
+  await act(async () => { tab('Comment Only').click(); });
+  const view = current().querySelector('.segment.translationFeedbackReaderView .segmentText .contentSpan.en.translation');
+  expect(view).not.toBeNull();
+  expect(view.querySelector('b').textContent).toBe('beginning');
+  const note = view.querySelector('i.footnote');
+  expect(note.style.display).toBe('');
+  await act(async () => { view.querySelector('sup.footnote-marker').click(); });
+  expect(note.style.display).toBe('inline');
+  await act(async () => { view.querySelector('sup.footnote-marker').click(); });
+  expect(note.style.display).toBe('none');
 });

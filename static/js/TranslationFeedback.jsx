@@ -76,6 +76,43 @@ export async function copyToClipboard(text) {
   }
 }
 
+export function handleReaderViewClick(e) {
+  // Footnotes behave as in the reader (TextRange.onFootnoteClick): a click on the marker shows or
+  // hides the note after it. Other links open in a new tab so the dialog stays open.
+  const sup = e.target.closest && e.target.closest('sup');
+  if (sup && e.currentTarget.contains(sup)) {
+    e.preventDefault();
+    const note = sup.nextElementSibling;
+    if (note && note.matches('i.footnote')) {
+      note.style.display = note.style.display === 'inline' ? 'none' : 'inline';
+    }
+    return;
+  }
+  const link = e.target.closest && e.target.closest('a[href]');
+  if (link && e.currentTarget.contains(link)) {
+    e.preventDefault();
+    window.open(link.href, '_blank', 'noopener');
+  }
+}
+
+export const TranslationReaderView = ({html, direction}) => {
+  // The same markup the reader renders for a segment's translation (TextSegment > VersionContent),
+  // so the reader's styles for formatting and footnotes apply. `html` comes sanitized from the server.
+  const lang = direction === 'rtl' ? 'he' : 'en';
+  return (
+    <div className="segment translationFeedbackReaderView" onClick={handleReaderViewClick}>
+      <p className="segmentText">
+        <span className={`contentSpan ${lang} translation`} lang={lang} dir={direction === 'rtl' ? 'rtl' : 'ltr'}
+              dangerouslySetInnerHTML={{__html: html}} />
+      </p>
+    </div>
+  );
+};
+TranslationReaderView.propTypes = {
+  html: PropTypes.string.isRequired,
+  direction: PropTypes.string,
+};
+
 export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
   const dialogRef = useRef(null);
   const suggestionRef = useRef(null);
@@ -83,6 +120,8 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
   const [heText, setHeText] = useState(null);           // null while loading
   const [translation, setTranslation] = useState(target.translationText || '');
   const [plainTranslation, setPlainTranslation] = useState(null);  // no footnotes or markup, for Copy
+  const [translationHtml, setTranslationHtml] = useState(null);    // as the reader shows it (Comment Only tab)
+  const [translationDirection, setTranslationDirection] = useState('ltr');
   const [suggestion, setSuggestion] = useState('');
   const [comment, setComment] = useState('');
   const [commentOnly, setCommentOnly] = useState('');
@@ -112,6 +151,8 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
       setHeText(data.he || '');
       if (data.translation) { setTranslation(data.translation); }
       if (data.plain) { setPlainTranslation(data.plain); }
+      if (data.html) { setTranslationHtml(data.html); }
+      if (data.direction) { setTranslationDirection(data.direction); }
     }, () => { if (!cancelled) { setHeText(''); } });
     return () => { cancelled = true; };
   }, []);
@@ -224,7 +265,11 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
           </div>
           <div className="translationFeedbackField">
             <label>Current translation</label>
-            <div className="readOnlyValue translationFeedbackCurrent">{translation}</div>
+            {tab === 'comment' && translationHtml ?
+              <div className="readOnlyValue translationFeedbackCurrent">
+                <TranslationReaderView html={translationHtml} direction={translationDirection} />
+              </div> :
+              <div className="readOnlyValue translationFeedbackCurrent">{translation}</div>}
           </div>
           {tab === 'comment' ?
           <div className="translationFeedbackField">

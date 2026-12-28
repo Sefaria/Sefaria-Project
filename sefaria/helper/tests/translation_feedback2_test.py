@@ -133,6 +133,7 @@ def _segment():
 def test_segment_api_gives_plain_text_for_copy(synthetic_text):
     texts = get_segment_texts(f"{TITLE} 1:1", EN_VTITLE, "en")
     assert texts["plain"] == "And God saw the light, that it was good; and the light was good."
+    assert texts["html"] == SEGMENT_EN and texts["direction"] == "ltr"  # footnote kept for the reader-style view
 
 
 def test_create_validates(synthetic_text):

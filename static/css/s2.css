@@ -19677,6 +19677,16 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
   max-height: 160px;
   overflow-y: auto;
 }
+/* Comment Only tab: the translation as the reader renders it (.segment markup, clickable footnotes) */
+.translationFeedbackDialog .translationFeedbackReaderView {
+  cursor: auto;
+}
+.translationFeedbackDialog .translationFeedbackReaderView .contentSpan.translation {
+  display: inline; /* the reader hides translations in Hebrew-only mode; the dialog always shows it */
+}
+.translationFeedbackDialog .translationFeedbackReaderView sup {
+  cursor: pointer;
+}
 .translationFeedbackField .translationFeedbackLoading {
   color: var(--medium-grey);
   font-size: 14px;

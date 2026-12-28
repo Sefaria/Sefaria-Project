@@ -96,9 +96,12 @@ def source_text(oref):
 def get_segment_texts(tref, version_title, actual_language=None):
     """
     Plain text of the source (Hebrew/Aramaic) and of the given translation for one segment, for the
-    reader's feedback dialog. Returns {"ref", "he", "translation", "plain"}; "plain" is the translation
-    with footnotes and every other decoration removed, for the Comment Only tab's Copy button.
+    reader's feedback dialog. Returns {"ref", "he", "translation", "plain", "html", "direction"}.
+    The Comment Only tab uses "plain" (the translation with footnotes and every other decoration
+    removed) for its Copy button, and "html" (sanitized, as the reader renders it) with "direction" to
+    show the translation the way the reader does.
     """
+    from sefaria.model.text import AbstractTextRecord
     from sefaria.model.translation_feedback2 import plain_text
     oref = _segment_ref(tref)
     version_title = _clean_text(version_title, 500, "versionTitle")
@@ -112,6 +115,8 @@ def get_segment_texts(tref, version_title, actual_language=None):
         "he": visible_text(he).strip() if isinstance(he, str) else "",
         "translation": visible_text(translation).strip() if isinstance(translation, str) else "",
         "plain": plain_text(translation),
+        "html": (AbstractTextRecord.sanitize_text(translation) or "") if isinstance(translation, str) else "",
+        "direction": getattr(version, "direction", None) or "ltr",
     }
 
 

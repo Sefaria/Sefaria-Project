@@ -114,7 +114,8 @@ def _payload(**overrides):
 
 def test_get_segment_texts(synthetic_text):
     texts = get_segment_texts(f"{TITLE} 1:1", EN_VTITLE, "en")
-    assert texts == {"ref": f"{TITLE} 1:1", "he": SEGMENT_HE, "translation": SEGMENT_EN_PLAIN, "plain": SEGMENT_EN_PLAIN}
+    assert texts == {"ref": f"{TITLE} 1:1", "he": SEGMENT_HE, "translation": SEGMENT_EN_PLAIN, "plain": SEGMENT_EN_PLAIN,
+                     "html": SEGMENT_EN, "direction": "ltr"}
     with pytest.raises(InputError):
         get_segment_texts(f"{TITLE} 1", EN_VTITLE)
     with pytest.raises(InputError):
