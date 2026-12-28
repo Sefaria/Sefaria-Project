@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Find Parallels | Sefaria</title>
+    <style>
+      :root {
+        --ink: #1f2328;
+        --soft: #666;
+        --line: #dcdcda;
+        --page: #f6f6f4;
+        --blue: #18345d;
+        --both: #2f6f4f;
+        --ours: #1d5fa8;
+        --dicta: #a3541c;
+        --mark: #fbeeb8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          16px/1.5 Roboto,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+      }
+      .he {
+        direction: rtl;
+        text-align: right;
+        font-family: 'Taamey Frank', 'Taamey Frank CLM', 'Frank Ruehl CLM', 'Times New Roman', serif;
+        font-size: 20px;
+        line-height: 1.65;
+      }
+      header {
+        background: var(--blue);
+        color: #fff;
+      }
+      header div,
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 14px 20px;
+      }
+      h1 {
+        font-size: 21px;
+        margin: 0;
+      }
+      header p {
+        margin: 2px 0 0;
+        font-size: 14px;
+        opacity: 0.85;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        margin: 16px 0;
+        overflow: hidden;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        align-items: center;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .bar .push {
+        margin-inline-start: auto;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 190px;
+        border: 0;
+        padding: 16px;
+        resize: vertical;
+        outline-offset: -2px;
+        background: #fff;
+        color: inherit;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: #fff;
+        color: inherit;
+        border-radius: 6px;
+        padding: 7px 14px;
+      }
+      button.main {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: #fff;
+        padding: 9px 22px;
+      }
+      button[aria-pressed='true'] {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: #fff;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid var(--ours);
+        outline-offset: 2px;
+      }
+      .muted {
+        color: var(--soft);
+        font-size: 14px;
+      }
+      #question {
+        padding: 14px 18px;
+        margin: 0;
+      }
+      #question button {
+        all: unset;
+        cursor: pointer;
+        color: var(--ours);
+        font:
+          600 14px Roboto,
+          Arial,
+          sans-serif;
+        padding: 0 4px;
+      }
+      #question button:focus-visible {
+        outline: 2px solid var(--ours);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .tiles > div {
+        padding: 12px 16px;
+        border-inline-start: 1px solid var(--line);
+      }
+      .tiles > div:first-child {
+        border: 0;
+      }
+      .tiles b {
+        display: block;
+        font-size: 24px;
+        line-height: 1.2;
+      }
+      .group > .he {
+        padding: 10px 16px;
+        background: #fafaf8;
+        border-bottom: 1px solid var(--line);
+        color: #444;
+      }
+      .hit {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+        border-inline-start: 4px solid var(--c);
+      }
+      .hit:last-child {
+        border-bottom: 0;
+      }
+      .both {
+        --c: var(--both);
+      }
+      .ours {
+        --c: var(--ours);
+      }
+      .dicta,
+      .outside {
+        --c: var(--dicta);
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        align-items: baseline;
+        font-size: 14px;
+      }
+      .meta a,
+      .meta .ref {
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .tag {
+        color: var(--c);
+        font-weight: 600;
+      }
+      .meta .side {
+        margin-inline-start: auto;
+      }
+      mark {
+        background: var(--mark);
+        color: inherit;
+      }
+      .hit .he {
+        color: #666;
+      }
+      .hit .he .m {
+        color: var(--ink);
+      }
+      .more {
+        width: 100%;
+        border: 0;
+        border-radius: 0;
+        color: var(--ours);
+      }
+      .note {
+        padding: 12px 16px;
+        margin: 0;
+      }
+      .error {
+        color: #a12622;
+      }
+      @media (max-width: 700px) {
+        .tiles {
+          grid-template-columns: 1fr 1fr;
+        }
+        .tiles > div:nth-child(3) {
+          border-inline-start: 0;
+        }
+        .bar .push {
+          margin: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Find Parallels</h1>
+        <p>Where else a text's wording appears: Sefaria's search next to Dicta's</p>
+      </div>
+    </header>
+    <main>
+      <form class="card" id="form">
+        <div class="bar">
+          <h2><label for="text">Enter a Hebrew or Aramaic text</label></h2>
+          <span class="muted push" id="count">0 of 300 words</span>
+        </div>
+        <textarea class="he" id="text" name="text" dir="rtl" lang="he"></textarea>
+        <div class="bar" style="border-top: 1px solid var(--line); border-bottom: 0">
+          <button type="button" id="sample">Try an example</button>
+          <span class="muted">The text is also sent to Dicta.</span>
+          <button class="main push" id="go">Find parallels</button>
+        </div>
+      </form>
+      <div id="out" aria-live="polite" hidden>
+        <section class="card">
+          <div class="bar">
+            <h2>Your text</h2>
+            <span class="muted">Click a number to jump to its parallels</span>
+          </div>
+          <p class="he" id="question" lang="he"></p>
+        </section>
+        <section class="card">
+          <div class="tiles" id="tiles"></div>
+          <p class="note" id="notes" style="border-top: 1px solid var(--line)" hidden></p>
+          <div class="bar" style="border-top: 1px solid var(--line); border-bottom: 0">
+            <span id="filters" role="group" aria-label="Show"></span>
+            <label class="push"
+              >Lowest score <input type="range" id="min" min="0" max="20" step="0.5" value="0" />
+              <output id="minOut">0</output></label
+            >
+          </div>
+        </section>
+        <div id="groups"></div>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        MAX_WORDS = 300,
+        FIRST = 5;
+      const SAMPLE =
+        'אמר רבי יצחק לא היה צריך להתחיל את התורה אלא מהחודש הזה לכם שהיא מצוה ראשונה שנצטוו בה ישראל ומה טעם פתח בבראשית משום כח מעשיו הגיד לעמו לתת להם נחלת גוים';
+      const KINDS = {
+        all: 'All',
+        both: 'Found by both',
+        ours: 'Only Sefaria',
+        dicta: 'Only Dicta',
+        outside: "Dicta, not in Sefaria's library",
+      };
+      let state = null,
+        show = 'all',
+        run = 0;
+
+      function el(tag, cls, ...kids) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        e.append(...kids);
+        return e;
+      }
+      const words = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+
+      async function ask(url, text) {
+        const t = performance.now();
+        try {
+          const r = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, limit: 1000 }),
+          });
+          const d = await r.json();
+          if (!r.ok) return { error: d.error || 'Something went wrong', results: [] };
+          return { ...d, seconds: (performance.now() - t) / 1000 };
+        } catch {
+          return { error: 'No answer', results: [] };
+        }
+      }
+
+      // One parallel found by both: the same passage, for overlapping parts of the text. Dicta sometimes names only the daf, or has a
+      // book under an older title; then the words around the match show that it is the same passage.
+      const overlap = (a, b) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
+      const daf = (id) => id.replace(/^(.*\.\d+[ab])\..*$/, '$1');
+      const letters = (t) => t.replace(/[^\u05d0-\u05ea]/g, '');
+      function sameContext(a, b) {
+        if (!a || !b) return false;
+        const [a0, b0, a1, b1] = [a.before, b.before, a.after, b.after].map(letters);
+        const n = Math.min(a0.length, b0.length, 25),
+          m = Math.min(a1.length, b1.length, 25);
+        return n + m >= 25 && a0.slice(a0.length - n) === b0.slice(b0.length - n) && a1.slice(0, m) === b1.slice(0, m);
+      }
+      function join(ours, dicta) {
+        const left = new Set(dicta),
+          found = new Map(),
+          out = [];
+        const tests = [
+          (o, d) => d.id === o.id || (d.in_sefaria && d.ref === o.ref),
+          (o, d) => d.id === daf(o.id) || o.id === daf(d.id),
+          (o, d) => d.in_sefaria && sameContext(o.passage, d.passage),
+        ];
+        for (const test of tests)
+          for (const o of ours) {
+            if (found.has(o)) continue;
+            const c = [...left].filter((d) => overlap(o.query, d.query) > 0 && test(o, d));
+            c.sort((a, b) => overlap(o.query, b.query) - overlap(o.query, a.query));
+            if (!c.length) continue;
+            found.set(o, c[0]);
+            left.delete(c[0]);
+          }
+        const rows = new Map();
+        for (const o of ours) {
+          const d = found.get(o);
+          rows.set(o, { kind: d ? 'both' : 'ours', o: [o], d: d ? [d] : [], q: o.query, score: o.score });
+        }
+        // One search may split a passage into several matches where the other has one: they go in one row
+        const alike = (o, d) => overlap(o.query, d.query) > 0 && tests.some((test) => test(o, d));
+        for (const d of left) {
+          const o = ours.find((o) => rows.get(o).kind === 'both' && alike(o, d));
+          if (o) rows.get(o).d.push(d);
+          else out.push({ kind: d.in_sefaria ? 'dicta' : 'outside', o: [], d: [d], q: d.query, score: d.score });
+        }
+        for (const o of ours) {
+          const d = rows.get(o).kind === 'ours' && dicta.find((d) => alike(o, d));
+          const p = d && ours.find((p) => rows.get(p)?.d.includes(d));
+          if (!p) continue;
+          rows.get(p).o.push(o);
+          rows.delete(o);
+        }
+        out.push(...rows.values());
+        return out.sort((a, b) => b.score - a.score);
+      }
+
+      // Parallels to the same stretch of the text go together, as in Dicta's page: a match joins a group it mostly shares words with
+      function group(items) {
+        const gs = [];
+        for (const x of items) {
+          const g = gs.find((g) => overlap(g, x.q) >= 0.6 * Math.max(g.end - g.start, x.q.end - x.q.start));
+          if (g) g.items.push(x);
+          else gs.push({ start: x.q.start, end: x.q.end, items: [x] });
+        }
+        return gs.sort((a, b) => a.start - b.start || b.end - a.end);
+      }
+
+      function passage(p) {
+        const e = el('div', 'he');
+        e.lang = 'he';
+        if (!p) {
+          e.textContent = '—';
+          return e;
+        }
+        const m = el('span', 'm');
+        let at = 0;
+        for (const [a, b] of p.marks) {
+          m.append(p.match.slice(at, a), el('mark', '', p.match.slice(a, b)));
+          at = b;
+        }
+        m.append(p.match.slice(at));
+        e.append(p.before, m, p.after);
+        return e;
+      }
+
+      function hit(x) {
+        const r = x.o[0] || x.d[0],
+          meta = el('div', 'meta');
+        if (r.url) {
+          const a = el('a', '', r.ref);
+          a.href = '/' + r.url;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          meta.append(a);
+        } else meta.append(el('span', 'ref', r.ref));
+        if (r.heRef) meta.append(el('span', 'muted', r.heRef));
+        const scores = [
+          ['Sefaria', x.o],
+          ['Dicta', x.d],
+        ].map(([who, rs]) => rs.length && `${who} ${rs.map((r) => r.score.toFixed(1)).join(', ')}`);
+        meta.append(el('span', 'side', el('span', 'tag', KINDS[x.kind]), ' ' + scores.filter(Boolean).join(' · ')));
+        return el('div', 'hit ' + x.kind, meta, passage(r.passage));
+      }
+
+      function draw() {
+        const { text, ours, dicta, items } = state,
+          min = +$('min').value,
+          inScore = items.filter((x) => x.score >= min),
+          n = (k) => inScore.filter((x) => x.kind === k).length;
+        $('minOut').textContent = min;
+        $('tiles').replaceChildren(
+          ...['both', 'ours', 'dicta', 'outside'].map((k) => {
+            const t = el(
+              'div',
+              k,
+              el(
+                'b',
+                'tag',
+                (k === 'ours' ? ours.error : k !== 'both' && dicta.error) ||
+                  (k === 'both' && (ours.error || dicta.error))
+                  ? '–'
+                  : String(n(k))
+              )
+            );
+            t.append(KINDS[k]);
+            return t;
+          })
+        );
+        const notes = [];
+        if (ours.error) notes.push("Sefaria's search: " + ours.error + '.');
+        if (dicta.error) notes.push('Dicta: ' + dicta.error + '.');
+        if (ours.complete === false)
+          notes.push("Part of the library could not be searched, so some of Sefaria's results are missing.");
+        for (const [who, r] of [
+          ['Sefaria', ours],
+          ['Dicta', dicta],
+        ])
+          if (r.total > r.results.length)
+            notes.push(`${who} found ${r.total}; the best ${r.results.length} are compared.`);
+        if (!ours.error && !dicta.error)
+          notes.push(`Time: Sefaria ${ours.seconds.toFixed(1)} s, Dicta ${dicta.seconds.toFixed(1)} s.`);
+        $('notes').textContent = notes.join(' ');
+        $('notes').hidden = !notes.length;
+        $('notes').classList.toggle('error', !!(ours.error || dicta.error));
+        $('filters').replaceChildren(
+          ...Object.keys(KINDS).map((k) => {
+            const b = el('button', '', KINDS[k]);
+            b.type = 'button';
+            b.style.margin = '3px 6px 3px 0';
+            b.setAttribute('aria-pressed', show === k);
+            b.onclick = () => {
+              show = k;
+              draw();
+            };
+            return b;
+          })
+        );
+        const gs = group(inScore.filter((x) => show === 'all' || x.kind === show));
+        const q = $('question');
+        q.replaceChildren();
+        let at = 0;
+        gs.map((g, i) => [g.end, i])
+          .sort((a, b) => a[0] - b[0])
+          .forEach(([end, i]) => {
+            q.append(text.slice(at, end));
+            at = end;
+            const b = el('button', '', `[${i + 1}]`);
+            b.setAttribute('aria-label', `Go to parallels ${i + 1}`);
+            b.onclick = () =>
+              $('g' + i).scrollIntoView({
+                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+              });
+            q.append(b);
+          });
+        q.append(text.slice(at));
+        $('groups').replaceChildren(
+          ...gs.map((g, i) => {
+            const c = el('section', 'card group');
+            c.id = 'g' + i;
+            c.append(
+              el(
+                'div',
+                'bar',
+                el('h2', '', `[${i + 1}]`),
+                el('span', '', `${g.items.length} parallel${g.items.length > 1 ? 's' : ''}`)
+              )
+            );
+            const t = el('div', 'he', text.slice(g.start, g.end));
+            t.lang = 'he';
+            c.append(t, ...g.items.slice(0, FIRST).map(hit));
+            if (g.items.length > FIRST) {
+              const b = el('button', 'more', `Show ${g.items.length - FIRST} more`);
+              b.type = 'button';
+              b.onclick = () => b.replaceWith(...g.items.slice(FIRST).map(hit));
+              c.append(b);
+            }
+            return c;
+          })
+        );
+        if (!gs.length)
+          $('groups').append(
+            el('p', 'card note', ours.error && dicta.error ? 'Neither search answered.' : 'No parallels to show.')
+          );
+      }
+
+      $('text').oninput = () => {
+        const n = words($('text').value);
+        $('count').textContent = `${n} of ${MAX_WORDS} words`;
+        $('count').classList.toggle('error', n > MAX_WORDS);
+        $('go').disabled = n > MAX_WORDS;
+      };
+      $('sample').onclick = () => {
+        $('text').value = SAMPLE;
+        $('text').oninput();
+        $('form').requestSubmit();
+      };
+      $('min').oninput = () => state && draw();
+      $('form').onsubmit = async (e) => {
+        e.preventDefault();
+        const text = $('text').value.trim();
+        if (!text || words(text) > MAX_WORDS) return;
+        const me = ++run;
+        $('go').disabled = true;
+        $('go').textContent = 'Searching…';
+        try {
+          const [ours, dicta] = await Promise.all([ask('/api/parallels', text), ask('/api/parallels/dicta', text)]);
+          if (me !== run) return;
+          state = { text, ours, dicta, items: join(ours.results, dicta.results) };
+          show = 'all';
+          $('min').value = 0;
+          $('out').hidden = false;
+          draw();
+        } finally {
+          if (me === run) {
+            $('go').disabled = false;
+            $('go').textContent = 'Find parallels';
+          }
+        }
+      };
+    </script>
+  </body>
+</html>

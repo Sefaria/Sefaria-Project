@@ -9,6 +9,7 @@ import api.lexicon_admin_views as lexicon_api_views
 import api.linker_admin_views as linker_api_views
 import api.mcp_auth_views as mcp_auth_views
 import api.newsletter_views as newsletter_views
+import api.parallels_views as parallels_views
 import api.release_views as release_views
 import api.views as api_views
 import guides.views as guides_views
@@ -102,6 +103,9 @@ shared_patterns = [
     re_path(r"^api/versions/?$", reader_views.complete_version_api),
     path("api/v3/texts/<path:tref>", api_views.Text.as_view()),
     path("api/knn-search", api_views.KnnSearch.as_view()),
+    path("api/parallels", parallels_views.Parallels.as_view()),
+    path("api/parallels/dicta", parallels_views.DictaParallels.as_view()),
+    path("parallels", parallels_views.ParallelsPage.as_view()),
     re_path(r"^api/index/?$", reader_views.table_of_contents_api),
     re_path(r"^api/opensearch-suggestions/?$", reader_views.opensearch_suggestions_api),
     re_path(r"^api/index/titles/?$", reader_views.text_titles_api),
