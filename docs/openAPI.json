@@ -13761,7 +13761,7 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ParallelsSearching" },
-                "example": { "id": "3f2b8c1d9e4a4f6b8a7c5d2e1f0a9b8c", "status": "searching" }
+                "example": { "id": "3f2b8c1d-9e4a-4f6b-8a7c-5d2e1f0a9b8c", "status": "searching" }
               }
             }
           },

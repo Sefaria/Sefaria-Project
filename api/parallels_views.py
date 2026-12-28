@@ -77,7 +77,7 @@ class Parallels(ParallelsEnabledMixin, View):
         try:
             status, answer = future.result(timeout=WAIT)
         except StillSearching:
-            status, answer = 202, {"id": uuid.uuid4().hex, "status": "searching"}
+            status, answer = 202, {"id": str(uuid.uuid4()), "status": "searching"}
             key = _key(answer["id"])
             set_shared_cache_elem(key, (202, answer), timeout=TIMEOUT + KEEP)
             future.add_done_callback(lambda f: set_shared_cache_elem(key, _finished(f), timeout=KEEP))
@@ -89,7 +89,7 @@ class ParallelsAnswer(ParallelsEnabledMixin, View):
     """GET api/parallels/<id>: the answer of a search that took long, or 202 while it is still searching"""
 
     def get(self, request, search_id):
-        found = get_shared_cache_elem(_key(search_id.hex))
+        found = get_shared_cache_elem(_key(search_id))
         if not found:
             return jsonResponse({"error": "No such search, or its answer is no longer kept"}, status=404)
         status, answer = found

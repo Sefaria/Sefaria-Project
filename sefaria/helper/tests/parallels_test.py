@@ -1,4 +1,5 @@
 import json
+import threading
 import time
 import uuid
 from unittest.mock import Mock, patch
@@ -7,8 +8,9 @@ import pytest
 import requests
 from django.http import Http404
 from django.test import RequestFactory
+from django.urls import resolve
 
-from api.parallels_views import DictaParallels, Parallels, ParallelsAnswer, ParallelsPage
+from api.parallels_views import DictaParallels, Parallels, ParallelsPage
 
 TEXT = "בראשית ברא אלהים"
 HIT = {
@@ -71,7 +73,9 @@ def test_service_down():
 
 
 def later(search_id):
-    response = ParallelsAnswer.as_view()(RequestFactory().get("/"), search_id=uuid.UUID(search_id))
+    path = f"/api/parallels/{search_id}"
+    view, args, kwargs = resolve(path, "sefaria.urls_library")
+    response = view(RequestFactory().get(path), *args, **kwargs)
     return response.status_code, json.loads(response.content)
 
 
@@ -79,10 +83,10 @@ def later(search_id):
     "found,status", [({"build": "b1", "complete": True, "missing": [], "hits": [HIT]}, 200), ({"error": "no"}, 429)]
 )
 def test_long_search(found, status):
-    kept = {}
+    kept, finish = {}, threading.Event()
 
     def slow(*args, **kwargs):
-        time.sleep(0.3)
+        finish.wait(10)
         return answer(found, status)
 
     with (
@@ -93,9 +97,13 @@ def test_long_search(found, status):
     ):
         first, ticket = post(Parallels, {"text": TEXT})
         assert first == 202 and later(ticket["id"]) == (202, ticket)
-        time.sleep(0.6)
-        done, data = later(ticket["id"])
-        assert later(uuid.uuid4().hex)[0] == 404
+        finish.set()
+        for _ in range(100):
+            done, data = later(ticket["id"])
+            if done != 202:
+                break
+            time.sleep(0.05)
+        assert later(uuid.uuid4())[0] == 404
     assert done == status and (data["total"] == 1 if status == 200 else data == {"error": "no"})
 
 
