@@ -6,6 +6,7 @@ Custom Sefaria Tags for Django Templates
 # Import order matters: loading `sefaria.sheets` first brings in `sefaria.model` in a safe order;
 # sorting these imports caused a circular-import failure at `runserver` startup.
 import hashlib
+import html
 import json
 import os
 import re
@@ -20,7 +21,7 @@ from django import template
 from django.conf import settings
 from django.template.defaultfilters import stringfilter
 from django.utils.safestring import mark_safe
-from django.utils.html import conditional_escape
+from django.utils.html import conditional_escape, escape
 from django.core.serializers import serialize
 from django.db.models.query import QuerySet
 from django.contrib.sites.models import Site
@@ -79,7 +80,9 @@ class SyncedMetaTagNode(template.Node):
         self.nodelist = nodelist
 
     def render(self, context):
-        content = conditional_escape(self.nodelist.render(context).strip())
+        # The rendered block mixes escaped text ({{ variables }}) with unescaped text ({% trans %} and literals),
+        # so bring it all to plain text before escaping it exactly once.
+        content = escape(html.unescape(self.nodelist.render(context).strip()))
         return mark_safe(self.format_template.format(content=content))
 
 

@@ -15,6 +15,7 @@ app.autodiscover_tasks(
         "sefaria.helper.crm",
         "sefaria.helper.texts",
         "api",
+        "powered_by",
         "webhooks",
     ]
 )

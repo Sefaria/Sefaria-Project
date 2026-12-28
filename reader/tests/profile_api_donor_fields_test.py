@@ -63,3 +63,12 @@ class ProfileApiIgnoresDonorFieldsTest(TestCase):
                 stored_after = self.stored_profile()
                 self.assertEqual(stored_after.get("settings", {}).get("interface_language"), "hebrew")
                 self.assertEqual(stored_after.get(field, "<absent>"), stored_before)
+
+    def test_a_posted_salesforce_id_is_not_stored(self):
+        db.profiles.update_one({"id": self.user.id}, {"$set": {"sf_app_user_id": "a00000000000000001"}})
+
+        self.post_profile({"sf_app_user_id": "a00000000000000002", "settings": {"interface_language": "hebrew"}})
+
+        stored = self.stored_profile()
+        self.assertEqual(stored["settings"]["interface_language"], "hebrew")
+        self.assertEqual(stored["sf_app_user_id"], "a00000000000000001")

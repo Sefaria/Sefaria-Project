@@ -10,7 +10,6 @@ from datetime import datetime, timedelta
 from functools import wraps
 from random import choice
 from typing import Any, Optional, Union
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import bleach
 import requests
@@ -99,6 +98,7 @@ from sefaria.system.exceptions import InputError, NoVersionFoundError
 from sefaria.utils.chatbot import mark_chatbot_storage_for_clearing
 from sefaria.utils.hebrew import has_hebrew, strip_nikkud
 from sefaria.utils.util import strip_tags
+from sefaria.utils.views_utils import add_query_param, safe_next_url
 from sso.adapters import import_gravatar
 
 if USE_VARNISH:
@@ -106,7 +106,6 @@ if USE_VARNISH:
         invalidate_all,
         invalidate_counts,
         invalidate_index,
-        invalidate_linked,
         invalidate_ref,
         invalidate_title,
     )
@@ -324,15 +323,8 @@ def register(request):
             if "new?assignment=" in request.POST.get("next", ""):
                 next_url = request.POST.get("next", "")
             else:
-                next_url = request.POST.get("next", "/")
-                parsed = urlparse(next_url)
-                next_url = urlunparse(
-                    parsed._replace(query=urlencode(parse_qsl(parsed.query) + [("welcome", "to-sefaria")]))
-                )
-            if not url_has_allowed_host_and_scheme(
-                url=next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-            ):
-                next_url = "/"
+                next_url = add_query_param(request.POST.get("next", "/"), "welcome", "to-sefaria")
+            next_url = safe_next_url(request, next_url)
             if "noredirect" in request.POST:
                 return jsonResponse({"redirect": next_url})
             return HttpResponseRedirect(next_url)
@@ -2331,9 +2323,7 @@ def version_bulk_delete_api(request):
 
             if USE_VARNISH:
                 try:
-                    oref = Ref(index_title)
-                    invalidate_linked(oref)
-                    invalidate_ref(oref, lang, version_title)
+                    invalidate_ref(Ref(index_title), lang, version_title)
                 except Exception as e:
                     logger.warning(f"Varnish invalidation failed for {index_title}: {e}")
 
