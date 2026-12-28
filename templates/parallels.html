@@ -1091,7 +1091,7 @@
             category(x),
             top(x.o),
             top(x.d),
-            r.query.text,
+            state.text.slice(r.query.start, r.query.end),
             r.passage?.match,
           ];
         });

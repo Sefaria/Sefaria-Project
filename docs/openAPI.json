@@ -23820,8 +23820,7 @@
             "description": "The part of your text that matched.",
             "properties": {
               "start": { "type": "integer", "description": "Index of its first character." },
-              "end": { "type": "integer", "description": "Index after its last character." },
-              "text": { "type": "string" }
+              "end": { "type": "integer", "description": "Index after its last character." }
             }
           },
           "passage": {

@@ -64,12 +64,12 @@ def _names_of_unknown(ref, he_ref, title=None, he_title=None):
     }
 
 
-def _result(text, ref_id, names, score, start, end, passage):
+def _result(ref_id, names, score, start, end, passage):
     return {
         "id": ref_id,
         **names,
         "score": score,
-        "query": {"start": start, "end": end, "text": text[start:end]},
+        "query": {"start": start, "end": end},
         "passage": passage,
     }
 
@@ -92,7 +92,7 @@ def find_parallels(text, limit):
         passage = hit["passage"]
         ref_id = passage["ref"] if passage else hit["id"]
         passage = {k: passage[k] for k in ("before", "match", "after", "marks")} if passage else None
-        results.append(_result(text, hit["id"], _names(ref_id), hit["score"], *hit["qchars"], passage))
+        results.append(_result(hit["id"], _names(ref_id), hit["score"], *hit["qchars"], passage))
     return {"build": data["build"], "complete": data["complete"], "total": len(data["hits"]), "results": results}
 
 
@@ -104,9 +104,15 @@ def find_dicta_parallels(text, limit):
         )
         response.raise_for_status()
         data = json.loads(response.content.decode("utf-8-sig"))
+        del response  # tens of MB for a long text
     except (requests.RequestException, ValueError) as e:
         raise ParallelsError("Dicta did not answer") from e
-    hits = [hit for chunk in data.get("results") or [] for hit in chunk.get("data") or []]
+    # Every hit repeats the text around it: only what is used is kept
+    keys = ("score", "url", "compName", "compNameHe", "compMatchedText", "compStartChar", "compTextLength")
+    keys += ("baseStartChar", "baseTextLength")
+    hits = [
+        {k: hit.get(k) for k in keys} for chunk in data.pop("results", None) or [] for hit in chunk.get("data") or []
+    ]
     hits.sort(key=lambda hit: -float(hit["score"] or 0))
     results = []
     for hit in hits[:limit]:
@@ -126,6 +132,6 @@ def find_dicta_parallels(text, limit):
         before, after = full[max(0, start - CONTEXT_CHARS) : start], full[start + length :][:CONTEXT_CHARS]
         passage = {"before": before, "match": match, "after": after, "marks": [[0, len(match)]]}
         q_start = hit["baseStartChar"]
-        result = _result(text, ref_id, names, float(hit["score"]), q_start, q_start + hit["baseTextLength"], passage)
+        result = _result(ref_id, names, float(hit["score"]), q_start, q_start + hit["baseTextLength"], passage)
         results.append({**result, "in_sefaria": in_sefaria})
     return {"complete": True, "total": len(hits), "results": results}
