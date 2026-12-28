@@ -12,7 +12,7 @@ Usage: ratelimit_live_check.sh --host H --context C --key-file F [--only NAME] [
   --context C    kubectl context of the dev cluster
   --key-file F   mode-600 file holding one API key (test tier); never printed
   --only NAME    run one test: test_response_shape, test_shared_count, test_semantic_monthly,
-                 test_redis_restart or test_shadow_mode (the last two run only this way)
+                 test_redis_restart, test_shadow_mode or test_general_monthly (the last three run only this way)
   --no-headers   the cauldron has rateLimit.headers off: skip the x-ratelimit-* checks in test_response_shape
                  (the JSON body, code rate_limited and numeric Retry-After are still checked)
   --dry-run      print what each test would send; send nothing, touch no cluster
@@ -28,6 +28,16 @@ test_shadow_mode runs only with --only test_shadow_mode, after the cauldron is s
 Windows are fixed: every test waits for the next minute boundary (+1 s) before sending.
 The semantic monthly counter does not reset in a minute: test_semantic_monthly runs once per test key
 per month unless the rate-limit Redis is flushed.
+
+The test_general_monthly test runs only with --only test_general_monthly. It needs its own test key: a fresh project on a
+test tier with a small general row in api_tier_meter_limit (the other tests need no general row or a large one),
+and 30 a minute or more. It reads these environment variables:
+  GENERAL_LIMIT  required, 1 to 25: the general monthly number in force. Enforcing, the tier's general row; in
+                 shadow mode, the cauldron's authService.rateLimit.shadowKeyedGeneralMonthly (set it that low, or
+                 the run proves nothing).
+  GENERAL_MODE   enforce (default): the call after GENERAL_LIMIT gets 429, and a keyed page load still gets 200.
+                 shadow: GENERAL_LIMIT + 5 calls all get 200.
+Its counter is monthly too: use a new project for each enforcing run unless the rate-limit Redis is flushed.
 USAGE
 }
 
@@ -66,9 +76,15 @@ setup_work() {
   if [ "$DRY" -eq 0 ]; then
     [ -f "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ] || { echo "key file must be a regular file" >&2; exit 2; }
     [ -r "$KEY_FILE" ] || { echo "cannot read key file" >&2; exit 2; }
-    [ "$(stat -c %U "$KEY_FILE")" = "$(id -un)" ] || { echo "key file must be owned by the current user" >&2; exit 2; }
-    local mode
-    mode="$(stat -c %a "$KEY_FILE")"
+    local owner mode
+    if stat -c %a "$KEY_FILE" >/dev/null 2>&1; then  # GNU stat (Linux)
+      owner="$(stat -c %U "$KEY_FILE")"
+      mode="$(stat -c %a "$KEY_FILE")"
+    else                                             # BSD stat (macOS)
+      owner="$(stat -f %Su "$KEY_FILE")"
+      mode="$(stat -f %Lp "$KEY_FILE")"
+    fi
+    [ "$owner" = "$(id -un)" ] || { echo "key file must be owned by the current user" >&2; exit 2; }
     # mode 600 or stricter: no group or other bits, no execute for the owner.
     case "$mode" in
       600|400|200|0|000) ;;
@@ -313,15 +329,61 @@ test_shadow_mode() {
   fi
 }
 
+# Run only with --only test_general_monthly: it needs a test tier with a small general row (see --help).
+# The calls stay under the per-minute limit, so a 429 can only be the month's; its Retry-After is longer than a minute.
+test_general_monthly() {
+  local name=test_general_monthly marker="rltest=general_monthly-$(date +%s)"
+  local mode="${GENERAL_MODE:-enforce}" limit="${GENERAL_LIMIT:-}"
+  if [ "$DRY" -eq 1 ]; then
+    echo "DRY $name: mode=$mode limit=${limit:-<GENERAL_LIMIT>}; keyed GET ${BASE}/api/texts/Genesis.1.1?${marker} in a fresh minute, limit + 5 calls"
+    echo "DRY $name: enforce: the call after the limit is 429 with rate_limited, then 1 keyed GET ${BASE}/texts is 200; shadow: all 200"
+    return 0
+  fi
+  case "$mode" in enforce|shadow) ;; *) fail "$name" "GENERAL_MODE=$mode must be enforce or shadow"; return 0 ;; esac
+  case "$limit" in
+    [1-9]|1[0-9]|2[0-5]) ;;
+    *) fail "$name" "GENERAL_LIMIT=${limit:-unset} must be 1 to 25"; return 0 ;;
+  esac
+  wait_fresh_minute
+  local i code retry ok=0 other=0 refused_at=0 total=$((limit + 5))
+  for i in $(seq 1 "$total"); do
+    : > "$WORK/hdr"; : > "$WORK/body"
+    curl -s -D "$WORK/hdr" -o "$WORK/body" -H 'Connection: close' -H "@$WORK/keyhdr" --max-time 30 \
+      "${BASE}/api/texts/Genesis.1.1?${marker}" >/dev/null || true
+    code="$(awk 'NR==1{print $2}' "$WORK/hdr")"
+    [ -n "$code" ] || code=000
+    if [ "$code" = 200 ]; then ok=$((ok + 1)); else other=$((other + 1)); fi
+    if [ "$code" = 429 ] && [ "$mode" = enforce ]; then refused_at=$i; break; fi
+  done
+  if [ "$mode" = shadow ]; then
+    if [ "$ok" -eq "$total" ]; then
+      pass "$name" "mode=shadow limit=$limit 200=$ok other=$other"
+    else
+      fail "$name" "mode=shadow limit=$limit 200=$ok other=$other (want $total x 200; is the cauldron in shadow mode?)"
+    fi
+    return 0
+  fi
+  retry="$(awk 'tolower($1)=="retry-after:"{gsub(/\r/,"",$2); print $2}' "$WORK/hdr")"
+  local limited=0 page_code
+  grep -q '"code" *: *"rate_limited"' "$WORK/body" && limited=1
+  page_code="$(code_of keyed "/texts?${marker}")"
+  if [ "$refused_at" -eq $((limit + 1)) ] && [ "$limited" -eq 1 ] && [ "${retry:-0}" -gt 60 ] && [ "$page_code" = 200 ]; then
+    pass "$name" "mode=enforce limit=$limit refused_at_call=$refused_at retry_after=$retry page_after=$page_code"
+  else
+    fail "$name" "mode=enforce refused_at_call=$refused_at (want $((limit + 1))) rate_limited=$limited retry_after=${retry:-none} (want > 60) page_after=$page_code (want 200) 200=$ok other=$other; the monthly counter may already be used this month"
+  fi
+}
+
 main() {
   setup_work
   local t
-  # Default order. test_redis_restart and test_shadow_mode are opt-in via --only: the first restarts the dev
-  # rate-limit Redis shared by every rate-limited cauldron; the second needs the cauldron in shadow mode.
+  # Default order. The others are opt-in via --only: test_redis_restart restarts the dev rate-limit Redis shared by
+  # every rate-limited cauldron, test_shadow_mode needs the cauldron in shadow mode, and test_general_monthly needs a
+  # test tier with a small general row.
   local -a tests=(test_response_shape test_shared_count test_semantic_monthly)
   if [ -n "$ONLY" ]; then
     case "$ONLY" in
-      test_response_shape|test_shared_count|test_semantic_monthly|test_redis_restart|test_shadow_mode) tests=("$ONLY") ;;
+      test_response_shape|test_shared_count|test_semantic_monthly|test_redis_restart|test_shadow_mode|test_general_monthly) tests=("$ONLY") ;;
       *) echo "unknown test: $ONLY" >&2; exit 2 ;;
     esac
   fi
