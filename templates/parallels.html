@@ -687,10 +687,18 @@
             body: JSON.stringify({ text, limit: 10000 }),
           });
           let d = await r.json();
-          // A long text: the answer is fetched when it is ready
-          for (const { id } = d; r.status === 202 && performance.now() - t < 240000; d = await r.json()) {
+          // A long text: the answer is fetched when it is ready. It is kept a while, so a fetch that fails is tried again
+          let failed = 0;
+          for (const { id } = d; r.status === 202 && performance.now() - t < 240000;) {
             await new Promise((done) => setTimeout(done, 2000));
-            r = await fetch(`/api/parallels/${id}`);
+            try {
+              const next = await fetch(`/api/parallels/${id}`);
+              d = await next.json();
+              r = next;
+              failed = 0;
+            } catch (e) {
+              if (++failed > 5) throw e;
+            }
           }
           if (r.status === 202) return { error: 'no answer in 4 minutes', results: [] };
           if (!r.ok) return { error: d.error || `HTTP ${r.status}`, results: [] };

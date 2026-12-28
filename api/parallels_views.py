@@ -10,6 +10,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.gzip import gzip_page
 
 from sefaria.client.util import jsonResponse
 from sefaria.helper.parallels import TIMEOUT, ParallelsError, find_dicta_parallels, find_parallels
@@ -51,6 +52,7 @@ class ParallelsEnabledMixin:
 
 
 @method_decorator(csrf_exempt, name="dispatch")
+@method_decorator(gzip_page, name="dispatch")
 class Parallels(ParallelsEnabledMixin, View):
     """POST api/parallels: passages in the library that share wording with a text. Documented in docs/openAPI.json"""
 
@@ -86,6 +88,9 @@ class Parallels(ParallelsEnabledMixin, View):
 
 
 @method_decorator(never_cache, name="dispatch")
+@method_decorator(
+    gzip_page, name="dispatch"
+)  # megabytes for a long text, and the gateway's 15 seconds include sending them
 class ParallelsAnswer(ParallelsEnabledMixin, View):
     """GET api/parallels/<id>: the answer of a search that took long, or 202 while it is still searching"""
 

@@ -1,3 +1,4 @@
+import gzip
 import json
 import threading
 import time
@@ -105,6 +106,15 @@ def test_long_search(found, status):
             time.sleep(0.05)
         assert later(uuid.uuid4())[0] == 404
     assert done == status and (data["total"] == 1 if status == 200 else data == {"error": "no"})
+
+
+def test_long_answers_are_compressed():
+    kept = (200, {"results": ["אמר רבי"] * 1000})
+    with patch("api.parallels_views.get_shared_cache_elem", return_value=kept):
+        path = f"/api/parallels/{uuid.uuid4()}"
+        view, args, kwargs = resolve(path, "sefaria.urls_library")
+        response = view(RequestFactory().get(path, HTTP_ACCEPT_ENCODING="gzip"), *args, **kwargs)
+    assert response["Content-Encoding"] == "gzip" and json.loads(gzip.decompress(response.content)) == kept[1]
 
 
 def test_dicta_results():
