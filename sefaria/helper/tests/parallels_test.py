@@ -1,4 +1,6 @@
 import json
+import time
+import uuid
 from unittest.mock import Mock, patch
 
 import pytest
@@ -6,7 +8,7 @@ import requests
 from django.http import Http404
 from django.test import RequestFactory
 
-from api.parallels_views import DictaParallels, Parallels, ParallelsPage
+from api.parallels_views import DictaParallels, Parallels, ParallelsAnswer, ParallelsPage
 
 TEXT = "בראשית ברא אלהים"
 HIT = {
@@ -66,6 +68,35 @@ def test_service_errors(theirs, ours):
 def test_service_down():
     with patch("sefaria.helper.parallels.requests.post", side_effect=requests.ConnectionError):
         assert post(Parallels, {"text": TEXT})[0] == 502
+
+
+def later(search_id):
+    response = ParallelsAnswer.as_view()(RequestFactory().get("/"), search_id=uuid.UUID(search_id))
+    return response.status_code, json.loads(response.content)
+
+
+@pytest.mark.parametrize(
+    "found,status", [({"build": "b1", "complete": True, "missing": [], "hits": [HIT]}, 200), ({"error": "no"}, 429)]
+)
+def test_long_search(found, status):
+    kept = {}
+
+    def slow(*args, **kwargs):
+        time.sleep(0.3)
+        return answer(found, status)
+
+    with (
+        patch("api.parallels_views.WAIT", 0.05),
+        patch("api.parallels_views.set_shared_cache_elem", lambda key, value, timeout: kept.update({key: value})),
+        patch("api.parallels_views.get_shared_cache_elem", kept.get),
+        patch("sefaria.helper.parallels.requests.post", side_effect=slow),
+    ):
+        first, ticket = post(Parallels, {"text": TEXT})
+        assert first == 202 and later(ticket["id"]) == (202, ticket)
+        time.sleep(0.6)
+        done, data = later(ticket["id"])
+        assert later(uuid.uuid4().hex)[0] == 404
+    assert done == status and (data["total"] == 1 if status == 200 else data == {"error": "no"})
 
 
 def test_dicta_results():

@@ -105,6 +105,7 @@ shared_patterns = [
     path("api/knn-search", api_views.KnnSearch.as_view()),
     path("api/parallels", parallels_views.Parallels.as_view()),
     path("api/parallels/dicta", parallels_views.DictaParallels.as_view()),
+    path("api/parallels/<uuid:search_id>", parallels_views.ParallelsAnswer.as_view()),
     path("parallels", parallels_views.ParallelsPage.as_view()),
     re_path(r"^api/index/?$", reader_views.table_of_contents_api),
     re_path(r"^api/opensearch-suggestions/?$", reader_views.opensearch_suggestions_api),

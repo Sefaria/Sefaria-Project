@@ -681,12 +681,18 @@
       async function ask(url, text) {
         const t = performance.now();
         try {
-          const r = await fetch(url, {
+          let r = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text, limit: 10000 }),
           });
-          const d = await r.json();
+          let d = await r.json();
+          // A long text: the answer is fetched when it is ready
+          for (const { id } = d; r.status === 202 && performance.now() - t < 240000; d = await r.json()) {
+            await new Promise((done) => setTimeout(done, 2000));
+            r = await fetch(`/api/parallels/${id}`);
+          }
+          if (r.status === 202) return { error: 'no answer in 4 minutes', results: [] };
           if (!r.ok) return { error: d.error || `HTTP ${r.status}`, results: [] };
           return { ...d, seconds: (performance.now() - t) / 1000 };
         } catch {

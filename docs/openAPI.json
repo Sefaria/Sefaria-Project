@@ -13737,7 +13737,7 @@
         "operationId": "post-parallels",
         "summary": "Parallel Passages",
         "tags": ["Misc"],
-        "description": "Find passages in Sefaria's library that share wording with a Hebrew or Aramaic text: quotations, reworked quotations and parallel versions of the same passage.\n\nThe match is by wording, not by meaning. It allows for spelling differences, added or missing words and abbreviations. Results are ordered by `score`, best first. A score is roughly the number of meaningful words the two passages share, with common words counting less. Most books need a score of about 5 to be returned; the Talmud and Mishnah need about 2.25 and the Tanakh about 1.35.\n\nTexts can have up to 5,000 words; long ones can take up to a minute or so. To search by meaning, use Semantic Search (`/api/knn-search`).",
+        "description": "Find passages in Sefaria's library that share wording with a Hebrew or Aramaic text: quotations, reworked quotations and parallel versions of the same passage.\n\nThe match is by wording, not by meaning. It allows for spelling differences, added or missing words and abbreviations. Results are ordered by `score`, best first. A score is roughly the number of meaningful words the two passages share, with common words counting less. Most books need a score of about 5 to be returned; the Talmud and Mishnah need about 2.25 and the Tanakh about 1.35.\n\nTexts can have up to 5,000 words; a search that takes longer than 10 seconds answers `202` with an `id`: ask for its answer at `/api/parallels/{id}`. To search by meaning, use Semantic Search (`/api/knn-search`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -13755,6 +13755,15 @@
           "200": {
             "description": "Successful Response",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ParallelsResponse" } } }
+          },
+          "202": {
+            "description": "Still searching. Ask for the answer at `/api/parallels/{id}`, for example every 2 seconds.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ParallelsSearching" },
+                "example": { "id": "3f2b8c1d9e4a4f6b8a7c5d2e1f0a9b8c", "status": "searching" }
+              }
+            }
           },
           "400": {
             "description": "The request body is not a JSON object, `text` is missing or empty, or `limit` is not an integer.",
@@ -13811,6 +13820,36 @@
                 "example": { "error": "The parallels search is not available right now" }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/parallels/{id}": {
+      "get": {
+        "operationId": "get-parallels-answer",
+        "summary": "Parallel Passages: Answer of a Long Search",
+        "tags": ["Misc"],
+        "description": "The answer of a search that `/api/parallels` answered with `202`. It is kept for 10 minutes. If the search failed, this has the error and status that `/api/parallels` would have given.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The `id` from the `202` answer.",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ParallelsResponse" } } }
+          },
+          "202": {
+            "description": "Still searching.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ParallelsSearching" } } }
+          },
+          "404": {
+            "description": "There is no such search, or its answer is no longer kept."
           }
         }
       }
@@ -23731,6 +23770,13 @@
             "maximum": 10000,
             "description": "The most results to return."
           }
+        }
+      },
+      "ParallelsSearching": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "What to ask for the answer with." },
+          "status": { "type": "string", "enum": ["searching"] }
         }
       },
       "ParallelsResponse": {
