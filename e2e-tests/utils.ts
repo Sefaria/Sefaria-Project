@@ -385,7 +385,12 @@ export const clickContinueWithEmail = async (page: Page, language: string) => {
     : AUTH_LABELS.CONTINUE_WITH_EMAIL[LANGUAGES.EN];
   const button = page.getByRole('button', { name: label });
   await button.waitFor({ state: 'visible', timeout: t(15000) });
-  await button.click();
+  // The server renders the button before the page's code is listening, and a click in between is lost. The
+  // button goes away when a click counts, so click until it does.
+  await expect(async () => {
+    if (await button.isVisible()) await button.click({ timeout: 1000 });
+    await expect(button).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: t(20000) });
 };
 
 

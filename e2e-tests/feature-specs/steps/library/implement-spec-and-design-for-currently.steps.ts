@@ -4,15 +4,14 @@
 // Test data
 // - Logged in: the scenario's first data step empties the test account's reading history and resets
 //   its prompts, then reads are posted to /api/profile/sync with their own time.
-//   The account is the suite's shared test user, so two of these scenarios running at once (or one
-//   beside another suite that reads history) change each other's data: run this feature with one
-//   worker, or give each worker its own account.
+//   In CI each parallel worker has its own account (workerAccounts.ts). Elsewhere it is the suite's
+//   shared test user, so there these scenarios run one at a time (playwright.bdd.config.ts).
 // - Logged out: reads go through the app's own Sefaria.saveUserHistory, with the page clock set to
 //   the time of each read.
 // - Time: steps that need seconds to pass use the page clock, installed by a Given step before the
 //   page under test loads.
 import { Given, When, Then, After, expect, Visitor } from '../fixtures';
-import { testUser, t, LANGUAGES } from '../../../globals';
+import { t, LANGUAGES } from '../../../globals';
 import type {
   CurrentlyLearningPage,
   HistoryAnswer,
@@ -190,7 +189,7 @@ async function logIn(visitor: Visitor, { historyOff = false } = {}): Promise<voi
   const kept = await page.takeAnonHistoryCookies();
   page.countNativeDialogs();
   await visitor.goto(visitor.urlFor('Library', '/login'));
-  await (await visitor.pm()).onLoginPage().loginAs(testUser);
+  await (await visitor.pm()).onLoginPage().loginAs(visitor.account.credentials);
   visitor.who = 'logged in';
   await page.expectLoggedIn();
   visitor.notes.prepared = true;
@@ -201,10 +200,6 @@ async function logIn(visitor: Visitor, { historyOff = false } = {}): Promise<voi
   await page.reload();
   await page.waitForProfileRequests(); // leaving now could cut off the move
 }
-
-const NEEDS_SIGN_UP =
-  'needs sign-up of a new account in the test environment: registration is behind a captcha, so the story ' +
-  'cannot create an account (a captcha test key or a registration bypass for the test environment would do)';
 
 // Whatever a scenario changed on the shared account that later scenarios must not inherit.
 After(async ({ visitor }) => {
@@ -771,10 +766,6 @@ When('I click the × button', async ({ visitor }) => {
   await (await cl(visitor)).clickDrawerClose();
 });
 
-When('I press Escape', async ({ visitor }) => {
-  await (await cl(visitor)).pressEscape();
-});
-
 When('I tap outside the sheet', async ({ visitor }) => {
   await (await cl(visitor)).tapOutsideDrawer();
 });
@@ -907,7 +898,10 @@ Then('finishing brings me back to {string}', async ({ visitor }, path: string) =
 When('I sign up', async ({ visitor }) => {
   const page = await cl(visitor);
   await page.expectOnSignUpPage();
-  throw new Error(`"I sign up" ${NEEDS_SIGN_UP}`);
+  await (await visitor.pm()).onSignUpPage().signUpNewReader();
+  visitor.who = 'logged in';
+  await page.expectLoggedIn();
+  visitor.notes.prepared = true; // a new account has nothing to empty
 });
 
 Then('I am back on {string}', async ({ visitor }, path: string) => {
@@ -918,7 +912,8 @@ Then('I am asked to log in', async ({ visitor }) => {
   await (await cl(visitor)).expectAskedToLogIn();
 });
 
-When('I log in', async ({ visitor }) => {
+// My Siddur's stories say "I log in" too, and mean the login page already open, so each has its own by tag.
+When('I log in', { tags: '@sc-49385' }, async ({ visitor }) => {
   await logIn(visitor);
 });
 
@@ -1015,7 +1010,11 @@ Then('the interface text {string} tab has a pen icon', async ({ visitor }, key: 
 });
 
 Then('I see one history list that loads more as I scroll', async ({ visitor }) => {
-  await (await cl(visitor)).expectOneListThatLoadsOnScroll();
+  // "I am logged in" says nothing of a history, and a list only loads more when it is longer than a page.
+  const page = await prepare(visitor);
+  await page.saveSheetReads(45);
+  await page.reload();
+  await page.expectOneListThatLoadsOnScroll();
 });
 
 // ---- First-read note -------------------------------------------------------------------------
@@ -1256,7 +1255,10 @@ When('I save from a sheet in Voices', async ({ visitor }) => {
   await visitor.page();
   const page = await cl(visitor);
   await visitor.goto(visitor.urlFor('Voices', `/sheets/${await page.anySheetId()}`));
-  await page.clickFirstSaveButton();
+  // A sheet is saved from its Options menu
+  const sheet = (await visitor.pm()).onVoicesBookmarks();
+  await sheet.openSheetOptionsMenu();
+  await sheet.clickSheetSaveItem();
 });
 
 Then(
