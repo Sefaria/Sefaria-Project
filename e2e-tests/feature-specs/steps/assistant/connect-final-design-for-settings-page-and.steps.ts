@@ -67,6 +67,12 @@ BeforeStep(async ({ $step, visitor }) => {
     .toBeGreaterThanOrEqual(sent);
   fake.releaseHeld();
 });
+// "I press Escape" is a shared step. Here it closes a dialog, which listens for Escape once its Cancel button has
+// focus: a key sent sooner would be lost.
+BeforeStep({ tags: '@sc-49404' }, async ({ $step, visitor }) => {
+  if ($step.title !== 'I press Escape') return;
+  await (await settingsPage(visitor)).expectFocus(text(visitor, 'developer.common.cancel.button'));
+});
 After(async ({ visitor }) => {
   (visitor.notes.assistant as Setup | undefined)?.fake.releaseHeld();
 });
@@ -264,10 +270,6 @@ Given('the {string} dialog is open', async ({ visitor }, title: string) => {
   await settings.expectDialog(text(visitor, title));
   // The dialog takes focus and starts listening for Escape in the same moment: wait for it.
   await settings.expectFocus(text(visitor, 'developer.common.cancel.button'));
-});
-
-When('I press Escape', async ({ visitor }) => {
-  await (await settingsPage(visitor)).pressEscape();
 });
 
 Then('the dialog is closed', async ({ visitor }) => {
