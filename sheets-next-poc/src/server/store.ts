@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { convertSheet } from '../shared/convert.ts';
 import type { Json, Sheet } from '../shared/types.ts';
 import { DJANGO, django, type Caller } from './config.ts';
-import { parseDoc } from './render.ts';
+import { parseDoc, renderDoc } from './render.ts';
 
 const DATA = process.env.SHEETS_DATA ? new URL('file://' + process.env.SHEETS_DATA.replace(/\/?$/, '/')) : new URL('../../data/', import.meta.url);
 const legacy = (id: number) => new URL(`legacy/${id}.json`, DATA);
@@ -46,6 +46,7 @@ export async function save(id: number, body: { base: number; title: string; summ
   doc.forEach((b) => { if (!Number.isInteger(b.attrs.node) || used.has(b.attrs.node)) throw new Error('Every block needs its own number'); used.add(b.attrs.node); next = Math.max(next, b.attrs.node + 1); });
   if (cur.revision === 1) write(file(id, 'r1'), cur);
   const out: Sheet = { ...cur, revision: cur.revision + 1, title: String(body.title).trim() || 'Untitled', summary: String(body.summary ?? ''), dateModified: new Date().toISOString(), nextNode: next, doc: doc.toJSON() };
+  renderDoc(doc, out.contributors); // a document that cannot be shown must not replace one that can
   write(file(id, 'r' + out.revision), out); write(file(id), out);
   return out.revision;
 }

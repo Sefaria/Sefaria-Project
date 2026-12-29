@@ -39,15 +39,18 @@ try {
   is('pages stay out of search engines', page.headers.get('x-robots-tag'), 'noindex, nofollow');
   is('Django is asked under the visitor\'s host', [...new Set(asked)], [HOST]);
   is('an unknown sheet is 404', (await go(`${base}/sheets/999`)).status, 404);
-  is('who can open the editor: visitor, member, staff', await Promise.all(['', MEMBER, STAFF].map(async (c) => (await go(`${base}/sheets/${ID}/edit`, c)).status)), [403, 403, 200]);
-  is('who can look up a source', await Promise.all(['', MEMBER, STAFF].map(async (c) => (await go(`${base}/api/lookup?ref=Genesis.1.1`, c)).status)), [403, 403, 200]);
+  is('who can open the editor: visitor, member, staff', await Promise.all(['', MEMBER, STAFF].map(async (c) => (await go(`${base}/sheets/${ID}/edit`, c)).status)), [200, 200, 200]);
+  is('who can look up a source', await Promise.all(['', MEMBER, STAFF].map(async (c) => (await go(`${base}/api/lookup?ref=Genesis.1.1`, c)).status)), [200, 200, 200]);
   const s = await (await go(doc)).json(), body = { base: s.revision, title: 'Changed', summary: s.summary, doc: s.doc };
-  is('visitors and members cannot save', [(await put('', body)).status, (await put(MEMBER, body)).status, existsSync(join(tmp, 'data/sheets'))], [403, 403, false]);
-  is('of two staff saves at once, one wins', (await Promise.all([put(STAFF, body), put(STAFF, body)])).map((r) => r.status).sort(), [200, 409]);
+  const evil = (attrs) => ({ ...body, doc: { type: 'doc', content: [{ type: 'textBlock', attrs: { node: 1, ...attrs }, content: [{ type: 'paragraph' }] }] } });
+  is('a save from another site is refused', [(await put('', body, 'text/plain')).status, existsSync(join(tmp, 'data/sheets'))], [415, false]);
+  is('a visitor can save', (await put('', body)).status, 200);
+  is('a save that hides a script in a block is harmless', [(await put('', { ...evil({ kind: '"><script>alert(1)</script>' }), base: s.revision + 1 })).status, (await (await go(`${base}/sheets/${ID}`)).text()).includes('<script>alert')], [200, false]);
+  body.base = s.revision + 2;
+  is('of two saves at once, one wins', (await Promise.all([put('', body), put(MEMBER, body)])).map((r) => r.status).sort(), [200, 409]);
   is('the list of edited sheets is for staff', await Promise.all(['', STAFF].map(async (c) => (await (await go(base + '/', c)).text()).includes('Changed'))), [false, true]);
   is('/open takes a link', (await go(`${base}/open?id=${encodeURIComponent(`https://voices.sefaria.org/sheets/${ID}`)}`)).headers.get('location'), `/sheets-next/sheets/${ID}`);
   const b = await chromium.launch(), ctx = await b.newContext(), outside = [];
-  await ctx.addCookies([{ name: 'sessionid', value: 'staff', url: base }]);
   await ctx.route((u) => u.port !== '4810', (r) => r.abort());
   const p = await ctx.newPage(); p.on('response', (r) => { if (r.status() >= 400) outside.push(r.url()); });
   await p.goto(`${base}/sheets/${ID}/edit`); await p.waitForFunction(() => window.editor);
@@ -57,6 +60,6 @@ try {
   is('the editor works under the prefix, with no broken links to files', [outside, (await p.content()).includes('Typed on a cauldron')], [[], true]);
   await b.close();
   up = false;
-  is('while the site starts: health is fine, sheets say try again', [(await go(`${base}/healthz`)).status, (await go(`${base}/sheets/715272`)).status, (await put(STAFF, body)).status], [200, 503, 503]);
+  is('while the site starts: health is fine, sheets say try again', [(await go(`${base}/healthz`)).status, (await go(`${base}/sheets/715272`)).status, (await go(`${base}/api/sheets/715272`, '', { method: 'PUT', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } })).status], [200, 503, 503]);
 } catch (e) { failed++; console.log('FAIL ', e); } finally { srv.kill(); django.close(); proxy.close(); rmSync(tmp, { recursive: true }); }
 process.exit(failed ? 1 : 0);

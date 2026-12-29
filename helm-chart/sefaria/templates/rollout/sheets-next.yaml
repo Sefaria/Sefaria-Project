@@ -41,7 +41,7 @@ spec:
             value: "0.0.0.0"
           - name: SHEETS_BASE_PATH
             value: "/sheets-next"
-          # This environment's own Django: supplies sheets and texts, and decides who is staff (only staff may edit).
+          # This environment's own Django: supplies sheets and texts, and says who is staff (only staff see the list of edits).
           - name: SHEETS_DJANGO_URL
             value: "http://web-{{ .Values.deployEnv }}"
           - name: SHEETS_DATA

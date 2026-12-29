@@ -193,7 +193,7 @@ nameService:
 
 sheetsNext:
   # Prototype source sheet editor and reader, served at /sheets-next/ on the www and voices hosts (see
-  # sheets-next-poc/README.md). For cauldrons only. Anyone may read; editing needs a staff login. It never writes to
+  # sheets-next-poc/README.md). For cauldrons only. Anyone may read and edit, with no login. It never writes to
   # Mongo: edits live on the pod's disk until it restarts.
   enabled: false
   resources:

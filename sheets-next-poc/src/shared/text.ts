@@ -20,7 +20,7 @@ export function textDir(text: string): Dir | null {
   return all === 0 ? null : rtl * 2 > all ? 'rtl' : 'ltr';
 }
 
-export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"\u0001]/g, (c) => ({ '\u0001': '', '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Returns a link that is safe to put in an href, or null. Bare domains typed by authors get https://. */
 export function safeHref(raw: unknown): string | null {

@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createReadStream, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { BASE, DJANGO, HOST, LIBRARY, PORT, Unavailable, django, mayEdit, type Caller } from './config.ts';
+import { BASE, DJANGO, HOST, LIBRARY, PORT, Unavailable, django, isStaff, type Caller } from './config.ts';
 import { Conflict, editedIds, listIds, load, open, save } from './store.ts';
 import { editPage, sheetPage } from './page.ts';
 import { colourOf, loadCategories } from './categories.ts';
@@ -41,8 +41,6 @@ async function lookup(q: string, who: Caller) {
   return { ref: t.ref, heRef: t.heRef, he: join(t.he), en: join(t.text), colour: colourOf(t.ref) };
 }
 
-const STAFF = 'Editing this prototype is limited to Sefaria staff.';
-
 export const server = createServer(async (req, res) => {
   const url = new URL(req.url!, 'http://x'), p = url.pathname;
   const who: Caller = { host: String(req.headers.host ?? ''), cookie: String(req.headers.cookie ?? '') };
@@ -51,20 +49,18 @@ export const server = createServer(async (req, res) => {
     let m: RegExpExecArray | null;
     if ((m = /^\/dist\/([\w.-]+)$/.exec(p))) return file(res, at('dist/' + m[1]));
     if ((m = /^\/fonts\/([\w-]+\.ttf)$/.exec(p))) return file(res, at('../static/fonts/Taamey-Frank/' + m[1]));
-    if (p === '/api/lookup') return (await mayEdit(who)) ? json(req, res, 200, await lookup(url.searchParams.get('ref') ?? '', who)) : json(req, res, 403, { error: STAFF });
+    if (p === '/api/lookup') return json(req, res, 200, await lookup(url.searchParams.get('ref') ?? '', who));
     if ((m = /^\/api\/sheets\/(\d+)$/.exec(p))) {
       const id = Number(m[1]);
       if (req.method === 'PUT') {
         // Only our own pages may save: a cross-site form cannot send this content type.
         if (!/^application\/json/.test(String(req.headers['content-type']))) return json(req, res, 415, { error: 'Send JSON' });
-        if (!(await mayEdit(who))) return json(req, res, 403, { error: STAFF });
         return json(req, res, 200, { revision: await save(id, await readJson(req), who) });
       }
       const s = await open(id, who); return s ? json(req, res, 200, s) : json(req, res, 404, { error: 'No such sheet' });
     }
     if ((m = /^\/sheets\/(\d+)\.(\d+)$/.exec(p))) { res.writeHead(302, { location: `${BASE}/sheets/${m[1]}#n${m[2]}` }).end(); return; }
     if ((m = /^\/sheets\/(\d+)(\/edit)?$/.exec(p))) {
-      if (m[2] && !(await mayEdit(who))) return send(req, res, 403, 'text/html', `<!doctype html><title>Staff only</title><p>${STAFF}</p><p><a href="/login?next=${encodeURIComponent(BASE + p)}">Log in</a>, or <a href="${BASE}/sheets/${m[1]}">read the sheet</a>.</p>`);
       const s = await open(Number(m[1]), who); if (!s) return send(req, res, 404, 'text/html', 'No such sheet');
       const t = performance.now(), html = m[2] ? editPage(s) : sheetPage(s);
       return send(req, res, 200, 'text/html', html, { 'server-timing': `render;dur=${(performance.now() - t).toFixed(1)}` });
@@ -72,9 +68,9 @@ export const server = createServer(async (req, res) => {
     if (p === '/open') { res.writeHead(302, { location: `${BASE}/sheets/${Number(/\d+/.exec(url.searchParams.get('id') ?? '')?.[0] ?? 0)}` }).end(); return; }
     if (p === '/') {
       // Titles of edited sheets may be private, so only staff see the list.
-      const ids = !DJANGO ? listIds() : (await mayEdit(who).catch(() => false)) ? editedIds() : [];
+      const ids = !DJANGO ? listIds() : (await isStaff(who).catch(() => false)) ? editedIds() : [];
       const rows = ids.slice(0, 1500).map((id) => `<li><a href="${BASE}/sheets/${id}">${id}: ${esc(load(id)?.title)}</a> · <a href="${BASE}/sheets/${id}/edit">edit</a>`).join('');
-      return send(req, res, 200, 'text/html', `<!doctype html><meta name="viewport" content="width=device-width"><title>Sheets prototype</title><style>body{font:17px/1.6 system-ui;max-width:640px;margin:48px auto;padding:0 20px}input,button{font:inherit;padding:6px 10px}</style><h1>Sheets prototype</h1><p>Open any sheet by its number or link. Edits stay in this prototype: the real sheet never changes${DJANGO ? ', and they are lost when it restarts' : ''}.</p><form action="${BASE}/open"><input name="id" aria-label="Sheet number or link" placeholder="712128" required> <button>Open</button></form>${rows ? `<h2>${DJANGO ? 'Edited here' : 'Loaded'}</h2><ul>${rows}</ul>` : ''}`);
+      return send(req, res, 200, 'text/html', `<!doctype html><meta name="viewport" content="width=device-width"><title>Sheets prototype</title><style>body{font:17px/1.6 system-ui;max-width:640px;margin:48px auto;padding:0 20px}input,button{font:inherit;padding:6px 10px}</style><h1>Sheets prototype</h1><p>Open any sheet by its number or link. Anyone can edit, and everyone sees the edits. Edits stay in this prototype: the real sheet never changes${DJANGO ? ', and they are lost when it restarts' : ''}.</p><form action="${BASE}/open"><input name="id" aria-label="Sheet number or link" placeholder="712128" required> <button>Open</button></form>${rows ? `<h2>${DJANGO ? 'Edited here' : 'Loaded'}</h2><ul>${rows}</ul>` : ''}`);
     }
     res.writeHead(404).end('Not found');
   } catch (e) {

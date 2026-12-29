@@ -28,8 +28,8 @@ this branch. Then open `https://<cauldron>/sheets-next/` on its `www` or `voices
 
 - Sheets and library texts come from the cauldron's own Django, with the visitor's own login, so it has the sheets that
   cauldron has.
-- Anyone who can open the cauldron can read. Editing needs a staff login there: the server asks Django's
-  staff-only `/api/admin/topic-prompts`.
+- Anyone who can open the cauldron can read and edit, with no login, and everyone sees the edits. Only staff see the
+  list of edited sheets: the server asks Django's staff-only `/api/admin/topic-prompts`.
 - Edits are files on the pod, never Mongo, and are lost when the pod restarts. Run one pod only.
 - `npm run build && node test/deployed.mjs` checks this setup locally with stand-ins for nginx and Django.
 
@@ -49,5 +49,5 @@ this branch. Then open `https://<cauldron>/sheets-next/` on its `www` or `voices
 
 ## Not in the prototype
 
-Sheet ownership and permissions (editing is all staff or, locally, anyone), image upload, likes, collections and "add to sheet", the connections panel, assignments, printing
+Sheet ownership and permissions (anyone can edit any sheet), image upload, likes, collections and "add to sheet", the connections panel, assignments, printing
 options, Hebrew interface text, table editing beyond typing in cells, search indexing and topic updates on save, view counts.

@@ -55,3 +55,15 @@ test('a citation ending in spaces or a comma does not hang the page', { timeout:
   for (const ref of ['Shulchan Arukh, Yoreh De    ', 'Genesis, ', ' ', ',']) assert.match(colourOf(ref), /^#/);
   assert.equal(colourOf('Genesis  '), colourOf('Genesis'));
 });
+test('a hand-made save cannot put markup on the page', () => {
+  const page = (attrs: any, content: any[] = []) => renderDoc(parseDoc({ type: 'doc', content: [{ type: 'textBlock', attrs: { node: 1, ...attrs }, content: [{ type: 'paragraph', content }] }] }));
+  assert.match(page({ kind: '"><script>alert(1)</script>' }), /^<section id="n1" class="block text">/);
+  assert.match(page({ kind: 'comment' }), /class="block comment"/);
+  const link = page({}, [{ type: 'text', text: 'a', marks: [{ type: 'link', attrs: { href: '/x', name: 'one\u0001two' } }] }]);
+  assert.match(link, /<a href="\/x" id="onetwo">a<\/a>/);
+});
+test('a citation must be a short text', () => {
+  const doc = (ref: any) => ({ type: 'doc', content: [{ type: 'source', attrs: { node: 1, ref } }] });
+  parseDoc(doc('Genesis 1:1')); parseDoc(doc(null));
+  for (const ref of ['a '.repeat(300), 7, {}]) assert.throws(() => parseDoc(doc(ref)), /not a citation/);
+});

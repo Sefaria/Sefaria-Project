@@ -8,7 +8,6 @@ export const DJANGO = process.env.SHEETS_DJANGO_URL?.replace(/\/$/, '') ?? null;
 export const LIBRARY = process.env.LIBRARY_URL ?? 'https://www.sefaria.org';
 export const HOST = process.env.SHEETS_HOST ?? '127.0.0.1';
 export const PORT = Number(process.env.PORT ?? 4747);
-const LOCAL = HOST === '127.0.0.1' && !DJANGO;
 
 export class Unavailable extends Error {}
 export interface Caller { host: string; cookie: string }
@@ -27,11 +26,10 @@ export function django(path: string, who: Caller): Promise<{ status: number; typ
 }
 
 /**
- * Only staff may edit. This staff-only API answers 200 to staff and 401 or 403 to everybody else, on every host, so any
+ * Anyone may edit, but only staff see the list of edited sheets. This staff-only API answers 200 to staff and 401 or 403 to everybody else, on every host, so any
  * other answer is a no. (Django's admin site is no use here: each environment keeps it at its own private path.)
  */
-export async function mayEdit(who: Caller): Promise<boolean> {
-  if (LOCAL) return true;
+export async function isStaff(who: Caller): Promise<boolean> {
   if (!DJANGO || !/(^|;\s*)sessionid=/.test(who.cookie)) return false;
   return (await django('/api/admin/topic-prompts?limit=1', { ...who, cookie: /(?:^|;\s*)(sessionid=[^;]*)/.exec(who.cookie)![1] })).status === 200;
 }

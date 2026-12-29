@@ -37,6 +37,7 @@ function inline(f: Fragment, c: Ctx): string {
   close(0);
   return out;
 }
+// esc() drops this character, so nothing an author saves can pass for the hole.
 const HOLE = '\u0001';
 const shell = (m: Mark) => write(m.type.spec.toDOM!(m, true) as DOMOutputSpec, HOLE).split(HOLE) as [string, string];
 
@@ -80,7 +81,12 @@ function media(n: Node, c: Ctx) {
 }
 
 /** Parses and checks a stored document. Throws if it does not fit the schema. */
-export function parseDoc(json: Json): Node { const d = Node.fromJSON(schema, json); d.check(); return d; }
+export function parseDoc(json: Json): Node {
+  const d = Node.fromJSON(schema, json); d.check();
+  // Anyone can save. The longest real citation is 178 characters, and a huge one would tie up the server.
+  d.forEach(({ attrs: { ref } }) => { if (ref != null && (typeof ref !== 'string' || ref.length > 500)) throw new Error('That is not a citation'); });
+  return d;
+}
 
 export function renderDoc(doc: Node, people: Sheet['contributors'] = {}): string {
   const c: Ctx = { dirs: new Map(), notes: 0, people, images: 0 };
@@ -88,7 +94,7 @@ export function renderDoc(doc: Node, people: Sheet['contributors'] = {}): string
   let out = '';
   doc.forEach((n) => {
     const a = n.attrs, type = n.type.name, dir = c.dirs.get(n);
-    const cls = type === 'source' ? (a.ref ? 'source' : 'bitext') : type === 'media' ? 'media' : a.kind;
+    const cls = type === 'source' ? (a.ref ? 'source' : 'bitext') : type === 'media' ? 'media' : a.kind === 'comment' ? 'comment' : 'text';
     const person = people[a.addedBy];
     const by = person ? `<p class="addedBy">Added by: <a href="${esc(SITE + person.url)}">${esc(person.name)}</a></p>` : '';
     const body = type === 'source' ? source(n, c) : type === 'media' ? media(n, c) : (a.prefix ? `<sup class="prefix">${esc(a.prefix)}</sup>` : '') + children(n, c);
