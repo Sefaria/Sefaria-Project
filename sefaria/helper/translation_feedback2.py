@@ -28,9 +28,9 @@ from sefaria.system.exceptions import InputError
 DASHBOARD_LIMIT = 500  # newest records loaded into the dashboard; its filters only see these
 
 
-def _load_feedback(feedback_id):
+def _load_feedback(feedback_id, model=TranslationFeedback2):
     try:
-        feedback = TranslationFeedback2().load_by_id(feedback_id)
+        feedback = model().load_by_id(feedback_id)
     except Exception:
         feedback = None
     if not feedback:
@@ -46,10 +46,13 @@ def _check_undecided(feedback):
         raise InputError("This feedback was already rejected; reopen it first.")
 
 
-def create_feedback(data, user_id=None, run_assessment=True):
+def create_feedback(data, user_id=None, run_assessment=True, model=TranslationFeedback2, extra_fields=None,
+                    assessor=None, subsegments=True):
     """
-    `data` keys: ref (segment), versionTitle, actualLanguage (optional), comment (required).
-    Returns the saved TranslationFeedback2.
+    `data` keys: ref (segment), versionTitle, actualLanguage (optional), comment (required), subsegment
+    (optional, the subsegment demo). Returns the saved record.
+    Other tracks built on this one (Style 3) pass their record class, `extra_fields(data, segment_text)`
+    for the fields only they store, their LLM runner as `assessor`, and subsegments=False.
     """
     if not isinstance(data, dict):
         raise InputError("Expected a JSON object.")
@@ -69,9 +72,11 @@ def create_feedback(data, user_id=None, run_assessment=True):
     comment = _clean_text(data.get("comment"), MAX_COMMENT_LEN, "comment")
     if not comment:
         raise InputError("Please enter a comment.")
-    part = resolve_subsegment(data.get("subsegment"), oref, version.versionTitle, source_text(oref), segment_text)
+    part = (resolve_subsegment(data.get("subsegment"), oref, version.versionTitle, source_text(oref), segment_text)
+            if subsegments else {})
+    extra = extra_fields(data, segment_text) if extra_fields else {}
 
-    feedback = TranslationFeedback2({
+    feedback = model({
         "ref": oref.normal(),
         "version_title": version.versionTitle,
         "language": version.language,
@@ -86,22 +91,24 @@ def create_feedback(data, user_id=None, run_assessment=True):
         "created": now_epoch(),
         "status": STATUS_NEW,
         **part,
+        **extra,
     }).save()
 
     if run_assessment:
-        from sefaria.helper.llm.translation_feedback2 import assess_in_background
-        assess_in_background(feedback._id)
+        if assessor is None:
+            from sefaria.helper.llm.translation_feedback2 import assess_in_background as assessor
+        assessor(feedback._id)
     return feedback
 
 
-def accept_feedback(feedback_id, user_id):
+def accept_feedback(feedback_id, user_id, model=TranslationFeedback2):
     """
     Replace the segment with the LLM rewrite via tracker.modify_text (logs history, purges Varnish,
     reindexes). Refuses when there is no change to apply or the segment changed since the comment
     was left. Returns (feedback, new_segment_text).
     """
     from sefaria import tracker
-    feedback = _load_feedback(feedback_id)
+    feedback = _load_feedback(feedback_id, model)
     _check_undecided(feedback)
     if not feedback.has_rewrite():
         raise InputError("The LLM did not propose a change to this segment.")
@@ -129,9 +136,9 @@ def accept_feedback(feedback_id, user_id):
     return feedback, new_text
 
 
-def reject_feedback(feedback_id, user_id):
+def reject_feedback(feedback_id, user_id, model=TranslationFeedback2):
     """Mark feedback as rejected. Never touches the text. Returns the feedback."""
-    feedback = _load_feedback(feedback_id)
+    feedback = _load_feedback(feedback_id, model)
     _check_undecided(feedback)
     feedback.status = STATUS_REJECTED
     feedback.decided_by = user_id
@@ -140,9 +147,9 @@ def reject_feedback(feedback_id, user_id):
     return feedback
 
 
-def reopen_feedback(feedback_id):
+def reopen_feedback(feedback_id, model=TranslationFeedback2):
     """Return rejected feedback to undecided. Accepted feedback can't be reopened (the text changed)."""
-    feedback = _load_feedback(feedback_id)
+    feedback = _load_feedback(feedback_id, model)
     if getattr(feedback, "status", None) != STATUS_REJECTED:
         raise InputError("Only rejected feedback can be reopened.")
     feedback.status = STATUS_NEW
@@ -152,9 +159,9 @@ def reopen_feedback(feedback_id):
     return feedback
 
 
-def list_feedback(limit=DASHBOARD_LIMIT):
-    return TranslationFeedback2Set({}, sort=[("created", -1)], limit=limit)
+def list_feedback(limit=DASHBOARD_LIMIT, set_class=TranslationFeedback2Set):
+    return set_class({}, sort=[("created", -1)], limit=limit)
 
 
-def count_feedback():
-    return TranslationFeedback2Set({}).count()
+def count_feedback(set_class=TranslationFeedback2Set):
+    return set_class({}).count()

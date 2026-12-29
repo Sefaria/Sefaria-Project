@@ -100,6 +100,7 @@ from .webpage import WebPage, WebPageSet
 from .webpage_text import WebPageText, WebPageTextSet
 from .translation_feedback import TranslationFeedback, TranslationFeedbackSet
 from .translation_feedback2 import TranslationFeedback2, TranslationFeedback2Set
+from .translation_feedback3 import TranslationFeedback3, TranslationFeedback3Set
 from .media import Media, MediaSet
 from .guide import Guide, GuideSet
 from .topic import (

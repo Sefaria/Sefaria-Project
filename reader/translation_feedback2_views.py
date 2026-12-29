@@ -25,6 +25,7 @@ from sefaria.helper.translation_feedback2 import (
 )
 from sefaria.helper.translation_subsegments import part_label
 from sefaria.model.translation_feedback2 import ASSESSMENT_LEGEND, STATUS_LABELS, STATUSES, html_diff
+from sefaria.model.translation_feedback3 import highlight_context
 from sefaria.system.decorators import catch_error_as_json
 
 
@@ -118,7 +119,8 @@ def _row(fb):
         "user_id": user_id,
         "user_label": user_label(user_id),
         "comment": getattr(fb, "comment", None),
-        "search_text": " ".join(t for t in (fb.ref, getattr(fb, "comment", None), getattr(fb, "llm_note", None)) if t),
+        "search_text": " ".join(t for t in (fb.ref, getattr(fb, "comment", None), getattr(fb, "llm_note", None),
+                                            getattr(fb, "highlight_text", None)) if t),
         "assessment": assessment,
         "grade": grade,
         "grade_rank": GRADE_ORDER.index(grade) if grade in GRADE_ORDER else len(GRADE_ORDER) - 1,
@@ -130,20 +132,31 @@ def _row(fb):
         "status": fb.status_label(),
         "decided_by_label": user_label(decided_by) if decided_by else None,
         "decided_at": _format_time(decided_at),
+        "highlight": highlight_context(fb) if hasattr(fb, "has_highlight") else None,
     }
 
 
-@ensure_csrf_cookie
-def translation_feedback2_dashboard(request):
+# What differs between the dashboards that share translation_feedback2.html
+COMMENT_ONLY_PAGE = {
+    "title": "Translation Feedback 2: Comment Only",
+    "meta_title": "Translation Feedback 2",
+    "intro": "Reader comments on AI translations, scored and rewritten by an LLM.",
+    "api_base": "/api/translation-feedback2/",
+    "show_highlight": False,
+    "empty": "No comments yet. Double-click a segment of a translation in the reader and use the Comment Only tab.",
+}
+
+
+def render_dashboard(request, page, list_fn, count_fn, sweep):
     from reader.views import render_template
-    from sefaria.helper.llm.translation_feedback2 import assess_stale_in_background
     try:
-        assess_stale_in_background()
+        sweep()
     except Exception:
         pass  # never let the dashboard fail because of the LLM retry sweep
-    rows = [_row(fb) for fb in list_feedback()]
-    total_count = count_feedback()
+    rows = [_row(fb) for fb in list_fn()]
+    total_count = count_fn()
     return render_template(request, "translation_feedback2.html", None, {
+        "page": page,
         "rows": rows,
         "total_count": total_count,
         "capped": total_count > len(rows),  # only the newest rows are loaded, and filters only see those
@@ -155,3 +168,9 @@ def translation_feedback2_dashboard(request):
         "logged_in": request.user.is_authenticated,
         "login_url": "/login?next=" + urllib.parse.quote(request.get_full_path()),
     })
+
+
+@ensure_csrf_cookie
+def translation_feedback2_dashboard(request):
+    from sefaria.helper.llm.translation_feedback2 import assess_stale_in_background
+    return render_dashboard(request, COMMENT_ONLY_PAGE, list_feedback, count_feedback, assess_stale_in_background)

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load sefaria_tags humanize %}
 
-{% block meta_title %}{% meta_title %}Translation Feedback 2 | Sefaria{% endmeta_title %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block meta_title %}{% meta_title %}{{ page.meta_title }} | Sefaria{% endmeta_title %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block css %}
     /* The site header (#s2.headerOnly) is position:fixed and takes no space in the flow, so start the
@@ -54,6 +54,8 @@
     #translationFeedbackPage .rewrite i.footnote::before { content: " ["; } #translationFeedbackPage .rewrite i.footnote::after { content: "]"; }
     #translationFeedbackPage .rewrite sup { color: #18345D; }
     #translationFeedbackPage .noChange { color: #888; font-style: italic; }
+    #translationFeedbackPage td.highlight { min-width: 200px; max-width: 320px; color: #555; }
+    #translationFeedbackPage td.highlight mark { background: #FFF1B8; color: #000; padding: 0 2px; border-radius: 2px; }
     #translationFeedbackPage .diff { line-height: 1.5; }
     #translationFeedbackPage .diff del { color: #B71C1C; background: #FDECEC; text-decoration: line-through; }
     #translationFeedbackPage .diff ins { color: #1B5E20; background: #E8F5E9; text-decoration: none; }
@@ -86,8 +88,8 @@
 
 {% block content %}
 <div id="translationFeedbackPage" data-me="{{ me_label|default:'you' }}">
-    <h1>Translation Feedback 2: Comment Only</h1>
-    <div class="subtitle">Reader comments on AI translations, scored and rewritten by an LLM. Proof of concept &mdash; not linked from the site. Feedback with suggested translations is on <a href="/translation-feedback">Translation Feedback</a>.</div>
+    <h1>{{ page.title }}</h1>
+    <div class="subtitle">{{ page.intro }} Proof of concept &mdash; not linked from the site. Feedback with suggested translations is on <a href="/translation-feedback">Translation Feedback</a>.</div>
 
     <details class="legend">
         <summary>What do the grades mean?</summary>
@@ -138,6 +140,7 @@
                 <th>Ref</th>
                 <th>User</th>
                 <th>Comment</th>
+                {% if page.show_highlight %}<th>Highlight</th>{% endif %}
                 <th>LLM Rewrite</th>
                 <th data-sort-key="grade"><button type="button" class="sortHeader" data-sort="grade">LLM Assessment <span class="sortArrow" aria-hidden="true">&#8597;</span></button></th>
                 <th>LLM Note</th>
@@ -156,6 +159,7 @@
                 </td>
                 <td class="user">{{ row.user_label }}</td>
                 <td class="comment">{{ row.comment }}</td>
+                {% if page.show_highlight %}<td class="highlight">{% if row.highlight %}<span class="highlightContext">{{ row.highlight.0 }}<mark>{{ row.highlight.1 }}</mark>{{ row.highlight.2 }}</span>{% else %}<span class="noChange">Nothing highlighted</span>{% endif %}</td>{% endif %}
                 <td class="rewrite">
                     {% if not row.assessment %}<span class="pending">pending</span>
                     {% elif row.has_rewrite %}<div class="diff">{{ row.rewrite_diff }}</div>
@@ -189,12 +193,12 @@
                 </td>
             </tr>
         {% endfor %}
-            <tr class="noMatch" hidden><td colspan="8">No feedback matches these filters.</td></tr>
+            <tr class="noMatch" hidden><td colspan="{% if page.show_highlight %}9{% else %}8{% endif %}">No feedback matches these filters.</td></tr>
         </tbody>
     </table>
     </div>
     {% else %}
-        <div class="empty">No comments yet. Double-click a segment of a translation in the reader and use the Comment Only tab.</div>
+        <div class="empty">{{ page.empty }}</div>
     {% endif %}
 </div>
 {% endblock %}
@@ -345,7 +349,7 @@
             if (button.dataset.confirm && !window.confirm(button.dataset.confirm)) { return; }
             var buttons = cell.querySelectorAll(".actionButton");
             buttons.forEach(function(b) { b.disabled = true; });
-            fetch("/api/translation-feedback2/" + tr.dataset.id + "/" + action, {
+            fetch("{{ page.api_base }}" + tr.dataset.id + "/" + action, {
                 method: "POST",
                 credentials: "same-origin",
                 headers: {"X-CSRFToken": csrf, "Content-Type": "application/json"},

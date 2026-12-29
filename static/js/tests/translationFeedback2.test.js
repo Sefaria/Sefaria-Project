@@ -9,7 +9,7 @@ jest.mock('../sefaria/sefaria', () => ({
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
-import { TranslationFeedbackModal, FEEDBACK_TABS } from '../TranslationFeedback.jsx';
+import { TranslationFeedbackModal, FEEDBACK_TABS, highlightHtml } from '../TranslationFeedback.jsx';
 import mockSefaria from '../sefaria/sefaria';
 
 const target = {ref: 'Genesis 1:1', versionTitle: 'Test Version', actualLanguage: 'en',
@@ -53,7 +53,7 @@ afterEach(() => {
 
 test('has OG and Comment Only tabs, OG selected with today\'s form', async () => {
   await render();
-  expect(FEEDBACK_TABS.map(t => t.label)).toEqual(['OG', 'Comment Only']);
+  expect(FEEDBACK_TABS.map(t => t.label)).toEqual(['OG', 'Comment Only', 'Style 3']);
   expect(tab('OG').getAttribute('aria-selected')).toBe('true');
   expect(tab('Comment Only').getAttribute('aria-selected')).toBe('false');
   expect(container.querySelector('#translationFeedbackSuggestion')).not.toBeNull();
@@ -147,8 +147,8 @@ describe('subsegment demo', () => {
 
   test('first asks whether to address the whole segment or its parts', async () => {
     await render();
-    expect(container.querySelectorAll('[role=tab]').length).toBe(0);
     expect(container.querySelector('.translationFeedbackScopeQuestion')).not.toBeNull();
+    expect(container.querySelector('#translationFeedbackSuggestion')).toBeNull();  // no form until a choice
     expect(container.textContent).toContain('3 parts, one at a time');
     expect(button('Save')).toBeUndefined();
   });
@@ -210,5 +210,87 @@ describe('subsegment demo', () => {
     expect(mockSefaria.apiRequestWithBody.mock.calls[0][2].subsegment).toBeUndefined();
     await act(async () => { button('View by subsegments').click(); });
     expect(label()).toBe('Subsegment 1 of 3');
+  });
+});
+
+describe('Style 3', () => {
+  const submit = () => act(async () => {
+    container.querySelector('form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+  });
+  let realGetSelection;
+  let realCreateRange;
+  beforeEach(() => {
+    realGetSelection = window.getSelection;
+    realCreateRange = document.createRange;
+  });
+  afterEach(() => {
+    window.getSelection = realGetSelection;
+    document.createRange = realCreateRange;
+  });
+
+  // jsdom 11 has no Selection/Range: fake a selection of `text` starting at text offset `start` in the view
+  function select(view, start, text) {
+    const node = view.querySelector('.contentSpan').firstChild;
+    const removeAllRanges = jest.fn();
+    window.getSelection = () => ({isCollapsed: false, rangeCount: 1, removeAllRanges,
+      getRangeAt: () => ({startContainer: node, endContainer: node, startOffset: start, toString: () => text})});
+    document.createRange = () => ({selectNodeContents() {}, setEnd() {}, toString: () => 'x'.repeat(start)});
+    view.dispatchEvent(new MouseEvent('mouseup', {bubbles: true}));
+    return removeAllRanges;
+  }
+
+  test('highlightHtml marks a text range without breaking tags', () => {
+    const html = 'In the <b>beginning</b><sup class="footnote-marker">1</sup><i class="footnote">A note</i> God';
+    expect(highlightHtml(html, 3, 12)).toBe(
+      'In <mark class="tf3Highlight">the </mark><b><mark class="tf3Highlight">begin</mark>ning</b>' +
+      '<sup class="footnote-marker">1</sup><i class="footnote">A note</i> God');
+    expect(highlightHtml(html, 5, 5)).toBe(html);
+  });
+
+  test('no subsegment choice, even where the other tabs offer one', async () => {
+    mockSefaria._ApiPromise.mockReset().mockResolvedValue(
+      {...segment, subsegments: [{he: 'א', translation: 'a', plain: 'a', html: 'a'}, {he: 'ב', translation: 'b', plain: 'b', html: 'b'}]});
+    await render();
+    expect(container.querySelector('.translationFeedbackScopeQuestion')).not.toBeNull();  // OG asks first
+    await act(async () => { tab('Style 3').click(); });
+    expect(container.querySelector('.translationFeedbackScopeQuestion')).toBeNull();
+    expect(container.querySelector('.translationFeedbackParts')).toBeNull();
+    expect(container.querySelector('.translationFeedbackSource').textContent).toBe('בראשית ברא');
+  });
+
+  test('select to highlight, clear to start again; comment required; saves the highlight', async () => {
+    const onSaved = await render();
+    await act(async () => { tab('Style 3').click(); });
+    const view = () => container.querySelector('.translationFeedbackReaderView');
+    expect(button('Copy')).toBeDefined();
+    expect(container.textContent).toContain('Select words in the translation to highlight');
+
+    let removeAllRanges;
+    await act(async () => { removeAllRanges = select(view(), 7, 'beginning'); });
+    expect(removeAllRanges).toHaveBeenCalled();
+    expect(view().querySelector('mark.tf3Highlight').textContent).toBe('beginning');
+    expect(container.querySelector('.translationFeedbackHighlightText mark').textContent).toBe('beginning');
+
+    await act(async () => { button('Clear highlight').click(); });
+    expect(view().querySelector('mark')).toBeNull();
+    await act(async () => { select(view(), 0, 'In the'); });
+    expect(view().querySelector('mark.tf3Highlight').textContent).toBe('In the');
+
+    expect(button('Save').disabled).toBe(true);  // a highlight alone is not enough
+    await act(async () => { setValue(container.querySelector('#translationFeedbackComment3'), 'Should be "At the"'); });
+    await submit();
+    expect(mockSefaria.apiRequestWithBody).toHaveBeenCalledWith('/api/translation-feedback3', null, {
+      ref: 'Genesis 1:1', versionTitle: 'Test Version', actualLanguage: 'en',
+      comment: 'Should be "At the"', highlight: {start: 0, end: 6}});
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  test('saves without a highlight', async () => {
+    await render();
+    await act(async () => { tab('Style 3').click(); });
+    await act(async () => { setValue(container.querySelector('#translationFeedbackComment3'), 'General note'); });
+    await submit();
+    expect(mockSefaria.apiRequestWithBody).toHaveBeenCalledWith('/api/translation-feedback3', null, {
+      ref: 'Genesis 1:1', versionTitle: 'Test Version', actualLanguage: 'en', comment: 'General note'});
   });
 });

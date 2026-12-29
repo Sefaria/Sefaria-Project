@@ -141,17 +141,33 @@ def parse_response(text, segment_text):
     return assessment, note[:2000], rewrite
 
 
-def assess(feedback):
-    """Call the LLM for a TranslationFeedback2. Returns (assessment, note, rewrite); never raises."""
+class Track:
+    """
+    One feedback track that this runner serves: its record class, Mongo collection, system prompt and
+    user-message builder. Comment Only is TRACK below; Style 3 (sefaria.helper.llm.translation_feedback3)
+    adds its own.
+    """
+
+    def __init__(self, name, model, collection, system_prompt, build_prompt):
+        self.name, self.model, self.collection = name, model, collection
+        self.system_prompt, self.build_prompt = system_prompt, build_prompt
+
+
+TRACK = Track("translation_feedback2", TranslationFeedback2, "translation_feedback2", SYSTEM_PROMPT, build_prompt)
+
+
+def assess(feedback, track=TRACK):
+    """Call the LLM for one record of `track`. Returns (assessment, note, rewrite); never raises."""
     try:
         llm = _get_llm()
     except Exception as e:
         return "?", f"LLM unavailable: {e}", None
     from langchain_core.messages import HumanMessage, SystemMessage
     try:
-        response = llm.invoke([SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=build_prompt(feedback))])
+        response = llm.invoke([SystemMessage(content=track.system_prompt),
+                               HumanMessage(content=track.build_prompt(feedback))])
     except Exception as e:
-        logger.warning("translation_feedback2: LLM call failed", feedback_id=str(feedback._id), error=repr(e))
+        logger.warning(f"{track.name}: LLM call failed", feedback_id=str(feedback._id), error=repr(e))
         return "?", f"LLM unavailable: {repr(e)[:300]}", None
     content = getattr(response, "content", "")
     if isinstance(content, list):  # list of content blocks
@@ -159,10 +175,10 @@ def assess(feedback):
     return parse_response(content, feedback.base_text())
 
 
-def _claim(feedback_id):
+def _claim(feedback_id, track=TRACK):
     """Atomically mark a record as being assessed, so concurrent threads/pods don't double-call."""
     now = now_epoch()
-    return db.translation_feedback2.find_one_and_update(
+    return db[track.collection].find_one_and_update(
         {
             "_id": ObjectId(feedback_id),
             "$or": [
@@ -175,13 +191,13 @@ def _claim(feedback_id):
     )
 
 
-def assess_and_save(feedback_id):
-    if not _claim(feedback_id):
+def assess_and_save(feedback_id, track=TRACK):
+    if not _claim(feedback_id, track):
         return None
-    feedback = TranslationFeedback2().load_by_id(feedback_id)
+    feedback = track.model().load_by_id(feedback_id)
     if not feedback:
         return None
-    assessment, note, rewrite = assess(feedback)
+    assessment, note, rewrite = assess(feedback, track)
     feedback.llm_assessment = assessment if assessment in ASSESSMENT_VALUES else "?"
     feedback.llm_note = note
     feedback.llm_rewrite = rewrite
@@ -191,21 +207,21 @@ def assess_and_save(feedback_id):
     return feedback
 
 
-def _run_safely(feedback_id):
+def _run_safely(feedback_id, track=TRACK):
     try:
-        assess_and_save(feedback_id)
+        assess_and_save(feedback_id, track)
     except Exception as e:
-        logger.exception("translation_feedback2: assessment thread failed", feedback_id=str(feedback_id), error=repr(e))
+        logger.exception(f"{track.name}: assessment thread failed", feedback_id=str(feedback_id), error=repr(e))
 
 
-def assess_in_background(feedback_id):
-    t = threading.Thread(target=_run_safely, args=(str(feedback_id),), daemon=True,
-                         name=f"translation-feedback2-{feedback_id}")
+def assess_in_background(feedback_id, track=TRACK):
+    t = threading.Thread(target=_run_safely, args=(str(feedback_id), track), daemon=True,
+                         name=f"{track.name}-{feedback_id}")
     t.start()
     return t
 
 
-def assess_stale_in_background(limit=MAX_STALE_PER_LOAD):
+def assess_stale_in_background(limit=MAX_STALE_PER_LOAD, track=TRACK):
     """Kick off assessment for records whose first attempt never finished (or couldn't reach the LLM)."""
     now = now_epoch()
     query = {
@@ -215,7 +231,7 @@ def assess_stale_in_background(limit=MAX_STALE_PER_LOAD):
             {"llm_assessment": "?", "llm_started": {"$lt": now - RETRY_UNAVAILABLE_SECONDS}},
         ]
     }
-    ids = [d["_id"] for d in db.translation_feedback2.find(query, {"_id": 1}).sort("created", -1).limit(limit)]
+    ids = [d["_id"] for d in db[track.collection].find(query, {"_id": 1}).sort("created", -1).limit(limit)]
     for _id in ids:
-        assess_in_background(_id)
+        assess_in_background(_id, track)
     return ids

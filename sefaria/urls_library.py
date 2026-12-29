@@ -9,6 +9,7 @@ import powered_by.e2e_mailbox as e2e_mailbox
 import reader.views as reader_views
 import reader.translation_feedback_views as translation_feedback_views
 import reader.translation_feedback2_views as translation_feedback2_views
+import reader.translation_feedback3_views as translation_feedback3_views
 import remote_config.views as remote_config_views
 import sefaria.views as sefaria_views
 from sefaria.heapdump import heapdump_view
@@ -133,6 +134,15 @@ urlpatterns += [
     re_path(r"^api/translation-feedback2/(?P<feedback_id>[0-9a-f]{24})/accept/?$", translation_feedback2_views.translation_feedback2_accept_api),
     re_path(r"^api/translation-feedback2/(?P<feedback_id>[0-9a-f]{24})/reject/?$", translation_feedback2_views.translation_feedback2_reject_api),
     re_path(r"^api/translation-feedback2/(?P<feedback_id>[0-9a-f]{24})/reopen/?$", translation_feedback2_views.translation_feedback2_reopen_api),
+]
+
+# Translation feedback POC, "Style 3" track (comment + highlight; dashboard is unlinked from the site)
+urlpatterns += [
+    re_path(r"^translation-feedback3/?$", translation_feedback3_views.translation_feedback3_dashboard),
+    re_path(r"^api/translation-feedback3/?$", translation_feedback3_views.translation_feedback3_api),
+    re_path(r"^api/translation-feedback3/(?P<feedback_id>[0-9a-f]{24})/accept/?$", translation_feedback3_views.translation_feedback3_accept_api),
+    re_path(r"^api/translation-feedback3/(?P<feedback_id>[0-9a-f]{24})/reject/?$", translation_feedback3_views.translation_feedback3_reject_api),
+    re_path(r"^api/translation-feedback3/(?P<feedback_id>[0-9a-f]{24})/reopen/?$", translation_feedback3_views.translation_feedback3_reopen_api),
 ]
 
 # Operational tooling

@@ -54,7 +54,53 @@ const stopPropagation = (e) => e.stopPropagation();
 export const FEEDBACK_TABS = [
   {id: 'og', label: 'OG'},
   {id: 'comment', label: 'Comment Only'},
+  {id: 'style3', label: 'Style 3'},
 ];
+
+export function highlightHtml(html, start, end) {
+  // `html` with the characters [start, end) of its text content wrapped in <mark class="tf3Highlight">,
+  // one mark per text node so tags are never broken. Offsets count every text node, including hidden
+  // footnote text, which is what the server's visible text counts too.
+  if (typeof document === 'undefined' || start == null || end == null || end <= start) { return html; }
+  const root = document.createElement('div');
+  root.innerHTML = html;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) { nodes.push(walker.currentNode); }
+  let pos = 0;
+  nodes.forEach(node => {
+    const len = node.data.length;
+    const s = Math.max(start, pos);
+    const e = Math.min(end, pos + len);
+    if (s < e) {
+      const frag = document.createDocumentFragment();
+      if (s > pos) { frag.appendChild(document.createTextNode(node.data.slice(0, s - pos))); }
+      const mark = document.createElement('mark');
+      mark.className = 'tf3Highlight';
+      mark.textContent = node.data.slice(s - pos, e - pos);
+      frag.appendChild(mark);
+      if (e < pos + len) { frag.appendChild(document.createTextNode(node.data.slice(e - pos))); }
+      node.parentNode.replaceChild(frag, node);
+    }
+    pos += len;
+  });
+  return root.innerHTML;
+}
+
+export function selectionOffsets(container, selection) {
+  // {start, end, text} of `selection` in the text content of `container`, or null when the selection
+  // is empty or not inside the container.
+  if (!container || !selection || selection.isCollapsed || !selection.rangeCount) { return null; }
+  const range = selection.getRangeAt(0);
+  if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) { return null; }
+  const text = range.toString();
+  if (!text.trim()) { return null; }
+  const before = document.createRange();
+  before.selectNodeContents(container);
+  before.setEnd(range.startContainer, range.startOffset);
+  const start = before.toString().length;
+  return {start, end: start + text.length, text};
+}
 
 export async function copyToClipboard(text) {
   // navigator.clipboard needs a secure context; fall back to a hidden textarea + execCommand.
@@ -95,15 +141,28 @@ export function handleReaderViewClick(e) {
   }
 }
 
-export const TranslationReaderView = ({html, direction}) => {
+export const TranslationReaderView = ({html, direction, highlight, onHighlight}) => {
   // The same markup the reader renders for a segment's translation (TextSegment > VersionContent),
   // so the reader's styles for formatting and footnotes apply. `html` comes sanitized from the server.
+  // With onHighlight (Style 3), selecting text highlights it: the selection is reported as offsets
+  // into the text and drawn as a <mark>.
+  const contentRef = useRef(null);
   const lang = direction === 'rtl' ? 'he' : 'en';
+  const onMouseUp = () => {
+    if (!onHighlight || typeof window === 'undefined') { return; }
+    const selection = window.getSelection();
+    const offsets = selectionOffsets(contentRef.current, selection);
+    if (!offsets) { return; }
+    selection.removeAllRanges();
+    onHighlight(offsets);
+  };
+  const shownHtml = highlight ? highlightHtml(html, highlight.start, highlight.end) : html;
   return (
-    <div className="segment translationFeedbackReaderView" onClick={handleReaderViewClick}>
+    <div className={`segment translationFeedbackReaderView${onHighlight ? ' highlightable' : ''}`}
+         onClick={handleReaderViewClick} onMouseUp={onMouseUp}>
       <p className="segmentText">
-        <span className={`contentSpan ${lang} translation`} lang={lang} dir={direction === 'rtl' ? 'rtl' : 'ltr'}
-              dangerouslySetInnerHTML={{__html: html}} />
+        <span ref={contentRef} className={`contentSpan ${lang} translation`} lang={lang}
+              dir={direction === 'rtl' ? 'rtl' : 'ltr'} dangerouslySetInnerHTML={{__html: shownHtml}} />
       </p>
     </div>
   );
@@ -111,9 +170,11 @@ export const TranslationReaderView = ({html, direction}) => {
 TranslationReaderView.propTypes = {
   html: PropTypes.string.isRequired,
   direction: PropTypes.string,
+  highlight: PropTypes.shape({start: PropTypes.number, end: PropTypes.number}),
+  onHighlight: PropTypes.func,
 };
 
-const EMPTY_DRAFT = {suggestion: '', comment: '', commentOnly: ''};
+const EMPTY_DRAFT = {suggestion: '', comment: '', commentOnly: '', comment3: '', highlight: null};
 
 export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
   const dialogRef = useRef(null);
@@ -164,25 +225,31 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
     return () => { cancelled = true; };
   }, []);
 
-  const choosingScope = !!subsegments && scope === null;
-  const byParts = !!subsegments && scope === 'parts';
+  // Style 3 always works on the whole segment: no subsegment choice or navigation there.
+  const partsApply = tab !== 'style3';
+  const choosingScope = partsApply && !!subsegments && scope === null;
+  const byParts = partsApply && !!subsegments && scope === 'parts';
   const part = byParts ? subsegments[partIndex] : null;
   const shown = part ?
     {he: part.he, translation: part.translation, plain: part.plain, html: part.html} :
     {he: heText, translation, plain: plainTranslation, html: translationHtml};
 
-  const draftKey = byParts ? `part${partIndex}` : 'whole';
-  const {suggestion, comment, commentOnly} = drafts[draftKey] || EMPTY_DRAFT;
+  const draftKey = tab === 'style3' ? 'style3' : byParts ? `part${partIndex}` : 'whole';
+  const {suggestion, comment, commentOnly, comment3, highlight} = {...EMPTY_DRAFT, ...drafts[draftKey]};
   const setDraftField = (field) => (value) =>
     setDrafts(d => ({...d, [draftKey]: {...(d[draftKey] || EMPTY_DRAFT), [field]: value}}));
   const setSuggestion = setDraftField('suggestion');
   const setComment = setDraftField('comment');
   const setCommentOnly = setDraftField('commentOnly');
+  const setComment3 = setDraftField('comment3');
+  const setHighlight = setDraftField('highlight');
 
   const unchanged = normalizeSpace(suggestion) === normalizeSpace(shown.translation);
   const hasSuggestion = suggestion.trim().length > 0 && !unchanged;
-  const canSave = !saving && !choosingScope && (tab === 'comment' ? commentOnly.trim().length > 0 :
-                                                 (hasSuggestion || comment.trim().length > 0));
+  const canSave = !saving && !choosingScope && (
+    tab === 'comment' ? commentOnly.trim().length > 0 :
+    tab === 'style3' ? comment3.trim().length > 0 :
+    (hasSuggestion || comment.trim().length > 0));
 
   const startWithExisting = () => {
     setSuggestion(shown.translation);
@@ -243,6 +310,12 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
     try {
       if (tab === 'comment') {
         await Sefaria.apiRequestWithBody('/api/translation-feedback2', null, {...where, comment: commentOnly.trim()});
+      } else if (tab === 'style3') {
+        await Sefaria.apiRequestWithBody('/api/translation-feedback3', null, {
+          ...where,
+          comment: comment3.trim(),
+          ...(highlight ? {highlight: {start: highlight.start, end: highlight.end}} : {}),
+        });
       } else {
         await Sefaria.apiRequestWithBody('/api/translation-feedback', null, {
           ...where,
@@ -323,7 +396,6 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
               aria-labelledby="translationFeedbackTitle">
         <form className="translationFeedbackForm" onSubmit={save}>
           <h2 id="translationFeedbackTitle">Translation Feedback</h2>
-          {choosingScope ? scopeChoice : <>
           <div className="translationFeedbackTabs" role="tablist" aria-label="Kind of feedback" onKeyDown={onTabKeyDown}>
             {FEEDBACK_TABS.map(t => (
               <button key={t.id} type="button" role="tab" id={`translationFeedbackTab-${t.id}`}
@@ -333,7 +405,8 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
                       onClick={() => switchTab(t.id)}>{t.label}</button>
             ))}
           </div>
-          {partNavigation}
+          {choosingScope ? scopeChoice : <>
+          {partsApply ? partNavigation : null}
           <div id="translationFeedbackPanel" role="tabpanel" aria-labelledby={`translationFeedbackTab-${tab}`}>
           {refField}
           <div className="translationFeedbackField">
@@ -345,7 +418,7 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
                 <div className="readOnlyValue translationFeedbackLoading">Source text unavailable</div>}
           </div>
           <div className="translationFeedbackField">
-            {tab === 'comment' ?
+            {tab !== 'og' ?
               <div className="translationFeedbackLabelRow">
                 <label>Current translation</label>
                 <button type="button" className="translationFeedbackStartButton" onClick={copyPlain}
@@ -355,13 +428,33 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
                 </button>
               </div> :
               <label>Current translation</label>}
-            {tab === 'comment' && shown.html ?
+            {tab !== 'og' && shown.html ?
               <div className="readOnlyValue translationFeedbackCurrent">
-                <TranslationReaderView key={draftKey} html={shown.html} direction={translationDirection} />
+                <TranslationReaderView key={draftKey} html={shown.html} direction={translationDirection}
+                                       highlight={tab === 'style3' ? highlight : null}
+                                       onHighlight={tab === 'style3' ? setHighlight : null} />
               </div> :
               <div className="readOnlyValue translationFeedbackCurrent">{shown.translation}</div>}
+            {tab === 'style3' ?
+              <div className="translationFeedbackHighlightBar">
+                {highlight ? <>
+                  <span className="translationFeedbackHighlightText">Highlighted: <mark>{highlight.text}</mark></span>
+                  <button type="button" className="translationFeedbackScopeSwitch" onClick={() => setHighlight(null)}>
+                    Clear highlight
+                  </button>
+                </> : <span className="translationFeedbackHelp">
+                  Select words in the translation to highlight what your comment is about (optional).
+                </span>}
+              </div> : null}
           </div>
-          {tab === 'comment' ?
+          {tab === 'style3' ?
+          <div className="translationFeedbackField">
+            <label htmlFor="translationFeedbackComment3">Comment</label>
+            <div className="translationFeedbackHelp">Tell us what could be better about this translation{highlight ? ', especially the words you highlighted' : ''}.</div>
+            <textarea id="translationFeedbackComment3" rows={6} value={comment3} maxLength={MAX_COMMENT_LEN}
+                      autoFocus onChange={e => setComment3(e.target.value)} />
+          </div> :
+          tab === 'comment' ?
           <div className="translationFeedbackField">
             <label htmlFor="translationFeedbackCommentOnly">Comment</label>
             <div className="translationFeedbackHelp">Tell us what could be better about this translation. You can copy it and quote the part you mean.</div>

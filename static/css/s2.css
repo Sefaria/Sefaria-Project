@@ -19767,6 +19767,29 @@ input.devPocSwitch:checked::after { transform: translateX(16px); }
 .translationFeedbackDialog .translationFeedbackReaderView sup {
   cursor: pointer;
 }
+/* Style 3: select words in the translation to highlight them */
+.translationFeedbackDialog .translationFeedbackReaderView.highlightable {
+  cursor: text;
+}
+.translationFeedbackDialog mark.tf3Highlight,
+.translationFeedbackHighlightText mark {
+  background-color: #FFF1B8;
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+.translationFeedbackHighlightBar {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+.translationFeedbackHighlightText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .translationFeedbackField .translationFeedbackLoading {
   color: var(--medium-grey);
   font-size: 14px;
