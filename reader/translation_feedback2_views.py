@@ -103,6 +103,13 @@ def rewrite_diff(fb):
     return mark_safe(html_diff(old, new))
 
 
+def rewrite_preview(fb):
+    """The LLM rewrite as safe HTML, for showing it the way readers would see it; None without a rewrite."""
+    from sefaria.model.text import AbstractTextRecord
+    rewrite = getattr(fb, "llm_rewrite", None)
+    return mark_safe(AbstractTextRecord.sanitize_text(rewrite) or "") if rewrite else None
+
+
 def _row(fb):
     user_id = getattr(fb, "user_id", None)
     decided_by, decided_at = fb.decider()
@@ -129,6 +136,8 @@ def _row(fb):
         "has_rewrite": fb.has_rewrite(),
         "part": part_label(fb),
         "rewrite_diff": rewrite_diff(fb),
+        "rewrite_html": rewrite_preview(fb),
+        "rewrite_dir": "rtl" if getattr(fb, "language", None) == "he" else "ltr",
         "status": fb.status_label(),
         "decided_by_label": user_label(decided_by) if decided_by else None,
         "decided_at": _format_time(decided_at),
@@ -143,6 +152,7 @@ COMMENT_ONLY_PAGE = {
     "intro": "Reader comments on AI translations, scored and rewritten by an LLM.",
     "api_base": "/api/translation-feedback2/",
     "show_highlight": False,
+    "rewrite_toggle": False,
     "empty": "No comments yet. Double-click a segment of a translation in the reader and use the Comment Only tab.",
 }
 

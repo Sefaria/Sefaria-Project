@@ -31,6 +31,7 @@ STYLE3_PAGE = {
     "intro": "Reader comments on AI translations, with the words the reader highlighted, scored and rewritten by an LLM.",
     "api_base": "/api/translation-feedback3/",
     "show_highlight": True,
+    "rewrite_toggle": True,
     "empty": "No comments yet. Double-click a segment of a translation in the reader and use the Style 3 tab.",
 }
 

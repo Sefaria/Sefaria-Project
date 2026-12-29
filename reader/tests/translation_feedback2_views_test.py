@@ -114,6 +114,8 @@ def test_dashboard_renders(records):
     assert html.count('data-action="accept"') == 1  # only the undecided row with a change
     assert html.count('data-action="reject"') == 4  # every row not accepted (CSS hides it on the rejected row)
     assert 'fetch("/api/translation-feedback2/"' in html
+    table = html.split("<table", 1)[1].split("</table>", 1)[0]
+    assert 'class="viewToggle"' not in table and "rewritePreview" not in table  # the Raw / Preview switch is TF3 only
 
 
 def _dashboard_html(logged_in=False):

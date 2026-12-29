@@ -141,6 +141,10 @@ def test_dashboard_shows_the_highlight(style3_text):
     assert "Nothing highlighted" in html and "&lt;i&gt;general&lt;/i&gt;" in html
     assert '<ins class="tf2Ins">radiance</ins>' in html
     assert 'fetch("/api/translation-feedback3/"' in html
+    # Raw / Preview switch: Raw (the diff) is pressed by default; Preview holds the rewrite as readers see it
+    assert 'data-view="raw" aria-pressed="true"' in html and 'data-view="preview" aria-pressed="false"' in html
+    preview = html.split('<div class="segment rewritePreview" dir="ltr">', 1)[1].split("</div>", 1)[0]
+    assert "<b>radiance</b>" in preview and "<ins" not in preview and '<i class="footnote">Or: pleasant.</i>' in preview
 
 
 def _render_plain(request, template_name, app_props=None, template_context=None, **kwargs):

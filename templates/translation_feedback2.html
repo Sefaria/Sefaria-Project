@@ -9,7 +9,7 @@
        A site banner already pads <body> (s2.css), so only the header needs clearing here. */
     html { scroll-padding-top: calc(var(--header-height, 60px) + 16px); }
     html:has(> body.hasBannerMessage #bannerMessage:not(.hidden)) { scroll-padding-top: calc(var(--header-height, 60px) + 136px); }
-    #translationFeedbackPage { max-width: 1400px; margin: 0 auto; padding: calc(var(--header-height, 60px) + 40px) 30px 80px; font-family: "Roboto", "Helvetica Neue", Helvetica, sans-serif; color: #333; }
+    #translationFeedbackPage { padding: calc(var(--header-height, 60px) + 40px) 24px 80px; font-family: "Roboto", "Helvetica Neue", Helvetica, sans-serif; color: #333; }
     #translationFeedbackPage h1 { font-family: "adobe-garamond-pro", "Crimson Text", Georgia, serif; font-size: 36px; font-weight: normal; margin: 0 0 6px; color: #000; }
     #translationFeedbackPage .subtitle { color: #666; font-size: 15px; margin-bottom: 16px; }
     #translationFeedbackPage .legend { margin-bottom: 16px; font-size: 14px; }
@@ -50,9 +50,19 @@
     #translationFeedbackPage .partLabel { color: #18345D; font-weight: 500; }
     #translationFeedbackPage .subtitle a { color: #18345D; }
     #translationFeedbackPage td.rewrite { min-width: 300px; max-width: 520px; }
-    #translationFeedbackPage .rewrite i.footnote { font-size: 12px; color: #666; }
-    #translationFeedbackPage .rewrite i.footnote::before { content: " ["; } #translationFeedbackPage .rewrite i.footnote::after { content: "]"; }
-    #translationFeedbackPage .rewrite sup { color: #18345D; }
+    #translationFeedbackPage .rewriteRaw i.footnote { font-size: 12px; color: #666; }
+    #translationFeedbackPage .rewriteRaw i.footnote::before { content: " ["; } #translationFeedbackPage .rewriteRaw i.footnote::after { content: "]"; }
+    #translationFeedbackPage .rewriteRaw sup { color: #18345D; }
+    /* TF3: Raw (diff) / Preview (as readers see it) switch for the LLM Rewrite column */
+    #translationFeedbackPage .viewToggle { display: inline-flex; margin-left: 8px; border: 1px solid #CCC; border-radius: 6px; overflow: hidden; vertical-align: middle; }
+    #translationFeedbackPage .viewToggle button { font: inherit; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border: 0; background: #fff; color: #666; cursor: pointer; }
+    #translationFeedbackPage .viewToggle button[aria-pressed=true] { background: #18345D; color: #fff; }
+    #translationFeedbackPage .rewritePreview { display: none; cursor: auto; font-family: var(--english-serif-font-family, "adobe-garamond-pro", Georgia, serif); font-size: 17px; line-height: 1.6; color: #000; }
+    #translationFeedbackPage .rewritePreview[dir=rtl] { font-family: var(--hebrew-serif-font-family, "Taamey Frank", serif); font-size: 20px; text-align: right; }
+    #translationFeedbackPage table.showPreview .rewritePreview { display: block; }
+    #translationFeedbackPage table.showPreview .rewriteRaw { display: none; }
+    #translationFeedbackPage .rewritePreview sup.footnote-marker { color: var(--inline-link-blue, #4B71B7); cursor: pointer; font-size: .6em; margin: 0 .2em; }
+    #translationFeedbackPage .rewritePreview i.footnote { display: none; font-size: .8em; margin: 0 .5em; color: #666; font-style: normal; }
     #translationFeedbackPage .noChange { color: #888; font-style: italic; }
     #translationFeedbackPage td.highlight { min-width: 200px; max-width: 320px; color: #555; }
     #translationFeedbackPage td.highlight mark { background: #FFF1B8; color: #000; padding: 0 2px; border-radius: 2px; }
@@ -141,7 +151,7 @@
                 <th>User</th>
                 <th>Comment</th>
                 {% if page.show_highlight %}<th>Highlight</th>{% endif %}
-                <th>LLM Rewrite</th>
+                <th>LLM Rewrite{% if page.rewrite_toggle %}<span class="viewToggle" role="group" aria-label="How to show the rewrite"><button type="button" data-view="raw" aria-pressed="true" title="The rewrite with its changes marked">Raw</button><button type="button" data-view="preview" aria-pressed="false" title="The rewrite as readers would see it">Preview</button></span>{% endif %}</th>
                 <th data-sort-key="grade"><button type="button" class="sortHeader" data-sort="grade">LLM Assessment <span class="sortArrow" aria-hidden="true">&#8597;</span></button></th>
                 <th>LLM Note</th>
                 <th>Status</th>
@@ -162,7 +172,7 @@
                 {% if page.show_highlight %}<td class="highlight">{% if row.highlight %}<span class="highlightContext">{{ row.highlight.0 }}<mark>{{ row.highlight.1 }}</mark>{{ row.highlight.2 }}</span>{% else %}<span class="noChange">Nothing highlighted</span>{% endif %}</td>{% endif %}
                 <td class="rewrite">
                     {% if not row.assessment %}<span class="pending">pending</span>
-                    {% elif row.has_rewrite %}<div class="diff">{{ row.rewrite_diff }}</div>
+                    {% elif row.has_rewrite %}<div class="diff rewriteRaw">{{ row.rewrite_diff }}</div>{% if page.rewrite_toggle %}<div class="segment rewritePreview" dir="{{ row.rewrite_dir }}"><p class="segmentText"><span class="contentSpan translation">{{ row.rewrite_html }}</span></p></div>{% endif %}
                     {% elif row.rewrite_diff %}<span class="noChange">No change proposed</span>
                     {% else %}&mdash;{% endif %}
                 </td>
@@ -287,6 +297,7 @@
         if (user) { params.set("user", userInput.value.trim()); }
         if (statuses.length) { params.set("status", statuses.join(",")); }
         if (sort.key !== "date" || sort.dir !== "desc") { params.set("sort", sort.key + "-" + sort.dir); }
+        if (table.classList.contains("showPreview")) { params.set("rewrite", "preview"); }
         var qs = params.toString();
         var path = location.pathname + (qs ? "?" + qs : "");
         try { history.replaceState(null, "", path); } catch (e) {}
@@ -305,7 +316,26 @@
         statusBoxes.forEach(function(b) { b.checked = statuses.indexOf(b.value) !== -1; });
         var s = (params.get("sort") || "").split("-");
         if (DEFAULT_DIR[s[0]] && (s[1] === "asc" || s[1] === "desc")) { sort = {key: s[0], dir: s[1]}; }
+        setRewriteView(params.get("rewrite") === "preview" ? "preview" : "raw");
     }
+
+    // TF3: show the LLM rewrite as a diff (Raw, the default) or as readers would see it (Preview)
+    function setRewriteView(view) {
+        table.classList.toggle("showPreview", view === "preview");
+        table.querySelectorAll(".viewToggle button").forEach(function(b) {
+            b.setAttribute("aria-pressed", b.dataset.view === view ? "true" : "false");
+        });
+    }
+    table.querySelectorAll(".viewToggle button").forEach(function(b) {
+        b.addEventListener("click", function() { setRewriteView(b.dataset.view); applyFilters(); });
+    });
+    // In Preview, footnote markers open and close their note, as in the reader
+    tbody.addEventListener("click", function(e) {
+        var sup = e.target.closest(".rewritePreview sup");
+        if (!sup) { return; }
+        var note = sup.nextElementSibling;
+        if (note && note.matches("i.footnote")) { note.style.display = note.style.display === "inline" ? "none" : "inline"; }
+    });
 
     table.querySelectorAll(".sortHeader").forEach(function(button) {
         button.addEventListener("click", function() {
