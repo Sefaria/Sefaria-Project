@@ -49,3 +49,7 @@ The `Feature Spec Lock` pipeline (`feature-spec-lock.yaml`) runs on every PR. It
 ## Commit pushed to a Shortcut story branch that changes behavior specs
 
 The `BDD step stubs` pipeline (`bdd-stubs.yaml`) runs when a push to a story branch (`feature/`, `feat/`, `chore/`, `bug/`, `fix/`, `hotfix/` or `design/`, then `sc-<id>`) changes `e2e-tests/feature-specs/features/`. It writes a step-definition stub for every spec sentence that has no step yet (`build/ci/bdd-stubs/generate-step-stubs.cjs`) and commits them to the same branch as `github-actions[bot]`, so the engineer receives a branch whose new scenarios fail with "Step not implemented yet". It only touches `e2e-tests/feature-specs/steps/`. Its push doesn't trigger other workflows. Process: `e2e-tests/feature-specs/README.md`, "Step stubs".
+
+## Every day at 06:00 UTC
+
+The `Mobile Offline Library Check` pipeline (`mobile-offline-library-check.yaml`) checks how old the mobile app's offline library files on `readonly.sefaria.org` are (`build/ci/check_mobile_offline_library.py`). They are rebuilt weekly by the mobile content server. If they are more than 8 days old, or can't be checked, the run fails and posts to Slack in #engineering-signal. To test the alert, run it manually with `max_age_days` set to `0`.

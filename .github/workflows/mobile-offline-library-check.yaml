@@ -1,0 +1,34 @@
+---
+name: Mobile Offline Library Check
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      max_age_days:
+        description: 'Alert when the files are older than this many days (use 0 to test the alert)'
+        default: '8'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the age of the published files
+        id: check
+        env:
+          MAX_AGE_DAYS: ${{ inputs.max_age_days || '8' }}
+        run: python3 build/ci/check_mobile_offline_library.py
+      - name: Alert Slack
+        if: failure()
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_TEST_FAILURE_WEBHOOK_URL }}
+          PROBLEMS: ${{ steps.check.outputs.problems }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg text ":warning: The mobile app's offline library is out of date: ${PROBLEMS:-the check itself failed}. The weekly export on the mobile content server has probably failed; look for a traceback in its logs from Saturday 00:00 UTC. <$RUN_URL|Check run>" '{text: $text}' |
+            curl --fail --silent --show-error -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"
