@@ -253,21 +253,39 @@ authService:
     semantic: ["/api/knn-search"]
   rateLimit:
     enabled: false          # needs the controller's rateLimit.backend (infrastructure repo) and Envoy Gateway >= 1.9
-    retryAfterSeconds: 60
+    # One general counter per caller (per project when keyed, per client IP on /api/ when anonymous), plus the
+    # semantic-search monthly cap per project (decided 2026-12-20; see the wiki page
+    # projects/api-key-program/phase-2/choices-and-reasons). Rule order is append-only: counter keys
+    # include the rule index. Retry-After and x-ratelimit-* on a 429 are computed by Envoy Gateway (1.10), not set here;
+    # the 429 JSON body comes from a Lua rewrite in the EnvoyExtensionPolicy so those headers survive.
+    # The 429 body is {"error", "code": "rate_limited", "help"}. It carries no project, tier or meter because the Lua
+    # response handler cannot read the request headers.
+    # shadowMode: count and report every rule without refusing anything. The chart default is off; prod's env file
+    # turns it on when rate limiting is first enabled there. envoyproxy/ratelimit ignores shadow mode for limits the
+    # request supplies (fromMetadata), so while this is true the keyed rules use shadowKeyedPerMinute and
+    # shadowKeyedMonthly below instead of the per-tier limits.
+    shadowMode: false
+    # Used only while shadowMode is true, because envoyproxy/ratelimit ignores shadow mode for request-supplied limits
+    # (fromMetadata), see wiki projects/api-key-program/phase-2/choices-and-reasons. Set them at or above the highest
+    # tier so the shadow data shows who would cross it.
+    shadowKeyedPerMinute: 6000
+    shadowKeyedMonthly: 1000000
     # Per-rule x-ratelimit-* response headers (DraftVersion03). Needs Envoy Gateway >= 1.9.
     headers: false
     # The limit of a keyed request comes from its project's tier (api_tier, api_tier_meter_limit) through ext_authz
     # dynamic metadata, so a tier limit changes without a deploy. The numbers below are the static fallbacks Envoy
-    # uses when the auth service is down (fail-open) or sends no metadata. Test-sized placeholders; production
-    # numbers come from the tier tables.
+    # uses when the auth service is down (fail-open) or sends no metadata: the developer tier's starting numbers
+    # (agreed with Daniel on 2026-12-21, to revisit with the shadow-mode data). Production numbers come from the tier tables.
     defaults:
-      perMinutePerProject: 60
+      perMinutePerProject: 600
       monthlyPerProject: 100000
     # Rules 3 and 4 (per client IP) count only requests under this path prefix: pages, /static/ and other assets are not
     # rate limited. Rules 1 and 2 count keyed requests wherever they go.
     apiPathPrefix: /api/
-    anonymousPerIP: 20       # anonymous: best-effort per client IP
-    anonymousShared: 40      # anything with a missing or unknown tier, at the anonymous limits
+    # Starting numbers agreed with Daniel on 2026-12-21: high, because schools and offices share one IP. The live
+    # check (tests/ratelimit_live_check.sh) needs test-sized values on its cauldron instead (anonymousPerIP 20).
+    anonymousPerIP: 300      # anonymous: best-effort per client IP
+    anonymousShared: 300     # anything with a missing or unknown tier, at the anonymous limits
   # Adds sefariaProject, sefariaTier and sefariaAuthResult to the nginx access log, next to the caller-classification fields.
   nginxLogFields: true
   monitoring:
