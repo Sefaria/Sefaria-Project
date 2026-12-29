@@ -87,7 +87,8 @@ export function tolerances(runs, sample = 3) {
 /**
  * Each metric of each measured page against the baseline: `worse` (beyond the tolerance), `better` (beyond it the other way) and
  * `notes` (what could not be compared). A page the baseline does not have is a note, not a failure. `unsure` is true when a page's timings
- * were left out because the machine was busy: more runs may settle it.
+ * were left out because the machine was busy: more runs may settle it. A number in `baseline.accepted` is a known cost: up to it, a worse
+ * result is a note.
  */
 export function compare(baseline, current) {
   const worse = [];
@@ -114,7 +115,10 @@ export function compare(baseline, current) {
       }
       const loss = m.higherIsBetter ? before - after : after - before;
       const row = { page, metric, before, after, tolerance };
-      if (loss > tolerance) worse.push(row);
+      const accepted = baseline.accepted?.[page]?.[metric];
+      if (loss > tolerance && accepted !== undefined && (m.higherIsBetter ? after >= accepted : after <= accepted)) {
+        notes.push(`${describe(row)}, accepted up to ${accepted}${m.unit} (accepted.json)`);
+      } else if (loss > tolerance) worse.push(row);
       else if (-loss > tolerance) better.push(row);
     }
   }

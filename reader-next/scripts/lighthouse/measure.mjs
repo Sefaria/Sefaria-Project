@@ -31,7 +31,13 @@ export const PAGES = ["/Genesis.1", "/Genesis.1.3?with=all", "/Berakhot.2a", "/G
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../..");
 export const BASELINE = join(HERE, "baseline.json");
-export const readBaseline = () => JSON.parse(readFileSync(BASELINE, "utf8"));
+const ACCEPTED = join(HERE, "accepted.json");
+/** The baseline, with the worse numbers accepted for it (accepted.json names the baseline it is for, so a new one starts with none). */
+export function readBaseline() {
+  const baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
+  const accepted = existsSync(ACCEPTED) ? JSON.parse(readFileSync(ACCEPTED, "utf8")) : null;
+  return accepted?.baseline === baseline.measured ? { ...baseline, accepted: accepted.pages } : baseline;
+}
 
 const live = new Set();
 

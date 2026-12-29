@@ -248,7 +248,8 @@ whoever reviews performance) should approve every change to `baseline.json`; a C
 API on the page's own origin, replayed from the cassette), runs Lighthouse's phone profile three times on each of five pages and
 compares the medians with `scripts/lighthouse/baseline.json`. Each page's tolerance comes from how much its own ten baseline runs differed.
 Local only, not in CI. A Claude Code Stop hook (`.claude/hooks/reader-lighthouse.sh`) runs it on three of the pages when a turn changed
-the reader, and tells the agent what got slower; `READER_LIGHTHOUSE_HOOK=0` switches that off. Rewrite the baseline
+the reader in a checkout of the `reader-next` branch, and tells the agent what got slower; `scripts/lighthouse/accepted.json` holds the
+costs accepted for the current baseline; `READER_LIGHTHOUSE_HOOK=0` switches that off. Rewrite the baseline
 (`--write --runs 10`) only for a deliberate change, on an otherwise idle machine.
 
 ## Sign-in (the ported AuthPage)

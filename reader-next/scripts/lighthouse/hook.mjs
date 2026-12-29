@@ -10,6 +10,8 @@
 // reported once per state of the files. After a report the agent's next stop has `stop_hook_active` set and passes at once; whatever
 // the agent changed is measured when the following turn ends.
 //
+// It runs only in a checkout of the reader-next branch itself: other branches, and a detached HEAD, are left alone.
+//
 // READER_LIGHTHOUSE_HOOK=0 switches it off. READER_LIGHTHOUSE_HOOK_BUDGET=<seconds> changes how long it may take (default 300).
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -105,10 +107,14 @@ function pass(note) {
   return 0;
 }
 
+/** Is this the branch the check is for? ("" is a detached HEAD.) */
+export const runsOn = (branch) => branch === "reader-next";
+
 async function main() {
   if (process.env.READER_LIGHTHOUSE_HOOK === "0") return 0;
   const input = JSON.parse(readFileSync(0, "utf8") || "{}");
   if (input.stop_hook_active) return 0;
+  if (!runsOn(git("branch", "--show-current").trim())) return 0;
 
   const files = inputHashes();
   const hash = hashOf(files);

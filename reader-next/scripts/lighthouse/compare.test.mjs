@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compare, describe, median, medianRun, METRICS, readReport, tolerances } from "./compare.mjs";
 import { encodingFor } from "./front.mjs";
-import { changedFiles, hashOf, message, settled } from "./hook.mjs";
+import { changedFiles, hashOf, message, runsOn, settled } from "./hook.mjs";
 import { rounds } from "./measure.mjs";
 
 const run = (over = {}) => ({ score: 67, fcp: 4400, lcp: 5900, tbt: 100, si: 4400, cls: 0.001, bytes: 1_700_000, jsBytes: 640_000, cssBytes: 76_000, requests: 148, cpu: 3000, ...over });
@@ -79,6 +79,20 @@ test("the hook's early exit: a busy first run settles nothing, though its timing
   const slow = { lcp: 6500, score: 62 };
   assert.deepEqual(await hookOn({ ...slow, cpu: 1000 }, slow, slow), { runs: 3, worse: ["score", "lcp"] });
   assert.deepEqual(await hookOn({ lcp: 9000, score: 40, cpu: 1000 }, {}, {}), { runs: 3, worse: [] });
+});
+
+test("an accepted cost is a note up to its number, and worse beyond it", () => {
+  const base = { ...baseline(), accepted: { "/a": { tbt: 600, score: 60 } } };
+  const within = compare(base, now({ tbt: 600, score: 60 }));
+  assert.deepEqual(within.worse, []);
+  assert.match(within.notes.join(), /TBT: 100 ms → 600 ms .*accepted up to 600 ms/);
+  assert.deepEqual(metrics(compare(base, now({ tbt: 601, score: 59 })).worse), ["score", "tbt"]);
+  assert.deepEqual(metrics(compare(base, now({ tbt: 600, lcp: 8000 })).worse), ["lcp"]);
+});
+
+test("the hook runs on the reader-next branch only", () => {
+  assert.equal(runsOn("reader-next"), true);
+  for (const other of ["master", "claude/reader-next-fix", ""]) assert.equal(runsOn(other), false);
 });
 
 test("a page the baseline does not have is a note, not a failure", () => {

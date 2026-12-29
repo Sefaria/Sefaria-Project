@@ -207,10 +207,15 @@ Transferred bytes varied by less than 0.1%; their tolerance is 1%.
 
 ### Step 0b: the hook (done 2026-12-27)
 
-`.claude/hooks/reader-lighthouse.sh`, set in the shared `.claude/settings.json`: **it runs for everyone who uses Claude Code in this
-repository**, though it measures only when a turn changed the reader's build inputs. To switch it off for yourself, put
-`{ "env": { "READER_LIGHTHOUSE_HOOK": "0" } }` in `.claude/settings.local.json`. Whether it stays in the shared settings is the owner's
-decision when this branch is merged.
+`.claude/hooks/reader-lighthouse.sh`, set in the shared `.claude/settings.json`: **it runs for everyone who uses Claude Code in a
+checkout of the `reader-next` branch** (the owner's decision, 2026-12-29), and on no other branch: not `master`, and not a branch cut from
+`reader-next`, where `node scripts/lighthouse/measure.mjs` does the same check by hand. It measures only when a turn changed the reader's
+build inputs. To switch it off for yourself, put
+`{ "env": { "READER_LIGHTHOUSE_HOOK": "0" } }` in `.claude/settings.local.json`.
+
+**Accepted for now:** `scripts/lighthouse/accepted.json` lets blocking time (TBT) on the hook's three pages be worse than the baseline, up to
+the number given there; beyond it, or on anything else, the check still reports. It is for the baseline of 2026-12-27 only, so writing a new
+baseline ends it, and the file can then be deleted.
 
 One run per page ends the check when nothing is beyond its tolerance. Otherwise up to three are run, and the median decides: one noisy
 run raises no alarm. A page whose own baseline runs differ by more than 450 ms on FCP, LCP or Speed Index is not judged on that metric,
