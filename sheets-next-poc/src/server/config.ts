@@ -26,9 +26,12 @@ export function django(path: string, who: Caller): Promise<{ status: number; typ
   });
 }
 
-/** Only staff may edit. Django's admin home answers 200 to staff and redirects everybody else, so any other answer is a no. */
+/**
+ * Only staff may edit. This staff-only API answers 200 to staff and 401 or 403 to everybody else, on every host, so any
+ * other answer is a no. (Django's admin site is no use here: each environment keeps it at its own private path.)
+ */
 export async function mayEdit(who: Caller): Promise<boolean> {
   if (LOCAL) return true;
   if (!DJANGO || !/(^|;\s*)sessionid=/.test(who.cookie)) return false;
-  return (await django('/admin/', { ...who, cookie: /(?:^|;\s*)(sessionid=[^;]*)/.exec(who.cookie)![1] })).status === 200;
+  return (await django('/api/admin/topic-prompts?limit=1', { ...who, cookie: /(?:^|;\s*)(sessionid=[^;]*)/.exec(who.cookie)![1] })).status === 200;
 }

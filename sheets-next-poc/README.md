@@ -28,7 +28,8 @@ this branch. Then open `https://<cauldron>/sheets-next/` on its `www` or `voices
 
 - Sheets and library texts come from the cauldron's own Django, with the visitor's own login, so it has the sheets that
   cauldron has.
-- Anyone who can open the cauldron can read. Editing needs a staff login there: the server asks Django's `/admin/`.
+- Anyone who can open the cauldron can read. Editing needs a staff login there: the server asks Django's
+  staff-only `/api/admin/topic-prompts`.
 - Edits are files on the pod, never Mongo, and are lost when the pod restarts. Run one pod only.
 - `npm run build && node test/deployed.mjs` checks this setup locally with stand-ins for nginx and Django.
 

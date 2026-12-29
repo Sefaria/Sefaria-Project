@@ -14,7 +14,8 @@ const django = createServer((q, r) => {
   if (q.url !== '/api/index') asked.push(q.headers.host); // that one goes to the public library
   const json = (o) => r.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(o));
   if (!up) return r.writeHead(502).end();
-  if (q.url === '/admin/') return q.headers.cookie === STAFF ? r.writeHead(200).end('admin') : r.writeHead(302, { location: '/admin/login/' }).end();
+  // As on a real cauldron: 401 to visitors, 403 to members. /admin/ is a 404 there, because the admin site's path is private.
+  if (q.url === '/api/admin/topic-prompts?limit=1') return q.headers.cookie === STAFF ? json({ results: [] }) : r.writeHead(q.headers.cookie ? 403 : 401).end();
   if (q.url.startsWith(`/api/sheets/${ID}?`)) return r.writeHead(200, { 'content-type': 'application/json' }).end(readFileSync(join(root, `data/legacy/${ID}.json`)));
   if (q.url.startsWith('/api/sheets/')) return json({ error: `Couldn't find sheet with id` });
   if (q.url.startsWith('/api/texts/')) return json({ ref: 'Genesis 1:1', heRef: 'בראשית א׳:א׳', text: 'In the beginning', he: 'בראשית' });
