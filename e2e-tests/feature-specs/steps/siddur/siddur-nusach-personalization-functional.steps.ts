@@ -193,7 +193,8 @@ Then('I am asked to log in or sign up', async ({ visitor }) => {
   });
 });
 
-When('I log in', async ({ visitor }) => {
+// Currently Learning also says "I log in", going to the login page itself, so each feature has its own by tag.
+When('I log in', { tags: '@sc-49312' }, async ({ visitor }) => {
   // The login My Siddur asked for: it saves the choice on the test account, so this holds the account.
   await accountLock(visitor);
   const pm = await visitor.pm();
