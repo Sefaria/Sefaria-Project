@@ -17,6 +17,7 @@ from sefaria.model.translation_feedback3 import (
     TranslationFeedback3,
     TranslationFeedback3Set,
     highlight_context,
+    highlight_html,
     marked_text,
     resolve_highlight,
 )
@@ -44,6 +45,13 @@ class TestHighlight:
     def test_resolve_rejects(self, bad):
         with pytest.raises(InputError):
             resolve_highlight(bad, SEGMENT_EN)  # {3, 4} is a single space: nothing visible highlighted
+
+    def test_highlight_html_marks_text_without_breaking_tags(self):
+        start = VISIBLE.index("the light,")
+        out = highlight_html(SEGMENT_EN, start, start + len("the light"))
+        assert out.startswith('And God saw <mark class="tf3Highlight">the </mark><b><mark class="tf3Highlight">light</mark></b>, that')
+        assert '<i class="footnote">Or: pleasant.</i>' in out
+        assert highlight_html(SEGMENT_EN) == SEGMENT_EN
 
     def test_marked_text(self):
         start = VISIBLE.index("light")
@@ -136,14 +144,23 @@ def test_dashboard_shows_the_highlight(style3_text):
     with patch("sefaria.helper.llm.translation_feedback3.assess_stale_in_background"), \
          patch("reader.views.render_template", _render_plain):
         html = views.translation_feedback3_dashboard(request).content.decode()
-    assert "Translation Feedback 3: Style 3" in html and "<th>Highlight</th>" in html
+    assert "Translation Feedback 3: Style 3" in html and "<th>Highlight<label" in html
     assert "And God saw the <mark>light</mark>, that it was good" in html
     assert "Nothing highlighted" in html and "&lt;i&gt;general&lt;/i&gt;" in html
     assert '<ins class="tf2Ins">radiance</ins>' in html
     assert 'fetch("/api/translation-feedback3/"' in html
+    # TF3 layout: short date with the full time on hover, Source / Full segment switches (off), narrow score, full notes
+    assert '<table id="tfTable" class="style3">' in html
+    assert f'title="{views._format_time(fb.created)}">{views._format_time(fb.created)[:10]}</td>' in html
+    assert 'id="tfShowSource"> Source</label>' in html and 'id="tfShowSegment"> Full segment</label>' in html
+    assert 'id="tfShowSource" checked' not in html and 'id="tfShowSegment" checked' not in html
+    assert '<div class="sourceText" dir="rtl" lang="he">' + SEGMENT_HE + "</div>" in html
+    assert '<mark class="tf3Highlight">light</mark>' in html.split('class="segment readerStyle segmentFull"', 1)[1]
+    assert "LLM Score" in html and "LLM Assessment" not in html
+    assert '<div class="noteFull">Ok.</div>' in html and 'class="noteToggle"' not in html
     # Raw / Preview switch: Raw (the diff) is pressed by default; Preview holds the rewrite as readers see it
     assert 'data-view="raw" aria-pressed="true"' in html and 'data-view="preview" aria-pressed="false"' in html
-    preview = html.split('<div class="segment rewritePreview" dir="ltr">', 1)[1].split("</div>", 1)[0]
+    preview = html.split('<div class="segment readerStyle rewritePreview" dir="ltr">', 1)[1].split("</div>", 1)[0]
     assert "<b>radiance</b>" in preview and "<ins" not in preview and '<i class="footnote">Or: pleasant.</i>' in preview
 
 

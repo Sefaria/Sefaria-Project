@@ -57,12 +57,25 @@
     #translationFeedbackPage .viewToggle { display: inline-flex; margin-left: 8px; border: 1px solid #CCC; border-radius: 6px; overflow: hidden; vertical-align: middle; }
     #translationFeedbackPage .viewToggle button { font: inherit; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border: 0; background: #fff; color: #666; cursor: pointer; }
     #translationFeedbackPage .viewToggle button[aria-pressed=true] { background: #18345D; color: #fff; }
-    #translationFeedbackPage .rewritePreview { display: none; cursor: auto; font-family: var(--english-serif-font-family, "adobe-garamond-pro", Georgia, serif); font-size: 17px; line-height: 1.6; color: #000; }
-    #translationFeedbackPage .rewritePreview[dir=rtl] { font-family: var(--hebrew-serif-font-family, "Taamey Frank", serif); font-size: 20px; text-align: right; }
+    #translationFeedbackPage .readerStyle { cursor: auto; font-family: var(--english-serif-font-family, "adobe-garamond-pro", Georgia, serif); font-size: 17px; line-height: 1.6; color: #000; }
+    #translationFeedbackPage .readerStyle[dir=rtl] { font-family: var(--hebrew-serif-font-family, "Taamey Frank", serif); font-size: 20px; text-align: right; }
+    #translationFeedbackPage .readerStyle sup.footnote-marker { color: var(--inline-link-blue, #4B71B7); cursor: pointer; font-size: .6em; margin: 0 .2em; }
+    #translationFeedbackPage .readerStyle i.footnote { display: none; font-size: .8em; margin: 0 .5em; color: #666; font-style: normal; }
+    #translationFeedbackPage .readerStyle mark.tf3Highlight { background: #FFF1B8; color: inherit; padding: 0 1px; border-radius: 2px; }
+    #translationFeedbackPage .rewritePreview { display: none; }
     #translationFeedbackPage table.showPreview .rewritePreview { display: block; }
     #translationFeedbackPage table.showPreview .rewriteRaw { display: none; }
-    #translationFeedbackPage .rewritePreview sup.footnote-marker { color: var(--inline-link-blue, #4B71B7); cursor: pointer; font-size: .6em; margin: 0 .2em; }
-    #translationFeedbackPage .rewritePreview i.footnote { display: none; font-size: .8em; margin: 0 .5em; color: #666; font-style: normal; }
+    /* TF3 layout */
+    #translationFeedbackPage .headToggle { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 11px; font-weight: normal; letter-spacing: 0; text-transform: none; color: #666; cursor: pointer; }
+    #translationFeedbackPage table.style3 td.date { width: 84px; white-space: nowrap; }
+    #translationFeedbackPage table.style3 th.rewriteHead { width: 25%; }
+    #translationFeedbackPage table.style3 th.scoreHead, #translationFeedbackPage table.style3 td.assessment { width: 52px; }
+    #translationFeedbackPage table.style3 th.scoreHead, #translationFeedbackPage table.style3 th.scoreHead .sortHeader { white-space: normal; text-align: center; }
+    #translationFeedbackPage .sourceText { display: none; margin-top: 8px; font-family: var(--hebrew-serif-font-family, "Taamey Frank", serif); font-size: 18px; line-height: 1.5; color: #000; text-align: right; }
+    #translationFeedbackPage table.showSource .sourceText { display: block; }
+    #translationFeedbackPage .segmentFull { display: none; font-size: 16px; }
+    #translationFeedbackPage table.showSegment .segmentFull { display: block; }
+    #translationFeedbackPage table.showSegment .highlightSnippet { display: none; }
     #translationFeedbackPage .noChange { color: #888; font-style: italic; }
     #translationFeedbackPage td.highlight { min-width: 200px; max-width: 320px; color: #555; }
     #translationFeedbackPage td.highlight mark { background: #FFF1B8; color: #000; padding: 0 2px; border-radius: 2px; }
@@ -143,16 +156,16 @@
     </form>
 
     <div class="tableWrap">
-    <table id="tfTable">
+    <table id="tfTable"{% if page.style3 %} class="style3"{% endif %}>
         <thead>
             <tr>
                 <th data-sort-key="date" aria-sort="descending"><button type="button" class="sortHeader" data-sort="date">Date <span class="sortArrow" aria-hidden="true">&darr;</span></button></th>
-                <th>Ref</th>
+                <th>Ref{% if page.style3 %}<label class="headToggle"><input type="checkbox" id="tfShowSource"> Source</label>{% endif %}</th>
                 <th>User</th>
                 <th>Comment</th>
-                {% if page.show_highlight %}<th>Highlight</th>{% endif %}
-                <th>LLM Rewrite{% if page.rewrite_toggle %}<span class="viewToggle" role="group" aria-label="How to show the rewrite"><button type="button" data-view="raw" aria-pressed="true" title="The rewrite with its changes marked">Raw</button><button type="button" data-view="preview" aria-pressed="false" title="The rewrite as readers would see it">Preview</button></span>{% endif %}</th>
-                <th data-sort-key="grade"><button type="button" class="sortHeader" data-sort="grade">LLM Assessment <span class="sortArrow" aria-hidden="true">&#8597;</span></button></th>
+                {% if page.show_highlight %}<th>Highlight{% if page.style3 %}<label class="headToggle"><input type="checkbox" id="tfShowSegment"> Full segment</label>{% endif %}</th>{% endif %}
+                <th class="rewriteHead">LLM Rewrite{% if page.rewrite_toggle %}<span class="viewToggle" role="group" aria-label="How to show the rewrite"><button type="button" data-view="raw" aria-pressed="true" title="The rewrite with its changes marked">Raw</button><button type="button" data-view="preview" aria-pressed="false" title="The rewrite as readers would see it">Preview</button></span>{% endif %}</th>
+                <th data-sort-key="grade" class="scoreHead"><button type="button" class="sortHeader" data-sort="grade">{% if page.style3 %}LLM Score{% else %}LLM Assessment{% endif %} <span class="sortArrow" aria-hidden="true">&#8597;</span></button></th>
                 <th>LLM Note</th>
                 <th>Status</th>
             </tr>
@@ -160,19 +173,20 @@
         <tbody>
         {% for row in rows %}
             <tr data-id="{{ row.id }}" data-created="{{ row.created }}" data-grade="{{ row.grade }}" data-grade-rank="{{ row.grade_rank }}" data-user="{{ row.user_label }}" data-status="{{ row.status }}" data-search="{{ row.search_text }}">
-                <td class="date">{{ row.date }}</td>
+                {% if page.style3 %}<td class="date" title="{{ row.date }}">{{ row.date_short }}</td>{% else %}<td class="date">{{ row.date }}</td>{% endif %}
                 <td class="ref">
                     {% if row.reader_url %}<a href="{{ row.reader_url }}" target="_blank">{{ row.ref }}</a>{% else %}{{ row.ref }}{% endif %}
                     <span class="small">{{ row.version_title }}</span>
                     {% if row.part %}<span class="small partLabel">subsegment {{ row.part }}</span>{% endif %}
                     {% if row.history_url %}<span class="small"><a href="{{ row.history_url }}" target="_blank">history</a></span>{% endif %}
+                    {% if page.style3 %}<div class="sourceText" dir="rtl" lang="he">{{ row.source }}</div>{% endif %}
                 </td>
                 <td class="user">{{ row.user_label }}</td>
                 <td class="comment">{{ row.comment }}</td>
-                {% if page.show_highlight %}<td class="highlight">{% if row.highlight %}<span class="highlightContext">{{ row.highlight.0 }}<mark>{{ row.highlight.1 }}</mark>{{ row.highlight.2 }}</span>{% else %}<span class="noChange">Nothing highlighted</span>{% endif %}</td>{% endif %}
+                {% if page.show_highlight %}<td class="highlight"><div class="highlightSnippet">{% if row.highlight %}<span class="highlightContext">{{ row.highlight.0 }}<mark>{{ row.highlight.1 }}</mark>{{ row.highlight.2 }}</span>{% else %}<span class="noChange">Nothing highlighted</span>{% endif %}</div>{% if page.style3 %}<div class="segment readerStyle segmentFull"><p class="segmentText"><span class="contentSpan translation">{{ row.segment_html }}</span></p></div>{% endif %}</td>{% endif %}
                 <td class="rewrite">
                     {% if not row.assessment %}<span class="pending">pending</span>
-                    {% elif row.has_rewrite %}<div class="diff rewriteRaw">{{ row.rewrite_diff }}</div>{% if page.rewrite_toggle %}<div class="segment rewritePreview" dir="{{ row.rewrite_dir }}"><p class="segmentText"><span class="contentSpan translation">{{ row.rewrite_html }}</span></p></div>{% endif %}
+                    {% elif row.has_rewrite %}<div class="diff rewriteRaw">{{ row.rewrite_diff }}</div>{% if page.rewrite_toggle %}<div class="segment readerStyle rewritePreview" dir="{{ row.rewrite_dir }}"><p class="segmentText"><span class="contentSpan translation">{{ row.rewrite_html }}</span></p></div>{% endif %}
                     {% elif row.rewrite_diff %}<span class="noChange">No change proposed</span>
                     {% else %}&mdash;{% endif %}
                 </td>
@@ -183,7 +197,7 @@
                         <span class="pending">pending</span>
                     {% endif %}
                 </td>
-                <td class="note">{% if row.note %}<div class="noteText">{{ row.note }}</div><button type="button" class="noteToggle" aria-expanded="false" hidden>Show all</button>{% elif not row.assessment %}<span class="pending">pending</span>{% endif %}</td>
+                <td class="note">{% if row.note %}{% if page.style3 %}<div class="noteFull">{{ row.note }}</div>{% else %}<div class="noteText">{{ row.note }}</div><button type="button" class="noteToggle" aria-expanded="false" hidden>Show all</button>{% endif %}{% elif not row.assessment %}<span class="pending">pending</span>{% endif %}</td>
                 <td class="status">
                     <span class="statusLabel">{% if row.status == "accepted" %}&#10003; Accepted{% elif row.status == "rejected" %}&#10007; Rejected{% else %}Undecided{% endif %}</span>
                     <span class="small decidedBy">{% if row.status != "undecided" and row.decided_by_label %}by {{ row.decided_by_label }}{% if row.decided_at %}, {{ row.decided_at }}{% endif %}{% endif %}</span>
@@ -298,6 +312,8 @@
         if (statuses.length) { params.set("status", statuses.join(",")); }
         if (sort.key !== "date" || sort.dir !== "desc") { params.set("sort", sort.key + "-" + sort.dir); }
         if (table.classList.contains("showPreview")) { params.set("rewrite", "preview"); }
+        if (table.classList.contains("showSource")) { params.set("source", "1"); }
+        if (table.classList.contains("showSegment")) { params.set("segment", "1"); }
         var qs = params.toString();
         var path = location.pathname + (qs ? "?" + qs : "");
         try { history.replaceState(null, "", path); } catch (e) {}
@@ -317,7 +333,22 @@
         var s = (params.get("sort") || "").split("-");
         if (DEFAULT_DIR[s[0]] && (s[1] === "asc" || s[1] === "desc")) { sort = {key: s[0], dir: s[1]}; }
         setRewriteView(params.get("rewrite") === "preview" ? "preview" : "raw");
+        setSwitch(sourceSwitch, "showSource", params.get("source") === "1");
+        setSwitch(segmentSwitch, "showSegment", params.get("segment") === "1");
     }
+
+    // TF3: header checkboxes that show each row's source, and the full segment in the Highlight column
+    var sourceSwitch = document.getElementById("tfShowSource");
+    var segmentSwitch = document.getElementById("tfShowSegment");
+    function setSwitch(box, cls, on) {
+        if (!box) { return; }
+        box.checked = on;
+        table.classList.toggle(cls, on);
+    }
+    [[sourceSwitch, "showSource"], [segmentSwitch, "showSegment"]].forEach(function(pair) {
+        if (!pair[0]) { return; }
+        pair[0].addEventListener("change", function() { setSwitch(pair[0], pair[1], pair[0].checked); applyFilters(); });
+    });
 
     // TF3: show the LLM rewrite as a diff (Raw, the default) or as readers would see it (Preview)
     function setRewriteView(view) {
@@ -329,9 +360,9 @@
     table.querySelectorAll(".viewToggle button").forEach(function(b) {
         b.addEventListener("click", function() { setRewriteView(b.dataset.view); applyFilters(); });
     });
-    // In Preview, footnote markers open and close their note, as in the reader
+    // In reader-style blocks (Preview, Full segment), footnote markers open and close their note, as in the reader
     tbody.addEventListener("click", function(e) {
-        var sup = e.target.closest(".rewritePreview sup");
+        var sup = e.target.closest(".readerStyle sup");
         if (!sup) { return; }
         var note = sup.nextElementSibling;
         if (note && note.matches("i.footnote")) { note.style.display = note.style.display === "inline" ? "none" : "inline"; }

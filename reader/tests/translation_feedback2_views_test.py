@@ -105,7 +105,7 @@ def test_dashboard_renders(records):
     records()  # pending
     html = _dashboard_html(logged_in=True)
     assert "Translation Feedback 2: Comment Only" in html and 'href="/translation-feedback"' in html
-    assert "<th>Comment</th>" in html and "<th>LLM Rewrite</th>" in html and "<th>Suggestion</th>" not in html
+    assert "<th>Comment</th>" in html and '<th class="rewriteHead">LLM Rewrite</th>' in html and "<th>Suggestion</th>" not in html
     assert html.count('type="checkbox" name="grade"') == 6  # 1-4, ?, pending
     assert '<ins class="tf2Ins">beginning</ins>' in html and '<del class="tf2Del">start</del>' in html
     assert '<i class="footnote">Or: beginning.</i>' in html  # the rewrite keeps the footnote
@@ -116,6 +116,7 @@ def test_dashboard_renders(records):
     assert 'fetch("/api/translation-feedback2/"' in html
     table = html.split("<table", 1)[1].split("</table>", 1)[0]
     assert 'class="viewToggle"' not in table and "rewritePreview" not in table  # the Raw / Preview switch is TF3 only
+    assert "tfShowSource" not in table and "LLM Assessment" in table and 'class="noteToggle"' in table  # TF3 layout only
 
 
 def _dashboard_html(logged_in=False):

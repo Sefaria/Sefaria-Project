@@ -119,6 +119,7 @@ def _row(fb):
         "id": str(fb._id),
         "created": fb.created,
         "date": _format_time(fb.created),
+        "date_short": _format_time(fb.created)[:10],
         "ref": fb.ref,
         "reader_url": _reader_url(fb),
         "history_url": _history_url(fb),
@@ -157,13 +158,13 @@ COMMENT_ONLY_PAGE = {
 }
 
 
-def render_dashboard(request, page, list_fn, count_fn, sweep):
+def render_dashboard(request, page, list_fn, count_fn, sweep, row_extras=None):
     from reader.views import render_template
     try:
         sweep()
     except Exception:
         pass  # never let the dashboard fail because of the LLM retry sweep
-    rows = [_row(fb) for fb in list_fn()]
+    rows = [{**_row(fb), **(row_extras(fb) if row_extras else {})} for fb in list_fn()]
     total_count = count_fn()
     return render_template(request, "translation_feedback2.html", None, {
         "page": page,

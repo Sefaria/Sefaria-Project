@@ -10,7 +10,11 @@ DASHBOARD_LIMIT = comment_only.DASHBOARD_LIMIT
 
 
 def _highlight_fields(data, segment_text):
-    return resolve_highlight(data.get("highlight"), segment_text)
+    from sefaria.helper.translation_feedback import source_text
+    from sefaria.model import Ref
+    from sefaria.model.translation_feedback import visible_text
+    return {**resolve_highlight(data.get("highlight"), segment_text),
+            "source_snapshot": visible_text(source_text(Ref(data.get("ref")))).strip()}
 
 
 def create_feedback(data, user_id=None, run_assessment=True):

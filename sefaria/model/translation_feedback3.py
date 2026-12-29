@@ -23,6 +23,7 @@ class TranslationFeedback3(TranslationFeedback2):
         "highlight_start",   # offset of the first highlighted character in the visible text of the segment
         "highlight_end",     # offset just after the last one
         "highlight_text",    # the highlighted text (visible text[start:end])
+        "source_snapshot",   # the segment's source as plain text when the comment was left (dashboard's Source)
     ]
     attr_schemas = {
         **TranslationFeedback2.attr_schemas,
@@ -59,6 +60,41 @@ def resolve_highlight(requested, segment_html):
             or not text[start:end].strip():
         raise InputError("The highlighted text could not be found in this segment; please highlight it again.")
     return {"highlight_start": start, "highlight_end": end, "highlight_text": text[start:end]}
+
+
+def highlight_html(segment_html, start=None, end=None):
+    """
+    The sanitized segment HTML with visible characters [start, end) wrapped in <mark class="tf3Highlight">,
+    closing and reopening the mark around tags so the markup stays well formed. Without a highlight,
+    just the sanitized HTML.
+    """
+    from sefaria.model.text import AbstractTextRecord
+    from sefaria.model.translation_feedback import visible_text_with_map
+    raw = AbstractTextRecord.sanitize_text(segment_html or "") or ""
+    if start is None or end is None:
+        return raw
+    _, spans = visible_text_with_map(raw)
+    covered = set()
+    for a, b in spans[start:end]:
+        covered.update(range(a, b))
+    out, in_mark, i = [], False, 0
+    while i < len(raw):
+        close = raw.find(">", i) if raw[i] == "<" else -1
+        if close != -1:  # a tag (an unterminated "<" is text, as in visible_text_with_map)
+            if in_mark:
+                out.append("</mark>")
+                in_mark = False
+            out.append(raw[i:close + 1])
+            i = close + 1
+            continue
+        if (i in covered) != in_mark:
+            out.append('<mark class="tf3Highlight">' if not in_mark else "</mark>")
+            in_mark = not in_mark
+        out.append(raw[i])
+        i += 1
+    if in_mark:
+        out.append("</mark>")
+    return "".join(out)
 
 
 def marked_text(segment_html, start, end, open_mark="\u27e6", close_mark="\u27e7"):

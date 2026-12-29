@@ -9,6 +9,7 @@ collection, with the dashboard's Highlight column on.
   POST /api/translation-feedback3/<id>/reopen    return rejected feedback to undecided (login required)
   GET  /translation-feedback3                    dashboard, open to anyone with the URL
 """
+from django.utils.safestring import mark_safe
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
@@ -23,6 +24,7 @@ from sefaria.helper.translation_feedback3 import (
     reject_feedback,
     reopen_feedback,
 )
+from sefaria.model.translation_feedback3 import highlight_html
 from sefaria.system.decorators import catch_error_as_json
 
 STYLE3_PAGE = {
@@ -32,6 +34,7 @@ STYLE3_PAGE = {
     "api_base": "/api/translation-feedback3/",
     "show_highlight": True,
     "rewrite_toggle": True,
+    "style3": True,  # TF3 layout: short dates, Source / Full segment switches, 25% rewrite, narrow score, full notes
     "empty": "No comments yet. Double-click a segment of a translation in the reader and use the Style 3 tab.",
 }
 
@@ -80,7 +83,36 @@ def translation_feedback3_reopen_api(request, feedback_id):
     return jsonResponse({"status": "ok", "id": str(feedback._id)})
 
 
+def _row_extras():
+    """Extra TF3 row fields: the source (stored on new records; looked up once per ref for older ones)
+    and the full segment with the highlight marked."""
+    sources = {}
+
+    def source_for(fb):
+        snapshot = getattr(fb, "source_snapshot", None)
+        if snapshot is not None:
+            return snapshot
+        if fb.ref not in sources:
+            from sefaria.helper.translation_feedback import source_text
+            from sefaria.model import Ref
+            from sefaria.model.translation_feedback import visible_text
+            try:
+                sources[fb.ref] = visible_text(source_text(Ref(fb.ref))).strip()
+            except Exception:
+                sources[fb.ref] = ""
+        return sources[fb.ref]
+
+    def extras(fb):
+        return {
+            "source": source_for(fb),
+            "segment_html": mark_safe(highlight_html(getattr(fb, "segment_text", ""),
+                                                     getattr(fb, "highlight_start", None), getattr(fb, "highlight_end", None))),
+        }
+    return extras
+
+
 @ensure_csrf_cookie
 def translation_feedback3_dashboard(request):
     from sefaria.helper.llm.translation_feedback3 import assess_stale_in_background
-    return render_dashboard(request, STYLE3_PAGE, list_feedback, count_feedback, assess_stale_in_background)
+    return render_dashboard(request, STYLE3_PAGE, list_feedback, count_feedback, assess_stale_in_background,
+                            row_extras=_row_extras())
