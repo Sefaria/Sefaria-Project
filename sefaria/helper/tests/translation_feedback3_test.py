@@ -156,7 +156,7 @@ def test_dashboard_shows_the_highlight(style3_text):
     assert 'id="tfShowSource" checked' not in html and 'id="tfShowSegment" checked' not in html
     assert '<div class="sourceText" dir="rtl" lang="he">' + SEGMENT_HE + "</div>" in html
     assert '<mark class="tf3Highlight">light</mark>' in html.split('class="segment readerStyle segmentFull"', 1)[1]
-    assert "LLM Score" in html and "LLM Assessment" not in html
+    assert "LLM <span class=\"nowrap\">Score" in html and "LLM Assessment" not in html
     assert '<div class="noteFull">Ok.</div>' in html and 'class="noteToggle"' not in html
     # Raw / Preview switch: Raw (the diff) is pressed by default; Preview holds the rewrite as readers see it
     assert 'data-view="raw" aria-pressed="true"' in html and 'data-view="preview" aria-pressed="false"' in html

@@ -71,6 +71,10 @@
     #translationFeedbackPage table.style3 th.rewriteHead { width: 25%; }
     #translationFeedbackPage table.style3 th.scoreHead, #translationFeedbackPage table.style3 td.assessment { width: 52px; }
     #translationFeedbackPage table.style3 th.scoreHead, #translationFeedbackPage table.style3 th.scoreHead .sortHeader { white-space: normal; text-align: center; }
+    #translationFeedbackPage .nowrap { white-space: nowrap; }
+    /* cap the long reader-style blocks so they don't take the Comment and Note columns' room */
+    #translationFeedbackPage .sourceText { max-width: 380px; }
+    #translationFeedbackPage .segmentFull { max-width: 360px; }
     #translationFeedbackPage .sourceText { display: none; margin-top: 8px; font-family: var(--hebrew-serif-font-family, "Taamey Frank", serif); font-size: 18px; line-height: 1.5; color: #000; text-align: right; }
     #translationFeedbackPage table.showSource .sourceText { display: block; }
     #translationFeedbackPage .segmentFull { display: none; font-size: 16px; }
@@ -165,7 +169,7 @@
                 <th>Comment</th>
                 {% if page.show_highlight %}<th>Highlight{% if page.style3 %}<label class="headToggle"><input type="checkbox" id="tfShowSegment"> Full segment</label>{% endif %}</th>{% endif %}
                 <th class="rewriteHead">LLM Rewrite{% if page.rewrite_toggle %}<span class="viewToggle" role="group" aria-label="How to show the rewrite"><button type="button" data-view="raw" aria-pressed="true" title="The rewrite with its changes marked">Raw</button><button type="button" data-view="preview" aria-pressed="false" title="The rewrite as readers would see it">Preview</button></span>{% endif %}</th>
-                <th data-sort-key="grade" class="scoreHead"><button type="button" class="sortHeader" data-sort="grade">{% if page.style3 %}LLM Score{% else %}LLM Assessment{% endif %} <span class="sortArrow" aria-hidden="true">&#8597;</span></button></th>
+                <th data-sort-key="grade" class="scoreHead"><button type="button" class="sortHeader" data-sort="grade">{% if page.style3 %}LLM <span class="nowrap">Score <span class="sortArrow" aria-hidden="true">&#8597;</span></span>{% else %}LLM Assessment <span class="sortArrow" aria-hidden="true">&#8597;</span>{% endif %}</button></th>
                 <th>LLM Note</th>
                 <th>Status</th>
             </tr>
