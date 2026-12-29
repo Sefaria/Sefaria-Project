@@ -74,39 +74,42 @@ def _missing_segments(segment_orefs, sections) -> str | None:
     return None
 
 
-def expand_ref(tref) -> dict:
-    """The result object for one input ref. Never raises."""
+def expand(tref) -> dict:
+    """The result object for one input ref. Raises InputError for a ref that does not parse."""
     if not isinstance(tref, str) or not tref.strip():
         return {"input": tref, "ok": False, "error": "Each ref must be a non-empty string."}
-    try:
-        oref = Ref(tref.strip())
-        segment_orefs = list(_flatten(oref.all_segment_refs()))
-        if len(segment_orefs) > MAX_SEGMENTS_PER_REF:
-            return {
-                "input": tref,
-                "ok": False,
-                "error": (
-                    f"'{oref.normal()}' covers {len(segment_orefs)} segments, more than {MAX_SEGMENTS_PER_REF}. "
-                    "Cite a chapter or a range instead of a whole book."
-                ),
-            }
-        sections = {}
-        for segment in segment_orefs:
-            section = segment.section_ref()
-            sections.setdefault(section.normal(), section)
-        missing = _missing_segments(segment_orefs, sections)
-        if missing:
-            return {"input": tref, "ok": False, "error": missing}
-        segment_refs = _unique(r.normal() for r in segment_orefs)
-        section_refs = list(sections)
+    oref = Ref(tref.strip())
+    segment_orefs = list(_flatten(oref.all_segment_refs()))
+    if len(segment_orefs) > MAX_SEGMENTS_PER_REF:
         return {
             "input": tref,
-            "ok": True,
-            "ref": oref.normal(),
-            "heRef": oref.he_normal(),
-            "sectionRefs": section_refs,
-            "segmentRefs": segment_refs,
+            "ok": False,
+            "error": (
+                f"'{oref.normal()}' covers {len(segment_orefs)} segments, more than {MAX_SEGMENTS_PER_REF}. "
+                "Cite a chapter or a range instead of a whole book."
+            ),
         }
+    sections = {}
+    for segment in segment_orefs:
+        section = segment.section_ref()
+        sections.setdefault(section.normal(), section)
+    missing = _missing_segments(segment_orefs, sections)
+    if missing:
+        return {"input": tref, "ok": False, "error": missing}
+    return {
+        "input": tref,
+        "ok": True,
+        "ref": oref.normal(),
+        "heRef": oref.he_normal(),
+        "sectionRefs": list(sections),
+        "segmentRefs": _unique(r.normal() for r in segment_orefs),
+    }
+
+
+def expand_ref(tref) -> dict:
+    """The result object for one input ref. Never raises."""
+    try:
+        return expand(tref)
     except InputError as error:
         detail = str(error).strip()
         message = f"'{tref}' is not a valid ref" + (f": {detail}" if detail else ".")

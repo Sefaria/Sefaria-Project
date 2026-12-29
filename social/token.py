@@ -107,12 +107,10 @@ def _absolute_http_url(value) -> str | None:
     return None
 
 
-def mint_social_token(user, name: str = "", picture: str | None = None, via: str | None = None) -> tuple[str, int]:
+def sign_identity_token(user, audience: str, claims: dict) -> tuple[str, int]:
     """
-    Returns (token, expires_at) for `user`. expires_at is the `exp` claim, in Unix seconds.
-
-    `via` marks a token minted for a non-browser caller (only "mcp" today: the MCP server's
-    save_asset tool). Social accepts a token with `via` only on the routes that caller needs.
+    Returns (token, expires_at) naming `user` to the service `audience`, with its own `claims` added.
+    The one place Sefaria signs identity tokens: Social's below and the Wiki for Torah's (wiki/views.py).
     """
     keys = configured_keys()
     if not keys:
@@ -120,28 +118,38 @@ def mint_social_token(user, name: str = "", picture: str | None = None, via: str
     signing_key = keys[0]
     issued_at = int(time.time())
     expires_at = issued_at + social_token_lifetime_seconds()
-    claims = {
+    payload = {
+        **claims,
         "iss": social_token_issuer(),
-        "aud": SOCIAL_TOKEN_AUDIENCE,
+        "aud": audience,
         # auth_user.id, never username (which is a hash of the email).
         "sub": str(user.pk),
-        "name": name,
-        "staff": bool(user.is_staff),
         "iat": issued_at,
         "exp": expires_at,
         "jti": secrets.token_urlsafe(16),
     }
+    token = jwt.encode(
+        payload, signing_key.private_key, algorithm=SOCIAL_TOKEN_ALGORITHM, headers={"kid": signing_key.kid}
+    )
+    if isinstance(token, bytes):  # PyJWT 1.x returns bytes, 2.x returns str
+        token = token.decode("ascii")
+    return token, expires_at
+
+
+def mint_social_token(user, name: str = "", picture: str | None = None, via: str | None = None) -> tuple[str, int]:
+    """
+    Returns (token, expires_at) for `user`. expires_at is the `exp` claim, in Unix seconds.
+
+    `via` marks a token minted for a non-browser caller (only "mcp" today: the MCP server's
+    save_asset tool). Social accepts a token with `via` only on the routes that caller needs.
+    """
+    claims = {"name": name, "staff": bool(user.is_staff)}
     picture_url = _absolute_http_url(picture)
     if picture_url:
         claims["picture"] = picture_url
     if via:
         claims["via"] = via
-    token = jwt.encode(
-        claims, signing_key.private_key, algorithm=SOCIAL_TOKEN_ALGORITHM, headers={"kid": signing_key.kid}
-    )
-    if isinstance(token, bytes):  # PyJWT 1.x returns bytes, 2.x returns str
-        token = token.decode("ascii")
-    return token, expires_at
+    return sign_identity_token(user, SOCIAL_TOKEN_AUDIENCE, claims)
 
 
 def public_jwks() -> dict:

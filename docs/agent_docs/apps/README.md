@@ -90,6 +90,14 @@ These are the smaller Django apps that sit alongside the main `reader/` and `sef
 - **Settings**: defaults (off) in `sefaria/settings.py` before local settings load, so older `local_settings.py` files still boot.
 - **Tests**: `social/tests/` (`token_test.py`, `user_deleted_test.py`, `room_invites_test.py`); the `mcp` route boundary is pinned in `sefaria/system/tests/test_middleware.py` (`TestSessionIDAuthMiddlewareUserMCP`).
 
+### wiki/ (what Sefaria serves for the Wiki for Torah)
+
+> Source: `wiki/views.py`, `wiki/refs.py`, `wiki/urls.py`; tests `sefaria/tests/wiki_token_test.py`, `reader/tests/wiki_refs_api_test.py`
+
+- **Purpose**: the Wiki for Torah (`Sefaria/torah-wiki`, a separate service) holds study skills and findings and trusts Sefaria for who a person is.
+- **Token**: `POST /api/wiki/token`, only with a 5-minute `mcp` token from the AI chatbot's MCP server in `X-Session-ID` (`SessionIDAuthMiddleware.MCP_ROUTES`); a browser session gets 401. 60 per minute per user. Returns `{token, expires_at}`; 401, 429 + `Retry-After`, 503 when no key is configured. RS256, signed by `social.token.sign_identity_token` with Social's keys, issuer, lifetime and JWKS; `aud` `"torah-wiki"`, `sub` = `str(auth_user.id)`, `name`, `client_id` `"sefaria-mcp"`, `scope` `"wiki:read wiki:write"` (never `wiki:publish` or `wiki:review`, for staff too).
+- **Refs**: `POST /api/wiki/refs/check` `{"refs": [1 to 100]}`, called by the wiki's server; anonymous and read-only, on the same code as `/api/refs/expand` (`api/ref_expand.py` `expand`). Answers per ref `{ref, valid, normal, segments, book, division}` (`division` is the index's last category) or `{ref, valid: false}`; 503 when a check failed on our side, so the wiki retries.
+
 ### promotions/
 
 > Source: `promotions/`
