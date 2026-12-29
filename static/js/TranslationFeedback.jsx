@@ -113,6 +113,8 @@ TranslationReaderView.propTypes = {
   direction: PropTypes.string,
 };
 
+const EMPTY_DRAFT = {suggestion: '', comment: '', commentOnly: ''};
+
 export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
   const dialogRef = useRef(null);
   const suggestionRef = useRef(null);
@@ -122,9 +124,13 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
   const [plainTranslation, setPlainTranslation] = useState(null);  // no footnotes or markup, for Copy
   const [translationHtml, setTranslationHtml] = useState(null);    // as the reader shows it (Comment Only tab)
   const [translationDirection, setTranslationDirection] = useState('ltr');
-  const [suggestion, setSuggestion] = useState('');
-  const [comment, setComment] = useState('');
-  const [commentOnly, setCommentOnly] = useState('');
+  // Subsegment demo (sefaria/helper/translation_subsegments.py): when the server splits this segment
+  // into parts, the reader first chooses the whole segment or one part at a time.
+  const [subsegments, setSubsegments] = useState(null);
+  const [scope, setScope] = useState(null);              // 'whole' | 'parts'; null until chosen
+  const [partIndex, setPartIndex] = useState(0);
+  // One draft per part (and one for the whole segment), so feedback typed for one part never moves to another.
+  const [drafts, setDrafts] = useState({});
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -153,29 +159,58 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
       if (data.plain) { setPlainTranslation(data.plain); }
       if (data.html) { setTranslationHtml(data.html); }
       if (data.direction) { setTranslationDirection(data.direction); }
+      if (Array.isArray(data.subsegments) && data.subsegments.length > 1) { setSubsegments(data.subsegments); }
     }, () => { if (!cancelled) { setHeText(''); } });
     return () => { cancelled = true; };
   }, []);
 
-  const unchanged = normalizeSpace(suggestion) === normalizeSpace(translation);
+  const choosingScope = !!subsegments && scope === null;
+  const byParts = !!subsegments && scope === 'parts';
+  const part = byParts ? subsegments[partIndex] : null;
+  const shown = part ?
+    {he: part.he, translation: part.translation, plain: part.plain, html: part.html} :
+    {he: heText, translation, plain: plainTranslation, html: translationHtml};
+
+  const draftKey = byParts ? `part${partIndex}` : 'whole';
+  const {suggestion, comment, commentOnly} = drafts[draftKey] || EMPTY_DRAFT;
+  const setDraftField = (field) => (value) =>
+    setDrafts(d => ({...d, [draftKey]: {...(d[draftKey] || EMPTY_DRAFT), [field]: value}}));
+  const setSuggestion = setDraftField('suggestion');
+  const setComment = setDraftField('comment');
+  const setCommentOnly = setDraftField('commentOnly');
+
+  const unchanged = normalizeSpace(suggestion) === normalizeSpace(shown.translation);
   const hasSuggestion = suggestion.trim().length > 0 && !unchanged;
-  const canSave = !saving && (tab === 'comment' ? commentOnly.trim().length > 0 :
-                              (hasSuggestion || comment.trim().length > 0));
+  const canSave = !saving && !choosingScope && (tab === 'comment' ? commentOnly.trim().length > 0 :
+                                                 (hasSuggestion || comment.trim().length > 0));
 
   const startWithExisting = () => {
-    setSuggestion(translation);
+    setSuggestion(shown.translation);
     if (suggestionRef.current) { suggestionRef.current.focus(); }
   };
 
   const copyPlain = async () => {
     setError(null);
     try {
-      await copyToClipboard(plainTranslation || normalizeSpace(translation));
+      await copyToClipboard(shown.plain || normalizeSpace(shown.translation));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       setError('Could not copy the text. Please select and copy it by hand.');
     }
+  };
+
+  const chooseScope = (value) => {
+    setScope(value);
+    setPartIndex(0);
+    setError(null);
+    setCopied(false);
+  };
+
+  const goToPart = (index) => {
+    setPartIndex(index);
+    setError(null);
+    setCopied(false);
   };
 
   const switchTab = (id) => {
@@ -199,19 +234,18 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
     if (!canSave) { return; }
     setSaving(true);
     setError(null);
+    const where = {
+      ref: target.ref,
+      versionTitle: target.versionTitle,
+      actualLanguage: target.actualLanguage,
+      ...(byParts ? {subsegment: {index: partIndex, count: subsegments.length}} : {}),
+    };
     try {
       if (tab === 'comment') {
-        await Sefaria.apiRequestWithBody('/api/translation-feedback2', null, {
-          ref: target.ref,
-          versionTitle: target.versionTitle,
-          actualLanguage: target.actualLanguage,
-          comment: commentOnly.trim(),
-        });
+        await Sefaria.apiRequestWithBody('/api/translation-feedback2', null, {...where, comment: commentOnly.trim()});
       } else {
         await Sefaria.apiRequestWithBody('/api/translation-feedback', null, {
-          ref: target.ref,
-          versionTitle: target.versionTitle,
-          actualLanguage: target.actualLanguage,
+          ...where,
           suggestion: hasSuggestion ? suggestion.trim() : '',
           comment: comment.trim(),
         });
@@ -233,6 +267,55 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
     if (e.target === dialogRef.current) { onClose(); } // click on the backdrop
   };
 
+  const refField = (
+    <div className="translationFeedbackField">
+      <label>Ref</label>
+      <div className="readOnlyValue">{target.ref}</div>
+      <div className="translationFeedbackMeta">{target.versionTitle}</div>
+    </div>
+  );
+
+  const scopeChoice = (
+    <div className="translationFeedbackScope">
+      {refField}
+      <p className="translationFeedbackScopeQuestion">
+        This passage is long. Do you want to give feedback on the whole segment, or on one part of it at a time?
+      </p>
+      <div className="translationFeedbackScopeOptions">
+        <button type="button" className="translationFeedbackScopeOption" onClick={() => chooseScope('whole')}>
+          <strong>Whole segment</strong>
+          <span>Review the passage as a whole</span>
+        </button>
+        <button type="button" className="translationFeedbackScopeOption" onClick={() => chooseScope('parts')}>
+          <strong>By subsegment</strong>
+          <span>{subsegments ? subsegments.length : 0} parts, one at a time</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  const partNavigation = subsegments ? (
+    <div className="translationFeedbackParts">
+      {byParts ? <>
+        <button type="button" className="translationFeedbackPartArrow" aria-label="Previous subsegment"
+                disabled={partIndex === 0} onClick={() => goToPart(partIndex - 1)}>‹</button>
+        <span className="translationFeedbackPartLabel" aria-live="polite">
+          Subsegment {partIndex + 1} of {subsegments.length}
+        </span>
+        <button type="button" className="translationFeedbackPartArrow" aria-label="Next subsegment"
+                disabled={partIndex === subsegments.length - 1} onClick={() => goToPart(partIndex + 1)}>›</button>
+        <button type="button" className="translationFeedbackScopeSwitch" onClick={() => chooseScope('whole')}>
+          Whole segment instead
+        </button>
+      </> : <>
+        <span className="translationFeedbackPartLabel">Whole segment</span>
+        <button type="button" className="translationFeedbackScopeSwitch" onClick={() => chooseScope('parts')}>
+          View by subsegments
+        </button>
+      </>}
+    </div>
+  ) : null;
+
   return (
     // Stop events here so they don't reach TextColumn's selection / click handlers.
     <div onMouseUp={stopPropagation} onMouseDown={stopPropagation} onDoubleClick={stopPropagation}>
@@ -240,6 +323,7 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
               aria-labelledby="translationFeedbackTitle">
         <form className="translationFeedbackForm" onSubmit={save}>
           <h2 id="translationFeedbackTitle">Translation Feedback</h2>
+          {choosingScope ? scopeChoice : <>
           <div className="translationFeedbackTabs" role="tablist" aria-label="Kind of feedback" onKeyDown={onTabKeyDown}>
             {FEEDBACK_TABS.map(t => (
               <button key={t.id} type="button" role="tab" id={`translationFeedbackTab-${t.id}`}
@@ -249,18 +333,15 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
                       onClick={() => switchTab(t.id)}>{t.label}</button>
             ))}
           </div>
+          {partNavigation}
           <div id="translationFeedbackPanel" role="tabpanel" aria-labelledby={`translationFeedbackTab-${tab}`}>
-          <div className="translationFeedbackField">
-            <label>Ref</label>
-            <div className="readOnlyValue">{target.ref}</div>
-            <div className="translationFeedbackMeta">{target.versionTitle}</div>
-          </div>
+          {refField}
           <div className="translationFeedbackField">
             <label>Source</label>
-            {heText === null ?
+            {shown.he === null ?
               <div className="readOnlyValue translationFeedbackLoading">Loading…</div> :
-              heText ?
-                <div className="readOnlyValue translationFeedbackSource" dir="rtl" lang="he">{heText}</div> :
+              shown.he ?
+                <div className="readOnlyValue translationFeedbackSource" dir="rtl" lang="he">{shown.he}</div> :
                 <div className="readOnlyValue translationFeedbackLoading">Source text unavailable</div>}
           </div>
           <div className="translationFeedbackField">
@@ -274,11 +355,11 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
                 </button>
               </div> :
               <label>Current translation</label>}
-            {tab === 'comment' && translationHtml ?
+            {tab === 'comment' && shown.html ?
               <div className="readOnlyValue translationFeedbackCurrent">
-                <TranslationReaderView html={translationHtml} direction={translationDirection} />
+                <TranslationReaderView key={draftKey} html={shown.html} direction={translationDirection} />
               </div> :
-              <div className="readOnlyValue translationFeedbackCurrent">{translation}</div>}
+              <div className="readOnlyValue translationFeedbackCurrent">{shown.translation}</div>}
           </div>
           {tab === 'comment' ?
           <div className="translationFeedbackField">
@@ -292,7 +373,7 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
             <div className="translationFeedbackLabelRow">
               <label htmlFor="translationFeedbackSuggestion">Change Suggestion <span className="optional">(optional)</span></label>
               <button type="button" className="translationFeedbackStartButton" onClick={startWithExisting}
-                      disabled={!translation}>Start with existing</button>
+                      disabled={!shown.translation}>Start with existing</button>
             </div>
             <div className="translationFeedbackHelp">If you think we could have done better with this passage, write your version</div>
             <textarea id="translationFeedbackSuggestion" ref={suggestionRef} rows={4} value={suggestion}
@@ -308,10 +389,12 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
           </div>
           </>}
           </div>
+          </>}
           {error ? <div className="translationFeedbackError">{error}</div> : null}
           <div className="translationFeedbackButtons">
             <button type="button" className="button small white" onClick={onClose}>Cancel</button>
-            <button type="submit" className="button small" disabled={!canSave}>{saving ? 'Saving…' : 'Save'}</button>
+            {choosingScope ? null :
+              <button type="submit" className="button small" disabled={!canSave}>{saving ? 'Saving…' : 'Save'}</button>}
           </div>
         </form>
       </dialog>
@@ -392,7 +475,7 @@ export const SegmentFeedbackMarks = ({pending, changed}) => {
       {shown.map(p => (
         <div className="segmentFeedbackPending" key={p.id}>
           <div className="segmentFeedbackPendingLabel">
-            Suggested translation <span className="segmentFeedbackStatus">pending review</span>
+            Suggested translation{p.part ? ` of subsegment ${p.part}` : ''} <span className="segmentFeedbackStatus">pending review</span>
             {p.created ? <span className="segmentFeedbackDate"> · {fmtDate(p.created)}</span> : null}
           </div>
           <div className="segmentFeedbackPendingText">{p.suggestion}</div>

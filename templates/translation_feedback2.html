@@ -47,6 +47,7 @@
     #translationFeedbackPage td.ref a { color: #18345D; font-weight: 500; }
     #translationFeedbackPage .small { display: block; font-size: 12px; color: #888; margin-top: 3px; }
     #translationFeedbackPage .small a { color: #888; }
+    #translationFeedbackPage .partLabel { color: #18345D; font-weight: 500; }
     #translationFeedbackPage .subtitle a { color: #18345D; }
     #translationFeedbackPage td.rewrite { min-width: 300px; max-width: 520px; }
     #translationFeedbackPage .rewrite i.footnote { font-size: 12px; color: #666; }
@@ -150,6 +151,7 @@
                 <td class="ref">
                     {% if row.reader_url %}<a href="{{ row.reader_url }}" target="_blank">{{ row.ref }}</a>{% else %}{{ row.ref }}{% endif %}
                     <span class="small">{{ row.version_title }}</span>
+                    {% if row.part %}<span class="small partLabel">subsegment {{ row.part }}</span>{% endif %}
                     {% if row.history_url %}<span class="small"><a href="{{ row.history_url }}" target="_blank">history</a></span>{% endif %}
                 </td>
                 <td class="user">{{ row.user_label }}</td>

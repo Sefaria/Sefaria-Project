@@ -23,6 +23,7 @@ from sefaria.helper.translation_feedback2 import (
     reject_feedback,
     reopen_feedback,
 )
+from sefaria.helper.translation_subsegments import part_label
 from sefaria.model.translation_feedback2 import ASSESSMENT_LEGEND, STATUS_LABELS, STATUSES, html_diff
 from sefaria.system.decorators import catch_error_as_json
 
@@ -96,7 +97,7 @@ def rewrite_diff(fb):
     rewrite = getattr(fb, "llm_rewrite", None)
     if not rewrite:
         return None
-    old = AbstractTextRecord.sanitize_text(getattr(fb, "segment_text", "") or "") or ""
+    old = AbstractTextRecord.sanitize_text(fb.base_text()) or ""
     new = AbstractTextRecord.sanitize_text(rewrite) or ""
     return mark_safe(html_diff(old, new))
 
@@ -124,6 +125,7 @@ def _row(fb):
         "grade_class": grade_class(grade),
         "note": getattr(fb, "llm_note", None),
         "has_rewrite": fb.has_rewrite(),
+        "part": part_label(fb),
         "rewrite_diff": rewrite_diff(fb),
         "status": fb.status_label(),
         "decided_by_label": user_label(decided_by) if decided_by else None,

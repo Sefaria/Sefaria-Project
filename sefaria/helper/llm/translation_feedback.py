@@ -84,10 +84,20 @@ def build_prompt(feedback):
         "Ref: {}".format(oref.normal()),
         "Translation version: {} (language: {})".format(feedback.version_title,
                                                         getattr(feedback, "actual_language", None) or feedback.language),
+    ]
+    if feedback.is_subsegment():
+        lines += [
+            "Part: {} of {} of this segment. The reader saw and gave feedback on only this part; the source and "
+            "translation below are that part.".format(feedback.subsegment_index + 1, feedback.subsegment_count),
+        ]
+        source, current = feedback.subsegment_source, feedback.subsegment_text
+    else:
+        source, current = source_text(oref), getattr(feedback, "segment_text", "")
+    lines += [
         "",
-        "<source_text>\n{}\n</source_text>".format(_strip_html(source_text(oref))),
+        "<source_text>\n{}\n</source_text>".format(_strip_html(source)),
         "",
-        "<current_translation>\n{}\n</current_translation>".format(_strip_html(getattr(feedback, "segment_text", ""))),
+        "<current_translation>\n{}\n</current_translation>".format(_strip_html(current)),
         "",
     ]
     if feedback.is_word_level():

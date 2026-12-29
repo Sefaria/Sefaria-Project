@@ -10,7 +10,9 @@ from sefaria.helper.translation_feedback import (
     _load_version,
     _segment_ref,
     _segment_text,
+    source_text,
 )
+from sefaria.helper.translation_subsegments import resolve_subsegment, splice, translation_parts
 from sefaria.model import Ref
 from sefaria.model.translation_feedback2 import (
     MAX_COMMENT_LEN,
@@ -67,6 +69,7 @@ def create_feedback(data, user_id=None, run_assessment=True):
     comment = _clean_text(data.get("comment"), MAX_COMMENT_LEN, "comment")
     if not comment:
         raise InputError("Please enter a comment.")
+    part = resolve_subsegment(data.get("subsegment"), oref, version.versionTitle, source_text(oref), segment_text)
 
     feedback = TranslationFeedback2({
         "ref": oref.normal(),
@@ -82,6 +85,7 @@ def create_feedback(data, user_id=None, run_assessment=True):
         "llm_rewrite": None,
         "created": now_epoch(),
         "status": STATUS_NEW,
+        **part,
     }).save()
 
     if run_assessment:
@@ -108,7 +112,13 @@ def accept_feedback(feedback_id, user_id):
     if current != getattr(feedback, "segment_text", None):
         raise InputError("The translation of this segment has changed since this comment was left; "
                          "please review and edit it manually.")
-    new_text = feedback.llm_rewrite
+    if feedback.is_subsegment():
+        parts = translation_parts(current, feedback.subsegment_count)
+        if not parts or parts[feedback.subsegment_index] != feedback.subsegment_text:
+            raise InputError("This part of the segment can no longer be found; please edit it manually.")
+        new_text = splice(current, parts, feedback.subsegment_index, feedback.llm_rewrite)
+    else:
+        new_text = feedback.llm_rewrite
     tracker.modify_text(user_id, oref, version.versionTitle, getattr(version, "actualLanguage", None) or version.language,
                         new_text, direction=getattr(version, "direction", None), method=HISTORY_METHOD)
 

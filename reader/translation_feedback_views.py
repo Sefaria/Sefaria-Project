@@ -25,6 +25,7 @@ from sefaria.helper.translation_feedback import (
     get_segment_texts, segment_marks,
 )
 from sefaria.system.decorators import catch_error_as_json
+from sefaria.helper.translation_subsegments import part_label
 from sefaria.system.exceptions import InputError
 
 MAX_BODY_BYTES = 64000  # a whole-segment suggestion plus comment, UTF-8
@@ -177,9 +178,10 @@ def _row(fb):
         "status": fb.status_label(),
         "decided_by_label": user_label(decided_by) if decided_by else None,
         "decided_at": _format_time(decided_at),
-        "diff": word_diff(visible_text(getattr(fb, "segment_text", "")), fb.suggestion)
+        "diff": word_diff(visible_text(fb.base_text() or ""), fb.suggestion)
                 if fb.has_suggestion() and not fb.is_word_level() else None,
-        "drops_markup": fb.has_suggestion() and not fb.is_word_level() and has_markup(getattr(fb, "segment_text", "")),
+        "drops_markup": fb.has_suggestion() and not fb.is_word_level() and has_markup(fb.base_text() or ""),
+        "part": part_label(fb),
     }
 
 

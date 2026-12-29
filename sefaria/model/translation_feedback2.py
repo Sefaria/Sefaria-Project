@@ -47,9 +47,13 @@ class TranslationFeedback2(AbstractMongoRecord):
         "language_family",   # Version.languageFamilyName, for reader links (?ven=family|title)
         "user_id",           # None -> anonymous
         "segment_text",      # snapshot of the raw translation segment (HTML) when the comment was left
+        "subsegment_index",  # subsegment demo (sefaria.helper.translation_subsegments): the part, 0-based,
+        "subsegment_count",  # out of this many parts,
+        "subsegment_text",   # that part of segment_text (raw HTML); the LLM rewrites only this part
+        "subsegment_source", # and the source part it was paired with
         "llm_assessment",    # one of ASSESSMENT_VALUES, None while pending
         "llm_note",
-        "llm_rewrite",       # the whole segment rewritten by the LLM, sanitized HTML
+        "llm_rewrite",       # the segment (or the chosen part) rewritten by the LLM, sanitized HTML
         "llm_model",
         "llm_started",       # epoch seconds when an assessment attempt was claimed
         "llm_assessed",      # epoch seconds when the assessment finished
@@ -68,6 +72,8 @@ class TranslationFeedback2(AbstractMongoRecord):
         "llm_rewrite": {"type": "string", "nullable": True, "maxlength": MAX_REWRITE_LEN},
         "decided_by": {"type": "integer", "nullable": True},
         "decided_at": {"type": "integer", "nullable": True},
+        "subsegment_index": {"type": "integer", "nullable": True, "min": 0},
+        "subsegment_count": {"type": "integer", "nullable": True, "min": 2},
     }
 
     def _sanitize(self):
@@ -75,10 +81,17 @@ class TranslationFeedback2(AbstractMongoRecord):
         # library's own text sanitizer when the LLM answer is stored (sefaria.helper.llm.translation_feedback2).
         pass
 
+    def is_subsegment(self):
+        return getattr(self, "subsegment_index", None) is not None
+
+    def base_text(self):
+        """The text the comment is about: the chosen part of the segment, or the whole segment."""
+        return (getattr(self, "subsegment_text", None) if self.is_subsegment() else getattr(self, "segment_text", None)) or ""
+
     def has_rewrite(self):
-        """True when the LLM proposed a change to the segment."""
+        """True when the LLM proposed a change to the segment (or to the chosen part)."""
         rewrite = getattr(self, "llm_rewrite", None)
-        return bool(rewrite) and normalize_for_compare(rewrite) != normalize_for_compare(getattr(self, "segment_text", "") or "")
+        return bool(rewrite) and normalize_for_compare(rewrite) != normalize_for_compare(self.base_text())
 
     def status_label(self):
         """"undecided", "accepted" or "rejected". Records without a status count as undecided."""

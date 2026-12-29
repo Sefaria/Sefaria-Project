@@ -1,5 +1,5 @@
 /**
- * Translation feedback POC: the dialog's "OG" and "Comment Only" tabs.
+ * Translation feedback POC: the dialog's "OG" and "Comment Only" tabs, and the subsegment demo.
  */
 jest.mock('../sefaria/sefaria', () => ({
   __esModule: true,
@@ -122,4 +122,93 @@ test('Comment Only shows the translation as the reader does, with footnotes that
   expect(note.style.display).toBe('inline');
   await act(async () => { view.querySelector('sup.footnote-marker').click(); });
   expect(note.style.display).toBe('none');
+});
+
+describe('subsegment demo', () => {
+  const parts = [
+    {he: 'חלק א.', translation: 'Part one.', plain: 'Part one.', html: 'Part <b>one</b>.'},
+    {he: 'חלק ב.', translation: 'Part two1 A note', plain: 'Part two',
+     html: 'Part two<sup class="footnote-marker">1</sup><i class="footnote">A note</i>'},
+    {he: 'חלק ג.', translation: 'Part three.', plain: 'Part three.', html: 'Part three.'},
+  ];
+  const submit = () => act(async () => {
+    container.querySelector('form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+  });
+  const choose = (label) => act(async () => {
+    Array.from(container.querySelectorAll('.translationFeedbackScopeOption'))
+      .find(b => b.querySelector('strong').textContent === label).click();
+  });
+  const label = () => container.querySelector('.translationFeedbackPartLabel').textContent.trim();
+  const sourceText = () => container.querySelector('.translationFeedbackSource').textContent;
+
+  beforeEach(() => {
+    mockSefaria._ApiPromise.mockReset().mockResolvedValue({...segment, subsegments: parts});
+  });
+
+  test('first asks whether to address the whole segment or its parts', async () => {
+    await render();
+    expect(container.querySelectorAll('[role=tab]').length).toBe(0);
+    expect(container.querySelector('.translationFeedbackScopeQuestion')).not.toBeNull();
+    expect(container.textContent).toContain('3 parts, one at a time');
+    expect(button('Save')).toBeUndefined();
+  });
+
+  test('by subsegment: navigate with arrows, in both tabs, and save on that part only', async () => {
+    await render();
+    await choose('By subsegment');
+    expect(label()).toBe('Subsegment 1 of 3');
+    expect(sourceText()).toBe('חלק א.');
+    expect(container.querySelector('[aria-label="Previous subsegment"]').disabled).toBe(true);
+
+    await act(async () => { container.querySelector('[aria-label="Next subsegment"]').click(); });
+    expect(label()).toBe('Subsegment 2 of 3');
+    expect(sourceText()).toBe('חלק ב.');
+    expect(container.querySelector('.translationFeedbackCurrent').textContent).toBe('Part two1 A note');
+
+    await act(async () => { button('Start with existing').click(); });
+    expect(container.querySelector('#translationFeedbackSuggestion').value).toBe('Part two1 A note');
+    await act(async () => { setValue(container.querySelector('#translationFeedbackSuggestion'), 'Part 2 better'); });
+    await submit();
+    expect(mockSefaria.apiRequestWithBody).toHaveBeenCalledWith('/api/translation-feedback', null, {
+      ref: 'Genesis 1:1', versionTitle: 'Test Version', actualLanguage: 'en',
+      subsegment: {index: 1, count: 3}, suggestion: 'Part 2 better', comment: ''});
+  });
+
+  test('Comment Only on a part: reader view, Copy and save are for that part', async () => {
+    await render();
+    await choose('By subsegment');
+    await act(async () => { container.querySelector('[aria-label="Next subsegment"]').click(); });
+    await act(async () => { tab('Comment Only').click(); });
+    expect(label()).toBe('Subsegment 2 of 3');  // the navigation stays with the tab
+    expect(container.querySelector('.translationFeedbackReaderView i.footnote').textContent).toBe('A note');
+    await act(async () => { button('Copy').click(); });
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Part two');
+    await act(async () => { setValue(container.querySelector('#translationFeedbackCommentOnly'), 'Unclear'); });
+    await submit();
+    expect(mockSefaria.apiRequestWithBody).toHaveBeenCalledWith('/api/translation-feedback2', null, {
+      ref: 'Genesis 1:1', versionTitle: 'Test Version', actualLanguage: 'en',
+      subsegment: {index: 1, count: 3}, comment: 'Unclear'});
+  });
+
+  test('each part keeps its own draft', async () => {
+    await render();
+    await choose('By subsegment');
+    await act(async () => { setValue(container.querySelector('#translationFeedbackComment'), 'about part one'); });
+    await act(async () => { container.querySelector('[aria-label="Next subsegment"]').click(); });
+    expect(container.querySelector('#translationFeedbackComment').value).toBe('');
+    await act(async () => { container.querySelector('[aria-label="Previous subsegment"]').click(); });
+    expect(container.querySelector('#translationFeedbackComment').value).toBe('about part one');
+  });
+
+  test('whole segment: no part in the payload, and the parts are one click away', async () => {
+    await render();
+    await choose('Whole segment');
+    expect(label()).toBe('Whole segment');
+    expect(sourceText()).toBe('בראשית ברא');
+    await act(async () => { setValue(container.querySelector('#translationFeedbackComment'), 'Fine'); });
+    await submit();
+    expect(mockSefaria.apiRequestWithBody.mock.calls[0][2].subsegment).toBeUndefined();
+    await act(async () => { button('View by subsegments').click(); });
+    expect(label()).toBe('Subsegment 1 of 3');
+  });
 });

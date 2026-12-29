@@ -56,6 +56,10 @@ class TranslationFeedback(AbstractMongoRecord):
         "comment",
         "user_id",           # None -> anonymous
         "segment_text",      # snapshot of the raw translation segment when the feedback was given
+        "subsegment_index",  # subsegment demo (sefaria.helper.translation_subsegments): the part, 0-based,
+        "subsegment_count",  # out of this many parts,
+        "subsegment_text",   # that part of segment_text (raw HTML); the suggestion replaces only this part
+        "subsegment_source", # and the source part it was paired with
         "llm_assessment",    # one of ASSESSMENT_VALUES, None while pending
         "llm_note",
         "llm_model",
@@ -80,6 +84,8 @@ class TranslationFeedback(AbstractMongoRecord):
         "llm_assessment": {"type": "string", "nullable": True, "allowed": list(ASSESSMENT_VALUES)},
         "decided_by": {"type": "integer", "nullable": True},
         "decided_at": {"type": "integer", "nullable": True},
+        "subsegment_index": {"type": "integer", "nullable": True, "min": 0},
+        "subsegment_count": {"type": "integer", "nullable": True, "min": 2},
     }
 
     def _sanitize(self):
@@ -90,6 +96,13 @@ class TranslationFeedback(AbstractMongoRecord):
 
     def has_suggestion(self):
         return bool((getattr(self, "suggestion", None) or "").strip())
+
+    def is_subsegment(self):
+        return getattr(self, "subsegment_index", None) is not None
+
+    def base_text(self):
+        """The text the feedback is about: the chosen part of the segment, or the whole segment."""
+        return getattr(self, "subsegment_text", None) if self.is_subsegment() else getattr(self, "segment_text", "")
 
     def is_word_level(self):
         return bool(getattr(self, "word", None))

@@ -110,7 +110,7 @@ def get_segment_texts(tref, version_title, actual_language=None):
     version = _load_version(oref, version_title, _clean_text(actual_language, 20, "actualLanguage"))
     he = source_text(oref)
     translation = _segment_text(oref, version)
-    return {
+    texts = {
         "ref": oref.normal(),
         "he": visible_text(he).strip() if isinstance(he, str) else "",
         "translation": visible_text(translation).strip() if isinstance(translation, str) else "",
@@ -118,6 +118,11 @@ def get_segment_texts(tref, version_title, actual_language=None):
         "html": (AbstractTextRecord.sanitize_text(translation) or "") if isinstance(translation, str) else "",
         "direction": getattr(version, "direction", None) or "ltr",
     }
+    from sefaria.helper.translation_subsegments import subsegment_texts
+    subsegments = subsegment_texts(oref, version.versionTitle, he, translation)
+    if subsegments:
+        texts["subsegments"] = subsegments  # subsegment demo only
+    return texts
 
 
 def create_feedback(data, user_id=None, run_assessment=True):
@@ -140,8 +145,12 @@ def create_feedback(data, user_id=None, run_assessment=True):
     if not isinstance(segment_text, str) or not segment_text:
         raise InputError("No text found for {} in {}.".format(oref.normal(), version.versionTitle))
 
+    from sefaria.helper.translation_subsegments import resolve_subsegment
+    part = resolve_subsegment(data.get("subsegment"), oref, version.versionTitle, source_text(oref), segment_text)
+    base_text = part.get("subsegment_text", segment_text)
+
     suggestion = _clean_text(data.get("suggestion"), MAX_SUGGESTION_LEN, "suggestion")
-    if suggestion and normalize_space(suggestion) == normalize_space(visible_text(segment_text)):
+    if suggestion and normalize_space(suggestion) == normalize_space(visible_text(base_text)):
         suggestion = None  # "Start with existing" and saved without changes: not a suggestion
     comment = _clean_text(data.get("comment"), MAX_COMMENT_LEN, "comment")
     if not suggestion and not comment:
@@ -161,6 +170,7 @@ def create_feedback(data, user_id=None, run_assessment=True):
         "llm_note": None,
         "created": now_epoch(),
         "status": STATUS_NEW,
+        **part,
     }).save()
 
     if run_assessment:
@@ -195,7 +205,14 @@ def accept_feedback(feedback_id, user_id):
         if current != getattr(feedback, "segment_text", None):
             raise InputError("The translation of this segment has changed since this feedback was given; "
                              "please review and edit it manually.")
-        new_text = segment_replacement(feedback.suggestion)
+        if feedback.is_subsegment():
+            from sefaria.helper.translation_subsegments import translation_parts, splice
+            parts = translation_parts(current, feedback.subsegment_count)
+            if not parts or parts[feedback.subsegment_index] != feedback.subsegment_text:
+                raise InputError("This part of the segment can no longer be found; please edit it manually.")
+            new_text = splice(current, parts, feedback.subsegment_index, segment_replacement(feedback.suggestion))
+        else:
+            new_text = segment_replacement(feedback.suggestion)
 
     tracker.modify_text(user_id, oref, version.versionTitle, getattr(version, "actualLanguage", None) or version.language,
                         new_text, direction=getattr(version, "direction", None), method=HISTORY_METHOD)
@@ -270,7 +287,8 @@ def segment_marks(tref):
         if fb.status == STATUS_ACCEPTED:
             entry["changed"].append({"versionTitle": fb.version_title, "at": fb.decider()[1] or fb.created})
         elif fb.has_suggestion() and not fb.is_word_level():
+            from sefaria.helper.translation_subsegments import part_label
             entry["pending"].append({"id": str(fb._id), "versionTitle": fb.version_title,
-                                     "suggestion": fb.suggestion, "created": fb.created})
+                                     "suggestion": fb.suggestion, "created": fb.created, "part": part_label(fb)})
     # comment-only feedback creates no marks; drop segments left empty
     return {"ref": oref.normal(), "segments": {r: e for r, e in segments.items() if e["pending"] or e["changed"]}}

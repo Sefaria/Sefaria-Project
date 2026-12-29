@@ -72,15 +72,25 @@ def build_prompt(feedback):
     from sefaria.model import Ref
     from sefaria.model.translation_feedback import visible_text
     oref = Ref(feedback.ref)
-    return "\n".join([
+    lines = [
         f"Book: {oref.index.title}",
         f"Ref: {oref.normal()}",
         "Translation version: {} (language: {})".format(
             feedback.version_title, getattr(feedback, "actual_language", None) or feedback.language),
+    ]
+    if feedback.is_subsegment():
+        lines.append(
+            f"Part: {feedback.subsegment_index + 1} of {feedback.subsegment_count} of this segment. The reader "
+            "commented on only this part; the source and translation below are that part, and your rewrite must "
+            "be a rewrite of this part only.")
+        source = feedback.subsegment_source
+    else:
+        source = source_text(oref)
+    return "\n".join(lines + [
         "",
-        f"<source_text>\n{visible_text(source_text(oref)).strip()}\n</source_text>",
+        f"<source_text>\n{visible_text(source).strip()}\n</source_text>",
         "",
-        "<current_translation>\n{}\n</current_translation>".format((getattr(feedback, "segment_text", "") or "").strip()),
+        f"<current_translation>\n{feedback.base_text().strip()}\n</current_translation>",
         "",
         "<reader_comment>\n{}\n</reader_comment>".format((feedback.comment or "").strip()),
     ])
@@ -144,7 +154,7 @@ def assess(feedback):
     content = getattr(response, "content", "")
     if isinstance(content, list):  # list of content blocks
         content = "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
-    return parse_response(content, getattr(feedback, "segment_text", "") or "")
+    return parse_response(content, feedback.base_text())
 
 
 def _claim(feedback_id):
