@@ -18,6 +18,7 @@ import remote_config.views as remote_config_views
 import sefaria.gauth.views as gauth_views
 import sefaria.views as sefaria_views
 import sourcesheets.views as sheets_views
+from library_assets.urls import urlpatterns as library_assets_urlpatterns
 from sefaria.heapdump import heapdump_view
 from sefaria.site.urls import site_urlpatterns
 from sso.views import MobileTokenObtainPairView, headless_endpoint_not_offered, redirect_stock_account_page
@@ -358,6 +359,7 @@ shared_patterns = [
     re_path(r"^api/async/(?P<task_id>.+)$", sefaria_views.async_task_status_api),
 ]
 
+shared_patterns += library_assets_urlpatterns
 shared_patterns += site_urlpatterns
 shared_patterns += staticfiles_urlpatterns()
 shared_patterns += [

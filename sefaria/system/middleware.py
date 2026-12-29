@@ -447,7 +447,7 @@ class SessionIDAuthMiddleware(MiddlewareMixin):
       ADMIN_PATH_PREFIX. CSRF is still enforced.
     - MCP tokens (audience MCP_TOKEN_AUDIENCE, MCP_TOKEN_SECRET): minted per tool call by the AI
       chatbot's MCP server for a user who signed in at /api/mcp/authorize. Accepted only on
-      MCP_ROUTES, the sheet API calls its tools make, and on MCP_ADMIN_ROUTES for staff only.
+      MCP_ROUTES, the sheet and asset API calls its tools make, and on MCP_ADMIN_ROUTES for staff only.
       CSRF is skipped, since a browser never attaches this header on its own.
 
     Chatbot tokens are only honoured when CHATBOT_USER_ID_SECRET is set to a usable value (not
@@ -460,6 +460,7 @@ class SessionIDAuthMiddleware(MiddlewareMixin):
         ("GET", re.compile(r"^/api/sheets/user/\d+(/.*)?$")),
         ("GET", re.compile(r"^/api/sheets/\d+/?$")),
         ("POST", re.compile(r"^/api/sheets/?$")),
+        ("POST", re.compile(r"^/api/assets$")),  # save_asset
     )
     MCP_ADMIN_ROUTES = (
         ("GET", re.compile(r"^/api/admin/topic-prompts/?$")),

@@ -4732,6 +4732,7 @@ Sefaria.unpackBaseProps = function (props) {
     'chatbot_api_base_url',
     'chatbot_version',
     'chatbot_use_local_script',
+    'library_assets_enabled',
     'googleClientId',
     'appleClientId',
     'recaptchaSiteKey',
