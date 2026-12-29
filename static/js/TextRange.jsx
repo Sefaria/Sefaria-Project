@@ -282,7 +282,7 @@ class TextRange extends Component {
     const data = this.state.data;
     let title, ref;
     if (!data) {
-      title = <LoadingMessage />;
+      title = <LoadingMessage className={this.props.basetext ? 'base' : ''} />;
       ref = null;
     } else {
       let enTitle, heTitle;
@@ -405,6 +405,9 @@ class TextRange extends Component {
     });
     textSegments = textSegments.length ? textSegments : null;
 
+    // A loading section of the reader shows a plain loader, rather than one that is styled as its title
+    const isLoadingBasetext = this.props.basetext && !data;
+
     const classes = classNames({
       textRange: 1,
       basetext: this.props.basetext,
@@ -459,7 +462,8 @@ class TextRange extends Component {
         data-ref={ref}
       >
         {sidebarNum}
-        {this.props.hideTitle ? null : (
+        {isLoadingBasetext && title}
+        {!this.props.hideTitle && !isLoadingBasetext && (
           <div className="title">
             <div className="titleBox" role="heading" aria-level="2">
               {title}
