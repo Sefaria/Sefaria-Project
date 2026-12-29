@@ -97,6 +97,7 @@ export async function onDisk<T>(op: () => Promise<T>, fallback: T): Promise<T> {
 /** A read refreshes an entry's last use at most once an hour (no write per read). */
 const TOUCH_EVERY = 60 * 60_000;
 let quotaWarned = false;
+let indexWarned = false;
 
 export function createIdbStorage(): AsyncStorage<PersistedQuery> | undefined {
   const s = getStore();
@@ -162,6 +163,7 @@ export interface SweepResult {
  * Expire, evict and clean up, reading only the metadata index (and the list of keys): entries past their class's lifetime go; entries
  * the index does not know (written before it, or orphaned) go; then the least recently used go until the rest fits the budget.
  * `maxAgeFor(key)` is the lifetime for a key (by its class prefix); 0 means "never keep".
+ * An index that cannot be read removes nothing.
  */
 export async function sweepDisk(opts: { budgetBytes?: number; now?: number; maxAgeFor?: (key: string) => number | undefined } = {}): Promise<SweepResult> {
   const s = getStore();
@@ -178,7 +180,17 @@ export async function sweepDisk(opts: { budgetBytes?: number; now?: number; maxA
 
   // Anything the index does not know goes: entries written before the index existed (possibly hundreds of MB of link arrays),
   // and orphans. Entries written in this visit are indexed, so they stay.
-  const metas = new Map(await entries<string, DiskEntryMeta>(m).catch(() => [] as [string, DiskEntryMeta][]));
+  let metas: Map<string, DiskEntryMeta>;
+  try {
+    metas = new Map(await entries<string, DiskEntryMeta>(m));
+  } catch (e) {
+    // A failed read is not an empty index: deleting by it would take every entry. The next sweep tries again.
+    if (!indexWarned) {
+      indexWarned = true;
+      console.warn("[cache] the disk cache's index could not be read; nothing was removed", e);
+    }
+    return { removed: 0, keptBytes: 0 };
+  }
   for (const key of (await keys<string>(s).catch(() => [] as string[])).filter((k) => !metas.has(k))) await drop(key);
 
   const live: [string, DiskEntryMeta][] = [];
@@ -238,4 +250,5 @@ export function resetIdbStore(): void {
   store = undefined;
   metaStore = undefined;
   quotaWarned = false;
+  indexWarned = false;
 }

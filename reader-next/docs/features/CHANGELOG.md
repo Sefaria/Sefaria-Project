@@ -4,6 +4,12 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-29 — a failed read of the disk cache's index
+
+### Changed
+
+- **PLT-016** when the clean-up of the texts kept on the device cannot read its index, it removes nothing, warns once in the console and tries again the next time it runs. Before, one failed read deleted every stored text.
+
 ## 2026-12-27 — Currently Learning
 
 The old client's Currently Learning (Sefaria-Project master `33b40c2b54`). Applied by `tools/apply_2026_12_27_currently_learning.py`.
