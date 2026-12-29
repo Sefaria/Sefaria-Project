@@ -10,7 +10,7 @@ import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { Icon, type IconName } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { categoryColor } from "../tokens/category-color";
-import { FilterRow, PanelSectionHeading } from "./FilterRow";
+import { FilterRow, PanelSectionHeading, SaveToFavoritesRow } from "./FilterRow";
 import styles from "./ResourcesView.module.css";
 
 export interface ResourcesViewProps {
@@ -44,6 +44,11 @@ export interface ResourcesViewProps {
   moderator?: boolean;
   /** The Library Assistant's findings on the selection (CON-073): undefined leaves the row out (the findings lab is off); 0 hides it. */
   findingsCount?: number;
+  /**
+   * The selected passage's "Save to Favorites" (CON-076): whether it is saved, and saving or removing it. Shown only in the phone
+   * layout, where the reader's bar has no Save button (the old `savedItem`, given when not multiPanel). Omitted: no such row.
+   */
+  saveToFavorites?: { saved: boolean; onToggle: () => void };
   /** Interactive pages on the selection (CON-075): undefined leaves the row out (the lab is off, or no Social server); 0 hides it. */
   assetsCount?: number;
 }
@@ -77,8 +82,9 @@ const visible = (r: ToolRow) => r.count === undefined || r.count === null || r.c
  * @feature CON-023 Top-level summary: Quoting Commentary merged, collapse to 4
  * @feature CON-024 Essay links in summary
  * @feature CON-073 Findings anchored to this text
+ * @feature CON-076 Save to Favorites in the Tools list (phones)
  */
-export function ResourcesView({ hrefFor, summary, catalog, basePath, search = "", onNavigate, counts, notesCount = 0, sheetsHref, showCompare, signedIn = false, moderator = false, lang, findingsCount, assetsCount }: ResourcesViewProps) {
+export function ResourcesView({ hrefFor, summary, catalog, basePath, search = "", onNavigate, counts, notesCount = 0, sheetsHref, showCompare, signedIn = false, moderator = false, lang, findingsCount, assetsCount, saveToFavorites }: ResourcesViewProps) {
   const href_ = (v: ConnectionsView) => (hrefFor ? hrefFor(v) : withHref(basePath ?? "", v, search));
   const [expanded, setExpanded] = useState(false);
   // section names in the interface's language, the old client's words
@@ -113,6 +119,9 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
     { key: "add", label: { en: "Add to Sheet", he: "הוספה לדף מקורות" }, icon: "file-plus", view: mode("Add To Sheet") },
     { key: "dictionaries", label: { en: "Dictionaries", he: "מילונים" }, icon: "book", view: mode("Lexicon") },
     ...(showCompare ? [{ key: "compare", label: { en: "Compare Text", he: "טקסט להשוואה" }, icon: "columns" as const, view: mode("Add Connection") }] : []),
+  ];
+  // "Save to Favorites" sits between the two halves, after Compare Text and before Notes, as in the old ToolsList
+  const moreTools: ToolRow[] = [
     { key: "notes", label: { en: "Notes", he: "הערות" }, icon: "note", view: mode("Notes"), count: notesCount, alwaysShow: true },
     { key: "share", label: { en: "Share", he: "שיתוף" }, icon: "share", view: mode("Share") },
     { key: "feedback", label: { en: "Feedback", he: "משוב" }, icon: "message", view: mode("Feedback") },
@@ -196,6 +205,8 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
           <InterfaceText {...SECTION.tools} />
         </PanelSectionHeading>
         {renderRows(tools)}
+        {saveToFavorites ? <div className={styles.phoneOnly}><SaveToFavoritesRow {...saveToFavorites} /></div> : null}
+        {renderRows(moreTools)}
       </section>
     </div>
   );

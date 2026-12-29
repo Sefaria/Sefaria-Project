@@ -15,7 +15,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Close: Story = {};
-export const SaveOff: Story = { args: { icon: "bookmark", label: "Save", pressed: false } };
-export const SaveOn: Story = { args: { icon: "bookmark", label: "Save", pressed: true } };
+export const SaveOff: Story = { args: { icon: "star", label: "Save", pressed: false } };
+export const SaveOn: Story = { args: { icon: "star", label: "Save", pressed: true } };
 export const Small: Story = { args: { size: "sm" } };
 export const Disabled: Story = { args: { disabled: true } };

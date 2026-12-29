@@ -1,2 +1,2 @@
-/** The phone header's right-hand slot, where a library page puts its content-language toggle (ContentLanguage, through a portal). */
+/** The phone header's right-hand slot. Nothing fills it now: the library pages' content-language toggle is on the page at every width. */
 export const HEADER_PAGE_ACTION_ID = "header-page-action";

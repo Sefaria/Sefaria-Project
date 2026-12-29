@@ -6936,7 +6936,7 @@
         "parameters": [
           {
             "name": "with_text",
-            "description": "`with_text` is an optional parameter that determines whether or not the API response will include the text of any connected links. Defaults to `1`",
+            "description": "`with_text` is an optional parameter that determines whether or not the API response will include the text of any connected links. Defaults to `0`. Pass `1` only if you need the text: it is much slower. With `1`, `tref` must stay within one section, such as a chapter (`Genesis 1`) or one side of a daf (`Berakhot 2a`). A ref that spans sections, such as a whole book or `Genesis 1-2`, returns a 400 error.",
             "schema": {
               "enum": ["0", "1"],
               "type": "string"
@@ -6985,6 +6985,25 @@
             "headers": {
               "x-sefaria-key-status": {
                 "$ref": "#/components/headers/XSefariaKeyStatus"
+              }
+            }
+          },
+          "400": {
+            "description": "`with_text` is `1` and `tref` spans more than one section. Request a smaller ref, or set `with_text` to `0`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "ref": {
+                      "type": "string",
+                      "description": "The normalized form of the requested ref."
+                    }
+                  }
+                }
               }
             }
           },
@@ -23820,8 +23839,13 @@
           },
           "text_source": {
             "type": "string",
-            "description": "Present when `text` is not the full text of the linked ref. `linked_ref_semantic_chunk`: this entry is a chunk of a long linked ref. `omitted_oversized_linked_ref`: the linked text was too long and no chunks were found for it. `omitted_unsupported_linked_ref`: the linked ref is broader than a single section, so its text is not returned.",
-            "enum": ["linked_ref_semantic_chunk", "omitted_oversized_linked_ref", "omitted_unsupported_linked_ref"]
+            "description": "Present when `text` is not the full text of the linked ref. `linked_ref_semantic_chunk`: this entry is a chunk of a long linked ref. `omitted_oversized_linked_ref`: the linked text was too long and no chunks were found for it. `omitted_unsupported_linked_ref`: the linked ref is broader than a single section, so its text is not returned. `omitted_search_time_budget`: the linked text was too long, and the request ran out of time before its chunks could be searched; ask again with a lower `linked_ref_limit`.",
+            "enum": [
+              "linked_ref_semantic_chunk",
+              "omitted_oversized_linked_ref",
+              "omitted_unsupported_linked_ref",
+              "omitted_search_time_budget"
+            ]
           },
           "linked_ref_parent": {
             "type": "string",

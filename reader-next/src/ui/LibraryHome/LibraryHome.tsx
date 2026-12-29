@@ -17,23 +17,25 @@ import styles from "./LibraryHome.module.css";
  * @feature LIB-001 Browse the Library category grid
  * @feature LIB-002 Library home header and edit buttons
  */
-/** `beforeGrid`: what the old TextsPage put between the About blurb and the categories (the dedication, a phone's Recently Viewed). */
-export function LibraryHome({ tree, sidebar, footer, admin, beforeGrid }: { tree: readonly TocNode[]; sidebar?: ReactNode; footer?: ReactNode; admin?: PageAdmin; beforeGrid?: ReactNode }) {
+/** `beforeGrid`: what the old TextsPage put between the About blurb and the categories (the dedication). `beforeTitle`: above
+ *  "Browse the Library" (the reader's Currently Learning section). */
+export function LibraryHome({ tree, sidebar, footer, admin, beforeGrid, beforeTitle }: { tree: readonly TocNode[]; sidebar?: ReactNode; footer?: ReactNode; admin?: PageAdmin; beforeGrid?: ReactNode; beforeTitle?: ReactNode }) {
   return (
     <NavPage sidebar={sidebar} footer={footer} top={{ main: 60, side: 60 }}>
       {admin?.editor ?? (
-        <ContentLanguage phoneHeader>
-          <HomeMain tree={tree} admin={admin} beforeGrid={beforeGrid} />
+        <ContentLanguage>
+          <HomeMain tree={tree} admin={admin} beforeGrid={beforeGrid} beforeTitle={beforeTitle} />
         </ContentLanguage>
       )}
     </NavPage>
   );
 }
 
-function HomeMain({ tree, admin, beforeGrid }: { tree: readonly TocNode[]; admin?: PageAdmin; beforeGrid?: ReactNode }) {
+function HomeMain({ tree, admin, beforeGrid, beforeTitle }: { tree: readonly TocNode[]; admin?: PageAdmin; beforeGrid?: ReactNode; beforeTitle?: ReactNode }) {
   const he = useInterfaceLang() === "hebrew";
   return (
     <>
+      {beforeTitle}
       <div className={styles.titleBar}>
         <h1 className={styles.title} lang={he ? "he" : "en"} dir={he ? "rtl" : "ltr"}>
           <InterfaceText en="Browse the Library" he="עיון בספריה" />

@@ -15,7 +15,7 @@
 .storyTitle { font-size: 18px; color: var(--sefaria-color-text-strong); text-decoration: none; }
 .storyTitle [lang="he"] { font-family: var(--sefaria-font-text-he); font-size: 122%; }
 .storyTitle:hover { text-decoration: underline; }
-/* The item's Save button (old .story .saveLine: the title takes the line, the bookmark at its end, the time stamp after it; the old
+/* The item's Save button (old .story .saveLine: the title takes the line, the star at its end, the time stamp after it; the old
    .savedHistoryList .saveButton is hidden until the item is hovered — kept visible while focused, for the keyboard). */
 .save { display: inline-flex; margin-inline-start: auto; padding-inline-start: 10px; visibility: hidden; }
 .story:hover .save, .save:focus-within { visibility: visible; }
@@ -31,6 +31,9 @@
 .owner { font-family: var(--sefaria-font-ui-en); font-size: 14px; color: var(--sefaria-color-text-dark-grey); }
 .owner a { color: inherit; }
 .message { color: var(--sefaria-color-text-dark-grey); font-family: var(--sefaria-font-ui-en); }
+/* Saved, History and Notes say they are empty the same way (s2.css .savedHistoryMessage.sans-serif: the 16px sans body size, upright,
+   the design system's --text-muted, #707070) */
+.empty { font-size: 16px; font-style: normal; color: var(--sefaria-color-text-secondary); }
 
 .noteListing { position: relative; overflow: hidden; margin-block-end: 30px; padding-block-end: 10px; border-bottom: 1px solid var(--sefaria-color-border-mid); }
 .deleteNote { float: inline-end; visibility: hidden; padding: 0; border: 0; background: none; color: var(--sefaria-color-text-dark-grey); cursor: pointer; }

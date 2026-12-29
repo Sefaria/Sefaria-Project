@@ -2,14 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import Sefaria from './sefaria/sefaria';
-import {
-  GlobalWarningMessage,
-  InterfaceLanguageMenu,
-  InterfaceText,
-  LanguageToggleButton,
-  DonateLink,
-  useOnceFullyVisible,
-} from './Misc';
+import { GlobalWarningMessage, InterfaceLanguageMenu, InterfaceText, DonateLink, useOnceFullyVisible } from './Misc';
 import { ProfilePic } from './ProfilePic';
 import { HeaderAutocomplete } from './HeaderAutocomplete';
 import {
@@ -23,6 +16,11 @@ import {
 import Util from './sefaria/util';
 import Button from './common/Button';
 import LibraryAssistantStar from './LibraryAssistantStar';
+import { CurrentlyLearningHeaderDropdown, CurrentlyLearningMobileButton } from './currentlyLearning/HistoryList';
+import { isViewingText } from './sefaria/panelMode';
+import { savedSiddur, siddurUrl } from './sefaria/siddur';
+import MySiddurMenuNote from './MySiddurMenuNote';
+import { trackNavClick } from './uiAnalytics';
 
 // The "✦ Library Assistant" pill in the header, just before search: opens the assistant widget
 const LibraryAssistantHeaderLink = () => {
@@ -297,10 +295,7 @@ const Header = (props) => {
   // (c) when the mobile nav menu is not open. The multi panel layout keeps space for the header above the panels, so hiding it there
   // would leave an empty bar on narrow screens.
   // It doesn't check the breakpoint, so it's also used for the CSS class that hides the header on mobile before the client renders.
-  const isViewingTextContent =
-    !props.firstPanel?.menuOpen &&
-    (props.firstPanel?.mode === 'Text' || props.firstPanel?.mode === 'TextAndConnections');
-  const shouldHideOnMobile = !props.multiPanel && !props.mobileNavMenuOpen && isViewingTextContent;
+  const shouldHideOnMobile = !props.multiPanel && !props.mobileNavMenuOpen && isViewingText(props.firstPanel);
   if (isMobile && shouldHideOnMobile) return null;
 
   const hasUnreadNotifications = !!props.notificationCount;
@@ -310,7 +305,7 @@ const Header = (props) => {
   const librarySavedIcon = (
     <Button
       variant="icon-only"
-      icon="bookmarkset_outline_mdl"
+      icon="lucide_star"
       ariaLabel={Sefaria._('Saved items')}
       href="/saved"
       targetModule={Sefaria.LIBRARY_MODULE}
@@ -381,6 +376,8 @@ const Header = (props) => {
 
           {Sefaria._uid && (props.module === Sefaria.LIBRARY_MODULE ? librarySavedIcon : voicesNotificationIcon)}
 
+          {props.module === Sefaria.LIBRARY_MODULE && <CurrentlyLearningHeaderDropdown />}
+
           <ModuleSwitcher />
 
           {Sefaria._uid ? (
@@ -393,28 +390,20 @@ const Header = (props) => {
     </>
   );
 
-  // Language toggle logic - show on mobile for specific menu pages
-  const languageToggleMenus = ['navigation', 'saved', 'history', 'notes'];
-  const hasLanguageToggle =
-    Sefaria.interfaceLang !== 'hebrew' && languageToggleMenus.includes(props?.firstPanel?.menuOpen);
-
   const mobileHeaderContent = (
     <>
       <div>
         <button onClick={props.onMobileMenuButtonClick} aria-label={Sefaria._('header.menu')} className="menuButton">
           <i className="fa fa-bars"></i>
         </button>
+        <MySiddurMenuNote anchorSelector=".menuButton" />
       </div>
 
       <div className="mobileHeaderCenter">{Sefaria._siteSettings.TORAH_SPECIFIC && logo}</div>
 
-      {hasLanguageToggle ? (
-        <div className={props.firstPanel?.settings?.language + ' mobileHeaderLanguageToggle'}>
-          <LanguageToggleButton toggleLanguage={props.toggleLanguage} />
-        </div>
-      ) : (
-        <div></div>
-      )}
+      <div className="mobileHeaderRight">
+        {props.module === Sefaria.LIBRARY_MODULE && <CurrentlyLearningMobileButton />}
+      </div>
     </>
   );
 
@@ -460,14 +449,10 @@ Header.propTypes = {
   firstPanel: PropTypes.shape({
     menuOpen: PropTypes.string,
     mode: PropTypes.string,
-    settings: PropTypes.shape({
-      language: PropTypes.string,
-    }),
   }),
   module: PropTypes.string.isRequired,
   mobileNavMenuOpen: PropTypes.bool,
   onMobileMenuButtonClick: PropTypes.func,
-  toggleLanguage: PropTypes.func,
   translationLanguagePreference: PropTypes.string,
   setTranslationLanguagePreference: PropTypes.func,
   notificationCount: PropTypes.number,
@@ -495,6 +480,31 @@ MobileAuthRow.propTypes = {
   close: PropTypes.func,
 };
 
+// My Siddur in the mobile menu: for a logged-in reader who saved a siddur in the My Siddur sheet, the
+// siddur's first section (the book's table of contents until that is known). Null for anyone else,
+// including a logged-in reader who only continued without saving.
+const useMySiddurMenuHref = (visible) => {
+  const book = savedSiddur();
+  const [firstSection, setFirstSection] = useState(null); // {book, ref}
+  useEffect(() => {
+    if (!visible || !book) {
+      return;
+    }
+    let current = true;
+    Sefaria.getIndexDetails(book).then(
+      (details) => current && details?.firstSectionRef && setFirstSection({ book, ref: details.firstSectionRef }),
+      () => {}
+    );
+    return () => {
+      current = false;
+    };
+  }, [visible, book]);
+  if (!book) {
+    return null;
+  }
+  return firstSection?.book === book ? siddurUrl(firstSection.ref, book) : '/' + Sefaria.normRef(book);
+};
+
 const MobileNavMenu = ({
   onRefClick,
   showSearch,
@@ -515,6 +525,7 @@ const MobileNavMenu = ({
     close();
     document.dispatchEvent(new CustomEvent('chatbot:open', { detail: { source: 'mobile_nav_menu' } }));
   };
+  const mySiddurHref = useMySiddurMenuHref(visible);
 
   return (
     <nav className={classes} aria-label="Mobile navigation menu">
@@ -535,6 +546,20 @@ const MobileNavMenu = ({
             <img src="/static/icons/book.svg" alt={Sefaria._('Texts')} />
             <InterfaceText>header.texts</InterfaceText>
           </a>
+          {mySiddurHref && (
+            <a
+              href={mySiddurHref}
+              onClick={() => {
+                trackNavClick('mobile_menu', 'page', 'my_siddur');
+                close();
+              }}
+              className="mySiddurMenuLink"
+              data-testid="my-siddur-menu-link"
+            >
+              <img src="/static/icons/book-bookmark.svg" alt={Sefaria._('my_siddur.title')} />
+              <InterfaceText>my_siddur.title</InterfaceText>
+            </a>
+          )}
           <a href={'/topics'} onClick={close}>
             <img src="/static/icons/topic.svg" alt={Sefaria._('common.topics')} />
             <InterfaceText>common.topics</InterfaceText>
@@ -580,7 +605,7 @@ const MobileNavMenu = ({
               <>
                 <Button
                   variant="secondary"
-                  icon="bookmarkset_outline_mdl"
+                  icon="lucide_star"
                   alt={Sefaria._('header.bookmarks')}
                   href="/saved"
                   onClick={close}
@@ -600,7 +625,7 @@ const MobileNavMenu = ({
                 </a>
                 <Button
                   variant="secondary"
-                  icon="bookmarkset_outline_mdl"
+                  icon="lucide_star"
                   alt={Sefaria._('header.bookmarks')}
                   href="/saved"
                   onClick={close}

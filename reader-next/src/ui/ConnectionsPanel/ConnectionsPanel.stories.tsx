@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
 import { categoryView, essaysFor, linkSummary, topLevelSummary } from "~/lib/connections/summary";
 import { linksForRefs } from "~/lib/connections/links";
 import { PASSAGES } from "../TextSection/passages";
@@ -43,6 +45,45 @@ export const Resources: Story = {
       />
     </ConnectionsPanel>
   ),
+};
+
+// @feature CON-076 @feature USL-011
+const ResourcesWithSave = ({ initiallySaved = false }: { initiallySaved?: boolean }) => {
+  const [saved, setSaved] = useState(initiallySaved);
+  return (
+    <ConnectionsPanel label="Resources" title={<ResourcesTitle />} onClose={() => {}}>
+      <ResourcesView summary={topLevelSummary(summary)} catalog={STORY_CATALOG} basePath={BASE} saveToFavorites={{ saved, onToggle: () => setSaved((v) => !v) }} />
+    </ConnectionsPanel>
+  );
+};
+/** A phone has no Save button in the reader's bar: the Tools list saves the selected passage, and its words say whether it is saved. */
+export const SaveToFavoritesOnAPhone: Story = {
+  globals: { viewport: { value: "mobile" } },
+  render: () => <ResourcesWithSave />,
+  play: async ({ canvasElement }) => {
+    const tools = within(canvasElement).getByRole("region", { name: /^(Tools|כלים)$/ });
+    const button = within(tools).getByRole("button", { pressed: false });
+    await expect(button).toBeVisible();
+    await expect(button.querySelector("img")).toBeNull();
+    await userEvent.click(button);
+    const saved = within(tools).getByRole("button", { pressed: true });
+    await expect(saved).toHaveTextContent(/^(Saved to Favorites|נשמר במועדפים)$/);
+    // the check follows the words, 8px after them
+    const check = saved.querySelector("img")!;
+    await expect(check).toBeVisible();
+    await expect(getComputedStyle(check).marginInlineStart).toBe("8px");
+  },
+};
+export const SavedToFavoritesOnAPhone: Story = { globals: { viewport: { value: "mobile" } }, render: () => <ResourcesWithSave initiallySaved /> };
+/** Wider than a phone the reader's bar has the Save button, so the Tools list has no "Save to Favorites". */
+export const NoSaveToFavoritesOnDesktop: Story = {
+  globals: { viewport: { value: "desktop" } },
+  render: () => <ResourcesWithSave />,
+  play: async ({ canvasElement }) => {
+    const tools = within(canvasElement).getByRole("region", { name: /^(Tools|כלים)$/ });
+    await expect(within(tools).queryByRole("button", { name: /Favorites|מועדפים/ })).toBeNull();
+    await expect(within(tools).getByRole("link", { name: /^(Notes|הערות)/ })).toBeVisible();
+  },
 };
 
 export const CommentaryCategory: Story = {

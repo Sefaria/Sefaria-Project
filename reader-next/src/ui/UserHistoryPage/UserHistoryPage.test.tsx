@@ -2,6 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { InterfaceLangProvider } from "~/lib/i18n/interface-lang";
 import { NoteListing, NotesList, TextPassageItem, UserHistoryList, UserHistoryPage } from "./UserHistoryPage";
 
 const hrefs = { saved: "/saved", history: "/history", notes: "/texts/notes" };
@@ -15,7 +16,7 @@ describe("UserHistoryPage (the old UserHistoryPanel)", () => {
   });
   it("the old empty and disabled messages", () => {
     const { rerender } = render(<UserHistoryList tab="saved" items={[]} settingsHref="/settings/account" />);
-    expect(screen.getByText("Click the bookmark icon on texts or sheets to save them here.")).toBeInTheDocument();
+    expect(screen.getByText("Click the star icon on texts or sheets to save them here.")).toBeInTheDocument();
     rerender(<UserHistoryList tab="history" items={[]} settingsHref="/settings/account" />);
     expect(screen.getByText("Texts and sheets that you read will be available for you to see here.")).toBeInTheDocument();
     rerender(<UserHistoryList tab="history" items={undefined} disabled settingsHref="/settings/account" />);
@@ -41,5 +42,21 @@ describe("UserHistoryPage (the old UserHistoryPanel)", () => {
     expect(onDelete).toHaveBeenCalled();
     rerender(<NotesList notes={[]} />);
     expect(screen.getByText("You haven't written any notes yet.")).toBeInTheDocument();
+  });
+  // @feature USL-011
+  it("Hebrew interface: the saved page's empty message names the star", () => {
+    render(<InterfaceLangProvider lang="hebrew"><UserHistoryList tab="saved" items={[]} settingsHref="/settings/account" /></InterfaceLangProvider>);
+    expect(screen.getByText("לחיצה על סמל הכוכב בתוך מקורות או דפי מקורות תשמור אותם כאן.")).toBeInTheDocument();
+  });
+  it("Saved, History and Notes say they are empty in the same paragraph style; the disabled-history message keeps its own", () => {
+    const cls = (text: RegExp) => screen.getByText(text).closest("p")!.className;
+    const { rerender } = render(<UserHistoryList tab="saved" items={[]} settingsHref="/settings/account" />);
+    const empty = cls(/Click the star icon/);
+    rerender(<UserHistoryList tab="history" items={[]} settingsHref="/settings/account" />);
+    expect(cls(/Texts and sheets that you read/)).toBe(empty);
+    rerender(<NotesList notes={[]} />);
+    expect(cls(/any notes yet/)).toBe(empty);
+    rerender(<UserHistoryList tab="history" items={undefined} disabled settingsHref="/settings/account" />);
+    expect(cls(/Reading history is currently disabled/)).not.toBe(empty);
   });
 });

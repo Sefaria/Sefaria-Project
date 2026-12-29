@@ -44,8 +44,11 @@ def scrub_api_keys(value):
 
 
 # Custom secret-bearing headers that send_default_pii=False does not strip: the Salesforce
-# webhook's shared secret and the Svix signature. Stored lowercase; compared against name.lower().
-WEBHOOK_SECRET_HEADER_NAMES = frozenset({"x-sefaria-webhook-secret", "svix-signature", "webhook-signature"})
+# webhook's shared secret, the Svix signature and the e2e test mailbox token. Stored lowercase;
+# compared against name.lower().
+WEBHOOK_SECRET_HEADER_NAMES = frozenset(
+    {"x-sefaria-webhook-secret", "svix-signature", "webhook-signature", "x-test-mailbox-token"}
+)
 WEBHOOK_URL_PATH_PREFIX = "/api/webhooks/"
 DONOR_TASK_NAME = "webhooks.process_event_indicating_person_is_donor"
 
@@ -125,9 +128,10 @@ def init_sentry(sentry_dsn, sentry_code_version, sentry_environment):
         if isinstance(exc_value, IGNORED_EXCEPTIONS):
             return None
 
-        # If an exception carries a status code, only keep server errors (5xx).
+        # If an exception carries a status code, only keep server errors (5xx), unless tagged always_report.
         status_code = getattr(exc_value, "status_code", None)
-        if isinstance(status_code, int) and status_code < 500:
+        always_report = (event.get("tags") or {}).get(ALWAYS_REPORT_TAG)
+        if isinstance(status_code, int) and status_code < 500 and not always_report:
             return None
 
         return remove_webhook_secrets_and_payloads(event)
