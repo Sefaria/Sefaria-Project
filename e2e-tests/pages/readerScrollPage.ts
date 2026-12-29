@@ -35,8 +35,8 @@ export class ReaderScrollPage extends HelperBase {
     return this.page.locator('.bookMetaDataBox .title');
   }
 
-  private get topLoadingIndicator() {
-    return this.page.locator('.loadingMessage.base.prev');
+  private get topScrollPlaceholder() {
+    return this.page.locator('.scrollPlaceholder.prev');
   }
 
   private get connectionsOverlay() {
@@ -380,12 +380,12 @@ export class ReaderScrollPage extends HelperBase {
   }
 
   /**
-   * MW-016: at the very top of a book, the title block renders instead of a
-   * "Loading..." placeholder (noPrev branch in TextColumn.render).
+   * MW-016: at the very top of a book, the title block renders instead of the
+   * empty scroll placeholder (noPrev branch in TextColumn.render).
    */
   async expectBookTitleAtTop() {
     await expect(this.bookTitleBlock).toBeVisible({ timeout: t(30000) });
-    await expect(this.topLoadingIndicator).toHaveCount(0);
+    await expect(this.topScrollPlaceholder).toHaveCount(0);
   }
 
   // ===========================================================================
