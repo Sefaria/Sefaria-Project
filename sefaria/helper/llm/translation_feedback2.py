@@ -29,6 +29,7 @@ from sefaria.model.translation_feedback2 import (
     ASSESSMENT_VALUES,
     MAX_REWRITE_LEN,
     TranslationFeedback2,
+    keep_original_typography,
     normalize_for_compare,
     now_epoch,
 )
@@ -104,7 +105,8 @@ _REWRITE_RE = regex.compile(r"<rewrite>(.*)</rewrite>", regex.IGNORECASE | regex
 def clean_rewrite(rewrite, segment_text):
     """
     Sanitize a model rewrite with the library's text sanitizer. Returns (rewrite, problem): rewrite is
-    None when there is nothing usable, and equals segment_text when only whitespace or quote style differs.
+    None when there is nothing usable, and equals segment_text when only whitespace or quote style differs;
+    otherwise the original's quote style is kept wherever the rewrite didn't change the words.
     """
     from sefaria.model.text import AbstractTextRecord
     rewrite = (rewrite or "").strip()
@@ -117,7 +119,7 @@ def clean_rewrite(rewrite, segment_text):
         return None, "The rewrite was too long to store."
     if normalize_for_compare(rewrite) == normalize_for_compare(segment_text):
         return segment_text, None
-    return rewrite, None
+    return keep_original_typography(segment_text, rewrite), None
 
 
 def parse_response(text, segment_text):
