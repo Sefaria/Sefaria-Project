@@ -146,14 +146,20 @@ def _is_tag(token):
 def keep_original_typography(original, rewrite):
     """
     Where the rewrite matches the original except for quote style, take the original's characters, so
-    a model that straightens curly quotes changes only the words it meant to change.
+    a model that straightens curly quotes changes only the words it meant to change. Both texts are
+    tokenized with their quotes folded (a 1:1 character mapping, so token positions carry over),
+    which keeps "‘Let" and "'Let" the same token.
     """
     import difflib
-    a, b = html_tokens(original), html_tokens(rewrite)
-    matcher = difflib.SequenceMatcher(a=[t.translate(_QUOTE_FOLD) for t in a],
-                                      b=[t.translate(_QUOTE_FOLD) for t in b], autojunk=False)
+
+    def tokens(raw):
+        folded = raw.translate(_QUOTE_FOLD)
+        spans = [m.span() for m in _TOKEN_RE.finditer(folded)]
+        return [folded[a:b] for a, b in spans], [raw[a:b] for a, b in spans]
+
+    (fa, a), (fb, b) = tokens(original), tokens(rewrite)
     out = []
-    for op, i1, i2, j1, j2 in matcher.get_opcodes():
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=fa, b=fb, autojunk=False).get_opcodes():
         out.extend(a[i1:i2] if op == "equal" else b[j1:j2])
     return "".join(out)
 

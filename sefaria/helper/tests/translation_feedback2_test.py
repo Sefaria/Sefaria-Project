@@ -62,6 +62,12 @@ class TestParseResponse:
         expected = "He said, \u201cLet there be lights,\u201d and the king\u2019s light was."
         assert parse_response(_reply("2", rewrite=rewrite), segment)[2] == expected
 
+    def test_real_change_keeps_curly_single_quotes(self):
+        segment = "He said: \u2018Let there be light.\u2019 The king\u2019s light."
+        rewrite = "He said: 'Let there be lights.' The king's light."
+        expected = "He said: \u2018Let there be lights.\u2019 The king\u2019s light."
+        assert parse_response(_reply("2", rewrite=rewrite), segment)[2] == expected
+
     def test_missing_rewrite_keeps_score_and_says_so(self):
         assessment, note, rewrite = parse_response("<assessment>3</assessment><note>Not an error.</note>", SEGMENT_EN)
         assert (assessment, rewrite) == ("3", None)
