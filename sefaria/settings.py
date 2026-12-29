@@ -371,6 +371,10 @@ DEVELOPER_SETTINGS_ENABLED = False
 # gets what they would with it off.
 DEVELOPER_SETTINGS_STAFF_ONLY = False
 
+# Send public sheets to the LLM scoring queue when they are saved. Turn it off where no worker consumes
+# that queue: each message holds a whole sheet and never expires, so they pile up in Redis.
+SHEET_SCORING_ENABLED = os.getenv("SHEET_SCORING_ENABLED", "true").lower() == "true"
+
 # A read-back mailbox for end-to-end tests on staging (powered_by/e2e_mailbox.py): keeps a copy
 # of emails sent to addresses that TEST_MAILBOX_ADDRESS_REGEX matches in full, served by
 # /api/test-mailbox/latest to requests carrying TEST_MAILBOX_TOKEN. Off unless both the flag and
