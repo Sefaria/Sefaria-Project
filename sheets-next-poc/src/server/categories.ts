@@ -18,6 +18,7 @@ const COLOURS: Record<string, string> = {
 };
 export function colourOf(ref: string): string {
   // "Rashi on Genesis 1:1" -> drop words from the end until a known title is left.
-  for (let t = ref; t; t = t.replace(/[\s,]*[^\s,]+$/, '')) if (byTitle[t]) return COLOURS[byTitle[t]] ?? '#18345d';
+  // Some old citations end in spaces or a comma: every step must remove something, or this never ends.
+  for (let t = ref; t; t = t.replace(/[\s,]+$|[\s,]*[^\s,]+$/, '')) if (byTitle[t]) return COLOURS[byTitle[t]] ?? '#18345d';
   return '#18345d';
 }

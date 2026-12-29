@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convertBlock, convertSheet, htmlToBlocks } from '../src/shared/convert.ts';
 import { parseDoc, renderDoc } from '../src/server/render.ts';
+import { colourOf } from '../src/server/categories.ts';
 import { mediaInfo, refPath, safeColor, safeHref, textDir } from '../src/shared/text.ts';
 
 const html = (h: string) => renderDoc(parseDoc({ type: 'doc', content: [{ type: 'textBlock', attrs: { node: 1 }, content: htmlToBlocks(h) }] })).replace(/^<section[^>]*>|<\/section>\s*$/g, '');
@@ -49,4 +50,8 @@ test('library links', () => assert.equal(refPath('Rashi on Genesis 1:1:1-2'), '/
 test('a contributor keeps their credit and link', () => {
   const s = convertSheet({ id: 1, title: 't', sources: [{ node: 1, outsideText: 'a', addedBy: 7, userLink: "<a href='/profile/x-y'>X Y</a>" }] });
   assert.match(renderDoc(parseDoc(s.doc), s.contributors), /Added by: <a href="https:\/\/voices\.sefaria\.org\/profile\/x-y">X Y<\/a>/);
+});
+test('a citation ending in spaces or a comma does not hang the page', { timeout: 5000 }, () => {
+  for (const ref of ['Shulchan Arukh, Yoreh De    ', 'Genesis, ', ' ', ',']) assert.match(colourOf(ref), /^#/);
+  assert.equal(colourOf('Genesis  '), colourOf('Genesis'));
 });
