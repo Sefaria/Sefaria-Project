@@ -264,7 +264,16 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
                 <div className="readOnlyValue translationFeedbackLoading">Source text unavailable</div>}
           </div>
           <div className="translationFeedbackField">
-            <label>Current translation</label>
+            {tab === 'comment' ?
+              <div className="translationFeedbackLabelRow">
+                <label>Current translation</label>
+                <button type="button" className="translationFeedbackStartButton" onClick={copyPlain}
+                        disabled={heText === null}
+                        title="Copy the translation as plain text, without footnotes or formatting">
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+              </div> :
+              <label>Current translation</label>}
             {tab === 'comment' && translationHtml ?
               <div className="readOnlyValue translationFeedbackCurrent">
                 <TranslationReaderView html={translationHtml} direction={translationDirection} />
@@ -273,14 +282,7 @@ export const TranslationFeedbackModal = ({target, onClose, onSaved}) => {
           </div>
           {tab === 'comment' ?
           <div className="translationFeedbackField">
-            <div className="translationFeedbackLabelRow">
-              <label htmlFor="translationFeedbackCommentOnly">Comment</label>
-              <button type="button" className="translationFeedbackStartButton" onClick={copyPlain}
-                      disabled={heText === null}
-                      title="Copy the translation as plain text, without footnotes or formatting">
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-            </div>
+            <label htmlFor="translationFeedbackCommentOnly">Comment</label>
             <div className="translationFeedbackHelp">Tell us what could be better about this translation. You can copy it and quote the part you mean.</div>
             <textarea id="translationFeedbackCommentOnly" rows={6} value={commentOnly} maxLength={MAX_COMMENT_LEN}
                       autoFocus onChange={e => setCommentOnly(e.target.value)} />

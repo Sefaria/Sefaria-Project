@@ -78,6 +78,8 @@ test('Comment Only has just a comment field and a Copy button for the plain text
   expect(button('Start with existing')).toBeUndefined();
   expect(container.querySelectorAll('textarea').length).toBe(1);
 
+  // Copy sits with the current translation it copies, not with the comment box
+  expect(button('Copy').closest('.translationFeedbackField').textContent).toContain('Current translation');
   await act(async () => { button('Copy').click(); });
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith('In the beginning God created');  // no footnote
   expect(button('Copied')).toBeDefined();
