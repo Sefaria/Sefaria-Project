@@ -1,7 +1,7 @@
-import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { notFound, useLocation, useNavigate } from "@tanstack/react-router";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { viewerQuery, useViewer } from "~/features/auth/viewer";
+import { useViewer } from "~/features/auth/viewer";
 import { SITE_ORIGIN } from "~/lib/config";
 import { isLoadEntry } from "~/lib/routing/load-entry";
 import { carriedTopicSort, carryTopicSort } from "~/lib/topics/topic-sort-carry";
@@ -18,7 +18,6 @@ import {
   WORKS_TAB,
   activeTab,
   aliyaLabel,
-  bucketTabs,
   cardDisplay,
   cardModeOf,
   hasAiContent,
@@ -37,7 +36,6 @@ import {
   sortSources,
   sourceAnalytics,
   topicPageSearch,
-  visibleTabs,
   type ContentLangPref,
   type SourceTabKey,
   type SourceText,
@@ -51,36 +49,11 @@ import { SidebarFooter } from "~/ui/NavSidebar/NavSidebar";
 import { categoryColor } from "~/ui/tokens/category-color";
 import { TopicNewsletter } from "~/ui/TopicsNav/TopicLanding";
 import { SourceCard, type ReviewState } from "~/ui/TopicPage/SourceCard";
+import { tabsFor } from "./load-topic-page";
 import { AuthorWorks, SourceFilterBar, TopicHeader, TopicPageLayout, TopicPageMessage, TopicTabs } from "~/ui/TopicPage/TopicPage";
 import { PortalModules, TopicSideColumn } from "~/ui/TopicPage/TopicSide";
 
 const chunk = <T,>(xs: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
-
-/** The tabs as the reader sees them (the Admin tab for moderators). */
-function tabsFor(page: TopicPageModel, lang: AzLang, moderator: boolean) {
-  const tabs = bucketTabs(page.refs, lang, moderator);
-  return { tabs, entries: visibleTabs(tabs, page.works) };
-}
-
-/**
- * What the server puts in the page: the topic (404 for one that does not exist or is not the Library's; Django's own page when its
- * pool cannot be confirmed), the first 70 texts of the tab shown, the portion's next reading and a portal's modules.
- */
-export async function loadTopicPage(queryClient: QueryClient, slug: string, lang: AzLang, tab: string | undefined, transLangPref: string | undefined) {
-  const [result, viewer] = await Promise.all([queryClient.ensureQueryData(topicPageQueryOptions(slug, lang)), queryClient.ensureQueryData(viewerQuery).catch(() => null)]);
-  if (result.kind !== "page") throw notFound();
-  const page = result.page;
-  const { tabs, entries } = tabsFor(page, lang, !!viewer?.isStaff);
-  const current = activeTab(entries, tab);
-  const quiet = (p: Promise<unknown>) => p.catch(() => undefined);
-  const first = current && current !== WORKS_TAB ? tabs[current]?.refs.slice(0, TOPIC_PAGE_SIZE).map((r) => r.ref) : undefined;
-  await Promise.all([
-    first?.length ? quiet(queryClient.ensureQueryData(sourceTextsQueryOptions(first, transLangPref))) : undefined,
-    page.parasha ? quiet(queryClient.ensureQueryData(nextReadQueryOptions(page.parasha))) : undefined,
-    page.portalSlug ? quiet(queryClient.ensureQueryData(portalQueryOptions(page.portalSlug))) : undefined,
-  ]);
-  return page;
-}
 
 /** How many sources each tab showed, kept for the session (the old _refsDisplayedByTab: back to the page, the list is as long). */
 const shownByTab = new Map<string, number>();

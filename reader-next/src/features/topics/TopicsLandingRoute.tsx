@@ -1,4 +1,4 @@
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { langCode, useInterfaceLang } from "~/lib/i18n/interface-lang";
@@ -24,20 +24,6 @@ import { TopicsLandingPage } from "~/ui/TopicsNav/TopicsPages";
 
 /** The phone layout of the library pages (NavPage): 700px or less. */
 const PHONE = "(max-width: 700px)";
-
-/** What the server puts in the landing page: everything but the random samples (the cloud and the cards, as the old page fetched them). */
-export async function loadTopicsLanding(queryClient: QueryClient, lang: AzLang, diaspora: boolean) {
-  const quiet = (p: Promise<unknown>) => p.catch(() => undefined);
-  await Promise.all([
-    quiet(queryClient.ensureQueryData(topicTocPageQueryOptions(""))),
-    quiet(queryClient.ensureQueryData(numLibraryTopicsQueryOptions())),
-    quiet(queryClient.ensureQueryData(trendingTopicsQueryOptions(lang))),
-    quiet(queryClient.ensureQueryData(featuredTopicQueryOptions(lang))),
-    quiet(queryClient.ensureQueryData(upcomingDayQueryOptions("parasha", lang))),
-    quiet(queryClient.ensureQueryData(upcomingDayQueryOptions("holiday", lang))),
-    quiet(queryClient.ensureQueryData(calendarsQueryOptions(diaspora))),
-  ]);
-}
 
 /** Random samples only after mount: the server and the first client render agree (empty), then the browser asks. */
 function useMounted() {

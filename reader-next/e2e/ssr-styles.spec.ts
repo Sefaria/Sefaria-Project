@@ -52,9 +52,9 @@ test("/Genesis.1 without JavaScript: the panel header is laid out (60px), not st
 // @feature TXD-054
 test("/Genesis.1: the scripts do not compete with what the first paint needs", async ({ request }) => {
   const html = await (await request.get("/Genesis.1")).text();
+  // a built script is in /assets/; the dev server has none, and its head is the router's own (src/features/shared/PageHead.tsx)
+  test.skip(!/<script\b[^>]*src="\/assets\//.test(html), "the production build only");
   const preloads = [...html.matchAll(/<link\b[^>]*rel="modulepreload"[^>]*>/g)].map((m) => m[0]);
-  // the dev server's head has a different set of tags (src/features/shared/PageHead.tsx)
-  test.skip(html.includes("/@vite/client"), "the production build only");
   expect(preloads.length).toBeGreaterThan(0);
   for (const tag of preloads) expect(tag).toMatch(/fetchpriority="low"/i);
 });
@@ -75,7 +75,7 @@ function moduleClasses(html: string): Map<string, string[]> {
  * empty (`.secondary { }`) is dropped by the minifier, but a module with none of its classes defined is a stylesheet that never came.
  * Seen on staging: /Sefer_HaBahir rendered BookPage's classes with none of its rules linked.
  */
-const ROUTES = ["/Genesis.1", "/Sefer_HaBahir", "/texts", "/texts/Tanakh", "/topics", "/topics/light", "/search?q=light", "/calendars", "/about"];
+const ROUTES = ["/Genesis.1", "/Sefer_HaBahir", "/texts", "/texts/Tanakh", "/topics", "/topics/light", "/topics/category/authors", "/topics/all/a", "/updates", "/search?q=light", "/calendars", "/about"];
 for (const path of ROUTES) {
   // @feature PLT-003
   test(`${path}: every CSS module in the server's HTML has its stylesheet in the head`, async ({ request }) => {

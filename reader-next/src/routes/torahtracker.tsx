@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TORAH_TRACKER_HEAD, TorahTrackerRoute } from "~/features/torahtracker/TorahTrackerRoute";
-import { requireSignIn } from "~/features/user-history/UserHistoryRoute";
+import { TORAH_TRACKER_HEAD } from "~/features/torahtracker/head";
+import { TorahTrackerRoute } from "~/features/torahtracker/TorahTrackerRoute";
+import { requireSignIn } from "~/features/user-history/route-guard";
 
 /**
  * /torahtracker: the reader's Torah Tracker (reader/views.py user_stats, @login_required; urls_library.py). Library host only.

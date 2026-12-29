@@ -14,8 +14,6 @@ import { NotificationsPage } from "~/ui/NotificationsPage/NotificationsPage";
 import { useInAppLinkClicks } from "./in-app-links";
 import { toNotificationView } from "./view";
 
-/** The page's head (reader/views.py notifications: get_page_title("Notifications", module=library)). */
-export const NOTIFICATIONS_HEAD = { title: "Notifications | Sefaria Library" };
 /** The tab title the old app set once it had loaded (ReaderApp: getPageTitle("common.notifications")). */
 const CLIENT_TITLE = { english: "Notifications | Sefaria Library", hebrew: "התראות | ספריית ספריא" } as const;
 

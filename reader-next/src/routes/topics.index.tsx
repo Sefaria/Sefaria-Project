@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { loadTopicsLanding, TopicsLandingRoute } from "~/features/topics/TopicsLandingRoute";
+import { loadTopicsLanding } from "~/features/topics/topics-loaders";
+import { TopicsLandingRoute } from "~/features/topics/TopicsLandingRoute";
 
 /** /topics: the Library's topics landing page (the Voices host's /topics stays Django's: src/lib/routing/django-paths.ts). */
 export const Route = createFileRoute("/topics/")({

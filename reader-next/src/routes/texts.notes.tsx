@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { requireSignIn, UserHistoryRoute, userHistoryHead } from "~/features/user-history/UserHistoryRoute";
+import { requireSignIn, userHistoryHead } from "~/features/user-history/route-guard";
+import { UserHistoryRoute } from "~/features/user-history/UserHistoryRoute";
 
 /** /texts/notes: the reader's notes (reader/views.py notes, @login_required); matched before the /texts/$ category pages. */
 export const Route = createFileRoute("/texts/notes")({
