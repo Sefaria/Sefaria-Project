@@ -44,7 +44,7 @@ await test('numbers: existing blocks keep theirs, new and pasted copies get fres
   const p = await open(T), nums = () => p.evaluate(() => window.editor.getJSON().content.map((x) => x.attrs.node)); const n0 = await nums();
   await p.locator('section.source').first().hover(); await p.getByRole('button', { name: 'Move down' }).nth(1).click(); const moved = await nums(); eq(moved, [n0[0], n0[2], n0[1], ...n0.slice(3)], 'move');
   await p.locator('.text p').first().click(); await p.getByRole('button', { name: 'Add text' }).click(); await p.keyboard.type('new'); const n2 = await nums(); eq(n2.length, n0.length + 1); eq(new Set(n2).size, n2.length); eq(n0.every((n) => n2.includes(n)), true);
-  await saved(p); await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z'); eq(await nums(), n0, 'undo'); await saved(p); eq(p.errs, []); await p.close();
+  await saved(p); await p.keyboard.press('ControlOrMeta+z'); await p.keyboard.press('ControlOrMeta+z'); await p.keyboard.press('ControlOrMeta+z'); eq(await nums(), n0, 'undo'); await saved(p); eq(p.errs, []); await p.close();
 });
 await test('Hebrew list: bullets on the right, English list: on the left; same in editor and reader', async () => {
   const p = await open(T), read = await ctx.newPage(); await read.goto(`${base}/sheets/${T}`);
