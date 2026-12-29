@@ -48,16 +48,20 @@ export function ShareView({ url, followMe }: ShareViewProps) {
 /** The link, selectable, with a copy button and a "copied" note. */
 function CopyBox({ url, label, copyLabel }: { url: string; label: string; copyLabel: string }) {
   const input = useRef<HTMLInputElement>(null);
-  const [copied, setCopied] = useState(false);
+  // The note belongs to one showing of one link. A new link starts a new `version` with no note, so a copy that began
+  // for an earlier one has nothing to write to. Reset while rendering, not by a key, so the button keeps the focus.
+  const [note, setNote] = useState({ url, version: 0, copied: false });
+  if (note.url !== url) setNote({ url, version: note.version + 1, copied: false });
   const copy = async () => {
     input.current?.select();
     input.current?.setSelectionRange(0, 99999); // phones
+    let copied = true;
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      document.execCommand?.("copy");
+      copied = copySelection();
     }
-    setCopied(true);
+    setNote((now) => (now.version === note.version ? { ...now, copied } : now));
   };
   return (
     <>
@@ -67,9 +71,18 @@ function CopyBox({ url, label, copyLabel }: { url: string; label: string; copyLa
         </button>
         <input ref={input} readOnly value={url} aria-label={label} onFocus={(e) => e.currentTarget.select()} />
       </div>
-      <span className={styles.copied} role="status">{copied ? <InterfaceText en="Link copied" he="הקישור הועתק" /> : null}</span>
+      <span className={styles.copied} role="status">{note.copied ? <InterfaceText en="Link copied" he="הקישור הועתק" /> : null}</span>
     </>
   );
+}
+
+/** The older way to copy what is selected. True only when the browser says that it did. */
+function copySelection(): boolean {
+  try {
+    return document.execCommand?.("copy") === true;
+  } catch {
+    return false;
+  }
 }
 
 /**
