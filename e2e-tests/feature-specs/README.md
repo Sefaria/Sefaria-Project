@@ -97,7 +97,7 @@ throwaway database turns on the flags its features need in `build/ci/start-e2e-a
 
 ### Step stubs
 
-When a push changes `features/` on any branch but `master`, the **`BDD step stubs`** workflow
+When a push changes `features/` on a Shortcut story branch, the **`BDD step stubs`** workflow
 (`.github/workflows/bdd-stubs.yaml`) runs `build/ci/bdd-stubs/generate-step-stubs.cjs`. It
 finds every sentence with no step definition, desktop and `@mobile` alike, and commits a stub
 for each to `steps/<area>/<name>.steps.ts`, appending if the file exists. The commit is
@@ -113,8 +113,8 @@ for each to `steps/<area>/<name>.steps.ts`, appending if the file exists. The co
   `GITHUB_TOKEN`, which triggers no workflows, so if a PR is already open its CI runs again on
   your next push.
 - **Branches:** stubs are only generated on Shortcut story branches: `feature/`, `feat/`,
-  `chore/`, `bug/`, `fix/` or `hotfix/`, then `sc-` and the story number (a `/<slug>` after it
-  is optional). Never on long-lived branches (the default branch, preprod, prod).
+  `chore/`, `bug/`, `fix/`, `hotfix/` or `design/`, then `sc-` and the story number (a `/<slug>`
+  after it is optional). Never on long-lived branches (the default branch, preprod, prod).
 - **If the workflow fails,** the spec most likely has a Gherkin syntax error; the run log says
   where. Ask the spec editor to fix it.
 - **Locally:** `npm run bdd:stubs` does the same, and `npm run bdd:stubs -- --check` lists what it

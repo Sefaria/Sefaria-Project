@@ -16,6 +16,8 @@ beforeEach(() => {
   Sefaria.is_history_enabled = true;
   Sefaria._uid = null;
   Sefaria.last_place = [];
+  Sefaria.virtualBooks = []; // saving parses the ref for its book
+  Sefaria.booksDict = { Genesis: 1, 'Rashi on Genesis': 1 };
   Sefaria.getRef = jest.fn(() => Promise.resolve({ heRef: 'x' }));
 });
 afterEach(() => jest.restoreAllMocks());

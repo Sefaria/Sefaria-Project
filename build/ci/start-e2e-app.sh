@@ -54,9 +54,10 @@ if ! mkdir -p "$WORK" 2>/dev/null; then
 fi
 
 phase "Write sefaria/local_settings.py"
-# The settings live in build/ci/local_settings_e2e.py; it reads these two from the environment.
+# The settings live in build/ci/local_settings_e2e.py; it reads these three from the environment.
 export E2E_WORK="$WORK"
 export E2E_SECRET_KEY="${E2E_SECRET_KEY:-$(head -c 32 /dev/urandom | base64)}"
+export E2E_CHATBOT_USER_ID_SECRET="${E2E_CHATBOT_USER_ID_SECRET:-$(head -c 32 /dev/urandom | base64)}"
 cp build/ci/local_settings_e2e.py sefaria/local_settings.py
 done_phase "settings"
 

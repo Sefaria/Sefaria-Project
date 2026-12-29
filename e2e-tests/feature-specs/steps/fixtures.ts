@@ -22,6 +22,8 @@ export type Module = 'Library' | 'Voices';
 export class Visitor {
   who: Who = 'logged out';
   lang: string = LANGUAGES.EN;
+  /** Where the page opens when a step needs it before any step has gone anywhere (on the Library). */
+  startPath = '/';
   /** Facts one step records for a later step. */
   readonly notes: Record<string, unknown> = {};
   private _page?: Page;
@@ -44,9 +46,14 @@ export class Visitor {
     return new URL(path, base.endsWith('/') ? base : base + '/').toString();
   }
 
-  /** The current page, opening the Library home page if nothing is open yet. */
+  /** The page if one is open, without opening one. */
+  get openPage(): Page | undefined {
+    return this._page;
+  }
+
+  /** The current page, opening the Library at `startPath` (the home page) if nothing is open yet. */
   async page(): Promise<Page> {
-    if (!this._page) await this.goto(this.urlFor('Library'));
+    if (!this._page) await this.goto(this.urlFor('Library', this.startPath));
     return this._page!;
   }
 
@@ -148,4 +155,4 @@ export const Given = guarded('Given', bdd.Given);
 export const When = guarded('When', bdd.When);
 export const Then = guarded('Then', bdd.Then);
 export const Step = guarded('Step', bdd.Step);
-export const { Before, After, BeforeAll, AfterAll } = bdd;
+export const { Before, After, BeforeAll, AfterAll, BeforeStep } = bdd;
