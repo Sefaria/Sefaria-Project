@@ -247,14 +247,14 @@ evidence beside them. Where this table and section 2 disagree, this table is the
 | 1 | The server compressed every static file again on every request | 4 x 5 | **20** | main script: 880 ms before the first byte here, 1.1 s on the cauldron, the same on a repeat request | Fixed: about 1 ms |
 | 2 | Scripts competed with the stylesheets that hold up the first paint | 4 x 5 | **20** | really throttled phone, `/Genesis.1`: first paint 2.8 s | Fixed: 1.8 s; usable at 5.9 s before and after |
 | 3 | Slow taps in the sidebar on a phone | 4 x 4 | **16** | seven interactions over 200 ms | Partly fixed, see below |
-| 4 | Too much script on a reader page | 3 x 5 | **15** | 339 KB gzip, 4.5% over the budget's baseline (2% allowed); page usable at 5.9 s | Open: split the main chunk |
-| 5 | `/api/links` sends whole links to draw the dots | 3 x 5 | **15** | Genesis 1: 5.5 MB to parse, 643 KB gzip; the dots' fields alone 181 KB. No Lighthouse gain from removing it, but it costs data and memory | Open: needs a Django change |
+| 4 | Too much script on a reader page | 3 x 5 | **15** | 339 KB gzip, 4.5% over the budget's baseline (2% allowed); page usable at 5.9 s | Partly fixed: 285 KB, 12% under the baseline; usable at 5.5 s |
+| 5 | `/api/links` sends whole links to draw the dots | 3 x 5 | **15** | Genesis 1: 5.5 MB to parse, 643 KB gzip; the dots' fields alone 181 KB. No Lighthouse gain from removing it, but it costs data and memory | Not doing: needs a Django change, decided against |
 | 6 | `/api/related` ignores `with_links=0&sheets=count` in production | 3 x 4 | **12** | 1.33 MB gzip in production; 141 KB before compression on the cauldron, which runs this branch's Django | Solved when this branch's Django is deployed |
 | 7 | A two-panel link on a phone requested links without end | 5 x 2 | **10** | 329 requests in 5.4 s | Fixed |
 | 8 | Typekit's stylesheet blocks the first paint | 2 x 5 | **10** | removing it: first paint 0.3 s sooner, score unchanged; blocked here, so its real cost is unknown | Open: measure where Typekit is reachable |
 | 9 | `/api/index` (the whole catalog) on library, book, search and sidebar | 2 x 4 | **8** | 341 KB gzip, 3.6 MB to parse | Open |
 | 10 | Large inlined page data | 2 x 3 | **6** | `/topics/moses` 293 KB, `/search` 248 KB, `/Genesis.1` 75 KB of inline script | Open |
-| 11 | Stylesheets of other pages on a reader page | 1 x 5 | **5** | CSS 9.9% over baseline, but leaving them out changed no score or paint time | Open, for the budget only |
+| 11 | Stylesheets of other pages on a reader page | 1 x 5 | **5** | CSS 9.9% over baseline, but leaving them out changed no score or paint time | Partly fixed with (4): 73 -> 60 KB gzip, 9% under the baseline |
 
 **Compression: cauldron against production.** The Hebrew fonts reported as uncompressed were a fault of the measuring front, not of
 either site: it left out `.ttf` files. The cauldron sends the Medium file as 31 KB and production as 37 KB (105 KB uncompressed). The front is
@@ -303,5 +303,27 @@ other pages' CSS, not preloading the Hebrew fonts and answering links with nothi
 **Not measured:** the Hebrew interface beyond three interactions, desktop page loads, Typekit and the Library Assistant, two phone interactions
 (the layout control is not offered in bilingual mode on a phone; the connection filter could not be tapped), and load on a real server.
 
-**Order from here:** split the main script (4); measure Typekit (8); then `/api/index` (9) and page data (10). Decisions for the owner: a
-slimmer links answer in Django (5), turning on `varnish.gzipJson`, and whether long sidebar lists may fill in in stages (3).
+**Order from here:** measure Typekit (8), where it is reachable; then `/api/index` (9) and page data (10).
+
+**Decided by the owner (2026-12-29):** no slimmer links answer in Django, so (5) stays as it is; `varnish.gzipJson` stays off; long sidebar
+lists do not fill in in stages for now, so opening a category (3) stays near its present time.
+
+### Step 2: the main script split (2026-12-29)
+
+Five kinds of page (topics, history and saved, updates, notifications, Torah Tracker) were in every first load. Their routes imported a title,
+a sign-in check or a loader from the same file as the page's component, and that kept the whole page. Those parts now have files of
+their own. **When adding a route:** import from the component's file only the component; the bundle budget catches the rest.
+
+| `/Genesis.1` | Before | After |
+|---|---|---|
+| JS, gzip | 338.7 KB | 284.9 KB |
+| CSS, gzip | 72.8 KB | 60.1 KB |
+| Usable, network and CPU really slowed (median of 5) | 5.9 s | 5.5 s |
+
+Lighthouse, phone, median of 3, the builds measured in turn: `/Genesis.1` 68 → 68, `/Genesis.1.3?with=all` 60 → 60, `/Berakhot.2a` 64 → 67,
+`/Genesis` 80 → 85, `/texts` 82 → 83; largest paint 0.15 to 0.5 s sooner on each. Screenshots of 17 pages, on phone and desktop, and of
+eight moves inside the app match the build before, but for a 1-level shade in 25 pixels of `/search` and the topic cloud on `/topics`, which wraps
+differently from load to load in the old build too.
+
+Left in on purpose: zod (26 KB gzip) checks untrusted data in the reader's state and in the sidebar, so moving it means making those
+checks wait for a download.
