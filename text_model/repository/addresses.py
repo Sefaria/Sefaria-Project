@@ -35,6 +35,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from text_model.migration.refs import MAX_INT, displayed
+from text_model.repository import write_unit
 
 SEGMENT, SECTION, RANGE, NODE, UNRESOLVED = "segment", "section", "range", "node", "unresolved"
 
@@ -362,20 +363,36 @@ def _default_connection():
     return connections[TEXT_MODEL_DB_ALIAS]
 
 
-# {Ref: RefAddress} of the refs resolved so far while `shared_lookups` is active, else None.
+# What was read so far while `shared_lookups` is active ({kind: {key: value}}, the kinds of SHARED_LOOKUPS), else None.
 _SHARED: contextvars.ContextVar = contextvars.ContextVar("text_model_shared_lookups", default=None)
 
 
+# addresses: {Ref: RefAddress} (AddressResolver.resolve_many); hits: the resources that point into a ref
+# (topics.TargetHits); versions, editions: the version rows of a work and the editions with text at a place
+# (versions.version_rows, editions_with_text); works: a work's stored availability (availability._work_rows)
+SHARED_LOOKUPS = ("addresses", "hits", "versions", "editions", "works")
+
+
 def shared() -> dict | None:
-    return _SHARED.get()
+    """The lookups shared in this scope, or None: outside a scope, and while a write unit is open on this thread (its
+    reads see rows that are not committed, and change as it writes)."""
+    return None if write_unit.current() is not None else _SHARED.get()
+
+
+def clear_shared_lookups():
+    """Forget what the active scope has read: after every write unit (write_unit.clear_repository_caches)."""
+    for lookups in (_SHARED.get() or {}).values():
+        lookups.clear()
 
 
 @contextlib.contextmanager
 def shared_lookups():
-    """While active (one read request that asks several collections about the same ref, `/api/related`), what a ref
-    resolves to is read once, and so are the resources of every kind that point into it (`topics.TargetHits`). Only
-    around reads: nothing notices a write made inside."""
-    token = _SHARED.set({"addresses": {}, "hits": {}}) if shared() is None else None  # nested: the outer one stays
+    """While active (one read request that asks the same things several times: `/api/related`, the old text endpoints),
+    what SHARED_LOOKUPS names is read once. A write made inside through a write unit is seen: nothing is shared while
+    the unit is open, and what was read before it is forgotten when it ends. Writes of other threads and processes
+    are not: a scope lasts one request."""
+    # nested: the outer one stays
+    token = _SHARED.set({name: {} for name in SHARED_LOOKUPS}) if _SHARED.get() is None else None
     try:
         yield
     finally:

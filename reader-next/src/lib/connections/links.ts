@@ -22,7 +22,8 @@ export interface RelatedLink {
   sourceRef: string;
   sourceHeRef: string;
   anchorVerse: number;
-  sourceHasEn: boolean;
+  /** Whether the source has English text. Absent on a link of the text model's lists (tm-links.ts): its counts say it per book. */
+  sourceHasEn?: boolean;
   /** Server-computed sort key for commentary on the same index (the decimal of the last two sections). */
   commentaryNum: number;
   collectiveTitle: { en: string; he: string };

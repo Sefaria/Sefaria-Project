@@ -38,6 +38,7 @@ from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
+from operator import itemgetter
 
 from bson import ObjectId
 
@@ -152,16 +153,62 @@ WITH RECURSIVE up AS (
     SELECT a.anchor_id FROM anchor a
     WHERE a.structure_id = %(s)s AND a.ordinal_range && int8range(%(lo)s, %(hi)s, '[]')
 ), hit AS (
-    SELECT e.link_id, e.position FROM link_end e WHERE e.chunk_id = ANY(%(chunks)s)
+    SELECT e.link_id, e.position, e.chunk_id, e.anchor_id FROM link_end e WHERE e.chunk_id = ANY(%(chunks)s)
   UNION
-    SELECT e.link_id, e.position FROM ranges JOIN link_end e ON e.anchor_id = ranges.anchor_id
+    SELECT e.link_id, e.position, e.chunk_id, e.anchor_id
+    FROM ranges CROSS JOIN LATERAL (
+        -- OFFSET 0 keeps this an index probe per anchor: as a plain join, the 196 anchors of Genesis 1 were merged with
+        -- the index of every link end (587,000 rows read, 350 ms)
+        SELECT le.link_id, le.position, le.chunk_id, le.anchor_id FROM link_end le
+        WHERE le.anchor_id = ranges.anchor_id OFFSET 0
+    ) e
   UNION
-    SELECT e.link_id, e.position FROM anchor a JOIN link_end e ON e.anchor_id = a.anchor_id
+    SELECT e.link_id, e.position, e.chunk_id, e.anchor_id FROM anchor a JOIN link_end e ON e.anchor_id = a.anchor_id
     WHERE a.node_id IN (SELECT node_id FROM up)
 )
 """
 REF_LINKS_SQL = _REF_HITS_SQL + "SELECT link_id, array_agg(position) FROM hit GROUP BY link_id ORDER BY link_id"
 REF_COUNT_SQL = _REF_HITS_SQL + "SELECT count(DISTINCT link_id) FROM hit"
+
+# One row per link of a ref: the end found (the first of two) and the other one. Joined to the hits, so no link id goes
+# back to the database, and slim: the type is an id (`LinkReader.type_slugs`), and what the anchors are is read once per
+# anchor (ANCHORS_SQL), as hundreds of links may end at one. `{columns}` and `{joins}` add to the row.
+_FOUND_LINKS_SQL = (
+    _REF_HITS_SQL
+    + """, picked AS MATERIALIZED (
+    SELECT DISTINCT ON (link_id) link_id, position, chunk_id, anchor_id FROM hit ORDER BY link_id, position
+)
+SELECT p.link_id, l.link_type_id, p.position, p.chunk_id, p.anchor_id, s.chunk_id, s.anchor_id, {columns}
+FROM picked p
+JOIN link_end s ON s.link_id = p.link_id AND s.position = 1 - p.position
+JOIN link l ON l.link_id = p.link_id
+{joins}"""
+)
+CLIENT_LINKS_SQL = _FOUND_LINKS_SQL.format(columns="l.inline_marker", joins="")
+
+ANCHORS_SQL = """
+SELECT a.anchor_id, a.kind, a.structure_id, lower(a.ordinal_range), upper(a.ordinal_range) - 1, a.node_id,
+       a.start_chunk_id, a.end_chunk_id, s.work_id
+FROM anchor a JOIN structure s ON s.structure_id = a.structure_id
+WHERE a.anchor_id = ANY(%s)
+"""
+
+LINK_TYPES_SQL = "SELECT link_type_id, slug FROM link_type"
+# {link_type_id: slug}, kept per process: about 20 rows, a type is only ever added (`write_loader`), never renamed. An id
+# not in it is read (`LinkReader.type_slugs`); dropped with the other caches after a write.
+_TYPE_SLUGS: dict = {}
+
+
+def clear_type_slugs():
+    _TYPE_SLUGS.clear()
+
+
+# Essay links: the edition selector and display texts of each end.
+ESSAY_DETAILS_SQL = """
+SELECT e.link_id, e.position, d.edition_selector, d.display_text_en, d.display_text_he
+FROM link_end e JOIN link_end_detail d ON d.link_end_id = e.link_end_id
+WHERE e.link_id = ANY(%s)
+"""
 
 LINK_ROWS_SQL = """
 SELECT l.link_id, t.slug, l.is_auto_generated, l.generated_by, l.score, l.is_inline_citation, l.inline_marker,
@@ -341,72 +388,130 @@ class LinkReader:
             r.hit = hits[r.link_id]
         return rows
 
-    def client_documents(self, oref, in_ref, is_shown) -> list[tuple[dict, int]]:
-        """What `get_links` without text shows of the links of `oref`, in link id order: (document, position of the end
-        that is the anchor). `in_ref(segment ref)` is its test of an expanded ref, and the anchor is end 0 when one of
-        that end's expanded refs passes it, else end 1; `is_shown(refs, position)` says whether it shows the link.
+    def client_links(self, oref, in_ref, shows_anchor, shows_source) -> list[tuple]:
+        """The links of `oref` that `get_links` shows, in link id order, each as (link id, type, inline marker, ref of the
+        anchor, segment refs of the anchor, ref of the source, whether the source has English text, essay details of the
+        anchor's end and the source's, or None: see `essay_details`).
 
-        A document has the fields `format_link_object_for_client` reads: `expandedRefs<position>` of the anchor only,
-        `availableLangs` with only `en` and only for the other end, no `source_text_oid` and no `charLevelData`. So the
-        segments of a section or a whole book are read only for the links shown and the end that needs them (a link to
-        a whole book was expanded into its thousands of segments and then not shown)."""
+        `in_ref(segment ref)` is `get_links`'s test of an expanded ref: the anchor is end 0 when one of that end's
+        expanded refs passes it, else end 1. `shows_anchor(ref)` and `shows_source(ref)` say whether it shows a link
+        with that anchor or source. Everything about an end is worked out once per place, not per link, and the segments
+        of a section or a whole book are read only for the links shown and the end that needs them (a link to a whole
+        book was expanded into its thousands of segments and then not shown)."""
         addr = self.address(oref)
         params = self._ref_params(addr)
-        hits = self._hits(params)
-        rows = self.load(list(hits))
+        rows = self.reader.fetch(CLIENT_LINKS_SQL, params) if params is not None else []
         if not rows:
             return []
-        ends = [e for r in rows for e in r.ends]
-        anchors = {
-            e.anchor_id: (e.anchor_id, e.kind, e.node_id, e.start_chunk_id, e.end_chunk_id)
-            for e in ends
-            if e.anchor_id is not None
-        }
-        chunk_ids = {e.chunk_id for e in ends if e.chunk_id is not None} | set(addr.chunk_ids)
-        names, anchor_names = self.resolver.refs_for(sorted(chunk_ids), anchors.values())
-        for e in ends:
-            e.ref = names.get(e.chunk_id) if e.chunk_id is not None else anchor_names.get(e.anchor_id)
+        rows.sort(key=itemgetter(0))
+        slugs = self.type_slugs(r[1] for r in rows)
 
-        # which end is the anchor: from the first end's own ref, or, for a range, a section or a node, from the chunks
-        # of `oref` it was found through, without expanding it
+        # an end is known by its place: its chunk id, or minus its anchor id
+        links = []  # (link id, type, marker, place of end 0, place of end 1)
+        found_first = set()  # places of ends 0 that lie in `oref`
+        for link_id, type_id, position, chunk, anchor, other_chunk, other_anchor, marker in rows:
+            found = chunk if chunk is not None else -anchor
+            other = other_chunk if other_chunk is not None else -other_anchor
+            if position == 0:
+                found_first.add(found)
+                links.append((link_id, slugs.get(type_id) or "", marker, found, other))
+            else:
+                links.append((link_id, slugs.get(type_id) or "", marker, other, found))
+        places = {p for link in links for p in (link[3], link[4])}
+        anchors = {-a.anchor_id: a for a in self.anchors([-p for p in places if p < 0])}
+        names, anchor_names = self.resolver.refs_for(
+            sorted({p for p in places if p > 0} | set(addr.chunk_ids)),
+            [(a.anchor_id, a.kind, a.node_id, a.start_chunk_id, a.end_chunk_id) for a in anchors.values()],
+        )
+        refs = {p: names.get(p) if p > 0 else anchor_names.get(-p) for p in places}
+
+        # is end 0 the anchor: from its own ref, or, for a range, a section or a node, from the chunks of `oref` it was
+        # found through, without expanding it
         ordinals = sorted({p.ordinal for p in addr.placements})
         named = all(names.get(c) is not None and in_ref(names[c]) for c in addr.chunk_ids)
         title = oref.index.title
-        anchor_end, undecided = {}, []
-        for r in rows:
-            first = next(e for e in r.ends if e.position == 0)
-            if first.chunk_id is not None:
-                anchor_end[r.link_id] = 0 if first.ref is not None and in_ref(first.ref) else 1
-            elif named and 0 in hits[r.link_id] and _covers_one(first, ordinals):
-                anchor_end[r.link_id] = 0
-            elif first.ref is not None and not _same_start(first.ref, title):
-                anchor_end[r.link_id] = 1  # its segments are in a work of another title
+        first_is_anchor, undecided = {}, []
+        for place in {link[3] for link in links}:
+            ref = refs[place]
+            if place > 0:
+                first_is_anchor[place] = ref is not None and in_ref(ref)
+            elif named and place in found_first and _covers_one(anchors[place], ordinals):
+                first_is_anchor[place] = True
+            elif ref is not None and not _same_start(ref, title):
+                first_is_anchor[place] = False  # its segments are in a work of another title
             else:
-                undecided.append((r, first))
-        self._name_segments([e for _, e in undecided], names)
-        for r, first in undecided:
-            anchor_end[r.link_id] = 0 if any(in_ref(t) for t in first.expanded) else 1
+                undecided.append(place)
+        self._name_segments([anchors[p] for p in undecided], names)
+        for place in undecided:
+            first_is_anchor[place] = any(in_ref(t) for t in anchors[place].expanded)
 
-        shown = []
-        for r in rows:
-            r.ends.sort(key=lambda e: e.position)
-            position = anchor_end[r.link_id]
-            if is_shown([e.ref for e in r.ends], position):
-                shown.append((r, position))
-        near = [r.ends[position] for r, position in shown]
-        far = [r.ends[1 - position] for r, position in shown]
-        self._fill_chunks(near + far)
-        self._name_segments(near, names)
-        self._fill_langs(far)
+        anchor_shown, source_shown, shown = {}, {}, []
+        for link_id, slug, marker, first, second in links:
+            position = 0 if first_is_anchor[first] else 1
+            near, far = (second, first) if position else (first, second)
+            if near not in anchor_shown:
+                anchor_shown[near] = shows_anchor(refs[near])
+            if not anchor_shown[near]:
+                continue
+            if far not in source_shown:
+                source_shown[far] = shows_source(refs[far])
+            if source_shown[far]:
+                shown.append((link_id, slug, marker, near, far, position))
+        near_places = {link[3] for link in shown}
+        far_places = {link[4] for link in shown}
+        self._fill_chunks([anchors[p] for p in near_places | far_places if p < 0])
+        self._name_segments([anchors[p] for p in near_places if p < 0], names)
+        expanded = {p: anchors[p].expanded if p < 0 else [refs[p]] for p in near_places}
+        english, english_anchors = self.with_ltr_text(
+            [p for p in far_places if p > 0], [anchors[p] for p in far_places if p < 0]
+        )
+        english.update(-a for a in english_anchors)
+        essays = self.essay_details([link[0] for link in shown if link[1] == "essay"])
         out = []
-        for r, position in shown:
-            r.ends[position].langs = []
-            r.ends[1 - position].langs = [lang for lang in r.ends[1 - position].langs if lang == "en"]
-            r.ends[1 - position].expanded = None
-            doc = self.document(r)
-            del doc["source_text_oid"]  # not read here
-            out.append((doc, position))
+        for link_id, slug, marker, near, far, position in shown:
+            ends = essays.get(link_id)
+            essay = (ends[position], ends[1 - position]) if ends else None
+            out.append((link_id, slug, marker, refs[near], expanded[near], refs[far], far in english, essay))
         return out
+
+    def type_slugs(self, type_ids) -> dict[int, str]:
+        """{link_type_id: slug} of at least these types: no statement when this process has read them."""
+        slugs = dict(_TYPE_SLUGS)  # a copy: another thread may clear the cache
+        if not {t for t in type_ids if t is not None} <= slugs.keys():
+            slugs = dict(self.reader.fetch(LINK_TYPES_SQL))
+            _TYPE_SLUGS.update(slugs)
+        return slugs
+
+    def anchors(self, anchor_ids) -> list[End]:
+        """The anchors as ends (of no link: position 0): 1 statement."""
+        anchor_ids = sorted(anchor_ids)
+        if not anchor_ids:
+            return []
+        return [
+            End(0, None, anchor_id, kind, structure, lo, hi, node, start, end, work, None)
+            for anchor_id, kind, structure, lo, hi, node, start, end, work in self.reader.fetch(
+                ANCHORS_SQL, (anchor_ids,)
+            )
+        ]
+
+    def essay_details(self, link_ids) -> dict[int, dict[int, tuple]]:
+        """{link id: {position: (edition selector, English display text, Hebrew one)}} of the essay links that have a
+        selector or an English text: 1 statement."""
+        link_ids = list(link_ids)
+        if not link_ids:
+            return {}
+        out = defaultdict(lambda: {0: (None, None, None), 1: (None, None, None)})
+        for link_id, position, *detail in self.reader.fetch(ESSAY_DETAILS_SQL, (link_ids,)):
+            out[link_id][position] = tuple(detail)
+        return {i: ends for i, ends in out.items() if any(d[0] is not None or d[1] is not None for d in ends.values())}
+
+    def with_ltr_text(self, chunks, anchors) -> tuple[set, set]:
+        """(those of `chunks` with text in a left-to-right edition, the ids of those of `anchors` (ends whose `chunk_ids` are
+        read) that have chunks, all of them with such text): the ends whose `availableLangs` holds `en`. 1 statement, 2 when
+        dictionary entries are among them."""
+        directions = self._directions({c for a in anchors for c in a.chunk_ids}.union(chunks))
+        ltr = {c for c, (_rtl, has) in directions.items() if has}
+        return ltr.intersection(chunks), {a.anchor_id for a in anchors if a.chunk_ids and ltr.issuperset(a.chunk_ids)}
 
     def _name_segments(self, ends, names):
         """`expanded` of these ends; `names` ({chunk_id: ref}) is added to."""
@@ -581,8 +686,9 @@ class LinkReader:
             if e.anchor_id is not None:
                 by_anchor[e.anchor_id] = e.expanded
 
-    def _fill_langs(self, ends):
-        chunks = sorted({c for e in ends for c in e.chunk_ids})
+    def _directions(self, chunks) -> dict[int, tuple]:
+        """{chunk id: (has it text in a right-to-left edition, in a left-to-right one)} of the chunks with text."""
+        chunks = sorted(chunks)
         directions = {}
         if chunks:
             directions = {c: (rtl, ltr) for c, rtl, ltr in self.reader.fetch(CHUNK_DIRECTIONS_SQL, {"c": chunks})}
@@ -590,6 +696,10 @@ class LinkReader:
             if without_text:  # dictionary entries (and chunks without text in any edition)
                 for c, rtl, ltr in self.reader.fetch(DICTIONARY_DIRECTIONS_SQL, {"c": without_text}):
                     directions[c] = (rtl, ltr)
+        return directions
+
+    def _fill_langs(self, ends):
+        directions = self._directions({c for e in ends for c in e.chunk_ids})
         by_anchor = {}  # once per anchor, as in _fill_expanded
         for e in ends:
             if not e.chunk_ids:

@@ -25,6 +25,7 @@ import json
 from collections import defaultdict
 
 from text_model.repository import library_docs, text_content
+from text_model.repository.addresses import shared
 from text_model.repository.mongo_face import (
     Collection,
     Cursor,
@@ -205,11 +206,28 @@ def _flags(he, en, editorial):
 
 
 def _work_rows(reader, titles, with_state=False):
-    """(work_id, title, he, en, editorial[, has stored state, content, first_section_ref]) rows: 1 statement."""
+    """(work_id, title, he, en, editorial[, has stored state, content, first_section_ref]) rows: 1 statement; inside
+    `addresses.shared_lookups` none for a work read before (the content is shared: see `_own_dicts`)."""
     sql = _WORKS_WITH_STATE_SQL if with_state else _WORKS_SQL
     if titles is None:
         return reader.fetch(sql.format(where=""))
-    return reader.fetch(sql.format(where="WHERE w.title = ANY(%s)"), (list(titles),))
+    sql = sql.format(where="WHERE w.title = ANY(%s)")
+    lookups = shared()
+    if lookups is None:
+        return reader.fetch(sql, (list(titles),))
+    known, titles = lookups["works"], list(dict.fromkeys(titles))
+    missing = [title for title in titles if (title, with_state) not in known]
+    if missing:
+        read = {row[1]: row for row in reader.fetch(sql, (missing,))}
+        known.update({(title, with_state): read.get(title) for title in missing})
+    return [row for title in titles if (row := known[(title, with_state)]) is not None]
+
+
+def _own_dicts(value):
+    """A state document whose dicts are the caller's own (a VersionState changes its content's dicts when it is
+    refreshed). The count arrays in it are shared: they are read, never changed (JaggedIntArray over them only counts),
+    and copying those of a long book for every node of its alternative structure took longer than the rest."""
+    return {k: _own_dicts(v) if isinstance(v, dict) else v for k, v in value.items()}
 
 
 def _needed(projection):
@@ -287,7 +305,8 @@ def state_documents(titles=None, projection=None, query=None) -> list[dict]:
                     doc["content"] = stored[1]
                 if wants_first:
                     doc["first_section_ref"] = stored[2]
-                docs.append(_project(doc, projection))
+                projected = _project(doc, projection)
+                docs.append(projected if shared() is None else _own_dicts(projected))
                 continue
             if use_stored:
                 COMPUTED_ON_READ[title] = COMPUTED_ON_READ.get(title, 0) + 1

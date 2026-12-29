@@ -39,8 +39,8 @@ const SECTIONS: [ref: string, baseCategory: string][] = [
   ["Sefer HaChinukh 1", "Halakhah"],
 ];
 
-/** What the reader reads of a link (inventory 3.13); `compDate`, `heTitle`, `inline_reference` and `ref` have no reader. */
-const READ = ["_id", "index_title", "category", "type", "anchorRef", "anchorRefExpanded", "sourceRef", "sourceHeRef", "anchorVerse", "sourceHasEn", "commentaryNum", "collectiveTitle", "displayedText", "anchorVersion"] as const;
+/** What the reader reads of a link (inventory 3.13; `sourceHasEn` only as the summary's per-book flag, compared there); `compDate`, `heTitle`, `inline_reference` and `ref` have no reader. */
+const READ = ["_id", "index_title", "category", "type", "anchorRef", "anchorRefExpanded", "sourceRef", "sourceHeRef", "anchorVerse", "commentaryNum", "collectiveTitle", "displayedText", "anchorVersion"] as const;
 const read = (l: RelatedLink) => Object.fromEntries(READ.filter((k) => l[k] !== undefined).map((k) => [k, l[k]]));
 
 /**
@@ -114,7 +114,7 @@ describe.skipIf(!LIVE)("connections: /api/tm/links against /api/links", () => {
         const now = await fetchLinkList({ ref, ...filterParams(filter, makeIndexLookup(undefined, counts.books)), hebrew, limit: 1000 });
         expect(now.total, `list ${ref} ${filter}`).toBe(was.length);
         expect(now.links.map((l) => l._id), `order of ${ref} ${filter} (hebrew ${hebrew})`).toEqual(was.map((l) => l._id));
-        // a turned row is the new read's own: its English flag is about its other end
+        // a turned row is the new read's own
         expect(now.links.filter((l) => !turned.has(l._id)).map(read)).toEqual(was.filter((l) => !turned.has(l._id)).map(read));
       }
     }

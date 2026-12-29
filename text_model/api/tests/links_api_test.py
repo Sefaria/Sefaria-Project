@@ -220,7 +220,7 @@ def expected_list(rows, selected, name, category, hebrew):
 
 
 COMPARED = ("type", "category", "collectiveTitle", "anchorRef", "anchorRefExpanded", "anchorVerse", "sourceRef")
-COMPARED_NOT_TURNED = ("sourceHeRef", "commentaryNum", "sourceHasEn")
+COMPARED_NOT_TURNED = ("sourceHeRef", "commentaryNum")
 
 
 @pytest.mark.parametrize("tref,name,category,sort", LISTS)

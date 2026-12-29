@@ -112,7 +112,7 @@ export function tocDescription(catalog: Catalog, book: string, categories: reado
 
 export function linkSummary(rawLinks: readonly RelatedLink[], ctx: SummaryContext): CategorySummary[] {
   return summaryOfCounts(
-    withoutEssays(dedupeLinks(rawLinks)).map((l) => ({ link: l, count: 1, hasEn: l.sourceHasEn })),
+    withoutEssays(dedupeLinks(rawLinks)).map((l) => ({ link: l, count: 1, hasEn: Boolean(l.sourceHasEn) })),
     ctx,
   );
 }

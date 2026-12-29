@@ -72,6 +72,7 @@ def links_summary(request, tref):
     read = ref_links(tref)
     books, cells, totals, essays = {}, {}, [], []
     seen = set()
+    english = read.sources_with_english()
     for link in read.links:
         if link.type == "essay":
             essays.append(link)
@@ -79,12 +80,14 @@ def links_summary(request, tref):
         b = books.setdefault(link.book, len(books))
         if b == len(totals):
             totals.append([0, False])
-        key = (link.anchor.key, link.source.key, link.type)
+        source = link.source.key
+        has_en = source in english
+        key = (link.anchor.key, source, link.type)
         repeated = key in seen
         seen.add(key)
         if not repeated:
             totals[b][0] += 1
-            totals[b][1] = totals[b][1] or link.has_en
+            totals[b][1] = totals[b][1] or has_en
         for i in link.segments:
             cell = cells.get((i, b))
             if cell is None:
@@ -92,7 +95,7 @@ def links_summary(request, tref):
             cell[2] += 1
             if not repeated:
                 cell[0] += 1
-                cell[1] = cell[1] or link.has_en
+                cell[1] = cell[1] or has_en
     # books in the order their first link comes in the old list (link id order), and the cells of a segment likewise:
     # where the reader takes "the first link named Rashi" (its book for a description, its category for a filter)
     # it finds the same one
@@ -100,8 +103,8 @@ def links_summary(request, tref):
     out["segments"] = read.segment_refs() if read.placements else []
     out["books"] = [_book_json(book, *totals[b]) for book, b in books.items()]
     out["cells"] = [
-        [i, b, count, int(has_en)] + ([dots] if dots != count else [])
-        for (i, b), (count, has_en, dots) in sorted(cells.items(), key=lambda c: c[0][0])
+        [i, b, count, int(any_en)] + ([dots] if dots != count else [])
+        for (i, b), (count, any_en, dots) in sorted(cells.items(), key=lambda c: c[0][0])
     ]
     out["essays"] = _rows(read, essays, read.essay_details(essays), expanded=False) if essays else []
     return tm_json(out)
@@ -145,7 +148,9 @@ def _books_of_filter(name, category, index) -> set | None:
         if categories is not None and (primary(record) if of_category is None else of_category) not in categories:
             continue
         titles.add(title)
-    return titles if len(titles) <= BOOKS_IN_STATEMENT else None
+        if len(titles) > BOOKS_IN_STATEMENT:
+            return None
+    return titles
 
 
 def _commentary_num(name) -> float:
@@ -187,7 +192,6 @@ def _rows(read: RefLinks, links, details, names=None, texts=None, expanded=True)
                 "sectionRef": read.section_ref(name),
             },
             "commentaryNum": _commentary_num(name),
-            "sourceHasEn": link.has_en,
         }
         if not expanded:
             del row["anchorRefExpanded"]
@@ -245,6 +249,55 @@ def _compare(hebrew):
     return functools.cmp_to_key(compare)
 
 
+def _page(read: RefLinks, links, offset, limit, hebrew) -> tuple[list, dict]:
+    """(the links at `offset` in the order of `_compare`, their `name_sources`).
+
+    The order is by anchor verse, then by the source's ref, and which links a page falls among is known from the verse
+    and the book alone (`RefLinks.in_title_order`): the sources are named, and sorted by what only the name tells, for
+    those links, not for the whole list."""
+    from sefaria.model import Ref
+
+    def key_of(link, source):
+        key = {
+            "anchorVerse": read.anchor_verse(link),
+            "indexTitle": link.book.index_title,
+            "commentaryNum": _commentary_num(source),
+            "sourceRef": source.ref,
+            "link": link,
+        }
+        if hebrew:
+            key["sourceHeRef"] = Ref(source.ref).he_normal()
+        return key
+
+    by_verse = {}
+    for link in links:
+        by_verse.setdefault(read.anchor_verse(link), []).append(link)
+    touched, skipped, seen = [], 0, 0  # the groups the page falls in; the links before them; the links up to here
+    for verse in sorted(by_verse):
+        here = by_verse[verse]
+        if seen + len(here) <= offset:  # before the page: no need to order its books
+            seen += len(here)
+            skipped = seen
+            continue
+        for group in read.in_title_order(here, hebrew):
+            if seen >= offset + limit:
+                break
+            seen += len(group)
+            if seen <= offset:
+                skipped = seen
+            else:
+                touched.append(group)
+        if seen >= offset + limit:
+            break
+    names = read.name_sources([link for group in touched for link in group])
+    ordered = []
+    for group in touched:
+        keys = [key_of(link, names[link.link_id]) for link in group if link.link_id in names]
+        keys.sort(key=_compare(hebrew))
+        ordered += [key["link"] for key in keys]
+    return ordered[offset - skipped : offset - skipped + limit], names
+
+
 @tm_view
 def links_list(request, tref):
     """The links of `tref` (a segment, a range or a section), filtered and sorted, a page at a time.
@@ -259,7 +312,6 @@ def links_list(request, tref):
     index, essay = request.GET.get("index"), request.GET.get("essay")
     # the books the filter names, when they are few, are all the statement reads links into
     read = ref_links(tref, None if essay is not None else _books_of_filter(name, category, index))
-    hebrew = request.GET.get("sort") == "he"
     offset = int_param(request, "offset", 0, lo=0)
     limit = int_param(request, "limit", PAGE, lo=1, hi=MAX_PAGE)
 
@@ -284,26 +336,7 @@ def links_list(request, tref):
         return not name or name in (book.category, book.collective_en)
 
     links = [link for link in links if matches(link)]
-    names = read.name_sources(links)
-    links = [link for link in links if link.link_id in names]
-    # sorted on the keys alone; the rest of a row is built for the page only
-    from sefaria.model import Ref
-
-    keys = []
-    for link in links:
-        source = names[link.link_id]
-        key = {
-            "anchorVerse": read.anchor_verse(link),
-            "indexTitle": link.book.index_title,
-            "commentaryNum": _commentary_num(source),
-            "sourceRef": source.ref,
-            "link": link,
-        }
-        if hebrew:
-            key["sourceHeRef"] = Ref(source.ref).he_normal()
-        keys.append(key)
-    keys.sort(key=_compare(hebrew))
-    page = [key["link"] for key in keys[offset : offset + limit]]
+    page, names = _page(read, links, offset, limit, request.GET.get("sort") == "he")
     texts = None
     if flag(request, "text"):
         texts = read.texts(page, names)

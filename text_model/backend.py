@@ -10,6 +10,7 @@ reads and writes Postgres only and never touches Mongo. Every other domain keeps
 """
 
 import contextlib
+import functools
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -44,11 +45,24 @@ def uses_postgres(domain: str) -> bool:
 
 
 def shared_ref_lookups():
-    """A context for a read request that asks several collections about one ref: on Postgres, what the ref resolves to
-    and the resources found through it are read once (text_model.repository.addresses.shared_lookups). Nothing on
-    MongoDB."""
-    if not uses_postgres("topics"):
+    """A context for a read request that asks the same of the text model several times: on Postgres, what a ref
+    resolves to, the resources found through it, a work's version rows, the versions with text at a ref and a work's
+    stored availability are read once (text_model.repository.addresses.shared_lookups). Nothing on MongoDB."""
+    if storage_backend() != "postgres":
         return contextlib.nullcontext()
     from text_model.repository.addresses import shared_lookups
 
     return shared_lookups()
+
+
+def shares_lookups(view):
+    """Decorator of a view: a GET runs inside `shared_ref_lookups`; other methods, which may write, do not."""
+
+    @functools.wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if request.method != "GET":
+            return view(request, *args, **kwargs)
+        with shared_ref_lookups():
+            return view(request, *args, **kwargs)
+
+    return wrapper

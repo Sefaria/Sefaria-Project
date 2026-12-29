@@ -198,12 +198,14 @@ def _write_problems(problems):
 
 
 def clear_repository_caches():
-    """Per-process caches of the repository that hold structure (layouts, node rows): dropped after any write that
-    may have changed a structure, and after a rollback."""
-    from text_model.repository import addresses, text_content
+    """Per-process caches of the repository that hold structure (layouts, node rows), and what the active
+    `shared_lookups` has read: dropped after any write that may have changed them, and after a rollback."""
+    from text_model.repository import addresses, links, text_content
 
     text_content.clear_layouts()
     addresses.clear_node_rows()
+    addresses.clear_shared_lookups()
+    links.clear_type_slugs()
 
 
 @contextlib.contextmanager

@@ -33,6 +33,7 @@ from collections import defaultdict
 from bson import ObjectId
 
 from text_model.repository import text_content, text_plain
+from text_model.repository.addresses import shared
 
 # Mongo field -> (EDITION_WORK override column = EDITION column, kind) (text_model.migration.editions.EDITION_FIELDS)
 EDITION_FIELDS = {
@@ -128,13 +129,45 @@ class VersionRow:
         self.is_primary = is_primary
         self.edition_title = edition_title
 
+    def copy(self) -> VersionRow:
+        """The row with a document of its own (documents are changed by their readers)."""
+        doc = PgDoc(self.doc)
+        doc.edition_id, doc.work_id = self.doc.edition_id, self.doc.work_id
+        return VersionRow(
+            doc, self.edition_id, self.work_id, self.rules, self.priority, self.is_primary, self.edition_title
+        )
+
 
 def version_rows(reader, titles=None, public_ids=None, pinned=None) -> list[VersionRow]:
     """Version rows of the works named `titles`, or of the versions `public_ids`, or of every work: 1 statement.
 
     `pinned` ({document field: [values]}, from the equality conditions of a query: `versionTitle`, `direction`,
     `language`) narrows the statement to the versions that can match, so a read of one version builds one document
-    instead of one per version of the work (56 for Genesis). The caller still applies the whole query."""
+    instead of one per version of the work (56 for Genesis). The caller still applies the whole query.
+
+    Inside `addresses.shared_lookups` the versions of a work are read once: all of them, also for a query pinned to
+    one direction (`/api/texts` asks for each language and then for the list), but not for one that names a version."""
+    lookups = shared()
+    if lookups is None or titles is None:
+        return _read_version_rows(reader, titles, public_ids, pinned)
+    known, titles = lookups["versions"], list(dict.fromkeys(titles))
+    missing = [title for title in titles if title not in known]
+    if missing and "versionTitle" in (pinned or {}):
+        return _read_version_rows(reader, titles, pinned=pinned)
+    if missing:
+        read = {title: [] for title in missing}
+        for row in _read_version_rows(reader, missing):
+            read[row.doc["title"]].append(row)
+        known.update(read)
+    return [
+        row.copy()
+        for title in titles
+        for row in known[title]
+        if all(row.doc.get(field_name) in values for field_name, values in (pinned or {}).items())
+    ]
+
+
+def _read_version_rows(reader, titles=None, public_ids=None, pinned=None) -> list[VersionRow]:
     from text_model.markup.model import EditionRules
 
     conds, params = [], []
@@ -293,7 +326,8 @@ WHERE p.node_id = %s AND ce.edition_id = ANY(%s) {range}
 def editions_with_text(reader, layout, condition_key, condition, edition_ids) -> set:
     """The editions among `edition_ids` that satisfy one content condition of Ref.condition_query. Supported shapes
     (the only ones the code base sends): `{"$exists": True}` on a schema node, and `{"$exists": True, "$nin": [...]}`
-    / `{"$exists": True, "$elemMatch": {"$nin": [...]}}` on a jagged-array node or a position in it. 1 statement."""
+    / `{"$exists": True, "$elemMatch": {"$nin": [...]}}` on a jagged-array node or a position in it. 1 statement;
+    inside `addresses.shared_lookups` it asks about every version of the work read so far, and not again."""
     from text_model.repository.mongo_face import UnsupportedQuery
 
     if not isinstance(condition, dict) or condition.get("$exists") is not True:
@@ -312,13 +346,24 @@ def editions_with_text(reader, layout, condition_key, condition, edition_ids) ->
     # `$elemMatch` matches only an array with a non-empty element: a string placed at the prefix itself (where a
     # section belongs, its address padded with 0 below the prefix, Decided 54) does not match it in MongoDB
     below = "AND p.address_numbers[%s] <> 0" if "$elemMatch" in rest else ""
-    params = [node.node_id, list(edition_ids)]
+    lookups = shared()
+    asked, found, ask = set(), set(), set(edition_ids)
+    if lookups is not None:
+        asked, found = lookups["editions"].setdefault((node.node_id, raw_prefix, bool(below)), (asked, found))
+        if asked.issuperset(edition_ids):
+            return found.intersection(edition_ids)
+        for rows in lookups["versions"].values():
+            ask.update(r.edition_id for r in rows if r.work_id == layout.work_id)
+        ask -= asked
+    params = [node.node_id, list(ask)]
     if lo is not None:
         params += [list(lo), list(hi)]
     if below:
         params.append(len(raw_prefix) + 1)
     sql = _HAS_TEXT_SQL.format(range=(text_content._RANGE_SQL if lo is not None else "") + " " + below)
-    return {e for (e,) in reader.fetch(sql, tuple(params))}
+    found.update(e for (e,) in reader.fetch(sql, tuple(params)))
+    asked.update(ask)
+    return found.intersection(edition_ids)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -644,13 +689,7 @@ class Prefetched:
         one of them was not prefetched."""
         if titles is None or any(t not in self.rows_by_title for t in titles):
             return None
-        out = []
-        for title in titles:
-            for r in self.rows_by_title[title]:
-                doc = PgDoc(r.doc)
-                doc.edition_id, doc.work_id = r.doc.edition_id, r.doc.work_id
-                out.append(VersionRow(doc, r.edition_id, r.work_id, r.rules, r.priority, r.is_primary, r.edition_title))
-        return out
+        return [row.copy() for title in titles for row in self.rows_by_title[title]]
 
     def slice(self, work_id, path, start, limit, edition_ids):
         """The prefetched slice for a loader of exactly the editions of one direction (a merged `TextChunk`), else

@@ -1,12 +1,14 @@
-"""The reads behind the old `/api/links` (without text), `/api/related`, `/api/calendars` and `/api/terms` on Postgres:
+"""The reads behind the old `/api/links`, `/api/related`, `/api/calendars` and `/api/terms` on Postgres:
 only what those answers show is read, and the answers stay those of the full documents. The database tests write a few rows
 to the `text_model` test database, rolled back."""
 
+import random
 import re
 
 import pytest
+from psycopg2.extras import Json
 
-from text_model.repository import library_docs, mongo_face, topics
+from text_model.repository import api_links, library_docs, links, mongo_face, topics
 from text_model.repository.addresses import AddressResolver, Placement, RefAddress, shared, shared_lookups
 from text_model.repository.links import End, LinkReader, _covers_one, _same_start
 from text_model.tests.constraints_test import insert, lib  # noqa: F401 -- `lib` is a fixture
@@ -154,7 +156,7 @@ def test_shared_hits_equal_the_hits_of_each_kind(lib):  # noqa: F811
     assert reader.statements == 2 + len(expected)
 
 
-# ---- links without text ----------------------------------------------------------------------------------------------
+# ---- links ----------------------------------------------------------------------------------------------
 
 
 def test_covers_one_ignores_an_anchor_in_a_gap():
@@ -232,20 +234,32 @@ def linked(lib):  # noqa: F811
         (span(t, "range", 10, 12), seg(t, 1)),  # as above, by its segments only
         (span(t, "range", 6, 8), seg(t, 1)),
     ]
-    for pair in pairs:
-        link = insert(cur, "link", "link_id")
+    commentary = insert(cur, "link_type", "link_type_id", slug="zz-commentary")
+    essay = insert(cur, "link_type", "link_type_id", slug="essay")
+    for i, pair in enumerate(pairs):
+        extra = {"link_type_id": commentary, "inline_marker": Json({"data-order": "1"})} if i == 0 else {}
+        link = insert(cur, "link", "link_id", **extra)
         for position, target in enumerate(pair):
             insert(cur, "link_end", link_id=link, position=position, **target)
+    for pair in ((seg(t, 1), seg(o, 6)), (seg(o, 7), seg(t, 1))):
+        link = insert(cur, "link", "link_id", link_type_id=essay)
+        for position, target in enumerate(pair):
+            end = insert(cur, "link_end", "link_end_id", link_id=link, position=position, **target)
+            insert(
+                cur, "link_end_detail", link_end_id=end, edition_selector=f"ALL {position}", display_text_en="Essay",
+                display_text_he="מאמר",
+            )  # fmt: skip
     return cur, works
 
 
 @pytest.mark.parametrize("segments", [[1], [2, 3], list(range(1, 13))])
 @pytest.mark.parametrize("show", ["all", "segments"])
-def test_client_documents_equal_the_full_documents(linked, monkeypatch, segments, show):
+def test_client_links_equal_the_full_documents(linked, monkeypatch, segments, show):
     from text_model.repository import addresses
 
     cur, works = linked
-    monkeypatch.setattr(addresses, "_NODE_ROWS", {})  # these nodes are rolled back
+    monkeypatch.setattr(addresses, "_NODE_ROWS", {})  # these nodes and types are rolled back
+    monkeypatch.setattr(links, "_TYPE_SLUGS", {})
     w = works["Test Work"]
     address = RefAddress(
         "",
@@ -261,22 +275,131 @@ def test_client_documents_equal_the_full_documents(linked, monkeypatch, segments
     else:
         in_ref = lambda tref: bool(re.match(rf"Test Work 1:({'|'.join(map(str, segments))})$", tref))  # noqa: E731
 
-    def is_shown(refs, position):
-        return show == "all" or bool(re.search(r":\d+$", refs[position]))
+    def shows_anchor(ref):
+        return show == "all" or bool(re.search(r":\d+$", ref))
+
+    def shows_source(ref):
+        return show == "all" or ref != "Other Work"
 
     full = LinkReader(cur.connection)
     expected = []
     for doc in full.documents(full.rows_for_ref(_Ref())):
         pos = 0 if any(in_ref(t) for t in doc["expandedRefs0"]) else 1
-        if not is_shown(doc["refs"], pos):
+        near, far = doc["refs"][pos], doc["refs"][1 - pos]
+        if not shows_anchor(near) or not shows_source(far):
             continue
-        del doc["source_text_oid"], doc[f"expandedRefs{1 - pos}"]
-        doc["availableLangs"][pos] = []
-        doc["availableLangs"][1 - pos] = [x for x in doc["availableLangs"][1 - pos] if x == "en"]
-        expected.append((doc, pos))
+        essay = None
+        if "versions" in doc:
+            ends = [
+                (v["title"], text["en"], text["he"])
+                for v, text in zip(doc["versions"], doc["displayedText"], strict=True)
+            ]
+            essay = (ends[pos], ends[1 - pos])
+        has_en = "en" in doc["availableLangs"][1 - pos]
+        expected.append(
+            (doc["_id"], doc["type"], doc.get("inline_reference"), near, doc[f"expandedRefs{pos}"], far, has_en, essay)
+        )
     lean = LinkReader(cur.connection)
-    got = lean.client_documents(_Ref(), in_ref, is_shown)
-    if show == "all":
-        assert len(got) >= 5 and {pos for _, pos in got} == {0, 1}
-        assert any(doc["availableLangs"][1 - pos] for doc, pos in got)
+    got = lean.client_links(_Ref(), in_ref, shows_anchor, shows_source)
     assert got == expected
+    if show == "all":
+        assert len(got) >= 5 and any(has_en for *_, has_en, _essay in got)
+    if 1 in segments:
+        assert not all(has_en for *_, has_en, _essay in got)
+        assert {slug for _id, slug, *_ in got} == {"", "zz-commentary", "essay"}
+        assert any(marker for _id, _slug, marker, *_ in got)
+        essays = [essay for *_, essay in got if essay]
+        assert {near[0] for near, _far in essays} == {"ALL 0", "ALL 1"}
+
+
+def test_a_link_is_read_as_one_row_and_types_once_per_process(monkeypatch):
+    address = RefAddress("", "segment", 1, 1, 1, (Placement(7, 1, (1, 1), 1),))
+    monkeypatch.setattr(LinkReader, "address", lambda self, oref: address)
+    monkeypatch.setattr(links, "_TYPE_SLUGS", {})
+    monkeypatch.setattr(
+        AddressResolver, "refs_for", lambda self, chunks, anchors: ({c: f"Test Work 1:{c}" for c in chunks}, {})
+    )
+    rows = [(2, 5, 1, 7, None, 9, None, None), (1, None, 0, 7, None, 8, None, None)]
+    for types in (1, 0):
+        reader = LinkReader(object())
+        answers = [list(rows)] + [[(5, "commentary")]] * types + [[(8, True, True), (9, True, False)]]
+        reader.reader = _Reader(*answers)
+        got = reader.client_links(_Ref(), lambda t: t == "Test Work 1:7", bool, bool)
+        assert [(i, slug, near, far, en) for i, slug, _m, near, _x, far, en, _e in got] == [
+            (1, "", "Test Work 1:7", "Test Work 1:8", True),
+            (2, "commentary", "Test Work 1:7", "Test Work 1:9", False),
+        ]
+        asked = [sql for sql, _params in reader.reader.sql]
+        assert asked == [links.CLIENT_LINKS_SQL] + [links.LINK_TYPES_SQL] * types + [links.CHUNK_DIRECTIONS_SQL]
+
+
+# ---- /api/tm/links: a page of a list ---------------------------------------------------------------------------------
+
+
+class _ListRead:
+    """What `_page` asks of a RefLinks, from links whose source is known."""
+
+    def __init__(self):
+        self.named = 0
+
+    @staticmethod
+    def anchor_verse(link):
+        return link.segments[0]
+
+    in_title_order = api_links.RefLinks.in_title_order
+
+    def name_sources(self, asked):
+        self.named += len(asked)
+        return {link.link_id: link.source for link in asked}
+
+
+@pytest.mark.parametrize("hebrew", [False, True])
+def test_a_page_of_links_is_the_slice_of_the_sorted_list(monkeypatch, hebrew):
+    from sefaria import model
+    from text_model.api import links as api
+
+    titles = {"Alpha": "ב", "Alpha Two": "ב ב", "Beta": "א", "Gamma": "ג", "Delta": ""}
+
+    class Index:
+        def __init__(self, title):
+            self.title = title
+
+        def get_title(self, lang):
+            return titles[self.title]
+
+    class HebrewRef:
+        def __init__(self, tref):
+            self.tref = tref
+
+        def he_normal(self):
+            title, address = self.tref.rsplit(" ", 1)
+            return f"{titles[title]} {address}"
+
+    monkeypatch.setattr(model.library, "get_index", Index)
+    monkeypatch.setattr(model, "Ref", HebrewRef)
+    rng = random.Random(3)
+    listed = []
+    for i in range(200):
+        title, a, b = rng.choice(list(titles)), rng.randint(1, 3), rng.randint(1, 12)
+        source = api_links.SourceName(f"{title} {a}:{b}", 1, (a, b), (a, b), 2)
+        book = api_links.Book("Commentary", title, "", title)
+        listed.append(api_links.Lean(i, "", 0, None, source, 1, [rng.randint(1, 4)], book))
+
+    def key(link):
+        ref = link.source.ref
+        return {
+            "anchorVerse": link.segments[0],
+            "indexTitle": link.book.index_title,
+            "commentaryNum": api._commentary_num(link.source),
+            "sourceRef": ref,
+            "sourceHeRef": HebrewRef(ref).he_normal(),
+        }
+
+    whole = sorted(listed, key=lambda link: api._compare(hebrew)(key(link)))
+    for offset, limit in ((0, 20), (20, 20), (37, 5), (190, 20), (200, 20), (900, 20), (0, 1000)):
+        read = _ListRead()
+        page, names = api._page(read, listed, offset, limit, hebrew)
+        assert [link.link_id for link in page] == [link.link_id for link in whole[offset : offset + limit]]
+        assert {link.link_id for link in page} <= names.keys()
+        if not hebrew:
+            assert read.named <= limit + 60  # the books at the page's ends, not the whole list

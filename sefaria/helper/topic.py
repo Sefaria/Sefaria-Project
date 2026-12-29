@@ -84,27 +84,28 @@ def get_topic(
     }
     if not response.get("description_published", False) and "description" in response:
         del response["description"]
+    ref_query = {"linkType": {"$in": list(ref_link_type_filters)}} if ref_link_type_filters else None
     if with_links and with_refs:
-        # can load faster by querying `topic_links` query just once
-        all_links = topic_obj.link_set(_class=None)
+        if ref_query:  # two queries, so that only the refs of these types are read (a large topic has thousands)
+            by_id = [("_id", 1)]
+            all_links = [
+                *topic_obj.link_set(_class="intraTopic", sort=by_id),
+                *topic_obj.link_set(_class="refTopic", query_kwargs=ref_query, sort=by_id),
+            ]
+        else:
+            # can load faster by querying `topic_links` query just once
+            all_links = topic_obj.link_set(_class=None)
         intra_links = [l.contents() for l in all_links if isinstance(l, IntraTopicLink)]
         ref_links = [
-            l.contents()
-            for l in all_links
-            if isinstance(l, RefTopicLink)
-            and (len(ref_link_type_filters) == 0 or l.linkType in ref_link_type_filters)
-            and ref_topic_link_is_displayable(l)
+            l.contents() for l in all_links if isinstance(l, RefTopicLink) and ref_topic_link_is_displayable(l)
         ]
     else:
         if with_links:
             intra_links = [l.contents() for l in topic_obj.link_set(_class="intraTopic")]
         if with_refs:
-            query_kwargs = (
-                {"linkType": {"$in": list(ref_link_type_filters)}} if len(ref_link_type_filters) > 0 else None
-            )
             ref_links = [
                 l.contents()
-                for l in topic_obj.link_set(_class="refTopic", query_kwargs=query_kwargs)
+                for l in topic_obj.link_set(_class="refTopic", query_kwargs=ref_query)
                 if ref_topic_link_is_displayable(l)
             ]
     if with_links:

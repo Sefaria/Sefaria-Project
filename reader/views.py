@@ -179,7 +179,7 @@ from sefaria.utils.util import (
     text_preview,
 )
 from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, NO_APPLINK_PARAM, add_query_param
-from text_model.backend import shared_ref_lookups
+from text_model.backend import shared_ref_lookups, shares_lookups
 
 if USE_VARNISH:
     from sefaria.system.varnish.wrapper import invalidate_linked, invalidate_ref
@@ -2150,6 +2150,7 @@ def modify_bulk_text_api(request, title):
 
 @catch_error_as_json
 @csrf_exempt
+@shares_lookups
 def texts_api(request, tref):
     oref = Ref.instantiate_ref_with_legacy_parse_fallback(tref)
     tref = oref.url()
@@ -2619,6 +2620,7 @@ def index_node_api(request, title):
 
 @csrf_exempt
 @catch_error_as_json
+@shares_lookups
 def index_api(request, title, raw=False):
     CONTENT_TYPE = "CONTENT"
     ADMIN_TYPE = "ADMIN"
@@ -3208,6 +3210,7 @@ def websites_api(request, tref):
 
 
 @catch_error_as_json
+@shares_lookups
 def versions_api(request, tref):
     """
     API for retrieving available text versions list of a ref.

@@ -2062,12 +2062,15 @@ None})` (a link whose topic is gone) reads nothing instead of every topic; the l
       (`availableLangs`) are read from CHUNK_EDITION alone, and the dictionary placements are asked only for chunks
       without any text row (Decided 25: a dictionary entry's segments have no CHUNK_EDITION rows; asked for every
       chunk, the planner walked all 129,000 dictionary placements on every link read).
+    - **Repeats within one request (done later):** the shared code of the old text endpoints asks for the version
+      list, the versions with text and the version state several times. A GET of `/api/v3/texts`, `/api/texts`,
+      `/api/texts/versions` and `/api/index` reads each once (`addresses.shared_lookups`, opened by the view: nothing
+      is kept outside a request, while a write unit is open, or after it ends). A topic page asked for some link
+      types reads only the refs of those types.
     - **Not changed, with the reason** (numbers in the report): the rows-per-link cost of link reads (two index
-      probes per link and the Python objects built from them; 2.3x MongoDB on a chapter); the per-request repeats
-      of the version list and the version state in the v3 text API (the shared code asks 3 and 5 times on both
-      stores; each costs two statements here against one command there); library boot (the index documents are
-      assembled from rows); the rebuilds a write triggers (the same calls on both stores: see the report for what
-      each costs on each).
+      probes per link and the Python objects built from them; 2.3x MongoDB on a chapter); library boot (the index
+      documents are assembled from rows); the rebuilds a write triggers (the same calls on both stores: see the report
+      for what each costs on each).
 
 ### After the migration
 

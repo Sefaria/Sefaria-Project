@@ -8,7 +8,7 @@ is): a link is found through what its end points at. What is served of them foll
 * the anchor is the found end (the first one when both ends lie in the ref); a link whose anchor is not at segment
   level (a section or node anchor), or names a Talmud chapter or a parasha, is not served;
 * the source is the other end; a source above section level is not served;
-* category, collective title and `sourceHasEn` as `format_link_object_for_client` gives them.
+* category and collective title as `format_link_object_for_client` gives them.
 
 One statement reads every link of the ref as one lean row (`LEAN_SQL`); names, Hebrew refs and text are read only
 for the links an answer lists.
@@ -26,52 +26,23 @@ from text_model.repository.addresses import Placement, format_ref
 
 MAX_INT = 2147483647
 
-# The found ends with what they point at (links._REF_HITS_SQL selects only link and position).
-_HITS_SQL = links_repo._REF_HITS_SQL.replace(
-    "SELECT e.link_id, e.position FROM", "SELECT e.link_id, e.position, e.chunk_id, e.anchor_id FROM"
-)
-assert _HITS_SQL.count("e.chunk_id, e.anchor_id FROM") == 3, "links._REF_HITS_SQL changed shape"
-
-# One row per link of the ref: the anchor end (the found end, the first of two), the other end, its work, and
-# whether the other end's chunk has text in a left-to-right edition (NULL: no text in any edition).
-LEAN_SQL = (
-    _HITS_SQL
-    + """, picked AS MATERIALIZED (
-    SELECT DISTINCT ON (link_id) link_id, position, chunk_id, anchor_id FROM hit ORDER BY link_id, position
-)
-SELECT p.link_id, t.slug, p.position, p.chunk_id, p.anchor_id, pa.kind, lower(pa.ordinal_range),
-       upper(pa.ordinal_range) - 1, pa.start_chunk_id, pa.end_chunk_id,
-       s.chunk_id, s.anchor_id, sa.kind, sa.node_id, sa.start_chunk_id, sa.end_chunk_id, sa.structure_id,
-       lower(sa.ordinal_range), upper(sa.ordinal_range) - 1,
-       coalesce(c.work_id, st.work_id),
-       (SELECT bool_or(ed.direction = 'ltr') FROM chunk_edition ce JOIN edition ed ON ed.edition_id = ce.edition_id
-        WHERE ce.chunk_id = s.chunk_id)
-FROM picked p
-JOIN link_end s ON s.link_id = p.link_id AND s.position = 1 - p.position
-JOIN link l ON l.link_id = p.link_id
-LEFT JOIN link_type t ON t.link_type_id = l.link_type_id
-LEFT JOIN chunk c ON c.chunk_id = s.chunk_id
-LEFT JOIN anchor pa ON pa.anchor_id = p.anchor_id
-LEFT JOIN anchor sa ON sa.anchor_id = s.anchor_id
-LEFT JOIN structure st ON st.structure_id = sa.structure_id
-"""
+# One row per link of the ref: the anchor end (the found end, the first of two), the other end, and the work of the other
+# end's chunk. What the anchors are is read once per anchor (`LinkReader.anchors`).
+LEAN_SQL = links_repo._FOUND_LINKS_SQL.format(
+    columns="c.work_id", joins="LEFT JOIN chunk c ON c.chunk_id = s.chunk_id\n"
 )
 
 # LEAN_SQL for the links that lead into some books only (a list filtered to a book, a commentator or a small
 # category): the other end's work is tested before the rest is read of a link.
 LEAN_IN_BOOKS_SQL = (
     LEAN_SQL
-    + "WHERE coalesce(c.work_id, st.work_id) IN (SELECT w.work_id FROM work w WHERE w.title = ANY(%(titles)s))\n"
+    + """LEFT JOIN anchor sa ON sa.anchor_id = s.anchor_id
+LEFT JOIN structure st ON st.structure_id = sa.structure_id
+WHERE coalesce(c.work_id, st.work_id) IN (SELECT w.work_id FROM work w WHERE w.title = ANY(%(titles)s))
+"""
 )
 
 WORK_TITLES_SQL = "SELECT work_id, title FROM work WHERE work_id = ANY(%s)"
-
-# Essay links: the edition selector and display texts of each end.
-ESSAY_DETAILS_SQL = """
-SELECT e.link_id, e.position, d.edition_selector, d.display_text_en, d.display_text_he
-FROM link_end e JOIN link_end_detail d ON d.link_end_id = e.link_end_id
-WHERE e.link_id = ANY(%s)
-"""
 
 # The editions with text in an address range of a node (a section, or a range of segments).
 EDITIONS_IN_SQL = """
@@ -123,7 +94,6 @@ class Lean:
     anchor: Target
     source: Target
     work_id: int | None
-    has_en: bool | None
     segments: list = field(default_factory=list)  # indexes of the ref's segments the anchor covers
     book: Book | None = None
     prefix: str = ""  # a link of the base text shown on a bound commentary (BOUND_TEXTS): what its anchor's refs gain
@@ -218,45 +188,34 @@ class RefLinks:
         else:
             rows = self.fetch(LEAN_IN_BOOKS_SQL, {**params, "titles": self.titles})
         rows.sort(key=lambda r: r[0])  # link id order: the order the old read lists links in
+        slugs = self.reader.type_slugs(r[1] for r in rows)
+        anchor_ids = {a for r in rows for a in (r[4], r[6]) if a is not None}
+        targets, work_of = {}, {}  # of each anchor: one Target for all the links that end at it
+        for a in self.reader.anchors(anchor_ids):
+            targets[a.anchor_id] = Target(
+                None, a.anchor_id, a.kind, a.node_id, a.start_chunk_id, a.end_chunk_id, a.lo, a.hi, a.structure_id
+            )
+            work_of[a.anchor_id] = a.work_id
+        covered = {}  # the ref's segments each range anchor covers
         links = []
-        for (
-            link_id,
-            slug,
-            position,
-            a_chunk,
-            a_anchor,
-            a_kind,
-            a_lo,
-            a_hi,
-            a_start,
-            a_end,
-            s_chunk,
-            s_anchor,
-            s_kind,
-            s_node,
-            s_start,
-            s_end,
-            s_structure,
-            s_lo,
-            s_hi,
-            work_id,
-            has_ltr,
-        ) in rows:
+        for link_id, type_id, position, a_chunk, a_anchor, s_chunk, s_anchor, work_id in rows:
             if a_chunk is not None:
                 segments = [index_of[a_chunk]] if a_chunk in index_of else []
                 anchor = Target(a_chunk, None, "chunk")
-            elif a_kind == "range":
-                segments = [i for i, o in enumerate(ordinals) if a_lo <= o <= a_hi]
-                anchor = Target(None, a_anchor, "range", None, a_start, a_end, a_lo, a_hi)
             else:
-                continue  # a section or a node: not a segment-level anchor
+                anchor = targets[a_anchor]
+                if anchor.kind != "range":
+                    continue  # a section or a node: not a segment-level anchor
+                if a_anchor not in covered:
+                    covered[a_anchor] = [i for i, o in enumerate(ordinals) if anchor.lo <= o <= anchor.hi]
+                segments = covered[a_anchor]
             if not segments:
                 continue
             if s_chunk is not None:
                 source = Target(s_chunk, None, "chunk")
             else:
-                source = Target(None, s_anchor, s_kind, s_node, s_start, s_end, s_lo, s_hi, s_structure)
-            links.append(Lean(link_id, slug or "", position, anchor, source, work_id, has_ltr, segments))
+                source, work_id = targets[s_anchor], work_of[s_anchor]
+            links.append(Lean(link_id, slugs.get(type_id) or "", position, anchor, source, work_id, segments))
         self.links = self._served(self._anchored_here(links))
 
     def _anchored_here(self, links) -> list[Lean]:
@@ -324,8 +283,7 @@ class RefLinks:
                     self.links.append(link)
 
     def _served(self, links) -> list[Lean]:
-        """`get_links`'s rules that need a name or a level, the works, and `sourceHasEn` of the ends SQL did not
-        answer."""
+        """`get_links`'s rules that need a name or a level, and the works."""
         # placements of the chunks that bound anchors (anchor ranges; source ranges and sections)
         bounds = set()
         for link in links:
@@ -357,9 +315,7 @@ class RefLinks:
                     continue  # only a node whose text is one level deep is at section level
             kept.append(link)
         self._works(kept)
-        kept = [link for link in kept if link.book is not None]
-        self._has_en(kept)
-        return kept
+        return [link for link in kept if link.book is not None]
 
     def _works(self, links):
         from sefaria.model import library
@@ -377,42 +333,26 @@ class RefLinks:
                     books[key] = None
             link.book = books[key]
 
-    def _has_en(self, links):
-        """`sourceHasEn` where the statement could not say: dictionary entries (their text is the lexicon's edition)
-        and anchors (every chunk they cover must have left-to-right text)."""
-        no_text = sorted({link.source.chunk_id for link in links if link.source.chunk_id and link.has_en is None})
-        if no_text:
-            found = {c: ltr for c, _rtl, ltr in self.fetch(links_repo.DICTIONARY_DIRECTIONS_SQL, {"c": no_text})}
-            for link in links:
-                if link.source.chunk_id and link.has_en is None:
-                    link.has_en = bool(found.get(link.source.chunk_id))
-        by_anchor = {}
-        for link in links:
-            s = link.source
-            if s.chunk_id is None and s.anchor_id not in by_anchor:
-                by_anchor[s.anchor_id] = links_repo.End(
-                    0,
-                    None,
-                    s.anchor_id,
-                    s.kind,
-                    None,
-                    s.lo,
-                    s.hi,
-                    s.node_id,
-                    s.start_chunk_id,
-                    s.end_chunk_id,
-                    None,
-                    None,
-                )
-        if by_anchor:
-            ends = list(by_anchor.values())
-            self.reader._fill_chunks(ends)
-            self.reader._fill_langs(ends)
-            for link in links:
-                if link.source.chunk_id is None:
-                    link.has_en = "en" in by_anchor[link.source.anchor_id].langs
-        for link in links:
-            link.has_en = bool(link.has_en)
+    def sources_with_english(self) -> set:
+        """The keys of the sources of these links whose text has an English (left-to-right) version; of a section or a
+        range, all of it (`sourceHasEn` of `/api/links`). Read apart from the links, once per place: computed in the
+        statement that reads them it was the dearest part of it (39 ms of 128 for Exodus 20, against 20 here), and
+        only the summary shows it. 1 to 3 statements."""
+        ends = list(self._ends(link.source for link in self.links).values())
+        self.reader._fill_chunks(ends)
+        chunks = {link.source.chunk_id for link in self.links if link.source.chunk_id is not None}
+        english, english_anchors = self.reader.with_ltr_text(chunks, ends)
+        return english.union(-a for a in english_anchors)
+
+    @staticmethod
+    def _ends(targets) -> dict:
+        """{anchor id: End} of the targets that are anchors, for `LinkReader._fill_chunks`."""
+        return {
+            a: links_repo.End(
+                0, None, a, t.kind, None, t.lo, t.hi, t.node_id, t.start_chunk_id, t.end_chunk_id, None, None
+            )
+            for a, t in {t.anchor_id: t for t in targets if t.chunk_id is None}.items()
+        }
 
     # ---- names --------------------------------------------------------------------------------------------------
 
@@ -454,6 +394,32 @@ class RefLinks:
         a = link.anchor
         name = self.namer.segment(self.placed[a.chunk_id]) if a.chunk_id is not None else self._range_name(a)
         return link.prefix + name
+
+    def in_title_order(self, links, hebrew=False) -> list[list[Lean]]:
+        """The links in groups whose sources come one group after the other in the order of their refs (`sourceRef`, or
+        with `hebrew` `sourceHeRef`), known without reading the refs: a ref begins with the title of its book, so of
+        two books the titles tell, unless one title is the start of the other; those are in one group."""
+        from sefaria.model import library
+
+        by_title = {}
+        for link in links:
+            by_title.setdefault(link.book.index_title, []).append(link)
+        titles = {t: (library.get_index(t).get_title("he") or "") if hebrew else t for t in by_title}
+        groups, first = [], None  # `first`: the shortest title of the group being made
+        for title in sorted(by_title, key=titles.get):
+            if first is not None and titles[title].startswith(first):
+                groups[-1].append(title)
+            else:
+                groups.append([title])
+                first = titles[title]
+        out = []
+        for group in groups:
+            together = [link for title in group for link in by_title[title]]
+            if len(group) > 1:  # the order they came in, which decides between equals
+                members = set(group)
+                together = [link for link in links if link.book.index_title in members]
+            out.append(together)
+        return out
 
     def anchor_verse(self, link) -> int:
         a = link.anchor
@@ -500,13 +466,7 @@ class RefLinks:
     def expanded(self, links) -> dict[int, list[str]]:
         """{link id: every segment ref the anchor covers} (`anchorRefExpanded`): the segment itself, or for a range
         anchor every segment of the range, also outside the ref asked for. 1-2 statements when there are ranges."""
-        ranged = {}
-        for link in links:
-            a = link.anchor
-            if a.chunk_id is None and a.anchor_id not in ranged:
-                ranged[a.anchor_id] = links_repo.End(
-                    0, None, a.anchor_id, "range", None, a.lo, a.hi, None, a.start_chunk_id, a.end_chunk_id, None, None
-                )
+        ranged = self._ends(link.anchor for link in links)
         if ranged:
             self.reader._fill_chunks(list(ranged.values()))
             self._place([c for end in ranged.values() for c in end.chunk_ids])
@@ -522,19 +482,13 @@ class RefLinks:
     def essay_details(self, links) -> dict[int, dict]:
         """{link id: {"displayedText": {en, he}, "anchorVersion": {title, language}}} for the essay links that have
         them (`format_link_object_for_client`: the source's display text, the anchor's edition selector)."""
-        ids = [link.link_id for link in links if link.type == "essay"]
-        if not ids:
-            return {}
-        details = {}
-        for link_id, position, selector, en, he in self.fetch(ESSAY_DETAILS_SQL, (ids,)):
-            details.setdefault(link_id, {})[position] = (selector, en, he)
+        details = self.reader.essay_details([link.link_id for link in links if link.type == "essay"])
         out = {}
         for link in links:
             ends = details.get(link.link_id)
-            if not ends or all(d[0] is None and d[1] is None for d in ends.values()):
+            if not ends:
                 continue
-            anchor = ends.get(link.position, (None, None, None))
-            source = ends.get(1 - link.position, (None, None, None))
+            anchor, source = ends[link.position], ends[1 - link.position]
             out[link.link_id] = {
                 "displayedText": {"en": source[1], "he": source[2]},
                 "anchorVersion": {"title": anchor[0], "language": "en"},
@@ -554,24 +508,7 @@ class RefLinks:
         version lacks is filled from the other versions of its language family, in version order. The strings are
         the stored rendering (`chunk_edition_html`). 4 statements, more when a source is an anchor."""
         out: dict[int, dict | None] = {}
-        anchors = {}
-        for link in links:
-            s = link.source
-            if s.chunk_id is None and s.anchor_id not in anchors:
-                anchors[s.anchor_id] = links_repo.End(
-                    0,
-                    None,
-                    s.anchor_id,
-                    s.kind,
-                    None,
-                    s.lo,
-                    s.hi,
-                    s.node_id,
-                    s.start_chunk_id,
-                    s.end_chunk_id,
-                    None,
-                    None,
-                )
+        anchors = self._ends(link.source for link in links)
         if anchors:
             self.reader._fill_chunks(list(anchors.values()))
         wanted = []  # (link, chunk ids, load key)

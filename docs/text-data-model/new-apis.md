@@ -312,7 +312,6 @@ placements, work titles, anchors' segments and which sources have an English ver
         "sectionRef": "Rashi on Berakhot 2a:1"
       },
       "commentaryNum": 1.0001,
-      "sourceHasEn": true,
       "text": {
         "primary": { "versionTitle": "Vilna Edition", "lang": "he", "dir": "rtl", "parts": ["<html>"] },
         "translation": {
@@ -332,6 +331,18 @@ render (a dictionary entry, whose text is the lexicon's): the reader asks the te
 ref that does not exist is 404; a ref links cannot be read of is 400. `text=1` adds 4 SQL statements (placements of
 the sources, editions with text in the linked sections, versions of the works, cells with stored HTML) and one
 MongoDB query on `marked_up_text_chunks` for the page; 11 to 17 statements in all.
+
+A row does not say whether its source has an English version (`sourceHasEn` of the old rows): the reader shows that per
+category and book, from the summary's `hasEn`, and reads it on no row. The summary asks it in a statement of its own, once
+per source: inline in the statement that reads the links it cost 39 ms of 128 for Exodus 20.
+
+What a page costs. The links of the ref are found, filtered, deduplicated and counted for every page (`total`), as slim
+rows. Names are read for the page only: the order is by verse and then by the source's ref, and a ref begins with its
+book's title, so the verse and the book alone say which links the page falls among (`_page`,
+`RefLinks.in_title_order`); only those are named and sorted. What is left per page is the statement that finds the
+links. To drop that too, the answer would have to carry a cursor (verse, book, comment number, link id) and the
+statement would have to filter and order by it, which needs the title order and the category of the books in the
+database; or the ordered link ids of a ref and filter would be kept in a cache that link writes clear. Neither is done.
 
 A filter that names few books is applied in the statement that reads the links: the category and collective title of
 a book are the library's, not columns, so the endpoint first lists, from the index records in memory, the books the
@@ -876,7 +887,7 @@ differences:
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | A link between a section and another place of the same book whose ref starts with the section's ref (`Genesis 12:3` to `Genesis 1:5`, read for `Genesis 1`) is anchored at the end inside the section; the old answer anchors it at `Genesis 12:3`, where the reader never shows it | The old code picks the anchor by string prefix. The new one is the correct link; such links now appear in the dots and lists |
 | No sheets among the links                                                                                                                                                                                                                                                           | Sheets did not move; see above. The local database has no library sheets, so this was not compared                           |
-| Rows carry only what the reader reads (inventory 3.13); `compDate`, `heTitle`, `inline_reference` and `ref` of the old shape are absent, and the source's ref comes in parts (`source`)                                                                                             | Rules 2 and 3                                                                                                                |
+| Rows carry only what the reader reads (inventory 3.13); `compDate`, `heTitle`, `inline_reference`, `sourceHasEn` and `ref` of the old shape are absent, and the source's ref comes in parts (`source`)                                                                              | Rules 2 and 3                                                                                                                |
 | A selection of several segments that are not adjacent is counted and listed as the range from the first to the last                                                                                                                                                                 | One request; the old code filtered rows in the browser. A contiguous selection (what the reader makes) is exact              |
 | `text` of a dictionary entry source is `null`                                                                                                                                                                                                                                       | Its text is the lexicon's; the reader falls back to the text API                                                             |
 | Linker spans of the linked text are read from MongoDB (`marked_up_text_chunks`), one query per page                                                                                                                                                                                 | That collection did not move                                                                                                 |

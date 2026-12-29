@@ -1117,12 +1117,11 @@ class TopicLinksCollection(_ReadOnly):
         cls = query.get("class")
         docs = []
         if cls in (None, "intraTopic"):
-            docs += self._intra(query)
+            docs += _matching(self._intra(query), query, _answered_by_intra_sql(query))
         if cls in (None, "refTopic"):
-            docs += self._ref(query)
+            docs += _matching(self._ref(query), query, _answered_by_ref_sql(query))
         if cls not in (None, "intraTopic", "refTopic"):
             return []
-        docs = [d for d in docs if matches(d, _plain(query))]
         for hook in MONGO_FORMS:
             docs = hook.documents(query, docs)
         return docs
@@ -1216,6 +1215,9 @@ class TopicLinksCollection(_ReadOnly):
             slugs = self._topic_slugs(query)
             to_topic = slugs
         if to_topic is not None:
+            types = _strings(query.get("linkType"))
+            if types is not None:  # a topic page asks for two of the types (1,215 of the 6,418 links of `moses`)
+                return reader.ref_documents("t.slug = ANY(%s) AND lt.slug = ANY(%s)", (to_topic, types))
             return reader.ref_documents("t.slug = ANY(%s)", (to_topic,))
         # the batch jobs (Decided 64): the links of one generator, every link to text or to a sheet, every link
         generated_by = query.get("generatedBy")
@@ -1232,6 +1234,73 @@ def _is_sheet_sql(is_sheet: bool) -> str:
     """`is_sheet` of a ref-topic link as a condition on `l`: its target is a sheet."""
     exists = "EXISTS (SELECT 1 FROM resource_target s WHERE s.external_resource_id = l.external_resource_id AND s.sheet_id IS NOT NULL)"
     return exists if is_sheet else f"NOT {exists}"
+
+
+def _strings(cond) -> list[str] | None:
+    """The strings a condition names: a string, or `$in` strings; None for any other condition."""
+    if isinstance(cond, str):
+        return [cond]
+    if isinstance(cond, dict) and set(cond) == {"$in"} and all(isinstance(x, str) for x in cond["$in"]):
+        return list(cond["$in"])
+    return None
+
+
+def _ends_of_or(query) -> tuple[set, set] | None:
+    """The slugs of `$or: [{"fromTopic": slug}, {"toTopic": slug}, ...]`: (at the from end, at the to end), or None
+    for another `$or`, or none."""
+    ors = query.get("$or")
+    if not isinstance(ors, list) or not ors:
+        return None
+    ends = {"fromTopic": set(), "toTopic": set()}
+    for clause in ors:
+        if not (isinstance(clause, dict) and len(clause) == 1 and set(clause) <= set(ends)):
+            return None
+        ((end, slug),) = clause.items()
+        if not isinstance(slug, str):
+            return None
+        ends[end].add(slug)
+    return ends["fromTopic"], ends["toTopic"]
+
+
+def _answered_by_ref_sql(query) -> set:
+    """The conditions of a query that the statement of `_ref` applied exactly, so its documents (1,300 for a large
+    topic) are not matched against them again. Only the queries by topic; every other one is matched whole."""
+    if isinstance(query, RefTopicQuery) or set(query) - {"class", "toTopic", "$or", "linkType"}:
+        return set()
+    answered = {"class"} if query.get("class") == "refTopic" else set()
+    if "toTopic" in query:
+        if _strings(query["toTopic"]) is None:
+            return set()
+        answered.add("toTopic")  # `_ref` reads by it alone: an `$or` beside it is still to be matched
+    else:
+        ends = _ends_of_or(query)
+        if ends is None:
+            return set()
+        if ends[0] <= ends[1]:  # `_ref` reads the links to every slug named, at either end
+            answered.add("$or")
+    if _strings(query.get("linkType")) is not None:
+        answered.add("linkType")
+    return answered
+
+
+def _answered_by_intra_sql(query) -> set:
+    """The same for the statement of `_intra`: it reads the links that have one of the slugs at either end."""
+    if set(query) - {"class", "$or", "linkType"}:
+        return set()
+    ends = _ends_of_or(query)
+    if ends is None:
+        return set()
+    answered = {"class"} if query.get("class") == "intraTopic" else set()
+    if ends[0] == ends[1]:
+        answered.add("$or")
+    if isinstance(query.get("linkType"), str):
+        answered.add("linkType")
+    return answered
+
+
+def _matching(docs, query, answered) -> list[dict]:
+    rest = {field: cond for field, cond in _plain(query).items() if field not in answered}
+    return [d for d in docs if matches(d, rest)] if rest else docs
 
 
 def _plain(query):

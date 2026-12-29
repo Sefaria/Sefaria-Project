@@ -61,7 +61,6 @@ interface TmLinkRow {
   /** The source's ref in parts: its book, its address (and the end of a range), the section it lies in. */
   source: { book: string; sections: number[]; toSections: number[]; sectionRef: string };
   commentaryNum: number;
-  sourceHasEn: boolean;
   displayedText?: { en: string; he: string };
   anchorVersion?: { language: string; title: string };
   /** With `text=1`: the linked passage's text. Null: the server could not give it (a dictionary entry); ask the text API. */
@@ -127,7 +126,6 @@ function toRelatedLink(row: TmLinkRow): LinkWithText {
     sourceRef: row.sourceRef,
     sourceHeRef: row.sourceHeRef,
     anchorVerse: row.anchorVerse,
-    sourceHasEn: row.sourceHasEn,
     commentaryNum: row.commentaryNum,
     collectiveTitle: row.collectiveTitle,
     ...(row.displayedText ? { displayedText: row.displayedText } : {}),
