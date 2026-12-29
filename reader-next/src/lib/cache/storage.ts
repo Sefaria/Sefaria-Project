@@ -97,6 +97,7 @@ export async function onDisk<T>(op: () => Promise<T>, fallback: T): Promise<T> {
 /** A read refreshes an entry's last use at most once an hour (no write per read). */
 const TOUCH_EVERY = 60 * 60_000;
 let quotaWarned = false;
+let indexWarned = false;
 
 export function createIdbStorage(): AsyncStorage<PersistedQuery> | undefined {
   const s = getStore();
@@ -160,7 +161,9 @@ export interface SweepResult {
 
 /**
  * Expire, evict and clean up, reading only the metadata index (and the list of keys): entries past their class's lifetime go; entries
- * the index does not know (written before it, or orphaned) go; then the least recently used go until the rest fits the budget.
+ * the index does not know (written before it, or orphaned) go; then the least recently used go until the rest fits the budget. When the
+ * index itself cannot be read, nothing is removed (an empty index must never be mistaken for "every entry is unknown"): the sweep warns
+ * once and leaves the disk untouched for the next clean-up to try again.
  * `maxAgeFor(key)` is the lifetime for a key (by its class prefix); 0 means "never keep".
  */
 export async function sweepDisk(opts: { budgetBytes?: number; now?: number; maxAgeFor?: (key: string) => number | undefined } = {}): Promise<SweepResult> {
@@ -178,7 +181,17 @@ export async function sweepDisk(opts: { budgetBytes?: number; now?: number; maxA
 
   // Anything the index does not know goes: entries written before the index existed (possibly hundreds of MB of link arrays),
   // and orphans. Entries written in this visit are indexed, so they stay.
-  const metas = new Map(await entries<string, DiskEntryMeta>(m).catch(() => [] as [string, DiskEntryMeta][]));
+  let metaEntries: [string, DiskEntryMeta][];
+  try {
+    metaEntries = await entries<string, DiskEntryMeta>(m);
+  } catch (e) {
+    if (!indexWarned) {
+      indexWarned = true;
+      console.warn("[cache] the disk cache's index could not be read; the sweep removed nothing", e);
+    }
+    return { removed: 0, keptBytes: 0 };
+  }
+  const metas = new Map(metaEntries);
   for (const key of (await keys<string>(s).catch(() => [] as string[])).filter((k) => !metas.has(k))) await drop(key);
 
   const live: [string, DiskEntryMeta][] = [];
@@ -238,4 +251,5 @@ export function resetIdbStore(): void {
   store = undefined;
   metaStore = undefined;
   quotaWarned = false;
+  indexWarned = false;
 }
