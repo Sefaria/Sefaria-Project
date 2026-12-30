@@ -419,6 +419,11 @@ USER_DELETED_WEBHOOK_URLS = []
 USER_DELETED_WEBHOOK_SECRET = None
 SOCIAL_INTERNAL_SECRET = None
 
+# Reader Experiments (experiments/README.md): POST /api/experiments/<slug>/feedback accepts at most this many comments per
+# window, counted per session and, separately, per client address.
+EXPERIMENTS_FEEDBACK_RATE_LIMIT = 10
+EXPERIMENTS_FEEDBACK_RATE_WINDOW_SECONDS = 3600
+
 # Whether this process sees records marked `unreleased` (Categories, Indexes, Versions,
 # Links and their History). Set per environment, through local settings or the environment
 # variable (e.g. a deployment's `web.localsettings`): only the staff site (preprod) sets it True.
