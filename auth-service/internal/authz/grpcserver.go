@@ -58,16 +58,19 @@ func hdr(k, v string) *corev3.HeaderValueOption {
 	}
 }
 
-// limitMetadata is the ext_authz dynamic metadata for an allowed keyed request: the project's per-minute limit, and
-// its monthly limit for the metered product when the tier has a row for it. Envoy files it under the ext_authz
-// namespace, and the gateway's BackendTrafficPolicy reads it with limit.fromMetadata. Anonymous and unkeyed requests
-// carry none.
+// limitMetadata is the ext_authz dynamic metadata for an allowed keyed request: the project's per-minute limit, its
+// general monthly limit, and its monthly limit for the metered product, each monthly one only when the tier has a row
+// for it. Envoy files it under the ext_authz namespace, and the gateway's BackendTrafficPolicy reads it with
+// limit.fromMetadata. Anonymous and unkeyed requests carry none.
 func limitMetadata(d Decision) (*structpb.Struct, error) {
 	fields := map[string]any{
 		"limit_minute": map[string]any{"requests_per_unit": float64(d.PerMinute), "unit": "MINUTE"},
 	}
 	if d.MonthlyLimit != nil {
 		fields["limit_month_"+d.Meter] = map[string]any{"requests_per_unit": float64(*d.MonthlyLimit), "unit": "MONTH"}
+	}
+	if d.GeneralMonthlyLimit != nil {
+		fields["limit_month_"+meterGeneral] = map[string]any{"requests_per_unit": float64(*d.GeneralMonthlyLimit), "unit": "MONTH"}
 	}
 	return structpb.NewStruct(fields)
 }

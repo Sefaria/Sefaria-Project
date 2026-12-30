@@ -716,10 +716,22 @@ GOLDEN = {
     ],
     "api_tier_meter_limits": [
         {
+            "meter": "general",
+            "monthly_per_project": 1000000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "developer",
+        },
+        {
             "meter": "semantic",
             "monthly_per_project": 100000,
             "synced_at": "2026-11-30T12:00:00+00:00",
             "tier": "developer",
+        },
+        {
+            "meter": "general",
+            "monthly_per_project": 300000000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "internal",
         },
         {
             "meter": "semantic",
@@ -727,7 +739,24 @@ GOLDEN = {
             "synced_at": "2026-11-30T12:00:00+00:00",
             "tier": "internal",
         },
-        {"meter": "semantic", "monthly_per_project": 1000000, "synced_at": "2026-11-30T12:00:00+00:00", "tier": "mcp"},
+        {
+            "meter": "general",
+            "monthly_per_project": 10000000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "mcp",
+        },
+        {
+            "meter": "semantic",
+            "monthly_per_project": 1000000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "mcp",
+        },
+        {
+            "meter": "general",
+            "monthly_per_project": 10000000,
+            "synced_at": "2026-11-30T12:00:00+00:00",
+            "tier": "partner",
+        },
         {
             "meter": "semantic",
             "monthly_per_project": 1000000,

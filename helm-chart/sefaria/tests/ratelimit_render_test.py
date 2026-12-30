@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Renders the auth rate-limit BackendTrafficPolicy and checks its four rules: order, one shared counter per caller,
+Renders the auth rate-limit BackendTrafficPolicy and checks its five rules: order, one shared counter per caller,
 no 429 responseOverride (Envoy keeps its computed Retry-After; the body is a Lua rewrite), shadowMode only when asked, rate-limit headers only when asked.
 
 Needs helm and PyYAML. Run from the repository root: python3 helm-chart/sefaria/tests/ratelimit_render_test.py
@@ -77,9 +77,44 @@ def tier_regex(rule):
     return None
 
 
+KEYED_TIER = {"name": "x-sefaria-tier", "type": "RegularExpression", "value": "^(anonymous|embed)$", "invert": True}
+PROJECT = {"name": "x-sefaria-project", "type": "Distinct"}
+API_PATH = {"type": "PathPrefix", "value": "/api/"}
+PER_IP = {"type": "Distinct", "value": "0.0.0.0/0"}
+
+# Counter keys include the rule index, so the selectors of each position are pinned exactly.
+SELECTORS = [
+    {"headers": [KEYED_TIER, PROJECT]},
+    {"headers": [KEYED_TIER, {"name": "x-sefaria-meter", "type": "Exact", "value": "semantic"}, PROJECT]},
+    {
+        "headers": [{"name": "x-sefaria-tier", "type": "RegularExpression", "value": "^(anonymous|embed)$"}],
+        "path": API_PATH,
+        "sourceCIDR": PER_IP,
+    },
+    {
+        "headers": [
+            {"name": "x-sefaria-tier", "type": "RegularExpression", "value": "^[a-z][a-z0-9_-]*$", "invert": True}
+        ],
+        "path": API_PATH,
+        "sourceCIDR": PER_IP,
+    },
+    {"headers": [KEYED_TIER, PROJECT], "path": API_PATH},
+]
+
+
 def check_order(rs, shadow=False):
-    assert len(rs) == 4, f"expected 4 rules, got {len(rs)}"
-    r1, r2, r3, r4 = rs
+    assert len(rs) == 5, f"expected 5 rules, got {len(rs)}"
+    for i, (r, want) in enumerate(zip(rs, SELECTORS), start=1):
+        assert r["clientSelectors"] == [want], f"rule {i} selectors: {r['clientSelectors']}"
+    r1, r2, r3, r4, r5 = rs
+    assert r5["limit"]["unit"] == "Month", "rule 5"
+    if shadow:
+        assert "fromMetadata" not in r5["limit"], "no fromMetadata on rule 5 in shadow"
+    else:
+        assert r5["limit"]["fromMetadata"] == {
+            "namespace": "envoy.filters.http.ext_authz",
+            "key": "limit_month_general",
+        }, "rule 5 limit_month_general"
     assert r1["limit"]["unit"] == "Minute", "rule 1"
     assert r2["limit"]["unit"] == "Month", "rule 2"
     if shadow:
@@ -98,6 +133,17 @@ def main():
     p = policy()
     rs = rules(p)
     check_order(rs)
+    values = yaml.safe_load((CHART / "values.yaml").read_text())["authService"]
+    assert "general" not in values["meters"], "general is not a meter: it would insert a rule at position 2"
+    try:
+        policy("authService.meters.general[0]=/api/texts")
+    except subprocess.CalledProcessError as e:
+        assert "authService.meters.general is reserved" in e.stderr, e.stderr
+    else:
+        raise AssertionError("a meter named general must not render")
+    assert rs[4]["limit"]["requests"] == values["rateLimit"]["defaults"]["generalMonthlyPerProject"], (
+        "rule 5 fallback limit"
+    )
     assert all(r.get("shared") is True for r in rs), "every rule must be shared"
     for o in p["spec"].get("responseOverride", []):
         for c in o.get("match", {}).get("statusCodes", []):
@@ -124,6 +170,7 @@ def main():
     rl_values = yaml.safe_load((CHART / "values.yaml").read_text())["authService"]["rateLimit"]
     assert shadow[0]["limit"]["requests"] == rl_values["shadowKeyedPerMinute"], "keyed per-minute shadow limit"
     assert shadow[1]["limit"]["requests"] == rl_values["shadowKeyedMonthly"], "keyed monthly shadow limit"
+    assert shadow[4]["limit"]["requests"] == rl_values["shadowKeyedGeneralMonthly"], "keyed general shadow limit"
 
     hdr = rules(policy("authService.rateLimit.headers=true"))
     # The template puts the headers on the per-minute rules only; the monthly meter rule (limit unit Month) has none.

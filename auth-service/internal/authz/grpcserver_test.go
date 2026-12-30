@@ -3,6 +3,7 @@ package authz
 import (
 	"context"
 	"reflect"
+	"sort"
 	"testing"
 	"time"
 
@@ -222,6 +223,68 @@ func TestAnonymousHasNoLimitMetadata(t *testing.T) {
 	resp := checkWith(t, limitReg, meteredCfg, "/api/knn-search", map[string]string{})
 	if resp.GetDynamicMetadata() != nil {
 		t.Fatalf("an anonymous request must carry no limit metadata: %v", resp.GetDynamicMetadata())
+	}
+}
+
+const (
+	generalBoth = "sfr_generalboth000000000000000000001"
+	generalOnly = "sfr_generalonly000000000000000000001"
+)
+
+var generalReg = fakeLookup{
+	generalBoth: {ID: "66666666-6666-6666-6666-666666666666", Key: generalBoth, ProjectID: "proj_both", Tier: "partner", PerMinute: 300, MonthlyLimits: map[string]int64{"semantic": 50000, "general": 900000}},
+	generalOnly: {ID: "77777777-7777-7777-7777-777777777777", Key: generalOnly, ProjectID: "proj_only", Tier: "developer", PerMinute: 60, MonthlyLimits: map[string]int64{"general": 700000}},
+}
+
+func metadataKeys(resp *authv3.CheckResponse) []string {
+	var out []string
+	for k := range resp.GetDynamicMetadata().GetFields() {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func TestGeneralMonthlyOnMeteredRequest(t *testing.T) {
+	resp := checkWith(t, generalReg, meteredCfg, "/api/knn-search", map[string]string{"x-api-key": generalBoth})
+	if got := metadataKeys(resp); !reflect.DeepEqual(got, []string{"limit_minute", "limit_month_general", "limit_month_semantic"}) {
+		t.Fatalf("metadata keys = %v", got)
+	}
+	if n, unit := limitNumbers(t, resp, "limit_month_general"); n != 900000 || unit != "MONTH" {
+		t.Fatalf("limit_month_general = %v %s", n, unit)
+	}
+	if n, unit := limitNumbers(t, resp, "limit_month_semantic"); n != 50000 || unit != "MONTH" {
+		t.Fatalf("limit_month_semantic = %v %s", n, unit)
+	}
+	// The tier has no row for the request's meter: the general limit still applies.
+	resp = checkWith(t, generalReg, meteredCfg, "/api/knn-search", map[string]string{"x-api-key": generalOnly})
+	if got := metadataKeys(resp); !reflect.DeepEqual(got, []string{"limit_minute", "limit_month_general"}) {
+		t.Fatalf("metadata keys = %v", got)
+	}
+}
+
+func TestGeneralMonthlyOnUnmeteredRequest(t *testing.T) {
+	resp := checkWith(t, generalReg, meteredCfg, "/api/texts/Genesis.1", map[string]string{"x-api-key": generalBoth})
+	if got := metadataKeys(resp); !reflect.DeepEqual(got, []string{"limit_minute", "limit_month_general"}) {
+		t.Fatalf("metadata keys = %v", got)
+	}
+	if n, unit := limitNumbers(t, resp, "limit_month_general"); n != 900000 || unit != "MONTH" {
+		t.Fatalf("limit_month_general = %v %s", n, unit)
+	}
+}
+
+func TestGeneralMonthlyAbsentWithoutRowOrKey(t *testing.T) {
+	for name, key := range map[string]string{"tier with a semantic row only": limited, "tier with no rows": noLimits} {
+		resp := checkWith(t, limitReg, meteredCfg, "/api/texts/Genesis.1", map[string]string{"x-api-key": key})
+		if got := metadataKeys(resp); !reflect.DeepEqual(got, []string{"limit_minute"}) {
+			t.Fatalf("%s: metadata keys = %v", name, got)
+		}
+	}
+	for name, headers := range map[string]map[string]string{"anonymous": {}, "embed": {"origin": "https://embed.example.org"}} {
+		resp := checkWith(t, generalReg, meteredCfg, "/api/texts/Genesis.1", headers)
+		if resp.GetDynamicMetadata() != nil {
+			t.Fatalf("%s must carry no limit metadata: %v", name, resp.GetDynamicMetadata())
+		}
 	}
 }
 

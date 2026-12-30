@@ -249,40 +249,46 @@ authService:
   # Metered products: meter name -> path prefixes. The auth service stamps x-sefaria-meter with the meter of the
   # request path (none elsewhere), and the monthly limit of a project for that meter comes from the api_tier_meter_limit
   # table, not from here. The meter name is the same slug as api_tier_meter_limit.meter and limit_month_<meter>.
+  # The name general is reserved and must not be listed: it is the monthly limit on every keyed request (rateLimit).
+  # Each meter renders its own rule right after rule 1, so adding one moves the later rules and restarts their counters,
+  # the general monthly one included. To add one, change the template to append its rule after the last.
   meters:
     semantic: ["/api/knn-search"]
   rateLimit:
     enabled: false          # needs the controller's rateLimit.backend (infrastructure repo) and Envoy Gateway >= 1.9
-    # One general counter per caller (per project when keyed, per client IP on /api/ when anonymous), plus the
-    # semantic-search monthly cap per project (decided 2026-12-20; see the wiki page
-    # projects/api-key-program/phase-2/choices-and-reasons). Rule order is append-only: counter keys
+    # A keyed caller is limited per project: per minute, per month for each metered product, and per month for every
+    # request under apiPathPrefix. An anonymous caller is limited per minute per client IP under apiPathPrefix. See the
+    # wiki page projects/api-key-program/phase-2/choices-and-reasons. Rule order is append-only: counter keys
     # include the rule index. Retry-After and x-ratelimit-* on a 429 are computed by Envoy Gateway (1.10), not set here;
     # the 429 JSON body comes from a Lua rewrite in the EnvoyExtensionPolicy so those headers survive.
     # The 429 body is {"error", "code": "rate_limited", "help"}. It carries no project, tier or meter because the Lua
     # response handler cannot read the request headers.
     # shadowMode: count and report every rule without refusing anything. The chart default is off; prod's env file
     # turns it on when rate limiting is first enabled there. envoyproxy/ratelimit ignores shadow mode for limits the
-    # request supplies (fromMetadata), so while this is true the keyed rules use shadowKeyedPerMinute and
-    # shadowKeyedMonthly below instead of the per-tier limits.
+    # request supplies (fromMetadata), so while this is true the keyed rules use shadowKeyedPerMinute,
+    # shadowKeyedMonthly and shadowKeyedGeneralMonthly below instead of the per-tier limits.
     shadowMode: false
     # Used only while shadowMode is true, because envoyproxy/ratelimit ignores shadow mode for request-supplied limits
-    # (fromMetadata), see wiki projects/api-key-program/phase-2/choices-and-reasons. Set them at or above the highest
-    # tier so the shadow data shows who would cross it.
+    # (fromMetadata), see wiki projects/api-key-program/phase-2/choices-and-reasons. They are thresholds for the shadow
+    # data, not tier limits: set each to the number whose crossers you want to see. shadowKeyedGeneralMonthly is
+    # deliberately the developer tier's general limit, so the data shows who would pass it.
     shadowKeyedPerMinute: 6000
     shadowKeyedMonthly: 1000000
+    shadowKeyedGeneralMonthly: 1000000
     # Per-rule x-ratelimit-* response headers (DraftVersion03). Needs Envoy Gateway >= 1.9.
     headers: false
     # The limit of a keyed request comes from its project's tier (api_tier, api_tier_meter_limit) through ext_authz
     # dynamic metadata, so a tier limit changes without a deploy. The numbers below are the static fallbacks Envoy
-    # uses when the auth service is down (fail-open) or sends no metadata: the developer tier's starting numbers
-    # (agreed with Daniel on 2026-12-21, to revisit with the shadow-mode data). Production numbers come from the tier tables.
+    # uses when the auth service is down (fail-open) or sends no metadata: the developer tier's starting numbers, to
+    # revisit with the shadow-mode data. Production numbers come from the tier tables.
     defaults:
       perMinutePerProject: 600
       monthlyPerProject: 100000
+      generalMonthlyPerProject: 1000000
     # Rules 3 and 4 (per client IP) count only requests under this path prefix: pages, /static/ and other assets are not
-    # rate limited. Rules 1 and 2 count keyed requests wherever they go.
+    # rate limited. Rules 1 and 2 count keyed requests wherever they go; rule 5 (keyed, per month) counts only under it.
     apiPathPrefix: /api/
-    # Starting numbers agreed with Daniel on 2026-12-21: high, because schools and offices share one IP. The live
+    # The per-IP limits are high because schools and offices share one IP. The live
     # check (tests/ratelimit_live_check.sh) needs test-sized values on its cauldron instead (anonymousPerIP 20).
     anonymousPerIP: 300      # anonymous: best-effort per client IP
     anonymousShared: 300     # anything with a missing or unknown tier, at the anonymous limits

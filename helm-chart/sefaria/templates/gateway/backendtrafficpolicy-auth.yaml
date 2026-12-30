@@ -1,5 +1,8 @@
 {{- if and .Values.authService.enabled .Values.gateway.enabled .Values.authService.rateLimit.enabled }}
 {{- $rl := .Values.authService.rateLimit }}
+{{- if hasKey .Values.authService.meters "general" }}
+{{- fail "authService.meters.general is reserved: general is the monthly limit on every keyed API request, not a metered product" }}
+{{- end }}
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: BackendTrafficPolicy
 metadata:
@@ -16,7 +19,7 @@ spec:
     type: Global                                   # counters in the controller's Redis, shared by all Envoy replicas
     global:
       # Rules are appended in a fixed order: append only. Reordering or inserting changes which counter a request
-      # lands in. The limit of rules 1-2 is read per request from the ext_authz dynamic metadata, which the auth
+      # lands in. The limit of rules 1, 2 and 5 is read per request from the ext_authz dynamic metadata, which the auth
       # service fills from the project's tier tables; `requests` is the static fallback when the auth service is down
       # (fail-open) or sends no metadata, so nothing is ever unlimited.
       rules:
@@ -117,6 +120,32 @@ spec:
           {{- if $rl.headers }}
           xRateLimitHeaders: DraftVersion03
           {{- end }}
+        - clientSelectors:                         # 5. per month, per project, every API request (keyed requests only)
+            - headers:
+                - name: x-sefaria-tier
+                  type: RegularExpression
+                  value: "^(anonymous|embed)$"
+                  invert: true
+                - name: x-sefaria-project
+                  type: Distinct
+              path:                                # no meter match: a metered request counts here and in its meter's rule
+                type: PathPrefix
+                value: {{ $rl.apiPathPrefix | quote }}
+          shared: true
+          {{- if $rl.shadowMode }}
+          shadowMode: true
+          {{- end }}
+          limit:
+            {{- if $rl.shadowMode }}
+            requests: {{ int64 $rl.shadowKeyedGeneralMonthly }}
+            unit: Month
+            {{- else }}
+            requests: {{ int64 $rl.defaults.generalMonthlyPerProject }}
+            unit: Month
+            fromMetadata:
+              namespace: envoy.filters.http.ext_authz
+              key: limit_month_general
+            {{- end }}
   {{- if and .Values.keda.enabled .Values.keda.splash.enabled }}
   responseOverride:
     # The KEDA splash override rides here: two BackendTrafficPolicies on one HTTPRoute do not merge.
