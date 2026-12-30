@@ -61,8 +61,7 @@ export const isReady = (data: unknown): boolean =>
 export const MAX_MESSAGES_PER_SECOND = 10;
 /** Highlight commands have their own budget, so stepping through words cannot starve place and open. */
 export const MAX_HIGHLIGHTS_PER_SECOND = 12;
-/** After the reader sends the asset a place, the asset's own place reports are ignored this long (its echo). */
-export const ECHO_WINDOW_MS = 400;
+export { ECHO_WINDOW_MS } from "./state";
 
 /** A token bucket for the asset's messages. */
 export function rateLimiter(perSecond = MAX_MESSAGES_PER_SECOND, now: () => number = () => Date.now()) {

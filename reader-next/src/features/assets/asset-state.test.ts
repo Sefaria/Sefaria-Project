@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ECHO_WINDOW_MS } from "~/lib/assets/protocol";
+import { ECHO_WINDOW_MS } from "~/lib/assets/state";
 import { createAssetStateStore, LOCAL_NOTIFY_MS } from "./asset-state";
 
 // @feature SHL-109 Asset state in a room

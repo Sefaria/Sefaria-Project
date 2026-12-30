@@ -9,8 +9,7 @@
  */
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { ApplyContext, StateSlice } from "~/lib/reader-state/core/types";
-import { ASSETS_SLICE_ID, ASSETS_SLICE_VERSION, cleanState, fitSlice, isAssetsValue, shareableAsset, type AssetsValue, type JsonValue } from "~/lib/assets/state";
-import { ECHO_WINDOW_MS } from "~/lib/assets/protocol";
+import { ASSETS_SLICE_ID, ASSETS_SLICE_VERSION, cleanState, ECHO_WINDOW_MS, fitSlice, isAssetsValue, shareableAsset, type AssetsValue, type JsonValue } from "~/lib/assets/state";
 import { useRegisterSlice } from "~/features/reader-state/context";
 
 export type StateCause = "follow" | "replay";

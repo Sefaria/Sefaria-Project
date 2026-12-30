@@ -24,6 +24,11 @@ export const MAX_SLICE_BYTES = 6144;
 export const MAX_STATE_DEPTH = 8;
 /** At most this many assets in the slice. */
 export const MAX_ASSETS = 8;
+/**
+ * After the reader sends the asset a place or a state, the asset's own reports of it are ignored this long (its echo). Here and not in
+ * protocol.ts, so the page's root (features/assets/asset-state.tsx) does not load zod on every page.
+ */
+export const ECHO_WINDOW_MS = 400;
 /** An asset key (the panel's `a<n>` value) at most this long. */
 const MAX_KEY_LENGTH = 300;
 
