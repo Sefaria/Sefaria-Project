@@ -3,11 +3,18 @@
 @import "@fontsource/crimson-text/400.css";
 @import "@fontsource/crimson-text/400-italic.css";
 @import "@fontsource/crimson-text/600.css";
+/* 300: light text (connection and translation counts, the Revision History title), as on sefaria.org, which loads Heebo and
+   Roboto 100-900; without it the browser drew 300 with the 400 face. Only the subsets that light text uses (Hebrew, Latin), to keep
+   this stylesheet small: other scripts in light text fall back to the 400 face, as before. */
+@import "@fontsource/heebo/hebrew-300.css";
+@import "@fontsource/heebo/latin-300.css";
 @import "@fontsource/heebo/400.css";
 @import "@fontsource/heebo/500.css";
 /* 600: the Hebrew interface's semibold titles (sefaria.org loads Heebo 100-900; without it 600 drew the 700 face, wider) */
 @import "@fontsource/heebo/600.css";
 @import "@fontsource/heebo/700.css";
+@import "@fontsource/roboto/latin-300.css";
+@import "@fontsource/roboto/latin-ext-300.css";
 @import "@fontsource/roboto/400.css";
 /* no Roboto italic: sefaria.org loads none, so its italics are the browser's slanted regular face (VERIFIED 2026-10-29: document.fonts) */
 @import "@fontsource/roboto/500.css";
@@ -15,6 +22,9 @@
 @import "@fontsource/roboto/700.css";
 @import "@fontsource/miriam-libre/400.css";
 @import "@fontsource/miriam-libre/700.css";
+/* Samaritan letters (e.g. in BDB), last in the English text stack as on sefaria.org (templates/base.html loads it from Google Fonts for
+   these letters only). The Samaritan subset alone: U+0800-083F, U+2E31. */
+@import "@fontsource/noto-sans-samaritan/samaritan-400.css";
 
 /* Taamey Frank CLM: the main Hebrew text face (open licence, see public/fonts/Taamey-Frank/LICENSE.txt).
    Latin/punctuation ranges are the same as the old client so mixed Hebrew/English runs stay balanced. */
@@ -33,3 +43,8 @@
    stacks for Greek, and everything Latin falls through to Adobe Garamond Pro. Giving Cardo the whole Latin range (as Fontsource does)
    made every English text Cardo — the visible face difference against the live site. */
 @font-face { font-family: "Cardo"; src: url("/fonts/Cardo-Regular.ttf") format("truetype"); font-display: swap; unicode-range: U+0300-036F, U+0370-03FF, U+1D00-1D7F, U+1DBF, U+1F00-1FFF, U+2126, U+AB65, U+10140-1018F, U+101A0, U+1D200-1D24F; }
+
+/* Meltho (the Serto Batnan face, public/fonts/Meltho/LICENSE.txt) covers ONLY Syriac, second in the English text stack, exactly as on
+   sefaria.org (static/css/font-faces.css). Its licence forbids modifying the font, so it ships whole (283 KB); with the range, it is
+   only downloaded on a page that has Syriac text. */
+@font-face { font-family: "Meltho"; src: url("/fonts/Meltho/SyrCOMBatnan.otf") format("opentype"); font-display: swap; unicode-range: U+0700-074F; }

@@ -65,11 +65,11 @@ describe("the static pages' legacy stylesheet (legacy-css.gen.ts)", () => {
     expect(/#staticContentWrapper\[data-static-page="pioneers"\][^{]*\{[^}]*\d+px/.test(LEGACY_STATIC_CSS)).toBe(true);
   });
 
-  it("declares no font face the shell declares itself (Taamey Frank, Cardo, Noto Color Emoji): the shell's files stay in use", () => {
-    expect([...SHELL_FONTS].sort()).toEqual(["cardo", "noto color emoji", "taamey frank"]);
+  it("declares no font face the shell declares itself (Taamey Frank, Cardo, Noto Color Emoji, Meltho): the shell's files stay in use", () => {
+    expect([...SHELL_FONTS].sort()).toEqual(["cardo", "meltho", "noto color emoji", "taamey frank"]);
     expect([...SHELL_FONT_FAMILIES].sort()).toEqual([...SHELL_FONTS].sort()); // the runtime list (page CSS) is the shell's
     const faces = [...LEGACY_STATIC_CSS.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => /font-family\s*:\s*['"]?([^;'"]+)/.exec(m[1]!)?.[1]?.toLowerCase());
-    expect(faces.length).toBeGreaterThan(0); // the others (FontAwesome, Meltho, Rashi Script…) are still there
+    expect(faces.length).toBeGreaterThan(0); // the others (FontAwesome, Rashi Script…) are still there
     for (const f of faces) expect(SHELL_FONTS.has(f ?? ""), f).toBe(false);
   });
 
