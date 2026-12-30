@@ -93,6 +93,8 @@ export const EXPERIMENT_UP_FRONT_ALLOWED = new Set([
   "src/features/experiments/active-store.ts",
   // the /experiments route's title and description: the route tree holds every route's head up front (strings only)
   "src/features/experiments/experiments-head.ts",
+  // the same route's search validation: the leaderboard's sort names
+  "src/lib/experiments/sort.ts",
 ]);
 
 /** The experiment modules each page loads up front that it may not: [] when the rule holds. */

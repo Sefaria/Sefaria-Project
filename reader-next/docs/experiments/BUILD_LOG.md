@@ -153,11 +153,135 @@ plan. Newest phase last.
 Every classic link today is in a signed-in branch (`static/js/Header.jsx` account menu and phone menu, `static/js/SettingsPage.jsx`).
 Candidate spots, each already listing site links to a signed-out visitor:
 
-| Spot                                   | Where                                         | Note                                                                     |
-| -------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
-| Account menu, signed out               | `static/js/Header.jsx:93` (`LoggedOutDropdown`) | after New Additions, as the new reader now has it; Library module only  |
-| Phone menu                             | `static/js/Header.jsx:631`                      | move the existing link out of the `Sefaria._uid &&` block               |
-| Library sidebar, "Resources" module    | `static/js/NavSidebar.jsx:338` (`Resources`)    | beside Mobile Apps, Teach with Sefaria, Visualizations, Torah Tab        |
-| Sidebar footer links                   | `static/js/NavSidebar.jsx:362` (`SidebarFooter`) | the About / Help / Terms row shown on most library pages                |
+| Spot                                | Where                                            | Note                                                                   |
+| ----------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
+| Account menu, signed out            | `static/js/Header.jsx:93` (`LoggedOutDropdown`)  | after New Additions, as the new reader now has it; Library module only |
+| Phone menu                          | `static/js/Header.jsx:631`                       | move the existing link out of the `Sefaria._uid &&` block              |
+| Library sidebar, "Resources" module | `static/js/NavSidebar.jsx:338` (`Resources`)     | beside Mobile Apps, Teach with Sefaria, Visualizations, Torah Tab      |
+| Sidebar footer links                | `static/js/NavSidebar.jsx:362` (`SidebarFooter`) | the About / Help / Terms row shown on most library pages               |
 
 Each would still be gated by `Sefaria.experimentsPageLinked` (`experiments/access.py` `page_linked`), as the signed-in links are.
+
+## Phase 2: the leaderboard, votes and saving (branch `reader-experiments-phase-2`)
+
+### Built
+
+- **Django.** Votes (`POST`/`DELETE /api/experiments/<slug>/vote`, enrolled viewers only), the per-user data routes
+  (`/api/experiments/<slug>/data[/<key>]`: list, read, write, delete, with size, key-count and rate limits), the hourly stats
+  (`experiments/stats.py` → `experiment_stats`), the catalogue's `voted`, `stats`, `new` and trending order, purge and export
+  (`ending.py`, commands `purge_experiment`, `purge_retired_experiments`, `export_experiment_data`, `compute_experiment_stats`),
+  account-deletion cleanup, Helm CronJobs (off by default), the second sample row `sample_saved_place` (draft).
+- **Reader.** The leaderboard on `/experiments` (Trending / Most loved / Newest as `?sort=`, ranks, counts, Vote), the data store
+  in the host (`host.data`: `src/lib/experiments/data.ts`), the sample experiment `sample_saved_place` (mark, go to, clear a place;
+  survives reload and another browser), the ending notice.
+
+### Checks (all local, after the rebase on the phase 0 fixes)
+
+| Check                                                                 | Result                                                      |
+| --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `pytest ./experiments`                                                | 115 passed                                                  |
+| `ruff check`, `ruff format --check`                                   | clean                                                       |
+| `npm run lint` (root), `npm run typecheck`, `npm run lint`            | clean                                                       |
+| `npm test` (unit project)                                             | 2686 passed, 1 failed: `legacy-css.test.ts`, as on the base |
+| Stories ExperimentBar, ExperimentCard, ExperimentFeedback, SiteHeader | 30 passed in English, Hebrew and dark                       |
+| `npm run features:coverage -- --unknown`                              | no unknown IDs                                              |
+| `e2e/experiments.spec.ts` desktop / mobile `@mobile`                  | 18 passed / 3 passed                                        |
+| routing specs (desktop), `reader-nginx-routing.py`, nginx paths       | 27 passed, 1 skipped; PASS; up to date                      |
+| `npm run build` + budgets (with the first-load module check)          | PASS, after moving the sort names out of `leaderboard.ts`   |
+
+### Differs from the plan
+
+- A vote needs an enrolment; signed in but not enrolled is covered by a story, not e2e (the viewer the reader's server renders
+  into the page cannot be faked from the browser).
+- No Celery beat in the project: the schedule is two Helm CronJobs running management commands; an extra command purges retired
+  experiments daily.
+- Data values are stored as JSON text; the key limit can be exceeded by one under concurrent writes.
+
+### Review fixes (after the independent review of phases 1 and 2)
+
+- **Hidden counts:** non-staff get `loved_rank` (null under 20 tries) instead of `loved`; the client sorts by it. A test
+  checks that two experiments with 3 and 4 votes and the same tries answer non-staff identically. Staff keep `loved`, `up`,
+  `down`; the card shows "Staff: N up, M down".
+- **Card:** came back as a share of those who tried; "New" when every count is hidden.
+- **Drafts** answer as unknown slugs on vote and data too (enter, exit and feedback were fixed in phase 1).
+- **Paused:** withdrawing a vote, reading, listing and deleting one's own data work; casting and writing stay gated.
+- **Ending:** the model sets `ends_at` on retire/graduate; `purge_retired_experiments` purges the rest and then fails
+  naming any retired row with no `ends_at`.
+- **Account deletion** logs with `logger.exception` and re-raises, like its neighbours; new command
+  `purge_experiment_user <uid>`.
+- **Pending vote:** the sign-up modal returns to `/experiments?vote=<slug>`; e2e covers the vote being sent and the
+  "Try it to vote" notice.
+- **Staff feedback:** `GET /api/experiments/<slug>/feedback?page=N`, staff only (403 before the slug is looked at), 50 a
+  page, `private, no-store`.
+- **Helm:** both CronJobs have `concurrencyPolicy: Forbid`, as the neighbouring cronjob templates do.
+
+### "Enrolled or voted counts as signed in": what is cached, and why no reader sees another's state
+
+DECISIONS.md said the page treats an enrolled or voted viewer as signed in "because the server caches the viewer". That wording
+was loose. What it means:
+
+- **The viewer.** `useViewer()` reads the query `["user", "viewer"]` (`src/features/auth/viewer.ts`). On the reader's server it
+  forwards this request's own Cookie to Django's session endpoint (only when it holds a `sessionid`) and the answer is dehydrated
+  into this page. The server makes a new QueryClient per request (`getRouter()` → `makeQueryClient()`, `src/router.tsx`), so nothing
+  is kept between requests or readers. In the browser the answer stays fresh for 5 minutes (`staleTime`) in that tab's QueryClient.
+  "Cached" means this copy in one tab, not a cache on the server shared by readers.
+- **Why the page does not rely on it alone.** That copy can say "signed out" while the session is signed in: `fetchViewer` answers
+  null on any error or non-200 (a slow Django while the page was rendered), with no retry, for up to 5 minutes; or the reader
+  signed in in another tab and came back (the catalogue refetches on focus, the viewer waits until stale). The catalogue's
+  `enrolled` and `voted` come from `GET /api/experiments`, asked by the browser on each visit with the session cookie
+  (`cache: "no-cache"`, refetched on focus), and Django sets them only for `request.user` when signed in. So a true `enrolled` or
+  `voted` is proof of a signed-in session at least as fresh as the viewer, and the page shows that reader the Vote button instead
+  of the sign-up dialog. It only picks what to show: the vote itself is checked by Django (401 signed out, 403 `not_enrolled`), and
+  a 401 opens the sign-up dialog.
+
+**One reader's `enrolled`/`voted` cannot be served to another.** Checked layer by layer:
+
+1. **Django** (`experiments/views.py`). `_enrolled` and `_voted` look up `request.user` only and return an empty set when nobody is
+   signed in. A signed-in answer is `private, no-store`; any `?slug=` answer is `no-store`; the only cacheable answer is the
+   signed-out list (`public, max-age=60`), and every row there has `enrolled` and `voted` false. Every answer says `Vary: Cookie`.
+   Test: `experiments/tests/votes_test.py::CatalogueStatsTest::test_one_readers_enrolment_and_vote_reach_only_that_reader`.
+2. **Varnish** (`helm-chart/sefaria/templates/configmap/varnish-config.yaml`). `/api/experiments` is not among the API URLs whose
+   cookies are stripped for caching, so it falls to `return (pass)`; Varnish would also refuse to store a `private` or `no-store`
+   answer.
+3. **The reader's server.** The catalogue is never fetched while rendering (the route's loader returns the interface language
+   only; `fetchCatalogue` runs in the browser), so no reader's `enrolled`/`voted` is in any HTML. The viewer that is in the HTML is
+   the requester's own, and a page for a signed-in reader or one with `reader_exp` is `private, no-store`
+   (`src/server/cache-policy.ts`); a signed-out page holds viewer null.
+4. **The browser.** Each tab has its own QueryClient; sign-in and sign-out are full page loads, which start a new one.
+
+## Manual run against a local stack (2026-12-03, phase 2 tip)
+
+Django (`runserver`) on Postgres 16, Mongo 4.4 and Redis in throwaway Docker containers; Mongo seeded from
+`sefaria/tests/fixtures/mongo` with placeholder Genesis 1–3 text; the reader's dev server with `SEFARIA_PASS_THROUGH=1` in front;
+`READER_OPTIN = True`. Passed: staff enters a draft by `?exp=`, non-staff (signed in) refused; the bar across navigation, reload and
+`/texts`; feedback stored in Mongo; enrolment row written, `exits` counted; the exit prompt (rating and comment stored, Stay keeps
+the experiment); a pause in the admin ejected the open page 28.9 s later (polls 30 s apart with `?slug=`); `/experiments` in English
+and Hebrew at desktop and phone width; the classic account menu and settings link to `/experiments`. Found and fixed: on a phone
+`/experiments` hid the site header (phase 1, `src/lib/reader/paths.ts`). Not covered: classic `/texts` and text pages crash on the
+fixture data (calendars, version state), so the classic links were checked on `/settings/account`.
+
+## Manual run 2 against a local stack (2026-12-03, after the review fixes, phase 2 tip)
+
+The same throwaway stack (Django `runserver`, Postgres 16, Mongo 4.4 seeded as above, Redis; placeholder accounts
+user1@example.com, user2@example.com, staff1@example.com). API flows by script, 31 of 31 passed:
+
+- a draft answers 404 to non-staff on enter, exit, feedback, vote and data; staff enter it;
+- vote, then withdraw, each seen from the same account's second browser;
+- data saved in one browser is read and listed in another;
+- feedback stored (201); signed-out `/exit` is 401; `/exit` by a signed-in reader not in the experiment stores the text
+  without the rating; staff list feedback (text returned as text), non-staff 403, signed out 401;
+- `compute_experiment_stats` output equals the enrolment and vote counts in Mongo for each live experiment; non-staff
+  stats carry `loved_rank` and `came_back_share` and never `loved`, `up` or `down`; staff get them; counts under 10 null;
+- paused (after the 15 s cache): writing data and casting a vote refused, reading data, withdrawing the vote and deleting
+  data work;
+- retiring sets `ends_at`; with `ends_at` 31 days back, `purge_retired_experiments` leaves no row of that slug in any of
+  the five collections;
+- `delete_user_account` removes the account's experiment rows; `purge_experiment_user <uid>` removes one account's rows.
+
+In the browser (the reader's dev server with `SEFARIA_PASS_THROUGH=1`): the signed-out account menu links to
+`/experiments`; cards show "Tried by 1,200 · 25% came back · 80 votes" and "New" where every count is hidden; signed-out
+Vote opens sign-up with `next=/experiments?sort=loved&vote=voter`, and coming back signed in and enrolled casts the vote
+and removes `vote` from the address; `?vote=` for an experiment the account has not tried shows "Try it to vote"; Start
+marks the day, a reload the same day sends no `enter`, and a reload with yesterday's mark adds today to `days_entered`.
+Found and fixed: the page rewrote the address to `/experiments/` (trailing slash, which the server redirects on reload);
+it now writes `/experiments`, and e2e checks the path.

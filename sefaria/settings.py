@@ -423,6 +423,12 @@ SOCIAL_INTERNAL_SECRET = None
 # window, counted per session and, separately, per client address.
 EXPERIMENTS_FEEDBACK_RATE_LIMIT = 10
 EXPERIMENTS_FEEDBACK_RATE_WINDOW_SECONDS = 3600
+# The data routes (/api/experiments/<slug>/data/<key>): the largest value (its JSON, in bytes), the most keys per user per
+# experiment, and how many PUTs per window one user may make.
+EXPERIMENTS_DATA_MAX_VALUE_BYTES = 65536
+EXPERIMENTS_DATA_MAX_KEYS = 200
+EXPERIMENTS_DATA_RATE_LIMIT = 120
+EXPERIMENTS_DATA_RATE_WINDOW_SECONDS = 60
 
 # Whether this process sees records marked `unreleased` (Categories, Indexes, Versions,
 # Links and their History). Set per environment, through local settings or the environment

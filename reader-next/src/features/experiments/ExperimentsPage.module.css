@@ -5,3 +5,4 @@
 .list { margin: var(--sefaria-space-4) 0 0; padding: 0; }
 .loading { display: flex; flex-direction: column; gap: var(--sefaria-space-3); margin-block-start: var(--sefaria-space-4); }
 .empty { margin-block-start: var(--sefaria-space-4); }
+.sort { margin-block-start: var(--sefaria-space-4); }
