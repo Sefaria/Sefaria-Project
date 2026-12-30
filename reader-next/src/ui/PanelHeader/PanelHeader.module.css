@@ -3,7 +3,7 @@
 .bar { display: grid; grid-template-columns: minmax(48px, 1fr) minmax(0, 3fr) minmax(48px, 1fr); align-items: center; min-height: var(--sefaria-reader-controls-height); max-width: 700px; margin-inline: auto; padding-inline: 0; gap: 0; box-sizing: border-box; }
 /* No gap between the columns: the title's column is 3/5 of the 700px text column, 420px, as sefaria.org's .readerTextToc */
 .start { display: flex; justify-content: flex-start; }
-.end { display: flex; justify-content: flex-end; gap: var(--sefaria-space-1); }
+.end { display: flex; justify-content: flex-end; gap: var(--spacing-xsmall); }
 .center { text-align: center; min-width: 0; }
 .title { margin: 0; font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-body); font-weight: 400; line-height: var(--sefaria-leading-tight); }
 /* A Hebrew title is in the Hebrew text face at 122% (sefaria.org's `.he`): 21.96px against the English 18px */

@@ -1,34 +1,34 @@
-.view { display: flex; flex-direction: column; gap: var(--sefaria-space-4); padding-block-end: var(--sefaria-space-8); }
+.view { display: flex; flex-direction: column; gap: var(--spacing-large); padding-block-end: var(--sefaria-space-8); }
 .tabs { display: flex; }
-.heading { font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small);  color: var(--sefaria-color-text-muted); margin: 0 0 var(--sefaria-space-2); font-weight: 400; }
+.heading { font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small);  color: var(--sefaria-color-text-muted); margin: 0 0 var(--spacing-small); font-weight: 400; }
 .heading[lang="he"] { font-family: var(--sefaria-font-ui-he); letter-spacing: 0; text-transform: none; }
-.level { display: flex; flex-direction: column; gap: var(--sefaria-space-3); }
-.grid { display: flex; flex-wrap: wrap; gap: var(--sefaria-space-2); margin: 0; padding: 0; list-style: none; }
-.sectionLink { display: inline-flex; align-items: center; justify-content: center; min-width: 2.4rem; min-height: 2.4rem; padding: 0 var(--sefaria-space-2); box-sizing: border-box; border: 1px solid var(--sefaria-color-border); border-radius: var(--sefaria-radius-sm, 4px); background: var(--sefaria-color-surface); color: var(--sefaria-color-text); text-decoration: none; font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); }
+.level { display: flex; flex-direction: column; gap: var(--spacing-medium); }
+.grid { display: flex; flex-wrap: wrap; gap: var(--spacing-small); margin: 0; padding: 0; list-style: none; }
+.sectionLink { display: inline-flex; align-items: center; justify-content: center; min-width: 2.4rem; min-height: 2.4rem; padding: 0 var(--spacing-small); box-sizing: border-box; border: 1px solid var(--sefaria-color-border); border-radius: var(--radius-xsmall, 4px); background: var(--surface-page); color: var(--text-primary); text-decoration: none; font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); }
 .sectionLink[lang="he"] { font-family: var(--sefaria-font-text-he); font-size: 1.05rem; }
-.sectionLink:hover { background: var(--sefaria-color-surface-hover, var(--sefaria-color-surface)); }
+.sectionLink:hover { background: var(--sefaria-color-surface-hover, var(--surface-page)); }
 .sectionLink[data-current] { font-weight: 700; border-color: var(--sefaria-color-text); }
-.group { border-block-start: 1px solid var(--sefaria-color-border-subtle, var(--sefaria-color-border)); padding-block-start: var(--sefaria-space-3); }
-.groupTitle { display: flex; align-items: center; gap: var(--sefaria-space-2); width: 100%; margin: 0 0 var(--sefaria-space-2); padding: 0; border: 0; background: none; cursor: pointer; text-align: start; font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-medium, 1.15rem); color: var(--sefaria-color-text); }
+.group { border-block-start: 1px solid var(--sefaria-color-border-subtle, var(--sefaria-color-border)); padding-block-start: var(--spacing-medium); }
+.groupTitle { display: flex; align-items: center; gap: var(--spacing-small); width: 100%; margin: 0 0 var(--spacing-small); padding: 0; border: 0; background: none; cursor: pointer; text-align: start; font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-medium, 1.15rem); color: var(--text-primary); }
 .groupTitle[lang="he"], .groupTitle [lang="he"] { font-family: var(--sefaria-font-text-he); }
 .groupTitle[data-fixed] { cursor: default; }
 a.groupTitle { text-decoration: none; }
 .chevron { transition: transform 120ms; flex: none; }
 .chevron[data-open="false"] { transform: rotate(-90deg); }
 [dir="rtl"] .chevron[data-open="false"] { transform: rotate(90deg); }
-.sectionName { font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); color: var(--sefaria-color-text-secondary); margin: var(--sefaria-space-2) 0; }
-.titleLink { display: block; padding-block: var(--sefaria-space-2); border-block-start: 1px solid var(--sefaria-color-border-subtle, var(--sefaria-color-border)); font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-medium, 1.15rem); color: var(--sefaria-color-text); text-decoration: none; }
+.sectionName { font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); color: var(--text-muted); margin: var(--spacing-small) 0; }
+.titleLink { display: block; padding-block: var(--spacing-small); border-block-start: 1px solid var(--sefaria-color-border-subtle, var(--sefaria-color-border)); font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-medium, 1.15rem); color: var(--text-primary); text-decoration: none; }
 .titleLink[lang="he"] { font-family: var(--sefaria-font-text-he); }
 .titleLink[data-current] { font-weight: 700; }
 .titleLink:hover { text-decoration: underline; }
 
 /* On the book page: bigger tiles (50px, serif numbers on a pale ground) and the Torah portions in two columns */
-.view[data-variant="page"] .sectionLink { min-width: 50px; min-height: 50px; border: 0; background: var(--sefaria-color-surface-subtle, #fbfbfa); font-family: var(--sefaria-font-text-en); font-size: 1.15rem; color: var(--sefaria-color-text-secondary); }
+.view[data-variant="page"] .sectionLink { min-width: 50px; min-height: 50px; border: 0; background: var(--sefaria-color-surface-subtle, #fbfbfa); font-family: var(--sefaria-font-text-en); font-size: 1.15rem; color: var(--text-muted); }
 .view[data-variant="page"] .grid { gap: 6px; }
-.view[data-variant="page"] .group { border: 0; padding-block-start: var(--sefaria-space-2); }
+.view[data-variant="page"] .group { border: 0; padding-block-start: var(--spacing-small); }
 /* The Torah portions on the book page: a small label, two columns, aliyot as plain small numbers */
 .view[data-variant="page"] .group[data-fixed-group="heading"] > .groupTitle { font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--sefaria-color-text-muted); }
-.view[data-variant="page"] .group[data-fixed-group="heading"] > .level { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sefaria-space-6); row-gap: var(--sefaria-space-4); }
+.view[data-variant="page"] .group[data-fixed-group="heading"] > .level { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--spacing-2xlarge); row-gap: var(--spacing-large); }
 .view[data-variant="page"] .group[data-fixed-group="part"] .sectionLink { min-width: 0; min-height: 0; padding: 0 3px; background: none; font-family: var(--sefaria-font-ui-en); font-size: 13px; color: var(--sefaria-color-text-muted); }
 .view[data-variant="page"] .group[data-fixed-group="part"] .grid { gap: 2px; }
 .view[data-variant="page"] .group[data-fixed-group="part"] { padding-block-start: 0; }
@@ -41,16 +41,16 @@ a.groupTitle { text-decoration: none; }
 /* The reader's sidebar contents (VERIFIED on sefaria.org): white 50px tiles, 18px serif numbers, the reader's place filled dark;
    headings ("Chapters", "Torah Portions") 16px grey sans */
 .view:not([data-variant="page"]) .grid { gap: 6px; }
-.view:not([data-variant="page"]) .sectionLink { min-width: 50px; min-height: 50px; padding: 0; border: 0; border-radius: 0; background: var(--sefaria-color-surface); font-family: var(--sefaria-font-text-en); font-size: 18px; color: var(--sefaria-color-text-strong); }
+.view:not([data-variant="page"]) .sectionLink { min-width: 50px; min-height: 50px; padding: 0; border: 0; border-radius: 0; background: var(--surface-page); font-family: var(--sefaria-font-text-en); font-size: 18px; color: var(--sefaria-color-text-strong); }
 .view:not([data-variant="page"]) .sectionLink[lang="he"] { font-family: var(--sefaria-font-text-he); }
-.view:not([data-variant="page"]) .sectionLink[data-current] { background: var(--sefaria-color-brand); color: var(--sefaria-color-on-brand); font-weight: 400; border: 0; }
+.view:not([data-variant="page"]) .sectionLink[data-current] { background: var(--action-primary); color: var(--text-inverse); font-weight: 400; border: 0; }
 .view:not([data-variant="page"]) .heading { font-size: 16px; color: var(--sefaria-color-text-dark-grey); }
 .view:not([data-variant="page"]) .group[data-fixed-group="heading"] > .groupTitle { font-family: var(--sefaria-font-ui-en); font-size: 16px; font-weight: 400; color: var(--sefaria-color-text-dark-grey); }
 
 /* The sidebar's Torah portions (with=Navigation), VERIFIED on sefaria.org 2026-11-10 at 1280px (Genesis 1:1): as the
    book page, not tiles — "Torah Portions" 16px #666 sans 30px below the chapters and 10px above two 50% columns; each portion its
    24px black serif name over its aliyot as inline 14px/30px sans numbers 4px apart in #6f6f6f, the reader's in the brand blue */
-.view:not([data-variant="page"]) .group[data-fixed-group="heading"] { border: 0; padding-block-start: 0; margin-block-start: calc(30px - var(--sefaria-space-3)); }
+.view:not([data-variant="page"]) .group[data-fixed-group="heading"] { border: 0; padding-block-start: 0; margin-block-start: calc(30px - var(--spacing-medium)); }
 .view:not([data-variant="page"]) .group[data-fixed-group="heading"] > .groupTitle { margin: 0 0 10px; line-height: 18.75px; }
 .view:not([data-variant="page"]) .group[data-fixed-group="heading"] > .level { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
 .view:not([data-variant="page"]) .group[data-fixed-group="part"] { border: 0; padding-block-start: 0; }
@@ -60,7 +60,7 @@ a.groupTitle { text-decoration: none; }
 .view:not([data-variant="page"]) .group[data-fixed-group="part"] .grid > li { display: inline; }
 .view:not([data-variant="page"]) .group[data-fixed-group="part"] .sectionLink { display: inline; min-width: 0; min-height: 0; padding: 0 4px; background: none; font-family: var(--sefaria-font-ui-en); font-size: 14px; line-height: 30px; color: var(--sefaria-color-text-muted); }
 .view:not([data-variant="page"]) .group[data-fixed-group="part"] .sectionLink[lang="he"] { font-family: var(--sefaria-font-ui-he); }
-.view:not([data-variant="page"]) .group[data-fixed-group="part"] .sectionLink[data-current] { background: none; color: var(--sefaria-color-brand); }
+.view:not([data-variant="page"]) .group[data-fixed-group="part"] .sectionLink[data-current] { background: none; color: var(--text-link); }
 
 /* The book page's contents, measured on sefaria.org 2026-11-18 (/Genesis, 375 and 1280; s2.css .textTableOfContents): "Chapters" and
    "Torah Portions" 16px/18.75px #666, 10px above the tiles; a tile 50px with 3px all round, its number 18px light (weight 100)

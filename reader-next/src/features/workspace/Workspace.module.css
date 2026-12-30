@@ -24,7 +24,7 @@
     z-index: var(--sefaria-z-sheet);
     padding-block-end: env(safe-area-inset-bottom, 0px);
     box-sizing: border-box;
-    background: var(--sefaria-color-surface);
+    background: var(--surface-page);
     border-block-start: 1px solid var(--sefaria-color-border);
     box-shadow: var(--sefaria-shadow-modal);
     overflow: hidden;

@@ -13,17 +13,17 @@
 .edit { flex: none; align-self: flex-start; margin: 0 7px; padding: 5px; border: 0; background: none; color: var(--sefaria-color-text-strong); line-height: 0; cursor: pointer; }
 .edit:hover { color: var(--sefaria-color-text-dark-grey); }
 
-.badge { flex: none; margin-inline-start: auto; padding: 5px 10px; border-radius: var(--sefaria-radius-pill); background: var(--sefaria-color-chip); color: var(--sefaria-color-text-dark-grey); font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); line-height: 18px; letter-spacing: 1px; white-space: nowrap; }
+.badge { flex: none; margin-inline-start: auto; padding: 5px 10px; border-radius: var(--radius-full); background: var(--sefaria-color-chip); color: var(--sefaria-color-text-dark-grey); font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); line-height: 18px; letter-spacing: 1px; white-space: nowrap; }
 
 .notes { margin-block: 10px; padding-block-end: 15px; font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-body); line-height: 19px; color: var(--sefaria-color-text-dark-grey); text-align: start; }
 .notes a { color: var(--sefaria-color-text-dark-grey); text-decoration: underline; }
 
-.details { display: flex; justify-content: space-between; gap: var(--sefaria-space-3); font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); line-height: 20px; color: var(--sefaria-color-text-dark-grey); }
+.details { display: flex; justify-content: space-between; gap: var(--spacing-medium); font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); line-height: 20px; color: var(--sefaria-color-text-dark-grey); }
 /* the old labels were plain strings in the sans stack in both interfaces (the system's Hebrew under it), not the Hebrew UI font */
 .details :lang(he) { font-family: inherit; }
 .facts { display: flex; flex-direction: column; min-width: 0; }
 .facts a { color: var(--sefaria-color-text-dark-grey); text-decoration: none; }
 .facts a:hover { text-decoration: underline; }
-.facts a.buy { color: var(--sefaria-color-brand); }
+.facts a.buy { color: var(--text-link); }
 .image { flex: none; margin-block-start: 5px; }
 .image img { display: block; height: 120px; width: auto; }

@@ -44,7 +44,7 @@
 .dedication a { color: inherit; text-decoration: underline; }
 /* .topicPanel .resourcesLink.blue: the book button and the Study Companion */
 .buttons { display: flex; flex-wrap: wrap; }
-.refButton { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 56px; margin: 5px 0 40px; padding: 8px 16px; border: 0; border-radius: 7px; background: var(--sefaria-color-brand); color: var(--sefaria-color-on-brand); font-size: 20px; text-decoration: none; box-shadow: var(--sefaria-shadow-legacy); vertical-align: middle; cursor: pointer; }
+.refButton { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 56px; margin: 5px 0 40px; padding: 8px 16px; border: 0; border-radius: 7px; background: var(--action-primary); color: var(--text-inverse); font-size: 20px; text-decoration: none; box-shadow: var(--sefaria-shadow-legacy); vertical-align: middle; cursor: pointer; }
 .refButton + .refButton { margin-inline-start: 10px; }
 .refButton img { width: 20px; height: 20px; margin: 0 8px 5px 0; filter: invert(1); opacity: 1; }
 :global(html[dir="rtl"]) .refButton img { margin: 0 0 5px 8px; }
@@ -72,7 +72,7 @@
 .image { padding: 0 44px; }
 /* the picture sits on a serif text line (its descent under the image) in the Hebrew interface too, not on Heebo's 1px deeper one */
 :global(html[lang="he"]) .image { font-family: var(--sefaria-font-text-en); }
-.photo { box-sizing: content-box; max-width: 100%; height: auto; border: 1px solid var(--sefaria-color-border-light); }
+.photo { box-sizing: content-box; max-width: 100%; height: auto; border: 1px solid var(--border-default); }
 .caption { width: 100%; font-family: var(--sefaria-font-ui-en); font-size: 12px; line-height: 15px; color: var(--sefaria-color-text-dark-grey); }
 .caption > span { font-family: var(--sefaria-font-ui-en); }
 .mainImage { display: none; }
@@ -95,15 +95,15 @@
 :global(html[dir="rtl"]) .filterIcon { margin: 0 6px 1px 0; }
 
 /* the language choice under the "A" */
-.popover { position: absolute; top: 100%; inset-inline-end: 0; z-index: 10; box-sizing: border-box; width: 266px; padding: 15px 0; border-radius: 6px; background: var(--sefaria-color-surface); box-shadow: var(--sefaria-shadow-1); text-align: start; transform: none; }
+.popover { position: absolute; top: 100%; inset-inline-end: 0; z-index: 10; box-sizing: border-box; width: 266px; padding: 15px 0; border-radius: 6px; background: var(--surface-page); box-shadow: var(--sefaria-shadow-1); text-align: start; transform: none; }
 :global(html[dir="rtl"]) .popover { transform: scale(calc(1 / 1.3)); transform-origin: top left; }
 .choice { display: flex; justify-content: space-between; align-items: center; margin-inline: 15px; background: var(--sefaria-color-border-light); color: var(--sefaria-color-text-strong); font-size: 14px; cursor: pointer; }
 .choice:first-child { border-radius: 6px 6px 0 0; }
 .choice:last-child { border-radius: 0 0 6px 6px; }
-.choice.active { background: var(--sefaria-color-brand); color: var(--sefaria-color-on-brand); }
+.choice.active { background: var(--action-primary); color: var(--text-inverse); }
 .choice label { flex-grow: 1; padding: 10px; cursor: pointer; }
-.choice input { appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; width: 20px; height: 20px; margin: 0; margin-inline-end: 10px; border: 2px solid var(--sefaria-color-text-muted); border-radius: 20px; background: var(--sefaria-color-surface); }
-.choice input::before { content: ""; width: 10px; height: 10px; transform: scale(0); background: var(--sefaria-color-brand); clip-path: polygon(13% 50%, 34% 66%, 81% 2%, 100% 18%, 39% 100%, 0 71%); }
+.choice input { appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; width: 20px; height: 20px; margin: 0; margin-inline-end: 10px; border: 2px solid var(--sefaria-color-text-muted); border-radius: 20px; background: var(--surface-page); }
+.choice input::before { content: ""; width: 10px; height: 10px; transform: scale(0); background: var(--action-primary); clip-path: polygon(13% 50%, 34% 66%, 81% 2%, 100% 18%, 39% 100%, 0 71%); }
 .choice input:checked { border: 0; }
 .choice input:checked::before { transform: scale(1); }
 
@@ -133,7 +133,7 @@
 .storyTitleText { font-family: var(--sefaria-font-ui-en); font-size: 16px; font-weight: 600; }
 .storyTitleText > span:lang(he) { font-family: var(--sefaria-font-ui-he); font-size: 18px; }
 .primaryCategory { font-family: var(--sefaria-font-text-en); font-size: 16px; }
-.prompt { margin-inline-start: -20px; padding: 20px; border-block-start: 1px solid var(--sefaria-color-border-strong); background: var(--sefaria-color-highlight-soft); }
+.prompt { margin-inline-start: -20px; padding: 20px; border-block-start: 1px solid var(--sefaria-color-border-strong); background: var(--surface-hover-accent); }
 .prompt > span { font-family: var(--sefaria-font-ui-en); font-size: 16px; color: var(--sefaria-color-text-strong); }
 .prompt > span:lang(he) { font-family: var(--sefaria-font-ui-he); }
 /* .story .storyBody: justified 18px text, 20px from the top and the end */
@@ -160,7 +160,7 @@
 :global(html[lang="he"]) .citation, :global(html[lang="he"]) .citation a { font-family: var(--sefaria-font-text-en); }
 .citation a > span { font-family: "adobe-garamond-pro", "Crimson Text", Georgia, serif; font-size: 18px; color: var(--sefaria-color-text-dark-grey); }
 .citation a > span:lang(he) { font-family: "Taamey Frank", "Times New Roman", serif; }
-.reviewState { margin-inline-start: 10px; padding: 2px 8px; border: 0; border-radius: 6px; font-family: var(--sefaria-font-ui-en); font-size: 12px; height: fit-content; cursor: pointer; color: var(--sefaria-color-on-brand); }
+.reviewState { margin-inline-start: 10px; padding: 2px 8px; border: 0; border-radius: 6px; font-family: var(--sefaria-font-ui-en); font-size: 12px; height: fit-content; cursor: pointer; color: var(--text-inverse); }
 .reviewed { background: var(--sefaria-color-success); }
 .notReviewed { background: var(--sefaria-color-danger); }
 .edited { background: var(--sefaria-color-attention); }
