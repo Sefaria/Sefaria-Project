@@ -1227,6 +1227,28 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
 .textColumn .textRange.loading + .textRange.loading {
   display: none;
 }
+
+/* One reader loader, always the same look. A loading section's title loader drops the section-title
+   styling (underline, thin weight, letter spacing) to match the column placeholders, and its title row
+   hides whenever a "previous" or "next" placeholder sits right beside it. */
+.textColumn .textRange.basetext.loading .title .titleBox {
+  border-bottom: none;
+}
+
+.textColumn .textRange.loading .titleBox > .loadingMessage {
+  color: var(--medium-grey);
+  font-size: 16px;
+  font-style: normal;
+  font-weight: normal;
+  letter-spacing: normal;
+  line-height: normal;
+  text-align: center;
+}
+
+.textColumn .loadingMessage.base.prev + .textRange.loading > .title,
+.textColumn .textRange.loading:has(+ .loadingMessage.base.next:not(.final)) > .title {
+  display: none;
+}
 .int-he .int-he {
   font-size: inherit;
 }
