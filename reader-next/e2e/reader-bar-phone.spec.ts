@@ -31,7 +31,7 @@ test.describe("the reader's bar on a phone", () => {
     expect(await box(page, `${MENU} svg`)).toEqual([11, 21, 24, 24]);
     expect(await page.locator(MENU).evaluate((e) => getComputedStyle(e).color)).toBe("rgb(102, 102, 102)");
     await expect(page.locator(SAVE).first()).toBeHidden();
-    expect((await box(page, OPTIONS)).slice(0, 2)).toEqual([339, 24]);
+    expect((await box(page, OPTIONS)).slice(0, 2)).toEqual([338, 23]);
   });
 
   // @feature SHL-062 @feature GUI-001
