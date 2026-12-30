@@ -326,6 +326,30 @@ test.describe("a live room beside the social page (Sefaria Social spec 066)", ()
     await expect(pane).toHaveCount(0);
   });
 
+  // @feature SHL-079 @feature SRC-011
+  test("the header's search, its logo and a sidebar's link stay in the room, on the page that never reloads", async ({ page }) => {
+    await serveSurface(page);
+    await open(page, surfaceUrl(`/Genesis.1?lang=bi&ctx=${CTX}`));
+    const pane = page.locator('[data-social-beside="pane"]');
+    await expect(pane).toBeVisible();
+    await page.evaluate(() => ((window as unknown as { sameLoad?: boolean }).sameLoad = true));
+    const inRoom = async () => {
+      expect(ctxOfPage(page)).toBe(CTX);
+      await expect(pane).toBeVisible();
+      expect(await page.evaluate(() => (window as unknown as { sameLoad?: boolean }).sameLoad)).toBe(true);
+    };
+    const box = page.locator("header").getByRole("combobox").first();
+    await box.fill("Temurah 10");
+    await box.press("Enter");
+    await expect(page).toHaveURL(/\/Temurah\.10/);
+    await inRoom();
+    await page.locator('header a[href="/"]').first().click();
+    await expect(page).toHaveURL(/\/texts\?/);
+    await inRoom();
+    await page.locator('main a[href="/calendars"]').first().click();
+    await expect(page).toHaveURL(/\/calendars\?/);
+    await inRoom();
+  });
 });
 
 test.describe("a live room beside the social page on a phone (Sefaria Social spec 066)", () => {

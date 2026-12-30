@@ -3,6 +3,7 @@ import { useLocation, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useViewer } from "~/features/auth/viewer";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { navigateInApp } from "~/lib/routing/in-app";
 import { textQueryOptions, type VersionSelection } from "~/lib/text/queries";
 import {
   PROMPTS_KEY,
@@ -194,7 +195,7 @@ export function CurrentlyLearningPrompts({ book, landedRef, landed, versions }: 
     const place = welcome;
     stopWelcome();
     if (!signedIn) setOwed((owedSignUpStep = { place, at: Date.now() + SIGN_UP_STEP_DELAY_MS }));
-    void router.navigate({ href: placeHref(place) });
+    navigateInApp(router, { href: placeHref(place) });
   };
 
   const shown = historyOn ? (welcome ? "welcome" : signUpStep ? "signUp" : firstRead ? "firstRead" : null) : null;
