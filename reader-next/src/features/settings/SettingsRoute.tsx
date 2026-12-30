@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useLocation, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useViewer } from "~/features/auth/viewer";
+import { useAppNavigate } from "~/features/shared/useAppNavigate";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { sourceFromLink } from "~/lib/analytics/assistant-settings";
 import { SETTINGS_HEAD, SETTINGS_HREF, projectHref, settingsPageOf } from "~/lib/settings/pages";
@@ -24,6 +25,7 @@ const LEAVE_UNSAVED = {
  */
 export function SettingsRoute() {
   const router = useRouter();
+  const navigate = useAppNavigate();
   const queryClient = useQueryClient();
   const lang = useInterfaceLang();
   const viewer = useViewer();
@@ -66,10 +68,10 @@ export function SettingsRoute() {
   });
   const stepBack = useCallback(() => {
     clearTimeout(timer.current);
-    if (window.history.length <= 1) return void router.navigate({ href: "/texts" });
-    timer.current = setTimeout(() => void router.navigate({ href: "/texts" }), LEAVE_MS);
+    if (window.history.length <= 1) return navigate({ href: "/texts" });
+    timer.current = setTimeout(() => navigate({ href: "/texts" }), LEAVE_MS);
     router.history.back();
-  }, [router]);
+  }, [router, navigate]);
   // tabs and projects are entries of their own: one step back may still be a settings page
   const key = loc.state.__TSR_key;
   useEffect(() => {
@@ -86,8 +88,8 @@ export function SettingsRoute() {
       uid={viewer?.id ?? null}
       imageUrl={viewer?.imageUrl}
       linkSource={linkSource}
-      onTab={(tab) => void router.navigate({ href: SETTINGS_HREF[tab] })}
-      onProject={(id) => void router.navigate({ href: id ? projectHref(id) : SETTINGS_HREF.developer })}
+      onTab={(tab) => navigate({ href: SETTINGS_HREF[tab] })}
+      onProject={(id) => navigate({ href: id ? projectHref(id) : SETTINGS_HREF.developer })}
       onCancel={() => {
         cancelling.current = true;
         stepBack();

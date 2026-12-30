@@ -1,5 +1,5 @@
-import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { useAppNavigate } from "~/features/shared/useAppNavigate";
 import { Mount, StaticPageBody } from "../legacy-blocks";
 import { NewsletterForm, type Stage } from "./NewsletterForm";
 import { EmailExamples, Hero, Testimonials } from "./PageSections";
@@ -11,13 +11,13 @@ import { EmailExamples, Hero, Testimonials } from "./PageSections";
  * @feature STA-012 Educators, Word-by-Word, newsletter and sponsorship pages
  */
 export function NewsletterPage() {
-  const router = useRouter();
+  const navigate = useAppNavigate();
   const [stage, setStage] = useState<Stage>("form");
   return (
     <Mount name="Newsletter">
       <StaticPageBody>
         <Hero />
-        <NewsletterForm stage={stage} onStage={setStage} goHome={() => void router.navigate({ to: "/" })} />
+        <NewsletterForm stage={stage} onStage={setStage} goHome={() => navigate({ to: "/" })} />
         {stage === "form" ? (
           <>
             <EmailExamples />

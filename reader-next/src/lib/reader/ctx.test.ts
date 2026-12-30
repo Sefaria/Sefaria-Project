@@ -84,6 +84,16 @@ describe("the reserved ctx parameter survives the reader's own rewrites", () => 
     await cmd.go(openNextTo(cmd.current(), "p1", { kind: "text", ref: "Exodus 2", versions: {} }), { state: { nav: "go" } });
     for (const [opts] of navigate.mock.calls) expect((opts as { search: Record<string, string> }).search.ctx).toBe(ROOM);
   });
+
+  // @feature SHL-079
+  it("closing the last panel goes to the library in the room; outside one, to the library", async () => {
+    for (const [search, to] of [[{ lang: "bi", ctx: ROOM }, { ctx: ROOM }], [{ lang: "bi" }, {}]] as const) {
+      const { router, navigate } = fakeRouter("/Genesis.1", search);
+      const cmd = createWorkspaceCommands(router, defaults);
+      await cmd.go(close(cmd.current(), "p1"));
+      expect(navigate).toHaveBeenCalledWith({ to: "/texts", search: to });
+    }
+  });
 });
 
 // @feature RTE-066 @feature PLT-008

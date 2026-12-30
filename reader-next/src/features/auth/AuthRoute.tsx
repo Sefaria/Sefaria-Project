@@ -7,6 +7,8 @@
  */
 import { useEffect, useRef } from "react";
 import { useLocation, useRouter } from "@tanstack/react-router";
+import { keepSocialCtx } from "~/lib/reader/ctx";
+import { navigateInApp } from "~/lib/routing/in-app";
 import { AuthPage } from "./AuthPage";
 import { recordSignupSource, takeSignupSource } from "./signup-source";
 
@@ -29,8 +31,9 @@ export function AuthRoute() {
       authSource={src.current.source}
       onNavigate={(to, source) => {
         recordSignupSource(to.split("?")[0]!, source);
-        src.current = { path: to, source: source ?? null };
-        void router.navigate({ href: to });
+        const href = keepSocialCtx(to, router.history.location.search);
+        src.current = { path: href, source: source ?? null };
+        navigateInApp(router, { href });
       }}
     />
   );

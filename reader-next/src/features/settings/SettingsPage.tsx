@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { flowAnalytics } from "~/lib/analytics/flow";
 import { ASSISTANT_FLOW } from "~/lib/analytics/assistant-settings";
 import { withNext } from "~/lib/auth/utils";
+import { keepSocialCtx } from "~/lib/reader/ctx";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import type { SettingsTab } from "~/lib/settings/pages";
 import { fetchSettingsState, type SettingsState } from "~/lib/settings/state";
@@ -71,7 +72,7 @@ export function SettingsPage({ tab, projectId, initial, uid, imageUrl, linkSourc
   const endSession = useCallback(() => {
     onUnsaved({ account: false });
     if (mounted.current && !assistantUnsent.current) setVisibility("ended");
-    window.location.assign(withNext("/login", window.location.pathname));
+    window.location.assign(keepSocialCtx(withNext("/login", window.location.pathname + window.location.search), window.location.search));
   }, [onUnsaved]);
 
   const email = state.account.email;

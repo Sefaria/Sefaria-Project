@@ -16,6 +16,7 @@ import { InterfaceText } from "~/ui/InterfaceText/InterfaceText";
 import { VisuallyHidden } from "~/ui/VisuallyHidden/VisuallyHidden";
 import { NavPage } from "~/ui/NavPage/NavPage";
 import { AutocorrectBanner, EntityResults, ExactToggle, MobileFilterButton, MobileFilterPanel, NoResults, PanelSection, SearchError, SearchSkeleton, SearchBar, SearchFilters, SearchResultCard, SearchSortBar, SearchTabs, SortMenu, SortRadios } from "~/ui/SearchPage/SearchPage";
+import { navigateInApp } from "~/lib/routing/in-app";
 import { toRouterLocation } from "../shared/RouterLink";
 import { searchFlow, tabLabel } from "~/lib/analytics";
 import { resultClickHandlers, useSearchFlowAnalytics } from "./use-search-analytics";
@@ -55,7 +56,7 @@ export function SearchRoute() {
   const params = useMemo(() => parseSearchParams(raw), [raw]);
   const router = useRouter();
   const go = (next: Partial<SearchParams>, opts: { replace?: boolean } = {}) =>
-    void router.navigate({ ...(toRouterLocation(searchHref({ ...params, ...next })) as object), replace: opts.replace } as never);
+    navigateInApp(router, { ...toRouterLocation(searchHref({ ...params, ...next })), replace: opts.replace });
   const hasQuery = params.q.trim() !== "";
   // The phone layout below 985px wide (the old page's own switch), found after hydration; its panel closes with a tab change
   const mobile = useMediaQuery("(max-width: 985px)");
@@ -195,7 +196,7 @@ export function SearchRoute() {
     const s = h._source;
     return `/${refToUrl(s.ref)}?${s.isPrimary ? "vhe" : "ven"}=${versionApiToParam(`${s.languageFamilyName}|${s.version}`)}`;
   };
-  const openHit = (h: SearchHit) => void router.navigate({ ...(toRouterLocation(hitHref(h)) as object), state: { nav: "go", terms: highlightsOf(h) } } as never);
+  const openHit = (h: SearchHit) => navigateInApp(router, { ...toRouterLocation(hitHref(h)), state: { nav: "go", terms: highlightsOf(h) } });
 
   const onToggle = (node: FilterNode) => {
     searchFlow.elementClicked({ elementType: "filter", elementValue: node.title, count: node.count });

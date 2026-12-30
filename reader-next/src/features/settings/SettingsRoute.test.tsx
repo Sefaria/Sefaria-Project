@@ -7,6 +7,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { viewerQuery } from "~/features/auth/viewer";
 import { server } from "../../../test/msw/server";
+import { ROOM } from "../../../test/room-router";
 import { openSettings, settingsStateQuery } from "./data";
 import { SettingsRoute } from "./SettingsRoute";
 import { settingsState } from "./test-data";
@@ -46,6 +47,21 @@ const tab = (name: string) => within(screen.getByRole("navigation", { name: "Set
 const pickNever = async () => userEvent.click(await screen.findByRole("radio", { name: "Never" }));
 
 describe("moving in the settings", () => {
+  // @feature SHL-079
+  it("inside a Social room, tabs and signing in keep the room", async () => {
+    const router = await open(`/settings/account?ctx=${ROOM}`);
+    await userEvent.click(await screen.findByRole("link", { name: "Library Assistant" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/library-assistant"));
+    expect(new URLSearchParams(window.location.search).get("ctx")).toBe(ROOM);
+
+    server.use(http.get("*/api/settings/state", () => HttpResponse.json({ error: "login" }, { status: 401 })));
+    const signedOut = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    signedOut.setQueryData(viewerQuery.queryKey, null as never);
+    const sent = await openSettings(signedOut, "account", `/settings/account?ctx=${ROOM}`).catch((e: unknown) => e);
+    const to = new URL((sent as { options: { href: string } }).options.href, window.location.origin);
+    expect([to.pathname, to.searchParams.get("ctx"), to.searchParams.get("next")]).toEqual(["/login", ROOM, `/settings/account?ctx=${ROOM}`]);
+  });
+
   it("each tab and project has its address and title, and unsaved choices survive the moves without a question", async () => {
     const router = await open("/settings/account");
     await pickNever();

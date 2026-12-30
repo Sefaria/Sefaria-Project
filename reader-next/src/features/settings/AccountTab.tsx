@@ -141,7 +141,7 @@ export function AccountTab({ account, onSaved, onCancel, onSessionEnded, onUnsav
     }
     if (languageChanged || readerChanged) {
       onUnsaved(typed); // the page is loading again: what was just saved is not at risk
-      if (languageChanged) window.location.assign(`/interface/${chosen.interfaceLanguage}?next=${encodeURIComponent(window.location.pathname)}`);
+      if (languageChanged) window.location.assign(`/interface/${chosen.interfaceLanguage}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       else reloadWithoutFollow();
       return;
     }

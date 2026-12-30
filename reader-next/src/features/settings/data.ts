@@ -10,6 +10,7 @@ import { notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { withNext } from "~/lib/auth/utils";
+import { keepSocialCtx } from "~/lib/reader/ctx";
 import { POLICIES } from "~/lib/cache/policies";
 import { API_ORIGIN } from "~/lib/config";
 import { fetchSettingsState, type SettingsState } from "~/lib/settings/state";
@@ -39,5 +40,5 @@ export async function openSettings(queryClient: QueryClient, tab: SettingsTab, p
   queryClient.removeQueries({ queryKey: settingsStateQuery.queryKey });
   if (tab === "developer") throw notFound();
   // a full load in the browser: a page that still believes the reader is signed in would send them away from the login page
-  throw redirect({ href: withNext("/login", path), statusCode: 302, reloadDocument: typeof window !== "undefined" });
+  throw redirect({ href: keepSocialCtx(withNext("/login", path), path), statusCode: 302, reloadDocument: typeof window !== "undefined" });
 }

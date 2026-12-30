@@ -3,8 +3,8 @@
  *
  * @feature ACC-021 Developer settings: the emailed link's pages
  */
-import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
+import { useAppNavigate } from "~/features/shared/useAppNavigate";
 import { developerAnalytics } from "~/lib/settings/developer/analytics";
 import { CONFIRMATION_SIGNAL_KEY, requestNewLink } from "~/lib/settings/developer/api";
 import { readEmailLink, type DeadLinkStatus, type EmailLink } from "~/lib/settings/developer/email-link";
@@ -129,17 +129,17 @@ export function EmailLinkPage({ status, linkKey, account }: { status: DeadLinkSt
  * without an answer, Developer Settings itself is the page to be on: its banner or setup sends a new link.
  */
 export function EmailLinkRoute() {
-  const router = useRouter();
+  const navigate = useAppNavigate();
   const [link, setLink] = useState<EmailLink | null>(null);
   useEffect(() => {
     let left = false;
     void readEmailLink().catch(() => null).then((answer) => {
       if (left) return;
       if (answer && answer.status !== "confirmed") setLink(answer);
-      else void router.navigate({ href: "/settings/developer", replace: true });
+      else navigate({ href: "/settings/developer", replace: true });
     });
     return () => void (left = true);
-  }, [router]);
+  }, [navigate]);
   if (!link || link.status === "confirmed") return <div className={`${styles.page} ${styles.standalonePage}`} aria-busy="true" />;
   return <EmailLinkPage status={link.status} linkKey={link.key} account={link.account} />;
 }
