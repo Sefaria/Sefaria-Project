@@ -534,6 +534,15 @@ def pytest_configure(config):
     from sefaria import settings as sefaria_settings
 
     _LOCMEM_CACHE_ALIASES[:] = _pytest_settings.apply_session_overrides(_dj_settings, sefaria_settings)
+
+    # sefaria/hosts.py builds its Library/Voices host patterns from DOMAIN_MODULES once, at import, and django-hosts
+    # imports it on the first request. Build them now, as a server does at startup: otherwise the first test that sends
+    # a request under an overridden DOMAIN_MODULES fixes the patterns for the whole session, and every later request to
+    # the Voices host is routed to the Library (DEFAULT_HOST).
+    from django_hosts.resolvers import get_host_patterns
+
+    get_host_patterns()
+
     for module in list(sys.modules.values()):
         if getattr(module, "USE_VARNISH", False):
             module.USE_VARNISH = False
