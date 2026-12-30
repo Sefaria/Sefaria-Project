@@ -199,8 +199,9 @@ export const COLLAPSED_CATEGORY_COUNT = 4;
 /** Essays that apply to the version on screen: `anchorVersion.title` is "ALL" or matches the shown version in that language. */
 export function essaysFor(links: readonly RelatedLink[], shownVersionTitles: Record<string, string | undefined>): EssayRow[] {
   const out: EssayRow[] = [];
-  for (const l of dedupeLinks(links)) {
-    if (l.category !== "Essay" || !l.displayedText || !l.anchorVersion) continue;
+  // the few essays are picked out before duplicates are dropped: a chapter can have over ten thousand links
+  for (const l of dedupeLinks(links.filter((l) => l.category === "Essay"))) {
+    if (!l.displayedText || !l.anchorVersion) continue;
     const shown = shownVersionTitles[l.anchorVersion.language] ?? "NONE";
     if (l.anchorVersion.title === "ALL" || (l.anchorVersion.title !== "NONE" && shown === l.anchorVersion.title)) {
       out.push({ title: l.displayedText, sourceRef: l.sourceRef });

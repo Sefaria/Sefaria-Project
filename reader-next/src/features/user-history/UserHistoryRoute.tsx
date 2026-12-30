@@ -1,10 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { redirect } from "@tanstack/react-router";
-import type { QueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useViewer, viewerQuery } from "~/features/auth/viewer";
-import { keepSocialCtx } from "~/lib/reader/ctx";
-import { withNext } from "~/lib/auth/utils";
+import { useViewer } from "~/features/auth/viewer";
 import { tocQueryOptions } from "~/lib/catalog/toc";
 import { sanitizeHtml } from "~/lib/html/sanitize";
 import { langCode, useInterfaceLang } from "~/lib/i18n/interface-lang";
@@ -31,28 +27,6 @@ import { useSaved, type PanelPlace } from "~/features/reader/use-reader-history"
 import type { LegacyVersions } from "~/lib/user/history";
 import { CurrentlyLearningHistory, HISTORY_PAGE_SIZE, HistoryPageOff, HistoryTabs, historyTextsQuery, type HistoryView } from "~/features/currently-learning/CurrentlyLearningHistory";
 import { ShowMoreButton } from "~/ui/CurrentlyLearning/parts";
-
-/** The pages' heads (reader/views.py saved_content, user_history_content, notes: get_page_title(<title>, module=library) and desc). */
-export const USER_HISTORY_HEAD: Record<UserHistoryTab, { title: string; description: string }> = {
-  saved: { title: "My Saved Content | Sefaria Library", description: "See your saved content on Sefaria" },
-  history: { title: "My User History | Sefaria Library", description: "See your user history on Sefaria" },
-  notes: { title: "My Notes | Sefaria Library", description: "See your notes on Sefaria" },
-};
-
-export const userHistoryHead = (tab: UserHistoryTab) => ({
-  meta: [{ title: USER_HISTORY_HEAD[tab].title }, { name: "description", content: USER_HISTORY_HEAD[tab].description }],
-});
-
-/**
- * The pages are `@login_required` on sefaria.org: signed out, the reader goes to sign in and comes back (`/login?next=<path>`).
- *
- * @feature RTE-031 Saved, history and notifications URLs
- * @feature RTE-015 Torah tracker and notes URLs
- */
-export async function requireSignIn(queryClient: QueryClient, path: string): Promise<void> {
-  const viewer = await queryClient.ensureQueryData(viewerQuery).catch(() => null);
-  if (!viewer) throw redirect({ href: keepSocialCtx(withNext("/login", path), path), statusCode: 302 });
-}
 
 const SIDEBAR = (
   <>

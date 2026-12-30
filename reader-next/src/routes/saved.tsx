@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { requireSignIn, UserHistoryRoute, userHistoryHead } from "~/features/user-history/UserHistoryRoute";
+import { requireSignIn, userHistoryHead } from "~/features/user-history/route-guard";
+import { UserHistoryRoute } from "~/features/user-history/UserHistoryRoute";
 
 /** /saved: the reader's saved items (reader/views.py saved_content, @login_required). Library host only. */
 export const Route = createFileRoute("/saved")({

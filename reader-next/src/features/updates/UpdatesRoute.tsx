@@ -10,12 +10,6 @@ import { deleteUpdate, postUpdate, updatePayload, updatesQuery, validateUpdate, 
 import { NotificationItem } from "~/ui/Notification/Notification";
 import { AboutSidebar, UpdateForm, UpdateItem, UpdatesPage } from "~/ui/UpdatesPage/UpdatesPage";
 
-/** The page's head (templates/static/updates.html, the same in both interface languages but for the title's translation). */
-export const UPDATES_HEAD = {
-  english: { title: "New Additions to the Sefaria Library", description: "See texts, translations and connections that have been recently added to Sefaria." },
-  hebrew: { title: "חידושים בארון הספרים של ספריא", description: "See texts, translations and connections that have been recently added to Sefaria." },
-} as const;
-
 /**
  * `/updates`: New Additions, so a reader who follows the account menu's "New Additions" stays in this client. The first ten come with
  * the page; more as the reader nears the end. Moderators get the old form to add one and a delete button on each.

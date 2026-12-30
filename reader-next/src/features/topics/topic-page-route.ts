@@ -2,7 +2,7 @@ import { notFound } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { readVersionPrefs } from "~/lib/versions/prefs-source";
 import { normalizeTopicSlug, topicPageHead } from "~/lib/topics/topic-page";
-import { loadTopicPage } from "./TopicPageRoute";
+import { loadTopicPage } from "./load-topic-page";
 import { DjangoHandoff } from "./DjangoHandoff";
 
 export interface TopicPageSearch {

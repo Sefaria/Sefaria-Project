@@ -1,6 +1,7 @@
 import { DjangoHandoff } from "~/features/topics/DjangoHandoff";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { AllTopicsRoute, loadAllTopics } from "~/features/topics/AllTopicsRoute";
+import { AllTopicsRoute } from "~/features/topics/AllTopicsRoute";
+import { loadAllTopics } from "~/features/topics/topics-loaders";
 
 /** /topics/all/<letter>: All Topics A–Z. One character only (sefaria/urls_shared.py `topics/all/(?P<letter>.)`); more is Django's 404. */
 export const Route = createFileRoute("/topics/all/$letter")({

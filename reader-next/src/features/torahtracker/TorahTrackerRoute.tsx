@@ -8,8 +8,6 @@ import { STATS_MODES, arcCentroid, arcPath, categoryBars, donutSlices, siteStats
 import { bookColor, categoryColor } from "~/ui/tokens/category-color";
 import { CategoryBars, ChartRow, Donut, Favorites, SiteHeader, StatCard, StatsHeading, TorahTrackerPage, UserChooser, type DonutSliceView } from "~/ui/TorahTracker/TorahTracker";
 
-/** The page's head (reader/views.py user_stats: get_page_title("User Stats", module=library)). */
-export const TORAH_TRACKER_HEAD = { title: "User Stats | Sefaria Library" };
 /** The tab title the old app set once it had loaded (ReaderApp: getPageTitle("user_stats.torah_tracker")). */
 const CLIENT_TITLE = { english: "Torah Tracker | Sefaria Library", hebrew: "לימוד במספרים | ספריית ספריא" } as const;
 

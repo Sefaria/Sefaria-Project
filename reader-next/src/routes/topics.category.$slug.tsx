@@ -1,6 +1,7 @@
 import { DjangoHandoff } from "~/features/topics/DjangoHandoff";
 import { createFileRoute } from "@tanstack/react-router";
-import { loadTopicCategory, TopicCategoryRoute } from "~/features/topics/TopicCategoryRoute";
+import { TopicCategoryRoute } from "~/features/topics/TopicCategoryRoute";
+import { loadTopicCategory } from "~/features/topics/topics-loaders";
 
 /** /topics/category/<slug>: a topic category; any other slug goes on to /topics/<slug> (loadTopicCategory). */
 export const Route = createFileRoute("/topics/category/$slug")({

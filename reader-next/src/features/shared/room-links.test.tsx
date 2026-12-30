@@ -15,10 +15,10 @@ import { Route as activityRoute } from "~/routes/activity.$";
 import { Route as authRoute } from "~/routes/_auth";
 import { Route as homeRoute } from "~/routes/index";
 import { Route as textsRoute } from "~/routes/texts.$";
-import { loadTopicCategory } from "../topics/TopicCategoryRoute";
+import { loadTopicCategory } from "../topics/topics-loaders";
 import { topicTocPageQueryOptions } from "~/lib/topics/toc-source";
 import { trendingTopicsQueryOptions } from "~/lib/topics/topics-api";
-import { requireSignIn } from "../user-history/UserHistoryRoute";
+import { requireSignIn } from "../user-history/route-guard";
 import { useSocialLinkClicks } from "./useSocialLinkClicks";
 
 const Frame = ({ children }: { children: ReactNode }) => <div onClick={useSocialLinkClicks()}>{children}</div>;

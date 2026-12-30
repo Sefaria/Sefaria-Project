@@ -1,7 +1,7 @@
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { langCode, useInterfaceLang } from "~/lib/i18n/interface-lang";
-import { azFiltered, azLetters, filterApplies, normalizeFilter, topicCard, type AzLang } from "~/lib/topics/topic-model";
+import { azFiltered, azLetters, filterApplies, normalizeFilter, topicCard } from "~/lib/topics/topic-model";
 import { azSliceQueryOptions } from "~/lib/topics/toc-source";
 import { topicListQueryOptions, trendingTopicsQueryOptions } from "~/lib/topics/topics-api";
 import { PromoSlot, SidebarFooter, SupportSefaria } from "~/ui/NavSidebar/NavSidebar";
@@ -9,10 +9,6 @@ import { GetTheApp, TrendingTopics, topicPageHref } from "~/ui/NavSidebar/TopicM
 import { AlphabetNav, TopicFilterBox } from "~/ui/TopicsNav/AllTopics";
 import { TopicCard, TopicCardGrid } from "~/ui/TopicsNav/TopicCard";
 import { AllTopicsPage, TopicsMessage } from "~/ui/TopicsNav/TopicsPages";
-
-export async function loadAllTopics(queryClient: QueryClient, letter: string, lang: AzLang) {
-  await Promise.all([queryClient.ensureQueryData(azSliceQueryOptions(letter, lang)).catch(() => undefined), queryClient.ensureQueryData(trendingTopicsQueryOptions(lang)).catch(() => undefined)]);
-}
 
 /**
  * `/topics/all/<letter>`: every topic starting with the letter, or, once two characters are typed in the filter, every topic with a

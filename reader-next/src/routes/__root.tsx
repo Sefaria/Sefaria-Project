@@ -1,12 +1,13 @@
 /// <reference types="vite/client" />
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { HeadContent, Outlet, Scripts, createRootRouteWithContext, useLocation, useMatches, useRouter } from "@tanstack/react-router";
+import { Outlet, Scripts, createRootRouteWithContext, useLocation, useMatches, useRouter } from "@tanstack/react-router";
 import { type QueryClient } from "@tanstack/react-query";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { createServerFn } from "@tanstack/react-start";
 import { InterfaceLangProvider } from "~/lib/i18n/interface-lang";
 import { parseCookieHeader, parseCookieSettings, type ReaderSettings } from "~/lib/reader/settings";
 import { LinkProvider } from "~/ui/Link/Link";
+import { PageHead } from "~/features/shared/PageHead";
 import { RouterLink } from "~/features/shared/RouterLink";
 import { useSocialLinkClicks } from "~/features/shared/useSocialLinkClicks";
 import { ReaderSettingsProvider } from "~/features/reader/settings-context";
@@ -345,7 +346,7 @@ function RootDocument({ children, lang, dir, standalone }: Readonly<{ children: 
             re-rendered on every address update while reading, which slowed long reads (e2e/scroll.spec.ts 'reading far forward'). */}
         {standalone ? null : siteHeadMeta(interfaceLang === "hebrew").map((m) => <meta key={m.name} {...m} />)}
         {standalone ? null : siteHeadLinks().map((l) => <link key={`${l.rel}${l.type ?? ""}`} {...l} />)}
-        <HeadContent />
+        <PageHead />
       </head>
       <body data-standalone={standalone ? "" : undefined}>
         {children}

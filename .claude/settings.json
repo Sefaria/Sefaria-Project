@@ -5,6 +5,18 @@
         "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
         "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-feature-specs.sh" }]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reader-lighthouse.sh",
+            "timeout": 360,
+            "statusMessage": "Checking the reader's Lighthouse scores (only when reader-next changed)"
+          }
+        ]
+      }
     ]
   }
 }

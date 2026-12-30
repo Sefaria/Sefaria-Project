@@ -1,0 +1,9 @@
+{
+  "baseline": "2026-12-27",
+  "why": "Lighthouse counts blocking time from first paint, which now comes over a second sooner than in this baseline, so more of the page's start-up is counted. Each number is the highest median measured on a slow Linux container.",
+  "pages": {
+    "/Genesis.1": { "tbt": 645 },
+    "/Genesis.1.3?with=all": { "tbt": 1258 },
+    "/texts": { "tbt": 148 }
+  }
+}

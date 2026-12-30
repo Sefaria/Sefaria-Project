@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { UPDATES_HEAD, UpdatesRoute } from "~/features/updates/UpdatesRoute";
+import { UPDATES_HEAD } from "~/features/updates/head";
+import { UpdatesRoute } from "~/features/updates/UpdatesRoute";
 import { tocQueryOptions } from "~/lib/catalog/toc";
 import { updatesQuery } from "~/lib/updates/updates";
 

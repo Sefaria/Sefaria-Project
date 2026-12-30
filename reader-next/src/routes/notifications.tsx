@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { NOTIFICATIONS_HEAD, NotificationsRoute } from "~/features/notifications/NotificationsRoute";
-import { requireSignIn } from "~/features/user-history/UserHistoryRoute";
+import { NOTIFICATIONS_HEAD } from "~/features/notifications/head";
+import { NotificationsRoute } from "~/features/notifications/NotificationsRoute";
+import { requireSignIn } from "~/features/user-history/route-guard";
 
 /**
  * /notifications: the reader's notifications (reader/views.py notifications, @login_required). Library host only: the Voices host

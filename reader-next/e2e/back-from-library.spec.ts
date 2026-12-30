@@ -292,6 +292,8 @@ for (const lang of ["en", "he", "bi"] as const) {
     // now from the library, through the menu (which shows the site header and moves the text down 60px before the reader leaves)
     ref = refOfPath(page.url());
     before = await segmentTop(page, ref);
+    // as open() does: a tap before React has loaded is lost, and Back to a full page load can take longer than the wait above
+    await page.waitForSelector("html[data-hydrated='true']");
     await page.getByRole("button", { name: "Menu" }).first().click();
     await page.waitForTimeout(300);
     await page.locator('a[href="/texts"]:visible').first().click();

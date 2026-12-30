@@ -83,8 +83,8 @@ jobs:
         run: npm run features:coverage -- --unknown
       - name: nginx's Django paths match DJANGO_PREFIXES (helm-chart/sefaria/templates/_reader-django-paths.tpl)
         run: node --experimental-strip-types ../build/ci/reader-nginx-paths.mjs --check
-      - name: Cassette bundle and budget scripts
-        run: node --test scripts/cassette/*.test.mjs scripts/budgets/*.test.mjs
+      - name: Cassette bundle, budget and Lighthouse scripts
+        run: node --test scripts/cassette/*.test.mjs scripts/budgets/*.test.mjs scripts/lighthouse/*.test.mjs server/*.test.mjs
       - name: Component tests (English, LTR)
         run: npm run test:stories
       - name: Component tests (Hebrew, RTL)

@@ -262,7 +262,11 @@ test.describe("recording and replay", () => {
     // Scroll to a verse, as a reader does (the URL follows)
     await beginAction();
     const target = page.locator('section[data-panel-id="p1"] [role="group"][data-ref="Genesis 3:8"]');
-    for (let i = 0; i < 12 && !(await target.evaluate((el) => el.getBoundingClientRect().top < 400)); i++) await wheel(page, 200);
+    // To one place, whatever the machine's speed: 3:8 all in view, so the click below scrolls nothing, and still under the line where it
+    // becomes the current verse, since a click on the current verse closes the sidebar
+    const top = () => target.evaluate((el) => el.getBoundingClientRect().top);
+    await wheel(page, (await top()) - 480);
+    await expect.poll(async () => Math.abs((await top()) - 480)).toBeLessThan(5);
     await expect.poll(() => path(page)).toMatch(/^\/Genesis\.3\.\d+$/);
     await capture("scroll");
 

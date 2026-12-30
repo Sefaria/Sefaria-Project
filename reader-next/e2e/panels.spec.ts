@@ -222,6 +222,16 @@ test.describe("phones (old single-panel mode)", () => {
     await expect(page.locator('section[data-panel-id="p2"]')).toBeHidden();
   });
 
+  // @feature TXD-052
+  test("the panel that is not shown does not go on loading its text", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => void (r.url().includes("/api/") && asked.push(r.url())));
+    await open(page, "/Genesis.1?lang=en&p2=Exodus.1&lang2=en");
+    await page.waitForTimeout(3000);
+    const most = Math.max(0, ...asked.map((url) => asked.filter((u) => u === url).length));
+    expect(most).toBeLessThan(5);
+  });
+
   test("the sidebar is a sheet over the bottom 54% with the selected verse readable above it (verified on sefaria.org)", async ({ page }) => {
     await open(page, "/Genesis.1.3?lang=en&with=all");
     const sheet = await page.getByRole("complementary").boundingBox();
