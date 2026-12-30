@@ -1,0 +1,6 @@
+.view { display: flex; flex-direction: column; gap: var(--spacing-medium); font-family: var(--global-font-family-sans-en); }
+.view[lang="he"] { font-family: var(--global-font-family-sans-he); }
+.intro, .sent { margin: 0; color: var(--text-muted); }
+.alert { margin: 0; color: var(--sefaria-color-error, #b3261e); }
+.field { width: 100%; box-sizing: border-box; padding: var(--spacing-small) var(--spacing-medium); border: 1px solid var(--sefaria-color-border); border-radius: var(--sefaria-radius-md, 6px); background: var(--surface-page); font: inherit; color: var(--text-primary); }
+textarea.field { min-height: 7rem; resize: vertical; }

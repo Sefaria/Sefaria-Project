@@ -1,0 +1,17 @@
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sefaria-radius-round);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.iconButton:hover:not([aria-disabled="true"]) { background: var(--surface-subtle); color: var(--text-primary); }
+.iconButton[aria-pressed="true"] { color: var(--action-primary); }
+.iconButton[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.sm { width: 32px; height: 32px; }

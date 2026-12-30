@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% if inviter %}{% blocktrans trimmed %}{{ inviter }} invited you to learn in {{ room_title }} on Sefaria{% endblocktrans %}{% else %}{% blocktrans trimmed %}You're invited to learn in {{ room_title }} on Sefaria{% endblocktrans %}{% endif %}{% endautoescape %}

@@ -1,0 +1,31 @@
+/* The faces Sefaria hosts itself, from the design system: Taamey Frank (Hebrew), and Cardo, Meltho and Noto Color Emoji for Greek and
+   combining marks, Syriac and flags alone. Like sefaria.org they set no font-display, so text waits briefly for its face. */
+@import "@sefaria/design-system/fonts.css";
+
+/* Self-hosted text and UI faces (Fontsource, SIL OFL / Apache). Served with the app so they can be preloaded
+   alongside the page: from a third-party stylesheet they arrived after first paint and reflowed the text. */
+@import "@fontsource/crimson-text/400.css";
+@import "@fontsource/crimson-text/400-italic.css";
+@import "@fontsource/crimson-text/600.css";
+/* 300: light text (connection and translation counts, the Revision History title), as on sefaria.org, which loads Heebo and
+   Roboto 100-900; without it the browser drew 300 with the 400 face. Only the subsets that light text uses (Hebrew, Latin), to keep
+   this stylesheet small: other scripts in light text fall back to the 400 face, as before. */
+@import "@fontsource/heebo/hebrew-300.css";
+@import "@fontsource/heebo/latin-300.css";
+@import "@fontsource/heebo/400.css";
+@import "@fontsource/heebo/500.css";
+/* 600: the Hebrew interface's semibold titles (sefaria.org loads Heebo 100-900; without it 600 drew the 700 face, wider) */
+@import "@fontsource/heebo/600.css";
+@import "@fontsource/heebo/700.css";
+@import "@fontsource/roboto/latin-300.css";
+@import "@fontsource/roboto/latin-ext-300.css";
+@import "@fontsource/roboto/400.css";
+/* no Roboto italic: sefaria.org loads none, so its italics are the browser's slanted regular face (VERIFIED 2026-10-29: document.fonts) */
+@import "@fontsource/roboto/500.css";
+@import "@fontsource/roboto/600.css";
+@import "@fontsource/roboto/700.css";
+@import "@fontsource/miriam-libre/400.css";
+@import "@fontsource/miriam-libre/700.css";
+/* Samaritan letters (e.g. in BDB), last in the English text stack as on sefaria.org (templates/base.html loads it from Google Fonts for
+   these letters only). The Samaritan subset alone: U+0800-083F, U+2E31. */
+@import "@fontsource/noto-sans-samaritan/samaritan-400.css";

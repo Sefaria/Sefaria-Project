@@ -1,0 +1,9 @@
+.content { display: flex; flex-direction: column; gap: var(--spacing-large); text-align: center; font-family: var(--global-font-family-sans-en); }
+.content[lang="he"] { font-family: var(--global-font-family-sans-he); }
+.h2 { margin: 0; font-family: var(--global-font-family-serif-en); font-size: var(--sefaria-text-serif-large, 1.5rem); font-weight: 400; }
+.h2[lang="he"] { font-family: var(--global-font-family-sans-he); }
+.h3 { margin: 0; font-size: var(--sefaria-text-sans-body, 1rem); font-weight: 400; color: var(--text-muted); }
+.bullets { list-style: none; margin: 0 auto; padding: 0; display: flex; flex-direction: column; gap: var(--spacing-medium); text-align: start; }
+.bullets li { display: flex; align-items: center; gap: var(--spacing-medium); }
+.cta { align-self: center; }
+.signin { font-size: var(--sefaria-text-sans-small); color: var(--text-muted); }
