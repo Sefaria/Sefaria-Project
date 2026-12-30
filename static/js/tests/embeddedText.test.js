@@ -91,11 +91,12 @@ describe('text sent with the page', () => {
     const domParser = global.DOMParser;
     delete global.DOMParser; // doesn't exist in Node
     const panel = makePanel();
-    panel.text.versions[1].text[0] = '<img src="https://example.org/a.png?b=1&amp;c=2" alt="A &quot;map&quot;">';
+    panel.text.versions[1].text[0] =
+      '<img src="https://example.org/a.png?b=1&amp;c=2" alt="A &quot;map&quot; &#8211; &#x5D0;">';
     load(panel);
     const html = renderText();
     global.DOMParser = domParser;
-    expect(html).toContain('<img src="https://example.org/a.png?b=1&amp;c=2" alt="A &quot;map&quot;"/>');
+    expect(html).toContain('<img src="https://example.org/a.png?b=1&amp;c=2" alt="A &quot;map&quot; – א"/>');
   });
 
   test('is used without calling the API, also once the default versions are named explicitly', async () => {
@@ -143,9 +144,54 @@ describe('text sent with the page', () => {
     expect(Sefaria.getTextFromStore('Genesis 1', { en: null, he: CHOSEN.he }, null, true)).toBeNull();
   });
 
+  test("gives a segment's Hebrew ref as the API does", () => {
+    load(makePanel());
+    const heRef = (ref) => Sefaria.getTextFromStore(ref, DEFAULTS, null, true).heRef;
+    expect(heRef('Genesis 1:2')).toBe('בראשית א:ב׳');
+    expect(heRef('Genesis 1:15-16')).toBe('בראשית א:ט״ו-ט״ז');
+  });
+
+  test('asking for many verses does not grow the stored text, and asking again returns the same object', () => {
+    load(makePanel());
+    const get = (ref) => Sefaria.getTextFromStore(ref, DEFAULTS, null, true);
+    const size = JSON.stringify(get('Genesis 1')).length;
+    const verse = get('Genesis 1:1');
+    get('Genesis 1:2');
+    get('Genesis 1:1-2');
+    expect(get('Genesis 1:1')).toBe(verse);
+    expect(JSON.stringify(get('Genesis 1')).length).toBe(size);
+  });
+
+  test('is not used for linker debugging, which needs extra data from the API', () => {
+    Sefaria._debug_mode = 'linker';
+    load(makePanel());
+    const text = Sefaria.getTextFromStore('Genesis 1', DEFAULTS, null, true);
+    Sefaria._debug_mode = null;
+    expect(text).toBeNull();
+  });
+
   test('does not leak to the next page rendered by the server', () => {
     load(makePanel());
     Sefaria.resetCache();
     expect(Sefaria.getTextFromStore('Genesis 1', DEFAULTS, null, true)).toBeNull();
   });
+});
+
+test('a verse with context that was loaded from the API has its whole section also when asked for again', async () => {
+  const section = makePanel().text;
+  const verse = {
+    ...section,
+    ref: 'Genesis 1:2',
+    sections: ['1', '2'],
+    toSections: ['1', '2'],
+    versions: section.versions.map((v) => ({ ...v, text: v.text[1] })),
+  };
+  Sefaria._ApiPromise.mockImplementation((url) =>
+    Promise.resolve(url.includes('/versions/') ? AVAILABLE : { ...(url.includes('Genesis.1.2') ? verse : section) })
+  );
+  for (let i = 0; i < 2; i++) {
+    const data = await Sefaria.getTextFromCurrVersions('Genesis 1:2', DEFAULTS, null, true);
+    expect(data.ref).toBe('Genesis 1:2');
+    expect(data.text).toEqual(['In the beginning', 'And the earth']);
+  }
 });

@@ -920,6 +920,9 @@ Sefaria = extend(Sefaria, {
   _saveTextFromProps: function (text, currVersions) {
     // Saves a section that the server sent with the page where `getTextsFromAPIV3` looks for it.
     // Shallow copy, because `unpackDataFromProps` replaces `versions` on the original with a list that has no text
+    if (Sefaria._debug_mode === 'linker') {
+      return; // linker debugging needs extra data from the API
+    }
     text = { ...text };
     delete text.updateFromAPI;
     Sefaria._adaptApiResponse(text);
@@ -936,12 +939,13 @@ Sefaria = extend(Sefaria, {
       }
     }
   },
+  _segmentsWithContext: new WeakMap(), // section text object -> { segment ref: segment with the section as context }
   getTextFromStore: function (ref, currVersions, translationLanguagePreference, withContext) {
     /**
      * Same result as `getTextFromCurrVersions`, but synchronous, so it works in server side rendering.
      * Returns null if the section isn't in the store.
      */
-    const getSection = (sectionRef) => {
+    const getStored = (sectionRef) => {
       const versions = Sefaria._versions[sectionRef];
       if (!versions) {
         return null;
@@ -958,30 +962,33 @@ Sefaria = extend(Sefaria, {
       const text = Sefaria._textsStore[url];
       return text?.he ? text : null;
     };
-    const section = getSection(ref);
-    if (section || !withContext) {
-      return section;
+    const text = getStored(ref);
+    if (!withContext || (text && text.sections.length < text.textDepth)) {
+      return text;
     }
     // A segment (or a range of segments) with context has the text of the section, and the details of the segment
     const [, sectionRef, delim, start, end] = ref.match(/^(.+)([ :])(\d+)(?:-(\d+))?$/) || [];
-    const context = sectionRef && getSection(sectionRef);
+    const context = sectionRef && getStored(sectionRef);
     if (!context || context.textDepth !== context.sections.length + 1) {
       return null;
     }
-    if (context.segments?.[ref]) {
-      return context.segments[ref];
+    // Asking again returns the same object, so that it isn't taken for new text
+    const segments = Sefaria._segmentsWithContext.get(context) || {};
+    Sefaria._segmentsWithContext.set(context, segments);
+    if (segments[ref]) {
+      return segments[ref];
     }
-    const heNumbers = [start, end].filter(Boolean).map((n) => Sefaria.hebrew.encodeHebrewNumeral(parseInt(n)));
-    const segment = {
+    const heNumbers = [start, end]
+      .filter(Boolean)
+      .map((n) => Sefaria.hebrew.sanitize(Sefaria.hebrew.encodeHebrewNumeral(n)));
+    segments[ref] = {
       ...context,
       ref,
       heRef: context.heRef + delim + heNumbers.join('-'),
       sections: [...context.sections, start],
       toSections: [...context.sections, end || start],
     };
-    // Kept so that asking again returns the same object, and isn't taken for new text
-    context.segments = { ...context.segments, [ref]: segment };
-    return segment;
+    return segments[ref];
   },
   getTextFromCurrVersions: async function (ref, currVersions, translationLanguagePreference, withContext) {
     const storedText = Sefaria.getTextFromStore(ref, currVersions, translationLanguagePreference, withContext);
