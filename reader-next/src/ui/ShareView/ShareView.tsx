@@ -5,6 +5,8 @@ import { FilterRow, PanelSectionHeading } from "../ConnectionsPanel/FilterRow";
 import { Icon } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { useFollowMeState, useRegisteredFollowMe, type FollowMeSource } from "./follow-me";
+import FacebookLogo from "./facebook.svg?react";
+import XLogo from "./x.svg?react";
 import styles from "./ShareView.module.css";
 
 export interface ShareViewProps {
@@ -37,9 +39,9 @@ export function ShareView({ url, followMe }: ShareViewProps) {
       {source ? <FollowMeSection source={source} url={url} hebrew={hebrew} /> : null}
       <section aria-label="More Options">
         <PanelSectionHeading><InterfaceText en="More Options" he="אפשרויות נוספות" /></PanelSectionHeading>
-        <FilterRow label={{ en: "Share on Facebook", he: "פייסבוק" }} icon="facebook" color="var(--text-muted)" href={links.facebook} external />
-        <FilterRow label={{ en: "Share on X", he: "X" }} icon="x-social" color="var(--text-muted)" href={links.x} external />
-        <FilterRow label={{ en: "Share by Email", he: "אימייל" }} icon="mail" color="var(--text-muted)" href={links.email} external />
+        <FilterRow label={{ en: "Share on Facebook", he: "פייסבוק" }} icon={<FacebookLogo aria-hidden="true" />} color="var(--icon-muted)" href={links.facebook} external />
+        <FilterRow label={{ en: "Share on X", he: "X" }} icon={<XLogo aria-hidden="true" />} color="var(--icon-muted)" href={links.x} external />
+        <FilterRow label={{ en: "Share by Email", he: "אימייל" }} icon="mail" color="var(--icon-muted)" href={links.email} external />
       </section>
     </div>
   );
@@ -87,7 +89,7 @@ function FollowMeSection({ source, url, hebrew }: { source: FollowMeSource; url:
       </p>
       {state.status === "idle" ? (
         <button type="button" className={styles.follow} onClick={() => source.start()}>
-          <Icon name="share" />
+          <Icon name="share-2" />
           <InterfaceText en="Start sharing" he="התחלת שיתוף" />
         </button>
       ) : state.status === "busy" ? (

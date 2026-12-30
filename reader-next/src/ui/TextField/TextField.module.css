@@ -44,7 +44,6 @@
   cursor: pointer;
   direction: ltr;
 }
-.reveal img { width: 20px; height: 20px; display: block; }
+.reveal svg { display: block; }
 
 .error { display: flex; align-items: center; gap: 4px; color: var(--feedback-error-text); font-size: 14px; line-height: 1.3; }
-.errorIcon { width: 16px; height: 16px; flex: 0 0 auto; }

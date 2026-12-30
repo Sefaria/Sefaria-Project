@@ -2,7 +2,6 @@
 .bar input { flex: 1; min-width: 0; border: 0; background: none; font-family: var(--global-font-family-serif-en); font-size: 24px; color: var(--text-primary); outline: none; }
 .bar:focus-within { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 .bar button { display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; color: var(--sefaria-color-text-dark-grey); }
-.bar button:first-child { color: #555; }
 .tabs { display: flex; gap: 28px; border-block-end: 1px solid var(--sefaria-color-border); margin-block-end: 20px; overflow-x: auto; }
 .tab { display: inline-flex; align-items: center; gap: 8px; padding-block-end: 12px; font-size: 22px; color: var(--text-muted); text-decoration: none; border-block-end: 3px solid transparent; margin-block-end: -1px; white-space: nowrap; }
 .tab[data-current] { color: var(--text-primary); border-block-end-color: var(--sefaria-color-border); }
@@ -38,7 +37,7 @@
 .chev[aria-expanded="true"] svg { transform: rotate(180deg); }
 .books { padding-inline-start: 28px; display: flex; flex-direction: column; }
 .entity { display: flex; gap: 16px; padding: 16px 20px; background: var(--surface-page); border-inline-start: 4px solid var(--_c, #000); box-shadow: 0 1px 3px rgb(0 0 0 / 15%); }
-.entityIcon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--sefaria-color-surface-disabled); color: var(--text-primary); }
+.entityIcon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--sefaria-color-surface-disabled); color: var(--icon-muted); }
 .entityBody { min-width: 0; display: flex; flex-direction: column; }
 .entityCrumbs { display: flex; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; align-items: center; gap: 6px; font-size: 13px; color: var(--sefaria-color-text-on-chip); }
 .entityCrumbs span { display: inline-flex; align-items: center; gap: 6px; }

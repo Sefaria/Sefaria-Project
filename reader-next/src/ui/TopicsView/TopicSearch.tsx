@@ -143,7 +143,7 @@ export function TopicSearch({ getSuggestions, onAdd, createHref, renderCreate, c
     <div className={styles.root}>
       <div className={styles.row}>
         <span className={styles.field}>
-          <span className={styles.magnifier} aria-hidden="true"><Icon name="search" size="18px" /></span>
+          <span className={styles.magnifier} aria-hidden="true"><Icon name="search" /></span>
           <input
           ref={inputRef}
           type="text"

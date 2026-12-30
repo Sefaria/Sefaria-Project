@@ -20,7 +20,6 @@
 }
 .collapse:hover, .rail:hover { color: var(--text-primary); background: var(--surface-subtle, var(--surface-page)); }
 .collapse:focus-visible, .rail:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
-.collapse svg, .rail svg { inline-size: 14px; block-size: 14px; flex: none; }
 .collapse {
   position: absolute; z-index: 5; inset-block-start: 72px; inset-inline-start: clamp(360px, 36%, 540px); translate: -50% 0;
   block-size: 28px; inline-size: 28px; justify-content: center; padding: 0; border-radius: 14px; box-shadow: var(--sefaria-shadow-1);
@@ -31,8 +30,6 @@
   order: -1; flex: 0 0 40px; flex-direction: column; justify-content: flex-start; padding: 14px 0; border-block: 0;
   border-inline-start: 0; border-radius: 0; view-transition-name: social-beside-rail;
 }
-.rail svg { transform: scaleX(-1); }
-:global([dir="rtl"]) .rail svg { transform: none; }
 .railTitle { writing-mode: vertical-rl; font-size: 14px; font-weight: 600; white-space: nowrap; }
 
 @media (max-width: 842px) {
@@ -47,8 +44,6 @@
     view-transition-name: social-beside-close;
   }
   .close:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
-  .close svg { inline-size: 16px; block-size: 16px; }
-  :global([dir="rtl"]) .close svg { transform: scaleX(-1); }
   /* beside a live room's text (Sefaria Social spec 066), "Return to room" shows Social's page over the text, which stays mounted
      under it; "Back to the text" shows the text again */
   :global([data-beside-page="social"]) > .pane { display: block; flex: 1 1 auto; inline-size: 100%; border-inline-end: 0; }

@@ -6,10 +6,10 @@
 .field[data-keyboard-focus] { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 /* the old .keyboardInputInitiator: 18px, 7px from the end, shown while the box has focus */
 .keyboard { margin-inline-end: 7px; }
-.keyboard img { display: block; }
+.keyboard svg { display: block; }
 /* the old span sat at the top of the box's line, 6px down, not centred */
 .btn { display: flex; align-items: flex-start; flex: none; align-self: flex-start; height: 22px; margin: 6px 9px 0 7px; padding: 0; border: 0; background: none; cursor: pointer; line-height: normal; }
-.btn img { display: block; }
+.btn svg { display: block; }
 .input { flex: 1; min-width: 0; height: 25px; margin: 0 0 1px; padding: 1px 2px; box-sizing: border-box; border: 0; background: none; font-family: var(--global-font-family-serif-en); font-size: 18px; line-height: normal; color: var(--sefaria-color-text-strong); outline: none; }
 /* sefaria.org: .interface-hebrew input { font-family: Heebo… } and no fixed height (26.5px of content at 18px) */
 .input[data-interface="hebrew"] { font-family: var(--global-font-family-sans-he); height: auto; }
@@ -28,4 +28,4 @@
 :global([data-skin="labs"]) .box:not([data-mobile]) .field { background: var(--labs-night-raised); box-shadow: 0 0 0 1px var(--labs-night-line) inset; }
 :global([data-skin="labs"]) .box:not([data-mobile]) .input { color: var(--labs-night-ink); font-family: var(--labs-font-mono); font-size: 13px; letter-spacing: 0.02em; }
 :global([data-skin="labs"]) .box:not([data-mobile]) .input::placeholder { color: var(--labs-night-muted); }
-:global([data-skin="labs"]) .box:not([data-mobile]) .btn img, :global([data-skin="labs"]) .box:not([data-mobile]) .keyboard img { filter: brightness(0) invert(0.75); }
+:global([data-skin="labs"]) .box:not([data-mobile]) .btn svg, :global([data-skin="labs"]) .box:not([data-mobile]) .keyboard svg { color: var(--labs-night-muted); }

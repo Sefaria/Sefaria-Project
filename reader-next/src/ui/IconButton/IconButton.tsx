@@ -27,7 +27,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       className={[styles.iconButton, size === "sm" && styles.sm, className].filter(Boolean).join(" ")}
       onClick={(e) => (disabled ? e.preventDefault() : onClick?.(e))}
     >
-      <Icon name={icon} filled={pressed} size="1.3em" />
+      <Icon name={icon} filled={pressed} color="inherit" />
     </button>
   );
 });

@@ -59,7 +59,7 @@ export function ClipPlayer({ url, start, end }: ClipPlayerProps) {
       <audio ref={audio} preload="metadata" src={`${url}#t=${start},${end}`} />
       <div className={styles.row}>
         <button type="button" className={styles.button} onClick={toggle} aria-label={playing ? (hebrew ? "השהיה" : "Pause Audio") : hebrew ? "נגן" : "Play Audio"}>
-          <Icon name={playing ? "pause" : "play"} size="1.2em" />
+          <Icon name={playing ? "pause" : "play"} />
         </button>
         <span className={styles.time}>{`${formatClipTime(now - start)} / ${formatClipTime(end - start)}`}</span>
       </div>

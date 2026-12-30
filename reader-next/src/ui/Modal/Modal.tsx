@@ -40,7 +40,7 @@ export function Modal({ open, onClose, label, children }: ModalProps) {
     >
       {open ? (
         <>
-          <div className={styles.close}><IconButton icon="close" label={hebrew ? "סגירה" : "Close"} onClick={onClose} /></div>
+          <div className={styles.close}><IconButton icon="x" label={hebrew ? "סגירה" : "Close"} onClick={onClose} /></div>
           <div className={styles.body}>{children}</div>
         </>
       ) : null}

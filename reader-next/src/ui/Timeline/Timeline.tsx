@@ -114,7 +114,7 @@ export function Timeline({
   return (
     <div className={styles.timeline} data-disabled={disabled || undefined}>
       <button type="button" className={styles.play} onClick={onPlayPause} disabled={disabled} aria-label={playing ? "Pause" : "Play"}>
-        <Icon name={playing ? "pause" : "play"} size={18} />
+        <Icon name={playing ? "pause" : "play"} color="inherit" />
       </button>
 
       <div

@@ -7,6 +7,7 @@ import {
 } from "react";
 import { inlineMarkdownToHtml } from "~/lib/html/markdown";
 import { langCode, useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import { AdminButtons, type PageAdmin } from "../AdminButtons/AdminButtons";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { LangText } from "../LangText/LangText";
@@ -99,10 +100,11 @@ export function AiNotice() {
   const hide = () => setOpen(false);
   return (
     <div className={styles.ai} data-anl-feature_name="ai_marker">
-      <img
+      <Icon
+        name="sparkle"
+        size="large"
         className={styles.aiIcon}
-        src="/icons/ai-star-outline-24.svg"
-        alt={he ? "בסיוע בינה מלאכותית" : "AI assisted"}
+        label={he ? "בסיוע בינה מלאכותית" : "AI assisted"}
         data-anl-event="ai_marker_hover:mouseover"
         tabIndex={0}
         onMouseEnter={show}
@@ -212,9 +214,10 @@ export function TopicHeader({
             className={styles.refButton}
             data-target-module="library"
           >
-            <img
-              src="/icons/book-icon-black.svg"
-              alt={lang === "he" ? "סמל ספר" : "book icon"}
+            <Icon
+              name="book-open"
+              color="inverse"
+              label={lang === "he" ? "סמל ספר" : "book icon"}
             />
             <InterfaceText en={refButton.en} he={refButton.he} />
           </Link>
@@ -227,9 +230,10 @@ export function TopicHeader({
               data-anl-event="select_promotion:click|view_promotion:scrollIntoView"
               data-anl-promotion_name="Parashah Email Signup - Parashah Page"
             >
-              <img
-                src="/icons/email-newsletter.svg"
-                alt="Sign up for our weekly parashah study companion"
+              <Icon
+                name="mail"
+                color="inverse"
+                label="Sign up for our weekly parashah study companion"
               />
               <InterfaceText en="Get the Free Study Companion" />
             </a>
@@ -338,10 +342,9 @@ export function TopicTabs({
               onClick={filter.onToggle}
             >
               <div />
-              <img
+              <Icon
+                name="funnel"
                 className={styles.filterIcon}
-                src="/icons/filter.svg"
-                alt=" icon"
                 data-anl-event="filter:click"
                 data-anl-text={filter.sort}
               />
@@ -467,7 +470,7 @@ export function SourceFilterBar({
   return (
     <div className={styles.filterBar}>
       <div className={styles.filterInput}>
-        <img src="/icons/search_mdl.svg" alt={he ? "חיפוש" : "Search"} />
+        <Icon name="search" label={he ? "חיפוש" : "Search"} />
         <input
           type="text"
           placeholder={he ? "חיפוש" : "Search"}

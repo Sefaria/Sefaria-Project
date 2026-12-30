@@ -8,11 +8,11 @@ describe("SaveTextButton", () => {
     const { rerender } = render(<SaveTextButton label={'Save "Genesis 1"'} saved={false} />);
     const button = screen.getByRole("button", { name: 'Save "Genesis 1"' });
     expect(button).toHaveAttribute("aria-pressed", "false");
-    expect(button.querySelector("img")).toHaveAttribute("src", "/icons/lucide_star.svg");
+    expect(button.querySelector("[data-icon=star]")).toHaveAttribute("fill", "none");
     expect(button).toHaveAttribute("data-tooltip", 'Save "Genesis 1"');
     rerender(<SaveTextButton label={'Remove "Genesis 1"'} saved />);
     expect(screen.getByRole("button", { name: 'Remove "Genesis 1"' })).toHaveAttribute("aria-pressed", "true");
-    expect(button.querySelector("img")).toHaveAttribute("src", "/icons/lucide_star_filled.svg");
+    expect(button.querySelector("[data-icon=star]")).toHaveAttribute("fill", "currentColor");
   });
 });
 
@@ -22,7 +22,7 @@ describe("the reader bar on a siddur's text, while My Siddur is on", () => {
     render(<DisplayOptionsButton label="Preferences" siddur />);
     const button = screen.getByRole("button", { name: "Preferences" });
     expect(button).toHaveAttribute("data-siddur", "true");
-    expect(button.querySelector("img")).not.toBeNull();
+    expect(button.querySelector("[data-icon=letter-a]")).not.toBeNull();
     expect(screen.getByTestId("my-siddur-settings-icon")).toHaveAttribute("aria-hidden", "true");
   });
   it("the star is marked to be hidden on a phone, keeping its place", () => {

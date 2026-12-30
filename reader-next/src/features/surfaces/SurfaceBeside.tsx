@@ -23,6 +23,7 @@ import {
   withTransition,
 } from "~/lib/surfaces/beside";
 import { setSolePanelClose } from "~/lib/reader/sole-panel-close";
+import { Icon } from "~/ui/Icon/Icon";
 import styles from "./SurfaceBeside.module.css";
 
 const SurfaceBesideMount = lazy(() => import("./SurfaceMount").then((m) => ({ default: m.SurfaceBesideMount })));
@@ -113,9 +114,7 @@ function RoomPageToggle() {
   const label = shown ? (he ? "חזרה לטקסט" : "Back to the text") : he ? "חזרה לחדר" : "Return to room";
   return (
     <button type="button" className={styles.close} onClick={() => setBesidePhonePage(!shown)} aria-pressed={shown} aria-controls="social-beside-pane" data-social-beside="room-toggle" data-reader-state-ui="">
-      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d="M10 3L5 8l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      </svg>
+      <Icon name="chevron-left" color="inherit" />
       <span>{label}</span>
     </button>
   );
@@ -143,9 +142,7 @@ function TextClose() {
   });
   return (
     <button type="button" className={styles.close} onClick={close} aria-label={he ? label.he : label.en} data-social-beside="close">
-      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d="M10 3L5 8l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      </svg>
+      <Icon name="chevron-left" color="inherit" />
       <span>{he ? "חזרה לפיד" : "Back to feed"}</span>
     </button>
   );
@@ -166,7 +163,7 @@ export function SurfaceBesideToggle() {
     const label = room ? (he ? "הצגת הרשת החברתית" : "Show Social") : he ? "הצגת הפיד" : "Show the feed";
     return (
       <button type="button" className={styles.rail} onClick={() => setCollapsed(false)} aria-expanded="false" aria-controls="social-beside-pane" aria-label={label} title={label} data-social-beside="expand" data-reader-state-ui="">
-        <Chevron />
+        <Icon name="chevron-right" color="inherit" />
         <span className={styles.railTitle}>{room ? (he ? "חברתי" : "Social") : he ? "פיד" : "Feed"}</span>
       </button>
     );
@@ -174,16 +171,7 @@ export function SurfaceBesideToggle() {
   const label = room ? (he ? "כיווץ הרשת החברתית לצד" : "Collapse Social to the side") : he ? "כיווץ הפיד לצד" : "Collapse the feed to the side";
   return (
     <button type="button" className={styles.collapse} onClick={() => setCollapsed(true)} aria-expanded="true" aria-controls="social-beside-pane" aria-label={label} title={label} data-social-beside="collapse" data-reader-state-ui="">
-      <Chevron />
+      <Icon name="chevron-left" color="inherit" />
     </button>
-  );
-}
-
-/** A chevron pointing to the inline start (mirrored in RTL); the stylesheet turns it toward the end on the rail. */
-function Chevron() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d="M10 3L5 8l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </svg>
   );
 }

@@ -29,13 +29,13 @@ export function AssetsView({ assets, loading, onOpen }: AssetsViewProps) {
           {a.author ? (
             <p className={styles.author}>
               {a.author.name}
-              {a.author.verified ? <span className={styles.check} role="img" aria-label={he ? "מחבר מאומת" : "Verified author"} title={he ? "מחבר מאומת" : "Verified author"}><Icon name="check" size="0.9em" /></span> : null}
+              {a.author.verified ? <span className={styles.check} role="img" aria-label={he ? "מחבר מאומת" : "Verified author"} title={he ? "מחבר מאומת" : "Verified author"}><Icon name="check" size="small" color="inherit" /></span> : null}
             </p>
           ) : null}
           {a.description ? <p className={styles.description} dir="auto">{a.description}</p> : null}
           {a.refs.length ? <p className={styles.refs} dir="auto">{a.refs.join(" · ")}</p> : null}
           <button type="button" className={styles.open} onClick={() => onOpen(a)}>
-            <Icon name="link" size="1em" /> {he ? "פתיחה לצד הטקסט" : "Open beside the text"}
+            <Icon name="columns-2" /> {he ? "פתיחה לצד הטקסט" : "Open beside the text"}
           </button>
         </li>
       ))}

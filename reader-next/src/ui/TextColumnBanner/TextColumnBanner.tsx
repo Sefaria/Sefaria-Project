@@ -50,7 +50,7 @@ export function TextColumnBanner({ children, actions = [], onClose }: TextColumn
           </Button>
         ))}
       </div>
-      <div className={styles.close}><IconButton icon="close" label={lang === "hebrew" ? "סגירת ההצעה" : "Close suggestion"} onClick={close} /></div>
+      <div className={styles.close}><IconButton icon="x" label={lang === "hebrew" ? "סגירת ההצעה" : "Close suggestion"} onClick={close} /></div>
     </div>
   );
 }

@@ -46,8 +46,8 @@
 .buttons { display: flex; flex-wrap: wrap; }
 .refButton { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 56px; margin: 5px 0 40px; padding: 8px 16px; border: 0; border-radius: 7px; background: var(--action-primary); color: var(--text-inverse); font-size: 20px; text-decoration: none; box-shadow: var(--sefaria-shadow-legacy); vertical-align: middle; cursor: pointer; }
 .refButton + .refButton { margin-inline-start: 10px; }
-.refButton img { width: 20px; height: 20px; margin: 0 8px 5px 0; filter: invert(1); opacity: 1; }
-:global(html[dir="rtl"]) .refButton img { margin: 0 0 5px 8px; }
+.refButton svg { margin: 0 8px 5px 0; }
+:global(html[dir="rtl"]) .refButton svg { margin: 0 0 5px 8px; }
 .refButton > span:lang(en) { font-family: "adobe-garamond-pro", "Crimson Text", Georgia, serif; }
 .refButton > span:lang(he) { font-family: "Taamey Frank", "adobe-garamond-pro", "Crimson Text", Georgia, "Times New Roman", serif; line-height: 19px; margin-block-end: -3px; }
 
@@ -55,7 +55,7 @@
 /* .ai-info-tooltip: a block at the title row's end; the icon an inline image 12px down, 2px into the margin (measured: 748,236 on
    /topics/love at 1280) */
 .ai { position: relative; }
-.aiIcon { width: 24px; height: 24px; margin-block-start: 12px; margin-inline-end: -2px; cursor: pointer; }
+.aiIcon { margin-block-start: 12px; margin-inline-end: -2px; cursor: pointer; }
 /* the old AiInfoTooltip (s2.css .ai-message, .ai-info-messages-box, .ai-info-first-message, .ai-info-last-message): always in the
    page, hidden until hovered; 180px back from the icon, under its text line (no top: its static position), a 198px grey box */
 .aiMessage { position: absolute; inset-inline-start: -180px; z-index: 1; opacity: 0; visibility: hidden; transition: opacity 2s ease, visibility 0s 2s; }
@@ -91,7 +91,7 @@
 .pseudo.langToggle { margin-inline-start: 10px; }
 .justify .pseudo.langToggle { margin-inline-start: 0; }
 :global(html[dir="rtl"]) .pseudo.langToggle { transform: scale(1.3); }
-.filterIcon { width: 18px; height: 18px; margin: 0 0 1px 6px; position: relative; top: 2px; }
+.filterIcon { margin: 0 0 1px 6px; position: relative; top: 2px; }
 :global(html[dir="rtl"]) .filterIcon { margin: 0 6px 1px 0; }
 
 /* the language choice under the "A" */
@@ -111,7 +111,7 @@
 .filterBar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 0 0 20px; font-family: var(--global-font-family-sans-en); }
 .filterBar :lang(he) { font-family: var(--global-font-family-sans-he); }
 .filterInput { display: flex; align-items: center; width: 250px; padding: 5px; border-radius: 5px; background: var(--sefaria-color-border-light); }
-.filterInput img { width: 18px; height: 18px; margin: 0 9px 0 7px; }
+.filterInput svg { margin: 0 9px 0 7px; }
 .filterInput input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--sefaria-color-text-strong); }
 .filterInput input::placeholder { color: var(--sefaria-color-text-muted); }
 .filterInput input:focus { outline: none; }
@@ -126,9 +126,8 @@
 .story summary { cursor: pointer; list-style: none; }
 .story summary::-webkit-details-marker { display: none; }
 .descBlock { display: flex; justify-content: space-between; margin-inline-start: -20px; padding: 20px; background: var(--sefaria-color-surface-subtle); }
-.storyTitle { margin: 0; padding: 0 0 1px; padding-inline-start: 24px; background: url("/icons/arrow-down-bold.svg") no-repeat transparent; background-size: 14px; background-position-y: center; vertical-align: middle; }
-:global(html[dir="rtl"]) .storyTitle { background-position-x: right; }
-.story details[open] .storyTitle { background-image: url("/icons/arrow-up-bold.svg"); }
+.storyTitle { display: flex; align-items: center; gap: 12px; padding: 0 0 1px; }
+.story details[open] .storyArrow { transform: rotate(180deg); }
 /* .topicPanel .story .storyTitle: 16px semibold in the interface face (Hebrew 18px) */
 .storyTitleText { font-family: var(--global-font-family-sans-en); font-size: 16px; font-weight: 600; }
 .storyTitleText > span:lang(he) { font-family: var(--global-font-family-sans-he); font-size: 18px; }
@@ -203,7 +202,7 @@ a.meta { text-decoration: none; }
 .readingLabel > span { font-family: var(--global-font-family-sans-en); font-size: 16px; line-height: 18.75px; color: var(--sefaria-color-text-dark-grey); letter-spacing: 0.1em; }
 .readingLabel > span:lang(he) { font-family: var(--global-font-family-sans-he); }
 .refLink { display: block; font-family: var(--global-font-family-serif-en); font-size: 18px; }
-.refLink img { width: 18px; height: 18px; margin: -4px 0 0; margin-inline-end: 10px; }
+.refLink svg { margin: -4px 0 0; margin-inline-end: 10px; }
 .refLink a { color: var(--sefaria-color-text-strong); text-decoration: none; }
 .refLink a > span:lang(en) { font-family: "adobe-garamond-pro", "Crimson Text", Georgia, serif; }
 .refLink a > span:lang(he) { font-family: var(--global-font-family-serif-he); }

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { LoadingState } from "../Feedback/Feedback";
-import { Icon } from "../Icon/Icon";
+import { Icon, type IconName } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { LangText } from "../LangText/LangText";
 import { Link } from "../Link/Link";
@@ -20,10 +20,10 @@ export interface UserHistoryPageProps {
   footer?: ReactNode;
 }
 
-// The tabs' icons are sefaria.org's lucide_star.svg, lucide_history.svg and lucide_square_pen.svg, drawn in the tab's own colour
-const TABS: { id: UserHistoryTabId; icon: "star" | "history" | "square-pen"; en: string; he: string }[] = [
+// The tabs' icons are drawn in the tab's own colour
+const TABS: { id: UserHistoryTabId; icon: IconName; en: string; he: string }[] = [
   { id: "saved", icon: "star", en: "Saved", he: "שמורים" },
-  { id: "history", icon: "history", en: "History", he: "היסטוריה" },
+  { id: "history", icon: "rotate-ccw-clock", en: "History", he: "היסטוריה" },
   { id: "notes", icon: "square-pen", en: "Notes", he: "הערות" },
 ];
 
@@ -42,7 +42,7 @@ export function UserHistoryPage({ tab, hrefs, children, sidebar, footer }: UserH
         <nav aria-label={he ? "שמורים, היסטוריה והערות" : "Saved, history and notes"} className={styles.tabs}>
           {TABS.map((t) => (
             <Link key={t.id} href={hrefs[t.id]} className={`${styles.tab} ${t.id === tab ? styles.current : ""}`} aria-current={t.id === tab ? "page" : undefined} data-user-history-tab={t.id}>
-              <Icon name={t.icon} size="14px" />
+              <Icon name={t.icon} color="inherit" />
               <InterfaceText en={t.en} he={t.he} />
             </Link>
           ))}
@@ -157,7 +157,7 @@ export function NoteListing({ citation, href, text, onDelete }: NoteListingProps
   return (
     <div className={styles.noteListing} data-note-listing="">
       <button type="button" className={styles.deleteNote} onClick={onDelete} aria-label={he ? "מחק הערה" : "Delete note"} title={he ? "מחק הערה" : "Delete note"}>
-        <Icon name="circle-close" size="16px" />
+        <Icon name="x" />
       </button>
       <Link className={styles.noteRef} href={href}>
         <span>{citation}</span>

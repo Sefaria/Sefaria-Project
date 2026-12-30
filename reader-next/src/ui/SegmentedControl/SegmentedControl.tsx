@@ -1,6 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { dirOf, useInterfaceLang } from "~/lib/i18n/interface-lang";
-import { Icon, type IconName } from "../Icon/Icon";
 import styles from "./SegmentedControl.module.css";
 
 export interface SegmentedOption<T extends string> {
@@ -9,8 +8,7 @@ export interface SegmentedOption<T extends string> {
   label: ReactNode;
   /** Plain-text name, required when `label` is not a string and the option is icon-only. */
   ariaLabel?: string;
-  icon?: IconName;
-  /** An image drawn as a mask in the option's colour (the old layout buttons' `--url` icons), in place of `icon`. */
+  /** An image drawn as a mask in the option's colour (the old layout buttons' `--url` icons). */
   iconUrl?: string;
   disabled?: boolean;
 }
@@ -82,7 +80,7 @@ export function SegmentedControl<T extends string>({ value, onValueChange, optio
             onClick={() => !o.disabled && onValueChange(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
           >
-            {o.iconUrl ? <span className={styles.maskIcon} style={{ ["--_url" as string]: `url(${o.iconUrl})` }} aria-hidden="true" /> : o.icon ? <Icon name={o.icon} size="1.4em" /> : null}
+            {o.iconUrl ? <span className={styles.maskIcon} style={{ ["--_url" as string]: `url(${o.iconUrl})` }} aria-hidden="true" /> : null}
             {iconOnly ? null : <span className={styles.text}>{o.label}</span>}
             {appearance === "rows" ? <span className={styles.radio} aria-hidden="true">{o.value === value ? <span className={styles.tick} /> : null}</span> : null}
           </button>

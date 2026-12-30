@@ -97,19 +97,19 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
     { key: "about", label: { en: "About this Text", he: "אודות הטקסט" }, icon: "info", view: mode("About") },
     { key: "toc", label: { en: "Table of Contents", he: "תוכן העניינים" }, icon: "list", view: mode("Navigation") },
     { key: "search", label: { en: "Search in this Text", he: "חיפוש בטקסט" }, icon: "search", view: mode("SidebarSearch") },
-    { key: "translations", label: { en: "Translations", he: "תרגומים" }, icon: "translate", view: mode("Translations"), count: counts ? counts.translations : null },
-    ...(counts?.guides ? [{ key: "guide", label: { en: "Guided Learning", he: "מדריך" }, icon: "school" as const, view: mode("Guide") }] : []),
+    { key: "translations", label: { en: "Translations", he: "תרגומים" }, icon: "languages-hebrew", view: mode("Translations"), count: counts ? counts.translations : null },
+    ...(counts?.guides ? [{ key: "guide", label: { en: "Guided Learning", he: "מדריך" }, icon: "graduation-cap" as const, view: mode("Guide") }] : []),
   ];
   const resources: ToolRow[] = [
     ...(counts
       ? [
-          { key: "sheets", label: { en: "Sheets", he: "דפי מקורות" }, icon: "file" as const, external: sheetsHref, count: counts.sheets },
+          { key: "sheets", label: { en: "Sheets", he: "דפי מקורות" }, icon: "file-text" as const, external: sheetsHref, count: counts.sheets },
           { key: "webpages", label: { en: "Web Pages", he: "דפי אינטרנט" }, icon: "globe" as const, view: mode("WebPages"), count: counts.webpages },
           // new in this reader, behind the findings lab: shown only once the chat service has answered with some (never as a guess)
           ...(findingsCount !== undefined ? [{ key: "findings", label: { en: "Findings", he: "ממצאים" }, icon: "bookmark" as const, view: mode("Findings"), count: findingsCount }] : []),
           { key: "topics", label: { en: "Topics", he: "נושאים" }, icon: "hash" as const, view: mode("Topics"), count: counts.topics, alwaysShow: moderator },
-          { key: "manuscripts", label: { en: "Manuscripts", he: "כתבי יד" }, icon: "scroll" as const, view: mode("manuscripts"), count: counts.manuscripts },
-          { key: "readings", label: { en: "Torah Readings", he: "קריאה בתורה" }, icon: "audio" as const, view: mode("Torah Readings"), count: counts.audio },
+          { key: "manuscripts", label: { en: "Manuscripts", he: "כתבי יד" }, icon: "scroll-text" as const, view: mode("manuscripts"), count: counts.manuscripts },
+          { key: "readings", label: { en: "Torah Readings", he: "קריאה בתורה" }, icon: "volume-2" as const, view: mode("Torah Readings"), count: counts.audio },
         ]
       : []),
     // From Sefaria Social, not /api/related: shown as soon as Social answers, even while (or if) Sefaria's counts never arrive.
@@ -117,15 +117,15 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
   ];
   const tools: ToolRow[] = [
     { key: "add", label: { en: "Add to Sheet", he: "הוספה לדף מקורות" }, icon: "file-plus", view: mode("Add To Sheet") },
-    { key: "dictionaries", label: { en: "Dictionaries", he: "מילונים" }, icon: "book", view: mode("Lexicon") },
-    ...(showCompare ? [{ key: "compare", label: { en: "Compare Text", he: "טקסט להשוואה" }, icon: "columns" as const, view: mode("Add Connection") }] : []),
+    { key: "dictionaries", label: { en: "Dictionaries", he: "מילונים" }, icon: "book-alef", view: mode("Lexicon") },
+    ...(showCompare ? [{ key: "compare", label: { en: "Compare Text", he: "טקסט להשוואה" }, icon: "columns-2" as const, view: mode("Add Connection") }] : []),
   ];
   // "Save to Favorites" sits between the two halves, after Compare Text and before Notes, as in the old ToolsList
   const moreTools: ToolRow[] = [
-    { key: "notes", label: { en: "Notes", he: "הערות" }, icon: "note", view: mode("Notes"), count: notesCount, alwaysShow: true },
-    { key: "share", label: { en: "Share", he: "שיתוף" }, icon: "share", view: mode("Share") },
-    { key: "feedback", label: { en: "Feedback", he: "משוב" }, icon: "message", view: mode("Feedback") },
-    { key: "advanced", label: { en: "Advanced", he: "כלים מתקדמים" }, icon: "sliders", view: mode("Advanced Tools") },
+    { key: "notes", label: { en: "Notes", he: "הערות" }, icon: "square-pen", view: mode("Notes"), count: notesCount, alwaysShow: true },
+    { key: "share", label: { en: "Share", he: "שיתוף" }, icon: "share-2", view: mode("Share") },
+    { key: "feedback", label: { en: "Feedback", he: "משוב" }, icon: "message-square", view: mode("Feedback") },
+    { key: "advanced", label: { en: "Advanced", he: "כלים מתקדמים" }, icon: "sliders-horizontal", view: mode("Advanced Tools") },
   ];
   const renderRows = (rows: ToolRow[]) =>
     rows.filter(visible).map((r) => (
@@ -134,13 +134,13 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
         label={r.label}
         icon={r.icon}
         count={r.count ? r.count : undefined}
-        color="var(--text-muted)"
+        color="var(--icon-muted)"
         tool
         href={r.external ?? href_(r.view!)}
         external={Boolean(r.external)}
         onNavigate={r.external ? undefined : onNavigate}
         onTrack={() => (r.key === "compare" ? (readerAnalytics.toolClicked(r.label.en, undefined, signedIn), readerAnalytics.compareOpened()) : readerAnalytics.toolClicked(r.label.en, r.view?.view === "mode" ? r.view.mode : undefined, signedIn))}
-        trailing={r.external ? <Icon name="external-link" size="1em" label={ui === "he" ? "נפתח בכרטיסייה חדשה" : "Opens in a new tab"} /> : undefined}
+        trailing={r.external ? <Icon name="external-link" size="small" label={ui === "he" ? "נפתח בכרטיסייה חדשה" : "Opens in a new tab"} /> : undefined}
       />
     ));
   // Old panel: the Resources section shows when any of its counts is non-zero or unknown.
@@ -163,7 +163,7 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
           key={e.sourceRef}
           label={e.title}
           contentLang={lang}
-          icon="file"
+          icon="file-text"
           color="var(--category-essay-links-green)"
           href={href_({ view: "texts", filter: `${e.title.en}|Essay` })}
           onNavigate={onNavigate}
@@ -187,7 +187,7 @@ export function ResourcesView({ hrefFor, summary, catalog, basePath, search = ""
           readerAnalytics.toolClicked(expanded ? "See Less" : "More", undefined, signedIn);
           setExpanded((v) => !v);
         }}>
-          <span className={styles.moreIcon}><Icon name="dots" size="1.4em" /></span>
+          <Icon name="ellipsis" />
           <InterfaceText en={expanded ? "See Less" : "More"} he={expanded ? "פחות" : "עוד"} />
         </button>
       ) : null}

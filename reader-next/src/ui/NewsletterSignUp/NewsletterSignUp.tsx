@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import { LangText } from "../LangText/LangText";
 import styles from "./NewsletterSignUp.module.css";
 
@@ -91,8 +92,8 @@ export function NewsletterSignUp({ subscribe, onSubscribed, isValidEmail, includ
   };
   const arrow = (
     <button type="button" className={styles.arrow} onClick={submit}>
-      {/* the old form's arrow is an <img alt="Submit">: its alt names the button */}
-      <img src="/icons/circled-arrow-right.svg" alt={t(T.submit)} />
+      {/* the arrow's name is the button's */}
+      <Icon name="circle-chevron-right" label={t(T.submit)} />
     </button>
   );
   return (

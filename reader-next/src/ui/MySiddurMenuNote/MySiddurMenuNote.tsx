@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import styles from "./MySiddurMenuNote.module.css";
 
 export interface MySiddurMenuNoteProps {
@@ -103,12 +104,12 @@ export function MySiddurMenuNote({ anchorSelector = '[aria-controls="mobile-nav"
         <p className={styles.title}>{he ? "הסידור שלך נשמר" : "Your siddur is saved"}</p>
         <p className={styles.sub}>
           {before}
-          <span className={styles.name}><span className={styles.icon} aria-hidden="true" /> {he ? "הסידור שלי" : "My Siddur"}</span>
+          <span className={styles.name}><Icon name="book-bookmark" color="default" className={styles.icon} /> {he ? "הסידור שלי" : "My Siddur"}</span>
           {after}
         </p>
       </div>
       <button type="button" className={styles.close} aria-label={he ? "סגירה" : "Close"} data-testid="my-siddur-menu-note-close" onClick={() => end("close_button")}>
-        <span className={styles.closeIcon} aria-hidden="true" />
+        <Icon name="x" />
       </button>
     </div>
   );

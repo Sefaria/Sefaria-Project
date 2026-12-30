@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { Icon } from "../Icon/Icon";
 import styles from "./AuthCard.module.css";
 
 export type AuthCardSize = "choose" | "login-email" | "register-email" | "message" | "default";
@@ -34,7 +35,7 @@ export function AuthCard({ heading, sub, onBack, backLabel = "Back", size = "def
     <div className={styles.card} data-size={size} data-auth-card="">
       {onBack ? (
         <button type="button" className={styles.back} onClick={onBack} aria-label={backLabel} data-auth-back="">
-          <img src="/auth/icons/arrow-left.svg" alt="" aria-hidden="true" />
+          <Icon name="arrow-left" size="large" />
         </button>
       ) : null}
       {heading || sub ? (

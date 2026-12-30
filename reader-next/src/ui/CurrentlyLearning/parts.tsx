@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type CSSPro
 import { withNext } from "~/lib/auth/utils";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { bookCategory, bookTitle, formatCount, formatDay, placeHref, placeInBook, type BookLookup, type RecentBook } from "~/lib/user/recent-books";
+import { Icon } from "../Icon/Icon";
 import { Button } from "../Button/Button";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { Link } from "../Link/Link";
@@ -67,7 +68,7 @@ export const HistoryIconButton = forwardRef<HTMLButtonElement, HistoryIconButton
       data-anl-element_value="history"
       {...props}
     >
-      <span className={cx(styles.clIcon, styles.clHistoryIcon)} aria-hidden="true" />
+      <Icon name="rotate-ccw-clock" size={place === "phone" ? "large" : "medium"} color="inherit" />
     </button>
   );
 });
@@ -110,7 +111,7 @@ export function CurrentlyLearningRow({ item, position, compact, clickEvent = "se
           </span>
         </span>
         <span className={styles.clRowArrow} aria-hidden="true">
-          <span className={cx(styles.clIcon, styles.clArrow)} aria-hidden="true" />
+          <Icon name="arrow-right" size="large" color="inherit" />
         </span>
       </Link>
     </li>
@@ -140,7 +141,7 @@ export function CurrentlyLearningCard({ item, position, lookup }: { item: Recent
         {...bookTags(item, lookup, position)}
       >
         <InterfaceText en="Continue" he="להמשיך" />
-        <span className={cx(styles.clIcon, styles.clArrow)} aria-hidden="true" />
+        <Icon name="arrow-right" color="inherit" />
       </Link>
     </li>
   );

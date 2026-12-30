@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { Link } from "../Link/Link";
 import { InterfaceMarkdown, TopicCard, type MaybeBilingual } from "./TopicCard";
@@ -305,7 +306,7 @@ export function ParashaCard({ parasha, reading, topicHref }: { parasha: ParashaC
           <span data-anl-link_type="open reader" data-anl-event="navto_topic:click">
             {reading ? (
               <div className={styles.readingLink}>
-                <img src="/icons/book.svg" className={styles.readingIcon} alt={he ? "סמל ספר" : "book icon"} />
+                <Icon name="book-open" className={styles.readingIcon} label={he ? "סמל ספר" : "book icon"} />
                 <Link href={`/${reading.url}`}>
                   <InterfaceText en={reading.ref.en} he={reading.ref.he} />
                 </Link>
@@ -463,7 +464,7 @@ export function TopicLandingSearch({
         <div className={styles.searchContainer}>
           <div className={styles.searchInputBox}>
             <span className={styles.searchButton} aria-hidden="true">
-              <img src="/icons/search_mdl.svg" alt="" />
+              <Icon name="search" />
             </span>
             <input
               className={styles.searchInput}
@@ -504,7 +505,7 @@ export function TopicLandingSearch({
                 onMouseEnter={() => setHighlight(i)}
                 onClick={() => choose(s.slug)}
               >
-                <img alt={he ? "נושא" : "Topic"} className={styles.suggestionIcon} src="/icons/iconmonstr-hashtag-1.svg" />
+                <Icon name="hash" className={styles.suggestionIcon} label={he ? "נושא" : "Topic"} />
                 <span className={styles.suggestionTitle}>{s.text}</span>{" "}
                 <span className={styles.suggestionPath}>&nbsp;{s.categoryText}</span>
               </div>

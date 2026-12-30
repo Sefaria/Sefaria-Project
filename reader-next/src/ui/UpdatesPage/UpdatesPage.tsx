@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
+import { Icon } from "../Icon/Icon";
 import styles from "./UpdatesPage.module.css";
 
 /** The About pages' list (sites/sefaria/site_settings.py ABOUT_SIDEBAR_PAGES), in its order. */
@@ -80,10 +81,7 @@ export function UpdateItem({ children, onDelete, deleteLabel }: { children: Reac
     <div className={styles.update}>
       {onDelete ? (
         <button type="button" className={styles.deleteButton} onClick={onDelete} aria-label={deleteLabel ?? "Delete"} title={deleteLabel ?? "Delete"}>
-          <svg viewBox="0 0 1536 1536" width="14" height="14" aria-hidden="true" focusable="false">
-            {/* Font Awesome 4's fa-times-circle */}
-            <path fill="currentColor" d="M1097 1079q0-26-19-45l-181-181 181-181q19-19 19-45 0-27-19-46l-90-90q-19-19-46-19-26 0-45 19L716 672 535 491q-19-19-45-19-27 0-46 19l-90 90q-19 19-19 46 0 26 19 45l181 181-181 181q-19 19-19 45 0 27 19 46l90 90q19 19 46 19 26 0 45-19l181-181 181 181q19 19 45 19 27 0 46-19l90-90q19-19 19-46zm439-311q0 209-103 385.5T1153 1433t-385 103-385.5-103T103 1153.5 0 768t103-385.5T382.5 103 768 0t385 103 280 280 103 385z" />
-          </svg>
+          <Icon name="trash" />
         </button>
       ) : null}
       {children}

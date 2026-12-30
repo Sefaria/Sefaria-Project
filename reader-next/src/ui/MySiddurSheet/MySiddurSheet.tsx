@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { initialSelection, nickname, nusachim, nusachValue, siddurValue, versionTestId, type SiddurBooks } from "~/lib/siddur/books";
 import { elementProps } from "~/lib/ui/element-props";
+import { Icon } from "../Icon/Icon";
 import { Button } from "../Button/Button";
 import styles from "./MySiddurSheet.module.css";
 
@@ -106,7 +107,7 @@ export function MySiddurSheet({ books, currentBook, loggedIn, leaving = false, o
         <div className={styles.header}>
           <h2 id="mySiddurTitle">{t("My Siddur", "הסידור שלי")}</h2>
           <button type="button" className={styles.close} aria-label={t("Close", "סגירה")} disabled={leaving} data-testid="my-siddur-close" onClick={() => close("close_button")}>
-            <span className={styles.closeIcon} aria-hidden="true" />
+            <Icon name="x" size="large" />
           </button>
         </div>
         <p className={styles.prompt}>{t("Choose your nusach", "בחירת נוסח")}</p>

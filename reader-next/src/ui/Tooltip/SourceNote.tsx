@@ -1,4 +1,5 @@
 import { Tooltip } from "./Tooltip";
+import { Icon } from "../Icon/Icon";
 import styles from "./SourceNote.module.css";
 
 export interface SourceNoteProps {
@@ -19,12 +20,7 @@ export function SourceNote({ note }: SourceNoteProps) {
     <Tooltip content={note} side="start" labels>
       {(props) => (
         <button type="button" className={styles.dots} {...props}>
-          {/* static/img/three-dots.svg: three filled circles */}
-          <svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" aria-hidden="true" focusable="false">
-            <circle cx="3" cy="12" r="3" />
-            <circle cx="12" cy="12" r="3" />
-            <circle cx="21" cy="12" r="3" />
-          </svg>
+          <Icon name="ellipsis" size="small" />
         </button>
       )}
     </Tooltip>

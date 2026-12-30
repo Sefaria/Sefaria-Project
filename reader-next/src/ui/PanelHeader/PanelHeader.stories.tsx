@@ -13,8 +13,8 @@ const meta = {
     title: "Genesis 1",
     subtitle: "Revised JPS, 2023",
     category: ["Tanakh", "Torah"],
-    start: <IconButton icon="close" label="Close" />,
-    end: <><IconButton icon="star" label="Save" /><IconButton icon="font-size" label="Text display options" /></>,
+    start: <IconButton icon="x" label="Close" />,
+    end: <><IconButton icon="star" label="Save" /><IconButton icon="letter-a" label="Text display options" /></>,
   },
 } satisfies Meta<typeof PanelHeader>;
 export default meta;

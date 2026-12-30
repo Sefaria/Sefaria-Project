@@ -40,8 +40,7 @@
   cursor: pointer;
   color: #121212;
 }
-.back img { width: 24px; height: 24px; display: block; }
-:dir(rtl) .back img, [dir="rtl"] .back img { transform: scaleX(-1); }
+.back svg { display: block; }
 
 .header { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
 .card[data-size="message"] .header { gap: 32px; }

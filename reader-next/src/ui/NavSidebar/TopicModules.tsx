@@ -1,5 +1,6 @@
 import { LIBRARY } from "~/lib/shell/links";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { Link } from "../Link/Link";
 import { SidebarModule } from "./NavSidebar";
@@ -108,7 +109,7 @@ export function SponsorADay() {
       />
       <br />
       <a className={`${styles.button} ${styles.auto}`} href={href} target="_blank" rel="noopener noreferrer">
-        <img src="/icons/heart.png" alt={he ? "סמל תרומה" : "donation icon"} />
+        <Icon name="heart" color="inverse" label={he ? "סמל תרומה" : "donation icon"} />
         <InterfaceText en="Sponsor A Day" he="הקדישו יום לימוד" />
       </a>
     </SidebarModule>
@@ -128,7 +129,7 @@ export function StudyCompanion() {
         data-anl-promotion_name="Parashah Email Signup - Topic TOC"
         href="https://learn.sefaria.org/weekly-parashah/"
       >
-        <img src="/icons/email-newsletter.svg" alt="Sign up for our weekly parashah study companion" />
+        <Icon name="mail" color="inverse" label="Sign up for our weekly parashah study companion" />
         <InterfaceText en="Sign Up" he="להרשמה" />
       </a>
     </SidebarModule>

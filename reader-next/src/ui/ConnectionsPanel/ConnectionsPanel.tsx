@@ -52,10 +52,10 @@ export function ConnectionsPanel({ title, back, onClose, actions, lang, onLang, 
         {actions}
         {onLang && lang ? (
           <button type="button" className={styles.langToggle} aria-label={toggleName} title={toggleName} onClick={() => onLang(lang === "en" ? "he" : "en")}>
-            <img src={lang === "en" ? "/img/aleph.svg" : "/img/aye.svg"} alt="" width={18} height={18} />
+            <Icon name={lang === "en" ? "alef" : "letter-a"} />
           </button>
         ) : null}
-        {onClose ? <IconButton icon="circle-close" label={he ? "סגירה" : "Close"} onClick={onClose} /> : null}
+        {onClose ? <IconButton icon="x" label={he ? "סגירה" : "Close"} onClick={onClose} /> : null}
       </div>
       <div className={styles.body} data-panel-body>
         {/* the sidebar's content language is lang2: ContentText inside follows it, whatever the interface language */}

@@ -19,7 +19,7 @@ export interface HeaderSearchProps {
   mobile?: boolean;
 }
 
-const ICON: Record<SuggestionType, IconName> = { search: "search", ref: "book", Collection: "file", TocCategory: "list", Topic: "hash", AuthorTopic: "pen", User: "user", Term: "scroll" };
+const ICON: Record<SuggestionType, IconName> = { search: "search", ref: "book-open", Collection: "layers", TocCategory: "layout-grid", Topic: "hash", AuthorTopic: "feather", User: "user", Term: "scroll-text" };
 const isHebrew = (s: string) => /[֐-׿]/.test(s);
 
 /**
@@ -133,7 +133,7 @@ export function HeaderSearch({ getSuggestions, onSmartSubmit, onSearch, onChoose
         searchBoxAnalytics.defocus(q);
       }}>
       <div className={styles.field} role="search" aria-label={he ? "חיפוש באתר" : "Site search"} data-focused={focused || undefined} data-keyboard-focus={(focused && keyboardFocus) || undefined}>
-        <button type="button" className={styles.btn} aria-label={he ? "חיפוש" : "Search"} onClick={submit}><img src="/icons/search_mdl.svg" alt="" width={18} height={18} /></button>
+        <button type="button" className={styles.btn} aria-label={he ? "חיפוש" : "Search"} onClick={submit}><Icon name="search" /></button>
         <input
           ref={input}
           className={styles.input}
@@ -160,7 +160,7 @@ export function HeaderSearch({ getSuggestions, onSmartSubmit, onSearch, onChoose
           }}
           onKeyDown={onKeyDown}
         />
-        {!he && !mobile ? <KeyboardLauncher inputRef={input} value={q} onChange={setQ} onEnter={submit} focused={focused} iconSrc="/icons/keyboard_mdl.svg" className={styles.keyboard} /> : null}
+        {!he && !mobile ? <KeyboardLauncher inputRef={input} value={q} onChange={setQ} onEnter={submit} focused={focused} className={styles.keyboard} /> : null}
       </div>
       <div id={`${id}-list`} role="listbox" aria-label={he ? "הצעות" : "Suggestions"} className={styles.dropdown} hidden={!open}>
         {groups.map((g) => (

@@ -5,7 +5,7 @@ import { IconButton } from "./IconButton";
 
 describe("IconButton", () => {
   it("is named by its label", () => {
-    render(<IconButton icon="close" label="Close panel" />);
+    render(<IconButton icon="x" label="Close panel" />);
     expect(screen.getByRole("button", { name: "Close panel" })).toBeInTheDocument();
   });
 
@@ -17,13 +17,13 @@ describe("IconButton", () => {
   });
 
   it("does not set aria-pressed for plain buttons", () => {
-    render(<IconButton icon="close" label="Close" />);
+    render(<IconButton icon="x" label="Close" />);
     expect(screen.getByRole("button")).not.toHaveAttribute("aria-pressed");
   });
 
   it("blocks clicks when disabled", async () => {
     const onClick = vi.fn();
-    render(<IconButton icon="close" label="Close" disabled onClick={onClick} />);
+    render(<IconButton icon="x" label="Close" disabled onClick={onClick} />);
     await userEvent.click(screen.getByRole("button"));
     expect(onClick).not.toHaveBeenCalled();
   });

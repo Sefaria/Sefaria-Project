@@ -1,0 +1,12 @@
+/* The design system's icons. The line weight is part of the drawing, so it scales with the size. */
+.icon { flex: none; }
+.small { width: var(--icon-small); height: var(--icon-small); }
+.medium { width: var(--icon-medium); height: var(--icon-medium); }
+.large { width: var(--icon-large); height: var(--icon-large); }
+/* :where() keeps the colours weightless, so a component's own class on the icon wins whatever the order of the sheets */
+:where(.muted) { color: var(--icon-muted); }
+:where(.default) { color: var(--icon-default); }
+:where(.inverse) { color: var(--icon-inverse); }
+:where(.error) { color: var(--icon-error); }
+@media (hover: hover) { :where(a, button:not(:disabled, [aria-disabled="true"])):where(:hover) > :where(.muted) { color: var(--icon-default); } }
+.flip:dir(rtl) { transform: scaleX(-1); }

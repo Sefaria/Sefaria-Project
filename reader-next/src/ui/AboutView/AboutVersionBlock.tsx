@@ -46,7 +46,7 @@ export function AboutVersionBlock({ version: v, urlRef, openHref, onOpen, select
         )}
         {onEdit ? (
           <button type="button" className={styles.edit} aria-label={`Edit ${title}`} onClick={onEdit}>
-            <Icon name="pencil" size="16px" />
+            <Icon name="pencil" size="small" />
           </button>
         ) : null}
       </h3>

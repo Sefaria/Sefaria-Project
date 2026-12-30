@@ -30,7 +30,7 @@ import { SplitView } from "~/ui/SplitView/SplitView";
 import type { SavedPosition } from "~/lib/reader/position-store";
 import { indexMetaQueryOptions } from "~/lib/text/commentary";
 import { TextColumnBanner } from "~/ui/TextColumnBanner/TextColumnBanner";
-import { MenuBars } from "~/ui/SiteHeader/SiteHeader";
+import { Icon } from "~/ui/Icon/Icon";
 import { rememberPlace } from "~/lib/reader/last-place";
 import { refToUrl } from "~/lib/ref/url";
 import { dismissBanner, openTransBannerApplies } from "~/lib/reader/translations-banner";
@@ -846,7 +846,7 @@ export function TextPanel({ panel, data, innerSizes, alone, first }: TextPanelPr
         start={
           <>
             <span className={styles.notPhone}><CloseTextButton label={override ? (he ? override.label.he : override.label.en) : alone ? (he ? "חזרה לספריה" : "Back to the library") : he ? "סגירת הטקסט" : "Close this text"} onClick={() => void closePanel()} /></span>
-            <span className={styles.onlyPhone}><span className={styles.phoneMenuBox}><button type="button" className={styles.phoneMenu} data-he={he || undefined} aria-label={he ? "תפריט" : "Menu"} title={he ? "תפריט" : "Menu"} aria-expanded={phoneMenuOpen} aria-controls="mobile-nav" data-noted={siddurNoteShown || undefined} onClick={() => setMobileMenuOpen(!phoneMenuOpen)}><MenuBars /></button><MySiddurMenuNoteHost /></span></span>
+            <span className={styles.onlyPhone}><span className={styles.phoneMenuBox}><button type="button" className={styles.phoneMenu} data-he={he || undefined} aria-label={he ? "תפריט" : "Menu"} title={he ? "תפריט" : "Menu"} aria-expanded={phoneMenuOpen} aria-controls="mobile-nav" data-noted={siddurNoteShown || undefined} onClick={() => setMobileMenuOpen(!phoneMenuOpen)}><Icon name="menu" size="large" /></button><MySiddurMenuNoteHost /></span></span>
           </>
         }
         end={

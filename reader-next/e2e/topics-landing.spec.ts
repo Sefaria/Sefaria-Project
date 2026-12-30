@@ -63,7 +63,7 @@ test.describe("the topic search", () => {
     await expect(options.first()).toContainText("Shabbat", { timeout: 15_000 });
     // the category path in grey after the title, from the topics TOC
     await expect(options.filter({ hasText: /^Shabbat\s+\(Jewish Calendar\)$/ })).toHaveCount(1);
-    await expect(options.first().getByRole("img", { name: "Topic" })).toHaveAttribute("src", "/icons/iconmonstr-hashtag-1.svg");
+    await expect(options.first().getByRole("img", { name: "Topic" })).toHaveAttribute("data-icon", "hash");
     const first = await options.first().getAttribute("data-anl-text");
     await box.press("Enter");
     // the topic page is this client's (since the topic page port): it opens in the app, then writes ?tab= (no sort from the landing),

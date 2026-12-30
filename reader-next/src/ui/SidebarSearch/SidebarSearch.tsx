@@ -62,7 +62,7 @@ export function SidebarSearch({ query = "", onSearch, results, loading, loadingM
     <div className={styles.view}>
       <form role="search" className={styles.search} onSubmit={submit}>
         <button type="submit" className={styles.searchButton} aria-label={hebrew ? "חיפוש" : "Search"}>
-          <Icon name="search" size="18px" />
+          <Icon name="search" />
         </button>
         <input ref={input} id={id} type="search" value={value} maxLength={MAX_QUERY_LENGTH} onChange={(e) => setValue(e.target.value)} placeholder={label} aria-label={label} title={label} dir="auto" />
         {/* always shown, as in the old sidebar box (the header's shows only while its box has focus) */}
@@ -122,7 +122,7 @@ function Result({ hit, hrefFor, onOpen, hebrew, nested }: Pick<SidebarSearchProp
         <>
           <button type="button" className={styles.more} data-open={shown} aria-expanded={shown} onClick={() => setShown((v) => !v)}>
             <InterfaceText en={`${n} more version${n > 1 ? "s" : ""}`} he={`${n} ${n > 1 ? "גרסאות נוספות" : "גרסה נוספת"}`} />
-            <Icon name="chevron-down" className={styles.caret} size="0.9em" />
+            <Icon name="chevron-down" className={styles.caret} size="small" />
           </button>
           {shown ? (
             <div className={styles.nested}>

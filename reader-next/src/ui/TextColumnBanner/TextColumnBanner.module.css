@@ -7,8 +7,6 @@
 .buttons { display: flex; gap: 8px; }
 .buttons button { padding: 5px 11px; font-size: 16px; color: #666; background: #fff; border-radius: 6px; height: auto; min-height: 29px; }
 .close { position: absolute; inset-inline-end: calc(var(--_side) - 11px); inset-block-start: 50%; transform: translateY(-50%); }
-.close button { color: #bbb; }
-.close svg { width: 24px; height: 24px; }
 /* A phone (sefaria.org's .singlePanel .readerControlsInner, measured 2026-11-18 at 375 and 320): 15px sides, the message first and
    taking the room, the button at its narrowest ("Go to / translations" on two lines, 118px at 375) 10px after it, the × at the
    end; the button ran on one line under the × here */

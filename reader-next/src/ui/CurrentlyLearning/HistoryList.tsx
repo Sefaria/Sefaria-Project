@@ -5,6 +5,7 @@ import type { BookLookup, RecentBooks } from "~/lib/user/recent-books";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { Popover } from "../Popover/Popover";
 import { AllHistoryLink, CurrentlyLearningRow, EmptySlot, EmptyStateMessage, HistoryIconButton, HistoryOffNote, LoadError, Message, SampleRows, SignInLinks, cx, type HistoryIconButtonProps } from "./parts";
+import { Icon } from "../Icon/Icon";
 import styles from "./CurrentlyLearning.module.css";
 
 /** How many texts the desktop drop-down shows (the drawer shows as many as fit). */
@@ -215,7 +216,7 @@ function HistoryDrawer({ onClose, children }: { onClose: () => void; children: R
             <InterfaceText en="Currently Learning" he="בלימוד כעת" />
           </h2>
           <button type="button" className={styles.clDrawerClose} aria-label={lang === "hebrew" ? "סגירה" : "Close"} onClick={onClose}>
-            <span aria-hidden="true">×</span>
+            <Icon name="x" size="large" />
           </button>
         </div>
         {children}

@@ -26,7 +26,7 @@
 .globe .languageToggle a:hover { background-color: var(--sefaria-color-border-light); }
 .globe .languageToggle a::before { content: ""; width: 0; padding: 0 15px; }
 .globe .languageToggle a[aria-current="true"]::before { display: none; }
-.check { flex: none; box-sizing: content-box; width: 13px; height: 13px; padding: 0 8px; color: var(--sefaria-color-text-dark-grey); }
+.check { margin-inline: 8px; }
 
 /* the module switcher: the Sefaria logo, then Library / Voices / Developers with their dots, 15px around each, no gaps */
 .modules .separator { margin-block: 0; }

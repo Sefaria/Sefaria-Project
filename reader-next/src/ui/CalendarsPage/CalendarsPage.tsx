@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { CalendarListing } from "~/lib/library/calendars";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { Link } from "../Link/Link";
 import { NavPage } from "../NavPage/NavPage";
@@ -71,7 +72,7 @@ export function CalendarCard({ listing }: { listing: CalendarListing }) {
       <div className={styles.readings}>
         {listing.readings.map((r, i) => (
           <div className={styles.reading} key={`${i}:${r.href}`}>
-            <img src="/icons/book.svg" className={styles.icon} alt={he ? "סמל ספר" : "book icon"} />
+            <Icon name="book-open" className={styles.icon} label={he ? "סמל ספר" : "book icon"} />
             <Link href={r.href}>
               <InterfaceText en={r.text.en} he={r.text.he} />
             </Link>

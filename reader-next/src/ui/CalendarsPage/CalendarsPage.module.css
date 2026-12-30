@@ -23,7 +23,7 @@
 .reading [lang="he"] { font-family: var(--global-font-family-serif-he); }
 .reading a { font-family: var(--global-font-family-serif-en); color: inherit; text-decoration: none; }
 .reading a:hover { text-decoration: underline; }
-.icon { width: 18px; height: 18px; margin-block-start: 2px; margin-inline-end: 10px; vertical-align: middle; }
+.icon { margin-block-start: 2px; margin-inline-end: 10px; vertical-align: middle; }
 .description { margin-inline-end: 20px; font-family: var(--global-font-family-sans-en); font-size: 14px; line-height: 18px; color: var(--sefaria-color-text-dark-grey); }
 /* Hebrew interface: the old `.int-he { font-size: 122% }` on a 24px line (`.hebrew .navBlockDescription`) */
 .description [lang="he"] { font-family: var(--global-font-family-sans-he); font-size: 122%; line-height: 24px; }

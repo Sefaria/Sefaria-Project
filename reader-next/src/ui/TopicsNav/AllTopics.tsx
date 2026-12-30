@@ -1,4 +1,5 @@
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { Link } from "../Link/Link";
 import styles from "./TopicsNav.module.css";
@@ -26,7 +27,7 @@ export function TopicFilterBox({ value, onChange }: { value: string; onChange: (
   const he = useInterfaceLang() === "hebrew";
   return (
     <div className={styles.filterBox}>
-      <img className={styles.filterIcon} src="/icons/iconmonstr-magnifier-2.svg" alt={he ? "חפש נושאים" : "Search topics"} />
+      <Icon name="search" label={he ? "חפש נושאים" : "Search topics"} />
       <input
         className={styles.filterInput}
         lang={he ? "he" : "en"}
@@ -38,7 +39,7 @@ export function TopicFilterBox({ value, onChange }: { value: string; onChange: (
       {value.length ? (
         <div className={styles.filterReset} onClick={() => onChange("")} onKeyDown={(e) => (e.key === "Enter" ? onChange("") : undefined)} role="button" tabIndex={0} aria-label={he ? "איפוס מסנן נושאים" : "Reset topic filter"}>
           <InterfaceText en="Reset" he="איפוס" />
-          <img className={styles.filterResetIcon} src="/icons/circled-x.svg" alt={he ? "איפוס מסנן" : "Reset filter"} />
+          <Icon name="circle-x" className={styles.filterResetIcon} label={he ? "איפוס מסנן" : "Reset filter"} />
         </div>
       ) : null}
     </div>

@@ -177,7 +177,7 @@ function Item({ item, onOpenRef, placeKey, text, code, level }: { item: TocItem 
         <div className={styles.group}>
           <button type="button" className={styles.groupTitle} lang={code} dir={dirFor(code)} aria-expanded={!collapsed} onClick={() => setCollapsed((c) => !c)}>
             {title}
-            <Icon name="chevron-down" className={styles.chevron} data-open={!collapsed} size="0.6em" />
+            <Icon name="chevron-down" className={styles.chevron} data-open={!collapsed} size="small" />
           </button>
           {body}
         </div>

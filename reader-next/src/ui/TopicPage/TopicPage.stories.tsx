@@ -79,7 +79,7 @@ export const Header: Story = {
     const learn = canvasElement.querySelector<HTMLAnchorElement>('[data-anl-event="learn_more_click:click"]')!;
     await expect(learn).toBeInTheDocument();
     await expect(learn).not.toBeVisible();
-    await userEvent.hover(canvasElement.querySelector('img[data-anl-event="ai_marker_hover:mouseover"]')!);
+    await userEvent.hover(canvasElement.querySelector('[data-anl-event="ai_marker_hover:mouseover"]')!);
     await waitFor(() => expect(learn).toBeVisible()); // it fades in over 0.5s
   },
 };

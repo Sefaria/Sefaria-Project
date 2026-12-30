@@ -7,11 +7,11 @@
   border: 0;
   border-radius: var(--sefaria-radius-round);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--icon-muted);
   font: inherit;
   cursor: pointer;
 }
-.iconButton:hover:not([aria-disabled="true"]) { background: var(--surface-subtle); color: var(--text-primary); }
+.iconButton:hover:not([aria-disabled="true"]) { color: var(--icon-default); }
 .iconButton[aria-pressed="true"] { color: var(--action-primary); }
 .iconButton[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .sm { width: 32px; height: 32px; }

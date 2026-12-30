@@ -1,6 +1,7 @@
 import { readerAnalytics } from "~/lib/analytics/reader";
 import { useState, type ReactNode } from "react";
 import { InterfaceLangProvider, useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import styles from "./ContentLanguage.module.css";
 
 /**
@@ -23,7 +24,7 @@ export function ContentLanguage({ children }: { children: ReactNode }) {
           readerAnalytics.languageToggled(hebrew ? "english" : "hebrew");
           setHebrew((h) => !h);
         }}>
-          <img src={hebrew ? "/img/aye.svg" : "/img/aleph.svg"} alt="" width={18} height={18} />
+          <Icon name={hebrew ? "letter-a" : "alef"} />
         </button>
         {children}
       </div>

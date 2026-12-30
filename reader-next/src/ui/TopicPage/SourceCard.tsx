@@ -3,6 +3,7 @@ import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { LangText } from "../LangText/LangText";
 import { Link } from "../Link/Link";
 import type { BilingualText, MaybeBilingual } from "./TopicPage";
+import { Icon } from "../Icon/Icon";
 import styles from "./TopicPage.module.css";
 
 export type CardLanguage = "english" | "hebrew" | "bilingual";
@@ -99,6 +100,7 @@ export function SourceCard({ analytics, visible, intro, color, href, citation, t
                 <div className={styles.colorBar} style={bar}>
                   <div className={styles.descBlock}>
                     <div className={styles.storyTitle}>
+                      <Icon name="chevron-down" size="small" className={styles.storyArrow} />
                       <div className={styles.storyTitleText}>
                         <InterfaceText en={intro.title.en} he={intro.title.he} />
                       </div>

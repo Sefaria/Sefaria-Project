@@ -262,7 +262,7 @@ describe("SiteHeader: My Siddur in the phone menu", () => {
     render(<SiteHeader next="/" search={STUB_SEARCH} mySiddur={{ href: "/Siddur_Sefard,_Upon_Arising,_Modeh_Ani" }} />);
     const link = screen.getByTestId("my-siddur-menu-link");
     expect(link).toHaveAttribute("href", "/Siddur_Sefard,_Upon_Arising,_Modeh_Ani");
-    expect(link.querySelector("img")).toHaveAttribute("src", "/icons/book-bookmark.svg");
+    expect(link.querySelector("svg")).toHaveAttribute("data-icon", "book-bookmark");
     expect(mobileLinks().slice(0, 3)).toEqual(["Texts", "My Siddur", "Topics"]);
   });
   it("in Hebrew", () => {

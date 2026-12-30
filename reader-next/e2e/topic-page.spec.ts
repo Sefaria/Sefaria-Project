@@ -387,7 +387,7 @@ test.describe("the Hebrew interface on a phone", () => {
 test.describe("the topic page's analytics", () => {
   test("the funnel, the sort, the filter box and the language choice send the old GA4 events with their parameters", async ({ page }) => {
     await open(page, "/topics/moses?sort=Relevance&tab=sources");
-    await page.getByRole("button", { name: "Filter and sort" }).locator("img").click();
+    await page.getByRole("button", { name: "Filter and sort" }).locator("svg").click();
     await expect.poll(() => anlEvents(page, "filter")).toContainEqual(expect.objectContaining({ text: "Relevance", project: "topics", panel_category: "biblical-figures" }));
     await page.getByRole("button", { name: "Chronological" }).click();
     await expect.poll(() => anlEvents(page, "sort_by")).toContainEqual(expect.objectContaining({ text: "Chronological", from: "Relevance", to: "Chronological" }));
@@ -409,7 +409,7 @@ test.describe("the topic page's analytics", () => {
     await expect(feedback).toHaveAttribute("href", "https://sefaria.formstack.com/forms/ai_feedback_form");
     await expect(feedback).toHaveAttribute("data-anl-text", "feedback");
     await expect(learn).toBeHidden();
-    await page.locator('img[data-anl-event="ai_marker_hover:mouseover"]').hover();
+    await page.locator('[data-anl-event="ai_marker_hover:mouseover"]').hover();
     await expect(learn).toBeVisible();
     await expect(page.getByText("Some of the text on this page has been AI generated.")).toBeVisible();
   });

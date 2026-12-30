@@ -111,7 +111,7 @@ export function NotesView({ notes, onSave, onDelete, allNotesHref }: NotesViewPr
               {notes.map((n) => (
                 <li key={n._id} className={styles.note}>
                   <button type="button" className={styles.editNoteButton} aria-label={t("Edit Note", "עריכת הערה")} title={t("Edit Note", "עריכת הערה")} onClick={() => startEdit(n)}>
-                    <Icon name="edit" size="20px" />
+                    <Icon name="pencil" />
                   </button>
                   <span className={styles.noteContent} dangerouslySetInnerHTML={{ __html: noteHtml(n.text) }} />
                 </li>
