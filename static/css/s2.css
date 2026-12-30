@@ -1215,11 +1215,13 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   text-align: center;
   padding: 0 6px 4px;
 }
-.textColumn .loadingMessage.base.prev {
-  margin: 70px 0 0 0;
+.textColumn .scrollPlaceholder.prev {
+  height: 93px;
 }
-.textColumn .loadingMessage.base.next {
+.textColumn .scrollPlaceholder.next {
   margin: 30px 0 70px;
+  padding-bottom: var(--spacing-xsmall);
+  min-height: 19px;
   height: calc(100% - 128px);  /* The 128px here appears to be the minimum needed to keep a line on the screen when scrolling passes loaded content) */
 }
 .textColumn .textRange.loading + .textRange.loading {
@@ -1883,29 +1885,19 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
 }
 
 .ai-info-first-message {
-  border-bottom-color: rgb(204, 204, 204);
-  border-bottom-style: solid;
-  border-bottom-width: 0.833333px;
   color: var(--dark-grey);
   cursor: default;
   font-size: 14px;
   font-style: normal;
   font-weight: 400;
   line-height: 18px;
-  padding-bottom: 6px;
-  padding-left: 12px;
-  padding-right: 12px;
-  padding-top: 12px;
+  padding: 12px;
 }
 .ai-info-first-message* {
   font-family: "Roboto", "Helvetica Neue", Helvetica, sans-serif;
 }
 .ai-info-messages-box a{
   color: #4B71B7;
-}
-.ai-info-messages-box .ai-info-messages-hr {
-  margin-top: 0px;
-  margin-bottom: 0px;
 }
 .ai-info-messages-box *{
   font-family: "Roboto", "Helvetica Neue", Helvetica, sans-serif;
@@ -1920,16 +1912,6 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
 }
 .guideHeader .ai-info-tooltip .ai-info-icon {
   margin-top: 5px;
-}
-.ai-info-last-message {
-  align-items: center;
-  display: flex;
-  line-height: 18px;
-  color: var(--dark-grey);
-  font-family: "Roboto", "Heebo", "Helvetica Neue", Ariel, sans-serif;
-  padding: 2px 12px 2px 12px;
-  font-size: 14px;
-  height: 23px;
 }
 .ai-message {
   z-index: 1;
@@ -6574,13 +6556,6 @@ big {
     top: 47px;
     left: -50px;
 }
-/* Touch screens: a tap that closes the history drawer over the "A" leaves its tooltip on */
-@media (hover: none) {
-  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::before,
-  .rightButtons:has(.clHeaderButton) .readerOptionsTooltip.tooltip-toggle::after {
-    display: none;
-  }
-}
 .rightButtons .readerOptions {
   vertical-align: middle;
 }
@@ -7822,6 +7797,57 @@ But not to use a display block directive that might break continuous mode for ot
 .connectionsPanelHeader .languageToggle img {
   vertical-align: middle;
   margin-top: -2px;
+}
+/* The close button of the Resources panel on mobile web (ConnectionsPanelHeader) */
+.connectionsPanelClose {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: var(--spacing-xsmall); /* right in English, left in Hebrew */
+  transform: translateY(-50%);
+  width: 44px; /* minimum touch target */
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--icon-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* the icon darkens instead */
+}
+.connectionsPanelClose:active {
+  color: var(--icon-default);
+}
+@media (hover: hover) {
+  .connectionsPanelClose:hover {
+    color: var(--icon-default);
+  }
+}
+.connectionsPanelClose:focus-visible {
+  outline: var(--border-width-thick) solid var(--border-strong);
+  outline-offset: calc(-1 * var(--spacing-xsmall));
+}
+/* The icon is a mask so it takes the button's color. The X nearly fills its file, so 14px draws it at
+   the size of an 18px Lucide icon. */
+.connectionsPanelClose::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: url("/static/icons/lucide_x.svg") center/contain no-repeat;
+  mask: url("/static/icons/lucide_x.svg") center/contain no-repeat;
+}
+/* Keeps the row of category filters from running under the close button: its 48px, less the header's
+   15px padding. The side is physical because the row takes the direction of the content language, while
+   the button follows the interface. Padding the whole header instead would push the centered
+   "Resources" title off center. */
+.interface-english .singlePanel .connectionsHeader .recentFilterSet.topFilters {
+  margin-right: 33px;
+}
+.interface-hebrew .singlePanel .connectionsHeader .recentFilterSet.topFilters {
+  margin-left: 33px;
 }
 .connectionsPanel .flashMessage {
   font-size: 18px;
@@ -13782,10 +13808,13 @@ cursor: pointer;
   width: 140px;
   z-index: 1;
 }
-/*Triggering the transition*/
-.tooltip-toggle:hover::before, .tooltip-toggle:hover::after {
-  opacity: 1;
-  transition: all 0.75s ease;
+/* Triggering the transition. Only on devices that really hover: a touch browser keeps :hover on
+   whatever is under the last tap, so an ungated tooltip would show after a tap and stay. */
+@media (hover: hover) {
+  .tooltip-toggle:hover::before, .tooltip-toggle:hover::after {
+    opacity: 1;
+    transition: all 0.75s ease;
+  }
 }
 .largeFollowButton {
   display: inline-flex;

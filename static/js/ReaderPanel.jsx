@@ -936,7 +936,7 @@ class ReaderPanel extends Component {
           webPagesFilter={this.state.webPagesFilter}
           setWebPagesFilter={this.setWebPagesFilter}
           nodeRef={this.state.nodeRef}
-          closeConectionsInPanel={this.closeConnectionsInPanel}
+          closeConnectionsInPanel={this.closeConnectionsInPanel}
           handleSheetClick={this.handleSheetClick}
           openNav={this.openMenu.bind(null, 'navigation')}
           editNote={this.editNote}

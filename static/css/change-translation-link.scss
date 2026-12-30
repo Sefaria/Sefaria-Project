@@ -76,8 +76,10 @@
       }
 
       // Can be hovered without disappearing (WCAG 1.4.13)
-      &.tooltip-toggle:hover::before {
-        pointer-events: auto;
+      @media (hover: hover) {
+        &.tooltip-toggle:hover::before {
+          pointer-events: auto;
+        }
       }
 
       // The whole line: category attribution and version title

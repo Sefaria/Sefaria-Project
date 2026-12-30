@@ -20,6 +20,7 @@ that is not a key stays plain text.
 | `When I open the Voices page {path}`                      | Go to a path on Voices, e.g. `"/topics"`         |
 | `When I click the {name} link`                            | Click a link by its visible name                 |
 | `When I click the {name} button`                          | Click a button by its visible name               |
+| `When I press Escape`                                     | Press the Escape key                             |
 | `Then I see {text}` / `And then I see {text}`             | Some text is visible on the page                 |
 | `Then I do not see {text}`                                | That text is not on the page                     |
 | `Then I see a {name} link` / `Then I see a {name} button` | A link or button with that name is visible       |
