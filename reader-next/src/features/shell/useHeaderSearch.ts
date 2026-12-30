@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { nameQueryOptions, outcomeOf, repairQuery, suggestionsFrom } from "~/lib/search/autocomplete";
 import { refToUrl } from "~/lib/ref/url";
+import { loadPage, navigateInApp } from "~/lib/routing/in-app";
 import { toRouterLocation } from "../shared/RouterLink";
 import type { HeaderSearchProps } from "~/ui/SiteHeader/HeaderSearch";
 import { libraryHref, useSiteHost } from "~/lib/routing/library-href";
@@ -23,8 +24,8 @@ export function useHeaderSearch(): Omit<HeaderSearchProps, "mobile"> {
   const host = useSiteHost();
   return useMemo(() => {
     const go = (href: string) => {
-      if (/^https?:/.test(href)) window.location.assign(href);
-      else void router.navigate(toRouterLocation(href) as never);
+      if (/^https?:/.test(href)) loadPage(href);
+      else navigateInApp(router, toRouterLocation(href));
     };
     const search = (q: string) => {
       // the search page's funnel starts with source "nav_bar" (the old showSearch)

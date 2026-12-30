@@ -256,10 +256,6 @@ export class LibraryAssistantSettingsPage extends HelperBase {
     await expect(this.button(buttonName, this.dialog)).toBeFocused({ timeout: t(5000) });
   }
 
-  async pressEscape(): Promise<void> {
-    await this.page.keyboard.press('Escape');
-  }
-
   async expectDialogClosed(): Promise<void> {
     await expect(this.dialog).toHaveCount(0, { timeout: t(5000) });
   }
