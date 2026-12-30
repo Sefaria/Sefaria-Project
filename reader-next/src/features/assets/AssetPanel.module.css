@@ -13,9 +13,10 @@
 .video { flex: 0 0 auto; border-block-end: 1px solid var(--sefaria-color-border); }
 .videoPlayer { height: clamp(200px, 31vh, 330px); }
 .videoPlayer iframe { width: 100%; height: 100%; border: 0; display: block; }
-.videoTools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px; font-size: 12px; }
+.videoTools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 24px; font-size: 12px; } /* 24px: clear of the link badge on the panel's edge */
 .videoTools button, .videoLoad { min-height: 44px; border: 1px solid var(--sefaria-color-border); border-radius: 6px; background: var(--sefaria-color-surface); color: var(--sefaria-color-text-primary); padding: 6px 12px; cursor: pointer; }
 .videoLoad { display: block; margin: 12px auto; }
+.videoLink { display: inline-flex; align-items: center; min-height: 44px; flex: 0 0 auto; color: var(--sefaria-color-text-primary); text-decoration: underline; }
 .warning {
   margin: 0;
   padding: 8px 16px;

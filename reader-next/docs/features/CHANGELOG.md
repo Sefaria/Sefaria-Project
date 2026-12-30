@@ -4,6 +4,12 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-30 — a switch for the video above an asset
+
+### Changed
+
+- **SHL-093** The YouTube player above an asset is a lab, `asset_video`, instead of four hostnames in the code: still on by default on those hosts, off everywhere else, and switched for a site by remote config `feature.reader.labs.asset_video`. Where it is off, an asset that asks for a video gets a line and a link to it on YouTube. Removed and non-embeddable videos have their own messages. See [the document](../ASSET_VIDEO_EXPERIMENT.md).
+
 ## 2026-12-27 — Currently Learning
 
 The old client's Currently Learning (Sefaria-Project master `33b40c2b54`). Applied by `tools/apply_2026_12_27_currently_learning.py`.

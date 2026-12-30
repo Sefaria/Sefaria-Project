@@ -57,4 +57,15 @@ describe("labs", () => {
     expect(labEnabled("social", { "feature.reader.labs.social": false }, ["social"], ["social"])).toBe(false);
     expect(labEnabled("social", { "feature.reader.labs.social": true }, [], [])).toBe(true);
   });
+
+  // @feature SHL-093
+  it("asset_video: a switch of its own, off by default, on by default only where the caller says so, and remote config wins both ways", () => {
+    const key = labKey("asset_video");
+    expect(key).toBe("feature.reader.labs.asset_video");
+    expect(parseLabs("linked_panels")).not.toContain("asset_video");
+    expect(labEnabled("asset_video", { "feature.reader.labs.linked_panels": true }, ["linked_panels"])).toBe(false);
+    expect(labEnabled("asset_video", {}, [], undefined, true)).toBe(true);
+    expect(labEnabled("asset_video", { [key]: false }, ["asset_video"], undefined, true)).toBe(false);
+    expect(labEnabled("asset_video", { [key]: true }, [], undefined, false)).toBe(true);
+  });
 });
