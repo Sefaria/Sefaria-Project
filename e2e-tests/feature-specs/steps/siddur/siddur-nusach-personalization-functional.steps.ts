@@ -267,12 +267,11 @@ Then('I see the table of contents of {string}', async ({ visitor }, name: string
 
 // ---- The page header and the text display settings ------------------------------------------------
 
-Then('the page header has the usual bookmark and text display buttons', async ({ visitor }) => {
+Then('the page header has the usual text display button', async ({ visitor }) => {
   const my = await mySiddur(visitor);
   await my.waitForReader();
-  await expect(my.bookmarkButton).toBeVisible({ timeout: t(15000) });
-  await expect(my.displaySettingsButton).toBeVisible();
-  await expect(my.page.locator('.mySiddurSettingsButton')).toHaveCount(0);
+  await expect(my.displaySettingsButton).toBeVisible({ timeout: t(15000) });
+  await expect(my.settingsButton).toHaveCount(0);
 });
 
 Then('the page header has the siddur settings button', async ({ visitor }) => {
