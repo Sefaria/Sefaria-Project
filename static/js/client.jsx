@@ -7,8 +7,9 @@ import ReactDOM from 'react-dom';
 import DjangoCSRF from './lib/django-csrf';
 const SefariaReact = require('./ReaderApp');
 import * as Sentry from '@sentry/react';
+import { addVisitorDetails } from './sefaria/visitorDetails';
 
-$(function () {
+$(async function () {
   // no_applink (see sefaria/utils/views_utils.py) is a one-hop marker; strip it so a
   // bookmarked/shared copy of this URL doesn't keep it forever.
   const url = new URL(window.location.href);
@@ -29,6 +30,10 @@ $(function () {
       replaysSessionSampleRate: remoteConfig?.sentry?.replaysSessionSampleRate || 0.0,
       replaysOnErrorSampleRate: remoteConfig?.sentry?.replaysOnErrorSampleRate || 0.0,
     });
+  }
+
+  if (window.visitorDetails) {
+    await addVisitorDetails(window.visitorDetails, DJANGO_VARS.props);
   }
 
   let container = document.getElementById('s2');

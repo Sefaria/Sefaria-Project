@@ -115,6 +115,21 @@ class LocationSettingsMiddleware(MiddlewareMixin):
         request.diaspora = request.country_code != "il"
 
 
+def suggest_translation_language(request, profile=None):
+    """
+    A translation language to suggest by the reader's country, or None if they already chose one or saw a suggestion.
+    """
+    settings_ = profile.settings if profile is not None else {}
+    for key in ("translation_language_preference", "translation_language_preference_suggested"):
+        if settings_.get(key) or request.COOKIES.get(key):
+            return None
+    supported = set(SITE_SETTINGS["SUPPORTED_TRANSLATION_LANGUAGES"])
+    for lang in get_lang_codes_for_territory(request.headers.get("cf-ipcountry", None)):
+        if lang in supported:
+            return lang if lang != "en" else None  # dont ever suggest English to our users
+    return None
+
+
 class LanguageSettingsMiddleware(MiddlewareMixin):
     """
     Determines Interface and Content Language settings for each request.
@@ -230,20 +245,6 @@ class LanguageSettingsMiddleware(MiddlewareMixin):
         translation_language_preference = (
             profile is not None and profile.settings.get("translation_language_preference", None)
         ) or request.COOKIES.get("translation_language_preference", None)
-        langs_in_country = get_lang_codes_for_territory(request.headers.get("cf-ipcountry", None))
-        translation_language_preference_suggestion = None
-        trans_lang_pref_suggested = (
-            profile is not None and profile.settings.get("translation_language_preference_suggested", False)
-        ) or request.COOKIES.get("translation_language_preference_suggested", False)
-        if translation_language_preference is None and not trans_lang_pref_suggested:
-            supported_translation_langs = set(SITE_SETTINGS["SUPPORTED_TRANSLATION_LANGUAGES"])
-            for lang in langs_in_country:
-                if lang in supported_translation_langs:
-                    translation_language_preference_suggestion = lang
-                    break
-        if translation_language_preference_suggestion == "en":
-            # dont ever suggest English to our users
-            translation_language_preference_suggestion = None
 
         # VERSION PREFERENCE
         from urllib.parse import unquote
@@ -260,7 +261,7 @@ class LanguageSettingsMiddleware(MiddlewareMixin):
         request.interfaceLang = interface
         request.contentLang = content
         request.translation_language_preference = translation_language_preference
-        request.translation_language_preference_suggestion = translation_language_preference_suggestion
+        request.translation_language_preference_suggestion = suggest_translation_language(request, profile)
 
         translation.activate(request.LANGUAGE_CODE)
 

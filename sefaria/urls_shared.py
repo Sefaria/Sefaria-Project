@@ -122,6 +122,7 @@ shared_patterns = [
     path("api/preview/<path:title>", reader_views.text_preview_api),
     path("api/terms/<path:name>", reader_views.terms_api),
     path("api/calendars/next-read/<path:parasha>", reader_views.parasha_next_read_api),
+    path("api/visitor-details", reader_views.visitor_details_api),
     re_path(r"^api/calendars/?$", reader_views.calendars_api),
     re_path(r"^api/calendars/topics/parasha/?$", reader_views.parasha_data_api),
     re_path(r"^api/calendars/topics/holiday/?$", reader_views.seasonal_topic_api),

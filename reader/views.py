@@ -27,6 +27,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.views import redirect_to_login
 from django.core.mail import EmailMultiAlternatives
 from django.http import FileResponse, Http404, QueryDict
+from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import Resolver404, resolve
@@ -36,6 +37,7 @@ from django.utils.encoding import iri_to_uri
 from django.utils.html import escape, strip_tags
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_deny
 from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie, requires_csrf_token
 from django_hosts.resolvers import get_host
@@ -153,6 +155,7 @@ from sefaria.system.exceptions import (
     NoVersionFoundError,
     PartialRefInputError,
 )
+from sefaria.system.middleware import suggest_translation_language
 from sefaria.utils.calendars import (
     get_all_calendar_items,
     get_keyed_calendar_items,
@@ -394,6 +397,23 @@ def requested_chatbot_version(request):
     return chatbot_version if is_int(chatbot_version) else None
 
 
+def is_shared_page(request):
+    """Whether Varnish will serve this response to other readers too, so it can't have a reader's own details."""
+    return getattr(request, "is_shared_page", False)
+
+
+@never_cache
+def visitor_details_api(request):
+    """What a page shared between readers leaves out. The browser adds it to the page (client.jsx)."""
+    return jsonResponse(
+        {
+            "csrfToken": get_token(request),
+            "countryCode": request.country_code,
+            "translation_language_preference_suggestion": suggest_translation_language(request),
+        }
+    )
+
+
 def base_props(request):
     """
     Returns a dictionary of props that all App pages get based on the request
@@ -494,6 +514,10 @@ def base_props(request):
             "appVersion": APP_VERSION,
         }
     )
+
+    if is_shared_page(request):
+        # The browser gets these from visitor_details_api
+        user_data.update({"countryCode": None, "translation_language_preference_suggestion": None})
 
     chatbot_version = requested_chatbot_version(request)
 
@@ -1691,8 +1715,10 @@ def _get_user_calendar_params(request):
     return {"diaspora": request.diaspora, "custom": custom}
 
 
-@ensure_csrf_cookie
 def texts_list(request):
+    # Set only by Varnish, for readers who have no login and no settings cookies (varnish-config.yaml).
+    # base.html then leaves out the CSRF token, which would also set a cookie.
+    request.is_shared_page = "X-Shared-Page" in request.headers and not request.user.is_authenticated
     title = get_page_title("", module=request.active_module, page_type=PageTypes.HOME)
     desc = _(
         "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, Midrash, commentaries and more."

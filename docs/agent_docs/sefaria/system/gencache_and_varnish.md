@@ -33,6 +33,10 @@ Coordinates cache invalidation across multiple application server instances and 
 - **`purge_url(url)`**: Sends an HTTP `PURGE` request to the Varnish frontend. Used for targeted invalidation of specific URLs. Returns the HTTP response; logs errors on non-200 status.
 - Both functions are wrapped with `@graceful_exception` to prevent Varnish errors from crashing the application.
 
+### The shared home page
+
+Varnish serves `/texts` for one minute (`helm-chart/sefaria/templates/configmap/varnish-config.yaml`) to readers who have no login and no settings cookies: one copy per host and per mobile/desktop. It marks the request with `X-Shared-Page`, and Django then leaves out the CSRF token, the country and the translation language suggestion; the browser gets them from `/api/visitor-details` (`static/js/sefaria/visitorDetails.js`). A new cookie that changes the page must be added to the list in the VCL (`reader/tests/home_page_cache_test.py` checks it), and a new prop that differs between readers must go through `/api/visitor-details`.
+
 ### varnish/wrapper.py -- Varnish Invalidation
 
 - **`invalidate_ref(oref, lang, version, purge)`**: The primary invalidation function called when text content changes.

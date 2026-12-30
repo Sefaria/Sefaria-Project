@@ -37,6 +37,9 @@ data:
     {{- end }}
 
     sub vcl_recv {
+        # Only this file may set it: Django takes it as "this response is shared between readers"
+        unset req.http.X-Shared-Page;
+
         # We trust PURGE methods to be coming from within the cluster.
         # They are rejected on the nginx level
         if (req.method == "PURGE") {
@@ -83,6 +86,31 @@ data:
             return(synth(403, "Your spider has put too much load on our server. Banning."));
         }
 
+        # The home page is shared between readers who have no login and no settings cookies.
+        # Django leaves out of it what differs between readers (see texts_list in reader/views.py).
+        # The country must fit the site, otherwise Django redirects to the other site.  So each site has
+        # only one calendar (Israel or diaspora), and one copy for mobile and one for desktop is enough.
+        # A cookie that changes the page must be on this list (home_page_cache_test.py).
+        if ((req.method == "GET" || req.method == "HEAD") && req.url == "/texts" &&
+            !req.http.X-Session-ID &&
+            req.http.Cookie !~ "(^|;\s*)(sessionid|interfaceLang|contentLang|translation_language_preference|translation_language_preference_suggested|siddur_choice|lc_chatbot_clear|layoutDefault|layoutTalmud|layoutTanakh|aliyotTorah|vowels|punctuationTalmud|biLayout|color|fontSize)=" &&
+            # Every browser has this cookie, and it is usually an empty dictionary
+            req.http.Cookie !~ "(^|;\s*)version_preferences_by_corpus=(?!%7B%7D\s*(;|$))" &&
+            ((req.http.Host ~ "\.org\.il(:[0-9]+)?$" && req.http.CF-IPCountry == "IL") ||
+             (req.http.Host !~ "\.org\.il(:[0-9]+)?$" && req.http.CF-IPCountry != "IL"))) {
+            unset req.http.Cookie;
+            unset req.http.Accept-Language;
+            # Django chooses the layout by the User-Agent, so it gets one that fits the copy
+            if (req.http.User-Agent ~ "Mobi" && req.http.User-Agent !~ "iPad") {
+                set req.http.X-Shared-Page = "mobile";
+                set req.http.User-Agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+            } else {
+                set req.http.X-Shared-Page = "desktop";
+                set req.http.User-Agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+            }
+            return (hash);
+        }
+
         if ((req.method == "GET") && (
             (req.url ~"^/api/texts" && req.url !~"^/api/texts/versions/" && req.url !~"^/api/texts/parashat_hashavua" && req.url !~"^/api/texts/random" && req.url !~"layer=")
             || req.url ~"^/api/v3/texts"
@@ -115,6 +143,10 @@ data:
     # calls to sefaria.org and sefaria.org.il will be cached together.
     sub vcl_hash {
         hash_data(req.url);
+        if (req.http.X-Shared-Page) {
+            hash_data(req.http.Host);
+            hash_data(req.http.X-Shared-Page);
+        }
         # if (req.http.host) {
         #    hash_data(req.http.host);
         # } else {
@@ -141,6 +173,28 @@ data:
             set beresp.do_gzip = true;
         }
         {{- end }}
+
+        if (bereq.http.X-Shared-Page) {
+            if (beresp.http.Set-Cookie) {
+                set beresp.ttl = 10s;
+                set beresp.uncacheable = true;
+                return (deliver);
+            }
+            if (beresp.status == 200) {
+                # An older copy is served for up to 10 more minutes, while a new one is fetched
+                set beresp.ttl = 60s;
+                set beresp.grace = 10m;
+                return (deliver);
+            }
+            if (bereq.is_bgfetch) {
+                # Keep serving the copy we have
+                return (abandon);
+            }
+            # Not hit-for-pass, which would send every request to Django just when it is failing
+            set beresp.ttl = 1s;
+            set beresp.grace = 0s;
+            return (deliver);
+        }
 
         # This conditional is default behavior for vcl_backend_response
         if (beresp.ttl <= 0s ||
