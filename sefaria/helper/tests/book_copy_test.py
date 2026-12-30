@@ -886,6 +886,16 @@ def test_nothing_runs_beside_another_job_or_an_unfinished_run(importer, action):
     assert dst[bc.RUNS].find_one({"_id": "old"})["status"] == "done"
 
 
+@pytest.mark.parametrize("execute", [[], ["--execute"]])
+def test_importing_again_after_a_copy_stopped_part_way_names_that_run(importer, execute):
+    run, path, dst = importer
+    run(path, "--execute")
+    dst[bc.RUNS].update_one({}, {"$set": {"status": "copying"}})
+
+    with pytest.raises(CommandError, match="is unfinished .*--undo it first"):  # not "nothing to copy"
+        run(path, *execute)
+
+
 def test_a_run_that_stopped_during_the_restarts_can_be_resumed(importer, pods_answer):
     run, path, dst = importer
     pods_answer.append("not served")

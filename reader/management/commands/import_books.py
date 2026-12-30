@@ -101,6 +101,8 @@ class Command(BaseCommand):
         self.log(f"Done. If the books look wrong on the site:{self.command(f'--undo {run.id}')}")
 
     def plan_copy(self, bundle):
+        # First: a half-copied run's books would otherwise only be reported as "already there".
+        book_copy.Run.refuse_if_unfinished(self.db)
         plan = book_copy.build_plan(bundle, self.db, dest=self.env)
         self.log(plan.summary())
         if plan.errors:

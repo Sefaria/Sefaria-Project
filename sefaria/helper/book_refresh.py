@@ -11,6 +11,7 @@ Make a deployment's pods learn books that were inserted into (or deleted from) M
 
 import datetime
 import json
+import logging
 import re
 import subprocess
 import time
@@ -156,6 +157,7 @@ class Caches:
         from sefaria.model import library
         from sefaria.search import delete_book_doc, index_book_doc
 
+        logging.getLogger("elastic_transport").setLevel(logging.WARNING)  # it logs two lines per book
         for t in titles:
             index_book_doc(library.get_index(t)) if present else delete_book_doc(t)
 
