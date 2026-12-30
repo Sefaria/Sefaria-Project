@@ -17,6 +17,21 @@ entries:
     - https://Sefaria.github.io/Sefaria-Project/sefaria-0.103.0-sc-49836-monthly-limit-all-endpoints.1.tgz
     version: 0.103.0-sc-49836-monthly-limit-all-endpoints.1
   - apiVersion: v2
+    appVersion: v8.9.1
+    created: "2026-12-30T10:55:14.855798066Z"
+    description: Chart to deploy complete Sefaria environment
+    digest: f900e590446d7fba13e5919858eb0dd47df9ab55793c8bdcd966318c6019029f
+    home: https://sefaria.org
+    icon: https://raw.githubusercontent.com/Sefaria/Sefaria-Project/e757b59968adbc0d6845eaa1b420f934ad864d32/static/img/logo/icon.svg
+    maintainers:
+    - name: Sefaria
+    name: sefaria
+    sources:
+    - https://github.com/Sefaria/Sefaria-Project
+    urls:
+    - https://Sefaria.github.io/Sefaria-Project/sefaria-0.103.0-featureapi-keys-usage-from-redis-08fd19d.1.tgz
+    version: 0.103.0-featureapi-keys-usage-from-redis-08fd19d.1
+  - apiVersion: v2
     appVersion: v8.10.1
     created: "2026-12-30T08:13:08.027641036Z"
     description: Chart to deploy complete Sefaria environment
@@ -29040,4 +29055,4 @@ entries:
     urls:
     - https://github.com/Sefaria/Sefaria-Project/releases/download/helm-chart-v0.0.9/sefaria-v0.0.9.tgz
     version: v0.0.9
-generated: "2026-12-30T08:13:08.022162682Z"
+generated: "2026-12-30T10:55:14.850930038Z"
