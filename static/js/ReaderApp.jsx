@@ -47,6 +47,8 @@ import { Promotions } from './Promotions';
 import Component from 'react-class';
 import { io } from 'socket.io-client';
 import { SignUpModalKind } from './sefaria/signupModalContent';
+import Bookshelf from './sefaria/bookshelf';
+import { BookshelfOverlay } from './Bookshelf';
 import { shouldUseEditor } from './sefaria/sheetsUtils';
 import { BannerImpressionProbe } from './BannerImpressionProbe';
 import AuthPage from './auth/AuthPage';
@@ -300,6 +302,8 @@ class ReaderApp extends Component {
     document.addEventListener('contextmenu', this.handleModuleLinkRightClick);
     // Save all initial panels to recently viewed
     this.state.panels.map(this.saveLastPlace);
+    Bookshelf.mergeAfterLogin();
+    this.noteBookshelfBook();
     if (Sefaria._uid) {
       // A logged in user is automatically a returning visitor
       Sefaria.markUserAsReturningVisitor();
@@ -337,6 +341,7 @@ class ReaderApp extends Component {
     document.removeEventListener('contextmenu', this.handleModuleLinkRightClick);
   }
   componentDidUpdate(prevProps, prevState) {
+    this.noteBookshelfBook();
     $('.content').off('scroll.scrollPosition').on('scroll.scrollPosition', this.setScrollPositionInHistory); // when .content may have rerendered
 
     if (this.justPopped) {
@@ -2486,6 +2491,16 @@ class ReaderApp extends Component {
   doesPanelHaveSidebar(n) {
     return this.state.panels.length > n + 1 && this.state.panels[n + 1].mode == 'Connections';
   }
+  noteBookshelfBook() {
+    // Bookshelf POC: count each time a book is opened in the main text panel (not moves within it).
+    const panel = this.state.panels.find((p) => p.mode === 'Text' || p.mode === 'TextAndConnections');
+    const ref = panel && (panel.currentlyVisibleRef || (panel.refs && panel.refs[0]));
+    const book = ref ? Sefaria.parseRef(ref).book : null;
+    if (book !== this._bookshelfBook) {
+      this._bookshelfBook = book;
+      Bookshelf.noteBookOpened(book);
+    }
+  }
   saveLastPlace(panel, n, openingSidebar, { beacon = false } = {}) {
     // if panel is sheet, panel.refs isn't set
     if ((panel.mode !== 'Sheet' && !panel.refs.length) || panel.mode === 'Connections') {
@@ -2493,7 +2508,11 @@ class ReaderApp extends Component {
     }
     // History records the segment at the reading line, which TextColumn keeps in highlightedRefs whether or not
     // the sidebar is open, so it's read as if the sidebar were open.
-    Sefaria.saveUserHistory(this.getHistoryObject(panel, true), { beacon });
+    const historyObject = this.getHistoryObject(panel, true);
+    Sefaria.saveUserHistory(historyObject, { beacon });
+    if (Sefaria.is_history_enabled) {
+      Bookshelf.noteHistory(historyObject);
+    }
   }
   currentlyConnecting() {
     // returns true if there is currently an "Add Connections" Panel open
@@ -3013,6 +3032,7 @@ class ReaderApp extends Component {
                     )}
                   </main>
                   {signUpModal}
+                  <BookshelfOverlay />
                   <CookiesNotification />
                   {Sefaria.activeModule === Sefaria.LIBRARY_MODULE && (
                     // The panels are laid out right to left in Hebrew, so the first is always the main one.

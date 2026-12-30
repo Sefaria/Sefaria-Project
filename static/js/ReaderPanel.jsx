@@ -49,6 +49,7 @@ import { TopicsLandingPage } from './TopicLandingPage/TopicsLandingPage';
 import ReaderDisplayOptionsMenu from './ReaderDisplayOptionsMenu';
 import { CurrentlyLearningMobileButton } from './currentlyLearning/HistoryList';
 import GuideOverlay from './GuideOverlay';
+import { BookshelfStar } from './Bookshelf';
 import { shouldUseEditor } from './sefaria/sheetsUtils';
 import { DropdownMenu } from './common/DropdownMenu';
 
@@ -1716,12 +1717,16 @@ class ReaderControls extends Component {
           {this.props.multiPanel &&
             (siddurBook ? (
               <SaveButton placeholder={true} />
-            ) : (
+            ) : this.props.historyObject &&
+              this.props.historyObject.ref &&
+              this.props.historyObject.ref.startsWith('Sheet') ? (
               <SaveButton
                 historyObject={this.props.historyObject}
                 tooltip={true}
                 toggleSignUpModal={this.props.toggleSignUpModal}
               />
+            ) : (
+              <BookshelfStar book={this.props.currentBook()} />
             ))}
           <DropdownMenu
             positioningClass="readerDropdownMenu"
