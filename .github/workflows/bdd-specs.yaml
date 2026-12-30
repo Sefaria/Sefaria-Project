@@ -99,7 +99,6 @@ jobs:
         run: bash build/ci/bdd-shard-setup.sh
         env:
           GH_TOKEN: ${{ github.token }}
-          DATA_BRANCHES: master chore/bdd-specs-under-5-minutes # TEMPORARY: until master has built its own
       - name: Run the stories
         run: npm run -s bddgen && npx playwright test --config=playwright.bdd.config.ts --shard="${{ matrix.shard }}/$SHARDS"
         env:
