@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import type { AuthError } from "~/lib/auth/utils";
+import { Icon } from "../Icon/Icon";
 import { AuthText } from "../AuthText/AuthText";
 import styles from "./AuthErrorBanner.module.css";
 
@@ -28,7 +29,7 @@ export function AuthErrorBanner({ error, registerGoogleTarget, triggerApple, onL
   if (!error) return null;
   return (
     <div className={styles.banner} role="alert" data-auth-error="">
-      <img className={styles.icon} src="/auth/icons/info-error.svg" alt="" aria-hidden="true" />
+      <Icon name="info" color="error" className={styles.icon} />
       <div className={styles.content}>
         {error.code === "sso_only_account"
           ? (error.providers ?? []).map((provider) => {

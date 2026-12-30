@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { langCode, useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { Link } from "../Link/Link";
 import { SidebarModule } from "../NavSidebar/NavSidebar";
@@ -106,7 +107,7 @@ export function TopicSideColumn({ image, lived, learnMore, readings, sections }:
 /** ReadingsComponent: the next reading's date (Gregorian • Hebrew), the Torah reading with its aliyot, and the haftarah. */
 function Readings({ date, hebrewDate, torah, aliyot, haftarot }: ReadingsData) {
   const lang = langCode(useInterfaceLang());
-  const book = <img src="/icons/book.svg" alt={lang === "he" ? "סמל ספר" : "book icon"} />;
+  const book = <Icon name="book-open" label={lang === "he" ? "סמל ספר" : "book icon"} />;
   return (
     <div className={`${styles.section} ${styles.readings}`}>
       <h2 className={styles.sectionTitle}>

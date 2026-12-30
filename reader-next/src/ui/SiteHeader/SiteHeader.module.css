@@ -35,7 +35,7 @@
   .mobileBar { display: flex; align-items: center; justify-content: space-between; height: 60px; padding-inline: 15px; }
   .menuButton { display: flex; align-items: flex-start; height: 24px; padding: 0; border: 0; background: none; color: var(--sefaria-color-text-muted); font-size: 24px; line-height: normal; cursor: pointer; }
   /* fa-bars at 24px: 1536/1792em wide, 1280/1792em high, its top 4.3px into the 24px line */
-  .menuButton svg { display: block; width: 20.57px; height: 17.14px; margin-block-start: 4.3px; }
+  .menuButton svg { display: block; margin-block-start: 1px; margin-inline-start: -4px; }
   /* My Siddur's menu note hangs under the menu button; while it shows, a soft 32px circle sits behind the glyph (its centre 10.3px
      in, 12.9px down), as sefaria.org's my-siddur.scss */
   .menuCell { position: relative; }
@@ -53,7 +53,7 @@
 
 /* VERIFIED on sefaria.org (1280px): the old .icon-only images, 18px and 20px apart, the last 30px from the edge */
 .iconLink, .iconOnly { display: inline-flex; width: 18px; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
-.iconLink img, .iconOnly img { display: block; }
+.iconLink svg, .iconOnly svg { display: block; }
 .trigger { display: flex; }
 
 /* the drop-down and its button share the analytics feature name */
@@ -88,7 +88,8 @@
    Labs mono, the library logo drawn in the light ink, and a LABS tag after it with a blinking cursor (the Margin motif). */
 :global([data-skin="labs"]) .header { background: var(--labs-night); color: var(--labs-night-ink); box-shadow: none; }
 :global([data-skin="labs"]) .header::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--labs-rule); }
-:global([data-skin="labs"]) .logo img, :global([data-skin="labs"]) .iconLink img, :global([data-skin="labs"]) .iconOnly img { filter: brightness(0) invert(0.93); }
+:global([data-skin="labs"]) .logo img { filter: brightness(0) invert(0.93); }
+:global([data-skin="labs"]) .iconLink svg, :global([data-skin="labs"]) .iconOnly svg, :global([data-skin="labs"]) .menuButton svg { color: var(--labs-night-muted); }
 :global([data-skin="labs"]) .desktop .samech { background-color: var(--labs-night-ink); }
 :global([data-skin="labs"]) .logo::after {
   content: "LABS" / "";

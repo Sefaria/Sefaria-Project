@@ -64,12 +64,12 @@ export const SaveToFavoritesOnAPhone: Story = {
     const tools = within(canvasElement).getByRole("region", { name: /^(Tools|כלים)$/ });
     const button = within(tools).getByRole("button", { pressed: false });
     await expect(button).toBeVisible();
-    await expect(button.querySelector("img")).toBeNull();
+    await expect(button.querySelector("[data-icon=check]")).toBeNull();
     await userEvent.click(button);
     const saved = within(tools).getByRole("button", { pressed: true });
     await expect(saved).toHaveTextContent(/^(Saved to Favorites|נשמר במועדפים)$/);
     // the check follows the words, 8px after them
-    const check = saved.querySelector("img")!;
+    const check = saved.querySelector("[data-icon=check]")!;
     await expect(check).toBeVisible();
     await expect(getComputedStyle(check).marginInlineStart).toBe("8px");
   },

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "../Icon/Icon";
 import styles from "./Captcha.module.css";
 
 /**
@@ -13,7 +14,7 @@ export function Captcha({ error, children }: { error?: ReactNode; children?: Rea
       <div className={styles.box}>{children}</div>
       {error ? (
         <div className={styles.error} role="alert">
-          <img src="/auth/icons/info-error.svg" alt="" aria-hidden="true" />
+          <Icon name="info" color="error" />
           {error}
         </div>
       ) : null}

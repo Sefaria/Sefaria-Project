@@ -56,7 +56,7 @@ export function BookVersionRow({ version: v, href, bookUrl, origin = "", onEdit 
         </h2>
         {onEdit ? (
           <button type="button" className={styles.edit} aria-label={he ? `עריכת ${title}` : `Edit ${title}`} onClick={onEdit}>
-            <Icon name="pencil" size="14px" />
+            <Icon name="pencil" size="small" />
           </button>
         ) : null}
         <span className={styles.badge} data-version-row-badge="">{languageName(versionLanguage(v), lang)}</span>

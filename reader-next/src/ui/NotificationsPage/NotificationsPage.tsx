@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
+import { Icon } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { NavPage } from "../NavPage/NavPage";
 import styles from "./NotificationsPage.module.css";
@@ -29,7 +30,7 @@ export function NotificationsPage({ he, children, sidebar, footer, sentinel, loa
       <div className={styles.top}>
         <div className={styles.headerBox}>
           <h1 className={styles.title}>
-            <img className={styles.icon} src="/icons/notification.svg" alt={he ? "סמל התראה" : "Notification icon"} />
+            <Icon name="bell" size="large" className={styles.icon} label={he ? "סמל התראה" : "Notification icon"} />
             <InterfaceText en="Notifications" he="התראות" />
           </h1>
         </div>

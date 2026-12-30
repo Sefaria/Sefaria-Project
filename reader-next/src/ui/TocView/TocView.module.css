@@ -13,7 +13,7 @@
 .groupTitle[lang="he"], .groupTitle [lang="he"] { font-family: var(--global-font-family-serif-he); }
 .groupTitle[data-fixed] { cursor: default; }
 a.groupTitle { text-decoration: none; }
-.chevron { transition: transform 120ms; flex: none; }
+.chevron { transition: transform 120ms; }
 .chevron[data-open="false"] { transform: rotate(-90deg); }
 [dir="rtl"] .chevron[data-open="false"] { transform: rotate(90deg); }
 .sectionName { font-family: var(--global-font-family-sans-en); font-size: var(--sefaria-text-sans-small); color: var(--text-muted); margin: var(--spacing-small) 0; }
@@ -36,7 +36,6 @@ a.groupTitle { text-decoration: none; }
 
 /* VERIFIED on sefaria.org: the book page's group titles are 24px black serif with a small grey chevron AFTER the title */
 .view[data-variant="page"] .groupTitle { font-size: 24px; color: var(--sefaria-color-text-strong); gap: 8px; }
-.view[data-variant="page"] .groupTitle .chevron { color: #999; }
 
 /* The reader's sidebar contents (VERIFIED on sefaria.org): white 50px tiles, 18px serif numbers, the reader's place filled dark;
    headings ("Chapters", "Torah Portions") 16px grey sans */

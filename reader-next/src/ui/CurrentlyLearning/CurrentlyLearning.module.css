@@ -12,8 +12,6 @@
 .currentlyLearning a.clAllHistory { display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; color: var(--text-link); text-decoration: underline; text-underline-offset: 2px; }
 .currentlyLearning a.clAllHistory:hover { color: var(--sefaria-color-brand-hover); }
 .currentlyLearning .clCount { white-space: nowrap; }
-.currentlyLearning .clArrow { flex-shrink: 0; width: 24px; height: 24px; }
-.currentlyLearning:dir(rtl) .clArrow, :dir(rtl) > .clArrow { transform: scaleX(-1); }
 .currentlyLearning .clList { list-style: none; margin: 0; padding: 0; }
 .currentlyLearning .clRow { border-bottom: 1px solid var(--border-default); }
 .currentlyLearning .clRow .clRowLink { display: flex; align-items: stretch; gap: 12px; min-height: 40px; padding: 8px 0; color: var(--text-primary); text-decoration: none; }
@@ -40,10 +38,6 @@ button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
 .clMessage { margin: 8px 0; font-size: 14px; color: var(--text-muted); }
 .clMessage.clHistoryOff { font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
 .clMessage.clHistoryOff a { color: var(--text-link); text-decoration: underline; }
-.clIcon { display: inline-block; flex-shrink: 0; background-color: currentcolor; }
-.clHistoryIcon { -webkit-mask: url("/icons/lucide_history.svg") center/contain no-repeat; mask: url("/icons/lucide_history.svg") center/contain no-repeat; }
-.clArrow { -webkit-mask: url("/icons/lucide_arrow_right.svg") center/contain no-repeat; mask: url("/icons/lucide_arrow_right.svg") center/contain no-repeat; }
-.clCloseIcon { -webkit-mask: url("/icons/lucide_x.svg") center/contain no-repeat; mask: url("/icons/lucide_x.svg") center/contain no-repeat; }
 @keyframes cl-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .currentlyLearning.clHome { margin: 0 0 32px; }
 .currentlyLearning.clHome .clCards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -57,7 +51,6 @@ button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
 .currentlyLearning.clHome .clCard .clContinue, .currentlyLearning.clHome .clCard .clContinue * { text-decoration: none; }
 .currentlyLearning.clHome .clCard .clContinue::after { content: ""; position: absolute; inset: calc(-1 * 4px) 0 0; }
 .currentlyLearning.clHome .clCard .clContinue:focus-visible { outline: none; }
-.currentlyLearning.clHome .clCard .clContinue .clArrow { width: 18px; height: 18px; }
 .currentlyLearning.clHome .clCard:hover .clContinue { color: var(--sefaria-color-brand-hover); }
 .currentlyLearning.clHome .clCard:hover .clContinue span { text-decoration: underline; }
 .currentlyLearning.clHome .clEmptySlot, .currentlyLearning.clHome .clSignUpSlot { background: var(--surface-subtle); border: 1px dashed var(--border-default); border-top: 4px solid var(--border-default); display: flex; grid-column: span var(--cl-columns, 1); }
@@ -93,11 +86,9 @@ button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
 .clHeaderButton.clActive::before { opacity: 1; }
 .clHeaderButton:not(.inSiteHeader) { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: none; background: none; cursor: pointer; font-size: 24px; color: var(--sefaria-color-text-muted); }
 .clHeaderButton:not(.inSiteHeader).clOpen, .clHeaderButton:not(.inSiteHeader).clActive, .clHeaderButton:not(.inSiteHeader):active { color: var(--text-primary); }
-.clHeaderButton .clHistoryIcon { width: 24px; height: 24px; }
 .clHeaderButton:focus-visible { border-radius: 8px; outline: revert; }
 @media (prefers-reduced-motion: reduce) { .clHeaderButton, .clHeaderButton::before, .clHeaderButton img.button-icon { transition: none; } }
 .clHeaderButton.inReaderBar { margin: 0; margin-inline-end: calc(-1 * 8px); padding-top: 3px; }
-.clHeaderButton.inReaderBar .clHistoryIcon { width: 20px; height: 20px; }
 @media (min-width: 843px) { .clHeaderButton.inReaderBar { display: none; } }
 .clHeaderDropdown { position: relative; }
 .currentlyLearning.clDropdownPanel { padding: 16px 16px 8px; cursor: default; }
@@ -135,11 +126,11 @@ button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
 .clDrawerClose:focus-visible { outline: revert; }
 @keyframes cl-slide-from-end { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @keyframes cl-slide-from-start { from { transform: translateX(-100%); } to { transform: translateX(0); } }
-.currentlyLearning.clInterceptor { --gap: 26px; --icon-to-edge: 33px; --min-inset: 8px; --pointer-size: 18px; --inset: max(var(--min-inset), var(--cl-icon-middle) - var(--icon-to-edge)); --title-size: 16px; --body-size: 14px; --hint-size: 14px; --pad: 20px; --body-space: 8px; --button-space: 16px; --button-height: 32px; --button-size: 14px; --close-icon-size: 12px; --close-inset: 16px; --title-half-line: calc(var(--title-size) * 1.25 / 2); --note-title-size: 14px; }
+.currentlyLearning.clInterceptor { --gap: 26px; --icon-to-edge: 33px; --min-inset: 8px; --pointer-size: 18px; --inset: max(var(--min-inset), var(--cl-icon-middle) - var(--icon-to-edge)); --title-size: 16px; --body-size: 14px; --hint-size: 14px; --pad: 20px; --body-space: 8px; --button-space: 16px; --button-height: 32px; --button-size: 14px; --close-inset: 16px; --title-half-line: calc(var(--title-size) * 1.25 / 2); --note-title-size: 14px; }
 .currentlyLearning.clInterceptor { position: fixed; top: calc(var(--cl-anchor-bottom) + var(--gap)); z-index: var(--sefaria-z-overlay); width: max-content; max-width: 400px; box-sizing: border-box; padding: var(--pad); border: 1px solid var(--sefaria-color-border-strong); border-radius: 12px; background: var(--surface-page); filter: drop-shadow(0 2px 8px var(--sefaria-color-prompt-shadow)); color: var(--text-primary); text-align: start; }
 .currentlyLearning.clInterceptor[data-side=left] { left: var(--inset); }
 .currentlyLearning.clInterceptor[data-side=right] { right: var(--inset); }
-.currentlyLearning.clInterceptor[data-anchor=reader] { --gap: 16px; --icon-to-edge: 62px; --min-inset: 16px; --title-size: 18px; --body-size: 18px; --hint-size: 16px; --body-space: 8px; --button-space: 20px; --button-height: 40px; --button-size: 16px; --close-icon-size: 18px; --close-inset: 12px; --note-title-size: 16px; }
+.currentlyLearning.clInterceptor[data-anchor=reader] { --gap: 16px; --icon-to-edge: 62px; --min-inset: 16px; --title-size: 18px; --body-size: 18px; --hint-size: 16px; --body-space: 8px; --button-space: 20px; --button-height: 40px; --button-size: 16px; --close-inset: 12px; --note-title-size: 16px; }
 .currentlyLearning.clInterceptor[data-anchor=reader] { max-width: calc(100vw - 2 * 16px); }
 .currentlyLearning.clInterceptor[data-anchor=reader].clSpans { --inset: 16px; right: var(--inset); left: var(--inset); }
 .currentlyLearning.clInterceptor[data-anchor=reader]:not(.clFirstRead) { width: auto; }
@@ -153,7 +144,6 @@ button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
 .currentlyLearning.clInterceptor .clInterceptorClose { position: absolute; top: calc(var(--pad) + var(--title-half-line) - 40px / 2); inset-inline-end: calc(var(--pad) - (40px - var(--close-inset)) / 2); display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: none; background: transparent; color: var(--sefaria-color-text-muted); cursor: pointer; }
 .currentlyLearning.clInterceptor .clInterceptorClose:hover { color: var(--action-primary); }
 .currentlyLearning.clInterceptor .clInterceptorClose:focus-visible { outline: 2px solid var(--border-strong); outline-offset: calc(-1 * 4px); }
-.currentlyLearning.clInterceptor .clCloseIcon { width: var(--close-icon-size); height: var(--close-icon-size); }
 .currentlyLearning.clInterceptor .clInterceptorBody { margin-top: var(--body-space); font-size: var(--body-size); line-height: 1.4; color: var(--text-primary); }
 .currentlyLearning.clInterceptor .clInterceptorPlace { font-weight: 500; }
 .currentlyLearning.clInterceptor.clSignUpStep .clInterceptorBody { text-align: center; }
@@ -161,7 +151,7 @@ button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
 .currentlyLearning.clInterceptor .clGo:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 2px; }
 .currentlyLearning.clInterceptor .clInterceptorHint { margin-top: 8px; font-size: var(--hint-size); line-height: 1.45; color: var(--text-secondary); }
 .currentlyLearning.clInterceptor .clInterceptorHint a { color: var(--text-link); text-decoration: underline; text-underline-offset: 2px; }
-.currentlyLearning.clInterceptor .clInlineIcon { width: 1.1em; height: 1.1em; vertical-align: -0.2em; color: var(--text-primary); }
+.currentlyLearning.clInterceptor .clInlineIcon { vertical-align: -0.25em; }
 .currentlyLearning.clInterceptor.clFirstRead { display: flex; align-items: flex-start; gap: 8px; padding-block: 8px; padding-inline: 16px 4px; }
 .currentlyLearning.clInterceptor.clFirstRead .clInterceptorText { flex: 1 1 auto; min-width: 0; padding-top: 4px; }
 .currentlyLearning.clInterceptor.clFirstRead .clInterceptorTitle { font-size: var(--note-title-size); font-weight: 400; line-height: 1.4; }
@@ -174,7 +164,6 @@ button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
 @media (prefers-reduced-motion: reduce) { @keyframes cl-fade-out { from { opacity: 1; } to { opacity: 0; } } }
 /* the site header's icon: one of its row of 18px icons */
 .clHeaderButton.inSiteHeader { width: 18px; height: 18px; color: var(--sefaria-color-text-dark-grey); }
-.clHeaderButton.inSiteHeader .clHistoryIcon { width: 18px; height: 18px; }
 .clHeaderButton.inSiteHeader.clActive, .clHeaderButton.inSiteHeader:active { color: var(--text-primary); }
 /* the drop-down's card, hung as the header's other menus are (SiteHeader/HeaderDropdown.module.css .menu), 480px wide */
 .clDropdownMenu { position: absolute; top: 35px; inset-inline-end: 0; z-index: 1; box-sizing: border-box; width: 480px; max-height: calc(100vh - 100px); overflow-y: auto; background: var(--surface-page); border-radius: 6px; box-shadow: var(--sefaria-shadow-1); line-height: normal; text-align: start; }

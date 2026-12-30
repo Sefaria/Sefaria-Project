@@ -7,15 +7,13 @@
 .body { flex: 1 1 auto; min-width: 0; padding-top: var(--spacing-xsmall); }
 .title { font-size: var(--sefaria-text-sans-body); line-height: 1.4; color: var(--text-primary); }
 .note .sub { margin-top: 2px; font-size: var(--sefaria-text-sans-small); line-height: 1.45; color: var(--text-secondary); }
-/* a 44px tap area around the 12px × */
+/* a 44px tap area around the 18px × */
 .close { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 44px; height: 44px; margin-top: calc(var(--spacing-xsmall) + 11.2px - 22px); padding: 0; border: none; background: transparent; color: var(--sefaria-color-text-muted); cursor: pointer; }
-.closeIcon, .icon { display: inline-block; flex-shrink: 0; background-color: currentcolor; }
-.closeIcon { width: 12px; height: 12px; -webkit-mask: url("/icons/x-bold.svg") no-repeat center / contain; mask: url("/icons/x-bold.svg") no-repeat center / contain; }
 .close:hover { color: var(--action-primary); }
 .close:focus-visible { outline: 2px solid var(--border-strong); outline-offset: -4px; }
 /* the menu item's name: darker than the sentence around it, its icon kept beside it */
 .name { font-weight: 600; white-space: nowrap; color: var(--text-primary); }
-.icon { width: 1.1em; height: 1.1em; vertical-align: -0.2em; -webkit-mask: url("/icons/book-bookmark-bold.svg") no-repeat center / contain; mask: url("/icons/book-bookmark-bold.svg") no-repeat center / contain; }
+.icon { vertical-align: -0.25em; }
 @media (prefers-reduced-motion: no-preference) {
   .note { animation: my-siddur-note-fade-in 0.2s ease-out; }
 }

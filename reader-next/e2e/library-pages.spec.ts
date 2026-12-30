@@ -201,7 +201,7 @@ test.describe("signed in (stand-in Django)", () => {
     // sefaria.org's stylesheet on the old markup: the title 4px down, 22px/500 #666; the bell 24px; rows 25px over a #ccc rule
     const top = await headerBottom(page);
     expect(await style(page, "h1", ["font-size", "font-weight", "color"])).toMatchObject({ y: top + 64, "font-size": "22px", "font-weight": "500", color: "rgb(102, 102, 102)" });
-    expect(await style(page, "h1 img", [])).toMatchObject({ w: 24, h: 24 });
+    expect(await style(page, "h1 svg", [])).toMatchObject({ w: 24, h: 24 });
     expect(await style(page, "[data-notification]", ["padding-top", "border-bottom-color"])).toMatchObject({ y: top + 135, "padding-top": "25px", "border-bottom-color": "rgb(204, 204, 204)" });
     expect(await style(page, "[data-notification] img", ["border-radius"])).toMatchObject({ w: 30, h: 30, "border-radius": "15px" });
     // a link in an announcement opens the text in the app

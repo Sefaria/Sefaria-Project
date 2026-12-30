@@ -1,12 +1,13 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import styles from "./ReaderControls.module.css";
 
 /**
- * The text panel's bar buttons as the old ReaderControls drew them (VERIFIED on sefaria.org, 1280px, 2026-10-29): a 44px serif "×"
- * in a 40x56 box; the save star (18px, `lucide_star.svg`, `lucide_star_filled.svg` once saved; flush to the end of a 30x56 box); the "A" image (17x16, `lang_icon_english.svg`, the
- * Hebrew interface's `lang_icon_hebrew.svg`) in a 40x56 box. No hover background — hovering the star or the "A" fades in the
- * old white tooltip card with the button's name (`.tooltip-toggle::before`); the "×" has none.
+ * The text panel's bar buttons, in the old ReaderControls' boxes (VERIFIED on sefaria.org, 1280px, 2026-10-29): the close × in 40x56;
+ * the save star, filled once saved, flush to the end of 30x56; the display options' A (the Hebrew interface's א) in 40x56. No hover
+ * background: hovering the star or the A fades in the old white tooltip card with the button's name (`.tooltip-toggle::before`); the
+ * × has none.
  *
  * @feature SHL-074 In-panel text header (ReaderControls) @feature SHL-017 Display options dropdown
  */
@@ -15,7 +16,7 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
 export function CloseTextButton({ label, className, ...rest }: ButtonProps) {
   return (
     <button type="button" {...rest} className={[styles.close, className].filter(Boolean).join(" ")} aria-label={label} title={label}>
-      <span aria-hidden="true">×</span>
+      <Icon name="x" size="large" />
     </button>
   );
 }
@@ -24,7 +25,7 @@ export function CloseTextButton({ label, className, ...rest }: ButtonProps) {
 export function SaveTextButton({ label, saved, className, hiddenOnPhone, ...rest }: ButtonProps & { saved?: boolean; hiddenOnPhone?: boolean }) {
   return (
     <button type="button" {...rest} className={[styles.save, styles.tooltip, className].filter(Boolean).join(" ")} aria-label={label} aria-pressed={saved} data-tooltip={label} data-hidden-on-phone={hiddenOnPhone || undefined}>
-      <img src={saved ? "/icons/lucide_star_filled.svg" : "/icons/lucide_star.svg"} alt="" width={18} height={18} />
+      <Icon name="star" filled={saved} />
     </button>
   );
 }
@@ -38,8 +39,8 @@ export const DisplayOptionsButton = forwardRef<HTMLButtonElement, ButtonProps & 
   const he = useInterfaceLang() === "hebrew";
   return (
     <button ref={ref} type="button" {...rest} className={[styles.options, styles.tooltip, className].filter(Boolean).join(" ")} aria-label={label} data-tooltip={label} data-he={he || undefined} data-siddur={siddur || undefined}>
-      <img src={he ? "/img/lang_icon_hebrew.svg" : "/img/lang_icon_english.svg"} alt="" />
-      {siddur ? <span className={styles.settingsIcon} aria-hidden="true" data-testid="my-siddur-settings-icon" /> : null}
+      <Icon name={he ? "alef" : "letter-a"} className={styles.languageIcon} />
+      {siddur ? <Icon name="sliders-horizontal" size="large" className={styles.settingsIcon} data-testid="my-siddur-settings-icon" /> : null}
     </button>
   );
 });

@@ -217,19 +217,19 @@ export function TextList({ recent, onRecent, title, categoryTitle, color, items,
                     }
                   }}
                 >
-                  <Icon name="external-link" size="16px" />
+                  <Icon name="book-open" />
                   <InterfaceText en="Open" he="פתח" />
                 </Link>
                 {/* as the old ConnectionButtons: Add to Sheet when signed in, Remove for moderators */}
                 {onAddToSheet ? (
                   <button type="button" className={styles.open} onClick={() => onAddToSheet(item)}>
-                    <Icon name="circle-plus" size="16px" />
+                    <Icon name="file-plus" />
                     <InterfaceText en="Add to Sheet" he="הוספה לדף מקורות" />
                   </button>
                 ) : null}
                 {onRemove ? (
                   <button type="button" className={styles.open} onClick={() => onRemove(item)}>
-                    <Icon name="circle-minus" size="16px" />
+                    <Icon name="circle-minus" />
                     <InterfaceText en="Remove" he="מחיקת קישור" />
                   </button>
                 ) : null}

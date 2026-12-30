@@ -7,7 +7,7 @@ describe("the notifications page", () => {
   it("the bell and title; while loading, the loading slot", () => {
     render(<NotificationsPage he={false} loading={<p>loading</p>} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Notifications");
-    expect(screen.getByRole("img", { name: "Notification icon" })).toHaveAttribute("src", "/icons/notification.svg");
+    expect(screen.getByRole("img", { name: "Notification icon" })).toHaveAttribute("data-icon", "bell");
     expect(screen.getByText("loading")).toBeInTheDocument();
   });
   it("none: the old message", () => {

@@ -131,7 +131,7 @@ export function TranslationsView({ languages, currentTitle, selectHref, onSelect
                         }
                       }}
                     >
-                      <Icon name="external-link" size="16px" />
+                      <Icon name="book-open" />
                       <InterfaceText en="Open Text" he="פתיחת טקסט" />
                     </Link>
                   </div>

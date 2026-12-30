@@ -13,8 +13,8 @@ export function ReorderList({ items, onChange }: { items: readonly string[]; onC
       {items.map((t, i) => (
         <li key={t}>
           <span>{t}</span>
-          <button type="button" aria-label={`Move ${t} up`} disabled={i === 0} onClick={() => onChange(move(items, i, -1))}><Icon name="chevron-up" size="16px" /></button>
-          <button type="button" aria-label={`Move ${t} down`} disabled={i === items.length - 1} onClick={() => onChange(move(items, i, 1))}><Icon name="chevron-down" size="16px" /></button>
+          <button type="button" aria-label={`Move ${t} up`} disabled={i === 0} onClick={() => onChange(move(items, i, -1))}><Icon name="chevron-up" /></button>
+          <button type="button" aria-label={`Move ${t} down`} disabled={i === items.length - 1} onClick={() => onChange(move(items, i, 1))}><Icon name="chevron-down" /></button>
         </li>
       ))}
     </ol>

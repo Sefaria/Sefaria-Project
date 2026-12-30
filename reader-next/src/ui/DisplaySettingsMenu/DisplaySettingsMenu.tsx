@@ -12,6 +12,7 @@ import {
   type Vowels,
 } from "~/lib/reader/settings";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { SegmentedControl } from "../SegmentedControl/SegmentedControl";
 import { Switch } from "../Switch/Switch";
@@ -122,11 +123,11 @@ export function DisplaySettingsMenu({ settings, availability: a, layoutKey, onCh
           <hr className={styles.divider} />
           <section className={styles.fontSize} aria-label="Font size">
             <button type="button" className={styles.round} aria-label="Smaller text" disabled={settings.fontSize <= MIN_FONT_SIZE + 0.01} onClick={() => onChange({ fontSize: stepFontSize(settings.fontSize, "smaller") })}>
-              <img src="/icons/reduce_font.svg" alt="" width={24} height={24} />
+              <Icon name="circle-minus" size="large" />
             </button>
             <span className={styles.lineLabel}>{t("Font Size", "גודל גופן")}</span>
             <button type="button" className={styles.round} aria-label="Larger text" disabled={settings.fontSize >= MAX_FONT_SIZE - 0.01} onClick={() => onChange({ fontSize: stepFontSize(settings.fontSize, "larger") })}>
-              <img src="/icons/enlarge_font.svg" alt="" width={24} height={24} />
+              <Icon name="circle-plus" size="large" />
             </button>
           </section>
         </>

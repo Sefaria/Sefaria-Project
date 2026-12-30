@@ -42,7 +42,7 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
         }
       },
       {
-        "icon": "note",
+        "icon": "square-pen",
         "text": {
           "en": "Take notes",
           "he": "רשמו הערות"
@@ -68,7 +68,7 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
     },
     "bullets": [
       {
-        "icon": "clock",
+        "icon": "rotate-ccw-clock",
         "text": {
           "en": "View your reading history",
           "he": "צפו בהיסטוריית הקריאה שלכם"
@@ -82,7 +82,7 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
         }
       },
       {
-        "icon": "note",
+        "icon": "square-pen",
         "text": {
           "en": "Take notes",
           "he": "כתבו הערות"
@@ -122,14 +122,14 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
         }
       },
       {
-        "icon": "note",
+        "icon": "square-pen",
         "text": {
           "en": "Take notes",
           "he": "רשמו הערות"
         }
       },
       {
-        "icon": "share",
+        "icon": "share-2",
         "text": {
           "en": "Connect with other users",
           "he": "התחברו עם משתמשי ספריא אחרים"
@@ -162,14 +162,14 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
         }
       },
       {
-        "icon": "note",
+        "icon": "square-pen",
         "text": {
           "en": "Take notes",
           "he": "רשמו הערות"
         }
       },
       {
-        "icon": "share",
+        "icon": "share-2",
         "text": {
           "en": "Connect with other users",
           "he": "התחברו עם משתמשי ספריא אחרים"
@@ -202,7 +202,7 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
         }
       },
       {
-        "icon": "note",
+        "icon": "square-pen",
         "text": {
           "en": "Send messages",
           "he": "שלחו הודעות דרך ספריא"
@@ -221,7 +221,7 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
     },
     "bullets": [
       {
-        "icon": "note",
+        "icon": "square-pen",
         "text": {
           "en": "Take notes on this text",
           "he": "רשמו הערות על הטקסט שאתם לומדים"
@@ -235,7 +235,7 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
         }
       },
       {
-        "icon": "share",
+        "icon": "share-2",
         "text": {
           "en": "Connect with other users",
           "he": "התחברו עם משתמשים אחרים באתר"
@@ -268,14 +268,14 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
         }
       },
       {
-        "icon": "note",
+        "icon": "square-pen",
         "text": {
           "en": "Take notes",
           "he": "כתבו הערות"
         }
       },
       {
-        "icon": "history",
+        "icon": "rotate-ccw-clock",
         "text": {
           "en": "View the texts you are currently learning",
           "he": "צפייה בטקסטים שבלימוד כעת"
@@ -315,7 +315,7 @@ export const SIGNUP_CONTENT: Record<SignUpKind, SignUpContent> = {
         }
       },
       {
-        "icon": "note",
+        "icon": "square-pen",
         "text": {
           "en": "Take notes",
           "he": "שמרו הערות"

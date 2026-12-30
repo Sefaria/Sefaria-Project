@@ -18,7 +18,6 @@
 
 /* VERIFIED on sefaria.org: the controls sit in the text's own 700px column, not at the panel's edges; 18px icons about 36px apart */
 .end > * + * { margin-inline-start: -3px; }
-.end svg { width: 18px; height: 18px; }
 
 /* Always 60px, whatever the lines under the title (a version choice must never move the text below): the title 21px, each line 17px */
 .bar { height: var(--sefaria-reader-controls-height, 60px); min-height: 0; }

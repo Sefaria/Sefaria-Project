@@ -1,10 +1,11 @@
 import { defineConfig } from "vitest/config";
 import viteReact from "@vitejs/plugin-react";
+import svgr from "vite-plugin-svgr";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import path from "node:path";
 
-const shared = [viteReact()];
+const shared = [viteReact(), svgr()];
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },

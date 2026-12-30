@@ -29,9 +29,9 @@ export const IconOptions: Story = {
   args: { label: "Layout", value: "stacked", onValueChange: () => {}, options: [] },
   render: () => (
     <Demo iconOnly label="Layout" initial="stacked" options={[
-      { value: "stacked", label: "Stacked", icon: "layout-stacked" },
-      { value: "heLeft", label: "Hebrew on the left", icon: "layout-he-left" },
-      { value: "heRight", label: "Hebrew on the right", icon: "layout-he-right" },
+      { value: "stacked", label: "Stacked", iconUrl: "/icons/bi-rtl-stacked.svg" },
+      { value: "heLeft", label: "Hebrew on the left", iconUrl: "/icons/bi-ltr-heLeft.svg" },
+      { value: "heRight", label: "Hebrew on the right", iconUrl: "/icons/bi-rtl-heRight.svg" },
     ]} />
   ),
 };

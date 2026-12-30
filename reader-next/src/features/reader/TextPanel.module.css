@@ -39,7 +39,7 @@
    (.interface-hebrew .leftButtons { margin-right: 2px }) */
 .phoneMenu { display: flex; align-items: flex-start; justify-content: flex-start; flex-shrink: 0; width: 40px; height: 56px; padding: 0; border: 0; background: none; color: var(--sefaria-color-text-dark-grey); cursor: pointer; position: relative; top: 6px; }
 .phoneMenu[data-he] { margin-inline-start: 2px; }
-.phoneMenu svg { display: block; width: 20.57px; height: 17.14px; margin-block-start: 18.3px; }
+.phoneMenu svg { display: block; margin-block-start: 15px; margin-inline-start: -4px; }
 /* My Siddur's menu note hangs under the menu button (src/ui/MySiddurMenuNote); while it shows, a soft 32px circle sits behind the
    button's glyph (static/css/my-siddur.scss), whose centre is 10.3px in and 26.9px down */
 .phoneMenuBox { position: relative; display: flex; flex-shrink: 0; }

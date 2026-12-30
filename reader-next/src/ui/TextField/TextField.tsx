@@ -1,4 +1,5 @@
 import { useId, useState, type FocusEvent, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { Icon } from "../Icon/Icon";
 import styles from "./TextField.module.css";
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange" | "onBlur" | "dir"> {
@@ -78,13 +79,13 @@ export function TextField({
         />
         {isPassword && !disabled && value ? (
           <button type="button" className={styles.reveal} onClick={() => setRevealed((r) => !r)} aria-label={revealed ? hideLabel : revealLabel} aria-pressed={revealed}>
-            <img src={`/auth/icons/${revealed ? "eye-off" : "eye"}.svg`} alt="" aria-hidden="true" />
+            <Icon name={revealed ? "eye-off" : "eye"} />
           </button>
         ) : null}
       </div>
       {error ? (
         <div className={styles.error} id={errorId} role="alert">
-          <img className={styles.errorIcon} src="/auth/icons/info-error.svg" alt="" aria-hidden="true" />
+          <Icon name="info" color="error" />
           {error}
         </div>
       ) : null}

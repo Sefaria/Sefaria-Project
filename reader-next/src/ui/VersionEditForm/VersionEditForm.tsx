@@ -89,7 +89,7 @@ export function VersionEditForm({ initial, licenses, onSave, onDelete, onClose }
   return (
     <form className={styles.form} aria-label="Edit version" onSubmit={(e) => (e.preventDefault(), void save())}>
       <button type="button" className={styles.close} aria-label="Close editor" onClick={onClose}>
-        <Icon name="circle-close" size="20px" />
+        <Icon name="x" />
       </button>
       {status ? <div className={status.kind === "error" ? styles.error : styles.info} role={status.kind === "error" ? "alert" : "status"}>{status.text}</div> : null}
       {TEXT.map(([name, label]) => field(name, label))}

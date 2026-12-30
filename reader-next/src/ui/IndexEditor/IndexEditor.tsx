@@ -201,7 +201,7 @@ function TagList({ label, hint, items, onAdd, onRemove, rtl }: {
         {items.map((t, i) => (
           <li key={`${t}|${i}`} dir={rtl ? "rtl" : undefined}>
             {t}
-            <button type="button" aria-label={`Remove ${t}`} onClick={() => onRemove(i)}><Icon name="close" size="12px" /></button>
+            <button type="button" aria-label={`Remove ${t}`} onClick={() => onRemove(i)}><Icon name="x" /></button>
           </li>
         ))}
       </ul>

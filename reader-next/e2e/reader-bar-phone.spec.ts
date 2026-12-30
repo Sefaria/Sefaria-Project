@@ -16,8 +16,8 @@ const box = (page: Page, sel: string) =>
     return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)];
   });
 const MENU = '[data-panel-id] header [aria-controls="mobile-nav"]';
-const SAVE = "[data-panel-id] header button[aria-pressed] img, [data-panel-id] header button[class*='save'] img";
-const OPTIONS = "[data-panel-id] header button[data-tooltip][aria-haspopup] img, [data-panel-id] header button[class*='options'] img";
+const SAVE = "[data-panel-id] header button[aria-pressed] svg, [data-panel-id] header button[class*='save'] svg";
+const OPTIONS = "[data-panel-id] header button[data-tooltip][aria-haspopup] svg, [data-panel-id] header button[class*='options'] svg";
 const hebrew = (page: Page) => page.context().addCookies([{ name: "interfaceLang", value: "hebrew", domain: "localhost", path: "/" }]);
 
 test.describe("the reader's bar on a phone", () => {

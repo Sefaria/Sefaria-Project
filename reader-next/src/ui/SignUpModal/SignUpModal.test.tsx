@@ -29,7 +29,7 @@ describe("SignUpModal", () => {
     const dialog = screen.getByRole("dialog");
     expect(screen.getByRole("heading", { name: "Want to save this?" })).toBeInTheDocument();
     for (const b of ["Save passages and source sheets", "Take notes", "View the texts you are currently learning", "Build & share source sheets"]) expect(dialog).toHaveTextContent(b);
-    expect(SIGNUP_CONTENT.save.bullets.map((b) => b.icon)).toEqual(["star", "note", "history", "file-plus"]);
+    expect(SIGNUP_CONTENT.save.bullets.map((b) => b.icon)).toEqual(["star", "square-pen", "rotate-ccw-clock", "file-plus"]);
     expect(SIGNUP_CONTENT.save).toMatchObject({ h2: { he: "רוצים לשמור את זה?" }, bullets: [{ text: { he: "שמרו קטעים ודפי מקורות" } }, {}, { text: { he: "צפייה בטקסטים שבלימוד כעת" } }, {}] });
     expect(SIGNUP_CONTENT["view-history"].bullets.map((b) => b.text.en)).toEqual(expect.arrayContaining(["Save texts", "View your reading history"]));
     expect(SIGNUP_CONTENT.default.bullets[0]!.text.en).toBe("Save texts");

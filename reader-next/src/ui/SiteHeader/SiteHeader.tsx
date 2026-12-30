@@ -4,6 +4,7 @@ import { bothEvent, gtagEvent, useOnceFullyVisible } from "~/lib/analytics";
 import { DEVELOPERS, HELP, LIBRARY, VOICES, donateHref, interfaceHref } from "~/lib/shell/links";
 import { HeaderSearch, type HeaderSearchProps } from "./HeaderSearch";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { Icon, type IconName } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { isAuthPath, nextFromPath, withNext } from "~/lib/auth/utils";
 import { Link } from "../Link/Link";
@@ -85,7 +86,7 @@ const A = ({ href, children, ...rest }: { href: string; children: ReactNode; cla
  * A header drop-down: an icon button (or the reader's picture) that opens a small menu of links. With `anlFeature` it reports as the
  * old DropdownMenu does: modswitch_open / modswitch_close on the button (data-anl), and modswitch_close when dismissed some other way.
  */
-function Menu({ icon, label, children, anlFeature, picture, optionsClassName }: { icon: string; label: string; children: ReactNode; anlFeature?: string; picture?: ReactNode; optionsClassName?: string }) {
+function Menu({ icon, label, children, anlFeature, picture, optionsClassName }: { icon: IconName; label: string; children: ReactNode; anlFeature?: string; picture?: ReactNode; optionsClassName?: string }) {
   const he = useInterfaceLang() === "hebrew";
   const [open, setOpen] = useState(false);
   const byButton = useRef(false);
@@ -124,7 +125,7 @@ function Menu({ icon, label, children, anlFeature, picture, optionsClassName }: 
               </button>
             ) : (
               <button type="button" {...(p as object)} className={styles.iconOnly} aria-label={label} title={label}>
-                <img src={`/icons/${icon}.svg`} alt="" width={18} height={18} />
+                <Icon name={icon} />
               </button>
             )}
           </span>
@@ -155,7 +156,7 @@ const ModuleItem = ({ href, dot, text, anl, newTab }: { href: string; dot: strin
 
 /** The old DropdownLanguageToggle: "Site Language" over English • עברית (the globe's menu stacks them, with a tick). */
 const DropdownLanguageToggle = ({ next, lang, globe }: { next: string; lang: "english" | "hebrew"; globe?: boolean }) => {
-  const check = <svg className={dd.check} viewBox="0 0 1792 1792" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1671 566q0 40-28 68l-724 724-136 136q-28 28-68 28t-68-28l-136-136-362-362q-28-28-28-68t28-68l136-136q28-28 68-28t68 28l294 295 656-657q28-28 68-28t68 28l136 136q28 28 28 68z" /></svg>;
+  const check = <Icon name="check" size="small" className={dd.check} />;
   return (
     <>
       <div className={dd.languageHeader}>{lang === "hebrew" ? "שפת האתר" : "Site Language"}</div>
@@ -190,21 +191,16 @@ function OptInItems({ actions, variant, t, onDone }: { actions: HeaderOptInActio
   return (
     <>
       <button type="button" className={cls} data-close-menu="" data-testid={`report-problem-${variant}`} onClick={() => { onDone?.(); actions.onReportProblem(source); }}>
-        {variant === "mobile" ? <img src="/icons/editing-pencil.svg" alt="" /> : null}
+        {variant === "mobile" ? <Icon name="flag" /> : null}
         {t("Report a problem", "דיווח על בעיה")}
       </button>
       <button type="button" className={cls} data-close-menu="" data-testid={`back-to-classic-${variant}`} onClick={() => { onDone?.(); actions.onBackToClassic(source); }}>
-        {variant === "mobile" ? <img src="/icons/chevron-right.svg" alt="" className={mn.back} /> : null}
+        {variant === "mobile" ? <Icon name="chevron-left" /> : null}
         {t("Back to the classic reader", "חזרה לגרסה הקודמת")}
       </button>
     </>
   );
 }
-
-/** The phone menu button's glyph: Font Awesome's fa-bars, as sefaria.org draws it in its site header and its reader bar. */
-export const MenuBars = () => (
-  <svg viewBox="0 0 1536 1280" width="21" height="17" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1536 1088v128q0 26-19 45t-45 19H64q-26 0-45-19t-19-45v-128q0-26 19-45t45-19h1408q26 0 45 19t19 45zm0-512v128q0 26-19 45t-45 19H64q-26 0-45-19T0 704V576q0-26 19-45t45-19h1408q26 0 45 19t19 45zm0-512v128q0 26-19 45t-45 19H64q-26 0-45-19T0 192V64q0-26 19-45T64 0h1408q26 0 45 19t19 45z" /></svg>
-);
 
 export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, optIn, onOpenAssistant, historyMenu, historyDrawerButton, mySiddur, menuNote }: SiteHeaderProps) {
   const lang = useInterfaceLang();
@@ -273,16 +269,16 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
           <HeaderSearch {...search} />
           {viewer ? null : authLink("register", styles.signup, <InterfaceText en="Sign Up" he="להרשמה" />)}
           <div className={styles.icons}>
-            <a className={styles.iconLink} href={HELP[lang]} target="_blank" rel="noopener noreferrer" aria-label={t("Help", "עזרה")} title={t("Help", "עזרה")}><img src="/icons/help_mdl.svg" alt="" width={18} height={18} /></a>
+            <a className={styles.iconLink} href={HELP[lang]} target="_blank" rel="noopener noreferrer" aria-label={t("Help", "עזרה")} title={t("Help", "עזרה")}><Icon name="circle-question-mark" /></a>
             {viewer ? (
-              <Link className={styles.iconLink} href="/saved" aria-label={t("Saved items", "שמורים")} title={t("Saved items", "שמורים")} data-testid="saved-link"><img src="/icons/lucide_star.svg" alt="" width={18} height={18} /></Link>
+              <Link className={styles.iconLink} href="/saved" aria-label={t("Saved items", "שמורים")} title={t("Saved items", "שמורים")} data-testid="saved-link"><Icon name="star" /></Link>
             ) : (
-              <Menu icon="globallanguageswitcher_mdl" label={t("Toggle Interface Language Menu", "החלפת שפת הממשק")} optionsClassName={dd.globe}>
+              <Menu icon="globe" label={t("Toggle Interface Language Menu", "החלפת שפת הממשק")} optionsClassName={dd.globe}>
                 <DropdownLanguageToggle next={next} lang={lang} globe />
               </Menu>
             )}
             {historyMenu}
-            <Menu icon="moduleswitcher_mdl" label={t("Library", "ספריה")} anlFeature="module_switcher" optionsClassName={dd.modules}>
+            <Menu icon="grip" label={t("Library", "ספריה")} anlFeature="module_switcher" optionsClassName={dd.modules}>
               <A href={`${LIBRARY}/about`} className={`${dd.item} ${dd.logoItem}`} data-anl-event={SWITCH} data-anl-text="About Sefaria"><img src={he ? "/brand/sefaria-logo-hebrew.png" : "/brand/sefaria-logo.svg"} alt={t("Sefaria", "ספריא")} /></A>
               <div className={dd.separator} />
               <ModuleItem href={lib("/")} dot="#18345d" text={t("Library", "ספריה")} anl="Library" />
@@ -294,7 +290,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
               <A href={`${LIBRARY}/products`} className={`${dd.item} ${dd.moreItem}`} target="_blank" data-anl-event={SWITCH} data-anl-text="More">{t("More from Sefaria", "עוד מספריא")} ›</A>
             </Menu>
             {viewer ? (
-              <Menu icon="profile_loggedout_mdl" label={t("Account menu", "תפריט חשבון")} picture={<ProfilePic name={viewer.name} url={viewer.imageUrl} size={24} alt={t("User Profile Picture", "תמונת פרופיל משתמש")} />}>
+              <Menu icon="circle-user-round" label={t("Account menu", "תפריט חשבון")} picture={<ProfilePic name={viewer.name} url={viewer.imageUrl} size={24} alt={t("User Profile Picture", "תמונת פרופיל משתמש")} />}>
                 <a className={dd.item} data-prevent-close="true"><strong>{viewer.name}</strong></a>
                 <div className={dd.separator} />
                 <A href={`${LIBRARY}/settings/account`} className={dd.item}>{t("Account Settings", "הגדרות")}</A>
@@ -309,7 +305,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
                 <A href={`${LIBRARY}${LOGOUT_HREF}`} className={dd.item}>{t("Log Out", "ניתוק")}</A>
               </Menu>
             ) : (
-            <Menu icon="profile_loggedout_mdl" label={t("Account menu", "תפריט חשבון")}>
+            <Menu icon="circle-user-round" label={t("Account menu", "תפריט חשבון")}>
               {authLink("login", dd.item, t("Log in", "התחברות"))}
               {authLink("register", dd.item, t("Sign up", "להרשמה"))}
               <div className={dd.separator} />
@@ -327,8 +323,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
       <div className={styles.mobileBar}>
         <div className={styles.menuCell}>
           <button ref={menuButton} type="button" className={styles.menuButton} aria-label={t("Menu", "תפריט")} title={t("Menu", "תפריט")} aria-expanded={mobileOpen} aria-controls="mobile-nav" data-noted={menuNote ? true : undefined} onClick={() => setMobileOpen((o) => !o)}>
-            {/* the old Font Awesome 4 "fa-bars" glyph at 24px */}
-            <MenuBars />
+            <Icon name="menu" size="large" />
           </button>
           {menuNote}
         </div>
@@ -346,13 +341,13 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
         <div className={mn.searchLine}>
           <HeaderSearch mobile {...search} onSearch={(q) => { setMobileOpen(false); search.onSearch(q); }} onSmartSubmit={(q) => { setMobileOpen(false); search.onSmartSubmit(q); }} onChoose={(x) => { setMobileOpen(false); search.onChoose(x); }} />
         </div>
-        <Link href={lib("/texts")} onClick={fullLoadWhereNotOurs}><img src="/icons/book.svg" alt="" /><InterfaceText en="Texts" he="מקורות" /></Link>
+        <Link href={lib("/texts")} onClick={fullLoadWhereNotOurs}><Icon name="book-open" /><InterfaceText en="Texts" he="מקורות" /></Link>
         {mySiddur ? (
           <Link href={mySiddur.href} data-testid="my-siddur-menu-link" onClick={() => { mySiddur.onClick?.(); setMobileOpen(false); }}>
-            <img src="/icons/book-bookmark.svg" alt="" /><InterfaceText en="My Siddur" he="הסידור שלי" />
+            <Icon name="book-bookmark" /><InterfaceText en="My Siddur" he="הסידור שלי" />
           </Link>
         ) : null}
-        <Link href={lib("/topics")} onClick={fullLoadWhereNotOurs}><img src="/icons/topic.svg" alt="" /><InterfaceText en="Topics" he="נושאים" /></Link>
+        <Link href={lib("/topics")} onClick={fullLoadWhereNotOurs}><Icon name="hash" /><InterfaceText en="Topics" he="נושאים" /></Link>
         {/* the Library Assistant, while it is on the page: purple, its ✦ as the icon (sefaria.org Header.jsx MobileNavMenu, #3934) */}
         {onOpenAssistant ? (
           <a
@@ -366,17 +361,17 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
             <InterfaceText en="Library Assistant" he="עוזר הספרייה" />
           </a>
         ) : null}
-        <A href="/calendars"><img src="/icons/calendar.svg" alt="" /><InterfaceText en="Learning Schedules" he="לוח לימוד יומי" /></A>
-        <A href={donateHref("MobileNavMenu", he)} className={mn.blue} target="_blank"><img src="/icons/heart.png" alt="" /><InterfaceText en="Donate" he="תרומה" /></A>
+        <A href="/calendars"><Icon name="calendar-days" /><InterfaceText en="Learning Schedules" he="לוח לימוד יומי" /></A>
+        <A href={donateHref("MobileNavMenu", he)} className={mn.blue} target="_blank"><Icon name="heart" color="inverse" /><InterfaceText en="Donate" he="תרומה" /></A>
         <div className={mn.accountLinks}>
           {viewer ? (
             <>
-              <Link href="/saved" onClick={() => setMobileOpen(false)}><img src="/icons/lucide_star.svg" alt="" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
-              <A href={`${LIBRARY}/settings/account`}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Account Settings" he="הגדרות" /></A>
+              <Link href="/saved" onClick={() => setMobileOpen(false)}><Icon name="star" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
+              <A href={`${LIBRARY}/settings/account`}><Icon name="settings" /><InterfaceText en="Account Settings" he="הגדרות" /></A>
             </>
           ) : null}
           <div className={mn.languageToggle}>
-            <img src="/icons/globallanguageswitcher_mdl.svg" alt="" />
+            <Icon name="globe" />
             {he ? (
               <>
                 <a href={interfaceHref("hebrew", next)} lang="he" aria-current="true" data-testid="lang-he">עברית</a>
@@ -392,19 +387,19 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
             )}
           </div>
           <hr />
-          <A href={HELP[lang]} target="_blank"><img src="/icons/help_mdl.svg" alt="" /><InterfaceText en="Get Help" he="עזרה" /></A>
-          <A href={`${LIBRARY}/mobile-about-menu`}><img src="/icons/info.svg" alt="" /><InterfaceText en="About Sefaria" he="אודות ספריא" /></A>
+          <A href={HELP[lang]} target="_blank"><Icon name="circle-question-mark" /><InterfaceText en="Get Help" he="עזרה" /></A>
+          <A href={`${LIBRARY}/mobile-about-menu`}><Icon name="info" /><InterfaceText en="About Sefaria" he="אודות ספריא" /></A>
           {optIn ? <><hr /><OptInItems actions={optIn} variant="mobile" t={t} onDone={() => setMobileOpen(false)} /></> : null}
           <hr />
           <A href={`${VOICES}/`} className={mn.moduleSwitcher}><span className={mn.dot} style={{ backgroundColor: "#518159" }} /><InterfaceText en="Voices on Sefaria" he="חיבורים בספריא" /></A>
           <A href={DEVELOPERS} className={mn.moduleSwitcher} target="_blank"><span className={mn.dot} style={{ backgroundColor: "#7c416f" }} /><InterfaceText en="Developers on Sefaria" he="מפתחים בספריא" /></A>
-          <A href={`${LIBRARY}/products`}><img className={mn.chevron} src="/icons/chevron-right.svg" alt="" /><InterfaceText en="More from Sefaria" he="עוד מספריא" /></A>
+          <A href={`${LIBRARY}/products`}><Icon name="circle-chevron-right" /><InterfaceText en="More from Sefaria" he="עוד מספריא" /></A>
           <hr />
           {viewer ? (
-            <A href={`${LIBRARY}${LOGOUT_HREF}`} className={mn.logout}><img src="/icons/logout.svg" alt="" /><InterfaceText en="Logout" he="ניתוק" /></A>
+            <A href={`${LIBRARY}${LOGOUT_HREF}`} className={mn.logout}><Icon name="log-out" /><InterfaceText en="Logout" he="ניתוק" /></A>
           ) : (
             <span>
-              {authLink("register", mn.first, <><img src="/icons/login.svg" alt="" /><InterfaceText en="Sign up" he="להרשמה" /></>)}
+              {authLink("register", mn.first, <><Icon name="log-in" /><InterfaceText en="Sign up" he="להרשמה" /></>)}
               {authLink("login", mn.last, <InterfaceText en="Log in" he="התחברות" />)}
             </span>
           )}

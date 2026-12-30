@@ -10,7 +10,6 @@
 /* Icon buttons change only the icon's colour on hover and press, never a background. The × is 32px with its tap area spilling into
    the sheet's padding, so the title sits as far from the top as from the sides. */
 .close { display: flex; justify-content: center; align-items: center; flex-shrink: 0; width: 32px; height: 32px; margin-inline-end: calc(-1 * var(--spacing-xsmall)); margin-block: calc(-1 * var(--spacing-small)); padding: 0; border: none; border-radius: var(--radius-small); background: none; color: var(--text-secondary); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.closeIcon { display: inline-block; flex-shrink: 0; width: 24px; height: 24px; background-color: currentcolor; -webkit-mask: url("/icons/x.svg") no-repeat center / contain; mask: url("/icons/x.svg") no-repeat center / contain; }
 .prompt { margin: var(--spacing-small) 0 var(--spacing-large); font-size: var(--sefaria-text-sans-body); line-height: 1.4; color: var(--text-secondary); }
 .nusachim { display: flex; flex-direction: column; gap: var(--spacing-small); }
 .nusach { border: 1px solid var(--border-default); border-radius: var(--radius-small); }

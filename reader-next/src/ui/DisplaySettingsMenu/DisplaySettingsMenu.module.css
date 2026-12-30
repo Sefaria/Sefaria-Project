@@ -20,7 +20,7 @@
 .line { align-self: center; box-sizing: border-box; width: 216px; min-height: 0; height: 57px; padding: 0; }
 .fontSize { align-self: center; width: 230px; min-height: 0; height: 50px; padding: 0; }
 .round { width: auto; height: auto; padding: 1px 6px; background: var(--surface-page); }
-.round img { display: block; }
+.round svg { display: block; }
 .round:hover:not(:disabled) { color: inherit; }
 .menu :global([role="switch"]) { align-self: center; width: 216px; padding: 0; min-height: 0; height: 49px; box-sizing: border-box; }
 .menu :global([role="switch"]) { color: var(--sefaria-color-text-strong); }

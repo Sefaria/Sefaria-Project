@@ -3,6 +3,7 @@ import { markdownToHtml } from "~/lib/html/markdown";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { dafYomi, haftarot, parashah, type CalendarItem } from "~/lib/library/calendars";
 import { DONATE, DONATE_HE, HELP, LIBRARY } from "~/lib/shell/links";
+import { Icon, type IconName } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { Link } from "../Link/Link";
 import styles from "./NavSidebar.module.css";
@@ -74,7 +75,7 @@ export function AboutSefaria({ wideOnly }: { wideOnly?: boolean } = {}) {
         <a className={styles.inText} href={lib("/about")}><InterfaceText en="Learn More ›" he="לקריאה נוספת ›" /></a>
       </p>
       <a className={styles.button} href={he ? "https://youtu.be/rCADxtqPqnw" : "https://help.sefaria.org/hc/en-us/articles/21471911125020-Video-Guide-How-to-Get-Started-Navigating-the-Library"} target="_blank" rel="noopener noreferrer">
-        <img src="/icons/vector.svg" alt={he ? "הפעלת סרטון" : "Play video"} />
+        <Icon name="circle-play" label={he ? "הפעלת סרטון" : "Play video"} />
         <InterfaceText en="Getting Started (2 min)" he="הכירו את ספריא (2 דק')" />
       </a>
     </SidebarModule>
@@ -98,15 +99,15 @@ export function Translations() {
 
 const RefLink = ({ href, children }: { href: string; children: ReactNode }) => (
   <div className={`${styles.link} ${styles.ref}`}>
-    <img className={styles.icon} src="/icons/book.svg" alt="" />
+    <Icon name="book-open" className={styles.icon} />
     <a href={`/${href}`}>{children}</a>
   </div>
 );
 
 /** The old IconLink: an 18px icon from the old site's set and a grey link. */
-const IconLink = ({ icon, href, children, newTab }: { icon: string; href: string; children: ReactNode; newTab?: boolean }) => (
+const IconLink = ({ icon, href, children, newTab }: { icon: IconName; href: string; children: ReactNode; newTab?: boolean }) => (
   <div className={styles.link}>
-    <img className={styles.icon} src={`/icons/${icon}`} alt="" />
+    <Icon name={icon} className={styles.icon} />
     <a href={href} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{children}</a>
   </div>
 );
@@ -173,11 +174,11 @@ export function DafYomi({ items }: { items: readonly CalendarItem[] | undefined 
   );
 }
 
-const ICON_LINKS: { en: string; he: string; path: string; icon: string }[] = [
-  { en: "Mobile Apps", he: "יישומון לטלפון הנייד", path: "/mobile", icon: "mobile.svg" },
-  { en: "Teach with Sefaria", he: "מלמדים עם ספריא", path: "/educators", icon: "educators.svg" },
-  { en: "Visualizations", he: "תרשימים גרפיים", path: "/visualizations", icon: "visualizations.svg" },
-  { en: "Torah Tab", he: "תורה טאב (תוסף)", path: "/torah-tab", icon: "torah-tab.svg" },
+const ICON_LINKS: { en: string; he: string; path: string; icon: IconName }[] = [
+  { en: "Mobile Apps", he: "יישומון לטלפון הנייד", path: "/mobile", icon: "smartphone" },
+  { en: "Teach with Sefaria", he: "מלמדים עם ספריא", path: "/educators", icon: "school" },
+  { en: "Visualizations", he: "תרשימים גרפיים", path: "/visualizations", icon: "presentation" },
+  { en: "Torah Tab", he: "תורה טאב (תוסף)", path: "/torah-tab", icon: "app-window" },
 ];
 export function Resources() {
   const lang = useInterfaceLang();
@@ -188,7 +189,7 @@ export function Resources() {
           // Visualizations stay the old site's and open in a new tab (D-6)
           <IconLink key={l.path} icon={l.icon} href={lib(l.path)} newTab={l.path === "/visualizations"}><InterfaceText en={l.en} he={l.he} /></IconLink>
         ))}
-        <IconLink icon="help.svg" href={HELP[lang]} newTab><InterfaceText en="Help" he="עזרה" /></IconLink>
+        <IconLink icon="circle-question-mark" href={HELP[lang]} newTab><InterfaceText en="Help" he="עזרה" /></IconLink>
       </div>
     </SidebarModule>
   );
@@ -199,7 +200,7 @@ export function SupportSefaria() {
   return (
     <SidebarModule title={<InterfaceText en="Support Sefaria" he="תמכו בספריא" />}>
       <p className={styles.body}><InterfaceText en="Sefaria is an open source, nonprofit project. Support us by making a tax-deductible donation." he="ספריא היא מאגר פתוח וחינמי. תמכו בנו בעזרת תרומה." /></p>
-      <a className={`${styles.button} ${styles.auto}`} href={`${he ? DONATE_HE : DONATE}?c_src=NavSidebar-SupportSefaria`} target="_blank" rel="noopener noreferrer"><img src="/icons/heart.png" alt={he ? "סמל תרומה" : "donation icon"} /><InterfaceText en="Make a Donation" he="לתרומה" /></a>
+      <a className={`${styles.button} ${styles.auto}`} href={`${he ? DONATE_HE : DONATE}?c_src=NavSidebar-SupportSefaria`} target="_blank" rel="noopener noreferrer"><Icon name="heart" color="inverse" label={he ? "סמל תרומה" : "donation icon"} /><InterfaceText en="Make a Donation" he="לתרומה" /></a>
     </SidebarModule>
   );
 }
@@ -265,7 +266,7 @@ export function Visualizations({ categories }: { categories: readonly string[] }
     <SidebarModule title={<InterfaceText en="Visualizations" he="תרשימים גרפיים" />}>
       <p className={styles.body}><InterfaceText en="Explore interconnections among texts with our interactive visualizations." he="העזרו בתרשימים הגרפיים כדי לגלות קשרים מעניינים בין מקורות." /></p>
       <div className={styles.links}>
-        {links.map((v) => <IconLink key={v.url} icon="visualization.svg" href={lib(v.url)} newTab><InterfaceText en={v.en} he={v.he} /></IconLink>)}
+        {links.map((v) => <IconLink key={v.url} icon="waypoints" href={lib(v.url)} newTab><InterfaceText en={v.en} he={v.he} /></IconLink>)}
       </div>
       <a className={styles.all} href={lib("/visualizations")} target="_blank" rel="noopener noreferrer"><InterfaceText en="All Visualizations ›" he="תרשימים גרפיים נוספים ›" /></a>
     </SidebarModule>

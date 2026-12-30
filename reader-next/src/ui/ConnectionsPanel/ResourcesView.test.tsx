@@ -195,7 +195,7 @@ describe("Save to Favorites in the Tools list (a phone's Save)", () => {
     expect(row()).toHaveTextContent(/^Saved to Favorites$/);
     expect(row()).toHaveAttribute("aria-pressed", "true");
     expect(row().querySelector("svg")).toHaveAttribute("fill", "currentColor");
-    expect(row().querySelector("img")).toHaveAttribute("src", "/icons/checkmark.svg");
+    expect(row().querySelector("[data-icon=check]")).toBeInTheDocument();
     expect(row()).not.toHaveAttribute("title");
     expect(row()).not.toHaveAttribute("data-tooltip");
   });

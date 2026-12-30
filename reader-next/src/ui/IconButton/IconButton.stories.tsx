@@ -7,7 +7,7 @@ const meta = {
   title: "Primitives/IconButton",
   component: IconButton,
   tags: ["autodocs"],
-  args: { icon: "close", label: "Close panel", onClick: fn() },
+  args: { icon: "x", label: "Close panel", onClick: fn() },
   argTypes: { icon: { options: ICON_NAMES, control: "select" } },
   parameters: { docs: { description: { component: "An icon-only control. `label` is required and becomes the accessible name and tooltip. Use `pressed` for toggles like Save. Atlas: SHL-*, USL-*." } } },
 } satisfies Meta<typeof IconButton>;

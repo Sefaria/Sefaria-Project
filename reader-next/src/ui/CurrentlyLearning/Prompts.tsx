@@ -4,6 +4,7 @@ import { withNext } from "~/lib/auth/utils";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { updateHistoryIconState } from "~/lib/user/history-icon-state";
 import { fullPlace, placeInBook, type BookLookup, type RecentBook } from "~/lib/user/recent-books";
+import { Icon } from "../Icon/Icon";
 import { Button } from "../Button/Button";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
 import { Link } from "../Link/Link";
@@ -147,7 +148,7 @@ function Interceptor({ variant, labelledBy, messageName, messageType = "popup", 
       <span className={styles.clInterceptorPointer} aria-hidden="true" />
       {children}
       <button type="button" className={styles.clInterceptorClose} aria-label={lang === "hebrew" ? "סגירה" : "Close"} onClick={onClose} data-anl-event="message_dismissed:click" data-anl-exit="close_button">
-        <span className={cx(styles.clIcon, styles.clCloseIcon)} aria-hidden="true" />
+        <Icon name="x" />
       </button>
     </div>,
     document.body,
@@ -211,7 +212,7 @@ export function WelcomeBackCard({ place, signedIn, next, onGo, onClose, lookup }
       </Button>
       {signedIn ? (
         <p className={styles.clInterceptorHint}>
-          <InterfaceText en="Tap" he="אפשר להקיש על" /> <span className={cx(styles.clIcon, styles.clHistoryIcon, styles.clInlineIcon)} role="img" aria-label={he ? "בלימוד כעת" : "Currently Learning"} />{" "}
+          <InterfaceText en="Tap" he="אפשר להקיש על" /> <Icon name="rotate-ccw-clock" color="default" className={styles.clInlineIcon} label={he ? "בלימוד כעת" : "Currently Learning"} />{" "}
           <InterfaceText en="anytime to see the texts you're currently learning." he="בכל עת כדי לראות את הטקסטים שלך." />
         </p>
       ) : (

@@ -12,6 +12,7 @@ import { panelOrder } from "~/lib/workspace/ops";
 import type { PanelId, PanelLink } from "~/lib/workspace/types";
 import { usePanelLinks } from "./links";
 import { useWorkspaceNav } from "./navigation";
+import { Icon } from "~/ui/Icon/Icon";
 import styles from "./PanelLinkToggle.module.css";
 
 export function PanelLinkToggle({ id, link }: { id: PanelId; link: PanelLink | undefined }) {
@@ -41,18 +42,7 @@ export function PanelLinkToggle({ id, link }: { id: PanelId; link: PanelLink | u
       title={label}
       onClick={() => links.toggle(id)}
     >
-      {linked ? <LinkedIcon /> : <UnlinkedIcon />}
+      <Icon name={linked ? "link" : "link-broken"} color="inherit" />
     </button>
   );
 }
-
-const LinkedIcon = () => (
-  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-    <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M10 13.5a4 4 0 0 0 5.7.3l3-3a4 4 0 0 0-5.7-5.6l-1.2 1.2M14 10.5a4 4 0 0 0-5.7-.3l-3 3a4 4 0 0 0 5.7 5.6l1.2-1.2" />
-  </svg>
-);
-const UnlinkedIcon = () => (
-  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-    <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M15.7 13.8l3-3a4 4 0 0 0-5.7-5.6l-1.2 1.2M8.3 10.2l-3 3a4 4 0 0 0 5.7 5.6l1.2-1.2M4 4l3 3M17 17l3 3" />
-  </svg>
-);

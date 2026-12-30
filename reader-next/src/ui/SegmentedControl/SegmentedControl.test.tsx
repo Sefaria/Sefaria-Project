@@ -69,8 +69,8 @@ describe("SegmentedControl", () => {
   it("icon-only options are named by their label", () => {
     render(
       <SegmentedControl iconOnly label="Layout" value="a" onValueChange={() => {}} options={[
-        { value: "a", label: "Stacked", icon: "layout-stacked" },
-        { value: "b", label: "Hebrew on the left", icon: "layout-he-left" },
+        { value: "a", label: "Stacked", iconUrl: "/icons/bi-ltr-stacked.svg" },
+        { value: "b", label: "Hebrew on the left", iconUrl: "/icons/bi-ltr-heLeft.svg" },
       ]} />,
     );
     expect(screen.getByRole("radio", { name: "Stacked" })).toBeInTheDocument();

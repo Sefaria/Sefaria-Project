@@ -62,7 +62,7 @@ export function DictionarySearch({ getCompletions, onSubmit }: DictionarySearchP
   return (
     <form role="search" className={styles.box} onSubmit={submit} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setFocused(false)}>
       <div className={styles.field} data-focused={focused || undefined}>
-        <button type="submit" className={styles.btn} aria-label={he ? "חיפוש" : "Search"}><Icon name="search" size="1.1em" /></button>
+        <button type="submit" className={styles.btn} aria-label={he ? "חיפוש" : "Search"}><Icon name="search" /></button>
         <input
           ref={input}
           className={styles.input}

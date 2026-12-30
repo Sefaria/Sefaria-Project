@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactElement, ReactNode } from "react";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { Icon, type IconName } from "../Icon/Icon";
 import { InterfaceText } from "../InterfaceText/InterfaceText";
@@ -13,7 +13,8 @@ export interface FilterRowProps {
   count?: number;
   /** CSS colour for the icon (a category colour). */
   color?: string;
-  icon?: IconName;
+  /** An icon by name, or a drawing of its own (a company's logo). */
+  icon?: IconName | ReactElement;
   /** Marks rows whose sources include an English translation. */
   hasEnglish?: boolean;
   description?: { en?: string; he?: string };
@@ -50,7 +51,7 @@ export interface FilterRowProps {
  *
  * @feature CON-019 @feature CON-025 @feature CON-026 @feature CON-016
  */
-export function FilterRow({ label, count, color, icon = "book", hasEnglish, description, href, onNavigate, dimmed, current, trailing, external, tool, onTrack, contentLang, variant, lead }: FilterRowProps) {
+export function FilterRow({ label, count, color, icon = "book-open", hasEnglish, description, href, onNavigate, dimmed, current, trailing, external, tool, onTrack, contentLang, variant, lead }: FilterRowProps) {
   const interfaceLang = useInterfaceLang();
   const lang = contentLang ? (contentLang === "he" ? "hebrew" : "english") : interfaceLang;
   const Anchor = external ? PlainAnchor : Link;
@@ -82,7 +83,7 @@ export function FilterRow({ label, count, color, icon = "book", hasEnglish, desc
         }
       }}
     >
-      {list ? null : <span className={styles.icon}><Icon name={icon} size={tool ? "18px" : "1.3em"} /></span>}
+      {list ? null : <span className={styles.icon}>{typeof icon === "string" ? <Icon name={icon} color="inherit" /> : icon}</span>}
       <span className={styles.main}>
         {/* in a list the EN tag sits at the end of the title line, so the description below takes the full width */}
         <span className={list ? styles.titleLine : undefined}>
@@ -113,13 +114,13 @@ export function SaveToFavoritesRow({ saved, onToggle }: { saved: boolean; onTogg
   const lang = useInterfaceLang() === "hebrew" ? "he" : "en";
   return (
     <button type="button" className={styles.row} data-tool data-save-to-favorites="" aria-pressed={saved} onClick={onToggle}>
-      <span className={styles.icon} style={{ ["--_color" as string]: "var(--text-muted)" }}><Icon name="star" size="18px" filled={saved} /></span>
+      <span className={styles.icon} style={{ ["--_color" as string]: "var(--icon-muted)" }}><Icon name="star" color="inherit" filled={saved} /></span>
       <span className={styles.main}>
         <span>
           <LangText className={styles.label} lang={lang}>
             {saved ? <InterfaceText en="Saved to Favorites" he="נשמר במועדפים" /> : <InterfaceText en="Save to Favorites" he="שמירה במועדפים" />}
           </LangText>
-          {saved ? <img className={styles.savedCheck} src="/icons/checkmark.svg" alt="" width={12} height={10} /> : null}
+          {saved ? <Icon name="check" size="small" className={styles.savedCheck} /> : null}
         </span>
       </span>
     </button>

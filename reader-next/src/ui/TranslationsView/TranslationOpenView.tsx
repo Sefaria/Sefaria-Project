@@ -54,12 +54,12 @@ export function TranslationOpenView({ version, lang, loading, openHref, onOpen, 
             }
           }}
         >
-          <Icon name="external-link" size="1em" />
+          <Icon name="book-open" />
           <InterfaceText en="Open" he="פתח" />
         </Link>
         {onAddToSheet ? (
           <button type="button" className={styles.open} onClick={onAddToSheet}>
-            <Icon name="circle-plus" size="1em" />
+            <Icon name="file-plus" />
             <InterfaceText en="Add to Sheet" he="הוספה לדף מקורות" />
           </button>
         ) : null}

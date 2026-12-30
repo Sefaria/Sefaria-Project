@@ -30,9 +30,9 @@ export function SearchBar({ query, onSubmit }: { query: string; onSubmit: (q: st
   };
   return (
     <div className={styles.bar} role="search" data-search-page-bar="">
-      <button type="button" aria-label={he ? "שליחת חיפוש" : "Submit search"} onClick={run}><Icon name="search" size="26px" /></button>
+      <button type="button" aria-label={he ? "שליחת חיפוש" : "Submit search"} onClick={run}><Icon name="search" size="large" /></button>
       <input value={v} maxLength={75} dir="auto" enterKeyHint="search" aria-label={he ? "חיפוש" : "Search"} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && run()} />
-      {v ? <button type="button" aria-label={he ? "ניקוי החיפוש" : "Clear search term"} onClick={() => setV("")}><Icon name="close" size="20px" /></button> : null}
+      {v ? <button type="button" aria-label={he ? "ניקוי החיפוש" : "Clear search term"} onClick={() => setV("")}><Icon name="circle-x" /></button> : null}
     </div>
   );
 }
@@ -105,7 +105,7 @@ export function MobileFilterButton({ onClick }: { onClick: () => void }) {
   const he = useInterfaceLang() === "hebrew";
   return (
     <button type="button" className={styles.mobileFilterBtn} aria-label={he ? "מיון וסינון תוצאות" : "Sort & filter results"} aria-haspopup="dialog" onClick={onClick}>
-      <Icon name="sliders" size="1.6em" />
+      <Icon name="sliders-horizontal" size="large" />
     </button>
   );
 }
@@ -136,7 +136,7 @@ export function MobileFilterPanel({ title, onClose, children }: { title: ReactNo
   return (
     <div ref={ref} tabIndex={-1} className={styles.panel} role="dialog" aria-modal="true" aria-labelledby={titleId} lang={he ? "he" : "en"} dir={he ? "rtl" : "ltr"}>
       <div className={styles.panelBar}>
-        <button type="button" className={styles.panelClose} aria-label={he ? "סגירה" : "Close"} onClick={onClose}><Icon name="close" size="1.6em" /></button>
+        <button type="button" className={styles.panelClose} aria-label={he ? "סגירה" : "Close"} onClick={onClose}><Icon name="x" size="large" /></button>
         <span id={titleId} className={styles.panelTitle}>{title}</span>
       </div>
       <div className={styles.panelBody}>{children}</div>
@@ -227,13 +227,13 @@ export function SortMenu<V extends string = SearchSort>({ sort, onChange, disabl
   return (
     <div className={styles.sort} ref={ref} onKeyDown={onMenuKeys}>
       <button ref={button} type="button" className={styles.sortBtn} aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-disabled={disabled || undefined} aria-label={he ? `מיון לפי ${cur.he}` : `Sort by ${cur.en}`} onClick={() => !disabled && setOpen((o) => !o)}>
-        <Icon name="sort-arrows" /><span>{he ? cur.he : cur.en}</span><Icon name="chevron-down" size="1em" />
+        <Icon name="arrow-up-down" /><span>{he ? cur.he : cur.en}</span><Icon name="chevron-down" size="small" />
       </button>
       {open ? (
         <div id={id} ref={menu} className={styles.menu} role="menu">
           {list.map((s) => (
             <button key={s.value} type="button" role="menuitemradio" tabIndex={-1} aria-checked={s.value === sort} onClick={() => { close(true); if (s.value !== sort) onChange(s.value); }}>
-              <span className={styles.tick}>{s.value === sort ? <Icon name="check" size="1em" /> : null}</span>{he ? s.he : s.en}
+              <span className={styles.tick}>{s.value === sort ? <Icon name="check" size="small" /> : null}</span>{he ? s.he : s.en}
             </button>
           ))}
         </div>
@@ -269,7 +269,7 @@ export function SearchResultCard({ hit, hrefFor, onOpen }: SearchResultCardProps
         <>
           <button type="button" className={styles.more} data-open={shown} aria-expanded={shown} onClick={() => setShown((v) => !v)}>
             <InterfaceText en={`${n} more version${n > 1 ? "s" : ""}`} he={`${n} ${n > 1 ? "גרסאות נוספות" : "גרסה נוספת"}`} />
-            <Icon name="chevron-down" className={styles.caret} size="0.9em" />
+            <Icon name="chevron-down" className={styles.caret} size="small" />
           </button>
           {shown ? (
             <div className={styles.nested}>
@@ -366,7 +366,7 @@ function Crumbs({ items }: { items: { label: string; href?: string }[] }) {
     <div ref={ref} className={styles.entityCrumbs}>
       {shown.map((c, i) => (
         <span key={`${c.label}-${i}`}>
-          {i ? <Icon name="chevron-right" size="0.8em" /> : null}
+          {i ? <Icon name="chevron-right" size="small" /> : null}
           {"href" in c && c.href ? <Link href={c.href}>{c.label}</Link> : c.label}
         </span>
       ))}
@@ -394,12 +394,12 @@ export function EntityCard({ type, hit, topicParent, liProps }: { type: EntityTy
   const accent = type === "book" ? categoryColor(cats[0] ?? "") : "#000";
   const host = useSiteHost();
   const href = hit.url ?? entityHref(type, hit, host);
-  const icon = type === "book" ? (hit.isCategory ? "layers" : "book") : type === "author" ? "pen" : "hash";
+  const icon = type === "book" ? (hit.isCategory ? "layers" : "book-open") : type === "author" ? "feather" : "hash";
   const titleLink = useRef<HTMLAnchorElement>(null);
   return (
     // The whole card opens the result (a click on one of its own links goes where that link does)
     <li {...liProps} className={styles.entity} style={{ "--_c": accent } as never} onClick={(e) => { if (plain(e) && !(e.target as Element).closest("a")) titleLink.current?.click(); }}>
-      <span className={styles.entityIcon} style={type === "book" ? { color: accent } : undefined}><Icon name={icon} size="1.4em" /></span>
+      <span className={styles.entityIcon} style={type === "book" ? { color: accent } : undefined}><Icon name={icon} size="large" color="inherit" /></span>
       <div className={styles.entityBody}>
         {crumbs.length ? <Crumbs items={crumbs} /> : null}
         <Link ref={titleLink} className={styles.entityTitle} href={href} lang={lang} dir={dirFor(lang)} data-result-title="">{name}</Link>
