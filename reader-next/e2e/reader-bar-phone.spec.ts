@@ -8,7 +8,7 @@ import { open } from "./helpers";
  *    sidebar's "Save to Favorites");
  *  - the Hebrew interface nudges the buttons (s2.css: .interface-hebrew .rightButtons margin-left -3px, .readerOptions
  *    margin-inline-end 11px, .int-he margin-left 8px): at 375 the א at 31, the menu button at 318 (its glyph
- *    at 337); on a 1280 desktop panel the א at 306 and the save star at 338.
+ *    at 338); on a 1280 desktop panel the א at 306 and the save star at 338.
  */
 const box = (page: Page, sel: string) =>
   page.locator(sel).first().evaluate((e) => {
@@ -24,11 +24,11 @@ test.describe("the reader's bar on a phone", () => {
   test.beforeEach(({ page }) => test.skip((page.viewportSize()?.width ?? 0) > 600, "phone project only"));
 
   // @feature SHL-062 @feature GUI-001
-  test("English: 15px in at both ends, the menu target 40x56 with the bold glyph @mobile", async ({ page }) => {
+  test("English: 15px in at both ends, the menu target 40x56 with the 24px icon @mobile", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await open(page, "/Genesis.1?lang=bi");
     expect(await box(page, MENU)).toEqual([15, 6, 40, 56]);
-    expect(await box(page, `${MENU} svg`)).toEqual([15, 24, 21, 17]);
+    expect(await box(page, `${MENU} svg`)).toEqual([11, 21, 24, 24]);
     expect(await page.locator(MENU).evaluate((e) => getComputedStyle(e).color)).toBe("rgb(102, 102, 102)");
     await expect(page.locator(SAVE).first()).toBeHidden();
     expect((await box(page, OPTIONS)).slice(0, 2)).toEqual([339, 24]);
@@ -40,7 +40,7 @@ test.describe("the reader's bar on a phone", () => {
     await hebrew(page);
     await open(page, "/Genesis.1?lang=bi");
     expect(await box(page, MENU)).toEqual([318, 6, 40, 56]);
-    expect((await box(page, `${MENU} svg`))[0]).toBe(337);
+    expect((await box(page, `${MENU} svg`))[0]).toBe(338);
     expect((await box(page, OPTIONS)).slice(0, 2)).toEqual([31, 23]);
     await expect(page.locator(SAVE).first()).toBeHidden();
   });
