@@ -21,6 +21,7 @@ import { useReaderState } from "~/features/reader-state/context";
 import { useLinkEndpoint, usePanelLinks } from "../workspace/links";
 import { useWorkspaceNav } from "../workspace/navigation";
 import { PanelLinkToggle } from "../workspace/PanelLinkToggle";
+import { useAssetStateStore } from "./asset-state";
 import { loadAssetSource, withPolicy } from "./source";
 import { useAssetChannel } from "./use-asset-channel";
 import { createMediaHighlighter } from "./media-highlight";
@@ -31,6 +32,9 @@ export function AssetPanel({ panel, phoneSheet }: { panel: AssetPanelState; phon
   const nav = useWorkspaceNav();
   const links = usePanelLinks();
   const readerState = useReaderState();
+  const sharedState = useAssetStateStore();
+  /** Detaches this panel from the shared state store (set while its asset is subscribed). */
+  const detachState = useRef<(() => void) | null>(null);
   const he = useInterfaceLang() === "hebrew";
   const id = panel.id;
   const frame = useRef<HTMLIFrameElement>(null);
@@ -103,6 +107,12 @@ export function AssetPanel({ panel, phoneSheet }: { panel: AssetPanelState; phon
     },
     onOpen: (ref) => links.open(id, ref),
     driven: () => !!readerState?.api.applying,
+    // SHL-109: the asset's own state goes into the sefaria.assets slice; what is applied from outside comes back to it
+    onState: (state) => sharedState?.local(panel.asset, state),
+    onSubscribe: () => {
+      detachState.current?.();
+      detachState.current = sharedState?.attach(panel.asset, (state, cause) => void channel.sendState(state, cause)) ?? null;
+    },
   });
 
   useLinkEndpoint(id, {
@@ -115,8 +125,17 @@ export function AssetPanel({ panel, phoneSheet }: { panel: AssetPanelState; phon
     },
   });
 
+  // the room is told an asset's state only while a panel shows it
+  useEffect(() => sharedState?.open(panel.asset), [sharedState, panel.asset]);
+
   // another asset in this panel connects afresh (the load event comes after the page's hello, so it is no moment to reset)
-  useEffect(() => channel.reset(), [panel.asset, channel]);
+  useEffect(() => {
+    channel.reset();
+    return () => {
+      detachState.current?.();
+      detachState.current = null;
+    };
+  }, [panel.asset, channel]);
 
   const closePanel = () => void nav.go(close(nav.current(), id));
   const label = he ? "סגירת הדף" : "Close this page";

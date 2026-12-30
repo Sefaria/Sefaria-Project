@@ -104,6 +104,15 @@ Six entries describe it, added by `tools/apply_2026_12_27_my_siddur.py`:
   read "EnglishInHebrew Serif Font" as Taamey-backed; it is Adobe Garamond for Latin letters only. The English serif stack
   ends with "Noto Sans Samaritan" again (Reader Next doesn't load that face yet).
 
+## 2026-12-14 — an asset's own state in a room
+
+### Built
+
+- **SHL-109** An asset that opts in (shim v1.1: `SefariaLink.shareState`, `onState`, `syncMedia`) shares its own state with
+  everyone in a room through a new moment slice, `sefaria.assets`: followers see the leader's slide and hear its media at the same
+  point (with drift correction), and a late joiner lands on the current state from the room's keyframe. Contract in
+  [ASSET_STATE_SYNC.md](../ASSET_STATE_SYNC.md); sample `sample:steps`.
+
 ## 2026-12-13 — assets on a phone
 
 ### Built

@@ -117,6 +117,8 @@ Two panels can follow each other segment by segment (atlas SHL-090–092; lab `l
   `src/lib/assets/protocol.ts`, shim in `src/lib/assets/shim.ts`). The bus sends an asset every focus change of its text
   (`links.focused`, a replay's too) and treats the asset's own reports as the reader's movement (`links.moved`, `links.open`).
   Surfaces see text panels only (`src/lib/surfaces/workspace-view.ts`); closing a text closes its assets.
+  An asset may also share its own state with a room (SHL-109): the `sefaria.assets` slice, see
+  [ASSET_STATE_SYNC.md](./ASSET_STATE_SYNC.md).
 - **Replay and Follow Me** need nothing extra: the link is in the address and every panel's place is in the `sefaria.scroll` slice,
   so a replay puts both panels back; nothing it applies is the reader's movement, so the bus stays quiet.
 

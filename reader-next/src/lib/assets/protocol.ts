@@ -13,6 +13,7 @@
  * @feature SHL-094 Asset protocol
  */
 import { z } from "zod";
+import { STATE_PROTOCOL_VERSION, type JsonValue } from "./state";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -60,8 +61,7 @@ export const isReady = (data: unknown): boolean =>
 export const MAX_MESSAGES_PER_SECOND = 10;
 /** Highlight commands have their own budget, so stepping through words cannot starve place and open. */
 export const MAX_HIGHLIGHTS_PER_SECOND = 12;
-/** After the reader sends the asset a place, the asset's own place reports are ignored this long (its echo). */
-export const ECHO_WINDOW_MS = 400;
+export { ECHO_WINDOW_MS } from "./state";
 
 /** A token bucket for the asset's messages. */
 export function rateLimiter(perSecond = MAX_MESSAGES_PER_SECOND, now: () => number = () => Date.now()) {
@@ -76,3 +76,22 @@ export function rateLimiter(perSecond = MAX_MESSAGES_PER_SECOND, now: () => numb
     return true;
   };
 }
+
+// ── Shared state (SHL-109, lib/assets/state.ts, docs/ASSET_STATE_SYNC.md) ─────────────────────────────────────────────
+// Opt-in: an asset that wants others' state sends `state-subscribe`; it sends its own as `state`, and receives the followed person's
+// the same way, with a cause. Kept apart from the place messages above: an asset built for version 1 of the shim never sends these.
+
+export interface StateToAsset {
+  type: "state";
+  v: typeof STATE_PROTOCOL_VERSION;
+  state: JsonValue;
+  /** "follow": the person being followed in a room; "replay": a recording. */
+  cause: "follow" | "replay";
+}
+
+export const stateFromAssetSchema = z.discriminatedUnion("type", [
+  // the value is checked by cleanState (plain JSON, depth, size), not here: zod would copy it first
+  z.object({ type: z.literal("state"), v: z.literal(STATE_PROTOCOL_VERSION), state: z.unknown() }),
+  z.object({ type: z.literal("state-subscribe"), v: z.literal(STATE_PROTOCOL_VERSION) }),
+]);
+export type StateFromAsset = z.infer<typeof stateFromAssetSchema>;
