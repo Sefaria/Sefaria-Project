@@ -12,7 +12,7 @@ import { SettingsRoute } from "./SettingsRoute";
 import { settingsState } from "./test-data";
 
 vi.mock("./assistant/AssistantTab", () => ({ AssistantTab: () => <p>assistant tab</p> }));
-vi.mock("./developer/DeveloperSettings", () => ({ DeveloperTab: ({ projectId }: { projectId: string | null }) => <p>project {projectId ?? "none"}</p> }));
+vi.mock("./developer/DeveloperSettings", () => ({ DeveloperSettings: ({ projectId }: { projectId: string | null }) => <p>project {projectId ?? "none"}</p> }));
 
 let client: QueryClient;
 let confirm: ReturnType<typeof vi.spyOn>;

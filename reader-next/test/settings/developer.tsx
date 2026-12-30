@@ -13,7 +13,7 @@ import { InterfaceLangProvider, type InterfaceLang } from "~/lib/i18n/interface-
 import { resetArrivalForTests } from "~/lib/settings/developer/analytics";
 import { resetEmailLinkForTests, type EmailLink } from "~/lib/settings/developer/email-link";
 import { bi, type StringKey, type StringParams } from "~/lib/settings/strings";
-import { DeveloperTab, type DeveloperTabProps } from "~/features/settings/developer/DeveloperSettings";
+import { DeveloperSettings, type DeveloperTabProps } from "~/features/settings/developer/DeveloperSettings";
 import { resetShownForTests } from "~/features/settings/developer/use-developer-state";
 import { createFakeApi, listed, type Stored } from "~/features/settings/developer/fake-api";
 import styles from "~/features/settings/developer/developer.module.css";
@@ -71,13 +71,13 @@ export function renderSettings(developer: Stored | null, extra: Partial<Develope
     initial: developer && listed(developer), projectId: null, account: { email: "user1@example.com", fullName: "Reader One" },
     onProjectChange: vi.fn(), onSessionEnded: vi.fn(), homeSignal: 0, socialProviders: [], ...extra,
   };
-  const view = renderElement(<DeveloperTab {...props} />);
+  const view = renderElement(<DeveloperSettings {...props} />);
   return {
     ...view,
     props,
     update(next: Partial<DeveloperTabProps>) {
       props = { ...props, ...next };
-      view.rerender(<DeveloperTab {...props} />);
+      view.rerender(<DeveloperSettings {...props} />);
     },
   };
 }

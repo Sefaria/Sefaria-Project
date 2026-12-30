@@ -16,7 +16,7 @@ const seen = vi.hoisted(() => ({ developer: null as unknown, assistant: null as 
 const developer = () => seen.developer as DeveloperTabProps;
 const assistant = () => seen.assistant as AssistantTabProps;
 vi.mock("./developer/DeveloperSettings", () => ({
-  DeveloperTab: (props: DeveloperTabProps) => {
+  DeveloperSettings: (props: DeveloperTabProps) => {
     seen.developer = props;
     useEffect(() => void seen.mounts.push("developer"), []);
     return <p>developer tab</p>;

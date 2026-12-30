@@ -12,7 +12,7 @@ import { LangText } from "~/ui/LangText/LangText";
 import { AccountTab } from "./AccountTab";
 import { AgentInstructions } from "./AgentInstructions";
 import { AssistantTab } from "./assistant/AssistantTab";
-import { DeveloperTab } from "./developer/DeveloperSettings";
+import { DeveloperSettings } from "./developer/DeveloperSettings";
 import { SettingsNav } from "./SettingsNav";
 import styles from "./SettingsPage.module.css";
 
@@ -132,7 +132,7 @@ export function SettingsPage({ tab, projectId, initial, uid, imageUrl, linkSourc
       />
     ),
     developer: () => (
-      <DeveloperTab
+      <DeveloperSettings
         // what the page loaded with, for a visit that starts here; any later opening asks the server (the email may have changed since)
         initial={firstTab === "developer" && email === initial.account.email ? initial.developer : null}
         projectId={projectId}
