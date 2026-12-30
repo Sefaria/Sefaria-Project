@@ -4,6 +4,7 @@ import inspect
 import json
 import re
 from pathlib import Path
+from unittest.mock import patch
 
 from django.conf import settings
 from django.test import TestCase
@@ -39,6 +40,20 @@ class HomePageCacheTest(TestCase):
         props = self.props(response)
         self.assertEqual(props["countryCode"], "fr")
         self.assertEqual(props["translation_language_preference_suggestion"], "fr")
+
+    def test_a_page_that_node_did_not_render_is_marked(self):
+        with (
+            patch("reader.views.USE_NODE", True),
+            patch("reader.views.settings.FAIL_IF_NODE_SSR_UNAVAILABLE", False),
+            patch("reader.views.urllib.request.urlopen") as urlopen,
+        ):
+            urlopen.return_value.read.return_value = b"<div>rendered</div>"
+            self.assertNotIn("X-Rendered-On-Client", self.client.get("/texts"))
+            urlopen.side_effect = TimeoutError
+            response = self.client.get("/texts")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("X-Rendered-On-Client", response)
+        self.assertIn("X-Rendered-On-Client", VCL)
 
     def test_visitor_details(self):
         response = self.client.get("/api/visitor-details", headers={"CF-IPCountry": "FR"})

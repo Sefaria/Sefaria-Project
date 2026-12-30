@@ -100,6 +100,10 @@ data:
              (req.http.Host !~ "\.org\.il(:[0-9]+)?$" && req.http.CF-IPCountry != "IL"))) {
             unset req.http.Cookie;
             unset req.http.Accept-Language;
+            # Otherwise a reader from an unknown country could decide which calendar everyone gets
+            if (req.http.CF-IPCountry != "IL") {
+                set req.http.CF-IPCountry = "US";
+            }
             # Django chooses the layout by the User-Agent, so it gets one that fits the copy
             if (req.http.User-Agent ~ "Mobi" && req.http.User-Agent !~ "iPad") {
                 set req.http.X-Shared-Page = "mobile";
@@ -180,7 +184,8 @@ data:
                 set beresp.uncacheable = true;
                 return (deliver);
             }
-            if (beresp.status == 200) {
+            # X-Rendered-On-Client: Node failed or was slow, so the page has no content of its own
+            if (beresp.status == 200 && !beresp.http.X-Rendered-On-Client) {
                 # An older copy is served for up to 10 more minutes, while a new one is fetched
                 set beresp.ttl = 60s;
                 set beresp.grace = 10m;

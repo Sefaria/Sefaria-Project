@@ -89,10 +89,11 @@ RULES = [
      r"|\s*if \(\(req\.method == \"GET\" \|\| req\.method == \"HEAD\"\) && req\.url == \"/texts\" &&"
      r"|\s*!req\.http\.X-Session-ID &&|\s*req\.http\.Cookie !~ \"[^\"]*\" &&"
      r"|\s*\(+req\.http\.Host !?~ \"[^\"]*\" && req\.http\.CF-IPCountry [!=]= \"IL\"\)( \|\||\)\) \{)"
+     r"|\s*if \(req\.http\.CF-IPCountry != \"IL\"\) \{|\s*set req\.http\.CF-IPCountry = \"US\";"
      r"|\s*if \(req\.http\.User-Agent ~ \"Mobi\" && req\.http\.User-Agent !~ \"iPad\"\) \{"
      r"|\s*set req\.http\.X-Shared-Page = \"(mobile|desktop)\";|\s*set req\.http\.User-Agent = \"Mozilla/5\.0 [^\"]*\";"
      r"|\s*if \((req|bereq)\.http\.X-Shared-Page\) \{|\s*hash_data\(req\.http\.(Host|X-Shared-Page)\);"
-     r"|\s*if \((beresp\.http\.Set-Cookie|beresp\.status == 200|bereq\.is_bgfetch)\) \{"
+     r"|\s*if \((beresp\.http\.Set-Cookie|beresp\.status == 200 && !beresp\.http\.X-Rendered-On-Client|bereq\.is_bgfetch)\) \{"
      r"|\s*set beresp\.(ttl = (1|10|60)s|grace = (0s|10m)|uncacheable = true);)"),
 ]
 

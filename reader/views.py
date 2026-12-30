@@ -302,7 +302,7 @@ def render_template(
         template_context["html"] = html
     else:
         template_context["renderStatic"] = True
-    return render(
+    response = render(
         request,
         template_name=template_name,
         context=template_context,
@@ -310,6 +310,15 @@ def render_template(
         status=status,
         using=using,
     )
+    if getattr(request, "is_rendered_on_client", False):
+        response["X-Rendered-On-Client"] = "1"
+    return response
+
+
+def _render_on_client(request):
+    """What the page has when Node didn't render it. Varnish must not keep such a page (see render_template)."""
+    request.is_rendered_on_client = True
+    return render_to_string("elements/loading.html", request=request)
 
 
 def render_react_component(component, props, request):
@@ -319,7 +328,7 @@ def render_react_component(component, props, request):
     Returns HTML.
     """
     if not USE_NODE:
-        return render_to_string("elements/loading.html", request=request)
+        return _render_on_client(request)
 
     propsJSON = json.dumps(props, ensure_ascii=False) if isinstance(props, dict) else props
     cache_key = "todo"  # zlib.compress(propsJSON)
@@ -359,10 +368,10 @@ def render_react_component(component, props, request):
                     props.get("interfaceLang"),
                 )
             )
-            return render_to_string("elements/loading.html", request=request)
+            return _render_on_client(request)
         # If anything else goes wrong with Node, just fall back to client-side rendering
         logger.warning("Node error: Fell back to client-side rendering.")
-        return render_to_string("elements/loading.html", request=request)
+        return _render_on_client(request)
 
 
 def chatbot_access_props(request, profile):
