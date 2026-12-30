@@ -55,18 +55,22 @@ VersionContent.propTypes = {
   imageLoadCallback: PropTypes.func,
 };
 
-const VersionImageSpan = ({ lang, content, toFilter, imageLoadCallback }) => {
-  function getImageAttribute(imgTag, attribute) {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(imgTag, 'text/html');
-    const imgElement = doc.querySelector('img');
-
-    if (imgElement) {
-      return imgElement.getAttribute(attribute);
-    }
-
-    return null;
+const HTML_ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00a0' };
+const decodeHtmlEntity = (entity, name) => {
+  if (name[0] !== '#') {
+    return HTML_ENTITIES[name] ?? entity;
   }
+  const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1));
+  return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+};
+const getImageAttribute = (imgTag, attribute) => {
+  // Not using DOMParser, because this is also rendered on the server, where it doesn't exist
+  const match = imgTag.match(new RegExp(`\\s${attribute}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i'));
+  const value = match && (match[1] ?? match[2] ?? match[3]);
+  return value ? value.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, decodeHtmlEntity) : value;
+};
+
+const VersionImageSpan = ({ lang, content, toFilter, imageLoadCallback }) => {
   const altText = getImageAttribute(content, 'alt');
   const srcText = getImageAttribute(content, 'src');
   content = (

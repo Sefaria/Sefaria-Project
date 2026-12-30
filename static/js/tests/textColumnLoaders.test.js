@@ -172,8 +172,20 @@ describe('setScrollTop', () => {
     textColumn.setScrollTop(90);
     textColumn.handleScroll();
     textColumn.setScrollTop(90); // no scroll event follows
+    textColumn.node.scrollTop = 80;
     textColumn.handleScroll(); // the user's scroll
 
     expect(textColumn.adjustInfiniteScroll).toHaveBeenCalledTimes(1);
+  });
+
+  test('a second event at the same position, when the browser adjusts for a layout change, is not a user scroll', () => {
+    const textColumn = makeColumn();
+    textColumn.setScrollTop(90);
+    textColumn.node.scrollTop = 81; // the browser's adjustment
+    textColumn.handleScroll();
+    textColumn.handleScroll();
+
+    expect(textColumn.adjustInfiniteScroll).not.toHaveBeenCalled();
+    expect(textColumn.debouncedAdjustHighlightedAndVisible).not.toHaveBeenCalled();
   });
 });
