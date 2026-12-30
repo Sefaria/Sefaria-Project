@@ -11,7 +11,7 @@
     display: flex;
     gap: 4px;
     padding: 4px 8px 0;
-    background: var(--sefaria-color-surface);
+    background: var(--surface-page);
     border-block-start: 1px solid var(--sefaria-color-border);
     box-shadow: var(--sefaria-shadow-modal);
   }
@@ -22,16 +22,16 @@
     border: 0;
     border-block-end: 3px solid transparent;
     background: none;
-    color: var(--sefaria-color-text-secondary);
+    color: var(--text-muted);
     font: inherit;
     font-size: 16px;
     cursor: pointer;
     touch-action: manipulation;
   }
   .tab[aria-selected="true"] {
-    color: var(--sefaria-color-text);
+    color: var(--text-primary);
     font-weight: 600;
-    border-block-end-color: var(--sefaria-color-brand);
+    border-block-end-color: var(--border-strong);
   }
-  .tab:focus-visible { outline: 2px solid var(--sefaria-color-brand); outline-offset: -2px; }
+  .tab:focus-visible { outline: 2px solid var(--border-strong); outline-offset: -2px; }
 }

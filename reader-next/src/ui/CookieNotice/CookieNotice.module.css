@@ -5,7 +5,7 @@
 .notice:lang(he) { font-family: var(--sefaria-font-ui-he); }
 .text { display: inline; margin: 0; }
 .text a { margin-inline-start: 5px; color: inherit; text-decoration: underline; }
-.ok { display: inline-block; margin: 0 2px 6px 12px; margin-inline: 12px 2px; padding: 10px 14px; border: none; border-radius: 6px; background: var(--sefaria-color-surface); color: var(--sefaria-color-text-list); font: inherit; font-size: 16px; line-height: 19px; cursor: pointer; }
+.ok { display: inline-block; margin: 0 2px 6px 12px; margin-inline: 12px 2px; padding: 10px 14px; border: none; border-radius: 6px; background: var(--surface-page); color: var(--sefaria-color-text-list); font: inherit; font-size: 16px; line-height: 19px; cursor: pointer; }
 
 @media (min-width: 843px) {
   /* here the notice is a card in the corner, clear of the Library Assistant's button: no lift while it shows (and no override otherwise) */

@@ -2,11 +2,11 @@
 .timeline {
   display: flex;
   align-items: center;
-  gap: var(--sefaria-space-3);
+  gap: var(--spacing-medium);
   min-width: 0;
   font-family: var(--sefaria-font-ui-en);
   font-size: var(--sefaria-text-sans-small);
-  color: var(--sefaria-color-text);
+  color: var(--text-primary);
 }
 /* the controls dim, the time stays readable (and above contrast minimums) */
 .timeline[data-disabled] .play, .timeline[data-disabled] .track, .timeline[data-disabled] .rate { opacity: 0.5; }
@@ -21,11 +21,11 @@
   padding: 0;
   border: 0;
   border-radius: var(--sefaria-radius-round);
-  background: var(--sefaria-color-brand);
-  color: var(--sefaria-color-on-brand);
+  background: var(--action-primary);
+  color: var(--text-inverse);
   cursor: pointer;
 }
-.play:hover:not(:disabled) { background: var(--sefaria-color-brand-hover); }
+.play:hover:not(:disabled) { background: var(--action-primary-hover); }
 .play:disabled { cursor: not-allowed; }
 
 /* The hit area is taller than the rail so the scrubber is easy to grab with a finger. */
@@ -38,7 +38,7 @@
   align-items: center;
   cursor: pointer;
   touch-action: none;
-  border-radius: var(--sefaria-radius-sm);
+  border-radius: var(--radius-xsmall);
 }
 .track:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 .track[aria-disabled="true"] { cursor: not-allowed; }
@@ -47,7 +47,7 @@
   position: relative;
   width: 100%;
   height: 4px;
-  border-radius: var(--sefaria-radius-pill);
+  border-radius: var(--radius-full);
   background: var(--sefaria-color-border-strong);
 }
 .fill {
@@ -55,7 +55,7 @@
   inset-block: 0;
   left: 0;
   border-radius: inherit;
-  background: var(--sefaria-color-brand);
+  background: var(--action-primary);
 }
 .marker {
   position: absolute;
@@ -64,7 +64,7 @@
   height: 10px;
   margin-left: -1px;
   border-radius: 1px;
-  background: var(--sefaria-color-text-secondary);
+  background: var(--text-muted);
   pointer-events: none;
 }
 .thumb {
@@ -73,7 +73,7 @@
   width: 14px;
   height: 14px;
   border-radius: var(--sefaria-radius-round);
-  background: var(--sefaria-color-brand);
+  background: var(--action-primary);
   border: 2px solid var(--sefaria-color-surface);
   box-shadow: var(--sefaria-shadow-1);
   transform: translate(-50%, -50%);
@@ -83,7 +83,7 @@
 .clock {
   flex: none;
   font-variant-numeric: tabular-nums;
-  color: var(--sefaria-color-text-secondary);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -91,15 +91,15 @@
 .rate {
   min-width: 30px;
   height: 26px;
-  padding: 0 var(--sefaria-space-1);
+  padding: 0 var(--spacing-xsmall);
   border: 1px solid transparent;
-  border-radius: var(--sefaria-radius-sm);
+  border-radius: var(--radius-xsmall);
   background: none;
-  color: var(--sefaria-color-text-secondary);
+  color: var(--text-muted);
   font: inherit;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.rate:hover:not(:disabled) { color: var(--sefaria-color-text); }
-.rate[aria-pressed="true"] { border-color: var(--sefaria-color-border-strong); background: var(--sefaria-color-surface-muted); color: var(--sefaria-color-text); }
+.rate:hover:not(:disabled) { color: var(--text-primary); }
+.rate[aria-pressed="true"] { border-color: var(--sefaria-color-border-strong); background: var(--surface-subtle); color: var(--text-primary); }
 .play:focus-visible, .rate:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }

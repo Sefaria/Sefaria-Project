@@ -57,7 +57,12 @@ new(
             "Each row: a category-colour stripe, the title, 'Left off at {place} . {day}' (Today, 'Nov 29', or with the year once that month has come round again), an arrow; a link to the place in the versions it was read in.",
             "Analytics: section_viewed on the home section (attributes {state, books_shown, books_total}); section_clicked on its cards and links; nav_clicked in the history list, with item_type book and the position.",
         ],
-        "refs": ["static/js/currentlyLearning/HomeSection.jsx", "static/js/currentlyLearning/HistoryList.jsx", "static/js/currentlyLearning/parts.jsx", "static/css/currently-learning.css"],
+        "refs": [
+            "static/js/currentlyLearning/HomeSection.jsx",
+            "static/js/currentlyLearning/HistoryList.jsx",
+            "static/js/currentlyLearning/parts.jsx",
+            "static/css/currently-learning.css",
+        ],
         **common,
     },
     "USL-012",
@@ -100,22 +105,68 @@ new(
     "USL-015",
 )
 
-changed("LIB-025", "the Recently Viewed module is gone from the library home, on desktop and phones: Currently Learning (USL-014) shows the reader's last texts above Browse the Library.", "legacy")
-changed("USL-010", "the place saved is the segment at the reading line, not the section; the sync asks first_place=1 so the first-read note can show (USL-016); a place still waiting is sent as a beacon when the page is hidden; the signed-out cookie keeps one place a book, five books, fourteen days, and is merged into the account on signing in.")
-changed("USL-008", "the Library's History page has Texts and All activity views, ten at a time with Show more (USL-015).")
+changed(
+    "LIB-025",
+    "the Recently Viewed module is gone from the library home, on desktop and phones: Currently Learning (USL-014) shows the reader's last texts above Browse the Library.",
+    "legacy",
+)
+changed(
+    "USL-010",
+    "the place saved is the segment at the reading line, not the section; the sync asks first_place=1 so the first-read note can show (USL-016); a place still waiting is sent as a beacon when the page is hidden; the signed-out cookie keeps one place a book, five books, fourteen days, and is merged into the account on signing in.",
+)
+changed(
+    "USL-008", "the Library's History page has Texts and All activity views, ten at a time with Show more (USL-015)."
+)
 
 BY = "src/features/currently-learning, src/ui/CurrentlyLearning, src/lib/user/recent-books.ts"
-set_status("USL-014", {"status": "done", "note": "Home section, header drop-down, phone drawer (site header and reader bar). Signed out, the list offers Sign up / Log in links to this client's own pages in place of the round Google / Apple / email buttons; a signed-out reader's section is in the first paint (the server reads the cookie)", "by": BY})
-set_status("USL-015", {"status": "done", "note": "Texts and All activity, ten at a time with Show more", "by": "src/features/user-history/UserHistoryRoute.tsx, src/features/currently-learning/CurrentlyLearningHistory.tsx"})
-set_status("USL-016", {"status": "done", "note": "First-read note, welcome back card and the signed-out sign-up step (Sign up / Log in links), for the first panel. Not checked against a live session", "by": "src/features/currently-learning/CurrentlyLearningPrompts.tsx, src/ui/CurrentlyLearning/Prompts.tsx, src/lib/user/currently-learning-prompts.ts"})
-set_status("LIB-025", {"status": "replaced", "note": "Removed with the old client's: Currently Learning (USL-014) took its place", "by": "src/features/currently-learning/CurrentlyLearningHome.tsx"})
-set_status("GUI-001", {"status": "done", "note": "Hamburger, logo and the Currently Learning history icon; no content-language toggle, as sefaria.org now", "by": "src/ui/SiteHeader"})
+set_status(
+    "USL-014",
+    {
+        "status": "done",
+        "note": "Home section, header drop-down, phone drawer (site header and reader bar). Signed out, the list offers Sign up / Log in links to this client's own pages in place of the round Google / Apple / email buttons; a signed-out reader's section is in the first paint (the server reads the cookie)",
+        "by": BY,
+    },
+)
+set_status(
+    "USL-015",
+    {
+        "status": "done",
+        "note": "Texts and All activity, ten at a time with Show more",
+        "by": "src/features/user-history/UserHistoryRoute.tsx, src/features/currently-learning/CurrentlyLearningHistory.tsx",
+    },
+)
+set_status(
+    "USL-016",
+    {
+        "status": "done",
+        "note": "First-read note, welcome back card and the signed-out sign-up step (Sign up / Log in links), for the first panel. Not checked against a live session",
+        "by": "src/features/currently-learning/CurrentlyLearningPrompts.tsx, src/ui/CurrentlyLearning/Prompts.tsx, src/lib/user/currently-learning-prompts.ts",
+    },
+)
+set_status(
+    "LIB-025",
+    {
+        "status": "replaced",
+        "note": "Removed with the old client's: Currently Learning (USL-014) took its place",
+        "by": "src/features/currently-learning/CurrentlyLearningHome.tsx",
+    },
+)
+set_status(
+    "GUI-001",
+    {
+        "status": "done",
+        "note": "Hamburger, logo and the Currently Learning history icon; no content-language toggle, as sefaria.org now",
+        "by": "src/ui/SiteHeader",
+    },
+)
 u = dict(status["USL-008"])
 u["status"] = "done"
 u["note"] = u["note"].split(" History's Texts")[0].rstrip() + " History has the Texts and All activity views (USL-015)."
 set_status("USL-008", u)
 u = dict(status["USL-010"])
-u["note"] = "Primary and sidebar (secondary) history, at the segment being read; signed out in the cookie (one place a book), merged into the account on signing in"
+u["note"] = (
+    "Primary and sidebar (secondary) history, at the segment being read; signed out in the cookie (one place a book), merged into the account on signing in"
+)
 set_status("USL-010", u)
 
 with open(T / "features.json", "w", encoding="utf-8") as out:

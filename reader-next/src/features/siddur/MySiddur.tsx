@@ -19,7 +19,9 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "
 import { MY_SIDDUR, mySiddurAnalytics, useMessageTracking } from "~/lib/analytics";
 import { withNext } from "~/lib/auth/utils";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
+import { keepSocialCtx } from "~/lib/reader/ctx";
 import { refToUrl } from "~/lib/ref/url";
+import { navigateInApp } from "~/lib/routing/in-app";
 import { pinnedVersions, saveChoicePath, siddurLabel } from "~/lib/siddur/books";
 import { SIGNUP_SOURCE, type SwitchHow, findInSiddur, keepChoiceForVisit, markMenuNotePending, markPickerSeen, pickerSeen, saveSiddurToProfile } from "~/lib/siddur/choice";
 import type { VersionSelection } from "~/lib/text/queries";
@@ -98,7 +100,7 @@ export function useMySiddurPanel({ book, currentRef, signedIn, openInPanel, href
   const switchTo = async (chosen: string) => {
     const landing = await landingIn(chosen);
     if (!landing) return;
-    if ("toc" in landing) void router.navigate({ href: landing.toc, replace: true });
+    if ("toc" in landing) navigateInApp(router, { href: landing.toc, replace: true });
     else openInPanel(landing.ref, landing.versions);
     announceSwitch(landing.how);
   };
@@ -143,9 +145,9 @@ export function useMySiddurPanel({ book, currentRef, signedIn, openInPanel, href
     setLeaving(true); // the sheet stays up, its controls off: no flash of the text on the way out
     const here = `${window.location.pathname}${window.location.search}`;
     const landing = await landingIn(chosen);
-    const back = !landing ? here : "toc" in landing ? landing.toc : hrefInPanel(landing.ref, landing.versions);
+    const back = !landing ? here : "toc" in landing ? keepSocialCtx(landing.toc, here) : hrefInPanel(landing.ref, landing.versions);
     recordSignupSource("/login", SIGNUP_SOURCE);
-    void router.navigate({ href: withNext("/login", saveChoicePath(entry.id, back)) });
+    navigateInApp(router, { href: withNext("/login", saveChoicePath(entry.id, back)) });
   };
 
   const change = () => {

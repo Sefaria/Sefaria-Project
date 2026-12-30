@@ -8,7 +8,7 @@
   container-name: reader;
   font-size: calc(var(--sefaria-reader-body-en) * var(--sefaria-reader-font-scale, 1));
   line-height: var(--sefaria-reader-line-height);
-  color: var(--sefaria-color-text);
+  color: var(--text-primary);
   max-width: var(--sefaria-reader-measure);
   margin-inline: auto;
   padding-inline: var(--_pad);
