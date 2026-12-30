@@ -8,8 +8,19 @@ It never says who signed in.
 
 from django.contrib.auth import SESSION_KEY
 
+from remote_config import remoteConfigCache
+from remote_config.keys import SHOW_WAS_SIGNED_IN_NUDGE
+
 WAS_SIGNED_IN_COOKIE = "was_signed_in"
 WAS_SIGNED_IN_MAX_AGE = 400 * 24 * 60 * 60  # the longest Chrome allows
+
+
+def nudge_enabled(request):
+    """The remote config switch; unset, the nudge is on only on cauldrons, which all share one remote config."""
+    enabled = remoteConfigCache.get(SHOW_WAS_SIGNED_IN_NUDGE)
+    if enabled is None:
+        return request.get_host().split(":")[0].endswith(".cauldron.sefaria.org")
+    return bool(enabled)
 
 
 def remember_signed_in(request, response):

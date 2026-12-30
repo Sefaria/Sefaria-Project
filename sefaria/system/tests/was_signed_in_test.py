@@ -1,9 +1,16 @@
+from unittest.mock import patch
+
 import pytest
 from django.contrib.auth import SESSION_KEY
 from django.http import HttpResponse, JsonResponse
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 
-from sefaria.utils.was_signed_in import WAS_SIGNED_IN_COOKIE, WAS_SIGNED_IN_MAX_AGE, remember_signed_in
+from sefaria.utils.was_signed_in import (
+    WAS_SIGNED_IN_COOKIE,
+    WAS_SIGNED_IN_MAX_AGE,
+    nudge_enabled,
+    remember_signed_in,
+)
 
 
 def make_request(session):
@@ -34,3 +41,19 @@ def test_otherwise_the_response_is_left_alone(session, response):
 
 def test_a_request_without_a_session_is_left_alone():
     assert not remember_signed_in(RequestFactory().get("/"), HttpResponse("page")).cookies
+
+
+@pytest.mark.parametrize(
+    "setting, host, expected",
+    [
+        (None, "www.was-signed-in.cauldron.sefaria.org", True),
+        (None, "www.sefaria.org", False),
+        (None, "www.sefariastaging.org", False),
+        (True, "www.sefaria.org", True),
+        (False, "www.was-signed-in.cauldron.sefaria.org", False),
+    ],
+)
+def test_unset_the_nudge_is_on_only_on_cauldrons(setting, host, expected):
+    with patch("sefaria.utils.was_signed_in.remoteConfigCache") as cache, override_settings(ALLOWED_HOSTS=["*"]):
+        cache.get.return_value = setting
+        assert nudge_enabled(RequestFactory().get("/", HTTP_HOST=host)) is expected

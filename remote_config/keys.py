@@ -4,7 +4,7 @@ ENABLE_WEBPAGES = "feature.webpages.enable"
 CLIENT_REMOTE_CONFIG_JSON = "feature.client.remote_config_json"
 EXPIRE_LEGACY_COOKIES = "feature.cookies.expire_legacy"
 SENTRY_CONFIG_JSON = "feature.sentry.config"
-# Nudge a signed-out reader who has signed in in this browser before (off unless set to true)
+# Nudge a signed-out reader who has signed in in this browser before (unset: on for cauldrons, off elsewhere)
 SHOW_WAS_SIGNED_IN_NUDGE = "feature.client.show_was_signed_in_nudge"
 
 SEARCH_ENTITY_FIELD_BOOSTS_TOPIC = "feature.search.entity_field_boosts.topic"

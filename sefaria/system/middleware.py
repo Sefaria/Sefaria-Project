@@ -19,7 +19,7 @@ from django.utils import translation
 from django.utils.deprecation import MiddlewareMixin
 
 from remote_config import remoteConfigCache
-from remote_config.keys import EXPIRE_LEGACY_COOKIES, SHOW_WAS_SIGNED_IN_NUDGE
+from remote_config.keys import EXPIRE_LEGACY_COOKIES
 from sefaria.constants.model import LIBRARY_MODULE
 from sefaria.model.user_profile import UserProfile
 from sefaria.site.site_settings import SITE_SETTINGS
@@ -40,7 +40,7 @@ from sefaria.utils.domains_and_languages import (
 )
 from sefaria.utils.util import get_lang_codes_for_territory, short_to_long_lang_code
 from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, add_query_param, is_aasa_excluded, mark_no_applink
-from sefaria.utils.was_signed_in import remember_signed_in
+from sefaria.utils.was_signed_in import nudge_enabled, remember_signed_in
 
 logger = structlog.get_logger(__name__)
 
@@ -440,7 +440,7 @@ class WasSignedInCookieMiddleware(MiddlewareMixin):
     """Keeps the `was_signed_in` cookie (sefaria/utils/was_signed_in.py), while the nudge that reads it is on."""
 
     def process_response(self, request, response):
-        if remoteConfigCache.get(SHOW_WAS_SIGNED_IN_NUDGE, default=False):
+        if nudge_enabled(request):
             remember_signed_in(request, response)
         return response
 
