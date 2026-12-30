@@ -21,7 +21,7 @@ const CHOSEN = {
   he: { languageFamilyName: 'hebrew', versionTitle: 'Miqra' },
 };
 
-const makePanel = ({ currVersions = DEFAULTS, requested } = {}) => ({
+const makePanel = ({ currVersions = DEFAULTS } = {}) => ({
   currVersions,
   text: {
     ref: 'Genesis 1',
@@ -51,10 +51,8 @@ const makePanel = ({ currVersions = DEFAULTS, requested } = {}) => ({
     text: ['In the beginning', 'And the earth'],
     available_versions: AVAILABLE,
     updateFromAPI: true,
-    ...(requested && { requested }),
   },
 });
-const VERSE = { ref: 'Genesis 1:2', heRef: 'בראשית א:ב', sections: ['1', '2'], toSections: ['1', '2'] };
 
 const load = (panel) => Sefaria.unpackDataFromProps({ initialPanels: [panel], remoteConfig: {} });
 const renderText = (props) =>
@@ -76,7 +74,7 @@ beforeEach(() => {
   Sefaria.virtualBooks = [];
   Sefaria.booksDict = { Genesis: 1 };
   jest.spyOn(Sefaria, 'getBackgroundData').mockImplementation(() => {});
-  jest.spyOn(Sefaria, 'getTextsFromAPIV3').mockImplementation(() => Promise.reject(new Error('API was called')));
+  jest.spyOn(Sefaria, '_ApiPromise').mockImplementation(() => Promise.reject(new Error('API was called')));
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -115,36 +113,39 @@ describe('text sent with the page', () => {
   });
 
   test('serves a verse with its section as context, highlighting only the verse', () => {
-    load(makePanel({ requested: VERSE }));
-    const data = Sefaria.getEmbeddedText('Genesis 1:2', DEFAULTS, null, true);
+    load(makePanel());
+    const data = Sefaria.getTextFromStore('Genesis 1:2', DEFAULTS, null, true);
     expect(data.ref).toBe('Genesis 1:2');
     expect(Sefaria.makeSegments(data, true).map((s) => [s.ref, s.highlight])).toEqual([
       ['Genesis 1:1', false],
       ['Genesis 1:2', true],
     ]);
+    const range = Sefaria.getTextFromStore('Genesis 1:1-2', DEFAULTS, null, true);
+    expect(range.toSections).toEqual(['1', '2']);
+    expect(Sefaria.makeSegments(range, true).map((s) => s.highlight)).toEqual([true, true]);
   });
 
   test('is not used for a verse without its context, or for another section', () => {
-    load(makePanel({ requested: VERSE }));
-    expect(Sefaria.getEmbeddedText('Genesis 1:2', DEFAULTS, null, false)).toBeNull();
-    expect(Sefaria.getEmbeddedText('Genesis 2', DEFAULTS, null, true)).toBeNull();
+    load(makePanel());
+    expect(Sefaria.getTextFromStore('Genesis 1:2', DEFAULTS, null, false)).toBeNull();
+    expect(Sefaria.getTextFromStore('Genesis 2', DEFAULTS, null, true)).toBeNull();
   });
 
   test('is not used when another version is needed', () => {
     load(makePanel());
     const french = { languageFamilyName: 'french', versionTitle: 'Rabbinat' };
-    expect(Sefaria.getEmbeddedText('Genesis 1', { en: french, he: null }, null, true)).toBeNull();
+    expect(Sefaria.getTextFromStore('Genesis 1', { en: french, he: null }, null, true)).toBeNull();
     // preferred translation language
-    expect(Sefaria.getEmbeddedText('Genesis 1', DEFAULTS, 'fr', true)).toBeNull();
+    expect(Sefaria.getTextFromStore('Genesis 1', DEFAULTS, 'fr', true)).toBeNull();
     // default translation is needed, but the server was asked for a specific one
     Sefaria.resetCache();
     load(makePanel({ currVersions: CHOSEN }));
-    expect(Sefaria.getEmbeddedText('Genesis 1', { en: null, he: CHOSEN.he }, null, true)).toBeNull();
+    expect(Sefaria.getTextFromStore('Genesis 1', { en: null, he: CHOSEN.he }, null, true)).toBeNull();
   });
 
   test('does not leak to the next page rendered by the server', () => {
     load(makePanel());
     Sefaria.resetCache();
-    expect(Sefaria.getEmbeddedText('Genesis 1', DEFAULTS, null, true)).toBeNull();
+    expect(Sefaria.getTextFromStore('Genesis 1', DEFAULTS, null, true)).toBeNull();
   });
 });

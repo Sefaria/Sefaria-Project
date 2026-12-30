@@ -19,7 +19,7 @@ class TextRange extends Component {
     super(props);
     this.state = {
       // Text that came with the page is available immediately, which is what puts it in the server rendered HTML
-      data: Sefaria.getEmbeddedText(
+      data: Sefaria.getTextFromStore(
         props.sref,
         props.currVersions,
         props.translationLanguagePreference,
