@@ -7,7 +7,8 @@ from django.dispatch import receiver
 from django.test.signals import setting_changed
 
 from sefaria.constants.model import LIBRARY_MODULE
-from sefaria.utils.util import get_short_lang, short_to_long_lang_code
+from sefaria.site.site_settings import SITE_SETTINGS
+from sefaria.utils.util import get_lang_codes_for_territory, get_short_lang, short_to_long_lang_code
 
 IPV4_ADDRESS_PATTERN = r"^\d+\.\d+\.\d+\.\d+$"
 
@@ -195,3 +196,28 @@ def _find_longest_common_domain_suffix(hostnames):
             return None
 
     return f".{common_suffix}" if common_suffix else None
+
+
+def suggest_translation_language(request, translation_language_preference, profile=None):
+    """
+    Suggest a translation language by the reader's country.
+
+    :param translation_language_preference: the language the reader already chose, or None
+    :param profile: the UserProfile, or None for a logged-out reader
+    :return: language code, or None if the reader chose a language or already saw a suggestion
+    """
+    langs_in_country = get_lang_codes_for_territory(request.headers.get("cf-ipcountry", None))
+    translation_language_preference_suggestion = None
+    trans_lang_pref_suggested = (
+        profile is not None and profile.settings.get("translation_language_preference_suggested", False)
+    ) or request.COOKIES.get("translation_language_preference_suggested", False)
+    if translation_language_preference is None and not trans_lang_pref_suggested:
+        supported_translation_langs = set(SITE_SETTINGS["SUPPORTED_TRANSLATION_LANGUAGES"])
+        for lang in langs_in_country:
+            if lang in supported_translation_langs:
+                translation_language_preference_suggestion = lang
+                break
+    if translation_language_preference_suggestion == "en":
+        # dont ever suggest English to our users
+        translation_language_preference_suggestion = None
+    return translation_language_preference_suggestion

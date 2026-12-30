@@ -37,8 +37,9 @@ from sefaria.utils.domains_and_languages import (
     needs_domain_switch,
     redirect_target_is_sefaria_domain,
     referer_is_sefaria_domain,
+    suggest_translation_language,
 )
-from sefaria.utils.util import get_lang_codes_for_territory, short_to_long_lang_code
+from sefaria.utils.util import short_to_long_lang_code
 from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, add_query_param, is_aasa_excluded, mark_no_applink
 
 logger = structlog.get_logger(__name__)
@@ -230,20 +231,9 @@ class LanguageSettingsMiddleware(MiddlewareMixin):
         translation_language_preference = (
             profile is not None and profile.settings.get("translation_language_preference", None)
         ) or request.COOKIES.get("translation_language_preference", None)
-        langs_in_country = get_lang_codes_for_territory(request.headers.get("cf-ipcountry", None))
-        translation_language_preference_suggestion = None
-        trans_lang_pref_suggested = (
-            profile is not None and profile.settings.get("translation_language_preference_suggested", False)
-        ) or request.COOKIES.get("translation_language_preference_suggested", False)
-        if translation_language_preference is None and not trans_lang_pref_suggested:
-            supported_translation_langs = set(SITE_SETTINGS["SUPPORTED_TRANSLATION_LANGUAGES"])
-            for lang in langs_in_country:
-                if lang in supported_translation_langs:
-                    translation_language_preference_suggestion = lang
-                    break
-        if translation_language_preference_suggestion == "en":
-            # dont ever suggest English to our users
-            translation_language_preference_suggestion = None
+        translation_language_preference_suggestion = suggest_translation_language(
+            request, translation_language_preference, profile
+        )
 
         # VERSION PREFERENCE
         from urllib.parse import unquote

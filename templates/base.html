@@ -9,7 +9,13 @@
 <head>
     {% block meta_title %}{% meta_title %}{{ title|striptags }}{% endmeta_title %}{% endblock %}
     <meta charset="utf-8"/>
+    {% if request.is_shared_page %}
+    {# Varnish serves this page to many readers. The reader's own details come separately, and client.jsx adds them. #}
+    <meta name="csrf-token" content=""/>
+    <script>window.visitorDetails = fetch('/api/visitor-details').then((response) => (response.ok ? response.json() : Promise.reject(response.status)));</script>
+    {% else %}
     <meta name="csrf-token" content="{{ csrf_token }}"/>
+    {% endif %}
     {% block meta_description %}{% meta_desc %}{{ desc|striptags }}{% endmeta_desc %}{% endblock %}
 
     {% if noindex or DEBUG %}

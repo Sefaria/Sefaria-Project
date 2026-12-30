@@ -4,7 +4,6 @@ import $ from './sefaria/sefariaJquery';
 import { CloseButton, InterfaceText, EnglishText, HebrewText } from './Misc';
 
 const cookie = Sefaria._inBrowser ? $.cookie : Sefaria.util.cookie;
-const { translation_language_preference_suggestion } = Sefaria;
 
 export const TextColumnBannerChooser = ({ setTranslationLanguagePreference }) => {
   const [transLangPrefAccepted, setTransLangPrefAccepted] = useState(false);
@@ -12,7 +11,7 @@ export const TextColumnBannerChooser = ({ setTranslationLanguagePreference }) =>
     // we haven't suggested yet and we have a suggestion
     return (
       transLangPrefAccepted ||
-      (!cookie('translation_language_preference_suggested') && translation_language_preference_suggestion)
+      (!cookie('translation_language_preference_suggested') && Sefaria.translation_language_preference_suggestion)
     );
   };
 
@@ -42,14 +41,16 @@ const TransLangPrefBanner = ({ accepted, setAccepted, setTranslationLanguagePref
 };
 
 const TransLangPrefAcceptedBanner = () => {
-  const lang = Sefaria.translateISOLanguageCode(translation_language_preference_suggestion);
+  const lang = Sefaria.translateISOLanguageCode(Sefaria.translation_language_preference_suggestion);
   return (
     <TextColumnBanner>
       <InterfaceText>
         <EnglishText> Thanks! We&apos;ll show you {lang} translations first when we have them. </EnglishText>
         <HebrewText>
           תודה! כשנוכל, נציג לכם תרגומים בשפה ה
-          <span className="bold">{Sefaria.translateISOLanguageName(translation_language_preference_suggestion)}</span>{' '}
+          <span className="bold">
+            {Sefaria.translateISOLanguageName(Sefaria.translation_language_preference_suggestion)}
+          </span>{' '}
           כאשר אלו יהיו זמינים.{' '}
         </HebrewText>
       </InterfaceText>
@@ -64,9 +65,9 @@ const TransLangPrefAskBanner = ({ setAccepted, setTranslationLanguagePreference 
   };
   const accept = () => {
     setAccepted(true);
-    setTranslationLanguagePreference(translation_language_preference_suggestion);
+    setTranslationLanguagePreference(Sefaria.translation_language_preference_suggestion);
   };
-  const lang = Sefaria.translateISOLanguageCode(translation_language_preference_suggestion);
+  const lang = Sefaria.translateISOLanguageCode(Sefaria.translation_language_preference_suggestion);
   const buttons = [
     { text: 'Yes', textId: 'text_column_banner.yes', onClick: accept },
     { text: 'No', textId: 'text_column_banner.no', onClick: reject, sideEffect: 'close' },
@@ -81,7 +82,9 @@ const TransLangPrefAskBanner = ({ setAccepted, setTranslationLanguagePreference 
         </EnglishText>
         <HebrewText>
           האם תעדיפו לראות תרגומים בשפה ה
-          <span className="bold">{Sefaria.translateISOLanguageName(translation_language_preference_suggestion)}</span>{' '}
+          <span className="bold">
+            {Sefaria.translateISOLanguageName(Sefaria.translation_language_preference_suggestion)}
+          </span>{' '}
           כאשר הם זמינים?
         </HebrewText>
       </InterfaceText>
