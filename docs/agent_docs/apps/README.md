@@ -48,6 +48,14 @@ These are the smaller Django apps that sit alongside the main `reader/` and `sef
 - **Key files**: `models.py` — `Guide` (keyed by a closed choices list, currently just `editor`; has title prefix and up to 2 footer links in EN/HE) and `InfoCard(Sortable)` (ordered tip cards with EN/HE title/markdown-text/video URL; uses `adminsortable`). Both expose a `contents()` method that emits the camelCase JSON shape the frontend expects (`titlePrefix`, `footerLinks`, `cards` with `videoUrl`). `views.py` exposes `guides_api(request, guide_key)` which returns `guide.contents()` or 404.
 - **Non-obvious**: Video URLs are expected to be uploaded manually to the `guides-resources` GCS bucket — the model just stores the URL. Adding a new guide requires editing the `choices=[('editor', 'editor')]` tuple on `Guide.key`.
 
+### library_assets/
+
+> Source: `library_assets/`
+
+- **Purpose**: Interactive HTML pages ("assets") that users save, usually from Claude through the MCP's `save_asset`. Shown on Voices profiles and, for verified authors, in the reader's sidebar. Off until `LIBRARY_ASSETS_ENABLED` is true. Design and rollout: `docs/plans/library-assets.md`.
+- **Key files**: `models.py` (`Asset`, `AssetVersion`, `AssetRef`, `VerifiedAuthor`), `services.py` (saving, visibility, the sidebar listing, deletion), `manifest.py` (reads the refs a page declares inside itself), `refs.py` (checks and expands them), `content.py` (`AssetContentMiddleware`, which serves the files), `storage.py` (GCS or a local folder), `views.py` (`/api/assets`).
+- **Non-obvious**: The files run users' code, so they are served only on the separate host in `ASSETS_CONTENT_ORIGIN`, by a middleware that answers that host before sessions exist; never serve them from a Sefaria host. Records are in Postgres but refs are strings into the Mongo library, so `sefaria/model/dependencies.py` rewrites them when a book is renamed. Visibility is open to every user; only the sidebar needs a `VerifiedAuthor` row.
+
 ### remote_config/
 
 > Source: `remote_config/`

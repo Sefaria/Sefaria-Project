@@ -46,6 +46,14 @@ from .abstract import cascade, cascade_delete, cascade_delete_to_list, cascade_t
 
 logger = structlog.get_logger(__name__)
 
+
+def process_index_title_change_in_library_assets(indx, **kwargs):
+    # Imported here: the app's models need Django's app registry, which may not be ready when sefaria.model loads.
+    from library_assets.refs import process_index_title_change
+
+    process_index_title_change(indx, **kwargs)
+
+
 # Index Save / Create
 subscribe(text.process_index_change_in_core_cache, text.Index, "save")
 subscribe(version_state.create_version_state_on_index_creation, text.Index, "save")
@@ -70,6 +78,7 @@ subscribe(user_profile.process_index_title_change_in_user_history, text.Index, "
 subscribe(topic.process_index_title_change_in_topic_links, text.Index, "attributeChange", "title")
 subscribe(manuscript.process_index_title_change_in_manuscript_links, text.Index, "attributeChange", "title")
 subscribe(marked_up_text_chunk.process_index_title_change, text.Index, "attributeChange", "title")
+subscribe(process_index_title_change_in_library_assets, text.Index, "attributeChange", "title")
 # ES: listeners fire in subscription order, so these must stay last in this block —
 # in particular after process_index_title_change_in_versions has renamed the book's
 # versions in Mongo, which process_index_title_change_in_search re-reads.

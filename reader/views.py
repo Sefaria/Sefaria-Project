@@ -489,6 +489,7 @@ def base_props(request):
             },
             "numLibraryTopics": get_num_library_topics(),
             "_siteSettings": SITE_SETTINGS,
+            "library_assets_enabled": settings.LIBRARY_ASSETS_ENABLED,
             "_debug": DEBUG,
             "_debug_mode": request.GET.get("debug_mode", None),
             "appVersion": APP_VERSION,

@@ -1,0 +1,63 @@
+.profileAsset {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--light-grey);
+}
+
+.profileAssetTitle {
+  display: block;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.profileAssetDescription {
+  margin-top: 6px;
+  color: var(--dark-grey);
+}
+
+.profileAssetRefs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.profileAssetControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-size: 14px;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+  }
+
+  // Overrides the site-wide form styles, which are made for full-width settings pages.
+  select {
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 4px 24px 4px 8px;
+    font-size: 14px;
+  }
+
+  button {
+    padding: 4px 10px;
+    border: 1px solid var(--light-grey);
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}

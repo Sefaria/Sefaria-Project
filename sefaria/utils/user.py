@@ -129,6 +129,10 @@ def merge_user_accounts(from_uid, into_uid, fill_in_profile_data=True, override_
     # Delete Sheet Likes
     db.sheets.update_many({"likes": from_uid}, {"$addToSet": {"likes": into_uid}})
     db.sheets.update_many({"likes": from_uid}, {"$pull": {"likes": from_uid}})
+    # Move library assets
+    from library_assets.models import Asset
+
+    Asset.objects.filter(owner_id=from_uid).update(owner_id=into_uid)
     # Move History
     db.history.update_many({"user": from_uid}, {"$set": {"user": into_uid}})
 

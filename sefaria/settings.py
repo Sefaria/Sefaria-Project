@@ -111,6 +111,20 @@ MCP_TOKEN_SECRET = os.getenv("MCP_TOKEN_SECRET") or None
 MCP_AUTH_CALLBACK_URLS = [url.strip() for url in os.getenv("MCP_AUTH_CALLBACK_URLS", "").split(",") if url.strip()]
 CHATBOT_USE_LOCAL_SCRIPT = False
 
+# Library assets: interactive HTML pages users save (docs/plans/library-assets.md). Read from the environment, so a
+# deployment can turn them on without its local_settings knowing about them.
+LIBRARY_ASSETS_ENABLED = os.getenv("LIBRARY_ASSETS_ENABLED", "").lower() == "true"
+# The private GCS bucket for the files; or, for development only, a folder.
+ASSETS_BUCKET = os.getenv("ASSETS_BUCKET", "")
+ASSETS_DIR = os.getenv("ASSETS_DIR", "")
+# Where the files are served from. They run strangers' code: never a sefaria.org host. Unset: files are not served.
+ASSETS_CONTENT_ORIGIN = os.getenv("ASSETS_CONTENT_ORIGIN", "")
+# The origins that may frame a file: the reader's, comma-separated.
+ASSETS_FRAME_ANCESTORS = [o.strip() for o in os.getenv("ASSETS_FRAME_ANCESTORS", "").split(",") if o.strip()]
+ASSETS_MAX_BYTES = 5 * 1024 * 1024
+ASSETS_MAX_SEGMENTS = 2000
+ASSETS_DAILY_LIMIT = 20
+
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -148,6 +162,8 @@ TEMPLATES = [
 
 MIDDLEWARE = [
     "django_hosts.middleware.HostsRequestMiddleware",  # must be first
+    # Answers the asset content host by itself: no session, cookie or site route may reach that host.
+    "library_assets.content.AssetContentMiddleware",
     "sefaria.system.middleware.ApiCorsPreflightMiddleware",
     "sefaria.system.middleware.SessionCookieDomainMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -204,6 +220,7 @@ INSTALLED_APPS = (
     "django_user_agents",
     "rest_framework",
     "remote_config.apps.RemoteConfigConfig",
+    "library_assets.apps.LibraryAssetsConfig",
     #'easy_timezones'
     # Uncomment the next line to enable admin documentation:
     # 'django.contrib.admindocs',

@@ -13,6 +13,7 @@ import {
   InterfaceText,
 } from './Misc';
 import { ProfilePic } from './ProfilePic';
+import ProfileAssets from './ProfileAssets';
 import { SignUpModalKind } from './sefaria/signupModalContent';
 
 class UserProfile extends Component {
@@ -33,6 +34,9 @@ class UserProfile extends Component {
     const tabs = [
       { id: 'sheets', text: Sefaria._('common.sheets'), icon: '/static/icons/sheet.svg' },
       { id: 'collections', text: Sefaria._('common.collections'), icon: '/static/icons/collection.svg' },
+      ...(Sefaria.library_assets_enabled
+        ? [{ id: 'assets', text: Sefaria._('user_profile.assets'), icon: '/static/icons/asset.svg' }]
+        : []),
       { id: 'followers', text: 'Followers', invisible: true },
       { id: 'following', text: 'Following', invisible: true },
     ];
@@ -309,6 +313,8 @@ class UserProfile extends Component {
                   />
 
                   <CollectionsList profile={this.props.profile} />
+
+                  {Sefaria.library_assets_enabled ? <ProfileAssets key="assets" profile={this.props.profile} /> : null}
 
                   <FilterableList
                     key="follower"
