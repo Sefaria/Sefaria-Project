@@ -28,7 +28,7 @@ export const SHIM_SOURCE = `/* SefariaLink v1.1: links this page to the Sefaria 
    before your own code. Outside the reader it does nothing and the page works on its own. */
 (function (w) {
   var port = null, handlers = [], quietUntil = 0, tries = 0, last = null;
-  var stateHandlers = [], subscribed = false, app, hasApp = false, media = {}, els = {}, nominal = {}, nudging = {}, blocked = {};
+  var stateHandlers = [], subscribed = false, app, hasApp = false, media = {}, els = Object.create(null), nominal = {}, nudging = {}, blocked = {};
   var stateQuiet = 0, lastSent = null, sendTimer = null, sentAt = 0, remote = null;
   var parent = w.parent !== w ? w.parent : null;
   function deliver(place) {
@@ -85,7 +85,7 @@ export const SHIM_SOURCE = `/* SefariaLink v1.1: links this page to the Sefaria 
     } else el.playbackRate = rate;
     if (r.playing && el.paused) {
       var p = el.play();
-      if (p && p.catch) p.catch(function () { if (onBlocked) { try { onBlocked(); } catch (e) { console.error(e); } } });
+      if (p && p.catch) p.catch(function (err) { if (onBlocked && !(err && err.name === "AbortError")) { try { onBlocked(); } catch (e) { console.error(e); } } });
     } else if (!r.playing && !el.paused) el.pause();
   }
   function receive(st, cause) {

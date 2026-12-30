@@ -42,13 +42,16 @@ All messages travel on the MessagePort the reader hands the asset in `sefaria:co
   - plain JSON only;
   - no `__proto__`, `constructor` or `prototype` key;
   - at most 8 levels deep;
-  - at most **4 kB** as JSON text.
+  - at most **4 kB** as JSON text. This is counted while walking the value, before anything else reads it: a message is a structured
+    clone, so a few arrays that hold each other twice could otherwise stand for millions of values and freeze the reader.
 
   The reader's token bucket (10 messages a second per asset, shared with places) drops the excess. The store notifies the stream
   at most every 250 ms, and the last value is never dropped.
 
 - **Size in the room.** The whole slice is at most 6 kB and 8 assets: the most recently changed are kept, the oldest left out.
   This keeps a keyframe well under the room's 16 kB message limit, alongside the reader's own slices.
+- **Only what is open.** The slice holds an asset's state only while a panel shows it. One closed before joining a room (perhaps a
+  private one) is not told to the room.
 - **Which assets.** Samples and stored assets, which every participant can load. A file opened in one tab (`local:`) is never
   shared. The slice is keyed by the panel's asset value (`a<n>=…`), which travels in the address, so the follower has the same
   asset open.
@@ -74,7 +77,9 @@ The rule for segment following, unchanged:
 - **Leadership terms.** A spotlight change bumps the term, and followers drop messages from older terms (READER_STATE_API.md,
   "Leadership"). So a lagging message from the previous leader cannot pull an asset back.
 - **The applied state becomes the follower's own.** The store records it as this reader's state, so a follower handed the
-  spotlight starts from what everyone already sees: the new leader does not jump.
+  spotlight starts from what everyone already sees: the new leader does not jump. An asset's own report within 400 ms of being handed
+  a state is ignored, because it was sent before the page saw that state (its opening state, on a late join). Once the reader moves
+  the asset on themself, the followed state is forgotten, so it does not come back when the page is opened again.
 - **Clicking inside the asset does not break away.** Unlike a scroll in the text, an asset's own clicks don't count as leaving the
   leader, because the frame's input never reaches the reader's window. A follower who changes the slide simply publishes their own
   state, and the next state from the person they follow puts it back. Whether such a click should count as breaking away is an

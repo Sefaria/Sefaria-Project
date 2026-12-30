@@ -29,14 +29,26 @@ const MAX_KEY_LENGTH = 300;
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
-function depthOf(x: unknown, depth = 0): number {
-  if (!x || typeof x !== "object") return depth;
-  let max = depth + 1;
-  for (const v of Array.isArray(x) ? x : Object.values(x)) {
-    max = Math.max(max, depthOf(v, depth + 1));
-    if (max > MAX_STATE_DEPTH) return max;
-  }
-  return max;
+/**
+ * Does `x`, written out in full, stay within the size and depth limits? Runs before any other check, because a message from an asset is a
+ * structured clone, which keeps shared references: a few arrays that hold each other twice stand for millions of values, and walking
+ * them all would freeze the reader. The walk stops as soon as the budget is spent (every value takes at least one character of JSON).
+ */
+function withinBudget(x: unknown): boolean {
+  let budget = MAX_STATE_BYTES;
+  const spend = (v: unknown, depth: number): boolean => {
+    budget -= typeof v === "string" ? v.length + 2 : 1;
+    if (budget < 0) return false;
+    if (!v || typeof v !== "object") return true;
+    if (depth >= MAX_STATE_DEPTH) return false;
+    if (Array.isArray(v)) return v.length <= budget && v.every((item) => spend(item, depth + 1));
+    for (const key in v) {
+      budget -= key.length + 3;
+      if (budget < 0 || !spend((v as Record<string, unknown>)[key], depth + 1)) return false;
+    }
+    return true;
+  };
+  return spend(x, 0);
 }
 
 /**
@@ -44,7 +56,7 @@ function depthOf(x: unknown, depth = 0): number {
  * (`__proto__`, `constructor`, `prototype`), deeper than MAX_STATE_DEPTH, or longer than MAX_STATE_BYTES as JSON text.
  */
 export function cleanState(x: unknown): JsonValue | null {
-  if (x === undefined || !isJsonSafe(x) || depthOf(x) > MAX_STATE_DEPTH) return null;
+  if (x === undefined || !withinBudget(x) || !isJsonSafe(x)) return null;
   let text: string;
   try {
     text = JSON.stringify(x);

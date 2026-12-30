@@ -138,4 +138,27 @@ describe("the shim's shared state", () => {
     await Promise.resolve();
     expect(blocked).toHaveBeenCalled();
   });
+
+  it("does not call playback refused when a pause cut the start short", async () => {
+    const f = frame();
+    const el = media(5);
+    const blocked = vi.fn();
+    f.link.syncMedia(el, "main", blocked);
+    f.connect();
+    el.play.mockImplementationOnce(() => Promise.reject(Object.assign(new Error("interrupted by pause"), { name: "AbortError" })));
+    f.fromReader({ type: "state", v: 1, cause: "follow", state: { media: { main: { playing: true, time: 5, rate: 1, at: 100_000 } } } });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(blocked).not.toHaveBeenCalled();
+  });
+
+  it("ignores a media key the page never shared, even one every object has", () => {
+    const f = frame();
+    const seen = vi.fn();
+    f.link.onState(seen);
+    f.connect();
+    f.fromReader({ type: "state", v: 1, cause: "follow", state: { app: { step: 2 }, media: { toString: { playing: false, time: 1 } } } });
+    expect(seen).toHaveBeenCalledWith({ step: 2 }, "follow");
+    expect("playbackRate" in Object.prototype.toString).toBe(false);
+  });
 });

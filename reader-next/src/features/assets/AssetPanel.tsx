@@ -125,6 +125,9 @@ export function AssetPanel({ panel, phoneSheet }: { panel: AssetPanelState; phon
     },
   });
 
+  // the room is told an asset's state only while a panel shows it
+  useEffect(() => sharedState?.open(panel.asset), [sharedState, panel.asset]);
+
   // another asset in this panel connects afresh (the load event comes after the page's hello, so it is no moment to reset)
   useEffect(() => {
     channel.reset();

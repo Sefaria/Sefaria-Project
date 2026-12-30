@@ -25,6 +25,19 @@ describe("an asset's shared state", () => {
     expect(cleanState({ s: "x".repeat(MAX_STATE_BYTES - 20) })).not.toBeNull();
   });
 
+  it("refuses at once a small value that unfolds into a huge one: the same array used twice at every level, or a sparse array", () => {
+    // a structured clone keeps shared references, so 22 arrays stand for four million values
+    let twice: unknown = [];
+    for (let i = 0; i < 22; i++) twice = [twice, twice];
+    const start = performance.now();
+    expect(cleanState(structuredClone(twice))).toBeNull();
+    expect(cleanState(new Array(50_000_000))).toBeNull();
+    const cycle: unknown[] = [];
+    cycle.push(cycle, cycle);
+    expect(cleanState(cycle)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(100);
+  });
+
   it("is shared only for assets everyone can load", () => {
     expect(shareableAsset("sample:steps")).toBe(true);
     expect(shareableAsset("abc123")).toBe(true);
