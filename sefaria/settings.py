@@ -398,6 +398,18 @@ REGISTRY_BIGQUERY_CREDENTIALS_FILE = os.getenv("REGISTRY_BIGQUERY_CREDENTIALS_FI
 # Comma-separated names of the tables to sync. Empty or unset: all six, developer_profiles included.
 REGISTRY_BIGQUERY_TABLES = os.getenv("REGISTRY_BIGQUERY_TABLES", "")
 
+# Developer Settings shows each API project's monthly usage, read from the gateway's rate-limit Redis
+# (powered_by/api_usage.py). Empty URL or domain: no usage is shown. The chart sets the domain and the rule indexes
+# from the rate-limit policy it renders; RATE_LIMIT_CALENDAR_MONTH must match the ratelimit service's
+# USE_CALENDAR_MONTH_RATE_LIMIT.
+RATE_LIMIT_REDIS_URL = os.getenv("RATE_LIMIT_REDIS_URL", "")
+RATE_LIMIT_DOMAIN = os.getenv("RATE_LIMIT_DOMAIN", "")
+RATE_LIMIT_GENERAL_RULE = os.getenv("RATE_LIMIT_GENERAL_RULE", "")
+# Comma-separated meter=rule index, e.g. semantic=1.
+RATE_LIMIT_METER_RULES = os.getenv("RATE_LIMIT_METER_RULES", "")
+RATE_LIMIT_CALENDAR_MONTH = os.getenv("RATE_LIMIT_CALENDAR_MONTH", "false").lower() == "true"
+RATE_LIMIT_CACHE_KEY_PREFIX = os.getenv("RATE_LIMIT_CACHE_KEY_PREFIX", "")
+
 # Elasticsearch index names, defaulted here (before local_settings is imported) so that a
 # deployment whose local_settings.py predates one of these constants still boots. Without a
 # default, an omitted name is simply undefined, and `global_settings`
