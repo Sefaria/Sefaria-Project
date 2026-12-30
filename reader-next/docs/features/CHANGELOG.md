@@ -4,6 +4,12 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-30 — fonts from the design system
+
+### Changed
+
+- **TXD-060** Taamey Frank, Cardo, Meltho and Noto Color Emoji come from the design system's `fonts.css`, and the font stacks are its `--global-font-family-*` tokens; the reader's own copies are removed. Same files, ranges and order as before. These faces no longer set `font-display: swap`, as on the live site: text waits briefly for its face instead of showing a fallback first.
+
 ## 2026-12-30 — the reader stays in a Social room wherever it goes
 
 ### Changed

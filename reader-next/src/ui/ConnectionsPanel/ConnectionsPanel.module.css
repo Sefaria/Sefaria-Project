@@ -1,4 +1,4 @@
-.panel { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--sefaria-color-surface-subtle); color: var(--text-primary); font-family: var(--sefaria-font-ui-en); }
+.panel { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--sefaria-color-surface-subtle); color: var(--text-primary); font-family: var(--global-font-family-sans-en); }
 .header { display: flex; align-items: center; gap: var(--spacing-small); min-height: var(--sefaria-reader-controls-height); padding-inline: var(--spacing-large); background: var(--sefaria-color-border); }
 .headerTitle { flex: 1; margin: 0; min-width: 0; font-size: var(--sefaria-text-sans-body); font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
 .back { display: inline-flex; align-items: center; gap: var(--spacing-xsmall); color: var(--text-secondary); font-size: var(--sefaria-text-sans-body); letter-spacing: 0.04em; text-decoration: none; }

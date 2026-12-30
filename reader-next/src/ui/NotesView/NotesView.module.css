@@ -10,12 +10,12 @@
   box-sizing: border-box;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   font-size: 18px;
-  font-family: var(--sefaria-font-text-en, "adobe-garamond-pro", "Crimson Text", Georgia, serif);
+  font-family: var(--global-font-family-serif-en);
   background: var(--surface-page);
   color: var(--text-primary);
   resize: vertical;
 }
-.view[lang="he"] .noteText { font-family: var(--sefaria-font-text-he, "Taamey Frank", serif); }
+.view[lang="he"] .noteText { font-family: var(--global-font-family-serif-he); }
 .error { margin: 0; color: var(--sefaria-color-error, #b3261e); }
 .deleteNote {
   text-align: center;
@@ -23,7 +23,7 @@
   color: var(--text-muted, #999);
   font-size: 15px;
   cursor: pointer;
-  font-family: var(--sefaria-font-ui-en);
+  font-family: var(--global-font-family-sans-en);
   background: none;
   border: 0;
 }
@@ -31,7 +31,7 @@
 .noteList { list-style: none; margin: 0; padding: 0; }
 .note { position: relative; padding: 30px 0; border-top: 1px solid var(--sefaria-color-border-title); }
 .note:first-child { border-top: none; }
-.noteContent { font-family: var(--sefaria-font-text-en, "adobe-garamond-pro", Georgia, serif); font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
+.noteContent { font-family: var(--global-font-family-serif-en); font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
 .editNoteButton {
   position: absolute;
   top: 30px;

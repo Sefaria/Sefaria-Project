@@ -1,6 +1,6 @@
 /* The old s2.css values: .leftButtons .readerNavMenuCloseButton, .rightButtons .saveButton, .rightButtons .readerOptions, .tooltip-toggle */
 .close, .save, .options { flex-shrink: 0; display: inline-flex; align-items: center; height: 56px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--sefaria-color-text-dark-grey); }
-.close { justify-content: center; width: 40px; font-family: var(--sefaria-font-text-en); font-size: 44px; line-height: 56px; }
+.close { justify-content: center; width: 40px; font-family: var(--global-font-family-serif-en); font-size: 44px; line-height: 56px; }
 .close span { display: block; line-height: 56px; }
 .save { justify-content: flex-end; width: 30px; }
 .save img { width: 18px; height: 18px; margin-top: 3px; }
@@ -20,7 +20,7 @@
   width: 140px; padding: 10px; box-sizing: content-box;
   background: var(--surface-page); color: var(--sefaria-color-text-strong);
   border-radius: 5px; box-shadow: var(--sefaria-shadow-legacy);
-  font-family: var(--sefaria-font-ui-en); font-size: 13px; line-height: normal; text-align: center; white-space: normal;
+  font-family: var(--global-font-family-sans-en); font-size: 13px; line-height: normal; text-align: center; white-space: normal;
   opacity: 0; pointer-events: none;
   /* Hidden, it is also scaled to nothing once it has faded (transform waits for the fade): a card that is only transparent is still laid
      out, and the display options button's card reached 70px past a narrow window's edge — 445px of page on a 375px phone, so the text

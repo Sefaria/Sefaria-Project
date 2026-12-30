@@ -78,20 +78,20 @@ export const LEGACY_BODY_DEFAULTS = `#staticContentWrapper,
 `;
 
 /**
- * The font families the shell declares itself (src/ui/tokens/fonts.css; legacy-css.test.ts checks the list against that file): their
+ * The font families the shell declares itself (the design system's fonts.css; legacy-css.test.ts checks the list against that file): their
  * legacy @font-face rules are dropped, from the legacy stylesheets and from a page's own CSS.
  */
-export const SHELL_FONT_FAMILIES: ReadonlySet<string> = new Set(["cardo", "noto color emoji", "taamey frank"]);
+export const SHELL_FONT_FAMILIES: ReadonlySet<string> = new Set(["cardo", "meltho", "noto color emoji", "taamey frank"]);
 
-/** The font families a stylesheet declares with @font-face (lower case): for the shell's own src/ui/tokens/fonts.css. */
+/** The font families a stylesheet declares with @font-face (lower case): for the design system's fonts.css. */
 export function declaredFontFamilies(css: string): Set<string> {
   return new Set([...css.matchAll(/@font-face\s*\{([^}]*)\}/gi)].map((m) => fontFaceFamily(m[1]!)).filter(Boolean));
 }
 
 /**
  * The whole stylesheet: the body defaults, then each legacy stylesheet scoped (`read` gives a file's text by its path under static/),
- * without the @font-face rules of the families the shell declares itself (`shellFonts`: src/ui/tokens/fonts.css — Taamey Frank,
- * Cardo, Noto Color Emoji), which on a static page would otherwise replace the shell's faces with the old files.
+ * without the @font-face rules of the families the shell declares itself (`shellFonts`: the design system's fonts.css — Taamey Frank,
+ * Cardo, Noto Color Emoji, Meltho), which on a static page would otherwise replace the shell's faces with the old files.
  */
 export function buildLegacyStaticCss(read: (path: string) => string, shellFonts: ReadonlySet<string> = SHELL_FONT_FAMILIES, readTemplate?: (path: string) => string | null): string {
   return [

@@ -113,7 +113,7 @@ export interface ScopeOptions {
   baseUrl?: string;
   /**
    * Font families whose @font-face rules are dropped (lower case): the ones this client's shell declares itself
-   * (src/ui/tokens/fonts.css). Font faces are global; the legacy ones would win on a static page and load the old files again.
+   * (the design system's fonts.css). Font faces are global; the legacy ones would win on a static page and load the old files again.
    */
   dropFontFaces?: ReadonlySet<string>;
 }

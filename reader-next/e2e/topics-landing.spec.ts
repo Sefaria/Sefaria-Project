@@ -264,8 +264,8 @@ test.describe("the landing page in the Hebrew interface on a phone", () => {
     expect(await fontOf(page, 'main [role="combobox"]')).toMatch(/^Roboto/);
     const explore = main(page).getByRole("button", { name: "לדפדוף בכל הנושאים ›" });
     expect(await explore.locator("span").first().evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/Taamey Frank/);
-    // The heights below are Taamey Frank's (font-display: swap), so measure once it is in. On Linux CI this was 18px because an
-    // installed Noto Color Emoji, first in the stack, set the line's metrics: fonts.css now declares that family for flags only.
+    // The heights below are Taamey Frank's, so measure once it is in. On Linux CI this was 18px because an
+    // installed Noto Color Emoji, first in the stack, set the line's metrics: the design system's fonts.css declares that family for flags only.
     await page.evaluate(() => document.fonts.ready);
     expect(Math.round((await explore.boundingBox())!.height)).toBe(21);
     const featured = main(page).locator('[data-anl-feature_name="Featured Topic"]');
