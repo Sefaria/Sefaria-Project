@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { categoryAttribution, categoryHref, primaryCategory } from "~/lib/book/book-page";
 import { indexDetailsQueryOptions } from "~/lib/catalog/index-details";
@@ -21,6 +21,7 @@ import { RelatedTopics } from "~/ui/RelatedTopics/RelatedTopics";
 import { aboutTextMeta } from "~/lib/book/about-text";
 import { TocView } from "~/ui/TocView/TocView";
 import { DictionarySearch } from "~/ui/DictionarySearch/DictionarySearch";
+import { useAppNavigate } from "../shared/useAppNavigate";
 import { useDictionarySearch } from "../shared/useDictionarySearch";
 import { LoadingState } from "~/ui/Feedback/Feedback";
 import { SITE_ORIGIN } from "~/lib/config";
@@ -43,7 +44,7 @@ type Details = NonNullable<ReturnType<typeof indexDetailsQueryOptions>["queryFn"
 export function BookRoute({ title }: { title: string }) {
   const lang = useInterfaceLang();
   const search = useSearch({ strict: false }) as { tab?: BookTab };
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   const details = useQuery(indexDetailsQueryOptions(title)).data as (Details & { schema?: unknown; firstSectionRef?: string; dedication?: { en?: string; he?: string }; dependence?: string; lexiconName?: string; heTitle?: string }) | undefined;
   const versions = useQuery(bookVersionsQueryOptions(title)).data as VersionMeta[] | undefined;
   const catalog = useQuery(tocQueryOptions()).data;
@@ -57,7 +58,7 @@ export function BookRoute({ title }: { title: string }) {
   const catalogTree = useQuery({ ...tocQueryOptions(), select: (tree) => tree }).data;
   useEffect(() => setResume(lastPlace(title, viewerId)), [title, viewerId]);
   const structures = useMemo(() => (details?.schema ? tocStructures({ ...(details as unknown as TocIndexRecord), title: details.title }) : []), [details]);
-  const dict = useDictionarySearch({ lexiconName: details?.lexiconName, title: details?.title, open: (ref) => void navigate({ to: `/${refToUrl(ref)}` as never }) });
+  const dict = useDictionarySearch({ lexiconName: details?.lexiconName, title: details?.title, open: (ref) => navigate({ to: `/${refToUrl(ref)}` }) });
   if (!details) return <LoadingState />;
 
   const first = details.firstSectionRef ?? details.title;
@@ -78,7 +79,7 @@ export function BookRoute({ title }: { title: string }) {
       continueReading={Boolean(resume)}
       tab={tab}
       tabHref={(t) => `${bookUrl}?tab=${t}`}
-      onTab={(t) => void navigate({ to: `/${refToUrl(details.title)}` as never, search: { tab: t } as never, replace: true })}
+      onTab={(t) => navigate({ to: `/${refToUrl(details.title)}`, search: { tab: t }, replace: true })}
       contents={
         <>
           {details.lexiconName ? <div style={{ marginBlockEnd: 24 }}><DictionarySearch getCompletions={dict.getCompletions} onSubmit={dict.openEntry} /></div> : null}

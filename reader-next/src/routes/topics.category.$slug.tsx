@@ -5,9 +5,9 @@ import { loadTopicCategory, TopicCategoryRoute } from "~/features/topics/TopicCa
 /** /topics/category/<slug>: a topic category; any other slug goes on to /topics/<slug> (loadTopicCategory). */
 export const Route = createFileRoute("/topics/category/$slug")({
   notFoundComponent: DjangoHandoff,
-  loader: async ({ context, params }) => {
+  loader: async ({ context, params, location }) => {
     const lang = context.interfaceLang === "hebrew" ? ("he" as const) : ("en" as const);
-    return { lang, ...(await loadTopicCategory(context.queryClient, params.slug, lang)) };
+    return { lang, ...(await loadTopicCategory(context.queryClient, params.slug, lang, location.searchStr)) };
   },
   // reader/views.py topics_category_page: get_page_title(<title>, page_type=TOPIC) and its description
   head: ({ loaderData }) => {

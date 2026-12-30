@@ -66,7 +66,7 @@ new(
 
 changed(
     "USL-011",
-    "the Save icon is a star (getSaveButtonImage: /static/icons/lucide_star.svg, lucide_star_filled.svg once saved), and the saving logic is the useSavedItem hook, shared with the Tools list's Save to Favorites (CON-076). Sefaria._isSavedItemOf: a saved item is this one when its versions are the same and its ref is the item's as given or its human form (the server saves \"Genesis.1.4-6\" as \"Genesis 1:4-6\"); getSavedItem and removeSavedItem both use it.",
+    'the Save icon is a star (getSaveButtonImage: /static/icons/lucide_star.svg, lucide_star_filled.svg once saved), and the saving logic is the useSavedItem hook, shared with the Tools list\'s Save to Favorites (CON-076). Sefaria._isSavedItemOf: a saved item is this one when its versions are the same and its ref is the item\'s as given or its human form (the server saves "Genesis.1.4-6" as "Genesis 1:4-6"); getSavedItem and removeSavedItem both use it.',
     name="Save (star) button",
     summary="Users can save texts and sheets to their saved list with a star button; anonymous users are prompted to sign up.",
 )
@@ -94,7 +94,7 @@ changed(
 )
 changed(
     "USL-008",
-    "the tabs' icons are lucide_star.svg, lucide_history.svg and lucide_square_pen.svg; the Saved page's empty message is user_history_panel.saved_empty.star_hint, \"Click the star icon on texts or sheets to save them here.\" / \"לחיצה על סמל הכוכב בתוך מקורות או דפי מקורות תשמור אותם כאן.\"; Saved, History and Notes say they are empty in one style (.savedHistoryMessage.sans-serif: 16px, upright, --text-muted); the language toggle is not shown in the Library module.",
+    'the tabs\' icons are lucide_star.svg, lucide_history.svg and lucide_square_pen.svg; the Saved page\'s empty message is user_history_panel.saved_empty.star_hint, "Click the star icon on texts or sheets to save them here." / "לחיצה על סמל הכוכב בתוך מקורות או דפי מקורות תשמור אותם כאן."; Saved, History and Notes say they are empty in one style (.savedHistoryMessage.sans-serif: 16px, upright, --text-muted); the language toggle is not shown in the Library module.',
 )
 changed(
     "USL-003",
@@ -114,12 +114,20 @@ set_status(
     },
 )
 SAVE_NOTE = "Save/remove on the server, state from the saved list (a ref matched in its normal form too); the star; sheets wait for Voices"
-set_status("USL-011", {"status": "done", "note": SAVE_NOTE, "by": "src/features/reader/use-reader-history.ts, src/lib/user/history.ts, src/ui/ReaderControls"})
+set_status(
+    "USL-011",
+    {
+        "status": "done",
+        "note": SAVE_NOTE,
+        "by": "src/features/reader/use-reader-history.ts, src/lib/user/history.ts, src/ui/ReaderControls",
+    },
+)
 set_status(
     "USL-001",
     {
         "status": "done",
-        "note": SAVE_NOTE + ". Hidden at 842px or less, where Save to Favorites (CON-076) saves. No hidden placeholder on the left: the bar's grid centres the title",
+        "note": SAVE_NOTE
+        + ". Hidden at 842px or less, where Save to Favorites (CON-076) saves. No hidden placeholder on the left: the bar's grid centres the title",
         "by": "src/features/reader/use-reader-history.ts, src/features/reader/TextPanel.tsx",
     },
 )

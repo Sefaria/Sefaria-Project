@@ -5,6 +5,7 @@ import { useViewer } from "~/features/auth/viewer";
 import { uaEvent } from "~/lib/analytics";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { calendarListings, calendarsQueryOptions, sectionListings } from "~/lib/library/calendars";
+import { keepSocialCtx } from "~/lib/reader/ctx";
 import { isValidEmailAddress, subscribeNewsletter } from "~/lib/user/newsletter";
 import { CalendarsPage } from "~/ui/CalendarsPage/CalendarsPage";
 import { LinkProvider } from "~/ui/Link/Link";
@@ -37,10 +38,11 @@ export function CalendarsRoute() {
   const lang = useInterfaceLang();
   const router = useRouter();
   // As the old app once loaded (ReaderApp's replaceState with hist.url "calendars"): the address becomes /calendars, with no trailing
-  // slash and no query (the hash stays). Once, on arrival: while the next page loads this component is still mounted.
+  // slash and no query (the hash stays, and the Social context the reader is in). Once, on arrival: while the next page loads this component is still mounted.
   useEffect(() => {
     const { pathname, searchStr, hash } = router.state.location;
-    if (pathname !== "/calendars" || searchStr) router.history.replace(`/calendars${hash ? `#${hash}` : ""}`);
+    const address = keepSocialCtx("/calendars", searchStr);
+    if (`${pathname}${searchStr}` !== address) router.history.replace(`${address}${hash ? `#${hash}` : ""}`);
   }, [router]);
   useEffect(() => {
     document.title = CLIENT_TITLE[lang === "hebrew" ? "hebrew" : "english"];
