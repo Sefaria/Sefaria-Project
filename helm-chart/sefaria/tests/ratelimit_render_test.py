@@ -201,7 +201,41 @@ def main():
                 "no envoy_on_response when off"
             )
 
+    check_usage_settings()
     print("OK: ratelimit render test")
+
+
+def local_settings(*extra):
+    found = [
+        d
+        for d in render(*extra)
+        if d.get("kind") == "ConfigMap" and d["metadata"]["name"].startswith("local-settings-") and "DEBUG" in d["data"]
+    ]
+    assert len(found) == 1, f"expected one local-settings ConfigMap, got {len(found)}"
+    return found[0]["data"]
+
+
+def check_usage_settings():
+    """Django reads the counters of the policy above, so its domain and rule indexes must be the rendered ones."""
+    assert not any(k.startswith("RATE_LIMIT_") for k in local_settings()), "no usage settings without a Redis URL"
+    data = local_settings("authService.rateLimit.usageRedisUrl=redis://rl:6379")
+    p = policy()
+    rs = rules(p)
+    assert data["RATE_LIMIT_DOMAIN"] == f"{p['metadata'].get('namespace', 'default')}/{p['metadata']['name']}", (
+        "RATE_LIMIT_DOMAIN is the policy's namespace/name"
+    )
+    general = int(data["RATE_LIMIT_GENERAL_RULE"])
+    assert rs[general]["clientSelectors"] == [SELECTORS[4]], "RATE_LIMIT_GENERAL_RULE is the general monthly rule"
+    meters = dict(e.split("=") for e in data["RATE_LIMIT_METER_RULES"].split(","))
+    assert meters == {"semantic": "1"}, data["RATE_LIMIT_METER_RULES"]
+    assert rs[1]["clientSelectors"] == [SELECTORS[1]], "the semantic rule is index 1"
+    assert data["RATE_LIMIT_CALENDAR_MONTH"] == "false", "30-day blocks unless calendarMonth is on"
+    on = local_settings(
+        "authService.rateLimit.usageRedisUrl=redis://rl:6379", "authService.rateLimit.calendarMonth=true"
+    )
+    assert on["RATE_LIMIT_CALENDAR_MONTH"] == "true", "calendarMonth passes through"
+    off = local_settings("authService.rateLimit.usageRedisUrl=redis://rl:6379", "authService.rateLimit.enabled=false")
+    assert not any(k.startswith("RATE_LIMIT_") for k in off), "no usage settings when rate limiting is off"
 
 
 if __name__ == "__main__":

@@ -141,10 +141,40 @@ describe('the home page', () => {
     expect(screen.getAllByRole('button', { name: 'Publish a project' }).length).toBeGreaterThan(0);
   });
 
+  it('shows the reset date in UTC, the day the counter resets everywhere', () => {
+    const usage = { general: { used: 360000, limit: 1000000, resetsAt: '2027-01-01T00:00:00Z' } };
+    openHome({ projects: [project(1, { keys: [key(1)], usage })] });
+    expect(screen.getByText('Resets Jan 1')).toBeTruthy();
+  });
+
   it('shows no usage on a project', () => {
     openHome({ projects: [project(1, { keys: [key(1)] })] });
     expect(screen.queryByText(/monthly limit/i)).toBeNull();
     expect(screen.queryByText(/%/)).toBeNull();
+  });
+
+  it('shows the monthly usage the API sends, with a chip near the limit', () => {
+    const usage = {
+      general: { used: 940000, limit: 1000000, resetsAt: '2027-01-02T00:00:00Z' },
+      semantic: { used: 10, limit: 100000, resetsAt: '2027-01-02T00:00:00Z' },
+    };
+    openHome({ projects: [project(1, { keys: [key(1)], usage })] });
+    expect(screen.getByText("94% of project's monthly limit")).toBeTruthy();
+    expect(screen.getByText('Resets Jan 2')).toBeTruthy();
+    const help = screen.getByRole('link', { name: /About monthly limits/ });
+    expect(help.getAttribute('href')).toMatch(/^https:\/\/help\.sefaria\.org\//);
+    expect(help.getAttribute('target')).toBe('_blank');
+    expect(screen.getByText('Almost at the limit')).toBeTruthy();
+    expect(screen.queryByText(/Cauldron test settings/i)).toBeNull();
+  });
+
+  it('still lets a project at its monthly limit add a key', async () => {
+    const usage = { general: { used: 1000000, limit: 1000000, resetsAt: '2027-01-02T00:00:00Z' } };
+    openHome({ projects: [project(1, { keys: [key(1)], usage })] });
+    expect(screen.getByText('Limit reached')).toBeTruthy();
+    expect(button('Add key').getAttribute('aria-disabled')).toBeNull();
+    await click(button('Add key'));
+    expect(heading(/Create an API key for Project 1/)).toBeTruthy();
   });
 });
 

@@ -32,7 +32,17 @@ from sefaria.model.user_profile import UserProfile
 from sefaria.system.database import db
 from sefaria.system.exceptions import InputError
 
-from .models import KEY_DISPLAY_PREFIX, ApiKey, ApiProject, Project, Purpose, SubmissionSource, TechnicalLevel
+from . import api_usage
+from .models import (
+    KEY_DISPLAY_PREFIX,
+    ApiKey,
+    ApiProject,
+    ApiTierMeterLimit,
+    Project,
+    Purpose,
+    SubmissionSource,
+    TechnicalLevel,
+)
 from .salesforce_queue import queue_salesforce_sync
 
 MAX_KEYS_PER_PROJECT = 5
@@ -379,7 +389,7 @@ def serialize_key(api_key):
     }
 
 
-def serialize_project(api_project):
+def serialize_project(api_project, usage=None):
     profile = api_project.profile
     keys = [k for k in api_project.api_keys.all() if k.revoked_at is None]
     return {
@@ -396,7 +406,19 @@ def serialize_project(api_project):
         "consentWithdrawnAt": iso(profile.consent_withdrawn_at),
         "contactEmail": api_project.contact_email,
         "keys": [serialize_key(k) for k in keys],
+        # {meter: {used, limit, resetsAt}} this month, "general" being every API request; absent when not known.
+        **({"usage": usage} if usage else {}),
     }
+
+
+def projects_usage(projects):
+    """Each project's usage of its tier's monthly limits, read from the gateway's rate-limit Redis."""
+    if not api_usage.enabled() or not projects:
+        return {}
+    limits = {}
+    for row in ApiTierMeterLimit.objects.filter(tier_id__in={p.tier_id for p in projects}):
+        limits.setdefault(row.tier_id, {})[row.meter] = row.monthly_per_project
+    return api_usage.usage_by_project(projects, limits)
 
 
 def owned_projects(user):
@@ -416,13 +438,15 @@ def developer_state(request):
     sent_at = None
     if not verified and profile.settings.get(CONFIRMATION_SENT_TO_SETTING) == (user.email or "").lower():
         sent_at = profile.settings.get(CONFIRMATION_SENT_SETTING)
+    projects = list(owned_projects(user))
+    usage = projects_usage(projects)
     state = {
         "developerEnabled": bool(profile.settings.get(ENABLED_SETTING)),
         "ssoConnected": sso_connected(request),
         "emailVerified": email_verified(user),
         "confirmationSentAt": sent_at,
         "profile": serialize_profile(profile.settings.get(PROFILE_SETTING)),
-        "projects": [serialize_project(p) for p in owned_projects(user)],
+        "projects": [serialize_project(p, usage.get(str(p.id))) for p in projects],
         "maxKeysPerProject": MAX_KEYS_PER_PROJECT,
         "maxProjects": max_projects(user),
     }

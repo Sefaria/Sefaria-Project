@@ -36,6 +36,21 @@ data:
   DEVELOPER_SETTINGS_STAFF_ONLY: "{{ .Values.localSettings.DEVELOPER_SETTINGS_STAFF_ONLY }}"
   TEST_MAILBOX_ENABLED: {{ .Values.localSettings.TEST_MAILBOX_ENABLED | quote }}
   POWERED_BY_SUBMISSION_EMAIL: {{ .Values.localSettings.POWERED_BY_SUBMISSION_EMAIL | quote }}
+  {{- /* Developer Settings reads each project's monthly usage from the gateway's rate-limit Redis (powered_by/api_usage.py).
+         The domain and rule indexes must match templates/gateway/backendtrafficpolicy-auth.yaml: rule 1 is per minute,
+         then one rule per meter in key order, then two per-IP rules, then the general monthly rule. */}}
+  {{- $rl := .Values.authService.rateLimit }}
+  {{- if and .Values.authService.enabled .Values.gateway.enabled $rl.enabled $rl.usageRedisUrl }}
+  RATE_LIMIT_REDIS_URL: {{ $rl.usageRedisUrl | quote }}
+  RATE_LIMIT_DOMAIN: {{ printf "%s/%s-auth-ratelimit" .Release.Namespace .Values.deployEnv | quote }}
+  {{- $meterRules := list }}
+  {{- range $i, $meter := keys .Values.authService.meters | sortAlpha }}
+  {{- $meterRules = append $meterRules (printf "%s=%d" $meter (add1 $i)) }}
+  {{- end }}
+  RATE_LIMIT_METER_RULES: {{ join "," $meterRules | quote }}
+  RATE_LIMIT_GENERAL_RULE: {{ add 3 (len .Values.authService.meters) | quote }}
+  RATE_LIMIT_CALENDAR_MONTH: {{ $rl.calendarMonth | default false | toString | quote }}
+  {{- end }}
   SEARCH_HOST: {{ .Values.nginx.SEARCH_HOST | quote }}
   SEARCH_PORT: {{ .Values.nginx.SEARCH_PORT | quote }}
   SEARCH_PATH: {{ .Values.nginx.SEARCH_PATH | quote }}
