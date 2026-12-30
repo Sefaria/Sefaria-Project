@@ -67,11 +67,13 @@ urlpatterns = [
     ),
     path("settings/developer/confirm-email/<str:key>", developer_views.confirm_email, name="developer_confirm_email"),
     path("settings/developer/email-confirmed", developer_views.email_confirmed_page),
+    path("settings/developer/email-link", developer_views.email_link_page),
     path("api/developer/state", developer_views.state_api),
     path("api/developer/enable", developer_views.enable_api),
     path("api/developer/profile", developer_views.profile_api),
     path("api/developer/confirmation", developer_views.confirmation_api),
     path("api/developer/confirmation/new-link", developer_views.new_link_api),
+    path("api/developer/email-link", developer_views.email_link_api),
     # Not behind requires_developer_settings: the view 404s unless the test mailbox is on and the token matches.
     path("api/test-mailbox/latest", e2e_mailbox.latest_api),
     path("api/developer/projects", developer_views.projects_api),
