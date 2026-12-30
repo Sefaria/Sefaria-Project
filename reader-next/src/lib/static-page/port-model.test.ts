@@ -9,7 +9,7 @@ const fixture = (page: string, lang: string) =>
 
 // @feature STA-008 — a port needs nothing from Django; its head is what Django renders from the template
 describe("portModel", () => {
-  for (const [page, lang] of [["mobile", "en"], ["mobile", "he"], ["educators", "en"], ["educators", "he"], ["ways-to-give", "en"]] as const) {
+  for (const [page, lang] of [["mobile", "en"], ["mobile", "he"], ["educators", "en"], ["educators", "he"], ["newsletter", "en"], ["newsletter", "he"], ["ways-to-give", "en"]] as const) {
     it(`${page} (${lang}): every port has one, with Django's title, description and body class`, () => {
       expect(staticPageOwner(page, lang)).toBe("port");
       const m = portModel(page, lang)!;

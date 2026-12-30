@@ -62,17 +62,19 @@ describe("the static pages' routing", () => {
     expect(staticPageOwner("educators", "en")).toBe("port");
     expect(staticPageOwner("team", "en")).toBe("content"); // Django's content, its CMS part filled here
     expect(staticPageOwner("products", "he")).toBe("content");
-    expect(staticPageOwner("newsletter", "en")).toBe("django");
+    expect(staticPageOwner("newsletter", "en")).toBe("port");
+    expect(staticPageOwner("newsletter", "he")).toBe("port");
+    expect(staticPageOwner("word-by-word", "en")).toBe("django");
     expect(rendersStaticPage("ways-to-give")).toBe(true);
     expect(rendersStaticPage("metrics")).toBe(false);
   });
 
   it("on the Library host this client's pages are its own; the unported ones are Django's (full loads from the app)", () => {
-    for (const p of ["/about", "/about/", "/terms", "/privacy-policy", "/linker", "/mobile", "/educators", "/ways-to-give", "/digitized-by-sefaria", "/team", "/jobs", "/products"]) {
+    for (const p of ["/about", "/about/", "/terms", "/privacy-policy", "/linker", "/mobile", "/educators", "/newsletter", "/ways-to-give", "/digitized-by-sefaria", "/team", "/jobs", "/products"]) {
       expect(isDjangoPage(p, "www.sefaria.org"), p).toBe(false);
       expect(leavesClient(p, "www.sefaria.org"), p).toBe(false);
     }
-    for (const p of ["/newsletter", "/word-by-word", "/metrics", "/random-walk-through-torah", "/contest/"]) {
+    for (const p of ["/word-by-word", "/metrics", "/random-walk-through-torah", "/contest/"]) {
       expect(isDjangoPage(p, "www.sefaria.org"), p).toBe(true);
       expect(leavesClient(p, "www.sefaria.org"), p).toBe(true);
     }
@@ -86,7 +88,7 @@ describe("the static pages' routing", () => {
   });
 
   it("on the Voices host every static page is Django's, as before", () => {
-    for (const p of ["/about", "/terms", "/linker", "/mobile", "/team", "/ways-to-give"]) {
+    for (const p of ["/about", "/terms", "/linker", "/mobile", "/newsletter", "/team", "/ways-to-give"]) {
       expect(isDjangoPage(p, "voices.sefaria.org"), p).toBe(true);
       expect(leavesClient(p, "chiburim.sefaria.org.il"), p).toBe(true);
     }
@@ -94,7 +96,7 @@ describe("the static pages' routing", () => {
   });
 
   it("the server renders the Library host's pages, with or without the trailing slash, and asks Django nothing", async () => {
-    for (const p of ["/about", "/about/", "/terms", "/linker", "/mobile"]) {
+    for (const p of ["/about", "/about/", "/terms", "/linker", "/mobile", "/newsletter"]) {
       const d = django();
       const { res, renders } = await route(`https://www.sefaria.org${p}`, d);
       expect([res.status, renders, d.asked], p).toEqual([200, [p], []]);
@@ -102,7 +104,7 @@ describe("the static pages' routing", () => {
   });
 
   it("the server hands the unported pages straight to Django, without rendering", async () => {
-    for (const p of ["/newsletter", "/word-by-word", "/metrics"]) {
+    for (const p of ["/word-by-word", "/metrics"]) {
       const d = django();
       const { res, renders } = await route(`https://www.sefaria.org${p}`, d);
       expect([res.headers.get("x-served-by"), renders, d.asked], p).toEqual(["django", [], [p]]);
@@ -111,7 +113,7 @@ describe("the static pages' routing", () => {
 
   it("on the Voices host the server never renders a static page: Django answers, untouched", async () => {
     for (const host of ["voices.sefaria.org", "chiburim.sefaria.org.il"]) {
-      for (const p of ["/about", "/terms", "/linker", "/mobile", "/team"]) {
+      for (const p of ["/about", "/terms", "/linker", "/mobile", "/newsletter", "/team"]) {
         const d = django();
         const { res, renders } = await route(`https://${host}${p}`, d);
         expect([res.headers.get("x-served-by"), res.status, renders, d.asked], `${host}${p}`).toEqual(["django", 200, [], [p]]);

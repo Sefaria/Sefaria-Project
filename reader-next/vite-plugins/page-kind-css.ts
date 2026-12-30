@@ -8,6 +8,8 @@
  * imports statically, and gives it to the server build as `virtual:page-kind-css` (`{ text: [href…], book: [href…] }`), which the
  * `$` route's head() links.
  *
+ * A static page with a chunk of its own (/newsletter: src/features/static-page/port-chunks.ts) has the same need, on the `$page` route.
+ *
  * In the client build and in dev the module is empty: dev links every module's CSS itself (Start's dev styles crawl dynamic imports
  * too), and in the browser the chunk's own loader waits for its CSS before the page renders (Vite's preload helper), while React keeps
  * the server's `<link precedence>` once hydrated.
@@ -21,6 +23,7 @@ const RESOLVED = `\0${PAGE_KIND_CSS_MODULE}`;
 export const PAGE_KIND_ENTRIES: Record<string, string> = {
   text: "/src/features/workspace/Workspace.tsx",
   book: "/src/features/book/BookRoute.tsx",
+  newsletter: "/src/features/static-page/ports/newsletter/NewsletterPage.tsx",
 };
 
 /** The parts of a Rollup output chunk this reads. */
@@ -33,13 +36,13 @@ export interface BundleChunk {
   viteMetadata?: { importedCss: Set<string> };
 }
 
-/** Routes whose stylesheets Start's manifest already links on a page of the `$` route (the root and the route itself). */
-const MANIFEST_ROUTE = /\/src\/routes\/(\$|__root)\.tsx/;
+/** Routes whose stylesheets Start's manifest already links on the page: the root and the page's own route (`$`, or `$page` for a static page). */
+const manifestRoute = (kind: string) => (kind === "newsletter" ? /\/src\/routes\/(\$page|__root)\.tsx/ : /\/src\/routes\/(\$|__root)\.tsx/);
 
 /**
  * Each page kind's own stylesheets, in import order (a chunk's static imports first, then its own), from a client bundle: what the
- * kind's chunk and its static imports bring, less what the page links anyway (the client entry's static graph and the root and `$`
- * route chunks', which Start's manifest links). So the head adds only the kind's sheets, after the shell's, in one order on every
+ * kind's chunk and its static imports bring, less what the page links anyway (the client entry's static graph and the root and
+ * its route's chunks', which Start's manifest links). So the head adds only the kind's sheets, after the shell's, in one order on every
  * page. A kind whose chunk is not in the bundle is left out.
  */
 export function pageKindCss(bundle: Record<string, BundleChunk>, entries: Record<string, string> = PAGE_KIND_ENTRIES, base = "/"): Record<string, string[]> {
@@ -60,11 +63,12 @@ export function pageKindCss(bundle: Record<string, BundleChunk>, entries: Record
     start.forEach(walk);
     return css;
   };
-  const shared = new Set(cssOf(chunks.filter((c) => c.isEntry || MANIFEST_ROUTE.test(c.facadeModuleId?.replace(/\\/g, "/") ?? ""))));
   const out: Record<string, string[]> = {};
   for (const [kind, suffix] of Object.entries(entries)) {
     const entry = chunks.find((c) => c.facadeModuleId?.replace(/\\/g, "/").endsWith(suffix));
     if (!entry) continue;
+    const linked = manifestRoute(kind);
+    const shared = new Set(cssOf(chunks.filter((c) => c.isEntry || linked.test(c.facadeModuleId?.replace(/\\/g, "/") ?? ""))));
     out[kind] = cssOf([entry]).filter((f) => !shared.has(f)).map((f) => `${base.replace(/\/?$/, "/")}${f}`);
   }
   return out;

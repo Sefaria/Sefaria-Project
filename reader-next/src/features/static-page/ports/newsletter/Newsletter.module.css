@@ -1,0 +1,139 @@
+/* The newsletter sign-up page (static/css/newsletter-signup-page.css). The page sits in a static page's frame, whose scoped legacy CSS
+   selects on #staticContentWrapper: every rule here starts with the frame's #content so that it wins over those. That CSS paints the
+   page white in every theme, so the tokens keep their light values here (color-scheme). */
+:global(#content) .root, :global(#content .staticPage) .testimonials { color-scheme: light; }
+
+/* ---- the form's box, whichever step it shows ---- */
+:global(#content) .root { box-sizing: border-box; width: 800px; max-width: 90%; margin: 0 auto; padding: 40px 0; color: var(--sefaria-color-text-dark-grey); font-size: var(--sefaria-text-sans-body); }
+:global(#content) .root *, :global(#content) .root *::before { box-sizing: border-box; }
+/* as tall as the form will be, so that what follows does not jump when it arrives */
+:global(#content) .root[data-loading] { min-height: 750px; }
+:global(#content) .root .loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 60px 0; font-size: 18px; }
+:global(#content) .root .unavailable { padding: 60px 0; color: var(--sefaria-color-text-muted); font-size: 18px; text-align: center; }
+
+:global(#content) .root .view { width: 100%; max-width: 760px; animation: fadeIn 0.4s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+:global(#content) .root .title { margin: 0 0 16px; color: var(--sefaria-color-text-dark-grey); font-size: var(--sefaria-text-sans-h2); font-weight: 500; line-height: 1.3; scroll-margin-top: 12px; }
+:global(#content) .root .body { margin: 0 0 24px; color: var(--sefaria-color-text-dark-grey); font-size: var(--sefaria-text-sans-body); line-height: 1.6; }
+:global(#content) .root .formHeader { margin-bottom: 36px; text-align: start; }
+
+/* ---- the text fields ---- */
+:global(#content) .root .section { margin-bottom: 16px; }
+:global(#content) .root .contact { margin-bottom: 40px; }
+:global(#content) .root .names { display: flex; gap: 16px; }
+:global(#content) .root .field { flex: 1; margin-bottom: 20px; }
+:global(#content) .root .names .field { margin-bottom: 0; }
+:global(#content) .root .field input { display: block; width: 100%; height: auto; margin: 0; padding: 12px 20px; border: 1px solid transparent; border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-surface); box-shadow: var(--sefaria-shadow-legacy); color: var(--sefaria-color-text-list); font-family: inherit; font-size: 16px; transition: box-shadow 0.2s ease; }
+:global(#content) .root .field input::placeholder { color: var(--sefaria-color-text-muted); opacity: 1; }
+:global(#content) .root .field input:disabled { background: var(--sefaria-color-surface-subtle); color: var(--sefaria-color-text-muted); cursor: not-allowed; }
+:global(#content) .root .field input[aria-invalid="true"] { border-color: var(--sefaria-color-danger); background: var(--sefaria-color-danger-bg); }
+:global(#content) .root .field input[aria-invalid="true"]::placeholder { color: var(--sefaria-color-text-dark-grey); }
+:global(#content) .root :is(input, button, a):focus-visible { outline: 3px solid var(--sefaria-color-focus); outline-offset: 2px; }
+
+/* ---- a signed-in reader's address, and the marketing-emails choice ---- */
+:global(#content) .root .account { margin-bottom: 30px; padding: 15px 20px; border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-surface-subtle); text-align: center; overflow-wrap: anywhere; }
+:global(#content) .root .account strong { color: var(--sefaria-color-text-list); font-weight: 600; }
+:global(#content) .root .marketing { margin-bottom: 30px; padding-bottom: 30px; border-bottom: 1px solid var(--sefaria-color-border-light); }
+:global(#content) .root .marketingLabel { margin-bottom: 15px; color: var(--sefaria-color-text-list); font-weight: 500; }
+:global(#content) .root .marketingNote { margin-top: 12px; font-size: var(--sefaria-text-caption); line-height: 1.4; }
+:global(#content) .root .toggle { display: inline-flex; border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-surface-subtle); box-shadow: var(--sefaria-shadow-1); }
+:global(#content) .root .toggle label { position: relative; display: block; cursor: pointer; }
+:global(#content) .root .toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+:global(#content) .root .toggle span { display: flex; align-items: center; justify-content: center; min-width: 60px; height: 50px; padding: 0 24px; border-radius: var(--sefaria-radius-md); color: var(--sefaria-color-text-dark-grey); }
+:global(#content) .root .toggle input:checked + span { background: var(--sefaria-color-brand); color: var(--sefaria-color-on-brand); }
+:global(#content) .root .toggle input:focus-visible + span { outline: 3px solid var(--sefaria-color-focus); outline-offset: 2px; }
+:global(#content) .root .toggle label:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
+
+/* ---- the cards: a checkbox or a radio, hidden from the eye only ---- */
+:global(#content) .root .lists { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+:global(#content) .root .lists .option { min-height: 70px; }
+:global(#content) .root .lists[data-invalid] { margin: 0 -12px -12px; padding: 12px; border: 2px solid var(--sefaria-color-danger); border-radius: var(--sefaria-radius-lg); background: var(--sefaria-color-danger-bg); }
+:global(#content) .root .lists[data-off] { opacity: 0.5; }
+:global(#content) .root .option { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-surface); box-shadow: var(--sefaria-shadow-1); cursor: pointer; transition: background-color 0.2s ease; }
+:global(#content) .root .option:hover { background: var(--sefaria-color-surface-subtle); }
+:global(#content) .root .option[data-selected] { background: var(--sefaria-color-border); }
+:global(#content) .root .option:has(input:disabled) { cursor: not-allowed; }
+:global(#content) .root .option:has(input:focus-visible) { outline: 3px solid var(--sefaria-color-focus); outline-offset: 2px; }
+:global(#content) .root .optionInput { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); }
+:global(#content) .root .optionIcon { flex: none; width: 24px; height: 24px; background: var(--sefaria-color-border-strong); -webkit-mask: var(--_icon) center / contain no-repeat; mask: var(--_icon) center / contain no-repeat; }
+:global(#content) .root .option:is([data-selected], :hover) .optionIcon { background: var(--sefaria-color-border-mid); }
+:global(#content) .root .optionText { color: var(--sefaria-color-text-list); line-height: 1.4; }
+/* always takes its place, so that choosing does not move the text */
+:global(#content) .root .optionTick { display: flex; flex: none; margin-inline-start: auto; visibility: hidden; }
+:global(#content) .root .option[data-selected] .optionTick { visibility: visible; }
+:global(#content) .root .optionTick img { width: 18px; height: 18px; }
+
+/* ---- errors ---- */
+:global(#content) .root .errorIcon { flex: none; transform: translateY(-0.125em); font-size: 18px; }
+:global(#content) .root .errorBanner { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding: 15px 20px; border: 1px solid var(--sefaria-color-danger); border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-danger-bg); color: var(--sefaria-color-danger); }
+:global(#content) .root .errorSummary { margin-bottom: 24px; padding: 16px 20px; border: 2px solid var(--sefaria-color-danger); border-radius: var(--sefaria-radius-lg); background: var(--sefaria-color-danger-bg); color: var(--sefaria-color-danger); }
+:global(#content) .root .errorSummary h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: inherit; font-size: 16px; font-weight: 600; }
+:global(#content) .root .errorSummary ul { margin: 0; padding: 0; padding-inline-start: 28px; list-style: disc; }
+:global(#content) .root .errorSummary li { margin-bottom: 4px; }
+:global(#content) .root .errorSummary a { color: inherit; text-decoration: underline; }
+:global(#content) .root .errorSummary a:hover { text-decoration: none; }
+:global(#content) .root .inlineError { margin-bottom: 6px; color: var(--sefaria-color-danger); font-size: var(--sefaria-text-sans-small); font-weight: 500; scroll-margin-top: 12px; }
+
+/* ---- buttons ---- */
+:global(#content) .root .actions, :global(#content) .root .homeAction { display: flex; justify-content: center; margin-top: 40px; }
+:global(#content) .root .homeAction { margin-top: 25px; }
+/* at least 200 by 50, wider when the words need it */
+:global(#content) .root .primary { display: flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 200px; min-height: 50px; height: auto; margin: 0; padding: 12px 30px; border: 0; border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-brand); box-shadow: var(--sefaria-shadow-legacy); color: var(--sefaria-color-on-brand); font-family: inherit; font-size: 22px; font-weight: 400; line-height: normal; text-decoration: none; cursor: pointer; transition: background-color 0.2s ease; }
+:global(#content) .root .primary:hover:not(:disabled) { background: var(--sefaria-color-brand-hover); }
+:global(#content) .root .primary:disabled { background: var(--sefaria-color-border-strong); box-shadow: none; color: var(--sefaria-color-text-dark-grey); cursor: not-allowed; }
+:global(#content) .root .privacy { margin-top: 16px; text-align: center; }
+:global(#content) .root .privacy p { margin: 0; color: var(--sefaria-color-text-dark-grey); font-size: var(--sefaria-text-caption); line-height: 1.4; }
+
+/* ---- after sending ---- */
+:global(#content) .root .outcome { margin-bottom: 40px; text-align: center; overflow-wrap: anywhere; }
+:global(#content) .root .bigTick { display: block; width: 69px; height: 69px; margin: 0 auto 28px; }
+:global(#content) .root .summary { display: grid; gap: 16px; margin-top: 25px; padding: 20px; border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-surface-subtle); }
+:global(#content) .root .summaryLabel { margin: 0 0 8px; color: var(--sefaria-color-text-muted); font-size: var(--sefaria-text-sans-small); letter-spacing: 0.5px; text-transform: uppercase; }
+:global(#content) .root .summaryList { margin: 0; color: var(--sefaria-color-text-list); font-weight: 500; }
+
+:global(#content) .root .survey { margin-top: 40px; padding-top: 30px; border-top: 1px solid var(--sefaria-color-border-light); }
+:global(#content) .root .survey h3 { margin: 0 0 8px; color: var(--sefaria-color-text-dark-grey); font-size: var(--sefaria-text-sans-h3); font-weight: 500; line-height: 1.4; text-align: start; }
+:global(#content) .root .optional { display: block; margin-bottom: 20px; color: var(--sefaria-color-text-muted); font-size: var(--sefaria-text-sans-small); }
+:global(#content) .root .levels { display: flex; flex-direction: column; gap: 12px; margin-bottom: 25px; }
+:global(#content) .root .surveyActions { display: flex; align-items: center; justify-content: center; gap: 20px; margin-top: 20px; }
+:global(#content) .root .skip { margin: 0; color: var(--sefaria-color-text-dark-grey); line-height: 1.6; text-align: center; }
+:global(#content) .root .skip button { padding: 0; border: 0; background: none; color: var(--sefaria-color-brand); font: inherit; font-weight: 500; cursor: pointer; }
+:global(#content) .root .skip button:hover { text-decoration: underline; }
+:global(#content) .root .skip button:disabled { color: var(--sefaria-color-text-muted); text-decoration: none; cursor: not-allowed; }
+
+/* ---- the rest of the page: the header, the example emails, the testimonials ---- */
+:global(#content .staticPage) .hero:global(.staticPageHeader) { padding: 70px 0 30px; background-image: var(--_wide); background-repeat: no-repeat; background-size: cover; }
+:global(#content .staticPage) .example { display: flex; align-items: center; justify-content: center; width: 454px; max-width: 100%; margin-left: auto; }
+:global(#content .staticPage) .example iframe { width: 100%; max-width: 454px; height: auto; aspect-ratio: 1; border: 0; border-radius: var(--sefaria-radius-md); box-shadow: var(--sefaria-shadow-1); }
+:global(#content .staticPage) .testimonials { background: var(--sefaria-color-surface); }
+:global(#content .staticPage) .testimonials :global(.staticPageSection) { padding-top: 10px; }
+:global(#content .staticPage) .quote { display: flex; align-items: flex-start; gap: 16px; padding: 20px 0; }
+:global(#content .staticPage) .quote img { flex: none; width: 46px; height: 46px; }
+:global(#content .staticPage .gridBoxRow:not(:last-child)) .quote { border-bottom: 1px solid var(--sefaria-color-border-strong); }
+
+/* where the page itself scrolls, the site header stays over its top (features/shell/App.module.css): what is scrolled to goes below it */
+@media (max-width: 842px) {
+  :global(#content) .root { scroll-margin-top: var(--sefaria-header-height); }
+  :global(#content) .root .title, :global(#content) .root .inlineError { scroll-margin-top: calc(var(--sefaria-header-height) + 12px); }
+}
+@media (max-width: 768px) {
+  :global(#content) .root { padding: 20px; }
+  :global(#content) .root .names { flex-direction: column; gap: 20px; }
+  :global(#content) .root .lists { grid-template-columns: 1fr; }
+  :global(#content) .root .title { font-size: var(--sefaria-text-sans-h3); }
+  :global(#content) .root .primary { width: 100%; min-width: 0; }
+  :global(#content) .root .survey { margin-top: 30px; padding-top: 25px; }
+  :global(#content) .root .survey .option { padding: 12px; }
+  :global(#content) .root .surveyActions { flex-direction: column; gap: 15px; }
+  :global(#content .staticPage) .hero:global(.staticPageHeader) { box-sizing: border-box; min-height: 415px; padding-top: 42px; background-image: var(--_phone); }
+  :global(#content .staticPage) .example { width: 350px; margin: 30px auto 0; }
+  :global(#content .staticPage) .example iframe { max-width: 350px; }
+}
+@media (max-width: 540px) {
+  :global(#content .staticPage) .example { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(#content) .root .view { animation: none; }
+  :global(#content) .root * { transition: none; }
+}

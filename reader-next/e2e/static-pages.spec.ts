@@ -157,3 +157,68 @@ test.describe("/mobile (ported: T-F32)", () => {
     await expect(content(page).getByRole("heading", { level: 1, name: "The Sefaria Library App" })).toBeVisible();
   });
 });
+
+/** The newsletter's API, answered here: no spec subscribes anyone. Returns what was sent. */
+async function newsletterApi(page: Page) {
+  const sent: { path: string; body: unknown }[] = [];
+  await page.route("**/static/files/email-examples/**", (r) => r.fulfill({ contentType: "text/html", body: "<p>An example email</p>" }));
+  await page.route("**/api/newsletter/**", async (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (r.request().method() === "POST") sent.push({ path, body: r.request().postDataJSON() });
+    const list = (stringid: string, en: string, icon: string, primary = false) => ({ id: stringid, stringid, displayName: { en, he: null }, icon, language: "english", primary });
+    await r.fulfill({
+      json: path.endsWith("/lists")
+        ? { newsletters: [list("news", "Sefaria News & Resources", "news-and-resources.svg", true), list("edu", "Educator Resources", "educator-resources.svg")] }
+        : { success: true, learningLevelToken: "signed" },
+    });
+  });
+  return sent;
+}
+
+// @feature STA-012 @feature PRM-016
+test.describe("/newsletter (ported)", () => {
+  test("a visitor signs up, says their level and goes home, all inside the app", async ({ page }) => {
+    const sent = await newsletterApi(page);
+    await open(page, "/newsletter");
+    await expect(page).toHaveTitle("Sign up for Sefaria's Newsletter");
+    await expect(content(page).getByRole("heading", { level: 1, name: "Stay Connected" })).toBeVisible();
+    await expect(content(page).locator("iframe")).toHaveCount(2);
+    await page.evaluate(() => ((window as unknown as { __stay: number }).__stay = 1));
+    await content(page).getByRole("button", { name: "Submit" }).click();
+    await expect(content(page).getByRole("link", { name: "Please select at least one newsletter." })).toBeVisible();
+    await content(page).getByLabel("First Name").fill("Reader");
+    await content(page).getByLabel("Last Name").fill("One");
+    await content(page).getByLabel("Email Address", { exact: true }).fill("user1@example.com");
+    await content(page).getByLabel("Confirm Email Address").fill("user1@example.com");
+    await content(page).getByText("Sefaria News & Resources").click();
+    await content(page).getByRole("button", { name: "Submit" }).click();
+    await expect(content(page).getByRole("heading", { name: "Thank you!" })).toBeInViewport();
+    await expect(content(page).locator("iframe")).toHaveCount(0); // the rest of the page goes once the form is sent
+    await content(page).getByText("I need translation and contextual information").click();
+    await content(page).getByRole("button", { name: "Submit" }).click();
+    await content(page).getByRole("link", { name: "Return to Sefaria" }).click();
+    await expect(page).not.toHaveURL(/newsletter/);
+    expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBe(1); // no reload
+    expect(sent).toEqual([
+      { path: "/api/newsletter/subscribe", body: { firstName: "Reader", lastName: "One", email: "user1@example.com", newsletters: { news: true } } },
+      { path: "/api/newsletter/learning-level", body: { learningLevel: 2, token: "signed" } },
+    ]);
+  });
+
+  test("@mobile on a phone, in Hebrew: right to left, one column, no sideways scroll, no English example emails", async ({ page, context }) => {
+    await newsletterApi(page);
+    await context.addCookies([{ name: "interfaceLang", value: "hebrew", domain: "localhost", path: "/" }]);
+    await open(page, "/newsletter");
+    await expect(page).toHaveTitle("הרשמה לרשימת התפוצה של ספריא");
+    await expect(page.locator("#staticContentWrapper")).toHaveAttribute("dir", "rtl");
+    await expect(content(page).getByRole("checkbox")).toHaveCount(2);
+    await expect(content(page).locator("iframe")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    // an invalid form scrolls back to its title, clear of the site header that stays at the top of a phone's screen
+    await content(page).locator("button[type=submit]").click();
+    const title = content(page).locator("form").locator("xpath=preceding::h2[1]");
+    await expect(title).toBeInViewport();
+    const headerBottom = await page.locator('header[data-surface-chrome="top"]').evaluate((el) => el.getBoundingClientRect().bottom);
+    await expect.poll(() => title.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(headerBottom);
+  });
+});
