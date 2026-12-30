@@ -109,8 +109,30 @@ class TextColumn extends Component {
       this.justScrolled = false;
       return;
     }
+    if (!this.hasTextMoved()) {
+      return;
+    }
+    this.recordTextPosition();
     this.debouncedAdjustHighlightedAndVisible();
     this.adjustInfiniteScroll();
+  }
+  getTextPosition() {
+    const node = this.$container.find('.basetext')[0];
+    return node ? { node, top: node.getBoundingClientRect().top } : null;
+  }
+  recordTextPosition() {
+    this.lastTextPosition = this.getTextPosition();
+  }
+  hasTextMoved() {
+    // When something above the text changes height (as while a text is opening), the browser corrects the scroll
+    // position to keep the text where it is on screen. That fires a scroll event, but the reader hasn't scrolled.
+    const last = this.lastTextPosition;
+    const current = this.getTextPosition();
+    if (!last || !current || last.node !== current.node) {
+      return true;
+    }
+    // Scroll positions are rounded, so a correction can leave the text a pixel or so away.
+    return Math.abs(current.top - last.top) >= 2;
   }
   calculatePositionWithinElement(event) {
     const rect = event.target.getBoundingClientRect();
@@ -296,6 +318,7 @@ class TextColumn extends Component {
     if (getPosition() !== prevPosition) {
       this.justScrolled = true;
     }
+    this.recordTextPosition();
   }
 
   getLastTextRange() {
