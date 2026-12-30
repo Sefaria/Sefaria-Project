@@ -1,0 +1,23 @@
+.account { max-width: 660px; color: var(--sefaria-color-text); }
+.account p { margin: 0; }
+.header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.header h1 { margin: 0; font-size: var(--sefaria-text-sans-h3); font-weight: 500; line-height: 1.2; color: var(--sefaria-color-text-dark-grey); }
+.headerButtons, .footer { display: flex; align-items: center; gap: 8px; }
+.footer { margin-top: 30px; }
+
+.section { margin-top: 30px; }
+.label { margin-bottom: 15px; font-size: 16px; color: var(--sefaria-color-text-dark-grey); }
+.form { display: flex; flex-direction: column; gap: 12px; }
+.value { box-sizing: border-box; padding: 12px; border-radius: 6px; background: var(--sefaria-color-surface-disabled); color: var(--sefaria-color-text-dark-grey); overflow-wrap: anywhere; }
+.loginMethod { color: var(--sefaria-color-text-dark-grey); overflow-wrap: anywhere; }
+.info { font-size: 14px; line-height: 1.5; color: var(--sefaria-color-text-dark-grey); }
+.warning:not(:empty) { margin-top: 10px; }
+.warning, .error { font-size: 14px; line-height: 1.5; color: var(--sefaria-color-danger); }
+.done { font-size: 14px; line-height: 1.5; color: var(--sefaria-color-success); }
+.header + .error, .header + .done { margin-top: 12px; }
+.section + .error, .section + .done { margin-top: 30px; }
+.error + .footer, .done + .footer { margin-top: 12px; }
+
+@media (max-width: 360px) {
+  .header { flex-direction: column; }
+}
