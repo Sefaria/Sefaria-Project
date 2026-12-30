@@ -1874,7 +1874,7 @@ a.interfaceLinks-option.active, a.interfaceLinks-option.inactive {
   color: rgb(102, 102, 102);
   cursor: default;
   display: block;
-  font-family: "Cardo", "Meltho", "HebrewInEnglish Serif Font", "adobe-garamond-pro", "Crimson Text", Georgia, "Times New Roman", serif, "Noto Sans Samaritan";
+  font-family: var(--english-serif-font-family);
   font-size: 16px;
   margin-inline-start: 10px;
   min-width: 150px;
@@ -8014,7 +8014,7 @@ But not to use a display block directive that might break continuous mode for ot
   border-bottom-color: var(--category-color);
 }
 .recentFilterSet.filterSet .textFilter, .recentFilterSet.filterSet .textFilter span{
-  font-family: "HebrewInEnglish Serif Font", "adobe-garamond-pro", "Crimson Text", Georgia, serif;
+  font-family: var(--english-serif-font-family);
 }
 .hebrew .textList .recentFilterSet.filterSet {
   direction: rtl;
@@ -9146,7 +9146,7 @@ button.toolsButton {
   text-align: start;
 }
 .confirmAddToSheet.addToSourceSheetBox .message span{
-  font-family: 'HebrewInEnglish Serif Font', "adobe-garamond-pro", "Crimson Text", Georgia, "Times New Roman", serif;
+  font-family: var(--english-serif-font-family);
   font-style: normal;
   font-weight: normal;
   font-size: 18px;
