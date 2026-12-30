@@ -615,17 +615,24 @@ Feature: Currently Learning
     Then I am asked to log in
 
   # HIST-7
-  Scenario Outline: The Saved, History and Notes tabs use the new icons
+  # Amended 2026-12-30 (sc-49385): the Notes tab is only in the Library (Voices has just Saved and History), so its icon is checked there only, approved by Penina Levy
+  Scenario Outline: The Saved and History tabs use the new icons
     Given I am logged in
     When I open the <site> page "/history"
     Then the interface text "common.saved" tab has a star icon
     And the interface text "common.history" tab has a history icon
-    And the interface text "user_history_panel.notes" tab has a pen icon
 
     Examples:
       | site    |
       | Library |
       | Voices  |
+
+  # HIST-7
+  # Amended 2026-12-30 (sc-49385): split out of the scenario above, Library only, approved by Penina Levy
+  Scenario: The Library's Notes tab uses the new icon
+    Given I am logged in
+    When I open the Library page "/history"
+    Then the interface text "user_history_panel.notes" tab has a pen icon
 
   # HIST-8
   Scenario: Voices History is unchanged
