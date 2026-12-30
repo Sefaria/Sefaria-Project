@@ -6,11 +6,11 @@
   --theme-text: black;  /** just an example **/
 
   /* font stacks */
-  --english-sans-serif-font-family: "Roboto", "Helvetica Neue", "Helvetica", sans-serif;
-  --hebrew-sans-serif-font-family: "Heebo", "Roboto", sans-serif;
+  --english-sans-serif-font-family: var(--global-font-family-sans-en);
+  --hebrew-sans-serif-font-family: var(--global-font-family-sans-he);
 
-  --english-serif-font-family: "Cardo", "Meltho",  "HebrewInEnglish Serif Font", "adobe-garamond-pro", "Crimson Text", Georgia, "Times New Roman", serif, "Noto Sans Samaritan";
-  --hebrew-serif-font-family: "Noto Color Emoji", "EnglishInHebrew Serif Font", "Cardo", "Taamey Frank", "adobe-garamond-pro", "Crimson Text", "Times New Roman", serif;
+  --english-serif-font-family: var(--global-font-family-serif-en);
+  --hebrew-serif-font-family: var(--global-font-family-serif-he);
 
   --serif-h1-font-size: 48px;
   --serif-h2-font-size: 30px;
