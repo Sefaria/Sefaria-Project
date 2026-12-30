@@ -298,3 +298,10 @@ When('I open the text display settings', async ({ visitor }) => {
 Then('the current siddur is {string}', async ({ visitor }, name: string) => {
   await expect((await mySiddur(visitor)).currentSiddur).toHaveText(name);
 });
+
+// Stubs added by CI (build/ci/bdd-stubs) for e2e-tests/feature-specs/features/siddur/siddur-nusach-personalization-functional.feature.
+Then('the page header has the usual text display button', async ({ visitor }) => {
+  // Step: And the page header has the usual text display button
+  // From: e2e-tests/feature-specs/features/siddur/siddur-nusach-personalization-functional.feature:47:5
+  throw new Error('Step not implemented yet: And the page header has the usual text display button');
+});
