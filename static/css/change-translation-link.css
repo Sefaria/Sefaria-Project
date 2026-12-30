@@ -63,8 +63,10 @@
   white-space: normal;
   z-index: var(--z-overlay);
 }
-.readerControls .readerTextToc .readerTextVersionTip.tooltip-toggle:hover::before {
-  pointer-events: auto;
+@media (hover: hover) {
+  .readerControls .readerTextToc .readerTextVersionTip.tooltip-toggle:hover::before {
+    pointer-events: auto;
+  }
 }
 .readerControls .readerTextToc .readerTextVersionTip > .readerTextVersionLine {
   display: block;

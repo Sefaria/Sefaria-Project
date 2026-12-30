@@ -49,7 +49,7 @@ test.describe('Mobile Hamburger — Library structure (English)', () => {
     await pm.onMobileHamburger().openMenu();
   });
 
-  test('HAM-S001: Mobile header shows the hamburger, Library logo, and A/א toggle', async () => {
+  test('HAM-S001: Mobile header shows the hamburger, Library logo, and history button', async () => {
     // Close the drawer so the header is the only surface being asserted on.
     await pm.onMobileHamburger().closeMenu();
     await pm.onMobileHamburger().expectMobileHeaderArtifactsVisible();

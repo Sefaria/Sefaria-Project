@@ -51,8 +51,9 @@ import { shouldUseEditor } from './sefaria/sheetsUtils';
 import { BannerImpressionProbe } from './BannerImpressionProbe';
 import AuthPage from './auth/AuthPage';
 import SignupOptions from './auth/SignupOptions';
+import CurrentlyLearningPrompts from './currentlyLearning/Prompts';
 import { isAuthPath, withNext, nextFromPath, resolveInitialAuthState } from './auth/utils.js';
-import { resumePendingAuthAttempt } from './auth/authAnalytics.js';
+import { resumePendingAuthAttempt, takeSignupSource } from './auth/authAnalytics.js';
 import { trackNavClick } from './uiAnalytics';
 
 // The signup source of the Library Assistant's sign-up options (its login prompt, once a
@@ -160,8 +161,8 @@ class ReaderApp extends Component {
       assistantTurnedOff: false,
       authPath,
       // A direct/typed-URL/bookmarked arrival at /register has no clicked element and
-      // legitimately has no attributable source.
-      authSource: null,
+      // legitimately has no attributable source, unless the button that led here kept one.
+      authSource: showAuth ? takeSignupSource() : null,
       // A logged-in user's "Hide Ask button" choice; null when logged out. Updated when they flip it,
       // so a remounted <lc-chatbot> gets the current value, not the one from page load.
       chatbotHideLauncher: props.chatbot_hide_launcher ?? null,
@@ -277,6 +278,7 @@ class ReaderApp extends Component {
     window.addEventListener('resize', this.setPanelCap);
     window.addEventListener('beforeprint', this.handlePrint);
     window.addEventListener('pagehide', this.flushPendingHistorySavesOnPageHide);
+    Sefaria.flushPendingHistory = this.flushPendingHistorySaves; // recent reading shown in-app includes places not yet saved
     document.addEventListener('copy', this.handleCopyEvent);
     this.setPanelCap();
     if (this.props.headerMode) {
@@ -301,6 +303,7 @@ class ReaderApp extends Component {
     if (Sefaria._uid) {
       // A logged in user is automatically a returning visitor
       Sefaria.markUserAsReturningVisitor();
+      Sefaria.mergeAnonHistory(); // what they read before logging in or signing up
     } else if (Sefaria.isNewVisitor()) {
       // Initialize entries for first-time visitors to determine if they are new or returning presently or in the future
       Sefaria.markUserAsNewVisitor();
@@ -326,6 +329,7 @@ class ReaderApp extends Component {
     window.removeEventListener('resize', this.setPanelCap);
     window.removeEventListener('beforeprint', this.handlePrint);
     window.removeEventListener('pagehide', this.flushPendingHistorySavesOnPageHide);
+    Sefaria.flushPendingHistory = () => {};
     document.removeEventListener('copy', this.handleCopyEvent);
     document.removeEventListener('sefaria:bootstrap-url', this.handleBootstrapUrlEvent);
     document.removeEventListener('sefaria:settings-updated', this.handleSettingsUpdatedEvent);
@@ -1142,7 +1146,7 @@ class ReaderApp extends Component {
   checkPanelScrollIntentAndSaveRecent(state, n) {
     // Saves the place panel `n` moved to (`state`) once the reader has stayed on it for a few seconds, so places
     // scrolled past aren't saved. A place still waiting is saved right away when the reader moves on to another
-    // book or sheet, or leaves the page (flushPendingHistorySaves).
+    // book or sheet, leaves the page, or looks at their recent reading (flushPendingHistorySaves).
     this.panelScrollIntentTimer = this.panelScrollIntentTimer || [];
     this.pendingHistoryPanels = this.pendingHistoryPanels || [];
     const pending = this.pendingHistoryPanels[n];
@@ -1633,6 +1637,11 @@ class ReaderApp extends Component {
     } else if (path === '/texts') {
       this.showLibrary();
     } else if (path === '/history') {
+      if (!Sefaria._uid && Sefaria.activeModule === Sefaria.LIBRARY_MODULE) {
+        // The library's history page is for logged-in readers
+        this.handleAuthNavigate(withNext('/login', path), signupSource);
+        return true;
+      }
       this.showHistory();
     } else if (path === '/saved') {
       this.showSaved();
@@ -2014,7 +2023,7 @@ class ReaderApp extends Component {
      * @param {bool} replace: whether to replace existing panel at `n`, otherwise insert new panel at `n`
      * @param {bool} convertCommentaryRefToBaseRef: if true and ref is commentary ref (Rashi on Genesis 3:3:1), open Genesis 3:3 with Rashi's comments in the sidebar
      * @param {bool} replaceHistory: can be true when openPanelAt is called from showBaseText in cases of ref normalizing in TextRange when we want to replace history with normalized ref
-     * @param {bool} saveLastPlace: whether to save user history.
+     * @param {bool} saveLastPlace: whether to save user history now, rather than once the reader stays on the place.
      * @param {bool} forceOpenCommentaryPanel: If true, the commentary side panel will open regardless of the ref's depth.
      *                                       If false, side panel will only open if ref is depth 3 or greater; see `Sefaria.isCommentaryRefWithBaseText()`
      */
@@ -2083,6 +2092,9 @@ class ReaderApp extends Component {
     this.setState({ panels: newPanels });
     if (saveLastPlace) {
       this.saveLastPlace(panel, n + 1, !!connectionPanel);
+    } else if (!replaceHistory) {
+      // Saved once the reader stays on it, as when they scroll to a place. (With replaceHistory, the caller saved it.)
+      this.checkPanelScrollIntentAndSaveRecent(panel, replace ? n : n + 1);
     }
   }
   makePanelWithConnectionsState(panelProps) {
@@ -3002,6 +3014,10 @@ class ReaderApp extends Component {
                   </main>
                   {signUpModal}
                   <CookiesNotification />
+                  {Sefaria.activeModule === Sefaria.LIBRARY_MODULE && (
+                    // The panels are laid out right to left in Hebrew, so the first is always the main one.
+                    <CurrentlyLearningPrompts panel={this.state.panels[0]} openURL={this.openURL} />
+                  )}
                 </div>
                 <BannerImpressionProbe />
               </div>
