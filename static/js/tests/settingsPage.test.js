@@ -236,6 +236,14 @@ describe('agent instructions', () => {
     expect(instructions.textContent).toContain('https://github.com/Sefaria/Sefaria-Export');
   });
 
+  it('leave submitting a project to Powered by Sefaria to the user', () => {
+    const { container } = open(SSO_NEW);
+    const text = container.querySelector('[data-agent-instructions]').textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('never submit a project to Powered by Sefaria');
+    expect(text).toContain('The user must submit it themselves, by hand.');
+    expect(text).not.toContain('to send it');
+  });
+
   it('name only controls that exist on the page', () => {
     const source = require('fs').readFileSync(require('path').join(__dirname, '../SettingsPage.jsx'), 'utf8');
     const { container } = open(SSO_NEW);
