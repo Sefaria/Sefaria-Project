@@ -236,7 +236,9 @@ export class CurrentlyLearningPage extends HelperBase {
   }
 
   async expectTextWithin(key: string, seconds: number): Promise<void> {
-    await expect(this.textLocator(key).first()).toBeVisible({ timeout: t(seconds * 1000) });
+    // The story's own number: TIMEOUT_MULTIPLIER may lengthen it for a slow machine, never shorten it.
+    const ms = seconds * 1000;
+    await expect(this.textLocator(key).first()).toBeVisible({ timeout: Math.max(ms, t(ms)) });
   }
 
   async clickText(key: string): Promise<void> {
@@ -401,6 +403,16 @@ export class CurrentlyLearningPage extends HelperBase {
         ...(secondary ? { secondary: true } : {}),
       }));
     await this.post('/api/profile/sync?no_return=1', { user_history: JSON.stringify(newestFirst), client: 'web' });
+  }
+
+  /** Reads of `count` different public sheets, a minute apart: what Voices history lists. */
+  async saveSheetReads(count: number): Promise<void> {
+    const { sheets } = await this.get(`/api/sheets/all-sheets/${count}/0`);
+    if (sheets.length < count) throw new Error(`Only ${sheets.length} public sheets on this environment`);
+    const now = nowSeconds();
+    await this.saveAccountReads(
+      sheets.map(({ id }: any, i: number) => ({ ref: `Sheet ${id}`, at: now - 60 * (i + 1) }))
+    );
   }
 
   async recentBooks(limit = 20): Promise<{ items: RecentBook[]; total: number }> {

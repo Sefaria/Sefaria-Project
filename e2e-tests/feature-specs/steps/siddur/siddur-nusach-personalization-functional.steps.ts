@@ -3,16 +3,18 @@
 // They need My Siddur on in the environment under test. CI turns it on in its throwaway database
 // (build/ci/start-e2e-app.sh); anywhere else, see the e2e README.
 //
-// Every logged-in scenario uses the suite's one test account, and several change the siddur saved on
-// it. Those take a lock shared by all workers for the whole scenario (accountLock below), so two of
-// them never run at once; the rest still run in parallel.
+// Several scenarios change the siddur saved on the account. In CI each parallel worker has its own account
+// (workerAccounts.ts). Elsewhere every worker uses the suite's one test user, so these scenarios take a
+// lock shared by all workers for the whole scenario (accountLock below) and never run two at once; the
+// rest still run in parallel.
 import { mkdir, rmdir, stat } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { DataTable } from 'playwright-bdd';
 import { Given, When, Then, After, expect, test, Visitor } from '../fixtures';
+import { WORKER_ACCOUNTS } from '../../workerAccounts';
 import { MySiddurPage } from '../../../pages/mySiddurPage';
-import { LANGUAGES, t, testUser } from '../../../globals';
+import { LANGUAGES, t } from '../../../globals';
 
 // ---- The test account's saved siddur ---------------------------------------------------------------
 
@@ -24,7 +26,7 @@ const STALE_LOCK_MS = 5 * 60 * 1000; // longer than any scenario: a lock this ol
  * The time spent waiting is added to this scenario's timeout. Released by the After hook below.
  */
 async function accountLock(visitor: Visitor): Promise<void> {
-  if (visitor.notes.accountLock) return;
+  if (WORKER_ACCOUNTS || visitor.notes.accountLock) return;
   const start = Date.now();
   for (;;) {
     try {
@@ -198,7 +200,7 @@ When('I log in', { tags: '@sc-49312' }, async ({ visitor }) => {
   // The login My Siddur asked for: it saves the choice on the test account, so this holds the account.
   await accountLock(visitor);
   const pm = await visitor.pm();
-  await pm.onLoginPage().submitEmailLogin(testUser);
+  await pm.onLoginPage().submitEmailLogin(visitor.account.credentials);
   visitor.who = 'logged in';
   await expect
     .poll(async () => new URL((await visitor.page()).url()).pathname, { timeout: t(30000) })
