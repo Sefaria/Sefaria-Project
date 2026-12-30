@@ -35,6 +35,8 @@ import { Route as TextsNotesRouteImport } from './routes/texts.notes'
 import { Route as TopicsIndexRouteImport } from './routes/topics.index'
 import { Route as TopicsSplatRouteImport } from './routes/topics.$'
 import { Route as TranslationsSlugRouteImport } from './routes/translations.$slug'
+import { Route as SettingsDeveloperEmailConfirmedRouteImport } from './routes/settings_.developer_.email-confirmed'
+import { Route as SettingsDeveloperEmailLinkRouteImport } from './routes/settings_.developer_.email-link'
 import { Route as TopicsAllLetterRouteImport } from './routes/topics.all.$letter'
 import { Route as TopicsBSplatRouteImport } from './routes/topics.b.$'
 import { Route as TopicsCategorySlugRouteImport } from './routes/topics.category.$slug'
@@ -169,6 +171,18 @@ const TranslationsSlugRoute = TranslationsSlugRouteImport.update({
   path: '/translations/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsDeveloperEmailConfirmedRoute =
+  SettingsDeveloperEmailConfirmedRouteImport.update({
+    id: '/settings_/developer_/email-confirmed',
+    path: '/settings/developer/email-confirmed',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SettingsDeveloperEmailLinkRoute =
+  SettingsDeveloperEmailLinkRouteImport.update({
+    id: '/settings_/developer_/email-link',
+    path: '/settings/developer/email-link',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const TopicsAllLetterRoute = TopicsAllLetterRouteImport.update({
   id: '/topics/all/$letter',
   path: '/topics/all/$letter',
@@ -217,6 +231,8 @@ export interface FileRoutesByFullPath {
   '/social/': typeof SocialIndexRoute
   '/texts/': typeof TextsIndexRoute
   '/topics/': typeof TopicsIndexRoute
+  '/settings/developer/email-confirmed': typeof SettingsDeveloperEmailConfirmedRoute
+  '/settings/developer/email-link': typeof SettingsDeveloperEmailLinkRoute
   '/topics/all/$letter': typeof TopicsAllLetterRoute
   '/topics/b/$': typeof TopicsBSplatRoute
   '/topics/category/$slug': typeof TopicsCategorySlugRoute
@@ -248,6 +264,8 @@ export interface FileRoutesByTo {
   '/social': typeof SocialIndexRoute
   '/texts': typeof TextsIndexRoute
   '/topics': typeof TopicsIndexRoute
+  '/settings/developer/email-confirmed': typeof SettingsDeveloperEmailConfirmedRoute
+  '/settings/developer/email-link': typeof SettingsDeveloperEmailLinkRoute
   '/topics/all/$letter': typeof TopicsAllLetterRoute
   '/topics/b/$': typeof TopicsBSplatRoute
   '/topics/category/$slug': typeof TopicsCategorySlugRoute
@@ -281,6 +299,8 @@ export interface FileRoutesById {
   '/social/': typeof SocialIndexRoute
   '/texts/': typeof TextsIndexRoute
   '/topics/': typeof TopicsIndexRoute
+  '/settings_/developer_/email-confirmed': typeof SettingsDeveloperEmailConfirmedRoute
+  '/settings_/developer_/email-link': typeof SettingsDeveloperEmailLinkRoute
   '/topics/all/$letter': typeof TopicsAllLetterRoute
   '/topics/b/$': typeof TopicsBSplatRoute
   '/topics/category/$slug': typeof TopicsCategorySlugRoute
@@ -314,6 +334,8 @@ export interface FileRouteTypes {
     | '/social/'
     | '/texts/'
     | '/topics/'
+    | '/settings/developer/email-confirmed'
+    | '/settings/developer/email-link'
     | '/topics/all/$letter'
     | '/topics/b/$'
     | '/topics/category/$slug'
@@ -345,6 +367,8 @@ export interface FileRouteTypes {
     | '/social'
     | '/texts'
     | '/topics'
+    | '/settings/developer/email-confirmed'
+    | '/settings/developer/email-link'
     | '/topics/all/$letter'
     | '/topics/b/$'
     | '/topics/category/$slug'
@@ -377,6 +401,8 @@ export interface FileRouteTypes {
     | '/social/'
     | '/texts/'
     | '/topics/'
+    | '/settings_/developer_/email-confirmed'
+    | '/settings_/developer_/email-link'
     | '/topics/all/$letter'
     | '/topics/b/$'
     | '/topics/category/$slug'
@@ -408,6 +434,8 @@ export interface RootRouteChildren {
   SocialIndexRoute: typeof SocialIndexRoute
   TextsIndexRoute: typeof TextsIndexRoute
   TopicsIndexRoute: typeof TopicsIndexRoute
+  SettingsDeveloperEmailConfirmedRoute: typeof SettingsDeveloperEmailConfirmedRoute
+  SettingsDeveloperEmailLinkRoute: typeof SettingsDeveloperEmailLinkRoute
   TopicsAllLetterRoute: typeof TopicsAllLetterRoute
   TopicsBSplatRoute: typeof TopicsBSplatRoute
   TopicsCategorySlugRoute: typeof TopicsCategorySlugRoute
@@ -597,6 +625,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TranslationsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/developer_/email-confirmed': {
+      id: '/settings_/developer_/email-confirmed'
+      path: '/settings/developer/email-confirmed'
+      fullPath: '/settings/developer/email-confirmed'
+      preLoaderRoute: typeof SettingsDeveloperEmailConfirmedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings_/developer_/email-link': {
+      id: '/settings_/developer_/email-link'
+      path: '/settings/developer/email-link'
+      fullPath: '/settings/developer/email-link'
+      preLoaderRoute: typeof SettingsDeveloperEmailLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/topics/all/$letter': {
       id: '/topics/all/$letter'
       path: '/topics/all/$letter'
@@ -668,6 +710,8 @@ const rootRouteChildren: RootRouteChildren = {
   SocialIndexRoute: SocialIndexRoute,
   TextsIndexRoute: TextsIndexRoute,
   TopicsIndexRoute: TopicsIndexRoute,
+  SettingsDeveloperEmailConfirmedRoute: SettingsDeveloperEmailConfirmedRoute,
+  SettingsDeveloperEmailLinkRoute: SettingsDeveloperEmailLinkRoute,
   TopicsAllLetterRoute: TopicsAllLetterRoute,
   TopicsBSplatRoute: TopicsBSplatRoute,
   TopicsCategorySlugRoute: TopicsCategorySlugRoute,
