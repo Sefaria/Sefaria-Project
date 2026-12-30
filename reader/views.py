@@ -31,9 +31,9 @@ from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import Resolver404, resolve
 from django.utils import timezone
-from django.utils.cache import patch_cache_control
+from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.encoding import iri_to_uri
-from django.utils.html import strip_tags
+from django.utils.html import escape, strip_tags
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.clickjacking import xframe_options_deny
@@ -1145,10 +1145,7 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
                 else:
                     desc = enDesc or heDesc  # if no english, fall back on hebrew
 
-                desc = bleach.clean(desc, strip=True, tags=())
-                desc = (
-                    desc[:160].rsplit(" ", 1)[0] + "..."
-                )  # truncate as close to 160 characters as possible while maintaining whole word. Append ellipses.
+                desc = _meta_desc_from_segment(desc)
 
             except (IndexError, KeyError):
                 desc = _("Explore 3,000 years of Jewish texts in Hebrew and English translation.")
@@ -1175,6 +1172,16 @@ def text_panels(request, ref, version=None, lang=None, sheet=None):
             "noindex": noindex,
         },
     )
+
+
+def _meta_desc_from_segment(segment_html):
+    """
+    Returns a segment's text as a page description of about 160 characters, ending on a whole word.
+    bleach returns HTML (`&` becomes `&amp;`), so unescape it before cutting, to avoid cutting an entity in half.
+    The result is escaped and marked safe, so the template neither strips `&lt;word&gt;` as a tag nor escapes it again.
+    """
+    text = unescape(bleach.clean(segment_html, strip=True, tags=()))
+    return escape(text[:160].rsplit(" ", 1)[0] + "...")
 
 
 def _reduce_ranged_ref_text_to_first_section(text_list):
@@ -4999,6 +5006,9 @@ def profile_api(request, slug=None):
         # store a non-date that would break the donor task's date comparison.
         for donor_field in ("donor_status", "became_donor_at", "is_sustainer"):
             profileUpdate.pop(donor_field, None)
+        # Written only by the CRM code: it says which Salesforce record is this account's, so a posted one could point
+        # updates at somebody else's record.
+        profileUpdate.pop("sf_app_user_id", None)
         # TEMPORARY (goes with the experiments framework): legacy handling of the
         # `experiments` field.
         if "experiments" in profileUpdate and not user_has_experiments(request.user):
@@ -5076,21 +5086,27 @@ def library_assistant_api(request):
     (library_assistant.is_enabled) and the same token (build_chatbot_user_token with CHATBOT_USER_ID_SECRET) as the page props.
     The client chooses the build and API itself (?chatbot_version=, CHATBOT_API_BASE_URL). Never cached: it names the reader.
 
-    Returns {"enabled": bool, "userToken": str | None, "isModerator": bool}.
+    Returns {"enabled": bool, "userToken": str | None, "isModerator": bool, "floatingButtonHidden": bool}. floatingButtonHidden
+    is the reader's saved "Hide Ask button" choice (library_assistant.is_floating_button_hidden, base_props'
+    chatbot_hide_launcher); always False when the assistant is off for them or they are signed out.
     """
     if request.method != "GET":
         response = jsonResponse({"error": "Unsupported HTTP method."}, status=405)
         patch_cache_control(response, private=True, no_store=True)
         return response
-    enabled, token = False, None
-    if request.user.is_authenticated and library_assistant.is_enabled(UserProfile(user_obj=request.user)):
-        token = build_chatbot_user_token(request.user.id, CHATBOT_USER_ID_SECRET)
-        enabled = token is not None
+    enabled, token, floating_button_hidden = False, None, False
+    if request.user.is_authenticated:
+        profile = UserProfile(user_obj=request.user)
+        if library_assistant.is_enabled(profile):
+            token = build_chatbot_user_token(request.user.id, CHATBOT_USER_ID_SECRET)
+            enabled = token is not None
+            floating_button_hidden = enabled and library_assistant.is_floating_button_hidden(profile)
     response = jsonResponse(
         {
             "enabled": enabled,
             "userToken": token,
             "isModerator": bool(request.user.is_authenticated and request.user.is_staff),
+            "floatingButtonHidden": floating_button_hidden,
         }
     )
     patch_cache_control(response, private=True, no_store=True)
@@ -5759,6 +5775,36 @@ def settings_page(request, tab="account", project_id=None):
     if props["initialDeveloper"] is not None:
         # The page embeds the developer state (key display prefixes, never values), private to the account: no HTTP cache may keep it.
         patch_cache_control(response, private=True, no_store=True)
+    return response
+
+
+def settings_state_api(request):
+    """
+    GET /api/settings/state: what settings_page puts in its page's props, for a front end that gets none (Reader Next).
+
+    Returns {"account": <_account_settings_props>, "developerAvailable": bool, "developer": <developer_state or null>,
+    "fullName": str, "email": str}. developerAvailable is false exactly where the page has no developer tab. A visitor who is
+    not signed in gets a JSON 401, never a login page. Never cached: it is the account's own data.
+    """
+    if request.method != "GET":
+        response = jsonResponse({"error": "Unsupported HTTP method."}, status=405)
+    elif not request.user.is_authenticated:
+        response = jsonResponse({"error": "login_required"}, status=401)
+    else:
+        profile = UserProfile(id=request.user.id)
+        developer_available = developer_settings_enabled(request.user) and session_login(request)
+        account = _account_settings_props(request, profile)
+        response = jsonResponse(
+            {
+                "account": account,
+                "developerAvailable": developer_available,
+                "developer": developer_state(request) if developer_available else None,
+                "fullName": profile.full_name,
+                "email": account["email"],
+            }
+        )
+    patch_cache_control(response, private=True, no_store=True)
+    patch_vary_headers(response, ["Cookie"])
     return response
 
 

@@ -1,7 +1,7 @@
 import { selectionRange } from "~/lib/user/topic-links";
 import { useQuery, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 import { useLocation, useRouter } from "@tanstack/react-router";
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { leaf, split, type LayoutNode } from "~/lib/layout/tree";
 import { isReaderPath } from "~/lib/reader/paths";
 import { useSolePanelClose } from "~/lib/reader/sole-panel-close";
@@ -23,17 +23,16 @@ import { keepLocal } from "../assets/source";
 import { panelRef, type AsideId, type TextPanelState, type Workspace } from "~/lib/workspace/types";
 import { DisplaySettingsMenu } from "~/ui/DisplaySettingsMenu/DisplaySettingsMenu";
 import { CloseTextButton, DisplayOptionsButton, SaveTextButton } from "~/ui/ReaderControls/ReaderControls";
-import { InterfaceText } from "~/ui/InterfaceText/InterfaceText";
 import { PanelHeader } from "~/ui/PanelHeader/PanelHeader";
 import { Popover } from "~/ui/Popover/Popover";
 import { SplitView } from "~/ui/SplitView/SplitView";
 import type { SavedPosition } from "~/lib/reader/position-store";
 import { indexMetaQueryOptions } from "~/lib/text/commentary";
-import { TextColumnBanner } from "~/ui/TextColumnBanner/TextColumnBanner";
+import { VersionLine } from "~/ui/PanelHeader/VersionLine";
 import { MenuBars } from "~/ui/SiteHeader/SiteHeader";
 import { rememberPlace } from "~/lib/reader/last-place";
 import { refToUrl } from "~/lib/ref/url";
-import { dismissBanner, openTransBannerApplies } from "~/lib/reader/translations-banner";
+import { canChangeTranslation } from "~/lib/reader/change-translation";
 import { rememberTranslation } from "~/lib/versions/prefs-source";
 import { entryKey, navFor, panelKeysOf, readNavState, useWorkspaceNav, type NavState } from "../workspace/navigation";
 import { useLinkEndpoint, usePanelLinks } from "../workspace/links";
@@ -60,7 +59,6 @@ import { HistoryDrawerMenu } from "~/features/currently-learning/HistoryMenu";
 import { CurrentlyLearningPrompts } from "~/features/currently-learning/CurrentlyLearningPrompts";
 import { segmentIn } from "~/lib/user/currently-learning-prompts";
 import { encodeHebrewNumeral } from "~/lib/ref/hebrew-numerals";
-import { dirFor } from "~/lib/i18n/direction";
 import { useRecordSessionEntry } from "~/features/reader-state/recording/entry";
 import { useMySiddurPanel } from "~/features/siddur/MySiddur";
 import { MySiddurMenuNoteHost, useMySiddurNoteShown } from "~/features/siddur/MySiddurMenu";
@@ -644,25 +642,6 @@ export function TextPanel({ panel, data, innerSizes, alone, first }: TextPanelPr
     });
   }, [apply, id, override]);
 
-  // "Want to change the translation?" (TXD-064): after mount, so the server render and the first client render agree
-  const [bannerGone, setBannerGone] = useState(Boolean(data.bannerDismissed));
-  const transBanner = !bannerGone && openTransBannerApplies(data.corpus, settings.language);
-
-  // The strip comes and goes with the panel's language; the column below it must not move the text the reader is on:
-  // when its height changes the column's scroll position moves by the same amount.
-  const bannerBox = useRef<HTMLDivElement>(null);
-  const bannerHeight = useRef(0);
-  useLayoutEffect(() => {
-    const h = bannerBox.current?.offsetHeight ?? 0;
-    const delta = h - bannerHeight.current;
-    const first = bannerHeight.current === 0 && delta === h && h === 0;
-    bannerHeight.current = h;
-    const scroller = bannerBox.current?.parentElement?.querySelector<HTMLElement>("[data-reader-scroller]") ?? null;
-    if (delta && scroller && !first && scrolledOnce.current) scroller.scrollTop += delta;
-    scrolledOnce.current = true;
-  }, [transBanner]);
-  const scrolledOnce = useRef(false);
-
   const showsSource = settings.language !== "english";
   const sample = section.segments.find((s) => s.primary && hasNikud(s.primary))?.primary ?? section.segments[0]?.primary ?? "";
   // The text panel's width, as sefaria.org reads it for its display menu (jQuery's whole-pixel width of the panel, scrollbar included):
@@ -836,11 +815,20 @@ export function TextPanel({ panel, data, innerSizes, alone, first }: TextPanelPr
         }
         subtitle={
           header.attribution || header.version ? (
-            <>
-              {header.attribution ? <span lang={header.lang} dir={dirFor(header.lang)}>{header.attribution.text}</span> : null}
-              {/* the version's name is always set as English, left to right (sefaria.org's `.en` span), whatever the interface */}
-              {header.version ? <span lang="en" dir="ltr">{header.version}</span> : null}
-            </>
+            <VersionLine
+              attribution={header.attribution ? { text: header.attribution.text, lang: header.lang } : undefined}
+              version={header.version}
+              change={
+                header.version && canChangeTranslation(section)
+                  ? {
+                      onClick: () => goSidebarView(hrefFor({ view: "mode", mode: "Translations" })),
+                      book: section.indexTitle,
+                      versionTitle: section.translationVersion!.versionTitle,
+                      category: section.categories[0],
+                    }
+                  : undefined
+              }
+            />
           ) : undefined
         }
         start={
@@ -894,16 +882,6 @@ export function TextPanel({ panel, data, innerSizes, alone, first }: TextPanelPr
         }} />
       ) : null}
       <SignUpModal kind={saveAsked ? "save" : undefined} onClose={() => setSaveAsked(false)} next={typeof window === "undefined" ? "/" : window.location.href} />
-      <div ref={bannerBox} className={styles.bannerBox}>
-      {transBanner ? (
-        <TextColumnBanner
-          onClose={() => { dismissBanner(); setBannerGone(true); }}
-          actions={[{ name: "Go to translations", label: <InterfaceText en="Go to translations" he="לרשימת התרגומים" />, onClick: () => goSidebarView(hrefFor({ view: "mode", mode: "Translations" })) }]}
-        >
-          <InterfaceText en={<>Want to <strong>change</strong> the translation?</>} he="מעוניינים בתרגום אחר?" />
-        </TextColumnBanner>
-      ) : null}
-      </div>
       <TextColumn
         key={entry.current.key}
         pinned={data.sectionRefs}

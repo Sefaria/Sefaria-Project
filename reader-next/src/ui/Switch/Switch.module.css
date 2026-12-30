@@ -1,5 +1,6 @@
 .row { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-large); width: 100%; padding: var(--spacing-small) 0; background: none; border: 0; font: inherit; color: var(--text-primary); text-align: start; cursor: pointer; }
 .row[aria-disabled="true"] { cursor: not-allowed; color: var(--sefaria-color-text-muted); }
+.bare { width: auto; flex: none; padding: 0; }
 .text { display: grid; gap: 2px; }
 .description { font-size: var(--sefaria-text-caption); color: var(--text-muted); }
 .track { position: relative; flex: none; width: 46px; height: 24px; border-radius: var(--radius-full); background: #ccc; transition: background 0.15s; }

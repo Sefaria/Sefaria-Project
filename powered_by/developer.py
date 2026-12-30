@@ -33,6 +33,7 @@ from sefaria.system.database import db
 from sefaria.system.exceptions import InputError
 
 from .models import KEY_DISPLAY_PREFIX, ApiKey, ApiProject, Project, Purpose, SubmissionSource, TechnicalLevel
+from .salesforce_queue import queue_salesforce_sync
 
 MAX_KEYS_PER_PROJECT = 5
 MAX_PROJECTS_PER_ACCOUNT = 10
@@ -214,10 +215,14 @@ def sso_connected(request):
     marked that address verified at the last sign-in. Signing in with an address the provider
     hasn't verified doesn't count; that account confirms by link instead.
     """
-    email = (request.user.email or "").lower()
+    return _sso_vouches_for_email(request.user, request)
+
+
+def _sso_vouches_for_email(user, request=None):
+    email = (user.email or "").lower()
     if not email:
         return False
-    for account in request.user.socialaccount_set.filter(provider__in=SSO_PROVIDERS):
+    for account in user.socialaccount_set.filter(provider__in=SSO_PROVIDERS):
         addresses = account.get_provider(request).extract_email_addresses(account.extra_data or {})
         if any(a.verified and a.email.lower() == email for a in addresses):
             return True
@@ -235,6 +240,11 @@ def email_verified(user):
 
 def account_verified(request):
     return sso_connected(request) or email_verified(request.user)
+
+
+def user_verified(user):
+    """account_verified for code that runs without a request."""
+    return _sso_vouches_for_email(user) or email_verified(user)
 
 
 def forget_email_address(user, email):
@@ -340,6 +350,7 @@ def confirm_email(request, key):
         profile.settings.pop(CONFIRMATION_SENT_SETTING, None)
         profile.settings.pop(CONFIRMATION_SENT_TO_SETTING, None)
         profile.save()
+        queue_salesforce_sync(user_ids=[address.user_id])
     return LinkStatus.CONFIRMED
 
 
@@ -515,6 +526,7 @@ def save_profile(user, data):
         cleaned["technicalLevel"] = stored.get("technicalLevel") or legacy.get("technicalLevel")
     profile.settings[PROFILE_SETTING] = cleaned
     profile.save()
+    queue_salesforce_sync(user_ids=[user.id])
     return profile.settings[PROFILE_SETTING]
 
 
@@ -524,6 +536,7 @@ def enable(request):
     profile = UserProfile(id=request.user.id)
     profile.settings[ENABLED_SETTING] = True
     profile.save()
+    queue_salesforce_sync(user_ids=[request.user.id])
 
 
 def developer_enabled(user):
@@ -880,6 +893,7 @@ def create_project(user, data, on_submitted=None):
     api_project = ApiProject.objects.create(profile=profile, owner=user, contact_email=fields["contactEmail"] or "")
     if fields["visibility"] == "public":
         _after_submission(on_submitted, api_project)
+    queue_salesforce_sync(user_ids=[user.id])
     return api_project
 
 
@@ -912,12 +926,14 @@ def update_project(user, project_id, data, on_submitted=None):
             api_key.save(update_fields=["allowed_origins"])
     if fields["visibility"] == "public" and not was_public:
         _after_submission(on_submitted, api_project)
+    queue_salesforce_sync(user_ids=[user.id])
     return get_owned_project(user, project_id)
 
 
 @transaction.atomic
 def delete_project(user, project_id):
     soft_delete(_lock_owned_project(user, project_id))
+    queue_salesforce_sync(user_ids=[user.id])
 
 
 def soft_delete(api_project):
@@ -945,6 +961,9 @@ def release_account_projects(user):
         soft_delete(api_project)
         api_project.owner = None
         api_project.save()
+    if locked:
+        # Later, so the account is gone by then: the sync would otherwise still treat it as a developer's.
+        queue_salesforce_sync(user_ids=[user.id], project_ids=list(profiles), countdown=60)
 
 
 # --- Keys --------------------------------------------------------------------
@@ -960,7 +979,9 @@ def create_key(user, project_id, label):
         raise InputError("The key name can be at most 100 characters.")
     if project.api_keys.filter(revoked_at__isnull=True).count() >= MAX_KEYS_PER_PROJECT:
         raise InputError(f"A project can have at most {MAX_KEYS_PER_PROJECT} keys.")
-    return ApiKey.objects.create(project=project, label=label)
+    api_key = ApiKey.objects.create(project=project, label=label)
+    queue_salesforce_sync(user_ids=[user.id])
+    return api_key
 
 
 def get_owned_key(user, key_id):
@@ -1017,3 +1038,4 @@ def revoke_key(user, key_id):
     api_key = get_owned_key(user, key_id)
     api_key.revoked_at = timezone.now()
     api_key.save(update_fields=["revoked_at"])
+    queue_salesforce_sync(user_ids=[user.id])

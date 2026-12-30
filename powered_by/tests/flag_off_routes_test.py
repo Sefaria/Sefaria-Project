@@ -46,6 +46,8 @@ def test_C9_the_route_list_covers_every_developer_surface():
         "/settings/developer/projects/1",
         "/settings/developer/confirm-email/1",
         "/settings/developer/email-confirmed",
+        "/settings/developer/email-link",
+        "/api/developer/email-link",
         "/api/developer/state",
     ):
         assert expected in GATED_URLS

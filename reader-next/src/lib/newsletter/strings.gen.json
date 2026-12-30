@@ -1,0 +1,266 @@
+{
+  "common.email_address": {
+    "en": "Email Address",
+    "he": "כתובת דוא\"ל"
+  },
+  "common.first_name": {
+    "en": "First Name",
+    "he": "שם פרטי"
+  },
+  "common.last_name": {
+    "en": "Last Name",
+    "he": "שם משפחה"
+  },
+  "common.loading": {
+    "en": "Loading...",
+    "he": "טוען..."
+  },
+  "newsletter_sign_up_page.admin_emails_note": {
+    "en": "Note: Even if you unsubscribe, you will still receive administrative emails regarding your account and donations.",
+    "he": "הערה: גם לאחר ביטול הרישום לדיוור תמשיכו לקבל הודעות דוא\"ל אדמיניסטרטיביות בנוגע לחשבונכם ולתרומות שלכם."
+  },
+  "newsletter_sign_up_page.all_set": {
+    "en": "All set!",
+    "he": "הכל מוכן!"
+  },
+  "newsletter_sign_up_page.confirm_email_address": {
+    "en": "Confirm Email Address",
+    "he": "אשר כתובת דוא\"ל"
+  },
+  "newsletter_sign_up_page.confirmation_sent": {
+    "en": "We've sent a confirmation to {email}.",
+    "he": "שלחנו אישור ל {email}."
+  },
+  "newsletter_sign_up_page.email_examples_header": {
+    "en": "Learn about our weekly study emails...",
+    "he": "למדו על הדואר השבועי שלנו שעוזר לכם להעמיק בטקסטים."
+  },
+  "newsletter_sign_up_page.emails_mismatch": {
+    "en": "Email addresses do not match.",
+    "he": "כתובות הדוא\"ל אינן תואמות."
+  },
+  "newsletter_sign_up_page.enter_email": {
+    "en": "Please enter your email address.",
+    "he": "אנא הזן את כתובת הדוא\"ל שלך."
+  },
+  "newsletter_sign_up_page.enter_first_name": {
+    "en": "Please enter your first name.",
+    "he": "אנא הזן את שמך הפרטי."
+  },
+  "newsletter_sign_up_page.enter_last_name": {
+    "en": "Please enter your last name.",
+    "he": "אנא הזן את שם המשפחה שלך."
+  },
+  "newsletter_sign_up_page.fix_errors": {
+    "en": "Please fix the following errors:",
+    "he": "אנא תקן את השגיאות הבאות:"
+  },
+  "newsletter_sign_up_page.generic_error": {
+    "en": "Sorry, there was an error. Please try again.",
+    "he": "מצטערים, אירעה שגיאה. אנא נסה שוב."
+  },
+  "newsletter_sign_up_page.hero_description": {
+    "en": "Enjoy free learning resources and be the first to hear about new texts and product updates from Sefaria.",
+    "he": "מוזמנים ליהנות בחינם מתכנים ומשאבי למידה ולהיות הראשונים לשמוע על מקורות חדשים ועדכוני מוצרים בניוזלטרים השונים של ספריא."
+  },
+  "newsletter_sign_up_page.hero_title": {
+    "en": "Stay Connected",
+    "he": "הישארו מחוברים"
+  },
+  "newsletter_sign_up_page.learning_level_1.description": {
+    "en": "I need significant guidance and translation to navigate and study the texts in the Jewish library.",
+    "he": "אני צריך הנחיה משמעותית ותרגום כדי לנווט ללמוד טקסטים בספרייה היהודית."
+  },
+  "newsletter_sign_up_page.learning_level_1.label": {
+    "en": "Newcomer",
+    "he": "מתחיל"
+  },
+  "newsletter_sign_up_page.learning_level_2.description": {
+    "en": "I need translation and contextual information to navigate and study the Jewish library.",
+    "he": "אני צריך תרגום ומידע הקשרי כדי לנווט ללמוד את הספרייה היהודית."
+  },
+  "newsletter_sign_up_page.learning_level_2.label": {
+    "en": "Beginner",
+    "he": "חדש"
+  },
+  "newsletter_sign_up_page.learning_level_3.description": {
+    "en": "I can navigate the library but need translation and/or context for meaningful study.",
+    "he": "אני יכול לנווט בספרייה אך אני צריך תרגום ו/או הקשר ללימוד משמעותי."
+  },
+  "newsletter_sign_up_page.learning_level_3.label": {
+    "en": "Intermediate",
+    "he": "ביניים"
+  },
+  "newsletter_sign_up_page.learning_level_4.description": {
+    "en": "I can easily navigate the Jewish library but benefit from translation and/or context in some cases.",
+    "he": "אני יכול לנווט בקלות בספרייה היהודית אך מקבל תועלת מתרגום ו/או הקשר במקרים מסוימים."
+  },
+  "newsletter_sign_up_page.learning_level_4.label": {
+    "en": "Advanced",
+    "he": "מתקדם"
+  },
+  "newsletter_sign_up_page.learning_level_5.description": {
+    "en": "I can easily study the texts of the Jewish library independently in their original language.",
+    "he": "אני יכול בקלות ללמוד את הטקסטים של הספרייה היהודית באופן עצמאי בשפתם המקורית."
+  },
+  "newsletter_sign_up_page.learning_level_5.label": {
+    "en": "Expert",
+    "he": "מומחה"
+  },
+  "newsletter_sign_up_page.learning_level_expired": {
+    "en": "This page has expired. To save your learning level, please sign up again.",
+    "he": "תוקף הדף פג. כדי לשמור את רמת הלמידה שלך, יש להירשם שוב."
+  },
+  "newsletter_sign_up_page.learning_level_header": {
+    "en": "In terms of your ability to study Jewish texts, select the statement below that best describes you:",
+    "he": "מבחינת היכולת שלך ללמוד טקסטים יהודיים, בחר את ההיגד למטה שמתאר אותך בצורה הטובה ביותר:"
+  },
+  "newsletter_sign_up_page.manage_title": {
+    "en": "Manage Your Subscriptions",
+    "he": "נהל את המינויים שלך"
+  },
+  "newsletter_sign_up_page.managing_subscriptions_for": {
+    "en": "Managing subscriptions for {email}",
+    "he": "נהל מינויים עבור {email}"
+  },
+  "newsletter_sign_up_page.marketing_email_preference": {
+    "en": "Marketing email preference",
+    "he": "העדפת דוא\"ל שיווקי"
+  },
+  "newsletter_sign_up_page.marketing_email_question": {
+    "en": "Do you want to receive email updates from Sefaria?",
+    "he": "האם תרצו לקבל עדכונים במייל מספריא?"
+  },
+  "newsletter_sign_up_page.newsletter_options": {
+    "en": "Newsletter options",
+    "he": "אפשרויות ניוזלטר"
+  },
+  "newsletter_sign_up_page.newsletter_unavailable": {
+    "en": "Newsletter sign-up is not available right now.",
+    "he": "ההרשמה לניוזלטר אינה זמינה כרגע."
+  },
+  "newsletter_sign_up_page.no": {
+    "en": "No",
+    "he": "לא"
+  },
+  "newsletter_sign_up_page.opted_out_marketing": {
+    "en": "You've opted out of marketing emails.",
+    "he": "ביטלת קבלת מיילים שיווקיים."
+  },
+  "newsletter_sign_up_page.optional": {
+    "en": "(Optional)",
+    "he": "(אופציונלי)"
+  },
+  "newsletter_sign_up_page.preferences_saved": {
+    "en": "Your preferences have been saved.",
+    "he": "ההעדפות שלך נשמרו."
+  },
+  "newsletter_sign_up_page.preferences_unavailable": {
+    "en": "Your newsletter preferences can't be updated right now. Please try again later.",
+    "he": "לא ניתן לעדכן את העדפות הניוזלטר שלך כרגע. יש לנסות שוב מאוחר יותר."
+  },
+  "newsletter_sign_up_page.preferences_up_to_date": {
+    "en": "Your preferences are up to date.",
+    "he": "ההעדפות שלך מעודכנות."
+  },
+  "newsletter_sign_up_page.preferences_update_incomplete": {
+    "en": "Not all of your changes were saved. Please try again.",
+    "he": "לא כל השינויים שלך נשמרו. יש לנסות שוב."
+  },
+  "newsletter_sign_up_page.privacy_note_1": {
+    "en": "We respect your privacy.",
+    "he": "אנחנו מכבדים את הפרטיות שלך."
+  },
+  "newsletter_sign_up_page.privacy_note_2": {
+    "en": "You can unsubscribe from any newsletter at any time.",
+    "he": "אתה יכול להתנתק מכל ניוזלטר בכל עת."
+  },
+  "newsletter_sign_up_page.return_to_sefaria": {
+    "en": "Return to Sefaria",
+    "he": "חזור לספריא"
+  },
+  "newsletter_sign_up_page.select_learning_level": {
+    "en": "Please select a learning level.",
+    "he": "אנא בחר רמת למידה."
+  },
+  "newsletter_sign_up_page.select_lists_section": {
+    "en": "Select the newsletters you wish to subscribe to:",
+    "he": "בחר/י את הרשימות שאליהן ברצונך להירשם:"
+  },
+  "newsletter_sign_up_page.select_newsletter": {
+    "en": "Please select at least one newsletter.",
+    "he": "אנא בחר לפחות ניוזלטר אחד."
+  },
+  "newsletter_sign_up_page.session_ended": {
+    "en": "You've been logged out. To update your preferences, please log in again.",
+    "he": "בוצעה התנתקות מהמערכת. כדי לעדכן את ההעדפות שלך, יש להתחבר שוב."
+  },
+  "newsletter_sign_up_page.should_see_soon": {
+    "en": "You should see it soon.",
+    "he": "אתה צריך לראות אותו בקרוב."
+  },
+  "newsletter_sign_up_page.skip_prompt": {
+    "en": "Or {skip_link} and go straight to the homepage",
+    "he": "או {skip_link} ועבור ישירות לדף הבית"
+  },
+  "newsletter_sign_up_page.skip_this_step": {
+    "en": "skip this step",
+    "he": "דלג על שלב זה"
+  },
+  "newsletter_sign_up_page.submission_received": {
+    "en": "We've received your submission.",
+    "he": "קיבלנו את ההגשה שלך."
+  },
+  "newsletter_sign_up_page.submit": {
+    "en": "Submit",
+    "he": "שלח"
+  },
+  "newsletter_sign_up_page.submitting": {
+    "en": "Submitting...",
+    "he": "שולח..."
+  },
+  "newsletter_sign_up_page.subscribe_subtitle": {
+    "en": "Let us know how to reach you and what information you’d like to receive!",
+    "he": "ספרו לנו איך נוכל ליצור אתכם קשר בצורה הטובה ביותר ומה תרצו לשמוע מאיתנו!"
+  },
+  "newsletter_sign_up_page.subscribe_title": {
+    "en": "Sign up for Emails",
+    "he": "הירשם לאימיילים"
+  },
+  "newsletter_sign_up_page.subscribed_to": {
+    "en": "You've subscribed to:",
+    "he": "הרשמת לרשימה:"
+  },
+  "newsletter_sign_up_page.testimonials_header": {
+    "en": "What people are saying about our emails...",
+    "he": "מה אנשים אומרים על המיילים שלנו..."
+  },
+  "newsletter_sign_up_page.thank_you": {
+    "en": "Thank you!",
+    "he": "תודה רבה!"
+  },
+  "newsletter_sign_up_page.thanks_for_joining": {
+    "en": "Thank you for joining our community. We're excited to share more with you.",
+    "he": "תודה שהצטרפת לקהילה שלנו. אנחנו שמחים לשתף עוד איתך."
+  },
+  "newsletter_sign_up_page.unsubscribed_from": {
+    "en": "You've unsubscribed from:",
+    "he": "ביטלת את הרשמתך מ:"
+  },
+  "newsletter_sign_up_page.update_preferences": {
+    "en": "Update Preferences",
+    "he": "עדכנו העדפות"
+  },
+  "newsletter_sign_up_page.updating": {
+    "en": "Updating...",
+    "he": "עדכון..."
+  },
+  "newsletter_sign_up_page.valid_email": {
+    "en": "Please enter a valid email address.",
+    "he": "אנא הזן כתובת דוא\"ל תקינה."
+  },
+  "newsletter_sign_up_page.yes": {
+    "en": "Yes",
+    "he": "כן"
+  }
+}

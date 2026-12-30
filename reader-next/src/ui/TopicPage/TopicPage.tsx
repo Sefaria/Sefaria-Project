@@ -86,7 +86,7 @@ export function TopicImage({
 
 /**
  * AiInfoTooltip (outline, 24px): the star beside the title when some text on the page was written with AI; hovering opens the
- * notice with "Learn More" (/ai) and the feedback form.
+ * notice with "Learn More" (/ai).
  *
  * @feature TOP-028 AI-generated topic text disclosure and admin prompt tools
  */
@@ -120,12 +120,6 @@ export function AiNotice() {
             &nbsp;
             <a href="/ai" data-anl-event="learn_more_click:click" data-anl-text="learn_more">
               <InterfaceText en="Learn More" he="לפרטים נוספים" />
-            </a>
-          </div>
-          <hr className={styles.aiHr} />
-          <div className={styles.aiLast}>
-            <a href="https://sefaria.formstack.com/forms/ai_feedback_form" data-anl-event="feedback_click:click" data-anl-text="feedback">
-              {he ? "כתבו לנו" : "Feedback"}
             </a>
           </div>
         </div>

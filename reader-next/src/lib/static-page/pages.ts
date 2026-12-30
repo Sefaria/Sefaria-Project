@@ -63,7 +63,7 @@ export const STATIC_PAGES: Readonly<Record<string, StaticPageEntry>> = {
   educators: { owner: "port" },
   "the-sefaria-story": { owner: "content" },
   "aramaic-translation-contest": { owner: "django", reason: "a 2019 contest page whose mailing-list form runs on jQuery; not ported" },
-  newsletter: { owner: "django", reason: "the newsletter sign-up page is a 1,700-line legacy React flow (static/js/NewsletterSignUpPage): its own task" },
+  newsletter: { owner: "port" },
   testimonials: { owner: "content" },
   "torah-tab": { owner: "content" },
   "dicta-thanks": { owner: "content" },

@@ -110,6 +110,8 @@ test.describe("the reader's place is tracked to the verse", () => {
 // @feature TXD-054 Initial and highlight scroll positioning @feature TXD-068
 test.describe("linked verses", () => {
   test("a verse far down the chapter is placed at the reading line, and is the current verse", async ({ page }) => {
+    // a taller window reaches the chapter's end first: the verse then rests lower, as far up as the text goes
+    await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, "/Genesis.1.28?lang=en");
     await expect(page.locator('[data-ref="Genesis 1:28"]')).toBeInViewport();
     const column = await page.locator("[data-reader-scroller]").boundingBox();

@@ -20,6 +20,7 @@ from django.views.decorators.http import require_http_methods
 
 from reader.views import menu_page
 from sefaria.client.util import jsonResponse
+from sefaria.helper import reader_choice
 from sefaria.system.exceptions import InputError
 
 from . import developer, e2e_mailbox
@@ -198,8 +199,36 @@ LINK_PAGE_TITLES = {
 }
 
 
-# The account a confirmed link belonged to, carried from the link to the confirmed page it redirects to.
-LINK_ACCOUNT_SESSION_KEY = "developer_link_account"
+# What the last confirmation link opened in this browser session did ({"status", "account"}, and "key" unless it confirmed), carried
+# from the link to the page it redirects to.
+LINK_SESSION_KEY = "developer_email_link"
+
+
+def uses_new_reader(request):
+    """Are this browser's pages served by the new reader? nginx decides by the same two cookies (sefaria/helper/reader_choice.py)."""
+    cookies = request.COOKIES
+    chosen = cookies.get(reader_choice.COOKIE_NAME) == reader_choice.NEXT or reader_choice.has_social_cookie(request)
+    return chosen and reader_choice.available() and not reader_choice.next_disabled()
+
+
+def take_link(request):
+    """
+    What the last link did, or None. A confirmed link's account is for analytics only and is told once; a dead link stays, so its page
+    survives a reload.
+    """
+    link = request.session.get(LINK_SESSION_KEY)
+    if link and link["status"] == developer.LinkStatus.CONFIRMED:
+        del request.session[LINK_SESSION_KEY]
+    return link
+
+
+def email_link_response(request, link):
+    return menu_page(
+        request,
+        page="developerEmailLink",
+        title=LINK_PAGE_TITLES[link["status"]],
+        props={"initialDeveloperEmailLink": link},
+    )
 
 
 @requires_developer_settings
@@ -209,22 +238,23 @@ def confirm_email(request, key):
     status = developer.confirm_email(request, key)
     if status == developer.LinkStatus.INVALID:
         raise Http404
-    account = developer.account_of_link(key)
+    link = {"status": status, "account": developer.account_of_link(key)}
     if status == developer.LinkStatus.CONFIRMED:
-        # The confirmed page is a redirect away, so the account goes along in the session (for analytics only).
-        request.session[LINK_ACCOUNT_SESSION_KEY] = account
+        request.session[LINK_SESSION_KEY] = link
         return redirect("/settings/developer/email-confirmed")
-    return menu_page(
-        request,
-        page="developerEmailLink",
-        title=LINK_PAGE_TITLES[status],
-        props={"initialDeveloperEmailLink": {"status": status, "key": key, "account": account}},
-    )
+    link["key"] = key
+    if uses_new_reader(request):
+        # The new reader draws the page, but only Django may open the link: it learns the outcome from email_link_api.
+        request.session[LINK_SESSION_KEY] = link
+        return redirect("/settings/developer/email-link")
+    return email_link_response(request, link)
 
 
 @requires_developer_settings
 @xframe_options_deny
 def email_confirmed_page(request):
+    link = take_link(request) or {}
+    confirmed = link.get("status") == developer.LinkStatus.CONFIRMED
     return menu_page(
         request,
         page="developerEmailConfirmed",
@@ -233,10 +263,29 @@ def email_confirmed_page(request):
         props={
             "initialDeveloperEmailLink": {
                 "status": "confirmed",
-                "account": request.session.pop(LINK_ACCOUNT_SESSION_KEY, None),
+                "account": link.get("account") if confirmed else None,
             }
         },
     )
+
+
+@requires_developer_settings
+@xframe_options_deny
+@ensure_csrf_cookie
+def email_link_page(request):
+    """The new reader's address for a link that couldn't confirm, for a browser that has left the new reader since."""
+    link = request.session.get(LINK_SESSION_KEY)
+    if not link or link["status"] not in LINK_PAGE_TITLES:
+        return redirect("/settings/developer")
+    return email_link_response(request, link)
+
+
+@requires_developer_settings
+@require_http_methods(["GET"])
+@developer_api(login=False)
+def email_link_api(request):
+    """What the confirmation link this session opened did. No login: the link may be opened anywhere, and only that session can ask."""
+    return jsonResponse({"link": take_link(request)})
 
 
 def submission_notifier(request):

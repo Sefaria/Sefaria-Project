@@ -622,7 +622,7 @@
  },
  "VER-005": {
   "status": "done",
-  "by": "src/lib/reader/header.ts"
+  "by": "src/lib/reader/header.ts, src/ui/PanelHeader/VersionLine.tsx"
  },
  "VER-006": {
   "status": "done",
@@ -995,7 +995,8 @@
  },
  "TXD-064": {
   "status": "done",
-  "by": "src/ui/TextColumnBanner"
+  "note": "A name that is cut shows whole for a mouse only: there is no hover on a touch screen",
+  "by": "src/ui/PanelHeader/VersionLine.tsx, src/lib/reader/change-translation.ts, src/features/reader/TextPanel.tsx"
  },
  "TXD-063": {
   "status": "deferred",
@@ -1926,13 +1927,12 @@
   "by": "src/routes/torahtracker.tsx, src/routes/texts.notes.tsx, src/lib/routing/django-paths.ts"
  },
  "ACC-003": {
-  "status": "deferred",
-  "note": "Stays Django (accepted exit with a way back); the reader switch is also in the new menus",
-  "by": "scripts/exits-allowlist.json"
+  "status": "done",
+  "by": "src/features/settings/SettingsPage.tsx, src/features/settings/AccountTab.tsx, src/lib/settings/state.ts"
  },
  "ACC-004": {
-  "status": "deferred",
-  "note": "Part of /settings/account: stays Django"
+  "status": "done",
+  "by": "src/features/settings/AccountTab.tsx"
  },
  "ACC-005": {
   "status": "n/a",
@@ -2194,8 +2194,8 @@
  },
  "AI-003": {
   "status": "done",
-  "note": "Eligibility and the encrypted user token read for the widget",
-  "by": "src/lib/assistant/access.ts"
+  "note": "Eligibility and the encrypted user token read for the widget and the assistant's settings",
+  "by": "src/lib/assistant/access.ts, src/lib/assistant/personalization.ts"
  },
  "AI-004": {
   "status": "partial",
@@ -3214,9 +3214,8 @@
   "by": "src/server/redirects.ts"
  },
  "RTE-013": {
-  "status": "deferred",
-  "note": "Stays Django (accepted exit)",
-  "by": "scripts/exits-allowlist.json"
+  "status": "done",
+  "by": "src/routes/_settings.tsx, src/lib/settings/pages.ts, src/lib/routing/django-paths.ts"
  },
  "RTE-014": {
   "status": "n/a",
@@ -3957,8 +3956,8 @@
  },
  "STA-012": {
   "status": "partial",
-  "note": "/educators ported; word-by-word, ramban, newsletter still Django's",
-  "by": "src/routes/$page.tsx, src/features/static-page, src/lib/static-page, src/features/static-page/ports/EducatorsPage.tsx"
+  "note": "/educators and /newsletter ported; /word-by-word and the sponsorship pages are still Django's",
+  "by": "src/routes/$page.tsx, src/features/static-page, src/lib/static-page, src/features/static-page/ports/EducatorsPage.tsx, src/features/static-page/ports/newsletter"
  },
  "STA-013": {
   "status": "done",
@@ -4270,5 +4269,25 @@
   "status": "done",
   "note": "Same event names and fields. Events are asserted on the analytics log; not checked against a live GA4 property.",
   "by": "src/lib/analytics/messages.ts, src/lib/analytics/my-siddur.ts"
+ },
+ "ACC-017": {
+  "status": "done",
+  "by": "src/features/settings/assistant, src/lib/assistant/personalization.ts"
+ },
+ "ACC-018": {
+  "status": "done",
+  "by": "src/features/settings/developer/DeveloperSettings.tsx, welcome.tsx, confirm-email.tsx"
+ },
+ "ACC-019": {
+  "status": "done",
+  "by": "src/features/settings/developer/home.tsx, keys-table.tsx, key-form.tsx, src/lib/settings/developer/api.ts"
+ },
+ "ACC-020": {
+  "status": "done",
+  "by": "src/features/settings/developer/publish.tsx"
+ },
+ "ACC-021": {
+  "status": "done",
+  "by": "src/features/settings/developer/link-pages.tsx, src/lib/settings/developer/email-link.ts"
  }
 }

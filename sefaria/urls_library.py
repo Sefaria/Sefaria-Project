@@ -52,6 +52,8 @@ urlpatterns = [
     re_path(r"^settings/account/?$", partial(reader_views.settings_page, tab="account")),
     # the new reader's switch between readers (Library host only: Voices is untouched)
     re_path(r"^api/reader-choice/?$", reader_views.reader_choice_api, name="reader_choice_api"),
+    # the settings pages' data for the new reader, which draws them itself (Library host only)
+    re_path(r"^api/settings/state/?$", reader_views.settings_state_api, name="settings_state_api"),
     # the new reader's browser error beacons (PUBLIC_ERROR_ENDPOINT; Library host only)
     re_path(r"^api/reader-errors/?$", browser_errors.reader_errors_api, name="reader_errors_api"),
     path("settings/account/user", reader_views.account_user_update),
@@ -67,11 +69,13 @@ urlpatterns = [
     ),
     path("settings/developer/confirm-email/<str:key>", developer_views.confirm_email, name="developer_confirm_email"),
     path("settings/developer/email-confirmed", developer_views.email_confirmed_page),
+    path("settings/developer/email-link", developer_views.email_link_page),
     path("api/developer/state", developer_views.state_api),
     path("api/developer/enable", developer_views.enable_api),
     path("api/developer/profile", developer_views.profile_api),
     path("api/developer/confirmation", developer_views.confirmation_api),
     path("api/developer/confirmation/new-link", developer_views.new_link_api),
+    path("api/developer/email-link", developer_views.email_link_api),
     # Not behind requires_developer_settings: the view 404s unless the test mailbox is on and the token matches.
     path("api/test-mailbox/latest", e2e_mailbox.latest_api),
     path("api/developer/projects", developer_views.projects_api),

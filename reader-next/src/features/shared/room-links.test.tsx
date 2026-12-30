@@ -53,9 +53,9 @@ describe("a plain link inside a room", () => {
   });
 
   it("to a page this client does not serve opens in a new tab: the session goes on", async () => {
-    await show(at("/Genesis.1"), <a href="/settings/account">go</a>);
+    await show(at("/Genesis.1"), <a href="/word-by-word">go</a>);
     expect(await addressAfter(() => fireEvent.click(screen.getByText("go")))).toMatchObject({ path: "/Genesis.1", ctx: ROOM });
-    expect(open).toHaveBeenCalledWith(`${window.location.origin}/settings/account`, "_blank", "noopener");
+    expect(open).toHaveBeenCalledWith(`${window.location.origin}/word-by-word`, "_blank", "noopener");
   });
 
   it("Social's own page, and a link with a context of its own, go where they say", async () => {
@@ -100,7 +100,7 @@ describe("leaving a room", () => {
 describe("the Library Assistant's links inside a room", () => {
   it("a text opens in the room; a page of another Sefaria site opens in a new tab", async () => {
     const { router } = await show(at("/Genesis.1"), <p />);
-    const stop = installLegacyEvents(document, { navigate: (to, { replace }) => navigateInApp(router, { href: `${to.pathname}${to.search}${to.hash}`, replace }), load: loadPage, refreshReader() {} });
+    const stop = installLegacyEvents(document, { navigate: (to, { replace }) => navigateInApp(router, { href: `${to.pathname}${to.search}${to.hash}`, replace }), load: loadPage, refreshReader() {}, launcherVisibility() {} });
     const send = (url: string) => document.dispatchEvent(new CustomEvent(BOOTSTRAP_URL_EVENT, { detail: { url, replaceHistory: true } }));
     expect(await addressAfter(() => send("/Temurah.10?lang=he"))).toMatchObject({ path: "/Temurah.10", ctx: ROOM });
     expect(await addressAfter(() => send("https://voices.sefaria.org/sheets/1"))).toMatchObject({ path: "/Temurah.10", ctx: ROOM });

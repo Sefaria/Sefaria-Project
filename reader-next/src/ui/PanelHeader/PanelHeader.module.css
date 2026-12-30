@@ -12,6 +12,8 @@
 /* One line each, cut with an ellipsis, as sefaria.org's .readerTextTocBox / .categoryAttribution: a long version name ("H. Norman
    Strickman and Arthur M. Silver. Menorah Pub., 1988-…") wrapped onto a second line and ran over the text below the 60px bar */
 .title, .subtitle > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* the version line cuts its own names; its link's focus ring and tap area and its tooltip card reach past it */
+.subtitle > [data-version-line] { display: flex; overflow: visible; }
 .subtitle a { color: inherit; text-decoration: none; }
 .subtitle [lang="he"] { font-style: normal; font-family: var(--sefaria-font-text-he); }
 .subtitle { margin: 2px 0 0; font-family: var(--sefaria-font-text-en); font-size: 15px; color: var(--sefaria-color-text-muted); font-style: italic; }

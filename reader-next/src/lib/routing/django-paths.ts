@@ -55,11 +55,14 @@ export const isLibraryOnlyPage = (pathname: string): boolean => LIBRARY_ONLY_RE.
 const DJANGO_WITH_SLASH_RE = /^\/translations(?:\/.*)?\/$/;
 
 /**
- * Pages this client renders under a Django prefix, on the Library host only: a text's revision history,
- * `/activity/<ref>/<lang>/<version>[/<page>]` (urls_library.py segment_history; LEG-019). The rest of /activity (the site's and a
- * user's activity, the leaderboard: one or two segments) stays Django's.
+ * Pages this client renders under a Django prefix, on the Library host only:
+ *  - a text's revision history, `/activity/<ref>/<lang>/<version>[/<page>]` (urls_library.py segment_history; LEG-019). The rest of
+ *    /activity (the site's and a user's activity, the leaderboard: one or two segments) stays Django's.
+ *  - the settings pages (urls_library.py settings_page) and the two pages the developer settings' emailed link ends on. The rest of
+ *    /settings stays Django's: `/settings/account/user` (the email change is posted to it), `/settings/profile`, and the emailed link
+ *    itself, `/settings/developer/confirm-email/<key>`, which only Django may open (it then redirects to one of those two).
  */
-const CLIENT_UNDER_DJANGO_PREFIX_RE = /^\/activity\/[^/]+\/[^/]{2}\/[^/]/;
+const CLIENT_UNDER_DJANGO_PREFIX_RE = /^\/(?:activity\/[^/]+\/[^/]{2}\/[^/]|settings\/(?:account|library-assistant|developer(?:\/projects\/[^/]+|\/email-(?:confirmed|link))?)\/?$)/;
 /** And the Linker's information page, `/linker` itself (static-page; /linker.js and the rest of /linker… stay Django's). */
 const CLIENT_LINKER_RE = /^\/linker\/?$/;
 

@@ -30,6 +30,10 @@
   transition: opacity 0.75s ease, visibility 0s;
 }
 .root[data-dismissed] > .tip { opacity: 0; visibility: hidden; transition: none; }
+/* a touch screen keeps :hover on whatever was tapped last: there, only keyboard focus shows the tip (sefaria.org shows none) */
+@media (hover: none) {
+  .root:not(:has(:focus-visible)) > .tip { display: none; }
+}
 
 /* the old default: under the trigger */
 .below { top: 30px; inset-inline-start: -70px; width: 140px; }

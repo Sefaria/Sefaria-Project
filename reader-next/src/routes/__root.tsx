@@ -39,6 +39,7 @@ import { SurfacePersistentSlot } from "~/features/surfaces/SurfacePersistentSlot
 import { labOptIns, storeLabOptIns } from "~/features/shell/social-optin";
 import { SurfaceBesideClose, SurfaceBesidePane, SurfaceBesideToggle, useBeside, useBesideCollapsed, useBesidePhonePage } from "~/features/surfaces/SurfaceBeside";
 import { installLegacyEvents } from "~/lib/integration/legacy-events";
+import { saveFloatingButtonHidden } from "~/lib/assistant/floating-button";
 import { remoteConfigQueryOptions } from "~/lib/shell/remote-config";
 import { useViewer, viewerQuery } from "~/features/auth/viewer";
 import { siddurDataQuery } from "~/features/siddur/data";
@@ -274,6 +275,8 @@ function Shell() {
         navigate: (to, { replace }) => navigateInApp(router, { href: `${to.pathname}${to.search}${to.hash}`, replace }),
         load: loadPage,
         refreshReader: () => void queryClient.invalidateQueries({ queryKey: ["user"] }),
+        // the assistant's "Hide Ask button" switch: a signed-in reader's choice goes to their account (master #4004)
+        launcherVisibility: (hidden) => void saveFloatingButtonHidden(queryClient, queryClient.getQueryData(viewerQuery.queryKey)?.id ?? null, hidden),
       }),
     [router, queryClient],
   );

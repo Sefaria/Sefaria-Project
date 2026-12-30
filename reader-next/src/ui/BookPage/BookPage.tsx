@@ -132,7 +132,7 @@ function BookMain({ aboutInline, title, category, attribution, dedication, readH
   const code = he ? "he" : "en";
   const tabs: { id: BookTab; en: string; he: string }[] = [
     { id: "contents", en: "Contents", he: "תוכן" },
-    { id: "versions", en: "Versions", he: "מהדורות" },
+    { id: "versions", en: "Versions & Licenses", he: "מהדורות ורשיונות" },
   ];
   const sorted = bookVersionOrder(versionRecords(versions));
   return (

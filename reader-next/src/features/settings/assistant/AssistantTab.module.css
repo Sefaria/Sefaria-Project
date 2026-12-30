@@ -1,0 +1,75 @@
+.tab { display: flex; flex-direction: column; gap: 16px; max-width: 660px; }
+.tab p, .tab h1, .tab h2, .tab h3, .tab h4 { margin: 0; }
+
+.header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.header h1 { font-size: var(--sefaria-text-sans-h3); font-weight: 600; line-height: 1.4; color: var(--sefaria-color-text-dark-grey); }
+.saveStatus { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; font-size: 14px; line-height: 1.4; color: var(--sefaria-color-text-muted); white-space: nowrap; }
+.saveStatusFail { color: var(--sefaria-color-danger); }
+.savedIcon { width: 16px; height: 16px; color: var(--sefaria-color-success); }
+
+.error { padding: 8px 12px; border-radius: 6px; background: var(--sefaria-color-danger-bg); color: var(--sefaria-color-danger); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+
+.card { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--sefaria-color-surface-highlighted); border-radius: 8px; background: var(--sefaria-color-surface-selected); }
+.cardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.cardHeadText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cardTitle { font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--sefaria-color-text); }
+.switchPlace { flex: none; width: 46px; height: 24px; }
+.hint { font-size: 14px; line-height: 1.5; color: var(--sefaria-color-text-dark-grey); }
+.meta { font-size: 12px; line-height: 1.5; color: var(--sefaria-color-text-dark-grey); }
+
+.body { display: flex; flex-direction: column; gap: 16px; }
+/* off: what is under a switch is dimmed, but never while the reader is in it */
+.bodyOff { opacity: 0.5; }
+.bodyOff:focus-within { opacity: 1; }
+.group { display: flex; flex-direction: column; gap: 16px; }
+.groupOff { opacity: 0.5; }
+.groupOff .bodyOff { opacity: 1; }
+.groupHead { display: flex; flex-direction: column; gap: 4px; margin-block-start: 16px; }
+.groupHead h2 { font-size: 16px; font-weight: 600; line-height: 1.4; }
+.groupHead a { color: var(--sefaria-color-link-blue); text-decoration: underline; }
+
+.profileList { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 12px; padding: 20px 24px; border: 1px solid var(--sefaria-color-border); border-radius: 6px; background: var(--sefaria-color-surface); }
+.profileList li { display: flex; flex-direction: column; gap: 2px; }
+.profileList h4 { font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--sefaria-color-text-dark-grey); }
+.profileList p { font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.profileList p + p { margin-top: 12px; }
+.empty { padding: 16px 20px; border: 1px dashed var(--sefaria-color-border-strong); border-radius: 6px; background: var(--sefaria-color-surface); font-size: 14px; line-height: 1.5; color: var(--sefaria-color-text-dark-grey); }
+.metaRow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+
+.edit { display: flex; flex-direction: column; gap: 4px; }
+.fieldMeta { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field label { font-size: 14px; font-weight: 600; line-height: 1.4; }
+.textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--sefaria-color-border-strong); border-radius: 6px; background: var(--sefaria-color-surface); color: var(--sefaria-color-text); font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
+.textarea::placeholder { color: var(--sefaria-color-text-muted); opacity: 1; }
+.textarea:disabled { background: var(--sefaria-color-surface-disabled); color: var(--sefaria-color-text-disabled); }
+.textarea[aria-invalid="true"] { border-color: var(--sefaria-color-danger); }
+.fieldError { font-size: 14px; line-height: 1.4; color: var(--sefaria-color-danger); }
+.count { margin-inline-start: auto; font-size: 12px; line-height: 1.5; color: var(--sefaria-color-text-dark-grey); font-variant-numeric: tabular-nums; }
+.countOver { color: var(--sefaria-color-danger); font-weight: 600; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.instructionsActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.clear.clear { border-color: var(--sefaria-color-danger); color: var(--sefaria-color-danger); }
+.clear.clear[aria-disabled="true"] { border-color: var(--sefaria-color-border); color: var(--sefaria-color-text-disabled); }
+
+.dialog { width: 440px; max-width: calc(100% - 32px); box-sizing: border-box; padding: 0; border: 0; border-radius: 8px; background: var(--sefaria-color-surface); color: var(--sefaria-color-text); box-shadow: var(--sefaria-shadow-dialog); }
+.dialog::backdrop { background: var(--sefaria-color-backdrop); }
+.dialogBody { padding: 32px 24px 24px; }
+.dialog h3 { margin: 0 0 8px; font-size: 20px; font-weight: 600; line-height: 1.4; }
+.dialog p { margin: 0 0 24px; font-size: 16px; line-height: 1.5; color: var(--sefaria-color-text-dark-grey); }
+.dialogActions { display: flex; flex-direction: row-reverse; gap: 8px; }
+
+.skeletonBox { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; min-height: 76px; padding: 16px 20px; border: 1px solid var(--sefaria-color-border); border-radius: 6px; background: var(--sefaria-color-surface); }
+.skeletonLine { display: block; height: 14px; border-radius: 6px; background: var(--sefaria-color-surface-highlighted); animation: pulse 1.4s ease-in-out infinite; }
+.skeletonField { height: 108px; }
+.skeletonMeta { width: 40%; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .skeletonLine { animation: none; } }
+
+@media (max-width: 842px) {
+  /* the status has its own line, always there, so the page does not move when it speaks */
+  .header { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .card, .profileList { padding: 16px; }
+  .dialogActions { flex-direction: column; }
+}

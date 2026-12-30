@@ -297,7 +297,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
               <Menu icon="profile_loggedout_mdl" label={t("Account menu", "תפריט חשבון")} picture={<ProfilePic name={viewer.name} url={viewer.imageUrl} size={24} alt={t("User Profile Picture", "תמונת פרופיל משתמש")} />}>
                 <a className={dd.item} data-prevent-close="true"><strong>{viewer.name}</strong></a>
                 <div className={dd.separator} />
-                <A href={`${LIBRARY}/settings/account`} className={dd.item}>{t("Account Settings", "הגדרות")}</A>
+                <Link href={lib("/settings/account")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Account Settings", "הגדרות")}</Link>
                 <Link href={lib("/torahtracker")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Torah Tracker", "לימוד במספרים")}</Link>
                 <div className={dd.separator} />
                 <DropdownLanguageToggle next={next} lang={lang} />
@@ -346,6 +346,15 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
         <div className={mn.searchLine}>
           <HeaderSearch mobile {...search} onSearch={(q) => { setMobileOpen(false); search.onSearch(q); }} onSmartSubmit={(q) => { setMobileOpen(false); search.onSmartSubmit(q); }} onChoose={(x) => { setMobileOpen(false); search.onChoose(x); }} />
         </div>
+        {/* signed out: Sign Up • Log In first, under the search (sefaria.org's MobileAuthRow, #4298) */}
+        {viewer ? null : (
+          <div className={mn.authRow} data-testid="mobile-auth-row">
+            <img src="/icons/profile.svg" alt="" />
+            {authLink("register", mn.signUp, <InterfaceText en="Sign Up" he="להרשמה" />)}
+            <span className={mn.authSeparator} aria-hidden="true">•</span>
+            {authLink("login", mn.logIn, <InterfaceText en="Log In" he="להתחברות" />)}
+          </div>
+        )}
         <Link href={lib("/texts")} onClick={fullLoadWhereNotOurs}><img src="/icons/book.svg" alt="" /><InterfaceText en="Texts" he="מקורות" /></Link>
         {mySiddur ? (
           <Link href={mySiddur.href} data-testid="my-siddur-menu-link" onClick={() => { mySiddur.onClick?.(); setMobileOpen(false); }}>
@@ -372,7 +381,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
           {viewer ? (
             <>
               <Link href="/saved" onClick={() => setMobileOpen(false)}><img src="/icons/lucide_star.svg" alt="" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
-              <A href={`${LIBRARY}/settings/account`}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Account Settings" he="הגדרות" /></A>
+              <Link href={lib("/settings/account")} onClick={(e) => { fullLoadWhereNotOurs(e); setMobileOpen(false); }}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Account Settings" he="הגדרות" /></Link>
             </>
           ) : null}
           <div className={mn.languageToggle}>
@@ -401,14 +410,9 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
           <A href={`${LIBRARY}/products`}><img className={mn.chevron} src="/icons/chevron-right.svg" alt="" /><InterfaceText en="More from Sefaria" he="עוד מספריא" /></A>
           <hr />
           {viewer ? (
-            <A href={`${LIBRARY}${LOGOUT_HREF}`} className={mn.logout}><img src="/icons/logout.svg" alt="" /><InterfaceText en="Logout" he="ניתוק" /></A>
-          ) : (
-            <span>
-              {authLink("register", mn.first, <><img src="/icons/login.svg" alt="" /><InterfaceText en="Sign up" he="להרשמה" /></>)}
-              {authLink("login", mn.last, <InterfaceText en="Log in" he="התחברות" />)}
-            </span>
-          )}
-          <hr />
+            <A href={`${LIBRARY}${LOGOUT_HREF}`} className={mn.logout}><img src="/icons/logout.svg" alt="" /><InterfaceText en="Log Out" he="ניתוק" /></A>
+          ) : null}
+          {viewer ? <hr /> : null}
         </div>
       </nav>
     </header>

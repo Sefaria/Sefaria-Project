@@ -191,6 +191,13 @@ class ConnectionsPanelHeader extends Component {
               </div>
             </div>
           </div>
+          <button
+            type="button"
+            className="connectionsPanelClose"
+            aria-label={Sefaria._('common.close')}
+            title={Sefaria._('common.close')}
+            onClick={this.props.closeConnectionsInPanel}
+          />
         </div>
       );
     }
@@ -207,6 +214,7 @@ ConnectionsPanelHeader.propTypes = {
   setConnectionsMode: PropTypes.func.isRequired,
   setConnectionsCategory: PropTypes.func.isRequired,
   closePanel: PropTypes.func.isRequired,
+  closeConnectionsInPanel: PropTypes.func, // single panel: closes the Resources panel, back to the text
   toggleLanguage: PropTypes.func,
   interfaceLang: PropTypes.string.isRequired,
   backButtonSettings: PropTypes.object,
