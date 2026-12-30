@@ -1,4 +1,7 @@
+import hashlib
+import json
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 from sefaria_llm_interface.sheet_scoring import SheetScoringInput, SheetScoringOutput
@@ -10,6 +13,7 @@ logger = logging.getLogger(__name__)
 LLM_SCORING_ROOT = "llm_scoring"
 SHEET_FIELD = f"{LLM_SCORING_ROOT}.sheet"
 UPDATED_AT_FIELD = f"{LLM_SCORING_ROOT}.processed_datetime"
+CONTENT_HASH_FIELD = f"{LLM_SCORING_ROOT}.content_hash"
 
 KEYS_TO_STORE_IN_DB = (
     "ref_scores",
@@ -18,6 +22,30 @@ KEYS_TO_STORE_IN_DB = (
     "language",
     "creativity_score",
 )
+
+
+def get_scored_content_hash(sheet: dict[str, Any]) -> str:
+    """A hash of the parts of the sheet that the LLM scores."""
+    # expandedRefs is built from a set, so its order differs between processes
+    content = [sheet.get("title"), sorted(sheet.get("expandedRefs") or []), sheet.get("sources")]
+    return hashlib.sha256(json.dumps(content, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def needs_scoring(sheet: dict[str, Any]) -> bool:
+    """True for a public sheet with refs that has no score, or whose content changed since it was scored."""
+    if sheet.get("status") != "public" or not sheet.get("expandedRefs"):  # the LLM worker rejects sheets without refs
+        return False
+    scoring = sheet.get(LLM_SCORING_ROOT) or {}
+    if not scoring.get("sheet"):
+        return True
+    if scoring.get("content_hash"):
+        return scoring["content_hash"] != get_scored_content_hash(sheet)
+    # Scored before hashes were saved, so compare dates
+    if not (sheet.get("dateModified") and scoring.get("processed_datetime")):
+        return True
+    # save_sheet writes the server's local time, the LLM worker writes UTC
+    modified = datetime.fromisoformat(sheet["dateModified"]).astimezone(UTC)
+    return modified > datetime.fromisoformat(scoring["processed_datetime"]).replace(tzinfo=UTC)
 
 
 def _prepare_sheet_payload(result: SheetScoringOutput) -> dict[str, Any]:
@@ -33,9 +61,10 @@ def _prepare_sheet_payload(result: SheetScoringOutput) -> dict[str, Any]:
     return payload
 
 
-def save_sheet_scoring_output(result: SheetScoringOutput) -> bool:
+def save_sheet_scoring_output(result: SheetScoringOutput, content_hash: str | None = None) -> bool:
     """
     Save sheet scoring output under llm_scoring.sheet with a narrow payload.
+    `content_hash` is the hash of the content that was sent for scoring, see `needs_scoring`.
     """
     if result.request_status == 0:
         logger.error(getattr(result, "request_status_message", "LLM scoring failed"))
@@ -47,6 +76,7 @@ def save_sheet_scoring_output(result: SheetScoringOutput) -> bool:
             "$set": {
                 SHEET_FIELD: payload,
                 UPDATED_AT_FIELD: result.processed_datetime,
+                CONTENT_HASH_FIELD: content_hash,
             }
         }
         update_result = db.sheets.update_one({"id": int(sheet_id)}, update_doc)

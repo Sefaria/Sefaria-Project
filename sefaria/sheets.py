@@ -30,7 +30,7 @@ import sefaria.model as model
 import sefaria.model.abstract as abstract
 from sefaria.client.util import jsonResponse
 from sefaria.google_storage_manager import GoogleStorageManager
-from sefaria.helper.llm.tasks.sheet_scoring import generate_and_save_sheet_scoring
+from sefaria.helper.llm.tasks.sheet_scoring import queue_sheet_scoring
 from sefaria.model.collection import Collection, CollectionSet
 from sefaria.model.following import FollowersSet
 from sefaria.model.notification import Notification, NotificationSet
@@ -485,7 +485,7 @@ def save_sheet(sheet, user_id, search_override=False, rebuild_nodes=False):
             sheet_id = 1
         return sheet_id
 
-    scored_by_llm = False
+    sheet.pop("llm_scoring", None)  # written only by the scoring task, can't be set from outside
     sheet["dateModified"] = datetime.now().isoformat()
     clean_sheet_attribution(sheet)
     status_changed = False
@@ -578,9 +578,6 @@ def save_sheet(sheet, user_id, search_override=False, rebuild_nodes=False):
             sheet["datePublished"] = datetime.now().isoformat()
             record_sheet_publication(sheet["id"], user_id)  # record history
             broadcast_sheet_publication(user_id, sheet["id"])
-            # RUN SHEET SCORING
-            generate_and_save_sheet_scoring(sheet)
-            scored_by_llm = True
         if sheet["status"] != "public":
             # UNPUBLISH
             # Removal from search happens via the index queue at the end of save_sheet.
@@ -613,16 +610,15 @@ def save_sheet(sheet, user_id, search_override=False, rebuild_nodes=False):
             except DuplicateKeyError:
                 pass
 
-        if sheet["status"] == "public" and not scored_by_llm:
-            generate_and_save_sheet_scoring(sheet)
-            scored_by_llm = True
-
     else:
         sheet.pop("_id", None)
         db.sheets.find_one_and_replace({"id": sheet["id"]}, sheet)
 
-    if not scored_by_llm and not new_sheet and sheet["status"] == "public":
-        generate_and_save_sheet_scoring(sheet)
+    if sheet["status"] == "public":
+        try:
+            queue_sheet_scoring(sheet["id"])
+        except Exception as e:
+            logger.error("Failed to queue sheet for scoring", sheet_id=sheet["id"], error=f"{type(e).__name__}: {e}")
 
     if len(topics_diff["added"]) or len(topics_diff["removed"]):
         update_sheet_topics(sheet["id"], sheet.get("topics", []), old_topics)

@@ -85,8 +85,10 @@ This module resolves two types of problematic references:
 
 ### sheet_scoring.py -- LLM Sheet Quality Scoring
 
-- **`save_sheet_scoring_output(result)`** -- Persists `SheetScoringOutput` to `db.sheets` under `llm_scoring.sheet`. Whitelists specific fields: `ref_scores`, `title_interest_level`, `title_interest_reason`, `language`, `creativity_score`.
+- **`needs_scoring(sheet)`** -- True for a public sheet with refs that has no score or whose content changed since it was scored (compares `llm_scoring.content_hash`).
+- **`save_sheet_scoring_output(result, content_hash)`** -- Persists `SheetScoringOutput` to `db.sheets` under `llm_scoring.sheet`. Whitelists specific fields: `ref_scores`, `title_interest_level`, `title_interest_reason`, `language`, `creativity_score`.
 - **`make_sheet_scoring_input(sheet_content)`** -- Creates `SheetScoringInput` from a sheet dict (id, title, expandedRefs, sources).
+- **`tasks/sheet_scoring.py`** -- `queue_sheet_scoring(sheet_id)` runs on every save of a public sheet and queues one `web.score_sheet_if_changed` task per sheet per 30 minutes. That task sends the sheet to the LLM queue only if `needs_scoring`, and only while the queue holds fewer than `MAX_LLM_QUEUE_LENGTH` messages.
 
 ### marked_up_text_chunk_generator.py -- Batch Linking Orchestrator
 

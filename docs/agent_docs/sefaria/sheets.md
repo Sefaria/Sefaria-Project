@@ -16,7 +16,8 @@ Backend for Sefaria Source Sheets -- user-created documents that combine referen
   - **Optimistic concurrency**: compares `lastModified` against `dateModified` in DB; rejects saves if the sheet was modified since the client last fetched it (returns `{"error": "Sheet updated.", "rebuild": True}`).
   - **Protected fields**: `views`, `owner`, `likes`, `dateCreated`, `datePublished` cannot be overwritten by the client.
   - **New sheets**: assigns a unique auto-incrementing `id` via `next_sheet_id()` with retry on `DuplicateKeyError`.
-  - **Publication**: when status changes to `"public"`, records publication history, broadcasts notifications to followers, triggers LLM scoring via `generate_and_save_sheet_scoring()`.
+  - **Publication**: when status changes to `"public"`, records publication history, broadcasts notifications to followers.
+  - **LLM scoring**: every save of a public sheet calls `queue_sheet_scoring()`, which scores it later and only if its content changed.
   - **Unpublication**: deletes from search index, removes publication history, deletes publish notifications.
   - **Topic diffing**: compares old vs new topics and calls `update_sheet_topics()` / `update_sheet_topic_links()`.
   - **Search indexing**: if `SEARCH_INDEX_ON_SAVE` is enabled, indexes/deletes from Elasticsearch on save.
