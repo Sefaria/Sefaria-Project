@@ -44,7 +44,12 @@ OPTIN = [
         "reader",
     ),  # rendered by the client under a Django prefix
     ("/activity", LIBRARY, "varnish", "varnish"),
-    ("/settings/account", LIBRARY, "varnish", "varnish"),
+    ("/settings/account", LIBRARY, "varnish", "reader"),  # likewise
+    ("/settings/library-assistant", LIBRARY, "varnish", "reader"),
+    ("/settings/developer/projects/p1", LIBRARY, "varnish", "reader"),
+    ("/settings/account/user", LIBRARY, "varnish", "varnish"),  # the email change is posted to Django
+    ("/settings/profile", LIBRARY, "varnish", "varnish"),
+    ("/settings/account", VOICES, "varnish", "varnish"),
     ("/admin/", LIBRARY, "varnish", "varnish"),
     ("/logout", LIBRARY, "varnish", "varnish"),
     ("/sefaria.js", LIBRARY, "varnish", "varnish"),
@@ -259,7 +264,12 @@ def main():
                     (f"/Genesis.1?follow={sid}x", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
                     ("/Genesis.1", LIBRARY, "reader_follow=0", "reader" if mode == "reader" else "varnish"),
                     ("/Genesis.1", LIBRARY, "reader_version=classic", "reader" if mode == "reader" else "varnish"),
-                    (f"/settings/account?follow={sid}", LIBRARY, "reader_follow=1", "varnish"),
+                    (
+                        f"/settings/account?follow={sid}",
+                        LIBRARY,
+                        "reader_follow=1",
+                        "reader" if to_reader else "varnish",
+                    ),
                     (f"/api/v3/texts/Genesis.1?follow={sid}", LIBRARY, "reader_follow=1", "varnish"),
                     (f"/Genesis.1?follow={sid}", VOICES, "reader_follow=1", "varnish"),
                 ]
@@ -284,7 +294,7 @@ def main():
                     ("/socialx", LIBRARY, False, "reader" if mode == "reader" else "varnish"),
                     ("/Genesis.1", LIBRARY, "reader_social=0", "reader" if mode == "reader" else "varnish"),
                     ("/api/social/token", LIBRARY, "reader_social=1", "varnish"),
-                    ("/settings/account", LIBRARY, "reader_social=1", "varnish"),
+                    ("/settings/account", LIBRARY, "reader_social=1", "reader" if to_reader else "varnish"),
                     ("/social", VOICES, "reader_social=1", "varnish"),
                 ]
                 for path, host, cookie, want in social_cases:

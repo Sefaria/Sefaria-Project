@@ -222,13 +222,13 @@ export const EmptyStateMessage = () => (
   </Message>
 );
 
-/** Reading history is off: a link to the account settings, where it is turned back on (a page of the old site). */
+/** Reading history is off: a link to the account settings, where it is turned back on. */
 export const HistoryOffNote = ({ clickEvent = "section_clicked" }: { clickEvent?: ClickEvent }) => (
   <p className={cx(styles.clMessage, styles.clHistoryOff)}>
     <InterfaceText en="You turned off reading history in settings." he="כיבית את היסטוריית הקריאה בהגדרות." />{" "}
-    <a href="/settings/account" data-anl-event={`${clickEvent}:click`} data-anl-item_type="page" data-anl-item_id="account_settings" data-anl-element_type="link" data-anl-element_value="turn_it_back_on">
+    <Link href="/settings/account" data-anl-event={`${clickEvent}:click`} data-anl-item_type="page" data-anl-item_id="account_settings" data-anl-element_type="link" data-anl-element_value="turn_it_back_on">
       <InterfaceText en="Turn it back on" he="צריך להפעיל אותה מחדש" />
-    </a>{" "}
+    </Link>{" "}
     <InterfaceText en="to see the texts you're currently learning." he="כדי לראות את הטקסטים שלך." />
   </p>
 );

@@ -85,7 +85,14 @@ describe("notifications, Torah Tracker and New Additions", () => {
     expect(isDjangoPage("/updates")).toBe(false);
     expect(leavesClient("/updates", "www.sefaria.org")).toBe(false);
   });
-  it("the account settings page stays Django's (an accepted exit)", () => {
-    expect(leavesClient("/settings/account")).toBe(true);
+  // @feature ACC-003
+  it("the settings pages are this client's on the Library host, and Django's on the Voices host", () => {
+    for (const p of ["account", "account/", "library-assistant", "developer", "developer/projects/abc-1", "developer/confirm-email/k:1", "developer/email-confirmed"]) {
+      expect(leavesClient(`/settings/${p}`, "www.sefaria.org"), p).toBe(false);
+      expect(leavesClient(`/settings/${p}`, "voices.sefaria.org"), p).toBe(true);
+    }
+  });
+  it("the rest of /settings stays Django's: the email change, the old profile editor, and addresses nobody has", () => {
+    for (const p of ["", "/account/user", "/profile", "/developer/projects", "/developer/projects/a/b", "/accounts", "/account.js"]) expect(leavesClient(`/settings${p}`, "www.sefaria.org"), p).toBe(true);
   });
 });

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as PageRouteImport } from './routes/$page'
 import { Route as AuthRouteImport } from './routes/_auth'
+import { Route as SettingsRouteImport } from './routes/_settings'
 import { Route as CalendarsRouteImport } from './routes/calendars'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -35,9 +36,13 @@ import { Route as TextsNotesRouteImport } from './routes/texts.notes'
 import { Route as TopicsIndexRouteImport } from './routes/topics.index'
 import { Route as TopicsSplatRouteImport } from './routes/topics.$'
 import { Route as TranslationsSlugRouteImport } from './routes/translations.$slug'
+import { Route as SettingsSettingsAccountRouteImport } from './routes/_settings.settings.account'
+import { Route as SettingsSettingsLibraryAssistantRouteImport } from './routes/_settings.settings.library-assistant'
 import { Route as TopicsAllLetterRouteImport } from './routes/topics.all.$letter'
 import { Route as TopicsBSplatRouteImport } from './routes/topics.b.$'
 import { Route as TopicsCategorySlugRouteImport } from './routes/topics.category.$slug'
+import { Route as SettingsSettingsDeveloperIndexRouteImport } from './routes/_settings.settings.developer.index'
+import { Route as SettingsSettingsDeveloperProjectsProjectIdRouteImport } from './routes/_settings.settings.developer.projects.$projectId'
 import { Route as AuthPasswordResetConfirmUidb64TokenRouteImport } from './routes/_auth.password.reset.confirm.$uidb64.$token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -57,6 +62,10 @@ const PageRoute = PageRouteImport.update({
 } as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/_settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalendarsRoute = CalendarsRouteImport.update({
@@ -169,6 +178,17 @@ const TranslationsSlugRoute = TranslationsSlugRouteImport.update({
   path: '/translations/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsSettingsAccountRoute = SettingsSettingsAccountRouteImport.update({
+  id: '/settings/account',
+  path: '/settings/account',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSettingsLibraryAssistantRoute =
+  SettingsSettingsLibraryAssistantRouteImport.update({
+    id: '/settings/library-assistant',
+    path: '/settings/library-assistant',
+    getParentRoute: () => SettingsRoute,
+  } as any)
 const TopicsAllLetterRoute = TopicsAllLetterRouteImport.update({
   id: '/topics/all/$letter',
   path: '/topics/all/$letter',
@@ -184,6 +204,18 @@ const TopicsCategorySlugRoute = TopicsCategorySlugRouteImport.update({
   path: '/topics/category/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsSettingsDeveloperIndexRoute =
+  SettingsSettingsDeveloperIndexRouteImport.update({
+    id: '/settings/developer/',
+    path: '/settings/developer/',
+    getParentRoute: () => SettingsRoute,
+  } as any)
+const SettingsSettingsDeveloperProjectsProjectIdRoute =
+  SettingsSettingsDeveloperProjectsProjectIdRouteImport.update({
+    id: '/settings/developer/projects/$projectId',
+    path: '/settings/developer/projects/$projectId',
+    getParentRoute: () => SettingsRoute,
+  } as any)
 const AuthPasswordResetConfirmUidb64TokenRoute =
   AuthPasswordResetConfirmUidb64TokenRouteImport.update({
     id: '/password/reset/confirm/$uidb64/$token',
@@ -217,9 +249,13 @@ export interface FileRoutesByFullPath {
   '/social/': typeof SocialIndexRoute
   '/texts/': typeof TextsIndexRoute
   '/topics/': typeof TopicsIndexRoute
+  '/settings/account': typeof SettingsSettingsAccountRoute
+  '/settings/library-assistant': typeof SettingsSettingsLibraryAssistantRoute
   '/topics/all/$letter': typeof TopicsAllLetterRoute
   '/topics/b/$': typeof TopicsBSplatRoute
   '/topics/category/$slug': typeof TopicsCategorySlugRoute
+  '/settings/developer/': typeof SettingsSettingsDeveloperIndexRoute
+  '/settings/developer/projects/$projectId': typeof SettingsSettingsDeveloperProjectsProjectIdRoute
   '/password/reset/confirm/$uidb64/$token': typeof AuthPasswordResetConfirmUidb64TokenRoute
 }
 export interface FileRoutesByTo {
@@ -248,9 +284,13 @@ export interface FileRoutesByTo {
   '/social': typeof SocialIndexRoute
   '/texts': typeof TextsIndexRoute
   '/topics': typeof TopicsIndexRoute
+  '/settings/account': typeof SettingsSettingsAccountRoute
+  '/settings/library-assistant': typeof SettingsSettingsLibraryAssistantRoute
   '/topics/all/$letter': typeof TopicsAllLetterRoute
   '/topics/b/$': typeof TopicsBSplatRoute
   '/topics/category/$slug': typeof TopicsCategorySlugRoute
+  '/settings/developer': typeof SettingsSettingsDeveloperIndexRoute
+  '/settings/developer/projects/$projectId': typeof SettingsSettingsDeveloperProjectsProjectIdRoute
   '/password/reset/confirm/$uidb64/$token': typeof AuthPasswordResetConfirmUidb64TokenRoute
 }
 export interface FileRoutesById {
@@ -259,6 +299,7 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/$page': typeof PageRoute
   '/_auth': typeof AuthRouteWithChildren
+  '/_settings': typeof SettingsRouteWithChildren
   '/calendars': typeof CalendarsRoute
   '/history': typeof HistoryRoute
   '/notifications': typeof NotificationsRoute
@@ -281,9 +322,13 @@ export interface FileRoutesById {
   '/social/': typeof SocialIndexRoute
   '/texts/': typeof TextsIndexRoute
   '/topics/': typeof TopicsIndexRoute
+  '/_settings/settings/account': typeof SettingsSettingsAccountRoute
+  '/_settings/settings/library-assistant': typeof SettingsSettingsLibraryAssistantRoute
   '/topics/all/$letter': typeof TopicsAllLetterRoute
   '/topics/b/$': typeof TopicsBSplatRoute
   '/topics/category/$slug': typeof TopicsCategorySlugRoute
+  '/_settings/settings/developer/': typeof SettingsSettingsDeveloperIndexRoute
+  '/_settings/settings/developer/projects/$projectId': typeof SettingsSettingsDeveloperProjectsProjectIdRoute
   '/_auth/password/reset/confirm/$uidb64/$token': typeof AuthPasswordResetConfirmUidb64TokenRoute
 }
 export interface FileRouteTypes {
@@ -314,9 +359,13 @@ export interface FileRouteTypes {
     | '/social/'
     | '/texts/'
     | '/topics/'
+    | '/settings/account'
+    | '/settings/library-assistant'
     | '/topics/all/$letter'
     | '/topics/b/$'
     | '/topics/category/$slug'
+    | '/settings/developer/'
+    | '/settings/developer/projects/$projectId'
     | '/password/reset/confirm/$uidb64/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -345,9 +394,13 @@ export interface FileRouteTypes {
     | '/social'
     | '/texts'
     | '/topics'
+    | '/settings/account'
+    | '/settings/library-assistant'
     | '/topics/all/$letter'
     | '/topics/b/$'
     | '/topics/category/$slug'
+    | '/settings/developer'
+    | '/settings/developer/projects/$projectId'
     | '/password/reset/confirm/$uidb64/$token'
   id:
     | '__root__'
@@ -355,6 +408,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/$page'
     | '/_auth'
+    | '/_settings'
     | '/calendars'
     | '/history'
     | '/notifications'
@@ -377,9 +431,13 @@ export interface FileRouteTypes {
     | '/social/'
     | '/texts/'
     | '/topics/'
+    | '/_settings/settings/account'
+    | '/_settings/settings/library-assistant'
     | '/topics/all/$letter'
     | '/topics/b/$'
     | '/topics/category/$slug'
+    | '/_settings/settings/developer/'
+    | '/_settings/settings/developer/projects/$projectId'
     | '/_auth/password/reset/confirm/$uidb64/$token'
   fileRoutesById: FileRoutesById
 }
@@ -388,6 +446,7 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   PageRoute: typeof PageRoute
   AuthRoute: typeof AuthRouteWithChildren
+  SettingsRoute: typeof SettingsRouteWithChildren
   CalendarsRoute: typeof CalendarsRoute
   HistoryRoute: typeof HistoryRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -441,6 +500,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_settings': {
+      id: '/_settings'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calendars': {
@@ -597,6 +663,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TranslationsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_settings/settings/account': {
+      id: '/_settings/settings/account'
+      path: '/settings/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof SettingsSettingsAccountRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/_settings/settings/library-assistant': {
+      id: '/_settings/settings/library-assistant'
+      path: '/settings/library-assistant'
+      fullPath: '/settings/library-assistant'
+      preLoaderRoute: typeof SettingsSettingsLibraryAssistantRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/topics/all/$letter': {
       id: '/topics/all/$letter'
       path: '/topics/all/$letter'
@@ -617,6 +697,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/topics/category/$slug'
       preLoaderRoute: typeof TopicsCategorySlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_settings/settings/developer/': {
+      id: '/_settings/settings/developer/'
+      path: '/settings/developer'
+      fullPath: '/settings/developer/'
+      preLoaderRoute: typeof SettingsSettingsDeveloperIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/_settings/settings/developer/projects/$projectId': {
+      id: '/_settings/settings/developer/projects/$projectId'
+      path: '/settings/developer/projects/$projectId'
+      fullPath: '/settings/developer/projects/$projectId'
+      preLoaderRoute: typeof SettingsSettingsDeveloperProjectsProjectIdRouteImport
+      parentRoute: typeof SettingsRoute
     }
     '/_auth/password/reset/confirm/$uidb64/$token': {
       id: '/_auth/password/reset/confirm/$uidb64/$token'
@@ -643,11 +737,31 @@ const AuthRouteChildren: AuthRouteChildren = {
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
+interface SettingsRouteChildren {
+  SettingsSettingsAccountRoute: typeof SettingsSettingsAccountRoute
+  SettingsSettingsLibraryAssistantRoute: typeof SettingsSettingsLibraryAssistantRoute
+  SettingsSettingsDeveloperIndexRoute: typeof SettingsSettingsDeveloperIndexRoute
+  SettingsSettingsDeveloperProjectsProjectIdRoute: typeof SettingsSettingsDeveloperProjectsProjectIdRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsSettingsAccountRoute: SettingsSettingsAccountRoute,
+  SettingsSettingsLibraryAssistantRoute: SettingsSettingsLibraryAssistantRoute,
+  SettingsSettingsDeveloperIndexRoute: SettingsSettingsDeveloperIndexRoute,
+  SettingsSettingsDeveloperProjectsProjectIdRoute:
+    SettingsSettingsDeveloperProjectsProjectIdRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   PageRoute: PageRoute,
   AuthRoute: AuthRouteWithChildren,
+  SettingsRoute: SettingsRouteWithChildren,
   CalendarsRoute: CalendarsRoute,
   HistoryRoute: HistoryRoute,
   NotificationsRoute: NotificationsRoute,

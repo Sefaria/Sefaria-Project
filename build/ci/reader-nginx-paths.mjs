@@ -10,7 +10,7 @@
 // Not in the regex:
 //  - "api" and "static": nginx already has its own locations for them (/api/, /api/search/, /static/…); a regex location would
 //    take precedence over those prefix locations and change their behaviour.
-//  - the pages the client renders under a Django prefix (django-paths.ts CLIENT_UNDER_DJANGO_PREFIX_RE: /activity/<ref>/<lang>/<v>).
+//  - the pages the client renders under a Django prefix (django-paths.ts CLIENT_UNDER_DJANGO_PREFIX_RE: /activity/<ref>/<lang>/<v>, /settings/account…).
 //  - LIBRARY_ONLY_PREFIXES: they are the client's on the Library host (the only host this location is used on); the Voices server
 //    block never sends anything to the reader.
 // Runs with Node 22 (--experimental-strip-types imports the .ts file directly; no dependency).
@@ -102,7 +102,8 @@ export function selfTest({ regex, mod, prefixes }) {
   const problems = [];
   const samples = ["/", "/Genesis.1", "/Genesis.1.1", "/texts", "/texts/Tanakh", "/search", "/login", "/register", "/password/reset/confirm/x/set-password/",
     "/translations/de", "/calendars", "/compare/Genesis.1/", "/topics", "/topics/light", "/saved", "/history", "/activity", "/activity/leaderboard",
-    "/activity/Genesis.1/en/The_Koren_Jerusalem_Bible", "/activity/Genesis.1/he/Miqra_according_to_the_Masorah/2", "/Shabbat.2a", "/Rashi_on_Genesis.1.1",
+    "/activity/Genesis.1/en/The_Koren_Jerusalem_Bible", "/activity/Genesis.1/he/Miqra_according_to_the_Masorah/2", "/settings/account", "/settings/library-assistant", "/settings/developer", "/settings/developer/projects/p1",
+    "/settings/account/user", "/settings/profile", "/Shabbat.2a", "/Rashi_on_Genesis.1.1",
     "/social", "/social/r/abcdefgh"];
   for (const p of mod.DJANGO_PREFIXES) samples.push(`/${p}`, `/${p}/`, `/${p}/x`, `/${p}.js`, `/${p}x`, `/x${p}`);
   for (const path of samples) {
