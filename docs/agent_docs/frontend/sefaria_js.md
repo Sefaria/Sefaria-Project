@@ -74,6 +74,7 @@ The `static/js/sefaria/` directory contains the client-side data layer -- the Ja
 **SSR/cache reset:**
 
 - `resetCache()` -- clears all `_` prefixed caches. Used in server-side rendering contexts to prevent cross-request data leaks.
+- `_reuseLibraryLookups()` -- used by `setup()` when it resets the cache. Builds `booksDict`, `_index`, `_tocOrderLookup` and `_translateTerms` once per version of the library data, and gives each request objects that inherit from them. Read them by key or with `in`. `Object.keys` sees only the entries added in the request.
 
 **Attached sub-modules:**
 

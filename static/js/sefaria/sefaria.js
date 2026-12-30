@@ -1504,9 +1504,12 @@ Sefaria = extend(Sefaria, {
         next[i] = hasContent[i + 1] ? data.ref + delim + (i + 1 + start) : next[i + 1];
       }
     }
+    // One copy for all segments, without the section's text. Copying the whole section for each segment is slow, since
+    // it includes the details of every available version. The segments share these details, so don't edit them in place.
+    const sharedData = Sefaria.util.clone({ ...data, text: null, he: null });
     for (let i = 0; i < length; i++) {
       const ref = data.ref + delim + (i + start);
-      const segment_data = Sefaria.util.clone(data);
+      const segment_data = { ...sharedData };
       const sectionRef = isSuperSection ? data.ref + delim + (i + 1) : data.sectionRef;
       extend(segment_data, {
         ref: ref,
@@ -4779,6 +4782,34 @@ Sefaria.ssoUseRedirect = function () {
   );
 };
 
+Sefaria._buildLibraryLookups = function () {
+  Sefaria._makeBooksDict();
+  Sefaria._cacheFromToc(Sefaria.toc);
+  Sefaria._cacheHebrewTerms(Sefaria.terms);
+};
+
+Sefaria._libraryLookups = null; // The last lookups built by `_reuseLibraryLookups`, and the data they were built from
+Sefaria._reuseLibraryLookups = function () {
+  // For SSR, where every request starts from a clean state but the library data rarely changes.
+  // Walking the whole TOC is most of the work of a request, so it's done again only when the data was replaced.
+  const { toc, terms, books } = Sefaria;
+  const built = Sefaria._libraryLookups;
+  if (!built || built.toc !== toc || built.terms !== terms || built.books !== books) {
+    Sefaria._buildLibraryLookups();
+    const { booksDict, _index, _tocOrderLookup, _translateTerms } = Sefaria;
+    Sefaria._libraryLookups = {
+      toc,
+      terms,
+      books,
+      lookups: { booksDict, _index, _tocOrderLookup, _translateTerms },
+    };
+  }
+  // Each request gets empty objects that inherit from the shared ones, so entries it adds don't reach other requests
+  for (const [name, lookup] of Object.entries(Sefaria._libraryLookups.lookups)) {
+    Sefaria[name] = Object.create(lookup);
+  }
+};
+
 Sefaria.setup = function (data, props = null, resetCache = false) {
   if (resetCache) {
     Sefaria.resetCache();
@@ -4791,9 +4822,11 @@ Sefaria.setup = function (data, props = null, resetCache = false) {
   var cookie = Sefaria.util.handleUserCookie(Sefaria._uid);
   // And store current uid in analytics id
   Sefaria._analytics_uid = Sefaria._uid;
-  Sefaria._makeBooksDict();
-  Sefaria._cacheFromToc(Sefaria.toc);
-  Sefaria._cacheHebrewTerms(Sefaria.terms);
+  if (resetCache) {
+    Sefaria._reuseLibraryLookups();
+  } else {
+    Sefaria._buildLibraryLookups();
+  }
   Sefaria._cacheSiteInterfaceStrings();
   Sefaria.track.setUserData(!!Sefaria._uid, Sefaria._analytics_uid);
   Sefaria.search = new Search(Sefaria.searchIndexText, Sefaria.searchIndexSheet);
