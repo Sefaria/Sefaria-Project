@@ -1071,8 +1071,23 @@ button.clTryAgain:focus-visible {
   flex-shrink: 0;
   margin-top: calc(var(--spacing-xsmall) + var(--note-title-size) * 1.4 / 2 - var(--spacing-5xlarge) / 2);
 }
+.currentlyLearning.clInterceptor.wasSignedInNudge {
+  max-width: 320px;
+  font-size: var(--body-size);
+  line-height: 1.4;
+}
+.currentlyLearning.clInterceptor.wasSignedInNudge .wasSignedInNudgeButtons {
+  display: flex;
+  gap: var(--spacing-small);
+  margin-top: var(--button-space);
+}
+.currentlyLearning.clInterceptor.wasSignedInNudge .secondary,
+.currentlyLearning.clInterceptor.wasSignedInNudge .secondary * {
+  background: transparent;
+  color: var(--text-secondary);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .currentlyLearning.clInterceptor.clFirstRead {
+  .currentlyLearning.clInterceptor.wasSignedInNudge, .currentlyLearning.clInterceptor.clFirstRead {
     animation: cl-fade-in 0.2s ease-out;
   }
   .currentlyLearning.clInterceptor.clSignUpStep {

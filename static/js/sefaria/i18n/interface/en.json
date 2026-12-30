@@ -1096,5 +1096,8 @@
     "assistant_settings.clear_instructions_dialog.confirm.button": "Clear instructions",
     "currently_learning.load_error": "We couldn't load your history right now.",
     "currently_learning.try_again": "Try again",
-    "developer.common.api_keys_learn.link": "Learn about API keys"
+    "developer.common.api_keys_learn.link": "Learn about API keys",
+    "was_signed_in_nudge.body": "You have an account, why not log in and benefit from all the goodness.",
+    "was_signed_in_nudge.sign_in": "Sign In",
+    "was_signed_in_nudge.not_now": "Not Now"
 }

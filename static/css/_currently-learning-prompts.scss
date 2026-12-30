@@ -243,7 +243,27 @@ $prompt-shadow: drop-shadow(0 2px 8px rgb(0 0 0 / 14%));
     }
   }
 
+  // WasSignedInNudge.jsx: the same card, hanging from the account icon
+  &.wasSignedInNudge {
+    max-width: 320px;
+    font-size: var(--body-size);
+    line-height: 1.4;
+
+    .wasSignedInNudgeButtons {
+      display: flex;
+      gap: var(--spacing-small);
+      margin-top: var(--button-space);
+    }
+
+    .secondary,
+    .secondary * {
+      background: transparent;
+      color: var(--text-secondary);
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
+    &.wasSignedInNudge,
     &.clFirstRead {
       animation: cl-fade-in 0.2s ease-out;
     }

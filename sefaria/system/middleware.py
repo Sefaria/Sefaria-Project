@@ -40,6 +40,7 @@ from sefaria.utils.domains_and_languages import (
 )
 from sefaria.utils.util import get_lang_codes_for_territory, short_to_long_lang_code
 from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, add_query_param, is_aasa_excluded, mark_no_applink
+from sefaria.utils.was_signed_in import nudge_enabled, remember_signed_in
 
 logger = structlog.get_logger(__name__)
 
@@ -432,6 +433,15 @@ class SessionCookieDomainMiddleware(MiddlewareMixin):
                 if expire_legacy:
                     self._expire_legacy_cookie(response, settings.CSRF_COOKIE_NAME)
 
+        return response
+
+
+class WasSignedInCookieMiddleware(MiddlewareMixin):
+    """Keeps the `was_signed_in` cookie (sefaria/utils/was_signed_in.py), while the nudge that reads it is on."""
+
+    def process_response(self, request, response):
+        if nudge_enabled(request):
+            remember_signed_in(request, response)
         return response
 
 

@@ -4735,6 +4735,7 @@ Sefaria.unpackBaseProps = function (props) {
     'googleClientId',
     'appleClientId',
     'recaptchaSiteKey',
+    'show_was_signed_in_nudge',
   ];
   for (const element of dataPassedAsProps) {
     if (element in props) {
