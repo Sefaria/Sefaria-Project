@@ -8,6 +8,7 @@ import { domainLang, domainModulesFromEnv } from "./server/language-domain";
 import { siteRoute, type RoutingDeps } from "./server/site-routing";
 import { passThrough, passThroughEnabled, requestHost, upstreamUnavailable } from "./server/pass-through";
 import { beginRequestLog } from "~/lib/monitoring/server-log";
+import { EXPIRE_EXPERIMENT_COOKIE, experimentCookieInvalid } from "~/lib/experiments/cookie";
 
 // A misconfigured server fails at start, loudly, instead of answering every request with a broken page
 if (typeof window === "undefined" && typeof process !== "undefined") {
@@ -76,4 +77,18 @@ const cachePolicy = createMiddleware({ type: "request" }).server(async ({ reques
   return headers === res.headers ? result : new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 });
 
-export const startInstance = createStart(() => ({ requestMiddleware: [requestLog, cachePolicy, upstreamStatus, siteRouting] }));
+/**
+ * A malformed `reader_exp` (src/lib/experiments/cookie.ts experimentCookieInvalid) is expired on the answer: nginx routes any value
+ * here, and an invalid one would otherwise keep the browser in this reader for 30 days with no bar and no Exit. The page clears it
+ * too and reloads once (src/features/experiments/ExperimentArea.tsx).
+ */
+const experimentCookieRepair = createMiddleware({ type: "request" }).server(async ({ request, next }) => {
+  const result = await next();
+  if (!experimentCookieInvalid(request.headers.get("cookie") ?? "")) return result;
+  const res = result.response;
+  const headers = new Headers(res.headers);
+  headers.append("set-cookie", EXPIRE_EXPERIMENT_COOKIE);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+});
+
+export const startInstance = createStart(() => ({ requestMiddleware: [requestLog, cachePolicy, experimentCookieRepair, upstreamStatus, siteRouting] }));

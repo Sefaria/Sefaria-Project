@@ -92,6 +92,11 @@ export interface Workspace {
    */
   ctx?: string;
   /**
+   * An experiment try-link not yet resolved (`exp`, lib/reader/reserved-params.ts, src/lib/experiments/param.ts): kept like `ctx` until
+   * the reader has shown its confirmation sheet and removed it.
+   */
+  exp?: string;
+  /**
    * Phone only: what the bottom of the screen shows while the first panel's sidebar and an asset panel are both open (written
    * `sheet=asset`). Absent: the sidebar (a tapped verse opens it there). `"asset"`: the asset, the sidebar kept behind it. On a wider
    * screen both are side by side and this changes nothing. (features/workspace/PhoneSheet.tsx)

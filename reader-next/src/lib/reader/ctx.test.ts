@@ -129,3 +129,18 @@ describe("the reserved ctx parameter is left out of what names the page", () => 
     expect(router.history.location.search).toBe("?lang=en");
   });
 });
+
+// @feature RTE-066 @feature SHL-102
+describe("a Social room and a try-link on the same address", () => {
+  it("a room's context goes on to the next page; a try-link's exp never does", async () => {
+    const { keepSocialCtx, socialCtx, withSocialCtx } = await import("./ctx");
+    const here = `?exp=sample_reading_time&ctx=${ROOM}`;
+    expect(socialCtx(here)).toBe(ROOM);
+    expect(keepSocialCtx("/experiments", here)).toBe(`/experiments?ctx=${ROOM}`);
+    expect(withSocialCtx("/experiments", { sort: "new" }, socialCtx(here))).toEqual({ sort: "new", ctx: ROOM });
+  });
+  it("dropping the try-link keeps the room", async () => {
+    const { withoutTryLink } = await import("~/lib/experiments/param");
+    expect(withoutTryLink(`/Genesis.1?lang=bi&exp=sample_reading_time&ctx=${ROOM}#v3`)).toBe(`/Genesis.1?lang=bi&ctx=${ROOM}#v3`);
+  });
+});

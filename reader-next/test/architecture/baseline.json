@@ -171,6 +171,7 @@
     ]
   },
   "surface-boundary": {},
+  "experiment-boundary": {},
   "reader-state-core-pure": {},
   "lang-with-dir": {
     "src/ui/NavSidebar/NavSidebar.tsx": [

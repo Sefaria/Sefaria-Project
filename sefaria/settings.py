@@ -214,6 +214,7 @@ INSTALLED_APPS = (
     "django.contrib.postgres",
     "sso.apps.SsoConfig",
     "social.apps.SocialConfig",
+    "experiments.apps.ExperimentsConfig",
     "webhooks",
     "allauth",
     "allauth.account",

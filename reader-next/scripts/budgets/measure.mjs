@@ -77,6 +77,37 @@ function sizes(dist, paths) {
   return { files: paths.length, raw, gzip };
 }
 
+/**
+ * Reader experiments' code a page with no experiment may load up front: the cookie and slug checks (lib/experiments/cookie.ts,
+ * slug.ts, param.ts), and the mount points outside the lazy chunks (features/experiments/ExperimentArea.tsx, active-slug.ts, the
+ * active-module store active-store.ts). Everything else under these folders must be lazy (READER_EXPERIMENTS_ARCHITECTURE.md,
+ * "Performance"); measured from the build by module (vite-plugins/chunk-modules.ts), not by file name.
+ */
+export const EXPERIMENT_CODE = /^src\/(?:lib\/experiments|features\/experiments|ui\/ExperimentBar|experiments)\//;
+export const EXPERIMENT_UP_FRONT_ALLOWED = new Set([
+  "src/lib/experiments/cookie.ts",
+  "src/lib/experiments/slug.ts",
+  "src/lib/experiments/param.ts",
+  "src/features/experiments/ExperimentArea.tsx",
+  "src/features/experiments/active-slug.ts",
+  "src/features/experiments/active-store.ts",
+]);
+
+/** The experiment modules each page loads up front that it may not: [] when the rule holds. */
+export async function experimentCodeUpFront(dist = join(HERE, "dist")) {
+  const file = join(dist, "chunk-modules.json");
+  if (!existsSync(file)) throw new Error(`no ${file}: run \`npm run build\` first`);
+  const modules = JSON.parse(readFileSync(file, "utf8"));
+  const manifest = await readManifest(dist);
+  const found = [];
+  for (const [page, routes] of Object.entries(PAGES)) {
+    for (const js of initialAssets(manifest, routes).js) {
+      for (const m of modules[js] ?? []) if (EXPERIMENT_CODE.test(m) && !EXPERIMENT_UP_FRONT_ALLOWED.has(m)) found.push(`${page}: ${m} (in ${js})`);
+    }
+  }
+  return found;
+}
+
 export async function measure(dist = join(HERE, "dist")) {
   const manifest = await readManifest(dist);
   const kinds = pageKindStylesheets(dist);
@@ -129,6 +160,11 @@ if (isMain) {
       const baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
       const { over, under, rows } = compare(baseline, current, baseline.tolerance ?? TOLERANCE);
       for (const r of rows) console.log(`${r.page.padEnd(28)} ${r.what.padEnd(9)} ${String(r.current).padStart(9)} B  baseline ${String(r.baseline).padStart(9)}  limit ${String(r.limit).padStart(9)}  ${r.delta >= 0 ? "+" : ""}${r.delta}`);
+      const experimentCode = await experimentCodeUpFront();
+      if (experimentCode.length) {
+        console.error(`\nreader experiments' code loaded up front without an experiment:\n  ${experimentCode.join("\n  ")}`);
+        process.exit(1);
+      }
       if (over.length) {
         console.error(`\nover budget:\n  ${over.join("\n  ")}\nIf the growth is deliberate, run \`npm run build && node scripts/budgets/measure.mjs --write\` and commit the baseline with the reason.`);
         process.exit(1);
