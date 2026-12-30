@@ -65,11 +65,31 @@ def title_regex(titles):
     return f"^(?:{alternatives}){REF_TAIL}"
 
 
-def refs_query(field, title):
-    """Documents whose `field`, a list of refs, has one in `title`. The plain `^title` prefix is what lets Mongo
-    use the field's index (any `|` in a regex makes it scan e.g. every link -- millions); the second regex then
-    keeps only refs that really are this book's, not a longer title starting with it."""
-    return {"$and": [{field: {"$regex": "^" + re.escape(title)}}, {field: {"$regex": title_regex([title])}}]}
+def refs_query(field, titles):
+    """Documents whose `field`, a list of refs, has one that starts with a title in `titles`: a book's main and
+    alternate titles, as either may be cited. The plain `^title` prefixes are what lets Mongo use the field's index
+    (any `|` in a regex makes it scan e.g. every link -- millions); the second regex then drops longer titles that
+    only start the same."""
+    return {
+        "$or": [
+            {"$and": [{field: {"$regex": "^" + re.escape(t)}}, {field: {"$regex": title_regex([t])}}]}
+            for t in sorted(titles)
+        ]
+    }
+
+
+def citing(collection, field, titles, others):
+    """The documents (_id and `field`) that cite a book by any of its `titles`. `others`: titles of other books,
+    since "Shulchan Arukh, Orach Chayim 1" is not a ref in a book called "Shulchan Arukh"."""
+    known = {*titles, *others}
+    for doc in collection.find(refs_query(field, titles), {field: 1}):
+        if any(ref_book(r, known) in titles for r in doc[field]):
+            yield doc
+
+
+def root_titles(index):
+    """The main and alternate titles of a raw index document, without those of its sections."""
+    return {index["title"]} | {t["text"] for t in (index.get("schema") or {}).get("titles") or []}
 
 
 def all_titles(schema, term_titles):
@@ -100,6 +120,10 @@ def ref_book(ref, titles):
 
 class BookCopyError(Exception):
     """Stops a run, with a message for whoever runs it."""
+
+
+class EditedMeanwhile(BookCopyError):
+    """Someone edited a document while an undo was deleting; the undo took itself back."""
 
 
 # --- the bundle: a gzipped stream of BSON entries {"kind", ...}, so documents move exactly as they are ---
@@ -252,7 +276,10 @@ def build_plan(bundle, dst, dest="prod"):
     taken = {coll: _taken_ids(dst, coll, source[coll]) for coll in INSERT_ORDER}
     taken_titles = {d["title"] for c in ("index", "vstate", "texts") for d in source[c] if d["_id"] in taken[c]}
     for title, info in list(books.items()):
-        clash = sorted((set(info["titles"]) | all_titles(schemas.get(title, {}), term_titles)) & owner.keys())
+        if title not in schemas:
+            drop(title, "its index is missing from the export")
+            continue
+        clash = sorted((set(info["titles"]) | all_titles(schemas[title], term_titles)) & owner.keys())
         if clash:
             drop(title, f'already on {dest}: the title "{clash[0]}" (in "{owner[clash[0]]}")')
         elif title in taken_titles:
@@ -261,7 +288,7 @@ def build_plan(bundle, dst, dest="prod"):
             drop(title, f"texts already on {dest}")
         elif dst.vstate.find_one({"title": title}, {"_id": 1}):
             drop(title, f"vstate already on {dest}")
-        elif dst.links.find_one(refs_query("refs", title), {"_id": 1}):
+        elif any(citing(dst.links, "refs", {title, *info["titles"]}, owner)):
             drop(title, f"links already on {dest}")
 
     # Unreleased content (the `unreleased` flag hides it from the public site): publishing is a decision
@@ -429,27 +456,32 @@ class UndoPlan:
     kept_names: list = field(default_factory=list)
 
 
+def _name(doc):
+    return " / ".join(str(doc[k]) for k in ("title", "versionTitle", "refs") if doc.get(k)) or str(doc["_id"])
+
+
 def _changed(dst, coll, fingerprints):
-    """Documents with these _ids that aren't (or are no longer) what the run inserted, without their content."""
+    """Names of the documents with these _ids that aren't (or are no longer) what the run inserted."""
     fields = dict.fromkeys(DERIVED[coll], 1) if coll in DERIVED else None
     for batch in batched(fingerprints, 1000):
         for doc in dst[coll].find({"_id": {"$in": batch}}, fields):
             if fingerprint(coll, doc) != fingerprints[doc["_id"]]:
-                yield {k: doc.get(k) for k in ("_id", "title", "versionTitle", "refs")}
+                yield _name(doc)
 
 
 def plan_undo(dst, inserted):
     """What was done on the destination since the run, that deleting its documents would lose or break."""
     plan = UndoPlan()
     ours = {coll: inserted.get(coll, {}) for coll in INSERT_ORDER}
+    names = {}  # {title of a book: its main and alternate titles}
+    for index in dst.index.find({}, {"title": 1, "schema.titles": 1}):
+        names[index["title"]] = root_titles(index)
     titles = {d["title"] for d in dst.index.find({"_id": {"$in": list(ours["index"])}}, {"title": 1})}
     categories = list(dst.category.find({"_id": {"$in": list(ours["category"])}}))
     terms = list(dst.term.find({"_id": {"$in": list(ours["term"])}}))
 
     for coll in ("index", "vstate", "texts", "links", "index_queue"):
-        for doc in _changed(dst, coll, ours[coll]):
-            name = " / ".join(str(doc[k]) for k in ("title", "versionTitle", "refs") if doc[k]) or doc["_id"]
-            plan.blockers.append(f"edited since: {name} ({coll})")
+        plan.blockers += [f"edited since: {name} ({coll})" for name in _changed(dst, coll, ours[coll])]
 
     used_terms, used_paths = set(), set()
 
@@ -482,12 +514,13 @@ def plan_undo(dst, inserted):
     plan.kept_names += ["term " + t["name"] for t in kept_terms]
 
     for title in sorted(titles):
+        others = {name for book, book_names in names.items() if book != title for name in book_names}
         versions = sum(v["_id"] not in ours["texts"] for v in dst.texts.find({"title": title}, {"_id": 1}))
-        links = sum(x["_id"] not in ours["links"] for x in dst.links.find(refs_query("refs", title), {"_id": 1}))
+        links = sum(x["_id"] not in ours["links"] for x in citing(dst.links, "refs", names[title], others))
         if versions or links:
             plan.blockers.append(f"{title}: {versions} versions and {links} links were added since")
-        sheets = dst.sheets.count_documents(refs_query("includedRefs", title))
-        topics = dst.topic_links.count_documents(refs_query("expandedRefs", title))
+        sheets = sum(1 for _ in citing(dst.sheets, "includedRefs", names[title], others))
+        topics = sum(1 for _ in citing(dst.topic_links, "expandedRefs", names[title], others))
         if sheets or topics:
             plan.warnings.append(
                 f"{title}: {sheets} sheets and {topics} topic links cite it and will point to a missing book"
@@ -497,8 +530,9 @@ def plan_undo(dst, inserted):
 
 def undo(dst, inserted, keep=None, beat=lambda: None):
     """Delete what `execute` recorded, in reverse order, except the ids in `keep` ({collection: ids}).
-    Every document is compared with what went in right before it is deleted. Returns {collection: deleted}."""
-    counts = {}
+    Every document is compared with what went in right before it is deleted; if one was edited meanwhile, what was
+    already deleted is put back and EditedMeanwhile raised. Returns {collection: deleted}."""
+    deleted = {}
     for coll in reversed(INSERT_ORDER):
         kept = set((keep or {}).get(coll, ()))
         prints = {i: p for i, p in inserted.get(coll, {}).items() if i not in kept}
@@ -506,11 +540,19 @@ def undo(dst, inserted, keep=None, beat=lambda: None):
         # but in the instant between two calls.
         for batch in batched(prints, 1000 if coll in ("links", *DERIVED) else 1):
             beat()
-            changed = list(_changed(dst, coll, {i: prints[i] for i in batch}))
-            if changed:
-                raise BookCopyError(f"{coll} {changed[0]} was edited just now; left as it is. Run the undo again")
-            counts[coll] = counts.get(coll, 0) + dst[coll].delete_many({"_id": {"$in": batch}}).deleted_count
-    return counts
+            docs = list(dst[coll].find({"_id": {"$in": batch}}))
+            edited = [d for d in docs if fingerprint(coll, d) != prints[d["_id"]]]
+            if edited:
+                for put_back in INSERT_ORDER:
+                    for lost in batched(deleted.get(put_back, []), 1000):
+                        beat()
+                        dst[put_back].insert_many(lost)
+                raise EditedMeanwhile(
+                    f"{_name(edited[0])} ({coll}) was edited during the undo; everything this undo deleted was put back"
+                )
+            dst[coll].delete_many({"_id": {"$in": batch}})
+            deleted.setdefault(coll, []).extend(docs)
+    return {coll: len(docs) for coll, docs in deleted.items()}
 
 
 # --- the run record, in the destination's Mongo: what undo and resume work from ---

@@ -298,6 +298,7 @@ def test_escapes_ban_patterns_like_the_varnish_wrapper():
 def test_a_base_text_dropped_for_its_author_drops_its_commentary_too(dbs):
     report, src, dst = dbs
     report["books"]["Mishnah Peah"] = _book("Mishnah Peah", "Mishnah Berakhot", authors=["nobody"])
+    src.index.insert_one(_index("Mishnah Peah", ["Mishnah"]))
 
     plan = _plan(report, src, dst)
 
@@ -376,9 +377,25 @@ def test_undo_is_blocked_when_a_copied_document_was_edited(copied, collection, c
     plan = bc.plan_undo(dst, inserted)
 
     assert any("edited since" in b and f"({collection})" in b for b in plan.blockers)
-    with pytest.raises(bc.BookCopyError, match="edited just now"):  # even if edited after the plan was made
+    with pytest.raises(bc.BookCopyError, match="put back"):  # even if edited after the plan was made
         bc.undo(dst, inserted)
     assert dst[collection].find_one({"_id": _id})
+
+
+def test_an_edit_during_the_undo_puts_back_what_it_deleted(copied):
+    dst, inserted = copied
+    everything = {c: sorted(dst[c].find(), key=lambda d: str(d["_id"])) for c in bc.INSERT_ORDER}
+    edit = {"$set": {"enDesc": "edited while the undo runs"}}
+
+    def beat():
+        if not dst.texts.count_documents({}):  # queue, links and texts are gone already
+            dst.index.update_one({"title": "Kehati on Mishnah Berakhot"}, edit)
+
+    with pytest.raises(bc.EditedMeanwhile, match="Kehati on Mishnah Berakhot"):
+        bc.undo(dst, inserted, beat=beat)
+
+    dst.index.update_one({"title": "Kehati on Mishnah Berakhot"}, {"$unset": {"enDesc": ""}})
+    assert {c: sorted(dst[c].find(), key=lambda d: str(d["_id"])) for c in bc.INSERT_ORDER} == everything
 
 
 def test_undo_keeps_an_edited_category_and_term(copied):
@@ -428,6 +445,54 @@ def test_a_book_renamed_on_the_destination_is_dropped_and_survives(dbs):
 
     assert plan.books == []
     assert "same _id" in plan.dropped["Kehati on Mishnah Berakhot"]
+
+
+def test_a_book_without_its_index_in_the_export_is_dropped(dbs):
+    report, src, dst = dbs
+    src.index.delete_one({"title": "Kehati on Mishnah Berakhot"})
+
+    plan = _plan(report, src, dst)
+
+    assert plan.books == [] and not plan.docs["links"]
+    assert "missing from the export" in plan.dropped["Kehati on Mishnah Berakhot"]
+
+
+@pytest.mark.parametrize("title", ["Job_", "job", "Iyov"])
+def test_only_a_books_main_title_can_be_exported(monkeypatch, title):
+    from types import SimpleNamespace
+
+    from sefaria.helper import book_export
+
+    index = SimpleNamespace(title="Job", _validate=lambda: None)
+    monkeypatch.setattr(book_export.library, "get_index", lambda t: index)
+
+    assert book_export.check_books([title])[title]["errors"] == ['not the main title of a book; use "Job"']
+
+
+ALTERNATE = "Kehati on Mishnah Berakhot"[::-1]
+
+
+def test_a_link_on_the_destination_by_an_alternate_title_drops_the_book(dbs):
+    report, src, dst = dbs
+    dst.links.insert_one({"refs": [f"{ALTERNATE} 1:1", "Mishnah Berakhot 1:1"]})
+
+    assert "links already on prod" in _plan(report, src, dst).dropped["Kehati on Mishnah Berakhot"]
+
+
+def test_a_link_to_a_book_whose_title_only_starts_the_same_doesnt_count(dbs):
+    report, src, dst = dbs
+    longer = "Kehati on Mishnah Berakhot, Abridged"
+    dst.index.insert_one(_index(longer, ["Mishnah"]))
+    dst.links.insert_one({"refs": [f"{longer} 1:1", "Mishnah Berakhot 1:1"]})
+
+    assert _plan(report, src, dst).books == ["Kehati on Mishnah Berakhot"]
+
+
+def test_undo_is_blocked_by_a_later_link_by_an_alternate_title(copied):
+    dst, inserted = copied
+    dst.links.insert_one({"refs": [f"{ALTERNATE} 1:1", "Mishnah Berakhot 1:1"]})
+
+    assert "0 versions and 1 links were added since" in bc.plan_undo(dst, inserted).blockers[0]
 
 
 def test_a_link_changed_on_the_destination_is_skipped(dbs):
@@ -786,6 +851,24 @@ def test_an_undo_that_would_lose_work_deletes_nothing(importer):
 
     assert {c: list(dst[c].find()) for c in bc.INSERT_ORDER} == after_edit
     assert dst[bc.RUNS].find_one()["status"] == "done"
+
+
+def test_an_undo_that_took_itself_back_leaves_the_run_done(importer, monkeypatch):
+    run, path, dst = importer
+    run(path, "--execute")
+    record = dst[bc.RUNS].find_one()
+
+    def edited(*args):
+        raise bc.EditedMeanwhile("edited")
+
+    with monkeypatch.context() as m:
+        m.setattr(bc, "undo", edited)
+        with pytest.raises(CommandError, match="edited"):
+            run("--undo", record["_id"], "--execute")
+    assert dst[bc.RUNS].find_one() == record
+
+    run("--undo", record["_id"], "--execute")
+    assert dst[bc.RUNS].find_one()["status"] == "undone"
 
 
 @pytest.mark.parametrize("action", ["--undo", "--resume", "copy"])

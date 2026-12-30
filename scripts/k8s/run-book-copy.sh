@@ -10,7 +10,7 @@ Publish new books from a cauldron to prod. Run with no arguments to see this.
 
 1. Export the books from the cauldron (changes nothing):
   run-book-copy.sh dev <cauldron> export_books --category "A/B/C"         every book under a category
-  run-book-copy.sh dev <cauldron> export_books --titles "Book A" "Book B"
+  run-book-copy.sh dev <cauldron> export_books --titles "Book A" "Book B"   main English titles, exactly
       --out gs://<bucket>/<name>    choose the file name (--latest won't find it; pass the name to the import)
 
 2. Import them into prod. Without --execute it is a dry run, which ends with the command to insert them:

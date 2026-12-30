@@ -6,8 +6,8 @@ cache cleared after every book.
 """
 
 import gc
-import re
 
+from sefaria.helper.book_copy import refs_query
 from sefaria.model import Category, Ref, VersionSet, library
 from sefaria.system.database import db
 
@@ -37,23 +37,23 @@ def _node_terms(node, found):
 
 
 def _check_links(index, info):
+    """The links that cite the book, by its main title or (a few old ones) by an alternate title."""
     info["link_ids"], info["bad_links"], checked = [], [], {}
-    # The plain prefix lets Mongo use the refs index; Ref.regex() alone (it has "|") scans every link.
-    prefix, exact = "^" + re.escape(index.title), Ref(index.title).regex()
-    for link in db.links.find({"$and": [{"refs": {"$regex": prefix}}, {"refs": {"$regex": exact}}]}, {"refs": 1}):
-        problems = []
+    for link in db.links.find(refs_query("refs", info["titles"]), {"refs": 1}):
+        problems, cited = [], set()
         for r in link.get("refs", []):
             if r not in checked:
                 try:
-                    Ref(r)
-                    checked[r] = None
+                    checked[r] = (Ref(r).index.title, None)
                 except Exception as e:
-                    checked[r] = f"{type(e).__name__}: {e}"
-            if checked[r]:
-                problems.append(checked[r])
+                    checked[r] = (None, f"{type(e).__name__}: {e}")
+            book, problem = checked[r]
+            cited.add(book)
+            if problem:
+                problems.append(problem)
         if problems:
             info["bad_links"].append([link.get("refs"), problems[0]])
-        else:
+        elif index.title in cited:  # not only a book whose title starts the same
             info["link_ids"].append(str(link["_id"]))
 
 
@@ -65,6 +65,9 @@ def check_book(title):
         index._validate()
     except Exception as e:
         info["errors"].append(f"index: {type(e).__name__}: {e}")
+        return info
+    if index.title != title:  # get_index takes alternate titles too, but the documents are found by the main one
+        info["errors"].append(f'not the main title of a book; use "{index.title}"')
         return info
     names = {index.title} | set(index.nodes.all_node_titles("en")) | set(index.nodes.all_node_titles("he"))
     info["titles"] = sorted(names)

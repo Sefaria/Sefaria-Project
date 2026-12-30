@@ -96,13 +96,13 @@ cauldron and of prod. That adds a suspended CronJob (the job template) and a ser
 delete pods.
 
 - **Export** (`sefaria/helper/book_export.py`, ORM): validates the books, their versions and link refs, and
-  lists what they need (terms, categories, author topics, base texts).
+  lists what they need (terms, categories, author topics, base texts). `--titles` takes main titles only. Links that
+  cite a book by an alternate title are included.
 - **Plan** (`sefaria/helper/book_copy.py`, plain pymongo): a book is dropped if any of it is already on the
-  destination, one of its titles or its sections' titles collides, its base text or an author topic is missing, or it (or its category, a version
-  or its base text) is marked `unreleased`. Terms and categories already there are skipped, and so are links
-  whose other ref is nowhere. The dry run stops here.
-  Also dropped: a book whose document has an `_id` the destination already uses (a cauldron starts as a copy of
-  prod, so that is a book renamed on prod since).
+  destination, by title or by `_id` (a cauldron starts as a copy of prod, so the same `_id` under another title is a
+  book renamed on prod since); if one of its titles or its sections' titles collides; if its base text or an author
+  topic is missing; or if it (or its category, a version or its base text) is marked `unreleased`. Terms and
+  categories already there are skipped, and so are links whose other ref is nowhere. The dry run stops here.
 - **Insert**: raw documents, plus search-queue items. The run, and the `_id` and a hash of every document, are
   recorded first, in the destination's Mongo (`book_copy_runs`, `book_copy_run_ids`), so anyone can undo or
   resume it. Only one copy, undo or resume works at a time (`book_copy_locks`).
@@ -118,10 +118,10 @@ chunks, manuscripts, history.
 
 `--undo` deletes only documents that are still exactly what the run inserted. It deletes nothing at all, and lists
 why, if a book, version or link of the run was edited since, versions or links were added to its books, or another
-book is a commentary on one of them. To remove such a book anyway, delete it on the site, then undo. It keeps terms
-and categories that were edited or that other books use by then, and warns about sheets and topic links that cite
-the books. It does not remove segments the search cron already indexed; they drop out at the next full search
-rebuild.
+book is a commentary on one of them. To remove such a book anyway, delete it on the site, then undo. If something is
+edited while the undo is deleting, it puts back what it deleted. It keeps terms and categories that were edited or
+that other books use by then, and warns about sheets and topic links that cite the books. It does not remove segments
+the search cron already indexed; they drop out at the next full search rebuild.
 
 ## Common Patterns
 

@@ -118,9 +118,14 @@ class Command(BaseCommand):
         with book_copy.Lock(self.db) as lock:
             run = book_copy.Run(self.db, run_id, lock)
             inserted, plan = self.plan_undo(run)
+            before = {k: run.doc().get(k) for k in ("status", "refresh_started")}
             # refresh_started: pods the copy restarted hold the books too, so every pod restarts again.
             run.set(status="undoing", refresh_started=None)
-            self.log(f"deleted: {book_copy.undo(self.db, inserted, plan.keep, run.beat)}")
+            try:
+                self.log(f"deleted: {book_copy.undo(self.db, inserted, plan.keep, run.beat)}")
+            except book_copy.EditedMeanwhile:
+                run.set(**before)
+                raise
             run.set(status="refreshing undo")
             refresher(run).go(expect_present=False, done_status="undone")
         self.log("Undone. Segments the search cron already indexed drop out at the next full search rebuild.")
@@ -138,7 +143,7 @@ class Command(BaseCommand):
         if plan.blockers:
             shown = "\n  ".join(plan.blockers[:50])
             raise book_copy.BookCopyError(
-                f"nothing was deleted: undoing would lose or break work done since the copy "
+                f"nothing {'more ' if status == 'undoing' else ''}was deleted: undoing would lose or break work done since the copy "
                 f"({len(plan.blockers)}):\n  {shown}\nTo remove such a book anyway, delete it on the site, then undo."
             )
         if plan.kept_names:
