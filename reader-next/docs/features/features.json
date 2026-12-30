@@ -3364,9 +3364,9 @@
    "The frame is sandbox=\"allow-scripts\" only (opaque origin: no cookies, storage, forms, popups or top navigation). A previewed file gets a Content-Security-Policy meta tag at the top of its head: no network beyond the trusted script CDNs. A stored asset is framed by URL so its server's CSP applies.",
    "Address: a<n> in the panel's slot of sefaria.org's numbering; the loader loads only p<n> texts. Closing the text closes the assets linked to it.",
    "Surfaces (SurfaceHost 1.x) see text panels only (src/lib/surfaces/workspace-view.ts); a surface's navigation keeps the assets beside their texts.",
-   "On reader-next.cauldron.sefaria.org and loopback only, an asset can request a host-owned YouTube player above its sandboxed frame. Loading requires a viewer click; the player persists across source changes. A private media port reports the actual playback clock, with pause, buffering and manual ad holds (docs/ASSET_VIDEO_EXPERIMENT.md)."
+   "An asset can request a host-owned YouTube player above its sandboxed frame, behind a lab of its own, asset_video: on by default on reader-next.cauldron.sefaria.org and loopback, off everywhere else, and remote config feature.reader.labs.asset_video turns it on or off for a site without a deployment. Switched off, the asset gets one line and a link to the video on YouTube, nothing is loaded from YouTube, and its sources can still be stepped through by hand. A video that was removed or may not play on other sites says so. Loading requires a viewer click; the player persists across source changes. A private media port reports the actual playback clock, with pause, buffering and manual ad holds (docs/ASSET_VIDEO_EXPERIMENT.md)."
   ],
-  "src": "reader-next: src/features/assets/AssetPanel.tsx, src/features/assets/source.ts, src/lib/workspace/types.ts, src/lib/workspace/url.ts, src/lib/surfaces/workspace-view.ts, public/assets/samples/seven-days.html",
+  "src": "reader-next: src/features/assets/AssetPanel.tsx, src/features/assets/AssetVideo.tsx, src/features/assets/source.ts, src/lib/workspace/types.ts, src/lib/workspace/url.ts, src/lib/surfaces/workspace-view.ts, public/assets/samples/seven-days.html",
   "audience": "all",
   "platform": "desktop",
   "tier": "optional",

@@ -16,7 +16,7 @@ import { defineConfig, devices } from "@playwright/test";
  * on (E2E_SURFACE_ORIGIN, default port E2E_PORT + 8): e2e/social-surface.spec.ts serves the reference surface there with page.route.
  * The other servers leave the lab off, so no other spec loads a surface. It also has the `findings` lab on, with the Library
  * Assistant's API on that same origin (CHATBOT_API_BASE_URL): e2e/findings.spec.ts answers the findings API there, so no spec ever
- * reaches the chat service.
+ * reaches the chat service. And the `asset_video` lab, for e2e/asset-video.spec.ts, which stubs YouTube.
  */
 const PORT = Number(process.env.E2E_PORT) || 3100;
 const AUTH_PORT = Number(process.env.E2E_AUTH_PORT) || 3112;
@@ -77,7 +77,7 @@ export default defineConfig({
       env: {
         PORT: String(SOCIAL_PORT),
         ...API_ENV,
-        PUBLIC_LABS: `${API_ENV.PUBLIC_LABS},social,findings`,
+        PUBLIC_LABS: `${API_ENV.PUBLIC_LABS},social,findings,asset_video`,
         CHATBOT_API_BASE_URL: `${process.env.E2E_SURFACE_ORIGIN}/assistant-api`,
         PUBLIC_SOCIAL_MANIFEST_URL: `${process.env.E2E_SURFACE_ORIGIN}/social-surface/manifest.json`,
         PUBLIC_SOCIAL_ORIGINS: process.env.E2E_SURFACE_ORIGIN,
