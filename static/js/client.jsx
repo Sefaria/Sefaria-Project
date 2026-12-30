@@ -7,6 +7,7 @@ import ReactDOM from 'react-dom';
 import DjangoCSRF from './lib/django-csrf';
 const SefariaReact = require('./ReaderApp');
 import * as Sentry from '@sentry/react';
+import { mountLocalHistoryOverlay } from './LocalHistoryOverlay';
 
 $(function () {
   // no_applink (see sefaria/utils/views_utils.py) is a one-hop marker; strip it so a
@@ -55,4 +56,6 @@ $(function () {
     component = React.createElement(SefariaReact[DJANGO_VARS.reactComponentName], DJANGO_VARS.props);
     renderFunc(component, container);
   }
+
+  mountLocalHistoryOverlay(); // Cauldrons and localhost only
 });

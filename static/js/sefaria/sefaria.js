@@ -11,6 +11,7 @@ import Hebrew from './hebrew';
 import Util from './util';
 import $ from './sefariaJquery';
 import { getCsrfToken } from './csrf';
+import { addToLocalHistory } from './localHistory';
 import FilterNode from './FilterNode';
 import { VOICES_MODULE, LIBRARY_MODULE } from '../constants';
 
@@ -3472,6 +3473,7 @@ Sefaria = extend(Sefaria, {
     if (Sefaria._uid) {
       Sefaria._syncHistoryItems(history_item_array, { beacon, askFirstPlace, after });
     } else {
+      addToLocalHistory(history_item_array); // sidebar reads too, which the cookie below leaves out
       // we need to get the heRef for each history item
       const saving = Promise.all(
         history_item_array
