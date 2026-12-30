@@ -12,7 +12,7 @@
  * @feature RTE-066 Reserved ctx parameter
  */
 
-import { CTX_RE, parseReserved, reservedOf, withoutReserved, withReserved } from "./reserved-params";
+import { CTX_RE, parseReserved, reservedOf, splitHref, withoutReserved, withReserved } from "./reserved-params";
 
 export const CTX_PARAM = "ctx";
 
@@ -30,3 +30,28 @@ export const withoutCtx = (href: string): string => withoutReserved(href, ["ctx"
 
 /** The address with `ctx=<value>` last (replacing any it had); a malformed value leaves the address without one. */
 export const withCtx = (href: string, ctx: string | null | undefined): string => withReserved(href, "ctx", ctx);
+
+/** The context of a surface loaded into the reader that the reader's own navigations keep (Sefaria Social's `social.*`), else null. */
+export function socialCtx(href: string): string | null {
+  const ctx = ctxOf(href);
+  return ctx && ctx.startsWith("social.") ? ctx : null;
+}
+
+const isSocialPage = (pathname: string) => pathname === "/social" || pathname.startsWith("/social/");
+
+/**
+ * The search of a reader link with the current Social context added (Sefaria Social spec 066): inside Social, moving to another text,
+ * the library or a topic stays inside Social and, in a live room, in the session. Social's own pages, and links that carry a context
+ * of their own, are left as they are.
+ */
+export function withSocialCtx(to: string, search: Record<string, string> | undefined, current: string | null): Record<string, string> | undefined {
+  if (!current || isSocialPage(to) || (search && CTX_PARAM in search)) return search;
+  return { ...(search ?? {}), [CTX_PARAM]: current };
+}
+
+/** {@link withSocialCtx} for a whole address: `href` in the Social context `from` (an address or a query string) is in, if any. */
+export function keepSocialCtx(href: string, from: string): string {
+  const current = socialCtx(from);
+  if (!current || isSocialPage(splitHref(href).base) || withoutCtx(href) !== href) return href;
+  return withCtx(href, current);
+}

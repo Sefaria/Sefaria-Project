@@ -13,6 +13,8 @@ import { Skeleton } from "~/ui/Skeleton/Skeleton";
 import { ExperimentCard } from "~/ui/ExperimentCard/ExperimentCard";
 import { experimentAnalytics } from "~/lib/analytics";
 import { withNext } from "~/lib/auth/utils";
+import { keepSocialCtx } from "~/lib/reader/ctx";
+import { navigateInApp } from "~/lib/routing/in-app";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { EXPERIMENTS_DESCRIPTION as DESCRIPTION } from "./experiments-head";
 import { catalogueQueryOptions, type Experiment } from "~/lib/experiments/catalogue";
@@ -45,11 +47,12 @@ export function ExperimentsPage() {
     const l = router.history.location;
     return { pathname: l.pathname, href: `${l.pathname}${l.search}${l.hash}` };
   };
-  const signIn = () => void router.navigate({ href: withNext("/login", here().href) });
+  // inside a Sefaria Social room the reader stays in it (lib/routing/in-app.ts)
+  const signIn = () => navigateInApp(router, { href: withNext("/login", here().href) });
   const start = async () => {
     if (!asked) return;
     setStarting(true);
-    const r = await startExperiment(asked, { via: "page", signedIn: !!viewer, uid: viewer?.id ?? null, qc, previous: active, here: here(), navigate: (href) => router.navigate({ href }) });
+    const r = await startExperiment(asked, { via: "page", signedIn: !!viewer, uid: viewer?.id ?? null, qc, previous: active, here: here(), navigate: (href) => router.navigate({ href: keepSocialCtx(href, router.history.location.search) }) });
     setStarting(false);
     setAsked(null);
     if (!r.ok) {

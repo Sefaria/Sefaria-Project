@@ -1,9 +1,11 @@
-import { Link as TanstackLink, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link as TanstackLink, useLocation } from "@tanstack/react-router";
 import { forwardRef, type MouseEvent } from "react";
 import { PUBLIC_CONFIG } from "~/lib/config";
-import { CTX_PARAM, ctxOf } from "~/lib/reader/ctx";
+import { socialCtx, withSocialCtx } from "~/lib/reader/ctx";
 import { browserHost, leavesClient } from "~/lib/routing/django-paths";
+import { loadPage } from "~/lib/routing/in-app";
 import type { LinkProps } from "~/lib/ui-link";
+import { useAppNavigate } from "./useAppNavigate";
 
 /**
  * Must a plain click on this internal href load the page from the server rather than navigate in the app? When the path is one this
@@ -16,27 +18,8 @@ export function fullLoadOnClick(href: string, onClick?: (e: MouseEvent<HTMLAncho
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (!leavesClient(new URL(href, "http://x").pathname, browserHost(), PUBLIC_CONFIG.voicesOrigin)) return;
     e.preventDefault();
-    // inside Social (a live room, a text beside its page), a full page load would end the session: the page opens in a new tab
-    // (Sefaria Social spec 066)
-    if (socialCtx(window.location.search)) window.open(href, "_blank", "noopener");
-    else window.location.assign(href);
+    loadPage(href);
   };
-}
-
-/** The context of a surface loaded into the reader that reader links keep (Sefaria Social's `social.*`), else null. */
-export function socialCtx(search: string): string | null {
-  const ctx = ctxOf(search);
-  return ctx && ctx.startsWith("social.") ? ctx : null;
-}
-
-/**
- * The search of a reader link with the current Social context added (spec 066): inside Social, moving to another text, the library
- * or a topic stays inside Social and, in a live room, in the session. Social's own pages, and links that carry a context of their
- * own, are left as they are.
- */
-export function withSocialCtx(to: string, search: Record<string, string> | undefined, current: string | null): Record<string, string> | undefined {
-  if (!current || to === "/social" || to.startsWith("/social/") || (search && CTX_PARAM in search)) return search;
-  return { ...(search ?? {}), [CTX_PARAM]: current };
 }
 
 const isExternal = (href: string) => /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(href) || href.startsWith("mailto:");
@@ -85,7 +68,7 @@ const InternalRouterLink = forwardRef<HTMLAnchorElement, LinkProps>(function Int
  * through the router; a modified or middle click, a target, or an external address is left to the browser.
  */
 export const VerbatimRouterLink = forwardRef<HTMLAnchorElement, LinkProps>(function VerbatimRouterLink({ href, onClick, children, ...rest }, ref) {
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   const external = isExternal(href) || href.startsWith("#");
   return (
     <a
@@ -95,8 +78,7 @@ export const VerbatimRouterLink = forwardRef<HTMLAnchorElement, LinkProps>(funct
         onClick?.(e);
         if (external || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (rest.target && rest.target !== "_self")) return;
         e.preventDefault();
-        const loc = toRouterLocation(href);
-        void navigate({ to: loc.to as never, search: withSocialCtx(loc.to, loc.search, socialCtx(window.location.search)) as never });
+        navigate(toRouterLocation(href));
       }}
       {...rest}
     >

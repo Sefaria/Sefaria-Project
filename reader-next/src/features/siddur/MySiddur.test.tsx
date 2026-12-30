@@ -16,7 +16,7 @@ import { useMySiddurPanel } from "./MySiddur";
 import { MySiddurSwitchAnnouncer, resetSwitchAnnouncement } from "./switched";
 
 const navigate = vi.fn();
-vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ navigate }) }));
+vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ navigate, history: window }) }));
 
 const KORBANOT = "Siddur Sefard, Weekday Mincha, Korbanot";
 const HERE = "/Siddur_Sefard,_Weekday_Mincha,_Korbanot.3";
@@ -315,6 +315,26 @@ describe("My Siddur: Save to my account, signed out", () => {
     expect(params.get("siddur")).toBe("ashkenaz-koren");
     expect(params.get("next")).toContain("/The_Koren_Shalem_Siddur;_Ashkenaz");
     expect(openInPanel).not.toHaveBeenCalled();
+  });
+  // @feature SHL-079
+  it("in a Social room, the login page and the way back from it stay in the room", async () => {
+    const ROOM = "social.room.abcdefgh";
+    window.history.replaceState(null, "", `${HERE}${HERE.includes("?") ? "&" : "?"}ctx=${ROOM}`);
+    lands({ ref: "Weekday Siddur Chabad", how: "book" });
+    show();
+    await choose("chabad");
+    await userEvent.click(screen.getByTestId("my-siddur-save"));
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(loginNext().get("next")).toBe(`/Weekday_Siddur_Chabad?ctx=${ROOM}`);
+    expect((navigate.mock.calls[0]![0] as { href: string }).href).toMatch(new RegExp(`[?&]ctx=${ROOM}$`));
+  });
+  it("in a Social room, a `book` landing opens the table of contents in the room", async () => {
+    window.history.replaceState(null, "", `${HERE}${HERE.includes("?") ? "&" : "?"}ctx=social.room.abcdefgh`);
+    lands({ ref: "Weekday Siddur Chabad", how: "book" });
+    show();
+    await choose("chabad");
+    await userEvent.click(screen.getByTestId("my-siddur-continue"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ href: "/Weekday_Siddur_Chabad?ctx=social.room.abcdefgh", replace: true }));
   });
   it("a `book` landing comes back to the siddur's table of contents", async () => {
     lands({ ref: "Weekday Siddur Chabad", how: "book" });
