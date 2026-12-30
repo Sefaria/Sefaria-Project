@@ -269,7 +269,7 @@ Then('the page header has the usual text display button', async ({ visitor }) =>
   const my = await mySiddur(visitor);
   await my.waitForReader();
   await expect(my.displaySettingsButton).toBeVisible({ timeout: t(15000) });
-  await expect(my.page.locator('.mySiddurSettingsButton')).toHaveCount(0);
+  await expect(my.settingsButton).toHaveCount(0);
 });
 
 Then('the page header has the siddur settings button', async ({ visitor }) => {
