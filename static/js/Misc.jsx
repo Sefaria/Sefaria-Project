@@ -1640,19 +1640,6 @@ const AiLearnMoreLink = () => {
   );
 };
 
-const AiFeedbackLink = ({ lang }) => {
-  const text = lang === 'english' ? 'Feedback' : 'כתבו לנו';
-  return (
-    <a
-      href={'https://sefaria.formstack.com/forms/ai_feedback_form'}
-      data-anl-event="feedback_click:click"
-      data-anl-text="feedback"
-    >
-      {text}
-    </a>
-  );
-};
-
 const AiInfoTooltip = ({ displayText, variant, size }) => {
   const [showMessage, setShowMessage] = useState(false);
   const iconSrc = `/static/icons/ai-star-${variant}-${size}.svg`;
@@ -1678,17 +1665,6 @@ const AiInfoTooltip = ({ displayText, variant, size }) => {
         <InterfaceText>{displayText}</InterfaceText>
         &nbsp;
         <AiLearnMoreLink />
-      </div>
-      <hr className="ai-info-messages-hr" />
-      <div className="ai-info-last-message">
-        <InterfaceText>
-          <EnglishText>
-            <AiFeedbackLink lang="english" />
-          </EnglishText>
-          <HebrewText>
-            <AiFeedbackLink lang="hebrew" />
-          </HebrewText>
-        </InterfaceText>
       </div>
     </div>
   );

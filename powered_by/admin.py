@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import KEY_DISPLAY_PREFIX, ApiKey, ApiProject, Project
+from .salesforce_queue import queue_salesforce_sync
 
 # The fields an admin may edit inline. The admin form carries each one's value as it was when the page rendered
 # (a hidden "initial-" input), so a save can tell what the admin changed from what merely went stale.
@@ -130,6 +131,20 @@ class ProjectAdmin(admin.ModelAdmin):
                 )
             )
         )
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        queue_salesforce_sync(project_ids=[obj.pk])
+
+    def delete_model(self, request, obj):
+        project_id = obj.pk
+        super().delete_model(request, obj)
+        queue_salesforce_sync(project_ids=[project_id])
+
+    def delete_queryset(self, request, queryset):
+        project_ids = list(queryset.values_list("pk", flat=True))
+        super().delete_queryset(request, queryset)
+        queue_salesforce_sync(project_ids=project_ids)
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
@@ -259,6 +274,12 @@ class ApiProjectAdmin(admin.ModelAdmin):
                 return super().save_model(request, obj, form, change)
         return super().save_model(request, obj, form, change)
 
+    def save_related(self, request, form, formsets, change):
+        # Runs after the project and its keys are saved. A changed owner leaves the previous one with fewer keys.
+        super().save_related(request, form, formsets, change)
+        owner_ids = {form.instance.owner_id, form.initial.get("owner")} - {None}
+        queue_salesforce_sync(user_ids=sorted(owner_ids), project_ids=[form.instance.profile_id])
+
     def get_search_results(self, request, queryset, search_term):
         # Match only the prefix the admin already shows. Searching further into the key would let staff recover it a
         # character at a time by watching whether a project stays in the results.
@@ -278,6 +299,10 @@ class ApiProjectAdmin(admin.ModelAdmin):
             for api_project in locked:
                 api_project.profile = profiles[api_project.profile_id]
                 developer.soft_delete(api_project)
+            queue_salesforce_sync(
+                user_ids=sorted({api_project.owner_id for api_project in locked} - {None}),
+                project_ids=list(profiles),
+            )
         self.message_user(
             request, f"Soft-deleted {queryset.count()} API project(s) and revoked their keys.", messages.SUCCESS
         )

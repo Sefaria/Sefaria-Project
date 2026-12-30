@@ -201,6 +201,22 @@ test.describe('Mobile Reader — document-level scrolling (SC-30249)', () => {
     await pm.onReaderScroll().expectConnectionsOverlayPinnedToBottom();
   });
 
+  for (const { lang, url, side } of [
+    { lang: LANGUAGES.EN, url: GENESIS_1, side: 'right' },
+    { lang: LANGUAGES.HE, url: `${MODULE_URLS.HE.LIBRARY}/Genesis.1`, side: 'left' },
+  ] as const) {
+    test(`MW-026: the X closes the connections overlay (${lang}, sc-48482)`, async ({ context }) => {
+      page = await goToPageWithLang(context, url, lang);
+      pm = new PageManager(page, lang);
+      await hideAllModalsAndPopups(page);
+      await pm.onReaderScroll().waitForSection('Genesis 1');
+      await pm.onReaderScroll().tapSegmentToOpenConnections('Genesis 1:1');
+      await pm.onReaderScroll().expectConnectionsCloseButtonAtHeaderEnd(side);
+      await pm.onReaderScroll().tapConnectionsCloseButton();
+      await pm.onReaderScroll().expectConnectionsClosed();
+    });
+  }
+
   test('MW-019: fixed header and sticky controls stack without covering the text (R3, R4)', async ({ context }) => {
     await openReader(context, GENESIS_1);
     await pm.onReaderScroll().waitForSection('Genesis 1');

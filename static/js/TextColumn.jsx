@@ -1,4 +1,3 @@
-import { LoadingMessage } from './Misc';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import classNames from 'classnames';
@@ -207,7 +206,7 @@ class TextColumn extends Component {
     } else {
       // When a text is first loaded, scroll it down a small amount so that it is
       // possible to scroll up and trigger infinite scroll up. This also hides
-      // "Loading..." div which sit above the text.
+      // the empty space which sits above the text.
       const top = this.scrollPlaceholderHeight;
       this.setScrollTop(top);
     }
@@ -286,11 +285,16 @@ class TextColumn extends Component {
   setScrollTop(targetScrollTop) {
     // targetScrollTop is relative to the top of the textColumn (local frame).
     // The justScrolled flag prevents handleScroll from running when we programmatically scroll.
-    this.justScrolled = true;
+    // When the position doesn't change there is no scroll event, and the flag would block the user's next scroll.
+    const getPosition = () => (this.isWindowScroll() ? window.pageYOffset : this.node.scrollTop);
+    const prevPosition = getPosition();
     if (this.isWindowScroll()) {
       window.scrollTo(0, this.getNodeDocOffsetTop() + targetScrollTop);
     } else {
       this.node.scrollTop = targetScrollTop;
+    }
+    if (getPosition() !== prevPosition) {
+      this.justScrolled = true;
     }
   }
 
@@ -497,12 +501,8 @@ class TextColumn extends Component {
 
     let pre, post, bookTitle;
     if (content.length) {
-      // Add Next and Previous loading indicators
       const first = Sefaria.ref(this.props.srefs[0]);
-      const last = Sefaria.ref(this.props.srefs.slice(-1)[0]);
-      const hasPrev = first && first.prev;
       const noPrev = first && !first.prev; // first is loaded, so we actually know there's nothing prev
-      const hasNext = last && last.next;
 
       bookTitle = noPrev ? (
         <div className="bookMetaDataBox" key="bookTitle">
@@ -515,20 +515,16 @@ class TextColumn extends Component {
         </div>
       ) : null;
 
+      // Empty space above and below the text leaves room to scroll, which triggers the infinite scroll.
+      // The loader itself is shown by the TextRange of the section that is loading.
       pre = this.state.showScrollPlaceholders ? (
         noPrev ? (
           bookTitle
         ) : (
-          <LoadingMessage className="base prev" key={'prev'} />
+          <div className="scrollPlaceholder prev" key="prev" />
         )
       ) : null;
-
-      post =
-        hasNext && this.state.showScrollPlaceholders ? (
-          <LoadingMessage className="base next" key={'next'} />
-        ) : (
-          <LoadingMessage message={' '} heMessage={' '} className="base next final" key={'next'} />
-        );
+      post = <div className="scrollPlaceholder next" key="next" />;
     }
 
     return (
