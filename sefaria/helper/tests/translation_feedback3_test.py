@@ -144,7 +144,7 @@ def test_dashboard_shows_the_highlight(style3_text):
     with patch("sefaria.helper.llm.translation_feedback3.assess_stale_in_background"), \
          patch("reader.views.render_template", _render_plain):
         html = views.translation_feedback3_dashboard(request).content.decode()
-    assert "Translation Feedback 3: Style 3" in html and "<th>Highlight<label" in html
+    assert "Translation Feedback 3: Style 3" in html and "<th class=\"highlightHead\">Highlight<label" in html
     assert "And God saw the <mark>light</mark>, that it was good" in html
     assert "Nothing highlighted" in html and "&lt;i&gt;general&lt;/i&gt;" in html
     assert '<ins class="tf2Ins">radiance</ins>' in html
@@ -155,6 +155,8 @@ def test_dashboard_shows_the_highlight(style3_text):
     assert 'id="tfShowSource"> Source</label>' in html and 'id="tfShowSegment"> Full segment</label>' in html
     assert 'id="tfShowSource" checked' not in html and 'id="tfShowSegment" checked' not in html
     assert '<div class="sourceText" dir="rtl" lang="he">' + SEGMENT_HE + "</div>" in html
+    assert '>Show Source</button>' in html and '>Full Segment</button>' in html  # per-row links
+    assert '<th class="highlightHead">Highlight' in html
     assert '<mark class="tf3Highlight">light</mark>' in html.split('class="segment readerStyle segmentFull"', 1)[1]
     assert "LLM <span class=\"nowrap\">Score" in html and "LLM Assessment" not in html
     assert '<div class="noteFull">Ok.</div>' in html and 'class="noteToggle"' not in html
