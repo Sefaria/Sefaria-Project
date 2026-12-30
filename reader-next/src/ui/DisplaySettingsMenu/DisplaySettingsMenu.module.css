@@ -2,7 +2,7 @@
    1px #ededec rules, 14px Roboto throughout. */
 .menu { display: flex; flex-direction: column; width: 258px; padding: 0; font-size: 14px; color: var(--sefaria-color-text-strong); }
 .languages { padding: 18px 12px 17px; }
-.divider { border: 0; border-top: 1px solid var(--sefaria-color-border-light); margin: 0; }
+.divider { border: 0; border-top: 1px solid var(--border-default); margin: 0; }
 .line { display: flex; align-items: center; justify-content: space-between; min-height: 58px; padding-inline: 20px; }
 .lineLabel { font-size: 14px; }
 .fontSize { display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding-inline: 13px; }
@@ -19,7 +19,7 @@
 .languages { display: flex; flex-direction: column; justify-content: center; height: 140px; padding: 0; box-sizing: border-box; align-items: center; align-self: center; width: 235px; }
 .line { align-self: center; box-sizing: border-box; width: 216px; min-height: 0; height: 57px; padding: 0; }
 .fontSize { align-self: center; width: 230px; min-height: 0; height: 50px; padding: 0; }
-.round { width: auto; height: auto; padding: 1px 6px; background: var(--sefaria-color-surface); }
+.round { width: auto; height: auto; padding: 1px 6px; background: var(--surface-page); }
 .round img { display: block; }
 .round:hover:not(:disabled) { color: inherit; }
 .menu :global([role="switch"]) { align-self: center; width: 216px; padding: 0; min-height: 0; height: 49px; box-sizing: border-box; }
@@ -33,18 +33,18 @@
 .session { align-self: center; box-sizing: border-box; width: 216px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding-block: 10px; }
 .sessionButton, .sessionLink { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; white-space: nowrap; border: 0; background: none; font: inherit; cursor: pointer; }
 .sessionButton { color: var(--sefaria-color-text-strong); }
-.sessionLink { color: var(--sefaria-color-text-secondary); font-size: 13px; padding-inline-start: 18px; }
+.sessionLink { color: var(--text-muted); font-size: 13px; padding-inline-start: 18px; }
 .sessionButton:hover, .sessionLink:hover { text-decoration: underline; }
 .sessionButton:focus-visible, .sessionLink:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 2px; }
 .recordDot { width: 10px; height: 10px; border-radius: 50%; background: var(--sefaria-color-danger); }
 
 /* My Siddur's section (static/css/my-siddur.scss .mySiddurMenu…): a small strong heading over the open siddur's name, with Change on
    the name's first line even when the name wraps; Change's tap area is 44px tall around its text */
-.siddur { box-sizing: border-box; padding: var(--sefaria-space-3) var(--sefaria-space-5); text-align: start; }
-.siddurTitle { margin-bottom: var(--sefaria-space-1); font-size: var(--sefaria-text-sans-small); font-weight: 600; line-height: 1.4; color: var(--sefaria-color-text-on-band); }
-.siddurRow { display: flex; justify-content: space-between; align-items: first baseline; gap: var(--sefaria-space-2); }
-.siddurValue { min-width: 0; font-size: var(--sefaria-text-sans-small); line-height: 1.4; color: var(--sefaria-color-text); }
-.siddurChange { position: relative; flex-shrink: 0; padding: 0 var(--sefaria-space-1); border: none; border-radius: var(--sefaria-radius-lg); background: none; color: var(--sefaria-color-brand); font: inherit; font-size: var(--sefaria-text-sans-small); line-height: 1.4; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.siddur { box-sizing: border-box; padding: var(--spacing-medium) var(--spacing-xlarge); text-align: start; }
+.siddurTitle { margin-bottom: var(--spacing-xsmall); font-size: var(--sefaria-text-sans-small); font-weight: 600; line-height: 1.4; color: var(--text-secondary); }
+.siddurRow { display: flex; justify-content: space-between; align-items: first baseline; gap: var(--spacing-small); }
+.siddurValue { min-width: 0; font-size: var(--sefaria-text-sans-small); line-height: 1.4; color: var(--text-primary); }
+.siddurChange { position: relative; flex-shrink: 0; padding: 0 var(--spacing-xsmall); border: none; border-radius: var(--radius-small); background: none; color: var(--action-primary); font: inherit; font-size: var(--sefaria-text-sans-small); line-height: 1.4; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .siddurChange::before { content: ""; position: absolute; inset: calc((100% - 44px) / 2) 0; }
 .siddurChange:active { color: var(--sefaria-color-brand-hover); }
 @media (hover: hover) {

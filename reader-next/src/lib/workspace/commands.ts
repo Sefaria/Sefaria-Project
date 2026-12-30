@@ -10,6 +10,7 @@ import { urlToRef } from "~/lib/ref/url";
 import { isReaderPath } from "~/lib/reader/paths";
 import { bookTitleOf } from "~/lib/book/book-page";
 import { stringifySearch } from "~/lib/reader/search-serializer";
+import { CTX_PARAM, socialCtx, withSocialCtx } from "~/lib/reader/ctx";
 import type { ReaderSettings } from "~/lib/reader/settings";
 import { leaves } from "~/lib/layout/tree";
 import { EMPTY_WORKSPACE, type PanelId, type Workspace } from "./types";
@@ -156,8 +157,9 @@ export function createWorkspaceCommands(router: WorkspaceRouter, getDefaults: ()
       if (ws.sheet && st.nav === "select" && !st.link) ws = { ...ws, sheet: undefined };
       const enc = encodeWorkspace(ws, getDefaults());
       if (!enc) {
-        // no panels left: the library, as the old client (it showed Browse the Library at /texts)
-        await router.navigate({ to: "/texts", search: {} });
+        // no panels left: the library, as the old client (it showed Browse the Library at /texts);
+        // in a Social room, the room's
+        await router.navigate({ to: "/texts", search: withSocialCtx("/texts", {}, socialCtx(`${CTX_PARAM}=${ws.ctx ?? ""}`)) });
         return;
       }
       await navigateTo(enc, { ...opts, state: { ...opts.state, panelKeys: panelKeysOf(ws) } });

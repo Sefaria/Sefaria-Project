@@ -11,7 +11,7 @@ const IMAGE = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http:
 const CARD = {
   analytics: { position: 0, ai: "human", item_id: "Deuteronomy 34:10-12", content_id: "Deuteronomy", content_type: "Tanakh|Torah" },
   visible: true,
-  color: "var(--sefaria-cat-tanakh)",
+  color: "var(--category-tanakh-teal)",
   href: "/Deuteronomy.34.10-12",
   citation: { en: "Deuteronomy 34:10-12", he: "דברים ל״ד:י׳-י״ב" },
   text: {

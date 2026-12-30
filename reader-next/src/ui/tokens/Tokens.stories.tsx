@@ -7,9 +7,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const CATEGORIES = ["Tanakh", "Commentary", "Mishnah", "Talmud", "Midrash", "Halakhah", "Kabbalah", "Liturgy", "Jewish Thought", "Tosefta", "Chasidut", "Musar", "Responsa", "Second Temple", "Modern Commentary", "Reference", "Targum", "Sheets"];
-const SURFACES = ["surface", "surface-subtle", "surface-muted", "highlight", "highlight-soft", "brand", "link", "danger", "success"];
-const SPACES = [1, 2, 3, 4, 5, 6, 8, 10, 12];
+/** Each category and the token that colours it: Sefaria/design-system's --category-* names, and the reader's own for Sheets. */
+const CATEGORIES: [string, string][] = [
+  ["Tanakh", "--category-tanakh-teal"], ["Commentary", "--category-commentary-blue"], ["Mishnah", "--category-mishnah-blue"],
+  ["Talmud", "--category-talmud-gold"], ["Midrash", "--category-midrash-green"], ["Halakhah", "--category-halakhah-red"],
+  ["Kabbalah", "--category-kabbalah-purple"], ["Liturgy", "--category-liturgy-rose"], ["Jewish Thought", "--category-philosophy-purple"],
+  ["Tosefta", "--category-taanitic-green"], ["Chasidut", "--category-chasidut-green"], ["Musar", "--category-mussar-purple"],
+  ["Responsa", "--category-responsa-red"], ["Second Temple", "--category-apocrypha-pink"], ["Modern Commentary", "--category-modern-works-blue"],
+  ["Reference", "--category-reference-orange"], ["Targum", "--category-essay-links-green"], ["Sheets", "--sefaria-cat-sheets"],
+];
+const SURFACES = ["--surface-page", "--sefaria-color-surface-subtle", "--surface-subtle", "--surface-selected-accent", "--surface-hover-accent", "--action-primary", "--sefaria-color-link", "--feedback-error-text", "--sefaria-color-success"];
+const SPACES = ["--spacing-xsmall", "--spacing-small", "--spacing-medium", "--spacing-large", "--spacing-xlarge", "--spacing-2xlarge", "--sefaria-space-8", "--spacing-5xlarge", "--sefaria-space-12"];
 
 const swatch = { display: "grid", gap: 4, fontSize: 12 } as const;
 
@@ -19,9 +27,9 @@ export const Colors: Story = {
       <section>
         <h3>Category palette</h3>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 12 }}>
-          {CATEGORIES.map((c) => (
+          {CATEGORIES.map(([c, token]) => (
             <div key={c} style={swatch}>
-              <div style={{ height: 40, borderRadius: 6, background: `var(--sefaria-cat-${c.toLowerCase().replace(/ /g, "-")})` }} />
+              <div style={{ height: 40, borderRadius: 6, background: `var(${token})` }} />
               {c}
             </div>
           ))}
@@ -32,7 +40,7 @@ export const Colors: Story = {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 12 }}>
           {SURFACES.map((s) => (
             <div key={s} style={swatch}>
-              <div style={{ height: 40, borderRadius: 6, border: "1px solid var(--sefaria-color-border)", background: `var(--sefaria-color-${s})` }} />
+              <div style={{ height: 40, borderRadius: 6, border: "1px solid var(--sefaria-color-border)", background: `var(${s})` }} />
               {s}
             </div>
           ))}
@@ -62,8 +70,8 @@ export const Spacing: Story = {
     <div style={{ display: "grid", gap: 6 }}>
       {SPACES.map((n) => (
         <div key={n} style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12 }}>
-          <code style={{ width: 110 }}>space-{n}</code>
-          <div style={{ height: 12, width: `var(--sefaria-space-${n})`, background: "var(--sefaria-color-brand)" }} />
+          <code style={{ width: 160 }}>{n}</code>
+          <div style={{ height: 12, width: `var(${n})`, background: "var(--action-primary)" }} />
         </div>
       ))}
     </div>

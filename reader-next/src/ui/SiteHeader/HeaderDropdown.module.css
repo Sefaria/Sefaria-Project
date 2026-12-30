@@ -1,14 +1,14 @@
 /* The header's drop-downs as the old DropdownMenu draws them (static/css/s2.css .headerDropdownMenu .dropdownLinks-menu and
    friends), VERIFIED on sefaria.org /texts at 1280px (2026-10-29): a 200px white card 35px under the icon's top, its end edge on
    the icon's, a 1px 3px shadow, 6px corners; items 16px black, 15px in, with the old first/middle/last spacing. */
-.menu { position: absolute; top: 35px; inset-inline-end: 0; z-index: 1; box-sizing: border-box; width: 200px; min-width: 200px; overflow: hidden; background: var(--sefaria-color-surface); border-radius: 6px; box-shadow: var(--sefaria-shadow-1); font-family: var(--sefaria-font-ui-en); font-size: 16px; line-height: normal; text-align: start; }
+.menu { position: absolute; top: 35px; inset-inline-end: 0; z-index: 1; box-sizing: border-box; width: 200px; min-width: 200px; overflow: hidden; background: var(--surface-page); border-radius: 6px; box-shadow: var(--sefaria-shadow-1); font-family: var(--sefaria-font-ui-en); font-size: 16px; line-height: normal; text-align: start; }
 .menu[lang="he"] { font-family: var(--sefaria-font-ui-he); }
 .options { display: flex; flex-direction: column; }
 .item { display: flex; flex-direction: column; align-items: flex-start; padding-inline: 15px; color: var(--sefaria-color-text-strong); text-decoration: none; cursor: pointer; }
 .item:nth-child(n+2):nth-last-child(n+2) { padding-block: 5px; }
 .item:first-child { padding-block: 10px 5px; }
 .item:last-child { padding-block: 5px 10px; }
-.item:hover { background-color: var(--sefaria-color-highlight); text-decoration: none; }
+.item:hover { background-color: var(--surface-selected-accent); text-decoration: none; }
 .item:not([href]) { cursor: default; }
 .item:not([href]):hover { background-color: transparent; }
 .separator { margin-block: 5px; border-top: 1px solid var(--sefaria-color-border-strong); }
@@ -39,4 +39,4 @@
 .moduleText { padding-inline-start: 10px; }
 /* an action row (a button, not a link: "Report a problem", "Back to the classic reader") looks like the link rows */
 .item.actionItem { box-sizing: border-box; width: 100%; border: none; background: none; font: inherit; text-align: start; cursor: pointer; }
-.item.actionItem:hover { background-color: var(--sefaria-color-highlight); }
+.item.actionItem:hover { background-color: var(--surface-selected-accent); }

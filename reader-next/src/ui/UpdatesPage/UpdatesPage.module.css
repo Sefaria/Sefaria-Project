@@ -35,7 +35,7 @@
 .form input[type="text"] { width: 260px; margin: 5px 0; padding: 5px; }
 .form select { margin: 0 0 0 15px; }
 .textarea { max-width: 100%; box-sizing: border-box; }
-.error { color: var(--sefaria-color-danger); font-size: 90%; }
+.error { color: var(--feedback-error-text); font-size: 90%; }
 
 @media (max-width: 1000px) {
   .page { flex-direction: column; }
