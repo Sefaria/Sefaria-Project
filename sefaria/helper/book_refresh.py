@@ -168,6 +168,8 @@ class Refresh:
     def go(self, expect_present, done_status):
         doc = self.run.doc()
         self.titles, self.expect_present = doc["books"], expect_present
+        if not expect_present:  # after an undo, leave alone a book that is there again, made by someone else
+            self.titles = [t for t in self.titles if not self.run.db.index.find_one({"title": t}, {"_id": 1})]
         self.started = doc.get("refresh_started")
         if not self.started:  # recorded once, so a resume only restarts the pods still left
             self.run.set(refresh_started=datetime.datetime.now(datetime.UTC).replace(tzinfo=None, microsecond=0))
@@ -180,7 +182,8 @@ class Refresh:
             self._restart_outdated(pool)
         self.log("Checking every web pod ...")
         for pod in self.cluster.pods(WEB):
-            self._check(pod)
+            if pod.ready:  # one still starting (a deploy, a scale-up) read the books from Mongo as it started
+                self._check(pod)
         self._check_toc()
         self.caches.restamp()
         failed = self.caches.ban(self.titles)
@@ -241,7 +244,7 @@ class Refresh:
         self.log(f"  {pod.name} " + ("serves" if self.expect_present else "no longer serves") + " the books")
 
     def _sleep(self, seconds):
-        """Sleep, still telling the run record that this job is alive."""
+        """Sleep, still telling the lock that this job is alive."""
         end = time.monotonic() + seconds
         while (left := end - time.monotonic()) > 0:
             self.run.beat()

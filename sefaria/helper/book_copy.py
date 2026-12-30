@@ -16,18 +16,23 @@ This module is plain pymongo: it never loads the library.
 
 import datetime
 import gzip
+import hashlib
+import itertools
 import re
 import tempfile
 from dataclasses import dataclass, field
 
 import bson
 from bson import ObjectId
+from pymongo.errors import DuplicateKeyError
 
 # What may follow a book title in a ref: nothing (whole book), a titled node ("Title, Introduction"),
 # or a section number ("Title 1:2").
 REF_TAIL = r"(?:$|, | \d)"
 
 INSERT_ORDER = ("term", "category", "index", "vstate", "texts", "links", "index_queue")
+# Documents the site writes by itself, and the fields that still show whose they are.
+DERIVED = {"vstate": ("title",), "index_queue": ("ref",)}
 
 # Shared-cache keys a starting process reads instead of building (Library._shared_cache_objects plus
 # the book-title lists). Dropped before the restarts so the first new pod rebuilds them from Mongo.
@@ -48,17 +53,42 @@ SHARED_CACHE_KEYS = (
 )
 
 
+def batched(items, size):
+    items = iter(items)
+    while batch := list(itertools.islice(items, size)):
+        yield batch
+
+
 def title_regex(titles):
     """A regex matching refs in any of `titles`, longest first so a title that is a prefix of another can't win."""
     alternatives = "|".join(re.escape(t) for t in sorted(titles, key=len, reverse=True))
     return f"^(?:{alternatives}){REF_TAIL}"
 
 
-def links_query(title):
-    """Links with a ref in `title`. The plain `^title` prefix is what lets Mongo use the refs index
-    (any `|` in a regex makes it scan every link -- millions); the second regex then keeps only refs
-    that really are this book's, not a longer title starting with it."""
-    return {"$and": [{"refs": {"$regex": "^" + re.escape(title)}}, {"refs": {"$regex": title_regex([title])}}]}
+def refs_query(field, title):
+    """Documents whose `field`, a list of refs, has one in `title`. The plain `^title` prefix is what lets Mongo
+    use the field's index (any `|` in a regex makes it scan e.g. every link -- millions); the second regex then
+    keeps only refs that really are this book's, not a longer title starting with it."""
+    return {"$and": [{field: {"$regex": "^" + re.escape(title)}}, {field: {"$regex": title_regex([title])}}]}
+
+
+def all_titles(schema, term_titles):
+    """Every title of a raw schema and of the nodes in it, in both languages."""
+    return tree_titles(schema, term_titles, "en") | tree_titles(schema, term_titles, "he")
+
+
+def tree_titles(node, term_titles, lang, parents=()):
+    """The titles in `lang` of a raw schema and the nodes in it, as TitledTreeNode.title_dict combines them.
+    `term_titles`: {term name: its titles}, for nodes titled by a shared term."""
+    shared = node.get("sharedTitle")
+    titles = (term_titles.get(shared) if shared else node.get("titles")) or []
+    combined = [t["text"] for t in titles if t["lang"] == lang and t.get("presentation") != "alone"]
+    names = set(parents)
+    if not (parents and node.get("default")):
+        names = {f"{p}, {t}" for p in parents for t in combined} if parents else set(combined)
+    names |= {t["text"] for t in titles if t["lang"] == lang and t.get("presentation") == "alone"}
+    names |= {t["text"] for t in titles if t.get("presentation") == "both"}
+    return names.union(*(tree_titles(child, term_titles, lang, names) for child in node.get("nodes") or []))
 
 
 def ref_book(ref, titles):
@@ -208,19 +238,30 @@ def build_plan(bundle, dst, dest="prod"):
         plan.dropped[title] = reason
         books.pop(title, None)
 
+    # Every title on prod -- of a book or of a section in it, as either may be cited -- and its book.
+    term_titles = {t["name"]: t.get("titles") for t in source["term"]}
+    term_titles.update({t["name"]: t.get("titles") for t in dst.term.find({}, {"name": 1, "titles": 1})})
+    owner, prod_titles = {}, set()
+    for doc in dst.index.find({}, {"title": 1, "schema": 1}):
+        prod_titles.add(doc["title"])
+        owner.update(dict.fromkeys(all_titles(doc.get("schema") or {}, term_titles), doc["title"]))
+    owner.update({t: t for t in prod_titles})
+
     # Anything of the book already on prod, or a title it would collide with.
+    schemas = {d["title"]: d.get("schema") or {} for d in source["index"]}
+    taken = {coll: _taken_ids(dst, coll, source[coll]) for coll in INSERT_ORDER}
+    taken_titles = {d["title"] for c in ("index", "vstate", "texts") for d in source[c] if d["_id"] in taken[c]}
     for title, info in list(books.items()):
-        names = info["titles"]
-        clash = dst.index.find_one(
-            {"$or": [{"title": {"$in": names}}, {"schema.titles.text": {"$in": names}}]}, {"title": 1}
-        )
+        clash = sorted((set(info["titles"]) | all_titles(schemas.get(title, {}), term_titles)) & owner.keys())
         if clash:
-            drop(title, f'index or one of its titles already on {dest} (in "{clash["title"]}")')
+            drop(title, f'already on {dest}: the title "{clash[0]}" (in "{owner[clash[0]]}")')
+        elif title in taken_titles:
+            drop(title, f"already on {dest} under another title (renamed there?): a document has the same _id")
         elif dst.texts.find_one({"title": title}, {"_id": 1}):
             drop(title, f"texts already on {dest}")
         elif dst.vstate.find_one({"title": title}, {"_id": 1}):
             drop(title, f"vstate already on {dest}")
-        elif dst.links.find_one(links_query(title), {"_id": 1}):
+        elif dst.links.find_one(refs_query("refs", title), {"_id": 1}):
             drop(title, f"links already on {dest}")
 
     # Unreleased content (the `unreleased` flag hides it from the public site): publishing is a decision
@@ -253,7 +294,6 @@ def build_plan(bundle, dst, dest="prod"):
 
     # Base texts must be on prod or copied with it. Last of the drop rules: dropping one book, for any
     # reason, can strand another.
-    prod_titles = set(dst.index.distinct("title"))
     changed = True
     while changed:
         changed = False
@@ -276,6 +316,9 @@ def build_plan(bundle, dst, dest="prod"):
     plan.existing_categories = [list(p) for p in sorted(existing)]
     category_docs = {tuple(c["path"]): c for c in source["category"]}
     plan.docs["category"] = [category_docs[tuple(p)] for p in paths if tuple(p) not in existing]
+    for category in plan.docs["category"]:
+        if category["_id"] in taken["category"]:
+            plan.errors.append(f"category {'/'.join(category['path'])}: on {dest} under another path (same _id)")
 
     plan.existing_terms = [t["name"] for t in dst.term.find({"name": {"$in": sorted(term_names)}}, {"name": 1})]
     term_docs = {t["name"]: t for t in source["term"]}
@@ -288,6 +331,8 @@ def build_plan(bundle, dst, dest="prod"):
         clash = dst.term.find_one({"titles.text": {"$in": texts}}, {"name": 1})
         if clash:
             plan.errors.append(f'term {name}: a title is already used by the {dest} term "{clash["name"]}"')
+        elif term["_id"] in taken["term"]:
+            plan.errors.append(f"term {name}: on {dest} under another name (same _id)")
         else:
             plan.docs["term"].append(term)
 
@@ -301,10 +346,6 @@ def build_plan(bundle, dst, dest="prod"):
         plan.skipped_links += [(refs, f"invalid on the cauldron: {err}") for refs, err in books[t].get("bad_links", [])]
     # A ref may cite a book by any of its titles (e.g. an alternate English title), so map every
     # title -- of prod's books and of this copy's, kept or dropped -- to its book's primary title.
-    owner = {}
-    for doc in dst.index.find({}, {"title": 1, "schema.titles.text": 1}):
-        for t in [doc["title"]] + [x["text"] for x in doc.get("schema", {}).get("titles", [])]:
-            owner[t] = doc["title"]
     for title, info in bundle["books"].items():
         for t in [title] + info.get("titles", []):
             owner[t] = title
@@ -319,6 +360,8 @@ def build_plan(bundle, dst, dest="prod"):
             plan.skipped_links.append((link.get("refs"), f"a ref is on neither {dest} nor in this copy"))
         elif dropped & set(owners):
             plan.skipped_links.append((link.get("refs"), "a ref is in a dropped book"))
+        elif link["_id"] in taken["links"]:
+            plan.skipped_links.append((link.get("refs"), f"already on {dest} with other refs (same _id)"))
         elif link.get("unreleased"):
             plan.skipped_links.append((link.get("refs"), "marked unreleased on the cauldron"))
         elif hidden_books_there & set(owners):
@@ -336,15 +379,33 @@ def build_plan(bundle, dst, dest="prod"):
     return plan
 
 
-def execute(plan, dst, record):
-    """Insert in dependency order. `record(collection, ids)` runs before each collection goes in, so however
-    the insert stops, undo knows every id that may be there (deleting one that never went in is a no-op)."""
+def fingerprint(coll, doc):
+    """A hash of the document, to tell later whether it is still exactly what a run inserted."""
+    if coll in DERIVED:  # rewritten by the site itself, and holds no one's work
+        doc = {k: doc.get(k) for k in ("_id", *DERIVED[coll])}
+    return hashlib.sha256(bson.encode(doc)).digest()[:16]
+
+
+def _taken_ids(dst, coll, docs):
+    """The _ids of `docs` that the destination already uses. A cauldron starts as a copy of prod, so e.g. a book
+    renamed on prod since then has one _id and two titles."""
+    ids = [d["_id"] for d in docs]
+    return {d["_id"] for batch in batched(ids, 10_000) for d in dst[coll].find({"_id": {"$in": batch}}, {"_id": 1})}
+
+
+def execute(plan, dst, record, beat=lambda: None):
+    """Insert in dependency order. `record(collection, {_id: fingerprint})` runs before each collection goes in, so
+    however the insert stops, undo knows every document that may be there (one that never went in is a no-op)."""
     if plan.errors:
         raise BookCopyError("the plan has errors; nothing was inserted")
     for coll in INSERT_ORDER:
         if plan.docs[coll]:
-            record(coll, [d["_id"] for d in plan.docs[coll]])
-            dst[coll].insert_many(plan.docs[coll], ordered=True)
+            if _taken_ids(dst, coll, plan.docs[coll]):
+                raise BookCopyError(f"{coll}: an _id was taken since the plan was made")
+            record(coll, {d["_id"]: fingerprint(coll, d) for d in plan.docs[coll]})
+            for batch in batched(plan.docs[coll], 1000):
+                beat()
+                dst[coll].insert_many(batch, ordered=True)
 
 
 def _shared_titles(node, found):
@@ -362,19 +423,33 @@ def _shared_titles(node, found):
 
 @dataclass
 class UndoPlan:
-    blockers: list = field(default_factory=list)  # deleting would break books outside the run
-    warnings: list = field(default_factory=list)  # added to the run's books since; undo would orphan it
-    keep: dict = field(default_factory=dict)  # collection -> ids to leave, as others use them now
+    blockers: list = field(default_factory=list)  # undoing would lose or break work done since; nothing is deleted
+    warnings: list = field(default_factory=list)  # what readers and editors made that cites the run's books
+    keep: dict = field(default_factory=dict)  # collection -> ids to leave: edited since, or others use them now
     kept_names: list = field(default_factory=list)
 
 
+def _changed(dst, coll, fingerprints):
+    """Documents with these _ids that aren't (or are no longer) what the run inserted, without their content."""
+    fields = dict.fromkeys(DERIVED[coll], 1) if coll in DERIVED else None
+    for batch in batched(fingerprints, 1000):
+        for doc in dst[coll].find({"_id": {"$in": batch}}, fields):
+            if fingerprint(coll, doc) != fingerprints[doc["_id"]]:
+                yield {k: doc.get(k) for k in ("_id", "title", "versionTitle", "refs")}
+
+
 def plan_undo(dst, inserted):
-    """What outside this run came to depend on what it inserted (a later run, or an editor's work)."""
+    """What was done on the destination since the run, that deleting its documents would lose or break."""
     plan = UndoPlan()
-    ours = {coll: set(ids) for coll, ids in inserted.items()}
-    titles = {d["title"] for d in dst.index.find({"_id": {"$in": list(ours.get("index", ()))}}, {"title": 1})}
-    categories = list(dst.category.find({"_id": {"$in": list(ours.get("category", ()))}}))
-    terms = list(dst.term.find({"_id": {"$in": list(ours.get("term", ()))}}, {"name": 1}))
+    ours = {coll: inserted.get(coll, {}) for coll in INSERT_ORDER}
+    titles = {d["title"] for d in dst.index.find({"_id": {"$in": list(ours["index"])}}, {"title": 1})}
+    categories = list(dst.category.find({"_id": {"$in": list(ours["category"])}}))
+    terms = list(dst.term.find({"_id": {"$in": list(ours["term"])}}))
+
+    for coll in ("index", "vstate", "texts", "links", "index_queue"):
+        for doc in _changed(dst, coll, ours[coll]):
+            name = " / ".join(str(doc[k]) for k in ("title", "versionTitle", "refs") if doc[k]) or doc["_id"]
+            plan.blockers.append(f"edited since: {name} ({coll})")
 
     used_terms, used_paths = set(), set()
 
@@ -385,7 +460,7 @@ def plan_undo(dst, inserted):
     if terms:
         fields.update({"schema": 1, "alt_structs": 1})
     for index in dst.index.find({}, fields):
-        if index["_id"] in ours.get("index", ()):
+        if index["_id"] in ours["index"]:
             continue
         bases = sorted(titles & set(index.get("base_text_titles") or []))
         if bases:
@@ -393,10 +468,11 @@ def plan_undo(dst, inserted):
         use_path(index.get("categories") or [])
         used_terms.add(index.get("collective_title"))
         _shared_titles([index.get("schema"), index.get("alt_structs")], used_terms)
-    for category in dst.category.find({}, {"path": 1, "sharedTitle": 1}):
-        if category["_id"] not in ours.get("category", ()):
+    for category in dst.category.find({}):
+        if fingerprint("category", category) != ours["category"].get(category["_id"]):  # another's, or edited since
             use_path(category["path"])
             used_terms.add(category.get("sharedTitle"))
+    used_terms |= {t["name"] for t in terms if fingerprint("term", t) != ours["term"][t["_id"]]}  # edited since
 
     kept_categories = [c for c in categories if tuple(c["path"]) in used_paths]
     used_terms |= {c.get("sharedTitle") for c in kept_categories}
@@ -406,28 +482,40 @@ def plan_undo(dst, inserted):
     plan.kept_names += ["term " + t["name"] for t in kept_terms]
 
     for title in sorted(titles):
-        versions = sum(v["_id"] not in ours.get("texts", ()) for v in dst.texts.find({"title": title}, {"_id": 1}))
-        links = sum(x["_id"] not in ours.get("links", ()) for x in dst.links.find(links_query(title), {"_id": 1}))
+        versions = sum(v["_id"] not in ours["texts"] for v in dst.texts.find({"title": title}, {"_id": 1}))
+        links = sum(x["_id"] not in ours["links"] for x in dst.links.find(refs_query("refs", title), {"_id": 1}))
         if versions or links:
-            plan.warnings.append(f"{title}: {versions} versions and {links} links added since would be left orphaned")
+            plan.blockers.append(f"{title}: {versions} versions and {links} links were added since")
+        sheets = dst.sheets.count_documents(refs_query("includedRefs", title))
+        topics = dst.topic_links.count_documents(refs_query("expandedRefs", title))
+        if sheets or topics:
+            plan.warnings.append(
+                f"{title}: {sheets} sheets and {topics} topic links cite it and will point to a missing book"
+            )
     return plan
 
 
-def undo(dst, inserted, keep=None):
+def undo(dst, inserted, keep=None, beat=lambda: None):
     """Delete what `execute` recorded, in reverse order, except the ids in `keep` ({collection: ids}).
-    Returns {collection: deleted}."""
+    Every document is compared with what went in right before it is deleted. Returns {collection: deleted}."""
     counts = {}
     for coll in reversed(INSERT_ORDER):
         kept = set((keep or {}).get(coll, ()))
-        ids = [i for i in inserted.get(coll, []) if i not in kept]
-        if ids:
-            counts[coll] = dst[coll].delete_many({"_id": {"$in": ids}}).deleted_count
+        prints = {i: p for i, p in inserted.get(coll, {}).items() if i not in kept}
+        # What people edit goes one document at a time, so nothing can change between the check and the delete
+        # but in the instant between two calls.
+        for batch in batched(prints, 1000 if coll in ("links", *DERIVED) else 1):
+            beat()
+            changed = list(_changed(dst, coll, {i: prints[i] for i in batch}))
+            if changed:
+                raise BookCopyError(f"{coll} {changed[0]} was edited just now; left as it is. Run the undo again")
+            counts[coll] = counts.get(coll, 0) + dst[coll].delete_many({"_id": {"$in": batch}}).deleted_count
     return counts
 
 
 # --- the run record, in the destination's Mongo: what undo and resume work from ---
 
-RUNS, RUN_IDS = "book_copy_runs", "book_copy_run_ids"
+RUNS, RUN_IDS, LOCKS = "book_copy_runs", "book_copy_run_ids", "book_copy_locks"
 IDS_PER_DOCUMENT = 100_000  # keeps a record of a big copy far below Mongo's 16 MB document limit
 ABANDONED_AFTER = datetime.timedelta(minutes=10)
 
@@ -436,49 +524,77 @@ def now():
     return datetime.datetime.now(datetime.UTC).replace(tzinfo=None)  # as Mongo returns dates: UTC, naive
 
 
-class Run:
-    """One executed copy. `status`: copying -> refreshing copy -> done; undoing -> refreshing undo -> undone."""
+class Lock:
+    """Held by the one job that may change the destination: copy, undo or resume, of any run. Taking it is one
+    atomic write. A job that stopped without releasing it loses it after ABANDONED_AFTER; if that job was only
+    slow, its next `beat`, which comes before every write, stops it."""
 
-    def __init__(self, db, run_id):
-        self.db, self.id = db, run_id
+    def __init__(self, db):
+        self.locks, self.mine = db[LOCKS], {"_id": "book_copy", "holder": ObjectId()}
+        free = {"_id": "book_copy", "$or": [{"beat": None}, {"beat": {"$lt": now() - ABANDONED_AFTER}}]}
+        try:
+            self.locks.update_one(free, {"$set": {"holder": self.mine["holder"], "beat": now()}}, upsert=True)
+        except DuplicateKeyError:  # the lock is there and isn't free
+            raise BookCopyError("another import_books job (copy, undo or resume) is still working; nothing was changed")
+
+    def beat(self):
+        if not self.locks.update_one(self.mine, {"$set": {"beat": now()}}).matched_count:
+            raise BookCopyError("another job took over from this one, which stopped")
+
+    def release(self):
+        self.locks.update_one(self.mine, {"$set": {"beat": None}})
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.release()
+
+
+class Run:
+    """One executed copy. `status`: copying -> refreshing copy -> done; undoing -> refreshing undo -> undone.
+    Without a `lock` it can only be read."""
+
+    def __init__(self, db, run_id, lock=None):
+        self.db, self.id, self.lock = db, run_id, lock
         if not self.doc():
             raise BookCopyError(f"no run {run_id}; list them with import_books --list")
 
     @classmethod
-    def create(cls, db, **fields):
-        unfinished = db[RUNS].find_one({"status": {"$nin": ["done", "undone"]}})
-        if unfinished:
-            raise BookCopyError(
-                f"run {unfinished['_id']} is unfinished ({unfinished['status']}); --resume or --undo it first"
-            )
+    def create(cls, db, lock, **fields):
+        cls.refuse_if_unfinished(db)
         run_id = now().strftime("%Y%m%d-%H%M%S")
-        db[RUNS].insert_one({"_id": run_id, "status": "copying", "beat": now(), **fields})
-        return cls(db, run_id)
+        lock.beat()
+        db[RUNS].insert_one({"_id": run_id, "status": "copying", **fields})
+        return cls(db, run_id, lock)
+
+    @staticmethod
+    def refuse_if_unfinished(db, but=None):
+        """Only one run at a time may be part way; `but` is the run about to be finished or undone."""
+        other = db[RUNS].find_one({"_id": {"$ne": but}, "status": {"$nin": ["done", "undone"]}})
+        if other:
+            raise BookCopyError(f"run {other['_id']} is unfinished ({other['status']}); --resume or --undo it first")
 
     def doc(self):
         return self.db[RUNS].find_one({"_id": self.id})
 
     def set(self, **fields):
-        self.db[RUNS].update_one({"_id": self.id}, {"$set": {"beat": now(), **fields}})
-
-    def record(self, coll, ids):
-        chunks = [ids[i : i + IDS_PER_DOCUMENT] for i in range(0, len(ids), IDS_PER_DOCUMENT)]
-        self.db[RUN_IDS].insert_many([{"run": self.id, "coll": coll, "ids": chunk} for chunk in chunks])
-
-    def inserted(self):
-        result = {}
-        for d in self.db[RUN_IDS].find({"run": self.id}):
-            result.setdefault(d["coll"], []).extend(d["ids"])
-        return result
-
-    def claim(self):
-        """Take over the run, unless another job is still working on it (its beat is recent)."""
-        free = {"$or": [{"beat": None}, {"beat": {"$lt": now() - ABANDONED_AFTER}}]}
-        if not self.db[RUNS].update_one({"_id": self.id, **free}, {"$set": {"beat": now()}}).matched_count:
-            raise BookCopyError(f"another job is still working on run {self.id}")
+        self.beat()
+        self.db[RUNS].update_one({"_id": self.id}, {"$set": fields})
 
     def beat(self):
-        self.set()
+        self.lock.beat()
 
-    def release(self):
-        self.db[RUNS].update_one({"_id": self.id}, {"$set": {"beat": None}})
+    def record(self, coll, fingerprints):
+        """`fingerprints`: {_id: fingerprint} of the documents about to go into `coll`."""
+        self.beat()
+        for chunk in batched(fingerprints.items(), IDS_PER_DOCUMENT):
+            ids, prints = zip(*chunk)
+            self.db[RUN_IDS].insert_one({"run": self.id, "coll": coll, "ids": ids, "fingerprints": prints})
+
+    def inserted(self):
+        """{collection: {_id: fingerprint}}"""
+        result = {}
+        for d in self.db[RUN_IDS].find({"run": self.id}):
+            result.setdefault(d["coll"], {}).update(zip(d["ids"], d["fingerprints"], strict=True))
+        return result

@@ -83,7 +83,7 @@ def dbs():
                 {"path": KEHATI[:2], "sharedTitle": "Modern"},
             ]
         )
-        db.term.insert_one({"name": "Introduction", "titles": [{"text": "Introduction"}]})
+        db.term.insert_one({"name": "Introduction", "titles": [{"lang": "en", "text": "Introduction"}]})
     src.category.insert_one({"path": KEHATI, "sharedTitle": "Kehati"})
     src.term.insert_one({"name": "Kehati", "titles": [{"text": "Kehati"}]})
     src.index.insert_many([_index("Kehati on Mishnah Berakhot", KEHATI), _index("Kehati on Mishnah Peah", KEHATI)])
@@ -210,7 +210,7 @@ def test_links_to_a_selected_book_already_on_the_destination_are_kept(dbs):
     assert GOOD_LINK in [link["_id"] for link in plan.docs["links"]]
 
 
-def test_an_insert_stopped_by_ctrl_c_has_already_recorded_its_ids(dbs):
+def test_an_insert_stopped_by_ctrl_c_has_already_recorded_its_ids(dbs, monkeypatch):
     report, src, dst = dbs
     plan = _plan(report, src, dst)
     inserted = {}
@@ -219,10 +219,11 @@ def test_an_insert_stopped_by_ctrl_c_has_already_recorded_its_ids(dbs):
         def insert_many(self, docs, ordered=True):
             raise KeyboardInterrupt
 
+    monkeypatch.setattr(bc, "_taken_ids", lambda *args: set())
     with pytest.raises(KeyboardInterrupt):
         bc.execute(plan, {"term": Interrupted()}, lambda coll, ids: inserted.__setitem__(coll, ids))
 
-    assert inserted == {"term": [d["_id"] for d in plan.docs["term"]]}
+    assert list(inserted["term"]) == [d["_id"] for d in plan.docs["term"]]
 
 
 @pytest.mark.parametrize(
@@ -343,7 +344,7 @@ def test_undo_keeps_a_term_used_deep_in_another_books_schema(copied):
     assert bc.plan_undo(dst, inserted).kept_names == ["term Kehati"]
 
 
-def test_undo_is_blocked_by_a_later_commentary_and_warns_of_later_additions(copied):
+def test_undo_is_blocked_by_a_later_commentary_and_later_additions(copied):
     dst, inserted = copied
     title = "Kehati on Mishnah Berakhot"
     dst.index.insert_one({**_index("Notes on Kehati", ["Mishnah"]), "base_text_titles": [title]})
@@ -352,11 +353,163 @@ def test_undo_is_blocked_by_a_later_commentary_and_warns_of_later_additions(copi
 
     plan = bc.plan_undo(dst, inserted)
 
-    assert plan.blockers == [f"Notes on Kehati is a commentary on {title}"]
-    assert "1 versions and 1 links" in plan.warnings[0]
+    assert plan.blockers == [
+        f"Notes on Kehati is a commentary on {title}",
+        f"{title}: 1 versions and 1 links were added since",
+    ]
 
 
-# --- the run record ---
+@pytest.mark.parametrize(
+    "collection, change",
+    [
+        ("index", {"title": "Renamed"}),
+        ("index", {"enDesc": "Better description"}),
+        ("texts", {"chapter": [["corrected"]]}),
+        ("links", {"type": "commentary"}),
+    ],
+)
+def test_undo_is_blocked_when_a_copied_document_was_edited(copied, collection, change):
+    dst, inserted = copied
+    _id = next(iter(inserted[collection]))
+    dst[collection].update_one({"_id": _id}, {"$set": change})
+
+    plan = bc.plan_undo(dst, inserted)
+
+    assert any("edited since" in b and f"({collection})" in b for b in plan.blockers)
+    with pytest.raises(bc.BookCopyError, match="edited just now"):  # even if edited after the plan was made
+        bc.undo(dst, inserted)
+    assert dst[collection].find_one({"_id": _id})
+
+
+def test_undo_keeps_an_edited_category_and_term(copied):
+    dst, inserted = copied
+    dst.category.update_one({"path": KEHATI}, {"$set": {"enDesc": "New"}})
+
+    plan = bc.plan_undo(dst, inserted)
+    bc.undo(dst, inserted, plan.keep)
+
+    assert not plan.blockers
+    assert plan.kept_names == ["category " + "/".join(KEHATI), "term Kehati"]
+    assert dst.category.find_one({"path": KEHATI})
+
+
+def test_undo_is_not_blocked_by_what_the_site_rewrites_itself(copied):
+    dst, inserted = copied
+    dst.vstate.update_one({"title": "Kehati on Mishnah Berakhot"}, {"$set": {"content": "recounted"}})
+    dst.index_queue.update_many({}, {"$set": {"generation": 2}})
+
+    plan = bc.plan_undo(dst, inserted)
+    bc.undo(dst, inserted, plan.keep)
+
+    assert not plan.blockers
+    assert dst.vstate.count_documents({}) == dst.index_queue.count_documents({}) == 0
+
+
+def test_undo_warns_of_sheets_and_topics_that_cite_the_book(copied):
+    dst, inserted = copied
+    dst.sheets.insert_one({"id": 1, "includedRefs": ["Kehati on Mishnah Berakhot 1:1"]})
+    dst.topic_links.insert_one({"expandedRefs": ["Kehati on Mishnah Berakhot 1:1:1"]})
+
+    plan = bc.plan_undo(dst, inserted)
+
+    assert "1 sheets and 1 topic links" in plan.warnings[0]
+    assert not plan.blockers
+
+
+# --- _ids: a cauldron starts as a copy of prod, so one document can have changed its title on prod since ---
+
+
+def test_a_book_renamed_on_the_destination_is_dropped_and_survives(dbs):
+    report, src, dst = dbs
+    index = src.index.find_one({"title": "Kehati on Mishnah Berakhot"})
+    dst.index.insert_one({**_index("New Name", KEHATI[:2]), "_id": index["_id"]})
+
+    plan = _plan(report, src, dst)
+
+    assert plan.books == []
+    assert "same _id" in plan.dropped["Kehati on Mishnah Berakhot"]
+
+
+def test_a_link_changed_on_the_destination_is_skipped(dbs):
+    report, src, dst = dbs
+    dst.links.insert_one({"_id": GOOD_LINK, "refs": ["Mishnah Berakhot 1:1", "Mishnah Berakhot 1:2"]})
+
+    plan = _plan(report, src, dst)
+
+    assert plan.books and not plan.docs["links"]
+
+
+@pytest.mark.parametrize(
+    "collection, other", [("category", {"path": ["Elsewhere"]}), ("term", {"name": "Renamed", "titles": []})]
+)
+def test_a_renamed_category_or_term_blocks_the_copy(dbs, collection, other):
+    report, src, dst = dbs
+    ours = src[collection].find_one({"sharedTitle": "Kehati"} if collection == "category" else {"name": "Kehati"})
+    dst[collection].insert_one({**other, "_id": ours["_id"]})
+
+    assert any("same _id" in e for e in _plan(report, src, dst).errors)
+
+
+@pytest.mark.parametrize("collection", ["term", "category", "index", "vstate", "texts", "links"])
+def test_a_document_that_took_an_id_after_the_plan_survives_the_failed_copy_and_its_undo(dbs, collection):
+    report, src, dst = dbs
+    plan, inserted = _plan(report, src, dst), {}
+    theirs = {"_id": plan.docs[collection][0]["_id"], "title": "Theirs", "name": "Theirs", "path": ["X"], "refs": []}
+    dst[collection].insert_one(theirs)
+
+    with pytest.raises(bc.BookCopyError, match="taken since"):
+        bc.execute(plan, dst, inserted.__setitem__)
+    bc.undo(dst, inserted, bc.plan_undo(dst, inserted).keep)
+
+    assert dst[collection].find_one({"_id": theirs["_id"]}) == theirs
+    assert not dst.index.find_one({"title": "Kehati on Mishnah Berakhot"})
+
+
+# --- titles of sections ---
+
+
+def test_tree_titles_are_those_the_library_uses():
+    from sefaria.model.schema import SchemaNode
+
+    def titles(en, he, **kwargs):
+        return [{"lang": lang, "text": t, "primary": True, **kwargs} for lang, t in (("en", en), ("he", he))]
+
+    leaf = {"nodeType": "JaggedArrayNode", "depth": 1, "addressTypes": ["Integer"], "sectionNames": ["Line"]}
+    schema = {
+        "key": "Book",
+        "titles": titles("Book", "ספר"),
+        "nodes": [
+            {**leaf, "key": "default", "default": True},
+            {
+                "key": "Part",
+                "titles": titles("Part", "חלק") + [{"lang": "en", "text": "The Part", "presentation": "alone"}],
+                "nodes": [{**leaf, "key": "Intro", "titles": titles("Intro", "הקדמה")}],
+            },
+        ],
+    }
+    ours = bc.all_titles(schema, {})
+    node = SchemaNode(schema)
+
+    assert ours == set(node.all_tree_titles("en")) | set(node.all_tree_titles("he"))
+    assert {"Book, Part, Intro", "The Part", "The Part, Intro"} <= ours
+
+
+@pytest.mark.parametrize("title", ["Kehati on Mishnah Berakhot", "Kehati on Mishnah Berakhot, Introduction"])
+def test_a_title_of_a_section_on_the_destination_drops_the_book(dbs, title):
+    report, src, dst = dbs
+    src.index.update_one(
+        {"title": "Kehati on Mishnah Berakhot"}, {"$set": {"schema.nodes": [{"sharedTitle": "Introduction"}]}}
+    )
+    other = _index("Other", ["Mishnah"])
+    other["schema"]["nodes"] = [{"titles": [{"lang": "en", "text": title, "presentation": "alone"}]}]
+    dst.index.insert_one(other)
+
+    plan = _plan(report, src, dst)
+
+    assert f'the title "{title}" (in "Other")' in plan.dropped["Kehati on Mishnah Berakhot"]
+
+
+# --- the run record and the lock ---
 
 
 @pytest.fixture
@@ -366,35 +519,50 @@ def db():
 
 def test_a_run_records_ids_in_chunks(db, monkeypatch):
     monkeypatch.setattr(bc, "IDS_PER_DOCUMENT", 2)
-    run, ids = bc.Run.create(db, books=["B"]), [ObjectId() for _ in range(5)]
+    run, prints = bc.Run.create(db, bc.Lock(db), books=["B"]), {ObjectId(): bytes([i]) * 16 for i in range(5)}
 
-    run.record("links", ids)
+    run.record("links", prints)
 
     assert db[bc.RUN_IDS].count_documents({}) == 3
-    assert bc.Run(db, run.id).inserted() == {"links": ids}
+    assert bc.Run(db, run.id).inserted() == {"links": prints}
 
 
 def test_a_new_run_is_refused_while_another_is_unfinished(db):
-    run = bc.Run.create(db, books=["B"])
+    lock = bc.Lock(db)
+    run = bc.Run.create(db, lock, books=["B"])
     with pytest.raises(bc.BookCopyError, match="unfinished"):
-        bc.Run.create(db, books=["C"])
+        bc.Run.create(db, lock, books=["C"])
 
-    db[bc.RUNS].update_one({"_id": run.id}, {"$set": {"_id": run.id, "status": "done"}})
-    db[bc.RUNS].insert_one({"_id": "earlier", "status": "undone"})
     db[bc.RUNS].delete_one({"_id": run.id})  # ids are per second; this test is faster
-    bc.Run.create(db, books=["C"])
+    db[bc.RUNS].insert_many([{"_id": "earlier", "status": "undone"}, {"_id": "later", "status": "done"}])
+    bc.Run.create(db, lock, books=["C"])
 
 
-def test_a_run_can_be_taken_over_only_when_its_job_is_gone(db):
-    run = bc.Run.create(db, books=["B"])
+def test_only_one_job_holds_the_lock(db):
+    first = bc.Lock(db)
     with pytest.raises(bc.BookCopyError, match="still working"):
-        run.claim()
+        bc.Lock(db)
 
-    db[bc.RUNS].update_one({"_id": run.id}, {"$set": {"beat": bc.now() - datetime.timedelta(minutes=11)}})
-    run.claim()  # its job died without a word
+    db[bc.LOCKS].update_one({}, {"$set": {"beat": bc.now() - datetime.timedelta(minutes=11)}})
+    second = bc.Lock(db)  # the first job died without a word
+    with pytest.raises(bc.BookCopyError, match="took over"):
+        first.beat()  # or it was only slow: it must stop
+    first.release()  # which doesn't free the second's
+    with pytest.raises(bc.BookCopyError, match="still working"):
+        bc.Lock(db)
 
-    run.release()
-    run.claim()  # its job stopped and said so
+    second.release()
+    bc.Lock(db)
+
+
+def test_a_job_that_lost_the_lock_deletes_nothing_more(copied):
+    dst, inserted = copied
+    lock = bc.Lock(dst)
+    dst[bc.LOCKS].update_one({}, {"$set": {"holder": "another"}})
+
+    with pytest.raises(bc.BookCopyError, match="took over"):
+        bc.undo(dst, inserted, beat=lock.beat)
+    assert dst.links.count_documents({}) == 1
 
 
 # --- the refresh, over a fake cluster ---
@@ -451,7 +619,7 @@ def pods_answer(monkeypatch):
 
 def _refresh(db, pools=None, pod_age_hours=2, toc_results=()):
     """A refresh that began an hour ago, so pods older than that are still to restart."""
-    run = bc.Run.create(db, books=["B"])
+    run = bc.Run.create(db, bc.Lock(db), books=["B"])
     run.set(refresh_started=bc.now() - datetime.timedelta(hours=1))
     cluster = _FakeCluster(
         pools or {"web": 2, "name": 1, "tasks": 2}, bc.now() - datetime.timedelta(hours=pod_age_hours)
@@ -506,6 +674,27 @@ def test_a_pod_that_doesnt_serve_the_books_stops_the_restarts(db, pods_answer):
     with pytest.raises(bc.BookCopyError, match="No more pods restarted"):
         refresh.go(expect_present=True, done_status="done")
     assert cluster.deleted == ["web-0"]
+
+
+def test_a_pod_still_starting_doesnt_stop_the_refresh(db, monkeypatch, pods_answer):
+    run, cluster, _, refresh = _refresh(db, pod_age_hours=0)
+    cluster.pools["web"].append(br.Pod("web-new", False, bc.now(), None))
+    asked = []
+    monkeypatch.setattr(br, "wrong_in_pod", lambda ip, *args: asked.append(ip) or [])
+
+    refresh.go(expect_present=True, done_status="done")
+
+    assert asked == ["ip", "ip"]
+    assert run.doc()["status"] == "done"
+
+
+def test_after_an_undo_a_book_made_again_by_someone_else_is_left_alone(db, pods_answer):
+    db.index.insert_one({"title": "B"})
+    _, _, _, refresh = _refresh(db)
+
+    refresh.go(expect_present=False, done_status="undone")
+
+    assert refresh.titles == []
 
 
 # --- the import command, end to end but for the cluster and the caches ---
@@ -572,7 +761,8 @@ def test_import_then_undo(importer):
     run(path, "--execute")
 
     record = dst[bc.RUNS].find_one()
-    assert (record["status"], record["beat"]) == ("done", None)
+    assert record["status"] == "done"
+    assert dst[bc.LOCKS].find_one()["beat"] is None  # released
     assert dst.index.find_one({"title": "Kehati on Mishnah Berakhot"})
 
     assert "nothing was deleted" in run("--undo", record["_id"])
@@ -581,6 +771,36 @@ def test_import_then_undo(importer):
     run("--undo", record["_id"], "--execute")
     assert {c: dst[c].count_documents({}) for c in bc.INSERT_ORDER} == before
     assert "undone" in run("--list")
+
+
+def test_an_undo_that_would_lose_work_deletes_nothing(importer):
+    run, path, dst = importer
+    run(path, "--execute")
+    dst.texts.update_one({"title": "Kehati on Mishnah Berakhot"}, {"$set": {"chapter": ["corrected"]}})
+    after_edit = {c: list(dst[c].find()) for c in bc.INSERT_ORDER}
+    record = dst[bc.RUNS].find_one()
+
+    for args in ([], ["--execute"]):
+        with pytest.raises(CommandError, match="nothing was deleted"):
+            run("--undo", record["_id"], *args)
+
+    assert {c: list(dst[c].find()) for c in bc.INSERT_ORDER} == after_edit
+    assert dst[bc.RUNS].find_one()["status"] == "done"
+
+
+@pytest.mark.parametrize("action", ["--undo", "--resume", "copy"])
+def test_nothing_runs_beside_another_job_or_an_unfinished_run(importer, action):
+    run, path, dst = importer
+    dst[bc.RUNS].insert_one({"_id": "old", "status": "done", "source": "x", "books": ["Old"]})
+    args = [path, "--execute"] if action == "copy" else [action, "old"] + ["--execute"] * (action == "--undo")
+
+    with bc.Lock(dst), pytest.raises(CommandError, match="still working"):
+        run(*args)
+    dst[bc.RUNS].insert_one({"_id": "new", "status": "refreshing copy", "source": "x", "books": ["New"]})
+    with pytest.raises(CommandError, match="run new is unfinished"):
+        run(*args)
+
+    assert dst[bc.RUNS].find_one({"_id": "old"})["status"] == "done"
 
 
 def test_a_run_that_stopped_during_the_restarts_can_be_resumed(importer, pods_answer):

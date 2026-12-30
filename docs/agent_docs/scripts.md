@@ -98,11 +98,14 @@ delete pods.
 - **Export** (`sefaria/helper/book_export.py`, ORM): validates the books, their versions and link refs, and
   lists what they need (terms, categories, author topics, base texts).
 - **Plan** (`sefaria/helper/book_copy.py`, plain pymongo): a book is dropped if any of it is already on the
-  destination, a title collides, its base text or an author topic is missing, or it (or its category, a version
+  destination, one of its titles or its sections' titles collides, its base text or an author topic is missing, or it (or its category, a version
   or its base text) is marked `unreleased`. Terms and categories already there are skipped, and so are links
   whose other ref is nowhere. The dry run stops here.
-- **Insert**: raw documents, plus search-queue items. The run and every id are recorded first, in the
-  destination's Mongo (`book_copy_runs`, `book_copy_run_ids`), so anyone can undo or resume it.
+  Also dropped: a book whose document has an `_id` the destination already uses (a cauldron starts as a copy of
+  prod, so that is a book renamed on prod since).
+- **Insert**: raw documents, plus search-queue items. The run, and the `_id` and a hash of every document, are
+  recorded first, in the destination's Mongo (`book_copy_runs`, `book_copy_run_ids`), so anyone can undo or
+  resume it. Only one copy, undo or resume works at a time (`book_copy_locks`).
 - **Refresh** (`sefaria/helper/book_refresh.py`), with no cache bump: drops the shared-cache keys a starting
   process reads; restarts the web pods one at a time (each checked to serve the books, then 10 minutes to warm
   up), then the autocomplete (`name`) and Celery (`tasks`, `find-refs`) pods; checks the shared TOC; re-stamps
@@ -113,9 +116,12 @@ links. Don't call `library.rebuild()` in this code: it bumps `index_map`, the fl
 sleeping (scaled-to-zero) cauldron may need waking first: open its URL. Not copied: topic links, marked-up
 chunks, manuscripts, history.
 
-`--undo` keeps terms and categories that other books use by then, refuses if another book is a commentary on one
-of the run's books, and warns about versions and links added since. It does not remove segments the search cron
-already indexed; they drop out at the next full search rebuild.
+`--undo` deletes only documents that are still exactly what the run inserted. It deletes nothing at all, and lists
+why, if a book, version or link of the run was edited since, versions or links were added to its books, or another
+book is a commentary on one of them. To remove such a book anyway, delete it on the site, then undo. It keeps terms
+and categories that were edited or that other books use by then, and warns about sheets and topic links that cite
+the books. It does not remove segments the search cron already indexed; they drop out at the next full search
+rebuild.
 
 ## Common Patterns
 

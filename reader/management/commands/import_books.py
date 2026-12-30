@@ -45,7 +45,7 @@ class Command(BaseCommand):
         from sefaria.system.database import db
 
         self.db, self.env = db, os.environ.get("ENV_NAME", "local")
-        # So a deleted or evicted job still releases its run.
+        # So a deleted or evicted job still releases the lock.
         signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))
         try:
             if options["list"]:
@@ -78,74 +78,84 @@ class Command(BaseCommand):
 
     def copy(self, file, execute):
         bundle = book_copy.read_bundle(file)
+        if not execute:
+            self.plan_copy(bundle)
+            self.log(f"Dry run: nothing was inserted. To insert exactly this:{self.command(f'{file} --execute')}")
+            return
+        if not self.db.client.admin.command("hello").get("isWritablePrimary"):
+            raise book_copy.BookCopyError("Mongo is not a writable primary here; nothing was inserted")
+        refresher = self.refresher()
+        with book_copy.Lock(self.db) as lock:
+            plan = self.plan_copy(bundle)
+            dropped = list(map(list, plan.dropped.items()))
+            run = book_copy.Run.create(
+                self.db, lock, source=bundle["source"], file=file, books=plan.books, dropped=dropped
+            )
+            self.log(f"Run {run.id}")
+            try:
+                book_copy.execute(plan, self.db, run.record, run.beat)
+            except Exception as e:
+                raise book_copy.BookCopyError(f"insert failed: {e}. Remove what went in: --undo {run.id} --execute")
+            run.set(status="refreshing copy")
+            refresher(run).go(expect_present=True, done_status="done")
+        self.log(f"Done. If the books look wrong on the site:{self.command(f'--undo {run.id}')}")
+
+    def plan_copy(self, bundle):
         plan = book_copy.build_plan(bundle, self.db, dest=self.env)
         self.log(plan.summary())
         if plan.errors:
             raise book_copy.BookCopyError("fix the errors above first; nothing was inserted")
         if not plan.books:
             raise book_copy.BookCopyError("nothing to copy")
-        if not execute:
-            self.log(f"Dry run: nothing was inserted. To insert exactly this:{self.command(f'{file} --execute')}")
-            return
-        if not self.db.client.admin.command("hello").get("isWritablePrimary"):
-            raise book_copy.BookCopyError("Mongo is not a writable primary here; nothing was inserted")
-        refresher = self.refresher()
-        run = book_copy.Run.create(
-            self.db, source=bundle["source"], file=file, books=plan.books, dropped=list(map(list, plan.dropped.items()))
-        )
-        self.log(f"Run {run.id}")
-        try:
-            try:
-                book_copy.execute(plan, self.db, run.record)
-            except Exception as e:
-                raise book_copy.BookCopyError(f"insert failed: {e}. Remove what went in: --undo {run.id} --execute")
-            run.set(status="refreshing copy")
-            refresher(run).go(expect_present=True, done_status="done")
-        finally:
-            run.release()
-        self.log(f"Done. If the books look wrong on the site:{self.command(f'--undo {run.id}')}")
+        return plan
 
     def undo(self, run_id, execute):
-        run = book_copy.Run(self.db, run_id)
-        if run.doc()["status"] in ("undone", "refreshing undo"):
-            raise book_copy.BookCopyError(f"run {run_id} is {run.doc()['status']}")
-        inserted = run.inserted()
-        plan = book_copy.plan_undo(self.db, inserted)
-        if plan.blockers:
-            blockers = "\n  ".join(plan.blockers)
-            raise book_copy.BookCopyError(f"undoing would break books outside this run; nothing deleted:\n  {blockers}")
-        for warning in plan.warnings:
-            self.log(f"WARNING {warning}")
-        if plan.kept_names:
-            self.log(f"keeping, used outside this run: {', '.join(plan.kept_names)}")
-        self.log(f"to delete: { {coll: len(ids) - len(plan.keep.get(coll, [])) for coll, ids in inserted.items()} }")
         if not execute:
+            self.plan_undo(book_copy.Run(self.db, run_id))
             self.log(f"Dry run: nothing was deleted. To delete these:{self.command(f'--undo {run_id} --execute')}")
             return
         refresher = self.refresher()
-        run.claim()
-        try:
+        with book_copy.Lock(self.db) as lock:
+            run = book_copy.Run(self.db, run_id, lock)
+            inserted, plan = self.plan_undo(run)
             # refresh_started: pods the copy restarted hold the books too, so every pod restarts again.
             run.set(status="undoing", refresh_started=None)
-            self.log(f"deleted: {book_copy.undo(self.db, inserted, plan.keep)}")
+            self.log(f"deleted: {book_copy.undo(self.db, inserted, plan.keep, run.beat)}")
             run.set(status="refreshing undo")
             refresher(run).go(expect_present=False, done_status="undone")
-        finally:
-            run.release()
         self.log("Undone. Segments the search cron already indexed drop out at the next full search rebuild.")
 
-    def resume(self, run_id):
-        run = book_copy.Run(self.db, run_id)
+    def plan_undo(self, run):
+        """(what the run inserted, the undo plan), or an error if undoing isn't safe."""
+        book_copy.Run.refuse_if_unfinished(self.db, but=run.id)
         status = run.doc()["status"]
-        if status in ("copying", "undoing"):
-            raise book_copy.BookCopyError(f"it stopped while {status}; run --undo {run_id} --execute")
-        if status not in ("refreshing copy", "refreshing undo"):
-            raise book_copy.BookCopyError(f"nothing to resume: the run is {status}")
+        if status in ("undone", "refreshing undo"):
+            raise book_copy.BookCopyError(f"run {run.id} is {status}")
+        inserted = run.inserted()
+        plan = book_copy.plan_undo(self.db, inserted)
+        for warning in plan.warnings:
+            self.log(f"WARNING {warning}")
+        if plan.blockers:
+            shown = "\n  ".join(plan.blockers[:50])
+            raise book_copy.BookCopyError(
+                f"nothing was deleted: undoing would lose or break work done since the copy "
+                f"({len(plan.blockers)}):\n  {shown}\nTo remove such a book anyway, delete it on the site, then undo."
+            )
+        if plan.kept_names:
+            self.log(f"keeping, edited since or used outside this run: {', '.join(plan.kept_names)}")
+        self.log(f"to delete: { {coll: len(ids) - len(plan.keep.get(coll, [])) for coll, ids in inserted.items()} }")
+        return inserted, plan
+
+    def resume(self, run_id):
         refresher = self.refresher()
-        run.claim()
-        try:
+        with book_copy.Lock(self.db) as lock:
+            book_copy.Run.refuse_if_unfinished(self.db, but=run_id)
+            run = book_copy.Run(self.db, run_id, lock)
+            status = run.doc()["status"]
+            if status in ("copying", "undoing"):
+                raise book_copy.BookCopyError(f"it stopped while {status}; run --undo {run_id} --execute")
+            if status not in ("refreshing copy", "refreshing undo"):
+                raise book_copy.BookCopyError(f"nothing to resume: the run is {status}")
             copied = status == "refreshing copy"
             refresher(run).go(expect_present=copied, done_status="done" if copied else "undone")
-        finally:
-            run.release()
         self.log("Done.")
