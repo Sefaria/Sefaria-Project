@@ -1,11 +1,11 @@
 .entry { padding-block: var(--spacing-large); cursor: default; }
-.headline { font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-large, 1.25rem); color: var(--text-primary); margin-block-end: var(--spacing-small); }
+.headline { font-family: var(--global-font-family-serif-en); font-size: var(--sefaria-text-serif-large, 1.25rem); color: var(--text-primary); margin-block-end: var(--spacing-small); }
 .headlineLink { color: inherit; text-decoration: none; }
 .headlineLink:hover { text-decoration: underline; }
-.headword { font-family: var(--sefaria-font-text-he); }
-.morphology, .lang { font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-body); }
+.headword { font-family: var(--global-font-family-serif-he); }
+.morphology, .lang { font-family: var(--global-font-family-serif-en); font-size: var(--sefaria-text-serif-body); }
 .langRef { font-style: italic; }
-.definition { font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-body); line-height: 1.5; color: var(--text-primary); }
+.definition { font-family: var(--global-font-family-serif-en); font-size: var(--sefaria-text-serif-body); line-height: 1.5; color: var(--text-primary); }
 .senses { margin: 0; padding-inline-start: 1.4em; }
 .senses .senses { margin-block-start: var(--spacing-xsmall); }
 .sense { margin-block-end: var(--spacing-xsmall); }
@@ -14,6 +14,6 @@
 .bdbSense .bdbSense { margin-inline-start: 1em; }
 .definition a { color: inherit; font-weight: 600; text-decoration: none; }
 .definition a:hover { text-decoration: underline; }
-.attribution { margin-block-start: var(--spacing-small); font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-caption); font-weight: 600; color: var(--sefaria-color-text-muted); line-height: 1.5; }
+.attribution { margin-block-start: var(--spacing-small); font-family: var(--global-font-family-sans-en); font-size: var(--sefaria-text-caption); font-weight: 600; color: var(--sefaria-color-text-muted); line-height: 1.5; }
 .attribution a { color: inherit; text-decoration: none; display: block; }
 .attribution a:hover { text-decoration: underline; }

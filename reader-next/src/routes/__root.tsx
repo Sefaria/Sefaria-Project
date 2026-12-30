@@ -67,6 +67,9 @@ import robotoLatin from "@fontsource/roboto/files/roboto-latin-400-normal.woff2?
 import heeboHebrewBold from "@fontsource/heebo/files/heebo-hebrew-700-normal.woff2?url";
 // Hebrew verse numbers (and the Hebrew interface) are Heebo 400: on screen at first paint
 import heeboHebrew from "@fontsource/heebo/files/heebo-hebrew-400-normal.woff2?url";
+// the same files the design system's fonts.css names, so the preload and the face are one download
+import taameyFrank from "@sefaria/design-system/fonts/taamey-frank/TaameyFrankCLM-Medium.ttf?url";
+import taameyFrankBold from "@sefaria/design-system/fonts/taamey-frank/TaameyFrankCLM-Bold.ttf?url";
 
 /** Reader settings and interface language from a cookie string (same names as the old site); `diaspora` as decided for this visit. */
 const prefsFromCookies = (header: string, diaspora: boolean, host?: string) => {
@@ -147,9 +150,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://use.typekit.net", crossOrigin: "anonymous" as const },
       ...[GARAMOND_FILES.regular, GARAMOND_FILES.italic, GARAMOND_FILES.bold].map((href) => ({ rel: "preload", href, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const })),
       { rel: "stylesheet", href: TYPEKIT_CSS },
-      { rel: "preload", href: "/fonts/Taamey-Frank/TaameyFrankCLM-Medium.ttf", as: "font", type: "font/ttf", crossOrigin: "anonymous" },
+      { rel: "preload", href: taameyFrank, as: "font", type: "font/ttf", crossOrigin: "anonymous" },
       // Talmud's bold opening words are Taamey Frank Bold: arriving late it would re-wrap the text under the reader
-      { rel: "preload", href: "/fonts/Taamey-Frank/TaameyFrankCLM-Bold.ttf", as: "font", type: "font/ttf", crossOrigin: "anonymous" },
+      { rel: "preload", href: taameyFrankBold, as: "font", type: "font/ttf", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: fonts },
       { rel: "stylesheet", href: dsCore },
       { rel: "stylesheet", href: dsSemantic },

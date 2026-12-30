@@ -1,4 +1,4 @@
 .view { padding-block: var(--spacing-large); }
 .search { margin-block-end: 12px; }
 .results { margin-block-start: var(--spacing-large); }
-.message { margin: var(--spacing-2xlarge) 0; font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); color: var(--text-muted); }
+.message { margin: var(--spacing-2xlarge) 0; font-family: var(--global-font-family-sans-en); font-size: var(--sefaria-text-sans-small); color: var(--text-muted); }

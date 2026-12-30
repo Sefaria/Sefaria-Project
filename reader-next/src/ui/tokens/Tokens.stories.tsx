@@ -53,14 +53,14 @@ export const Colors: Story = {
 export const Typography: Story = {
   render: () => (
     <div style={{ display: "grid", gap: 16, maxWidth: 640 }}>
-      <div style={{ fontFamily: "var(--sefaria-font-text-en)", fontSize: "var(--sefaria-reader-body-en)" }}>
+      <div style={{ fontFamily: "var(--global-font-family-serif-en)", fontSize: "var(--sefaria-reader-body-en)" }}>
         English text face: When God began to create heaven and earth
       </div>
-      <div lang="he" dir="rtl" style={{ fontFamily: "var(--sefaria-font-text-he)", fontSize: "calc(var(--sefaria-reader-body-en) * var(--sefaria-reader-body-he-ratio))" }}>
+      <div lang="he" dir="rtl" style={{ fontFamily: "var(--global-font-family-serif-he)", fontSize: "calc(var(--sefaria-reader-body-en) * var(--sefaria-reader-body-he-ratio))" }}>
         בְּרֵאשִׁית בָּרָא אֱלֹהִים אֵת הַשָּׁמַיִם וְאֵת הָאָרֶץ
       </div>
-      <div style={{ fontFamily: "var(--sefaria-font-ui-en)" }}>UI sans (English): Texts · Topics · Donate</div>
-      <div lang="he" dir="rtl" style={{ fontFamily: "var(--sefaria-font-ui-he)" }}>ממשק (עברית): מקורות · נושאים · תרומה</div>
+      <div style={{ fontFamily: "var(--global-font-family-sans-en)" }}>UI sans (English): Texts · Topics · Donate</div>
+      <div lang="he" dir="rtl" style={{ fontFamily: "var(--global-font-family-sans-he)" }}>ממשק (עברית): מקורות · נושאים · תרומה</div>
     </div>
   ),
 };
