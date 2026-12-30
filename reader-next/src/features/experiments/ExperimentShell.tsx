@@ -28,6 +28,8 @@ import { CATALOGUE_REFETCH_MS, catalogueQueryOptions, enterable, findExperiment,
 import { clearExperimentCookie, setExperimentCookie } from "~/lib/experiments/cookie";
 import { ejectExperiment } from "~/lib/experiments/eject";
 import { tryLinkOf, withoutTryLink } from "~/lib/experiments/param";
+import { keepSocialCtx } from "~/lib/reader/ctx";
+import { navigateInApp } from "~/lib/routing/in-app";
 import { useViewer } from "~/features/auth/viewer";
 import { optedIn } from "~/features/shell/reader-choice";
 import { hasSocialCookie } from "~/features/shell/social-optin";
@@ -199,7 +201,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
   /** Drop `exp` and stay where the browser would be without it. */
   const leaveLink = useCallback(() => {
     const to = withoutTryLink(href());
-    if (routedHere(document.cookie)) void router.navigate({ href: to, replace: true });
+    if (routedHere(document.cookie)) navigateInApp(router, { href: to, replace: true });
     else window.location.replace(to);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
@@ -219,7 +221,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
     if (!linkSlug) return;
     if (linkSlug === active) {
       // already in it: the link has done its work
-      void router.navigate({ href: withoutTryLink(href()), replace: true });
+      navigateInApp(router, { href: withoutTryLink(href()), replace: true });
       return;
     }
     if (linkQ.isError || (linkQ.data && !sheet)) {
@@ -251,10 +253,11 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
     storeActiveSlug(qc, sheet.slug);
     const l = router.history.location;
     const to = isReaderPath(l.pathname) || !sheet.startPath ? withoutTryLink(href()) : sheet.startPath;
-    void router.navigate({ href: to, replace: true }).finally(() => setStarting(false));
+    // inside a Sefaria Social room the reader stays in it, at the start page too (lib/routing/in-app.ts)
+    void router.navigate({ href: keepSocialCtx(to, l.search), replace: true }).finally(() => setStarting(false));
   };
 
-  const signIn = () => void router.navigate({ href: withNext("/login", href()) });
+  const signIn = () => navigateInApp(router, { href: withNext("/login", href()) });
 
   const replacing = sheet && active ? (state.title ?? { en: active, he: active }) : null;
   const float = phone && reading && scrolled ? (expanded ? "bar" : "pill") : undefined;
