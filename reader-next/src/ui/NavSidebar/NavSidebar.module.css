@@ -20,11 +20,11 @@
 .link a { color: var(--sefaria-color-text-dark-grey); text-decoration: none; }
 .link a:hover { text-decoration: underline; }
 .icon { width: 18px; height: 18px; margin-block-start: -4px; margin-inline-end: 10px; vertical-align: middle; }
-.ref { font-family: var(--sefaria-font-text-en); font-size: 18px; }
+.ref { font-family: var(--global-font-family-serif-en); font-size: 18px; }
 .ref a { color: var(--sefaria-color-text-strong); }
-.ref[lang="he"], .ref :lang(he) { font-family: var(--sefaria-font-text-he); }
+.ref[lang="he"], .ref :lang(he) { font-family: var(--global-font-family-serif-he); }
 /* the translations list: 18px serif, black, "•" between */
-.langs { display: flex; flex-wrap: wrap; margin-block-start: 6px; font-family: var(--sefaria-font-text-en); font-size: 18px; }
+.langs { display: flex; flex-wrap: wrap; margin-block-start: 6px; font-family: var(--global-font-family-serif-en); font-size: 18px; }
 .langs ul { display: flex; flex-wrap: wrap; margin: 16px 0 0; padding: 0; list-style: none; }
 .langs li { display: inline; }
 .langs li::after { content: "\2022"; margin: 0 5px; white-space: pre; color: var(--sefaria-color-text-dark-grey); }
@@ -59,6 +59,6 @@
 /* AboutTranslatedText: the title in the interface's font whatever its language (the old .int-en / .int-he span), the text bare in the
    module's sans font in either interface (Roboto in the Hebrew interface too; VERIFIED /translations/de, 2026-11-04) */
 .title .bareTitle { font-family: inherit; }
-.module .bareText { font-family: var(--sefaria-font-ui-en); }
+.module .bareText { font-family: var(--global-font-family-sans-en); }
 /* …and its language span keeps that font: base.css's :lang(yi) would make Yiddish Heebo (taller lines than the old Roboto text) */
 .bareText > [lang] { font-family: inherit; }

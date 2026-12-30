@@ -112,15 +112,6 @@
   --sefaria-cat-sheets: #18345d;
   --sefaria-cat-default: #7f85a9;
 
-  /* ── Typography: families ─────────────────────────── */
-  --sefaria-font-ui-en: "Roboto", "Helvetica Neue", Helvetica, sans-serif;
-  --sefaria-font-ui-he: "Heebo", "Roboto", sans-serif;
-  /* as the old --english-serif-font-family (static/css/fonts.css): Hebrew letters inside English text are Taamey Frank */
-  --sefaria-font-text-en: "Cardo", "Meltho", "adobe-garamond-pro", "Taamey Frank", "Crimson Text", Georgia, "Times New Roman", serif;
-  --sefaria-font-text-he: "Noto Color Emoji", "Taamey Frank", "Cardo", "adobe-garamond-pro", "Crimson Text", "Times New Roman", serif;
-  --sefaria-font-secondary-en: "Miriam Libre", var(--sefaria-font-ui-en);
-  --sefaria-font-secondary-he: "Miriam Libre", var(--sefaria-font-ui-he);
-
   /* ── Typography: scale (px values from the old named scale) ── */
   --sefaria-text-serif-h1: 48px;
   --sefaria-text-serif-h2: 30px;

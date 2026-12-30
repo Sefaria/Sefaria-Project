@@ -5,20 +5,20 @@
 .row:first-child { padding-block-start: 0; border-block-start: none; }
 
 .heading { display: flex; align-items: flex-start; margin-block-end: 10px; }
-.title { margin: 0; max-inline-size: max-content; font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-h3); font-weight: 400; line-height: 29px; color: var(--sefaria-color-text-strong); }
-.title a { font-family: var(--sefaria-font-text-en); color: inherit; text-decoration: none; }
+.title { margin: 0; max-inline-size: max-content; font-family: var(--global-font-family-serif-en); font-size: var(--sefaria-text-serif-h3); font-weight: 400; line-height: 29px; color: var(--sefaria-color-text-strong); }
+.title a { font-family: var(--global-font-family-serif-en); color: inherit; text-decoration: none; }
 .title:hover, .title a:hover { text-decoration: underline; }
 
 /* the moderators' pencil (the old .versionEditIcon.enabled: 14px, 5px padding, 7px either side) */
 .edit { flex: none; align-self: flex-start; margin: 0 7px; padding: 5px; border: 0; background: none; color: var(--sefaria-color-text-strong); line-height: 0; cursor: pointer; }
 .edit:hover { color: var(--sefaria-color-text-dark-grey); }
 
-.badge { flex: none; margin-inline-start: auto; padding: 5px 10px; border-radius: var(--radius-full); background: var(--sefaria-color-chip); color: var(--sefaria-color-text-dark-grey); font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); line-height: 18px; letter-spacing: 1px; white-space: nowrap; }
+.badge { flex: none; margin-inline-start: auto; padding: 5px 10px; border-radius: var(--radius-full); background: var(--sefaria-color-chip); color: var(--sefaria-color-text-dark-grey); font-family: var(--global-font-family-sans-en); font-size: var(--sefaria-text-sans-small); line-height: 18px; letter-spacing: 1px; white-space: nowrap; }
 
-.notes { margin-block: 10px; padding-block-end: 15px; font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-body); line-height: 19px; color: var(--sefaria-color-text-dark-grey); text-align: start; }
+.notes { margin-block: 10px; padding-block-end: 15px; font-family: var(--global-font-family-sans-en); font-size: var(--sefaria-text-sans-body); line-height: 19px; color: var(--sefaria-color-text-dark-grey); text-align: start; }
 .notes a { color: var(--sefaria-color-text-dark-grey); text-decoration: underline; }
 
-.details { display: flex; justify-content: space-between; gap: var(--spacing-medium); font-family: var(--sefaria-font-ui-en); font-size: var(--sefaria-text-sans-small); line-height: 20px; color: var(--sefaria-color-text-dark-grey); }
+.details { display: flex; justify-content: space-between; gap: var(--spacing-medium); font-family: var(--global-font-family-sans-en); font-size: var(--sefaria-text-sans-small); line-height: 20px; color: var(--sefaria-color-text-dark-grey); }
 /* the old labels were plain strings in the sans stack in both interfaces (the system's Hebrew under it), not the Hebrew UI font */
 .details :lang(he) { font-family: inherit; }
 .facts { display: flex; flex-direction: column; min-width: 0; }

@@ -14,9 +14,9 @@
   display: grid;
   grid-template-columns: var(--_gutter) minmax(min-content, 1fr) minmax(min-content, var(--_side)) var(--_gutter);
   min-height: 100%;
-  font-family: var(--sefaria-font-ui-en);
+  font-family: var(--global-font-family-sans-en);
 }
-.page[lang="he"] { font-family: var(--sefaria-font-ui-he); }
+.page[lang="he"] { font-family: var(--global-font-family-sans-he); }
 /* the old .contentInner: its column centred in the space beside the sidebar */
 .main { grid-column: 2; padding: var(--_top, 56px) max(var(--_pad), calc((100% - var(--_m) * 1px) / 2)) 70px; max-width: 100%; box-sizing: border-box; min-width: 0; }
 /* block flow, as the old .navSidebar, so a module's last margin folds into its own 34px; 120px of grey under the footer (its border-bottom) */
