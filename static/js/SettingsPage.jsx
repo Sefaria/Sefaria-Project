@@ -2334,15 +2334,20 @@ const EKeyName = ({ name }) => {
    monthly limit · Resets Dec 26", green, yellow from 70%, red from 90%. It only gets loud near the limit, as a red chip
    beside the project name; the words carry the state too, so color is never the only signal. */
 
-/* Which of the project's limits the bar measures. Semantic search is the only limit with a monthly cap; the general
-   limit is per minute. The API sends project.usage[E_USAGE_BAR.usageKey] = {used, limit, resetsAt}. */
-const E_USAGE_BAR = { usageKey: 'semanticSearch', sampleLimit: 100000 };
+/* Which of the project's monthly limits the bar measures: the general one, on every API request. The API sends
+   project.usage[meter] = {used, limit, resetsAt} for each monthly limit, read live from the gateway's counters. */
+const E_USAGE_BAR = { usageKey: 'general', sampleLimit: 1000000 };
 
 const eUsageOf = (project) => (project.usage && project.usage[E_USAGE_BAR.usageKey]) || null;
 const eUsageLevel = (usage) => {
   const pct = usage.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
   const he = Sefaria.interfaceLang === 'hebrew';
-  const date = new Date(usage.resetsAt).toLocaleDateString(he ? 'he-IL' : 'en-US', { month: 'short', day: 'numeric' });
+  /* In UTC: the counter resets at midnight UTC, so a local date would read a day early west of Greenwich. */
+  const date = new Date(usage.resetsAt).toLocaleDateString(he ? 'he-IL' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
   return { pct, date, level: pct >= 90 ? 'high' : pct >= 70 ? 'mid' : 'low' };
 };
 /* Shown once the project has a key, or has used part of its limit even with no keys now: deleting every key doesn't
@@ -2409,6 +2414,7 @@ const EUsage = ({ usage, project }) => {
    colours the site never uses, English only. The choice lives in this browser (localStorage) and only changes what
    this page draws; no data is written. */
 const E_USAGE_TEST_KEY = 'sefariaDeveloperUsageTest';
+const E_MONTH_MS = 30 * 86400000;
 const E_USAGE_TEST_CHOICES = [
   { id: 'real', label: 'Real data' },
   { id: '0', label: '0%', share: 0 },
@@ -2460,7 +2466,8 @@ const eTestUsageOf = (project, index, choice) => {
   return {
     used: Math.round(limit * share),
     limit,
-    resetsAt: new Date(Date.now() + 5 * 86400000).toISOString(),
+    /* The end of the gateway's current 30-day block, the date real data shows until calendar months are on. */
+    resetsAt: new Date((Math.floor(Date.now() / E_MONTH_MS) + 1) * E_MONTH_MS).toISOString(),
   };
 };
 const EUsageTestPanel = ({ choice, onChoose }) => {
@@ -2498,7 +2505,7 @@ const EUsageTestPanel = ({ choice, onChoose }) => {
             </label>
           ))}
           <p className="devPocPanelNote">
-            Projects without keys show the line only above 0%. Sample numbers reset in 5 days.
+            Projects without keys show the line only above 0%. Sample numbers reset when the current 30-day block ends.
           </p>
         </div>
       </div>
