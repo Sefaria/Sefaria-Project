@@ -1,0 +1,4 @@
+<!-- A heavier close mark for small sizes. Used as a CSS mask (static/css/my-siddur.scss), so it takes the color of its control. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round">
+  <path d="M3 3L15 15M15 3L3 15" />
+</svg>

@@ -33,6 +33,7 @@ from sefaria.system.database import db
 from sefaria.system.exceptions import InputError
 
 from .models import KEY_DISPLAY_PREFIX, ApiKey, ApiProject, Project, Purpose, SubmissionSource, TechnicalLevel
+from .salesforce_queue import queue_salesforce_sync
 
 MAX_KEYS_PER_PROJECT = 5
 MAX_PROJECTS_PER_ACCOUNT = 10
@@ -214,10 +215,14 @@ def sso_connected(request):
     marked that address verified at the last sign-in. Signing in with an address the provider
     hasn't verified doesn't count; that account confirms by link instead.
     """
-    email = (request.user.email or "").lower()
+    return _sso_vouches_for_email(request.user, request)
+
+
+def _sso_vouches_for_email(user, request=None):
+    email = (user.email or "").lower()
     if not email:
         return False
-    for account in request.user.socialaccount_set.filter(provider__in=SSO_PROVIDERS):
+    for account in user.socialaccount_set.filter(provider__in=SSO_PROVIDERS):
         addresses = account.get_provider(request).extract_email_addresses(account.extra_data or {})
         if any(a.verified and a.email.lower() == email for a in addresses):
             return True
@@ -235,6 +240,11 @@ def email_verified(user):
 
 def account_verified(request):
     return sso_connected(request) or email_verified(request.user)
+
+
+def user_verified(user):
+    """account_verified for code that runs without a request."""
+    return _sso_vouches_for_email(user) or email_verified(user)
 
 
 def forget_email_address(user, email):
@@ -340,6 +350,7 @@ def confirm_email(request, key):
         profile.settings.pop(CONFIRMATION_SENT_SETTING, None)
         profile.settings.pop(CONFIRMATION_SENT_TO_SETTING, None)
         profile.save()
+        queue_salesforce_sync(user_ids=[address.user_id])
     return LinkStatus.CONFIRMED
 
 
@@ -515,6 +526,7 @@ def save_profile(user, data):
         cleaned["technicalLevel"] = stored.get("technicalLevel") or legacy.get("technicalLevel")
     profile.settings[PROFILE_SETTING] = cleaned
     profile.save()
+    queue_salesforce_sync(user_ids=[user.id])
     return profile.settings[PROFILE_SETTING]
 
 
@@ -524,6 +536,7 @@ def enable(request):
     profile = UserProfile(id=request.user.id)
     profile.settings[ENABLED_SETTING] = True
     profile.save()
+    queue_salesforce_sync(user_ids=[request.user.id])
 
 
 def developer_enabled(user):
@@ -793,18 +806,10 @@ def _set_visibility(project, visibility):
     Public is the owner's consent to be listed on Powered by Sefaria; private sets request_not_to_publish,
     which also unpublishes (Project.save).
 
-    A settings-made project that has been private since it was created is listed as soon as its owner makes
-    it public, like a new public project; staff review it afterwards. A project whose owner withdrew consent,
-    and a linked listing, stay unlisted until staff publish them: going private hides staff's unpublish
-    behind the owner's request, so only staff can tell whether it may be listed again.
+    Going public only submits the project: it stays unlisted until staff review it and publish it in the admin.
+    A project already public keeps whatever staff decided.
     """
     if visibility == "public":
-        if (
-            project.request_not_to_publish
-            and project.consent_withdrawn_at is None
-            and project.submission_source == SubmissionSource.DEVELOPER_SETTINGS
-        ):
-            project.is_published = True
         project.request_not_to_publish = False
         project.consent_withdrawn_at = None
     elif not project.request_not_to_publish:
@@ -825,7 +830,8 @@ def _lock_owned_project(user, project_id):
     project edits and deletion of one project run one at a time. Call inside transaction.atomic().
 
     The profile is read only after the lock is held: one joined into the locking query can be the version from
-    before the edit this lock waited for, since Postgres re-checks only the locked row.
+    before the edit this lock waited for, since Postgres re-checks only the locked row. The profile's row is locked
+    too: staff publish it in the admin without touching the API project, and a save here writes every column.
     """
     try:
         api_project = ApiProject.objects.select_for_update().get(
@@ -833,7 +839,7 @@ def _lock_owned_project(user, project_id):
         )
     except (ApiProject.DoesNotExist, ValueError):
         raise LookupError("No such project.")
-    api_project.profile = Project.objects.get(pk=api_project.profile_id)
+    api_project.profile = Project.objects.select_for_update().get(pk=api_project.profile_id)
     return api_project
 
 
@@ -857,27 +863,20 @@ def _unpublish(profile):
     profile.save()
 
 
-def _is_submission(fields, was_public):
-    """The publish form (the only save that sends Powered by answers) turning a new project public: one submission."""
-    return fields["poweredBy"] is not None and fields["visibility"] == "public" and not was_public
-
-
-def _after_submission(on_submitted, api_project, made_public=False):
-    """
-    Calls on_submitted(api_project_id, submitted_at, made_public) once the transaction commits. made_public marks
-    an existing project going from private to public.
-    """
+def _after_submission(on_submitted, api_project):
+    """Calls on_submitted(api_project_id, submitted_at) once the transaction commits."""
     if on_submitted is None:
         return
     api_project_id, submitted_at = api_project.id, timezone.now()
-    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at, made_public))
+    transaction.on_commit(lambda: on_submitted(api_project_id, submitted_at))
 
 
 @transaction.atomic
 def create_project(user, data, on_submitted=None):
     """
     Creates the profile of a settings-made project and its API project. Returns the API project.
-    on_submitted runs after commit when the save is a Powered by submission.
+    A public project is submitted for review: it stays unlisted until staff publish it, and on_submitted runs
+    after commit, with or without the publish form's answers, so none waits unseen.
     """
     fields = clean_project_fields(data)
     _check_project_limit(user)
@@ -887,12 +886,14 @@ def create_project(user, data, on_submitted=None):
         creator=user.get_full_name(),
         creator_email=user.email,
         request_not_to_publish=fields["visibility"] != "public",
+        is_published=False,
     )
     _apply_fields(profile, fields)
     profile.save()
     api_project = ApiProject.objects.create(profile=profile, owner=user, contact_email=fields["contactEmail"] or "")
-    if _is_submission(fields, was_public=False):
+    if fields["visibility"] == "public":
         _after_submission(on_submitted, api_project)
+    queue_salesforce_sync(user_ids=[user.id])
     return api_project
 
 
@@ -924,13 +925,15 @@ def update_project(user, project_id, data, on_submitted=None):
             api_key.allowed_origins = new_origins
             api_key.save(update_fields=["allowed_origins"])
     if fields["visibility"] == "public" and not was_public:
-        _after_submission(on_submitted, api_project, made_public=True)
+        _after_submission(on_submitted, api_project)
+    queue_salesforce_sync(user_ids=[user.id])
     return get_owned_project(user, project_id)
 
 
 @transaction.atomic
 def delete_project(user, project_id):
     soft_delete(_lock_owned_project(user, project_id))
+    queue_salesforce_sync(user_ids=[user.id])
 
 
 def soft_delete(api_project):
@@ -958,6 +961,9 @@ def release_account_projects(user):
         soft_delete(api_project)
         api_project.owner = None
         api_project.save()
+    if locked:
+        # Later, so the account is gone by then: the sync would otherwise still treat it as a developer's.
+        queue_salesforce_sync(user_ids=[user.id], project_ids=list(profiles), countdown=60)
 
 
 # --- Keys --------------------------------------------------------------------
@@ -973,7 +979,9 @@ def create_key(user, project_id, label):
         raise InputError("The key name can be at most 100 characters.")
     if project.api_keys.filter(revoked_at__isnull=True).count() >= MAX_KEYS_PER_PROJECT:
         raise InputError(f"A project can have at most {MAX_KEYS_PER_PROJECT} keys.")
-    return ApiKey.objects.create(project=project, label=label)
+    api_key = ApiKey.objects.create(project=project, label=label)
+    queue_salesforce_sync(user_ids=[user.id])
+    return api_key
 
 
 def get_owned_key(user, key_id):
@@ -1030,3 +1038,4 @@ def revoke_key(user, key_id):
     api_key = get_owned_key(user, key_id)
     api_key.revoked_at = timezone.now()
     api_key.save(update_fields=["revoked_at"])
+    queue_salesforce_sync(user_ids=[user.id])

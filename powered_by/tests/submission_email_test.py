@@ -1,6 +1,7 @@
-"""The email to the Powered by Sefaria team on each new submission, or project made public, from developer settings."""
+"""The email to the Powered by Sefaria team on each project submitted from developer settings."""
 
 import logging
+import re
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -48,10 +49,11 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.assertNotIn("//", admin_path)
         self.assertEqual(message.to, ["pb-team@example.org"])
         self.assertEqual(message.reply_to, [self.user.email])
-        self.assertEqual(message.subject, "Powered by Sefaria project made public: Daf Portal")
+        self.assertEqual(message.subject, "Powered by Sefaria project needs review: Daf Portal")
         for text in (
-            "went from private to public",
-            "Made public: ",
+            "stays out of the gallery until you publish it",
+            "Status: Needs review",
+            "Submitted: ",
             "Daf Portal",
             self.user.email,
             "team@dafportal.org",
@@ -71,12 +73,22 @@ class SubmissionEmailTest(DeveloperApiTestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
-        self.assertEqual(message.subject, "New Powered by Sefaria submission: Daf Portal")
-        self.assertIn("A project was submitted", message.body)
+        self.assertEqual(message.subject, "Powered by Sefaria project needs review: Daf Portal")
         self.assertIn("Submitted: ", message.body)
-        self.assertNotIn("private to public", message.body)
 
-    def test_making_a_private_project_public_without_the_form_sends_the_made_public_email(self):
+    def test_every_way_of_submitting_sends_the_same_format(self):
+        self.submit()
+        self.submit(self.private_project())
+        self.save(self.private_project(), visibility="public")
+        self.save("projects", visibility="public")
+
+        self.assertEqual(len(mail.outbox), 4)
+        self.assertEqual({m.subject for m in mail.outbox}, {"Powered by Sefaria project needs review: Daf Portal"})
+        # Only the submission time and the admin link's id may differ.
+        shapes = {re.sub(r"Submitted: .*|project/\d+/change", "", m.body) for m in mail.outbox}
+        self.assertEqual(len(shapes), 1, shapes)
+
+    def test_making_a_private_project_public_without_the_form_sends_the_review_email(self):
         url = self.private_project()
 
         self.save(url, visibility="public")
@@ -84,9 +96,8 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
         self.assertEqual(message.to, ["pb-team@example.org"])
-        self.assertEqual(message.subject, "Powered by Sefaria project made public: Daf Portal")
-        self.assertIn("went from private to public", message.body)
-        self.assertIn("went from private to public", message.alternatives[0][0])
+        self.assertEqual(message.subject, "Powered by Sefaria project needs review: Daf Portal")
+        self.assertIn("Needs review", message.alternatives[0][0])
         self.assertIn("/powered_by/project/", message.body)
 
     def test_making_a_public_project_private_sends_nothing(self):
@@ -110,7 +121,7 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.submit(name="<b>Daf</b> & Co")
 
         message = mail.outbox[0]
-        self.assertEqual(message.subject, "New Powered by Sefaria submission: <b>Daf</b> & Co")
+        self.assertEqual(message.subject, "Powered by Sefaria project needs review: <b>Daf</b> & Co")
         self.assertIn("&lt;b&gt;Daf&lt;/b&gt; &amp; Co", message.alternatives[0][0])
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
@@ -118,7 +129,19 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.submit(name="Daf\r\nPortal\n")
 
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].subject, "New Powered by Sefaria submission: Daf Portal")
+        self.assertEqual(mail.outbox[0].subject, "Powered by Sefaria project needs review: Daf Portal")
+
+    def test_what_a_submitter_typed_cannot_add_lines_to_the_email(self):
+        forged = "\nWebsite: https://evil.example\n\nReview the listing in the admin:\nhttps://evil.example/admin"
+
+        self.submit(name="Daf" + forged, organization="Org" + forged)
+
+        lines = mail.outbox[0].body.splitlines()
+        self.assertEqual(
+            [line for line in lines if line.startswith("Website:")], ["Website: https://dafportal.org/app"]
+        )
+        self.assertEqual(lines.count("Review the listing in the admin:"), 1)
+        self.assertNotIn("https://evil.example/admin", lines)
 
     def test_the_email_turns_off_mandrill_click_tracking(self):
         self.submit()
@@ -128,9 +151,14 @@ class SubmissionEmailTest(DeveloperApiTestCase):
     def test_saves_that_are_not_a_submission_send_nothing(self):
         url = self.private_project()
         self.save(url, name="Renamed")
-        self.save("projects", visibility="public", name="Public, no answers")
 
         self.assertEqual(mail.outbox, [])
+
+    def test_a_project_created_public_without_the_form_sends_one_email(self):
+        self.save("projects", visibility="public")
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Powered by Sefaria project needs review: Daf Portal")
 
     def test_resubmitting_a_project_already_public_sends_nothing_more(self):
         url = self.private_project()
@@ -148,7 +176,7 @@ class SubmissionEmailTest(DeveloperApiTestCase):
         self.submit(url)
 
         self.assertEqual(len(mail.outbox), 2)
-        self.assertTrue(mail.outbox[1].subject.startswith("Powered by Sefaria project made public: "))
+        self.assertTrue(mail.outbox[1].subject.startswith("Powered by Sefaria project needs review: "))
 
     def test_a_failed_save_sends_nothing(self):
         url = self.private_project()

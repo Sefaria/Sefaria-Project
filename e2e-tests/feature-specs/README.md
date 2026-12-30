@@ -63,6 +63,14 @@ npm run test:bdd -- --ui                      # Playwright UI mode
 Outside CI, `e2e-tests/.env` **overrides** your shell (same as the main suite), so set
 `SANDBOX_URL` there. A local dev server works: `SANDBOX_URL=http://localhost:8000`.
 
+Scenarios in the Hebrew interface ("the interface language is Hebrew") go to the Hebrew domain
+(`SANDBOX_URL_IL`). Where the server shows Hebrew on the English host instead, by the `interfaceLang`
+cookie, set `HEBREW_ON_ENGLISH_HOST=1`: a local dev server, and the CI runner, which has no Hebrew domain.
+
+A feature behind a remote-config flag needs the flag on wherever its scenarios run. The CI job's
+throwaway database turns on the flags its features need in `build/ci/start-e2e-app.sh` (today
+`siddur_personalization`); against any other server, turn them on there first.
+
 ## Writing steps
 
 1. **Start from the stub.** CI has already written one per new sentence (see "Step stubs"):
@@ -89,7 +97,7 @@ Outside CI, `e2e-tests/.env` **overrides** your shell (same as the main suite), 
 
 ### Step stubs
 
-When a push changes `features/` on any branch but `master`, the **`BDD step stubs`** workflow
+When a push changes `features/` on a Shortcut story branch, the **`BDD step stubs`** workflow
 (`.github/workflows/bdd-stubs.yaml`) runs `build/ci/bdd-stubs/generate-step-stubs.cjs`. It
 finds every sentence with no step definition, desktop and `@mobile` alike, and commits a stub
 for each to `steps/<area>/<name>.steps.ts`, appending if the file exists. The commit is
@@ -105,8 +113,8 @@ for each to `steps/<area>/<name>.steps.ts`, appending if the file exists. The co
   `GITHUB_TOKEN`, which triggers no workflows, so if a PR is already open its CI runs again on
   your next push.
 - **Branches:** stubs are only generated on Shortcut story branches: `feature/`, `feat/`,
-  `chore/`, `bug/`, `fix/` or `hotfix/`, then `sc-` and the story number (a `/<slug>` after it
-  is optional). Never on long-lived branches (the default branch, preprod, prod).
+  `chore/`, `bug/`, `fix/`, `hotfix/` or `design/`, then `sc-` and the story number (a `/<slug>`
+  after it is optional). Never on long-lived branches (the default branch, preprod, prod).
 - **If the workflow fails,** the spec most likely has a Gherkin syntax error; the run log says
   where. Ask the spec editor to fix it.
 - **Locally:** `npm run bdd:stubs` does the same, and `npm run bdd:stubs -- --check` lists what it

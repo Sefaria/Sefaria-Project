@@ -39,24 +39,14 @@ $(function () {
   if (loadingPlaceholder) {
     renderFunc = ReactDOM.render;
   }
-  if (DJANGO_VARS.inReaderApp) {
-    // Rendering a full ReaderApp experience
-    Sefaria.unpackDataFromProps(DJANGO_VARS.props);
-    component = React.createElement(SefariaReact.ReaderApp, DJANGO_VARS.props);
-
-    renderFunc(component, container);
-  } else {
-    // Rendering the Header only on top of a static page
-    let staticProps = {
-      multiPanel: $(window).width() > 600,
-      headerMode: true,
-    };
-
-    let mergedStaticProps = { ...DJANGO_VARS.props, ...staticProps };
-    Sefaria.unpackDataFromProps(mergedStaticProps);
-    component = React.createElement(SefariaReact.ReaderApp, mergedStaticProps);
-    renderFunc(component, container);
-  }
+  // A full ReaderApp experience, or only the Header on top of a static page
+  const props = DJANGO_VARS.inReaderApp
+    ? DJANGO_VARS.props
+    : { ...DJANGO_VARS.props, multiPanel: $(window).width() > 600, headerMode: true };
+  Sefaria.unpackDataFromProps(props);
+  Sefaria.carryAnonPrompts(); // after the CSRF setup and the server's settings
+  component = React.createElement(SefariaReact.ReaderApp, props);
+  renderFunc(component, container);
 
   // Handle template-specific component rendering (for pages that don't use ReaderApp)
   if (DJANGO_VARS.containerId && DJANGO_VARS.reactComponentName) {
