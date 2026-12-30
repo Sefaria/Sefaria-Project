@@ -1,0 +1,63 @@
+{{- if .Values.sheetsNext.enabled }}
+---
+# Prototype source sheet editor and reader (sheets-next-poc/). Runs the node image, which already carries the whole
+# repository. A plain Deployment: it is for test environments, keeps edits on local disk and loses them on restart.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.deployEnv }}-sheets-next
+  labels:
+    app: sheets-next-{{ .Values.deployEnv }}
+    deployEnv: "{{ .Values.deployEnv }}"
+    {{- include "sefaria.labels" . | nindent 4 }}
+spec:
+  # One pod only: saves are checked against files on this pod's disk.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sheets-next-{{ .Values.deployEnv }}
+  template:
+    metadata:
+      labels:
+        app: sheets-next-{{ .Values.deployEnv }}
+        deployEnv: "{{ .Values.deployEnv }}"
+        stackRole: sheets-next
+    spec:
+      affinity:
+        nodeAffinity:
+          {{- include "sefaria.nodeAffinities" . | nindent 10 }}
+      automountServiceAccountToken: false
+      containers:
+      - name: sheets-next
+        image: "{{ .Values.nodejs.containerImage.imageRegistry }}:{{ .Values.nodejs.containerImage.tag }}"
+        imagePullPolicy: Always
+        command: ["node", "/app/sheets-next-poc/dist/server/index.js"]
+        env:
+          - name: PORT
+            value: "4747"
+          - name: SHEETS_HOST
+            value: "0.0.0.0"
+          - name: SHEETS_BASE_PATH
+            value: "/sheets-next"
+          # This environment's own Django: supplies sheets and texts, and says who is staff (only staff see the list of edits).
+          - name: SHEETS_DJANGO_URL
+            value: "http://web-{{ .Values.deployEnv }}"
+          - name: SHEETS_DATA
+            value: /data
+        ports:
+        - containerPort: 4747
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 4747
+        resources: {{ toYaml .Values.sheetsNext.resources | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: data
+        emptyDir:
+          sizeLimit: 1Gi
+{{- end }}

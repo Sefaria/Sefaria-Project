@@ -274,6 +274,17 @@ http {
       autoindex on;
       alias /app/robots.txt;
     }
+{{- if $.Values.sheetsNext.enabled }}
+
+    # Prototype sheets app. ^~ keeps the /api/ regex location below from claiming its paths; the trailing slash on
+    # proxy_pass strips the prefix.
+    location ^~ /sheets-next/ {
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto https;
+      proxy_pass http://sheets-next-{{ $.Values.deployEnv }}/;
+    }
+{{- end }}
 
     location / {
       {{- if $.Values.instrumentation.enabled }}
@@ -366,6 +377,17 @@ http {
       autoindex on;
       alias /app/robots.txt;
     }
+{{- if $.Values.sheetsNext.enabled }}
+
+    # Prototype sheets app. ^~ keeps the /api/ regex location below from claiming its paths; the trailing slash on
+    # proxy_pass strips the prefix.
+    location ^~ /sheets-next/ {
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto https;
+      proxy_pass http://sheets-next-{{ $.Values.deployEnv }}/;
+    }
+{{- end }}
 
     location ~ ^/data\.\d+\.js$ {
       proxy_set_header Host $host;

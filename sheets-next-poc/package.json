@@ -1,0 +1,31 @@
+{
+  "name": "sheets-next-poc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && node src/server/index.ts",
+    "build": "esbuild src/client/editor.ts --bundle --minify --external:/fonts/* --splitting --format=esm --outdir=dist --metafile=dist/meta.json && esbuild src/server/index.ts --bundle --minify-syntax --platform=node --target=node22 --format=esm --outfile=dist/server/index.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "test:browser": "npm run build && node test/browser.mjs && node test/deployed.mjs",
+    "inventory": "node scripts/inventory.ts",
+    "verify": "node scripts/verify.ts",
+    "load": "node scripts/load.ts"
+  },
+  "dependencies": {
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extensions": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "domhandler": "^6.0.1",
+    "htmlparser2": "^12.0.0",
+    "mongodb": "^8.0.0",
+    "sanitize-html": "^1.27.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/sanitize-html": "^2.16.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
