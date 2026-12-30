@@ -6,7 +6,7 @@ import { http, HttpResponse } from "msw";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "../../../test/msw/server";
-import type { DeveloperTabProps } from "./developer/DeveloperTab";
+import type { DeveloperTabProps } from "./developer/DeveloperSettings";
 import type { AssistantTabProps } from "./assistant/AssistantTab";
 import { SettingsPage, type SettingsPageProps } from "./SettingsPage";
 import { emptyState } from "~/lib/settings/developer/api";
@@ -15,7 +15,7 @@ import { account, settingsState } from "./test-data";
 const seen = vi.hoisted(() => ({ developer: null as unknown, assistant: null as unknown, mounts: [] as string[] }));
 const developer = () => seen.developer as DeveloperTabProps;
 const assistant = () => seen.assistant as AssistantTabProps;
-vi.mock("./developer/DeveloperTab", () => ({
+vi.mock("./developer/DeveloperSettings", () => ({
   DeveloperTab: (props: DeveloperTabProps) => {
     seen.developer = props;
     useEffect(() => void seen.mounts.push("developer"), []);

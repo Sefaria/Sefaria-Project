@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONFIRMATION_SIGNAL_KEY } from "~/lib/settings/developer/api";
 import type { DeadLinkStatus } from "~/lib/settings/developer/email-link";
-import type { DeveloperTabProps } from "./DeveloperTab";
+import type { DeveloperTabProps } from "./DeveloperSettings";
 import { EmailConfirmedPage, EmailLinkPage, EmailLinkRoute } from "./link-pages";
 import {
   EMAIL_NEW,

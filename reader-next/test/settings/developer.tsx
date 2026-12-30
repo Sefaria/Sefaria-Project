@@ -13,7 +13,7 @@ import { InterfaceLangProvider, type InterfaceLang } from "~/lib/i18n/interface-
 import { resetArrivalForTests } from "~/lib/settings/developer/analytics";
 import { resetEmailLinkForTests, type EmailLink } from "~/lib/settings/developer/email-link";
 import { bi, type StringKey, type StringParams } from "~/lib/settings/strings";
-import { DeveloperTab, type DeveloperTabProps } from "~/features/settings/developer/DeveloperTab";
+import { DeveloperTab, type DeveloperTabProps } from "~/features/settings/developer/DeveloperSettings";
 import { resetShownForTests } from "~/features/settings/developer/use-developer-state";
 import { createFakeApi, listed, type Stored } from "~/features/settings/developer/fake-api";
 import styles from "~/features/settings/developer/developer.module.css";

@@ -12,7 +12,7 @@ import { LangText } from "~/ui/LangText/LangText";
 import { AccountTab } from "./AccountTab";
 import { AgentInstructions } from "./AgentInstructions";
 import { AssistantTab } from "./assistant/AssistantTab";
-import { DeveloperTab } from "./developer/DeveloperTab";
+import { DeveloperTab } from "./developer/DeveloperSettings";
 import { SettingsNav } from "./SettingsNav";
 import styles from "./SettingsPage.module.css";
 
@@ -28,6 +28,8 @@ export interface SettingsPageProps {
   initial: SettingsState;
   /** The reader's id, or null while it is not known. */
   uid: number | null;
+  /** The reader's profile picture, if they have one. */
+  imageUrl?: string;
   /** Where the reader came from, when one of the assistant's own links brought them. */
   linkSource: string | null;
   onTab: (tab: SettingsTab) => void;
@@ -47,7 +49,7 @@ type Shown = "shown" | "paused" | "unverified" | "ended";
  *
  * @feature ACC-003 Account settings
  */
-export function SettingsPage({ tab, projectId, initial, uid, linkSource, onTab, onProject, onCancel, onUnsaved }: SettingsPageProps) {
+export function SettingsPage({ tab, projectId, initial, uid, imageUrl, linkSource, onTab, onProject, onCancel, onUnsaved }: SettingsPageProps) {
   const t = useStrings();
   const lang = useInterfaceLang() === "hebrew" ? "he" : "en";
   const [state, setState] = useState(initial);
@@ -139,6 +141,7 @@ export function SettingsPage({ tab, projectId, initial, uid, linkSource, onTab, 
         onSessionEnded={endSession}
         homeSignal={homeSignal}
         socialProviders={state.account.socialProviders}
+        imageUrl={imageUrl}
       />
     ),
   };

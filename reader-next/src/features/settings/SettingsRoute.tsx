@@ -84,6 +84,7 @@ export function SettingsRoute() {
       projectId={shown.projectId}
       initial={initial}
       uid={viewer?.id ?? null}
+      imageUrl={viewer?.imageUrl}
       linkSource={linkSource}
       onTab={(tab) => void router.navigate({ href: SETTINGS_HREF[tab] })}
       onProject={(id) => void router.navigate({ href: id ? projectHref(id) : SETTINGS_HREF.developer })}

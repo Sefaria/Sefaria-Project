@@ -132,7 +132,8 @@ test.describe("previewing a translation in the sidebar (Translation Open)", () =
   test("Open shows the passage in that translation in a new panel after the reader's", async ({ page }) => {
     await open(page, "/Genesis.1.1?lang=en&with=Translation%20Open&vside=The_Koren_Jerusalem_Bible|en");
     await side(page).getByRole("link", { name: "Open" }).click();
-    await expect(page).toHaveURL(/&p2=Genesis\.1\.1&ven2=english\|The_Koren_Jerusalem_Bible&lang2=en&aliyot2=0$/);
+    // the new panel is linked to the reader's a moment later (lab linked_panels)
+    await expect(page).toHaveURL(/&p2=Genesis\.1\.1&ven2=english\|The_Koren_Jerusalem_Bible&lang2=en&aliyot2=0(&link=2-1)?$/);
     await expect(page.locator("section[data-panel-id]")).toHaveCount(2);
     await expect(side(page)).toHaveCount(0);
   });

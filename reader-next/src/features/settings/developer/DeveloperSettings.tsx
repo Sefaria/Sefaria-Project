@@ -47,13 +47,14 @@ export interface DeveloperTabProps {
   homeSignal: number;
   /** The account's connected logins, for the sign_in_method analytics property. */
   socialProviders?: readonly string[];
+  /** The reader's profile picture; without one the profile card shows their initials. */
+  imageUrl?: string;
 }
 
 /** The "Creating your key" screen stays up at least this long. */
 const KEY_SETUP_MS = 4000;
 
-/** `imageUrl` is the reader's profile picture; without one the profile card shows their initials. */
-export function DeveloperSettings({ initial, account, onSessionEnded, homeSignal, socialProviders, imageUrl }: DeveloperTabProps & { imageUrl?: string }) {
+export function DeveloperSettings({ initial, account, onSessionEnded, homeSignal, socialProviders, imageUrl }: DeveloperTabProps) {
   const store = useDeveloperState(initial, onSessionEnded);
   const { email, fullName } = account;
   const person = useMemo(() => ({ email, fullName, imageUrl }), [email, fullName, imageUrl]);

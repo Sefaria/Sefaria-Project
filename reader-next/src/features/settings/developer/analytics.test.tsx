@@ -9,7 +9,7 @@ import { DeveloperApiError, type DeveloperState } from "~/lib/settings/developer
 import { developerAnalytics, errorCode, setupStatus, signInMethod } from "~/lib/settings/developer/analytics";
 import type { DeadLinkStatus } from "~/lib/settings/developer/email-link";
 import * as flow from "~/lib/settings/developer/flow";
-import type { DeveloperTabProps } from "./DeveloperTab";
+import type { DeveloperTabProps } from "./DeveloperSettings";
 import { EmailConfirmedPage, EmailLinkPage } from "./link-pages";
 import {
   EMAIL_NEW,

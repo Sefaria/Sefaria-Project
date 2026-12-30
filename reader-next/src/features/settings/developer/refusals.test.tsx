@@ -5,7 +5,7 @@
  * @feature ACC-019 Developer settings: projects and API keys
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DeveloperTabProps } from "./DeveloperTab";
+import type { DeveloperTabProps } from "./DeveloperSettings";
 import {
   act,
   EMAIL_NEW,

@@ -120,7 +120,8 @@ test.describe("several texts side by side (old multi-panel URLs)", () => {
     const item = page.getByRole("complementary").locator("li[data-ref]").first();
     await expect(item).toHaveAttribute("data-ref", "Rashi on Genesis 1:1:1", { timeout: 30_000 });
     await item.getByRole("link", { name: "Open" }).click();
-    await expect(page).toHaveURL(/\/Genesis\.1\.1\?lang=bi&aliyot=0&p2=Rashi_on_Genesis\.1\.1\.1&lang2=bi$/);
+    // the new panel is linked to the reader's a moment later (lab linked_panels)
+    await expect(page).toHaveURL(/\/Genesis\.1\.1\?lang=bi&aliyot=0&p2=Rashi_on_Genesis\.1\.1\.1&lang2=bi(&link=2-1)?$/);
     await expect(panels(page)).toHaveCount(2);
     await expect(page.getByRole("complementary")).toHaveCount(0);
     const widths = await panels(page).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
