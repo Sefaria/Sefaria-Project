@@ -8,9 +8,11 @@ import { InterfaceLangProvider } from "~/lib/i18n/interface-lang";
 import { parseCookieHeader, parseCookieSettings, type ReaderSettings } from "~/lib/reader/settings";
 import { LinkProvider } from "~/ui/Link/Link";
 import { RouterLink } from "~/features/shared/RouterLink";
+import { useSocialLinkClicks } from "~/features/shared/useSocialLinkClicks";
 import { ReaderSettingsProvider } from "~/features/reader/settings-context";
 import { ReaderStateProvider } from "~/features/reader-state/ReaderStateProvider";
 import { isReaderPath } from "~/lib/reader/paths";
+import { loadPage, navigateInApp } from "~/lib/routing/in-app";
 import { isStandalonePage } from "~/lib/routing/standalone";
 import { markLoadEntry } from "~/lib/routing/load-entry";
 import { isNotFoundMatch, prefsOfForcedNotFound, throwIfForcedNotFound } from "~/lib/routing/not-found";
@@ -269,8 +271,8 @@ function Shell() {
   useEffect(
     () =>
       installLegacyEvents(document, {
-        navigate: (to, { replace }) => void router.navigate({ href: `${to.pathname}${to.search}${to.hash}`, replace }),
-        load: (href, { replace }) => (replace ? window.location.replace(href) : window.location.assign(href)),
+        navigate: (to, { replace }) => navigateInApp(router, { href: `${to.pathname}${to.search}${to.hash}`, replace }),
+        load: loadPage,
         refreshReader: () => void queryClient.invalidateQueries({ queryKey: ["user"] }),
       }),
     [router, queryClient],
@@ -288,8 +290,10 @@ function Shell() {
   const besideCollapsed = useBesideCollapsed();
   // on a phone beside a live room's text, Social's page shown over the text (Sefaria Social spec 066)
   const besidePhonePage = useBesidePhonePage();
+  // inside Sefaria Social, plain links stay inside it too
+  const onSocialLinkClick = useSocialLinkClicks();
   return (
-    <div ref={appRef} className={appCss.app} data-reading={reading ? "true" : undefined} data-menu={menuOpen ? "open" : undefined}>
+    <div ref={appRef} onClick={onSocialLinkClick} className={appCss.app} data-reading={reading ? "true" : undefined} data-menu={menuOpen ? "open" : undefined}>
       <SkipLink />
       <div className={appCss.header}>
         <SiteHeader next={loc.pathname + (loc.searchStr ?? "")} search={search} viewer={viewer} menuOpen={menuOpen} onMenuOpenChange={setMobileMenuOpen} optIn={optIn.actions} onOpenAssistant={assistantShown ? openAssistantFromHeader : undefined}

@@ -4,6 +4,12 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-30 — the reader stays in a Social room wherever it goes
+
+### Changed
+
+- **SHL-079** Only the reader's own link component kept a room's `ctx`: the header search, tabs and filters, plain links (the logo, a sidebar's) and redirects dropped it, which ended the session. They keep it now. Leaving is still Social's, by going to an address without it, and a shared link still carries none.
+
 ## 2026-12-27 — Currently Learning
 
 The old client's Currently Learning (Sefaria-Project master `33b40c2b54`). Applied by `tools/apply_2026_12_27_currently_learning.py`.
