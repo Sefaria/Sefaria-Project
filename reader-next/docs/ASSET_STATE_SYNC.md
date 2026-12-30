@@ -1,6 +1,6 @@
 # An asset's own state in a room
 
-Atlas **SHL-097**. Builds on the asset panel (SHL-093), the asset protocol (SHL-094), and follow me / rooms
+Atlas **SHL-109**. Builds on the asset panel (SHL-093), the asset protocol (SHL-094), and follow me / rooms
 ([READER_STATE_API.md](./READER_STATE_API.md), "Follow me" and "Sessions").
 
 People in a room already see the same text: the reader's place travels in each participant's state stream, and followers apply

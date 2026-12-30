@@ -1,0 +1,189 @@
+/* Currently Learning, as sefaria.org draws it (static/css/currently-learning.css): the library home's section, the history icon and
+   its list (a drop-down on desktop, a drawer on phones), the history page's Texts rows and the prompts that hang from the icon.
+   The old sheet's design-system sizes are written out here; its colours are this client's tokens. */
+.currentlyLearning { font-family: var(--sefaria-font-ui-en); line-height: normal; }
+.currentlyLearning:lang(he) { font-family: var(--sefaria-font-ui-he); }
+.clTitle, .clSignUpSlotTitle { font-family: var(--sefaria-font-text-en); }
+.clTitle:lang(he), .clSignUpSlotTitle:lang(he) { font-family: var(--sefaria-font-text-he); }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.currentlyLearning { -webkit-tap-highlight-color: transparent; }
+.currentlyLearning .clHeader { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.currentlyLearning .clHeading { margin: 0; font-size: 22px; font-weight: 500; color: var(--sefaria-color-text-on-band); text-transform: none; letter-spacing: normal; }
+.currentlyLearning a.clAllHistory { display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; color: var(--sefaria-color-brand); text-decoration: underline; text-underline-offset: 2px; }
+.currentlyLearning a.clAllHistory:hover { color: var(--sefaria-color-brand-hover); }
+.currentlyLearning .clCount { white-space: nowrap; }
+.currentlyLearning .clArrow { flex-shrink: 0; width: 24px; height: 24px; }
+.currentlyLearning:dir(rtl) .clArrow, :dir(rtl) > .clArrow { transform: scaleX(-1); }
+.currentlyLearning .clList { list-style: none; margin: 0; padding: 0; }
+.currentlyLearning .clRow { border-bottom: 1px solid var(--sefaria-color-border-light); }
+.currentlyLearning .clRow .clRowLink { display: flex; align-items: stretch; gap: 12px; min-height: 40px; padding: 8px 0; color: var(--sefaria-color-text); text-decoration: none; }
+@media (hover: hover) { .currentlyLearning .clRow .clRowLink:hover { background: var(--sefaria-color-surface-muted); } .currentlyLearning .clRow .clRowLink:hover .clRowArrow { color: var(--sefaria-color-brand-hover); } }
+.currentlyLearning .clRow .clTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 18px; color: var(--sefaria-color-text); }
+.currentlyLearning .clRow .clPlace { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 0 1 auto; max-width: 100%; }
+.currentlyLearning .clRow .clDay { flex: none; white-space: nowrap; }
+.currentlyLearning .clRow .clDay:not(.srOnly, :empty)::before { content: " · "; }
+.currentlyLearning .clStripe { width: 4px; align-self: stretch; flex-shrink: 0; }
+.currentlyLearning .clRowText { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; }
+.currentlyLearning .clMeta { display: flex; flex-wrap: wrap; height: 1lh; overflow: hidden; font-size: 14px; line-height: 1.4; color: var(--sefaria-color-text-secondary); }
+.currentlyLearning .clRowArrow { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; align-self: center; width: 40px; height: 40px; margin-inline-end: calc(-1 * 8px); color: var(--sefaria-color-brand); }
+.currentlyLearning .clSample { opacity: 0.55; }
+.currentlyLearning .clSample .clTitle, .currentlyLearning .clSample .clSamplePlace { color: var(--sefaria-color-text-secondary); }
+.currentlyLearning .clSample .clSamplePlace { font-size: 14px; }
+.currentlyLearning .clEmptySlot { background: var(--sefaria-color-surface-muted); border: 1px dashed var(--sefaria-color-border-light); border-top: 4px solid var(--sefaria-color-border-light); display: flex; align-items: center; justify-content: center; }
+.currentlyLearning .clEmptySlotText { font-size: 14px; line-height: 1.45; color: var(--sefaria-color-text-secondary); margin: 0; padding-inline: 16px; text-align: center; }
+.currentlyLearning .clSignUpLink { padding-block: 12px; }
+.clLoadError { display: flex; flex-direction: column; align-items: flex-start; padding-block: 8px 4px; }
+.clLoadErrorText { margin: 0; font-size: 16px; color: var(--sefaria-color-text-on-band); }
+button.clTryAgain { min-width: 40px; min-height: 40px; margin-inline-start: calc(-1 * 4px); padding: 0 4px; border: none; background: none; font-family: inherit; font-size: 14px; color: var(--sefaria-color-brand); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+button.clTryAgain:hover { color: var(--sefaria-color-brand-hover); }
+button.clTryAgain:focus-visible { border-radius: 8px; outline: revert; }
+.clMessage { margin: 8px 0; font-size: 14px; color: var(--sefaria-color-text-secondary); }
+.clMessage.clHistoryOff { font-size: 14px; line-height: 1.45; color: var(--sefaria-color-text-on-band); }
+.clMessage.clHistoryOff a { color: var(--sefaria-color-brand); text-decoration: underline; }
+.clIcon { display: inline-block; flex-shrink: 0; background-color: currentcolor; }
+.clHistoryIcon { -webkit-mask: url("/icons/lucide_history.svg") center/contain no-repeat; mask: url("/icons/lucide_history.svg") center/contain no-repeat; }
+.clArrow { -webkit-mask: url("/icons/lucide_arrow_right.svg") center/contain no-repeat; mask: url("/icons/lucide_arrow_right.svg") center/contain no-repeat; }
+.clCloseIcon { -webkit-mask: url("/icons/lucide_x.svg") center/contain no-repeat; mask: url("/icons/lucide_x.svg") center/contain no-repeat; }
+@keyframes cl-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.currentlyLearning.clHome { margin: 0 0 32px; }
+.currentlyLearning.clHome .clCards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (min-width: 843px) and (max-width: 1086px) { .currentlyLearning.clHome .clCards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .currentlyLearning.clHome .clCards > :nth-child(n+3) { display: none; } }
+.currentlyLearning.clHome .clCard { position: relative; display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; justify-items: start; align-content: start; min-width: 0; padding: 12px 16px 16px; border: 1px solid var(--sefaria-color-border-light); border-top: 4px solid var(--sefaria-color-border-light); background: var(--sefaria-color-surface); }
+.currentlyLearning.clHome .clCard:has(.clContinue:focus-visible) { outline: 2px solid var(--sefaria-color-brand); outline-offset: 2px; }
+.currentlyLearning.clHome .clCard .clTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin: 0; padding-top: 4px; font-size: 18px; font-weight: 400; line-height: 1.25; color: var(--sefaria-color-text); text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
+.currentlyLearning.clHome .clCard .clPlace { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; justify-self: stretch; margin: 4px 0 0; font-size: 14px; color: var(--sefaria-color-text-on-band); }
+.currentlyLearning.clHome .clCard .clDay { margin: 2px 0 0; font-size: 14px; color: var(--sefaria-color-text-secondary); white-space: nowrap; }
+.currentlyLearning.clHome .clCard .clContinue { display: inline-flex; align-items: center; gap: 4px; align-self: end; min-height: 40px; padding: 0 12px; margin-top: 12px; margin-inline-start: calc(-1 * 12px); margin-bottom: calc(-1 * 12px); border-radius: 4px; font-size: 14px; font-weight: 600; color: var(--sefaria-color-brand); white-space: nowrap; }
+.currentlyLearning.clHome .clCard .clContinue, .currentlyLearning.clHome .clCard .clContinue * { text-decoration: none; }
+.currentlyLearning.clHome .clCard .clContinue::after { content: ""; position: absolute; inset: calc(-1 * 4px) 0 0; }
+.currentlyLearning.clHome .clCard .clContinue:focus-visible { outline: none; }
+.currentlyLearning.clHome .clCard .clContinue .clArrow { width: 18px; height: 18px; }
+.currentlyLearning.clHome .clCard:hover .clContinue { color: var(--sefaria-color-brand-hover); }
+.currentlyLearning.clHome .clCard:hover .clContinue span { text-decoration: underline; }
+.currentlyLearning.clHome .clEmptySlot, .currentlyLearning.clHome .clSignUpSlot { background: var(--sefaria-color-surface-muted); border: 1px dashed var(--sefaria-color-border-light); border-top: 4px solid var(--sefaria-color-border-light); display: flex; grid-column: span var(--cl-columns, 1); }
+@media (min-width: 843px) and (max-width: 1086px) { .currentlyLearning.clHome .clEmptySlot, .currentlyLearning.clHome .clSignUpSlot { grid-column: auto; } }
+.currentlyLearning.clHome .clSignUpSlot { flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.currentlyLearning.clHome .clSignUpSlotTitle { margin: 0; font-size: 18px; line-height: 1.25; color: var(--sefaria-color-text); }
+.currentlyLearning.clHome .clSignUpSlotLine, .currentlyLearning.clHome .clSignUpLine { font-size: 14px; line-height: 1.45; color: var(--sefaria-color-text-on-band); }
+.currentlyLearning.clHome .clSignUpSlotLine a, .currentlyLearning.clHome .clSignUpLine a { color: var(--sefaria-color-brand); text-decoration: underline; }
+.currentlyLearning.clHome .clSignUpSlotLine { margin: 8px 0 0; }
+/* to the screen's edges: this client's page has 15px at its sides on a phone */
+.currentlyLearning.clHome.clHomePhone { margin: 0 -15px 28px; padding: 12px 15px 4px; background: var(--sefaria-color-surface-muted); }
+.currentlyLearning.clHome.clHomePhone .clHeader { margin-bottom: 8px; }
+.currentlyLearning.clHome.clHomePhone a.clAllHistory { margin-block: calc((1lh - 40px) / 2); }
+.currentlyLearning.clHome.clHomePhone .clRow:last-of-type { border-bottom: none; }
+.currentlyLearning.clHome.clHomePhone .clRow .clRowLink { padding: 0 8px 0 0; }
+.currentlyLearning.clHome.clHomePhone .clRow .clStripe { margin-block: 8px; }
+.currentlyLearning.clHome.clHomePhone .clRow .clRowText { flex-direction: row; justify-content: flex-start; align-items: baseline; align-self: center; gap: 8px; padding-block: 12px; text-align: start; }
+.currentlyLearning.clHome.clHomePhone .clRow .clTitle { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; flex: 0 1 auto; }
+.currentlyLearning.clHome.clHomePhone .clRow .clMeta { flex: none; max-width: calc(100% - var(--cl-title-kept, 8) * 10px - 10px - 8px); height: auto; }
+.currentlyLearning.clHome.clHomePhone .clSignUpLine { margin: 4px 0 0; padding: 8px 0; }
+.clHistoryTabs { display: flex; gap: 24px; margin: 0 0 8px; border-bottom: 1px solid var(--sefaria-color-border-light); }
+.clHistoryTab { min-height: 40px; padding: 0; border: none; border-bottom: 2px solid transparent; background: none; font-size: 16px; color: var(--sefaria-color-text-secondary); cursor: pointer; }
+.clHistoryTab.current { color: var(--sefaria-color-text); border-bottom-color: var(--sefaria-color-text); }
+.clHistoryTab:focus-visible { outline: revert; }
+.currentlyLearning.clHistory { margin: 0 0 32px; }
+.currentlyLearning.clHistory .clMessage { margin: 0; font-size: 16px; }
+.clHistoryTabs + .currentlyLearning.clHistory .clMessage { padding-top: 16px; }
+.currentlyLearning.clHistory .clRowLink { padding-block: 12px; }
+.currentlyLearning.clHistory .clRowText { gap: 2px; }
+.clLoadMore { display: flex; justify-content: center; margin-top: 16px; }
+.clHeaderButton { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: none; background: none; cursor: pointer; transition: color 0.3s ease; -webkit-tap-highlight-color: transparent; }
+.clHeaderButton::before { content: ""; position: absolute; z-index: -1; width: 28px; height: 28px; border-radius: 9999px; background: var(--sefaria-color-surface-highlighted); opacity: 0; transition: opacity 0.3s ease; }
+.clHeaderButton.clActive::before { opacity: 1; }
+.clHeaderButton:not(.inSiteHeader) { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: none; background: none; cursor: pointer; font-size: 24px; color: var(--sefaria-color-text-muted); }
+.clHeaderButton:not(.inSiteHeader).clOpen, .clHeaderButton:not(.inSiteHeader).clActive, .clHeaderButton:not(.inSiteHeader):active { color: var(--sefaria-color-text); }
+.clHeaderButton .clHistoryIcon { width: 24px; height: 24px; }
+.clHeaderButton:focus-visible { border-radius: 8px; outline: revert; }
+@media (prefers-reduced-motion: reduce) { .clHeaderButton, .clHeaderButton::before, .clHeaderButton img.button-icon { transition: none; } }
+.clHeaderButton.inReaderBar { margin: 0; margin-inline-end: calc(-1 * 8px); padding-top: 3px; }
+.clHeaderButton.inReaderBar .clHistoryIcon { width: 20px; height: 20px; }
+@media (min-width: 843px) { .clHeaderButton.inReaderBar { display: none; } }
+.clHeaderDropdown { position: relative; }
+.currentlyLearning.clDropdownPanel { padding: 16px 16px 8px; cursor: default; }
+.currentlyLearning .clPanelBody.clPending .clSamples { visibility: hidden; }
+.currentlyLearning .clPanelBody .clList:not(.clRowsCut) .clRow:last-child { border-bottom: none; }
+.currentlyLearning .clPanelBody .clRow .clRowLink { padding: 0; }
+.currentlyLearning .clPanelBody .clRow .clStripe { margin-block: var(--row-space); }
+.currentlyLearning .clPanelBody .clRow .clRowText { padding-block: var(--row-space); }
+.currentlyLearning .clPanelBody .clPanelSlot { min-height: calc(2 * 40px); margin-top: 8px; padding: 16px; border-top: 1px dashed var(--sefaria-color-border-light); border-inline-start: 4px solid var(--sefaria-color-border-light); }
+.currentlyLearning .clPanelBody .clFooter { display: flex; justify-content: flex-end; padding-top: 4px; border-top: 1px solid var(--sefaria-color-border-light); }
+.currentlyLearning .clPanelBody.clEmpty, .currentlyLearning .clPanelBody:has(.clPitch) { padding-top: 16px; }
+.currentlyLearning .clPanelBody.clEmpty .clMessage, .currentlyLearning .clPanelBody:has(.clPitch) .clMessage { margin: 0 0 4px; font-size: 16px; color: var(--sefaria-color-text); }
+.currentlyLearning .clPanelBody.clEmpty .clSample .clStripe, .currentlyLearning .clPanelBody:has(.clPitch) .clSample .clStripe { margin-block: 16px; }
+.currentlyLearning .clPanelBody .clPitch { margin-top: 16px; text-align: center; }
+.currentlyLearning .clPanelBody .clSignUpPrompt { max-width: 34ch; margin: 4px auto 0; font-size: 14px; line-height: 1.5; color: var(--sefaria-color-text); text-wrap: pretty; }
+.currentlyLearning.clDropdownPanel { --row-space: 12px; }
+.currentlyLearning.clDropdownPanel .clHeading { margin-bottom: 8px; }
+.currentlyLearning.clDropdownPanel .clList:not(.clSamples) + .clPitch { padding: 16px; background: var(--sefaria-color-surface-muted); border-inline-start: 4px solid var(--sefaria-color-border-strong); }
+.currentlyLearning a.clRowLink { color: var(--sefaria-color-text); }
+.currentlyLearning a.clAllHistory, .currentlyLearning .clHistoryOff a { color: var(--sefaria-color-brand); }
+.currentlyLearning a.clAllHistory:hover { color: var(--sefaria-color-brand-hover); }
+.clDrawerBox { position: fixed; inset: 0; z-index: var(--sefaria-z-overlay); }
+.clDrawerScrim { position: absolute; inset: 0; background: var(--sefaria-color-drawer-backdrop); animation: cl-fade-in 0.2s ease-out; }
+.currentlyLearning.clDrawer { --row-space: 16px; }
+.currentlyLearning.clDrawer { position: absolute; inset-block: 0; inset-inline-end: 0; display: flex; flex-direction: column; width: 85%; max-width: 420px; box-sizing: border-box; padding: 8px 16px 24px; background: var(--sefaria-color-surface); box-shadow: var(--sefaria-shadow-drawer); overflow-y: auto; animation: cl-slide-from-end 0.25s ease-out; }
+.currentlyLearning.clDrawer[dir=rtl] { animation-name: cl-slide-from-start; }
+.currentlyLearning.clDrawer .clHeading { margin-bottom: 8px; }
+.currentlyLearning.clDrawer .clPanelBody .clSignUpPrompt { max-width: none; font-size: 16px; }
+.currentlyLearning.clDrawer .clFitRows { flex: 1 1 0; min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .currentlyLearning.clDrawer, .currentlyLearning.clDrawer[dir=rtl] { animation: cl-fade-in 0.2s ease-out; } }
+.clDrawerHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--sefaria-color-border-light); }
+.clDrawerClose { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: none; background: none; cursor: pointer; font-size: 24px; color: var(--sefaria-color-text-muted); margin-inline-end: calc(-1 * 12px); border-radius: 4px; transition: color 0.15s ease; }
+.clDrawerClose:active { color: var(--sefaria-color-text); }
+@media (hover: hover) { .clDrawerClose:hover { color: var(--sefaria-color-text); } }
+.clDrawerClose:focus-visible { outline: revert; }
+@keyframes cl-slide-from-end { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes cl-slide-from-start { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+.currentlyLearning.clInterceptor { --gap: 26px; --icon-to-edge: 33px; --min-inset: 8px; --pointer-size: 18px; --inset: max(var(--min-inset), var(--cl-icon-middle) - var(--icon-to-edge)); --title-size: 16px; --body-size: 14px; --hint-size: 14px; --pad: 20px; --body-space: 8px; --button-space: 16px; --button-height: 32px; --button-size: 14px; --close-icon-size: 12px; --close-inset: 16px; --title-half-line: calc(var(--title-size) * 1.25 / 2); --note-title-size: 14px; }
+.currentlyLearning.clInterceptor { position: fixed; top: calc(var(--cl-anchor-bottom) + var(--gap)); z-index: var(--sefaria-z-overlay); width: max-content; max-width: 400px; box-sizing: border-box; padding: var(--pad); border: 1px solid var(--sefaria-color-border-strong); border-radius: 12px; background: var(--sefaria-color-surface); filter: drop-shadow(0 2px 8px var(--sefaria-color-prompt-shadow)); color: var(--sefaria-color-text); text-align: start; }
+.currentlyLearning.clInterceptor[data-side=left] { left: var(--inset); }
+.currentlyLearning.clInterceptor[data-side=right] { right: var(--inset); }
+.currentlyLearning.clInterceptor[data-anchor=reader] { --gap: 16px; --icon-to-edge: 62px; --min-inset: 16px; --title-size: 18px; --body-size: 18px; --hint-size: 16px; --body-space: 8px; --button-space: 20px; --button-height: 40px; --button-size: 16px; --close-icon-size: 18px; --close-inset: 12px; --note-title-size: 16px; }
+.currentlyLearning.clInterceptor[data-anchor=reader] { max-width: calc(100vw - 2 * 16px); }
+.currentlyLearning.clInterceptor[data-anchor=reader].clSpans { --inset: 16px; right: var(--inset); left: var(--inset); }
+.currentlyLearning.clInterceptor[data-anchor=reader]:not(.clFirstRead) { width: auto; }
+.currentlyLearning.clInterceptor[data-anchor=reader] .clGo + .clInterceptorHint { margin-top: calc(8px + 4.5px); }
+.currentlyLearning.clInterceptor p { margin: 0; }
+.currentlyLearning.clInterceptor .clInterceptorPointer { --pointer-offset: max(12px, var(--cl-icon-middle) - var(--inset) - var(--pointer-size) / 2); position: absolute; top: -10px; width: var(--pointer-size); height: var(--pointer-size); border-top: 1px solid var(--sefaria-color-border-strong); border-left: 1px solid var(--sefaria-color-border-strong); border-top-left-radius: 2px; background: var(--sefaria-color-surface); transform: rotate(45deg); }
+.currentlyLearning.clInterceptor[data-side=left] .clInterceptorPointer { left: var(--pointer-offset); }
+.currentlyLearning.clInterceptor[data-side=right] .clInterceptorPointer { right: var(--pointer-offset); }
+.currentlyLearning.clInterceptor .clInterceptorHead { display: flex; align-items: center; padding-inline-end: 20px; }
+.currentlyLearning.clInterceptor .clInterceptorTitle { font-size: var(--title-size); font-weight: 500; line-height: 1.25; }
+.currentlyLearning.clInterceptor .clInterceptorClose { position: absolute; top: calc(var(--pad) + var(--title-half-line) - 40px / 2); inset-inline-end: calc(var(--pad) - (40px - var(--close-inset)) / 2); display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: none; background: transparent; color: var(--sefaria-color-text-muted); cursor: pointer; }
+.currentlyLearning.clInterceptor .clInterceptorClose:hover { color: var(--sefaria-color-brand); }
+.currentlyLearning.clInterceptor .clInterceptorClose:focus-visible { outline: 2px solid var(--sefaria-color-brand); outline-offset: calc(-1 * 4px); }
+.currentlyLearning.clInterceptor .clCloseIcon { width: var(--close-icon-size); height: var(--close-icon-size); }
+.currentlyLearning.clInterceptor .clInterceptorBody { margin-top: var(--body-space); font-size: var(--body-size); line-height: 1.4; color: var(--sefaria-color-text); }
+.currentlyLearning.clInterceptor .clInterceptorPlace { font-weight: 500; }
+.currentlyLearning.clInterceptor.clSignUpStep .clInterceptorBody { text-align: center; }
+.currentlyLearning.clInterceptor .clGo { position: relative; align-items: center; justify-content: center; height: var(--button-height); padding-block: 0; margin-top: var(--button-space); font-size: var(--button-size); white-space: nowrap; }
+.currentlyLearning.clInterceptor .clGo:focus-visible { outline: 2px solid var(--sefaria-color-brand); outline-offset: 2px; }
+.currentlyLearning.clInterceptor .clInterceptorHint { margin-top: 8px; font-size: var(--hint-size); line-height: 1.45; color: var(--sefaria-color-text-on-band); }
+.currentlyLearning.clInterceptor .clInterceptorHint a { color: var(--sefaria-color-brand); text-decoration: underline; text-underline-offset: 2px; }
+.currentlyLearning.clInterceptor .clInlineIcon { width: 1.1em; height: 1.1em; vertical-align: -0.2em; color: var(--sefaria-color-text); }
+.currentlyLearning.clInterceptor.clFirstRead { display: flex; align-items: flex-start; gap: 8px; padding-block: 8px; padding-inline: 16px 4px; }
+.currentlyLearning.clInterceptor.clFirstRead .clInterceptorText { flex: 1 1 auto; min-width: 0; padding-top: 4px; }
+.currentlyLearning.clInterceptor.clFirstRead .clInterceptorTitle { font-size: var(--note-title-size); font-weight: 400; line-height: 1.4; }
+.currentlyLearning.clInterceptor.clFirstRead .clInterceptorHint { margin-top: 2px; font-size: 14px; }
+.currentlyLearning.clInterceptor.clFirstRead .clInterceptorClose { position: static; flex-shrink: 0; margin-top: calc(4px + var(--note-title-size) * 1.4 / 2 - 40px / 2); }
+@media (prefers-reduced-motion: no-preference) { .currentlyLearning.clInterceptor.clFirstRead { animation: cl-fade-in 0.2s ease-out; } .currentlyLearning.clInterceptor.clSignUpStep { animation: cl-fade-in 0.3s ease-out; } }
+.currentlyLearning.clInterceptor.clFading { animation: cl-fade-out 0.3s ease-in forwards; }
+@media (prefers-reduced-motion: reduce) { .currentlyLearning.clInterceptor.clFading { animation-duration: 0.2s; } }
+@keyframes cl-fade-out { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { @keyframes cl-fade-out { from { opacity: 1; } to { opacity: 0; } } }
+/* the site header's icon: one of its row of 18px icons */
+.clHeaderButton.inSiteHeader { width: 18px; height: 18px; color: var(--sefaria-color-text-dark-grey); }
+.clHeaderButton.inSiteHeader .clHistoryIcon { width: 18px; height: 18px; }
+.clHeaderButton.inSiteHeader.clActive, .clHeaderButton.inSiteHeader:active { color: var(--sefaria-color-text); }
+/* the drop-down's card, hung as the header's other menus are (SiteHeader/HeaderDropdown.module.css .menu), 480px wide */
+.clDropdownMenu { position: absolute; top: 35px; inset-inline-end: 0; z-index: 1; box-sizing: border-box; width: 480px; max-height: calc(100vh - 100px); overflow-y: auto; background: var(--sefaria-color-surface); border-radius: 6px; box-shadow: var(--sefaria-shadow-1); line-height: normal; text-align: start; }
+.clShowMore { min-height: 40px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
+.clPitchLinks { display: flex; justify-content: center; gap: 12px; margin-top: 16px; }
+.clInterceptor .clPitchLinks { margin-top: 12px; }
+/* the home's two layouts are both in the page: cards from 843px, the band of rows below */
+@media (max-width: 842px) { .clHome:not(.clHomePhone) { display: none; } }
+@media (min-width: 843px) { .clHome.clHomePhone { display: none; } }
+.clHistoryTab, .clDrawerClose, .clTryAgain { font-family: inherit; }
+/* Print: none of it is page content */
+@media print { .clHome, .clHeaderButton, .clInterceptor, .clDrawerBox { display: none !important; } }

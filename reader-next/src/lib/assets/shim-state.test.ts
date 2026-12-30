@@ -35,7 +35,7 @@ function media(currentTime = 0) {
   return el;
 }
 
-// @feature SHL-097 Asset state in a room
+// @feature SHL-109 Asset state in a room
 describe("the shim's shared state", () => {
   beforeEach(() => {
     vi.useFakeTimers();

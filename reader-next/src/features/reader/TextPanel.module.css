@@ -10,7 +10,7 @@
   .panel > :global([data-direction]) { display: block; overflow: visible; }
   .panel > :global([data-direction]) > div { display: block; }
   .text { display: block; }
-  .panel[data-has-aside="true"] .text { padding-block-end: 54vh; }
+  .panel[data-has-aside="true"] .text { padding-block-end: 54vh; padding-block-end: 54dvh; }
   /* while the sheet is open the reader's bar gives way to the text, as sefaria.org's ReaderPanel leaves ReaderControls out in its
      phone mode TextAndConnections; choosing the verse again, Back, or the sheet's Close brings it back */
   .panel[data-has-aside="true"] .text > :global(header) { display: none; }
@@ -19,7 +19,8 @@
   .bannerBox { position: sticky; top: 60px; z-index: calc(var(--sefaria-z-panel-chrome) - 1); } /* under the bar, so the bar's menus open over it */
   .panel[data-has-aside="true"] .bannerBox { display: none; }
   .aside {
-    position: fixed; inset-inline: 0; bottom: 0; height: 54vh; z-index: var(--sefaria-z-sheet);
+    position: fixed; inset-inline: 0; bottom: 0; height: 54vh; height: 54dvh; z-index: var(--sefaria-z-sheet);
+    /* the same height as an asset's sheet (Workspace.module.css), so switching between them (PhoneSheet.tsx) moves nothing */
     background: var(--sefaria-color-surface, #fff); border-block-start: 1px solid var(--sefaria-color-border);
     box-shadow: 0 -2px 12px rgb(0 0 0 / 0.08);
   }
@@ -39,6 +40,11 @@
 .phoneMenu { display: flex; align-items: flex-start; justify-content: flex-start; flex-shrink: 0; width: 40px; height: 56px; padding: 0; border: 0; background: none; color: var(--sefaria-color-text-dark-grey); cursor: pointer; position: relative; top: 6px; }
 .phoneMenu[data-he] { margin-inline-start: 2px; }
 .phoneMenu svg { display: block; width: 20.57px; height: 17.14px; margin-block-start: 18.3px; }
+/* My Siddur's menu note hangs under the menu button (src/ui/MySiddurMenuNote); while it shows, a soft 32px circle sits behind the
+   button's glyph (static/css/my-siddur.scss), whose centre is 10.3px in and 26.9px down */
+.phoneMenuBox { position: relative; display: flex; flex-shrink: 0; }
+.phoneMenu[data-noted] { isolation: isolate; }
+.phoneMenu[data-noted]::before { content: ""; position: absolute; z-index: -1; top: 10.9px; inset-inline-start: -5.7px; width: 32px; height: 32px; border-radius: 50%; background: var(--sefaria-color-surface-highlighted); }
 
 /* The "Aa" menu card, as the old .texts-properties-menu (VERIFIED on sefaria.org 1280px, 2026-10-29): 256px inside a 1px #ededec
    border, radius 5, a soft #ededec shadow below, hung from the bottom of the 56px button, flush with its end */

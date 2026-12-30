@@ -49,10 +49,6 @@
   --sefaria-color-promo: var(--sefaria-labs-spark-deep);
   --sefaria-color-highlight: var(--sefaria-labs-highlight);
   --sefaria-color-highlight-soft: var(--sefaria-labs-gold-wash);
-  --sefaria-color-focus-tint: var(--sefaria-labs-gold-tint);
-  --sefaria-color-selection: var(--sefaria-labs-highlight);
   --sefaria-color-border-title: var(--sefaria-labs-gold-bright);
   --sefaria-radius-md: 8px;
 }
-
-:root[data-skin="labs"] ::selection { background: var(--sefaria-color-selection); color: var(--sefaria-labs-ink-strong); }

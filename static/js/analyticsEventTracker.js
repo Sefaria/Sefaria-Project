@@ -27,6 +27,20 @@ const AnalyticsEventTracker = (function () {
     'link_type',
     'form_name',
     'form_destination',
+    'flow',
+    'element_type',
+    'element_value',
+    'item_type',
+    'book',
+    'category',
+    'page_type',
+    'section_name',
+    'section_position',
+    'nav_location',
+    'message_name',
+    'message_type',
+    'exit',
+    'attributes', // a small JSON object
   ]);
   const EVENT_ATTR = 'data-anl-event';
   const FIELD_ATTR_PREFIX = 'data-anl-';
@@ -86,7 +100,7 @@ const AnalyticsEventTracker = (function () {
      */
     let parent = eventTarget || event.target;
     const outmost = event.currentTarget;
-    while (parent) {
+    while (parent && parent !== outmost) {
       if (condition(parent)) {
         return parent;
       } else if (parent.parentNode === outmost) {

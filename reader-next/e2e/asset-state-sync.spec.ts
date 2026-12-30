@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type FrameLocator, typ
 import { open, openLink } from "./helpers";
 
 /**
- * An asset's own state in a room (SHL-097, docs/ASSET_STATE_SYNC.md): the sample `sample:steps` shares its slide with
+ * An asset's own state in a room (SHL-109, docs/ASSET_STATE_SYNC.md): the sample `sample:steps` shares its slide with
  * SefariaLink.shareState and its narration with SefariaLink.syncMedia. A follower's copy shows the leader's slide and plays the
  * narration at the leader's point; someone who joins late lands on the current slide at once (the room's keyframe).
  *
@@ -80,7 +80,7 @@ async function story(leader: Page, newPage: () => Promise<Page>, base = "") {
   return { follower, late };
 }
 
-// @feature SHL-097 Asset state in a room
+// @feature SHL-109 Asset state in a room
 test("in one browser: a follower's asset shows the leader's slide and plays the narration at the leader's point; a late joiner lands on the current slide", async ({ context }) => {
   test.setTimeout(150_000);
   const leader = await context.newPage();
@@ -96,7 +96,7 @@ async function device(browser: Browser): Promise<BrowserContext> {
   return ctx;
 }
 
-// @feature SHL-097 Asset state in a room
+// @feature SHL-109 Asset state in a room
 test("in separate browsers, through the WebSocket room: the same, with nothing shared between them but the room", async ({ browser }) => {
   test.skip(!BASE, "set FOLLOW_WS_BASE to a reader running with PUBLIC_ROOM_URL (see the comment above)");
   test.setTimeout(180_000);

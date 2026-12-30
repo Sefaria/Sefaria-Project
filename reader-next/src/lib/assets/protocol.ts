@@ -7,6 +7,7 @@
  *
  * Reader → asset: `init` (once), then `place` whenever the linked text panel settles on a segment.
  * Asset → reader: `place` (the asset now shows this: move the text there) and `open` (take the text panel to another text).
+ * Optional highlight / clear-highlight messages select an exact phrase and word in a declared source segment.
  * The asset can only move the panel it is linked to: it gets no snapshot, no address, no viewer.
  *
  * @feature SHL-094 Asset protocol
@@ -37,7 +38,19 @@ export interface PlaceToAsset {
 export type ToAsset = InitMessage | PlaceToAsset;
 
 const ref = z.string().trim().min(1).max(300);
-export const fromAssetSchema = z.discriminatedUnion("type", [z.object({ type: z.literal("place"), ref }), z.object({ type: z.literal("open"), ref })]);
+
+/** Exact, occurrence-aware source text. No HTML or arbitrary DOM selectors cross the port. */
+export const mediaHighlight = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("clear-highlight") }),
+  z.object({
+    type: z.literal("highlight"), ref,
+    quote: z.string().min(1).max(700),
+    occurrence: z.number().int().min(0).max(100).default(0),
+    word: z.number().int().min(0).max(150).optional(),
+  }),
+]);
+export type MediaHighlight = z.infer<typeof mediaHighlight>;
+export const fromAssetSchema = z.discriminatedUnion("type", [...mediaHighlight.options, z.object({ type: z.literal("place"), ref }), z.object({ type: z.literal("open"), ref })]);
 export type FromAsset = z.infer<typeof fromAssetSchema>;
 
 /** Is this window message the asset's hello? */
@@ -46,6 +59,8 @@ export const isReady = (data: unknown): boolean =>
 
 /** At most this many messages a second from an asset; the rest are dropped. */
 export const MAX_MESSAGES_PER_SECOND = 10;
+/** Highlight commands have their own budget, so stepping through words cannot starve place and open. */
+export const MAX_HIGHLIGHTS_PER_SECOND = 12;
 /** After the reader sends the asset a place, the asset's own place reports are ignored this long (its echo). */
 export const ECHO_WINDOW_MS = 400;
 
@@ -63,7 +78,7 @@ export function rateLimiter(perSecond = MAX_MESSAGES_PER_SECOND, now: () => numb
   };
 }
 
-// ── Shared state (SHL-097, lib/assets/state.ts, docs/ASSET_STATE_SYNC.md) ─────────────────────────────────────────────
+// ── Shared state (SHL-109, lib/assets/state.ts, docs/ASSET_STATE_SYNC.md) ─────────────────────────────────────────────
 // Opt-in: an asset that wants others' state sends `state-subscribe`; it sends its own as `state`, and receives the followed person's
 // the same way, with a cause. Kept apart from the place messages above: an asset built for version 1 of the shim never sends these.
 

@@ -1,4 +1,7 @@
 #!/bin/bash
+# A promotion whose chart commits were all released on master already (the tag is reachable, no chart commits since)
+# cuts no chart release here, and deploy-static.yaml's fallback needs a tag on HEAD, so the deploy stops with
+# "No chart version available". Unblock by merging a fix: commit that touches helm-chart/ into the environment branch.
 
 export branch=$(git branch --show-current)
 # Prerelease channel for non-master branches. Three or more path segments (feature/<ticket>/<name>) give

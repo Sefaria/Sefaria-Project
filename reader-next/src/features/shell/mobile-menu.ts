@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { mySiddurAnalytics } from "~/lib/analytics";
 
 /**
  * Whether the phone's navigation menu is open. The menu button lives in the site header on library pages and in the text
@@ -9,6 +10,8 @@ const listeners = new Set<() => void>();
 export function setMobileMenuOpen(next: boolean) {
   if (open === next) return;
   open = next;
+  // opening the menu is a click in the site's navigation (sefaria.org's toggleMobileNavMenu); closing it is not
+  if (next) mySiddurAnalytics.mobileMenuOpened();
   listeners.forEach((l) => l());
 }
 export const useMobileMenuOpen = () =>

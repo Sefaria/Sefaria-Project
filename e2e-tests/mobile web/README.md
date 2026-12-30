@@ -48,7 +48,7 @@ Two spec files cover separate concerns. Each test starts from a fresh anonymous 
 
 | Group                       | IDs                 | What it covers                                                                                                                                                                                |
 | --------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Structure**               | HAM-S001, HAM-S002  | Mobile header chrome (hamburger / Library logo / A·א toggle), and every item rendered in the open drawer.                                                                                     |
+| **Structure**               | HAM-S001, HAM-S002  | Mobile header chrome (hamburger / Library logo / history button), and every item rendered in the open drawer.                                                                                 |
 | **Search dropdown**         | HAM-Q001, HAM-Q002  | Typing `mid` in the in-drawer search surfaces only Authors / Topics / Categories / Books; exiting the search returns the user to the open drawer.                                             |
 | **In-module navigation**    | HAM-N001 – HAM-N004 | Texts → `/texts`, Topics → `/topics`, About Sefaria → `/mobile-about-menu`, More from Sefaria → `/products`.                                                                                  |
 | **External-tab links**      | HAM-X001, HAM-X002  | Donate and Get Help open new tabs to external URLs; closing the popup leaves the original tab on the Library page.                                                                            |
@@ -154,7 +154,7 @@ In priority order (per the project's `CLAUDE.md` §2 rule 5):
 2. **`getByLabel`** — search aria-label.
 3. **`href` anchor** — Texts (`/texts`), Topics (`/topics`), About (`/mobile-about-menu`), More from Sefaria (`/products`), Developers (`https://developers.sefaria.org`).
 4. **Visible text** — Donate, Voices on Sefaria, Sefaria Library (cross-module swap).
-5. **CSS class** — only where no semantic handle exists: `.mobileNavMenu`, `.mobileModuleSwitcher`, `.mobileInterfaceLanguageToggle`, `.int-en` / `.int-he`, `.login.signupLink` / `.login.loginLink`.
+5. **CSS class** — only where no semantic handle exists: `.mobileNavMenu`, `.mobileModuleSwitcher`, `.mobileInterfaceLanguageToggle`, `.int-en` / `.int-he`, `.mobileAuthRow a.signupLink` / `.mobileAuthRow a.loginLink`.
 
 All timeouts go through `t()` from `globals.ts`; nothing is hardcoded.
 

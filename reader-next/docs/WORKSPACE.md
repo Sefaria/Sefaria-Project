@@ -106,7 +106,7 @@ Two panels can follow each other segment by segment (atlas SHL-090–092; lab `l
   base text (index `dependence` Commentary/Targum, one `base_text_titles`, a `base_text_mapping`). Nothing else auto-links.
 - **Runtime** (`src/features/workspace/links.tsx`, `PanelLinksProvider` inside `WorkspaceNavProvider`). Each text panel registers
   an endpoint (its book, its current segment, a way to scroll to a segment without that counting as reading). The panel tells the
-  bus when the _reader_ moved it: `onSettled`, a chosen verse, or a `go` navigation the reader made inside it. The bus maps the
+  bus when the *reader* moved it: `onSettled`, a chosen verse, or a `go` navigation the reader made inside it. The bus maps the
   place and moves the other panel: scrolled when the segment is loaded (the address catches up with a `nav: "scroll"` replace),
   else sent there (`nav: "go"` replace). Navigations the bus makes carry `NavState.link`, so the moved panel never passes them on.
   The other panel's address update waits for the moved panel's own, so the two replaces never read the same old address.
@@ -117,7 +117,7 @@ Two panels can follow each other segment by segment (atlas SHL-090–092; lab `l
   `src/lib/assets/protocol.ts`, shim in `src/lib/assets/shim.ts`). The bus sends an asset every focus change of its text
   (`links.focused`, a replay's too) and treats the asset's own reports as the reader's movement (`links.moved`, `links.open`).
   Surfaces see text panels only (`src/lib/surfaces/workspace-view.ts`); closing a text closes its assets.
-  An asset may also share its own state with a room (SHL-097): the `sefaria.assets` slice, see
+  An asset may also share its own state with a room (SHL-109): the `sefaria.assets` slice, see
   [ASSET_STATE_SYNC.md](./ASSET_STATE_SYNC.md).
 - **Replay and Follow Me** need nothing extra: the link is in the address and every panel's place is in the `sefaria.scroll` slice,
   so a replay puts both panels back; nothing it applies is the reader's movement, so the bus stays quiet.
@@ -143,3 +143,11 @@ Two panels can follow each other segment by segment (atlas SHL-090–092; lab `l
 The old reader shows one panel on phones and opens the sidebar inside it (TextAndConnections). Here the
 workspace shows the first panel only below the single-panel breakpoint, and that panel's frame switches its
 aside layout to a column. Same state, same URL, different policy.
+
+**Assets on a phone** (SHL-096). The first asset panel is not hidden with the other panels: its cell is fixed to the bottom
+54dvh, where the sidebar sheet comes up, so the text above keeps its place. When the first panel's sidebar is open too, both
+share that area and `PhoneSheetTabs` (`src/features/workspace/PhoneSheet.tsx`) switches between them. The choice is
+`Workspace.sheet` (`sheet=asset` in the address, read only when there is an asset panel, written after `link` and before
+`ctx`); without it the sidebar is shown. Choosing another verse (`nav: "select"`) clears it, the switch itself replaces the
+history entry (`nav: "stay"`), so Back closes the sidebar as before. The hidden one is `visibility: hidden`, never unmounted,
+so the asset keeps its state and its channel. Wider screens ignore `sheet`.

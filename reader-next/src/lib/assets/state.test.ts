@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fromAssetSchema, stateFromAssetSchema } from "./protocol";
 import { cleanState, fitSlice, isAssetsValue, MAX_ASSETS, MAX_SLICE_BYTES, MAX_STATE_BYTES, shareableAsset } from "./state";
 
-// @feature SHL-097 Asset state in a room
+// @feature SHL-109 Asset state in a room
 describe("an asset's shared state", () => {
   it("is a fresh copy of plain JSON", () => {
     const input = { step: 3, media: { main: { playing: true, time: 12.5, rate: 1, at: 1 } }, tags: ["a", null] };
@@ -52,7 +52,7 @@ describe("an asset's shared state", () => {
   });
 });
 
-// @feature SHL-097 Asset state in a room
+// @feature SHL-109 Asset state in a room
 describe("the state messages", () => {
   it("are state and state-subscribe of their version, apart from the place messages", () => {
     expect(stateFromAssetSchema.safeParse({ type: "state", v: 1, state: { step: 2 } }).success).toBe(true);

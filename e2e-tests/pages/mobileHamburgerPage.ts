@@ -44,6 +44,10 @@ export class MobileHamburgerPage extends HelperBase {
     return this.page.getByRole('link', { name: MOBILE_HAMBURGER.LIBRARY_LOGO_LABEL });
   }
 
+  private get historyButton(): Locator {
+    return this.page.getByRole('banner').getByRole('button', { name: MOBILE_HAMBURGER.HISTORY_BUTTON_LABEL });
+  }
+
   private get headerLanguageToggle(): Locator {
     return this.page.locator(MOBILE_HAMBURGER.HEADER_LANG_TOGGLE);
   }
@@ -167,9 +171,9 @@ export class MobileHamburgerPage extends HelperBase {
   }
 
   /**
-   * Logout link rendered in place of the Sign up / Log in pair when
-   * `Sefaria._uid` is truthy. JSX (Header.jsx):
-   *   `<a className="logout" href={getLogoutUrl()}>… Logout</a>`
+   * Logout link, the last item of the menu when `Sefaria._uid` is truthy
+   * (logged-out users get the Sign up • Log in row at the top instead).
+   * JSX (Header.jsx): `<a className="logout" href={getLogoutUrl()}>…</a>`
    */
   private get logoutLink(): Locator {
     return this.navMenu.locator('a.logout');
@@ -264,18 +268,10 @@ export class MobileHamburgerPage extends HelperBase {
   async expectMobileHeaderArtifactsVisible(): Promise<void> {
     await expect(this.menuButton).toBeVisible({ timeout: t(5000) });
     await expect(this.libraryLogo).toBeVisible({ timeout: t(5000) });
-    // The A/א toggle renders as <a class="languageToggle"> wrapping two SVG
-    // <img>s — one with class "en" (aleph.svg = "א" glyph shown in EN UI to
-    // *toggle to* Hebrew) and one with class "he" (aye.svg). CSS hides one
-    // based on the parent's interface-language class. Assert both <img> tags
-    // are present in the DOM and the wrapper is the only visible A/א control.
-    await expect(this.headerLanguageToggle).toBeVisible({ timeout: t(5000) });
-    await expect(this.headerLanguageToggle.locator('img.en')).toHaveCount(1, {
-      timeout: t(5000),
-    });
-    await expect(this.headerLanguageToggle.locator('img.he')).toHaveCount(1, {
-      timeout: t(5000),
-    });
+    // The Library header's right side holds the Currently Learning (history) button; the A/א toggle sits beside
+    // the page title, not in the header (Header.jsx `mobileHeaderRight`).
+    await expect(this.historyButton).toBeVisible({ timeout: t(5000) });
+    await expect(this.headerLanguageToggle.filter({ visible: true })).toHaveCount(0);
   }
 
   // ---------------------------------------------------------------------------
@@ -541,8 +537,8 @@ export class MobileHamburgerPage extends HelperBase {
   // (provider buttons + "Continue with Email") before any email/password
   // form is on screen.
   //
-  // The Log in / Sign up links in the mobile menu are `AuthNavLink`
-  // (Header.jsx) — real `/login` / `/register` hrefs whose onClick calls
+  // The Sign up / Log in links in the mobile menu's top row are `AuthNavLink`s
+  // inside `MobileAuthRow` (Header.jsx) — real `/login` / `/register` hrefs whose onClick calls
   // `openURL` to swap in AuthPage as an in-app transition, not a full-page
   // navigation.
 

@@ -5,7 +5,7 @@
  * recording — is applied even before the asset panel has loaded its page: the value waits here and is handed to the asset when it
  * subscribes. The asset panels report their asset's own state with `local`, and `attach` to receive what is applied from outside.
  *
- * @feature SHL-097 Asset state in a room
+ * @feature SHL-109 Asset state in a room
  */
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { ApplyContext, StateSlice } from "~/lib/reader-state/core/types";

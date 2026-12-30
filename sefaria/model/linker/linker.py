@@ -1,6 +1,6 @@
 import dataclasses
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Optional, Union
 
 import structlog
@@ -54,6 +54,10 @@ class LinkedDoc:
         for resolved in self.all_resolved:
             named_entity = resolved.raw_entity
             named_entity.align_to_new_doc(new_doc, offset)
+        # Matched DH spans feed `pretty_span`, so they have to move with the raw refs.
+        _remap_dh_spans(
+            self.resolved_refs, self.text, new_doc, lambda ranges: [(s + offset, e + offset) for s, e in ranges]
+        )
 
 
 class Linker:
@@ -115,7 +119,9 @@ class Linker:
 
         start = time.perf_counter()
         named_entity_list_list = [[rr.raw_entity for rr in doc.all_resolved] for doc in docs]
-        _bulk_map_normal_output_to_original_input(self._ner.normalizer, inputs, named_entity_list_list)
+        _bulk_map_normal_output_to_original_input(
+            self._ner.normalizer, inputs, named_entity_list_list, [doc.resolved_refs for doc in docs]
+        )
         logger.info("bulk_link: mapping completed", elapsed_time=time.perf_counter() - start)
 
         return docs
@@ -148,7 +154,9 @@ class Linker:
                 resolved_refs, resolved_named_entities, resolved_cats
             )
         doc = LinkedDoc(input_str, resolved_refs, resolved_named_entities, resolved_cats)
-        _map_normal_output_to_original_input(self._ner.normalizer, input_str, [x.raw_entity for x in doc.all_resolved])
+        _map_normal_output_to_original_input(
+            self._ner.normalizer, input_str, [x.raw_entity for x in doc.all_resolved], doc.resolved_refs
+        )
         return doc
 
     def link_with_footnotes(
@@ -171,7 +179,9 @@ class Linker:
         fn_normalizer = NormalizerFactory.get("footnote")
         normalized_input = fn_normalizer.normalize(input_str)
         linked_doc = self.link(normalized_input, book_context_ref, *link_args, **link_kwargs)
-        _map_normal_output_to_original_input(fn_normalizer, input_str, [x.raw_entity for x in linked_doc.all_resolved])
+        _map_normal_output_to_original_input(
+            fn_normalizer, input_str, [x.raw_entity for x in linked_doc.all_resolved], linked_doc.resolved_refs
+        )
 
         # link footnotes only
         footnote_ranges = fn_normalizer.find_text_to_remove(input_str)
@@ -259,10 +269,14 @@ HELPER FUNCTIONS
 
 
 def _map_normal_output_to_original_input(
-    normalizer: AbstractNormalizer, input: str, named_entities: list[RawNamedEntity]
+    normalizer: AbstractNormalizer,
+    input: str,
+    named_entities: list[RawNamedEntity],
+    resolved_refs: list[PossiblyAmbigResolvedRef] | None = None,
 ) -> None:
     """
-    Ref resolution ran on normalized input. Remap raw refs to original (non-normalized) input
+    Ref resolution ran on normalized input. Remap raw refs to original (non-normalized) input.
+    If `resolved_refs` is passed, remap their matched DH spans too, since `pretty_span` combines them with the raw ref.
     """
     unnorm_doc = NEDoc(input)
     mapping, subst_end_indices = normalizer.get_mapping_after_normalization(input)
@@ -283,13 +297,37 @@ def _map_normal_output_to_original_input(
         named_entity.map_new_char_indices(unnorm_doc, temp_unnorm_inds)
         if isinstance(named_entity, RawRef):
             named_entity.map_new_part_char_indices(temp_unnorm_part_inds)
+    if resolved_refs:
+        _remap_dh_spans(
+            resolved_refs,
+            normalizer.normalize(input),
+            unnorm_doc,
+            lambda ranges: conv(ranges, mapping, subst_end_indices),
+        )
+
+
+def _remap_dh_spans(
+    resolved_refs: list[PossiblyAmbigResolvedRef],
+    old_doc_text: str,
+    new_doc: NEDoc,
+    convert: Callable[[list[list[int]]], list[tuple[int, int]]],
+) -> None:
+    for resolved in resolved_refs:
+        for resolved_ref in getattr(resolved, "resolved_raw_refs", [resolved]):
+            remap = getattr(resolved_ref, "remap_matched_dh_spans", None)
+            if remap:
+                remap(old_doc_text, new_doc, convert)
 
 
 def _bulk_map_normal_output_to_original_input(
-    normalizer: AbstractNormalizer, input_list: list[str], raw_ref_list_list: list[list[RawRef]]
+    normalizer: AbstractNormalizer,
+    input_list: list[str],
+    raw_ref_list_list: list[list[RawRef]],
+    resolved_refs_list: list[list[PossiblyAmbigResolvedRef]] | None = None,
 ):
-    for temp_input, raw_ref_list in zip(input_list, raw_ref_list_list):
-        _map_normal_output_to_original_input(normalizer, temp_input, raw_ref_list)
+    resolved_refs_list = resolved_refs_list or [None] * len(input_list)
+    for temp_input, raw_ref_list, resolved_refs in zip(input_list, raw_ref_list_list, resolved_refs_list):
+        _map_normal_output_to_original_input(normalizer, temp_input, raw_ref_list, resolved_refs)
 
 
 def _partition_raw_refs_and_named_entities(

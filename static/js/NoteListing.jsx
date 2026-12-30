@@ -90,7 +90,11 @@ const NotesList = ({ notes, onDeleteNote }) => {
   return notes && notes.length ? (
     notes.map((item, i) => <NoteListing data={item} key={i} onDeleteNote={() => onDeleteNote(item._id)} />)
   ) : (
-    <LoadingMessage message="You haven't written any notes yet." heMessage="טרם הוספת רשומות משלך" />
+    <LoadingMessage
+      className="savedHistoryMessage"
+      message="You haven't written any notes yet."
+      heMessage="טרם הוספת רשומות משלך"
+    />
   );
 };
 

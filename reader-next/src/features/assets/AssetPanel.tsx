@@ -8,7 +8,7 @@
  * @feature SHL-093 Asset panel
  */
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { readManifest, htmlTitle } from "~/lib/assets/manifest";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { firstSegment } from "~/lib/text/link-map";
@@ -24,10 +24,11 @@ import { PanelLinkToggle } from "../workspace/PanelLinkToggle";
 import { useAssetStateStore } from "./asset-state";
 import { loadAssetSource, withPolicy } from "./source";
 import { useAssetChannel } from "./use-asset-channel";
+import { createMediaHighlighter } from "./media-highlight";
 import { AssetVideo } from "./AssetVideo";
 import styles from "./AssetPanel.module.css";
 
-export function AssetPanel({ panel }: { panel: AssetPanelState }) {
+export function AssetPanel({ panel, phoneSheet }: { panel: AssetPanelState; phoneSheet?: boolean }) {
   const nav = useWorkspaceNav();
   const links = usePanelLinks();
   const readerState = useReaderState();
@@ -52,7 +53,42 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
   };
   /** The last place the asset itself reported (as a segment): the text panel's echo of it is not sent back. */
   const reported = useRef<string | undefined>(undefined);
+
+  const highlighter = useMemo(createMediaHighlighter, []);
+  const targetId = links.enabled ? leader() : undefined;
+  const observer = useRef<MutationObserver | null>(null);
+  const clearHighlight = useCallback(() => {
+    observer.current?.disconnect();
+    observer.current = null;
+    highlighter.clear();
+  }, [highlighter]);
+  // a new target, manifest or asset drops the marks (targetId, allowedRefs and panel.asset only trigger it)
+  useEffect(() => clearHighlight, [clearHighlight, targetId, allowedRefs, panel.asset]);
+  /** Has this asset's page loaded once? A later load is the page reloading itself: its marks go with the old page. */
+  const loaded = useRef(false);
+  useEffect(() => { loaded.current = false; }, [panel.asset]);
+  const onFrameLoad = () => {
+    if (loaded.current) clearHighlight();
+    loaded.current = true;
+  };
   const channel = useAssetChannel({
+    onHighlight: (command) => {
+      if (command.type === "clear-highlight" || !targetId || !allowedRefs.includes(command.ref)) {
+        clearHighlight();
+        return;
+      }
+      observer.current?.disconnect();
+      void import("./media-highlight.css");
+      highlighter.set(command);
+      const refresh = () => highlighter.refresh(targetId, allowedRefs);
+      // The selected passage may still be loading or virtualized.
+      const panelRoot = document.querySelector(`section[data-panel-id="${CSS.escape(targetId)}"]`);
+      if (panelRoot) {
+        observer.current = new MutationObserver(refresh);
+        observer.current.observe(panelRoot, { childList: true, subtree: true, characterData: true });
+      }
+      refresh();
+    },
     frame,
     init: () => {
       const to = leader();
@@ -71,7 +107,7 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
     },
     onOpen: (ref) => links.open(id, ref),
     driven: () => !!readerState?.api.applying,
-    // SHL-097: the asset's own state goes into the sefaria.assets slice; what is applied from outside comes back to it
+    // SHL-109: the asset's own state goes into the sefaria.assets slice; what is applied from outside comes back to it
     onState: (state) => sharedState?.local(panel.asset, state),
     onSubscribe: () => {
       detachState.current?.();
@@ -102,7 +138,7 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
   const label = he ? "סגירת הדף" : "Close this page";
 
   return (
-    <section className={styles.panel} data-panel-id={id} data-panel-kind="asset" aria-label={he ? `דף אינטראקטיבי: ${title}` : `Interactive page: ${title}`}>
+    <section className={styles.panel} data-panel-id={id} data-panel-kind="asset" data-phone-sheet={phoneSheet ? "true" : undefined} aria-label={he ? `דף אינטראקטיבי: ${title}` : `Interactive page: ${title}`}>
       <PanelLinkToggle id={id} link={panel.link} />
       <PanelHeader
         sticky
@@ -128,6 +164,7 @@ export function AssetPanel({ panel }: { panel: AssetPanelState }) {
               allow=""
               referrerPolicy="no-referrer"
               loading="eager"
+              onLoad={onFrameLoad}
               {...(srcDoc !== undefined ? { srcDoc } : { src: page?.kind === "url" ? page.url : undefined })}
             />
           </>

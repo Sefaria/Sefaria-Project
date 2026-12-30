@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAssetStateStore, LOCAL_NOTIFY_MS } from "./asset-state";
 
-// @feature SHL-097 Asset state in a room
+// @feature SHL-109 Asset state in a room
 describe("the sefaria.assets slice", () => {
   const setup = () => {
     vi.useFakeTimers();

@@ -60,7 +60,7 @@ test.describe("signed in on a real deployment", () => {
   });
 
   // @feature USL-010 @feature USL-011 @feature USL-001
-  test("Save toggles the bookmark on the server, and reading is recorded in the reader's history", async ({ page }) => {
+  test("Save toggles the saved passage on the server, and reading is recorded in the reader's history", async ({ page }) => {
     await page.goto("/login?next=%2FExodus.3");
     await page.getByRole("button", { name: "Continue with Email" }).click();
     await page.getByLabel("Email Address").fill(EMAIL!);

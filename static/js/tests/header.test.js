@@ -80,6 +80,12 @@ describe('Header in a browser', () => {
     expect(container.querySelector('.headerInner.desktopHeaderInner')).not.toBeNull();
   });
 
+  it('has no language toggle in the mobile header', () => {
+    mount('mobile');
+    expect(container.querySelector('.headerInner.mobile')).not.toBeNull();
+    expect(container.querySelector('[data-stub="LanguageToggleButton"]')).toBeNull();
+  });
+
   it.each(['mobile', 'desktop'])('hydrates the server markup without a mismatch on %s', (breakpoint) => {
     const props = headerProps();
     container.innerHTML = ReactDOMServer.renderToString(<Header {...props} />);

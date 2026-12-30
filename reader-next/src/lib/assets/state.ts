@@ -7,7 +7,7 @@
  *
  * Everything here is pure: the limits, the checks applied to what an asset (or a peer) sends, and the slice's value.
  *
- * @feature SHL-097 Asset state in a room
+ * @feature SHL-109 Asset state in a room
  */
 import { isForbiddenKey, isJsonSafe } from "~/lib/reader-state/core/json";
 

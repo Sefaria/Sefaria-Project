@@ -1,0 +1,60 @@
+.mobileNavMenu .mobileAuthRow {
+  display: flex;
+  align-items: center;
+  padding-block: var(--spacing-xsmall);
+  padding-inline: 15px;
+  border-bottom: var(--border-width-thin) solid var(--border-default);
+}
+.mobileNavMenu .mobileAuthRow > img {
+  width: 16px;
+  height: 16px;
+  margin-inline-end: calc(15px - var(--spacing-small));
+}
+.mobileNavMenu .mobileAuthRow a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--spacing-small);
+  color: var(--theme-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+.interface-hebrew .mobileNavMenu .mobileAuthRow a {
+  font-weight: 700;
+}
+.mobileNavMenu .mobileAuthRow a {
+  -webkit-tap-highlight-color: transparent;
+}
+.mobileNavMenu .mobileAuthRow a:active {
+  text-decoration: underline;
+}
+.mobileNavMenu .mobileAuthRow .signupLink {
+  padding-inline-end: var(--spacing-xsmall);
+}
+.mobileNavMenu .mobileAuthRow .loginLink {
+  padding-inline-start: var(--spacing-xsmall);
+}
+.mobileNavMenu .mobileAuthRowSeparator {
+  position: relative;
+  top: 1px;
+  margin: 0 var(--spacing-xsmall);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.mobileNavMenu .logout {
+  color: var(--theme-primary);
+  font-weight: 600;
+}
+.interface-hebrew .mobileNavMenu .logout {
+  font-weight: 700;
+}
+.mobileNavMenu .logout {
+  -webkit-tap-highlight-color: transparent;
+}
+.mobileNavMenu .logout:active {
+  text-decoration: underline;
+}
+
+/*# sourceMappingURL=mobile-menu-auth.css.map */

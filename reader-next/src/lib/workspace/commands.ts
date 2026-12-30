@@ -151,6 +151,9 @@ export function createWorkspaceCommands(router: WorkspaceRouter, getDefaults: ()
   return {
     current,
     async go(ws, opts = {}) {
+      // a verse the reader chose opens the sidebar on top of the phone's bottom sheet: the asset tab gives way (PhoneSheet.tsx)
+      const st = readNavState(opts.state);
+      if (ws.sheet && st.nav === "select" && !st.link) ws = { ...ws, sheet: undefined };
       const enc = encodeWorkspace(ws, getDefaults());
       if (!enc) {
         // no panels left: the library, as the old client (it showed Browse the Library at /texts)

@@ -6,7 +6,7 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   icon: IconName;
   /** Required: an icon-only control must have an accessible name (the old client shipped many without). */
   label: string;
-  /** For toggles (save, bookmark): reflects state via `aria-pressed` and fills the icon. */
+  /** For toggles (save): reflects state via `aria-pressed` and fills the icon. */
   pressed?: boolean;
   size?: "sm" | "md";
 }
