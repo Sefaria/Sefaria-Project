@@ -1,7 +1,7 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useCallback, type MouseEvent } from "react";
 import { PUBLIC_CONFIG, SITE_ORIGIN } from "~/lib/config";
 import { browserHost, leavesClient } from "~/lib/routing/django-paths";
+import { useAppNavigate } from "../shared/useAppNavigate";
 
 /**
  * A click handler for a block of HTML written on the server (an announcement's text): a plain click on a link to one of this
@@ -9,7 +9,7 @@ import { browserHost, leavesClient } from "~/lib/routing/django-paths";
  * clicks are left to the browser.
  */
 export function useInAppLinkClicks() {
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   return useCallback(
     (e: MouseEvent<HTMLElement>) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -20,7 +20,7 @@ export function useInAppLinkClicks() {
       if (url.host !== window.location.host && url.host !== site) return;
       if (leavesClient(url.pathname, browserHost(), PUBLIC_CONFIG.voicesOrigin)) return;
       e.preventDefault();
-      void navigate({ href: url.pathname + url.search + url.hash });
+      navigate({ href: url.pathname + url.search + url.hash });
     },
     [navigate],
   );

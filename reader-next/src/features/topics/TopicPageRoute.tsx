@@ -1,7 +1,9 @@
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useViewer } from "~/features/auth/viewer";
+import { useAppNavigate } from "~/features/shared/useAppNavigate";
+import { socialCtx, withSocialCtx } from "~/lib/reader/ctx";
 import { SITE_ORIGIN } from "~/lib/config";
 import { isLoadEntry } from "~/lib/routing/load-entry";
 import { carriedTopicSort, carryTopicSort } from "~/lib/topics/topic-sort-carry";
@@ -93,7 +95,7 @@ function isOwnLocation(pathname: string, prefix: string, slug: string): boolean 
 export function TopicPageRoute({ slug, prefix, search, transLangPref }: TopicPageRouteProps) {
   const ifl = useInterfaceLang();
   const lang = langCode(ifl);
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   const viewer = useViewer();
   const moderator = !!viewer?.isStaff;
   const result = useQuery(topicPageQueryOptions(slug, lang)).data;
@@ -115,15 +117,17 @@ export function TopicPageRoute({ slug, prefix, search, transLangPref }: TopicPag
     // while the next page loads (Back to another topic) this one is still mounted and sees that page's location: leave it alone
     if (!page || !own) return;
     carryTopicSort(sortInAddress);
-    const want = new URLSearchParams(topicPageSearch(sortInAddress, current)).toString();
+    const search = topicPageSearch(sortInAddress, current);
+    // with the Social context navigateInApp will add, or this would never be the address asked for
+    const want = new URLSearchParams(withSocialCtx(path, search, socialCtx(window.location.search))).toString();
     if (window.location.search === (want ? `?${want}` : "") && window.location.pathname === encodeURI(path)) return;
-    void navigate({ to: path as never, search: topicPageSearch(sortInAddress, current) as never, replace: true, resetScroll: false });
+    navigate({ to: path, search, replace: true, resetScroll: false });
   }, [page, own, path, sortInAddress, current, search.sort, search.tab, navigate]);
 
   const [langPref, setLangPref] = useState<ContentLangPref>(ifl);
   const [filterOpen, setFilterOpen] = useState(false);
 
-  const go = useCallback((next: { sort?: string; tab?: string }) => void navigate({ to: path as never, search: topicPageSearch(next.sort ?? sortInAddress, next.tab ?? current) as never, resetScroll: false }), [navigate, path, sortInAddress, current]);
+  const go = useCallback((next: { sort?: string; tab?: string }) => navigate({ to: path, search: topicPageSearch(next.sort ?? sortInAddress, next.tab ?? current), resetScroll: false }), [navigate, path, sortInAddress, current]);
 
   // links in the description to this site's pages open here (the old ReaderApp handled every in-app link)
   const onDescriptionClick = useCallback(
@@ -134,7 +138,7 @@ export function TopicPageRoute({ slug, prefix, search, transLangPref }: TopicPag
       const site = SITE_ORIGIN ? new URL(SITE_ORIGIN, window.location.href).host : window.location.host;
       if (url.host !== window.location.host && url.host !== site) return;
       e.preventDefault();
-      void navigate({ href: url.pathname + url.search });
+      navigate({ href: url.pathname + url.search });
     },
     [navigate],
   );

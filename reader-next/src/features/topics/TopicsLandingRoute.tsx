@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useRouteContext } from "@tanstack/react-router";
+import { useRouteContext } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { langCode, useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { isValidEmail } from "~/lib/feedback/feedback";
@@ -21,6 +21,7 @@ import { PromoSlot, SidebarFooter } from "~/ui/NavSidebar/NavSidebar";
 import { AZTopicsLink, BrowseTopics, TrendingTopics, topicPageHref } from "~/ui/NavSidebar/TopicModules";
 import { FeaturedTopic, ParashaCard, SeasonalCard, TopicDeck, TopicLandingSearch, TopicNewsletter, TopicSalad } from "~/ui/TopicsNav/TopicLanding";
 import { TopicsLandingPage } from "~/ui/TopicsNav/TopicsPages";
+import { useAppNavigate } from "../shared/useAppNavigate";
 
 /** The phone layout of the library pages (NavPage): 700px or less. */
 const PHONE = "(max-width: 700px)";
@@ -42,7 +43,7 @@ export function TopicsLandingRoute() {
   const lang = langCode(useInterfaceLang());
   const { diaspora } = useRouteContext({ from: "__root__" });
   const phone = useMediaQuery(PHONE);
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   const mounted = useMounted();
 
   const cats = useQuery(topicTocPageQueryOptions("")).data?.entries;
@@ -71,7 +72,7 @@ export function TopicsLandingRoute() {
   const teaser = lang === "he" ? "הירשמו למיילים של ספריא כדי לקבל עדכונים על מקורות, כותרים וכלים חדשים." : "Stay curious. Get the Timeless Topics newsletter every Tuesday.";
   return (
     <TopicsLandingPage
-      search={<TopicLandingSearch numOfTopics={count} suggestions={suggestions} onInput={setWord} onChoose={(slug) => void navigate({ to: topicPageHref(slug) as never })} />}
+      search={<TopicLandingSearch numOfTopics={count} suggestions={suggestions} onInput={setWord} onChoose={(slug) => navigate({ to: topicPageHref(slug) })} />}
       salad={<TopicSalad items={salad} phone={phone} topicHref={topicPageHref} />}
       featured={<FeaturedTopic topic={featured ? { ...featured, imageUrl: featured.secondary_image_uri, imageCaption: featured.image?.image_caption } : featured} topicHref={topicPageHref} />}
       newsletter={

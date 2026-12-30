@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 import { viewerQuery } from "~/features/auth/viewer";
 import { withNext } from "~/lib/auth/utils";
+import { keepSocialCtx } from "~/lib/reader/ctx";
 import type { UserHistoryTab } from "~/lib/user/user-history-page";
 
 // What the routes need before their page renders. Apart from the page's component, so that the route (part of every page's first load) does not bring the page with it.
@@ -25,5 +26,5 @@ export const userHistoryHead = (tab: UserHistoryTab) => ({
  */
 export async function requireSignIn(queryClient: QueryClient, path: string): Promise<void> {
   const viewer = await queryClient.ensureQueryData(viewerQuery).catch(() => null);
-  if (!viewer) throw redirect({ href: withNext("/login", path), statusCode: 302 });
+  if (!viewer) throw redirect({ href: keepSocialCtx(withNext("/login", path), path), statusCode: 302 });
 }

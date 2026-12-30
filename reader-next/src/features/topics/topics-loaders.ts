@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { notFound, redirect } from "@tanstack/react-router";
 import { calendarsQueryOptions } from "~/lib/library/calendars";
+import { keepSocialCtx } from "~/lib/reader/ctx";
 import type { AzLang } from "~/lib/topics/topic-model";
 import { azSliceQueryOptions, numLibraryTopicsQueryOptions, topicTocPageQueryOptions } from "~/lib/topics/toc-source";
 import { featuredTopicQueryOptions, trendingTopicsQueryOptions, upcomingDayQueryOptions } from "~/lib/topics/topics-api";
@@ -30,9 +31,9 @@ export async function loadAllTopics(queryClient: QueryClient, letter: string, la
  * The category's TOC page and the trending list. A slug that is not a category goes on to its topic page, which decides whether
  * the topic exists (the old client crashed on `/topics/category/<a topic>`, a blank page; Django's own 404 is not this client's).
  */
-export async function loadTopicCategory(queryClient: QueryClient, slug: string, lang: AzLang) {
+export async function loadTopicCategory(queryClient: QueryClient, slug: string, lang: AzLang, search = "") {
   const [page] = await Promise.all([queryClient.ensureQueryData(topicTocPageQueryOptions(slug)), queryClient.ensureQueryData(trendingTopicsQueryOptions(lang)).catch(() => undefined)]);
-  if (!page) throw redirect({ href: `/topics/${encodeURIComponent(slug)}`, replace: true });
+  if (!page) throw redirect({ href: keepSocialCtx(`/topics/${encodeURIComponent(slug)}`, search), replace: true });
   if (!page.title) throw notFound();
   return { title: page.title };
 }

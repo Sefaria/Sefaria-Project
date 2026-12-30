@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { createPortal } from "react-dom";
 import { PUBLIC_CONFIG } from "~/lib/config";
 import { browserHost, leavesClient } from "~/lib/routing/django-paths";
+import { navigateInApp } from "~/lib/routing/in-app";
 import type { StaticPageModel } from "~/lib/static-page/content";
 import { staticPageEntry, type CmsPart } from "~/lib/static-page/pages";
 import { JobsPart, ProductsPart, TeamMembersPart } from "./cms/CmsParts";
@@ -56,7 +57,7 @@ export function StaticPageFrame({ model, html, children }: { model: StaticPageMo
     const href = inAppHref(e.target as Element | null, e, window.location);
     if (!href) return;
     e.preventDefault();
-    void router.navigate({ href });
+    navigateInApp(router, { href });
   };
   const he = model.lang === "he";
   const lang = he ? "interface-hebrew" : "interface-english";
