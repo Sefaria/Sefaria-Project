@@ -78,7 +78,8 @@ describe('Header Library Assistant pill', () => {
 
   it('is a pill just before search', () => {
     render();
-    expect(order()).toEqual(['link', 'link', 'donate', 'assistant', 'search']);
+    // the three trailing links are the translation feedback POC's TF / TF2 / TF3 dashboard shortcuts
+    expect(order()).toEqual(['link', 'link', 'donate', 'link', 'link', 'link', 'assistant', 'search']);
     expect(item().classList.contains('libraryAssistantPill')).toBe(true);
     expect(item().querySelector('.libraryAssistantLabel').textContent).toBe('header.library_assistant');
     // The short label CSS shows instead where the header is crowded

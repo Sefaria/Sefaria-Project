@@ -342,6 +342,20 @@ const Header = (props) => {
       <DonateLink classes={'textLink donate'} source={'Header'}>
         <InterfaceText>header.donate</InterfaceText>
       </DonateLink>
+      {props.module === Sefaria.LIBRARY_MODULE && (
+        // Translation feedback POC: shortcuts to its three dashboards (not translated; POC only)
+        <>
+          <a href="/translation-feedback" className="textLink" title="Translation Feedback dashboard">
+            TF
+          </a>
+          <a href="/translation-feedback2" className="textLink" title="Translation Feedback 2: Comment Only dashboard">
+            TF2
+          </a>
+          <a href="/translation-feedback3" className="textLink" title="Translation Feedback 3: Style 3 dashboard">
+            TF3
+          </a>
+        </>
+      )}
     </div>
   );
 
