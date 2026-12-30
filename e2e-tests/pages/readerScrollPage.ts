@@ -35,14 +35,18 @@ export class ReaderScrollPage extends HelperBase {
     return this.page.locator('.bookMetaDataBox .title');
   }
 
-  private get topLoadingIndicator() {
-    return this.page.locator('.loadingMessage.base.prev');
+  private get topScrollPlaceholder() {
+    return this.page.locator('.scrollPlaceholder.prev');
   }
 
   private get connectionsOverlay() {
     return this.page.locator('.textList').first();
   }
 
+
+  private get connectionsCloseButton() {
+    return this.connectionsOverlay.getByRole('button', { name: /^(Close|סגירה)$/ });
+  }
 
   private get highlightedSegment() {
     return this.page.locator('.segment.invisibleHighlight').first();
@@ -342,14 +346,32 @@ export class ReaderScrollPage extends HelperBase {
   }
 
   /**
-   * MW-009: close the connections overlay and return to normal reading.
-   * The mobile TextAndConnections overlay renders no close button — opening it
-   * pushes a history entry (?with=all), and browser Back is the designed exit
-   * (verified against the live DOM: .connectionsPanelHeader has only a title).
+   * MW-009: close the connections overlay with browser Back and return to normal
+   * reading. Opening it pushes a history entry (?with=all).
    */
   async closeConnectionsOverlay() {
     await this.page.goBack();
     await expect(this.connectionsOverlay).toBeHidden({ timeout: t(15000) });
+  }
+
+  /** MW-026: close the connections overlay with the X in its header. */
+  async tapConnectionsCloseButton() {
+    await this.connectionsCloseButton.tap();
+  }
+
+  /**
+   * MW-026: the X is a 44x44 touch target at the end of the header: right in English,
+   * left in Hebrew.
+   */
+  async expectConnectionsCloseButtonAtHeaderEnd(side: 'left' | 'right') {
+    await expect(this.connectionsCloseButton).toBeVisible({ timeout: t(10000) });
+    const button = await this.connectionsCloseButton.boundingBox();
+    const header = await this.connectionsOverlay.locator('.connectionsHeader').boundingBox();
+    expect(button.width).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    const gap = side === 'left' ? button.x - header.x : header.x + header.width - (button.x + button.width);
+    expect(gap, `distance of the close button from the ${side} edge`).toBeGreaterThanOrEqual(0);
+    expect(gap, `distance of the close button from the ${side} edge`).toBeLessThan(20);
   }
 
   async expectConnectionsClosed() {
@@ -358,12 +380,12 @@ export class ReaderScrollPage extends HelperBase {
   }
 
   /**
-   * MW-016: at the very top of a book, the title block renders instead of a
-   * "Loading..." placeholder (noPrev branch in TextColumn.render).
+   * MW-016: at the very top of a book, the title block renders instead of the
+   * empty scroll placeholder (noPrev branch in TextColumn.render).
    */
   async expectBookTitleAtTop() {
     await expect(this.bookTitleBlock).toBeVisible({ timeout: t(30000) });
-    await expect(this.topLoadingIndicator).toHaveCount(0);
+    await expect(this.topScrollPlaceholder).toHaveCount(0);
   }
 
   // ===========================================================================
@@ -636,6 +658,26 @@ export class ReaderScrollPage extends HelperBase {
     const menu = this.page.locator('.texts-properties-menu[role="dialog"]');
     await expect(menu).toBeVisible({ timeout: t(10000) });
     await menu.locator(`input[type="radio"][value="${value}"]`).check();
+  }
+
+  /**
+   * SC-48394: one tap on the "A" opens the display menu and shows no tooltip. A touch browser
+   * keeps :hover on whatever was tapped last, so the tooltip must not depend on :hover alone.
+   */
+  async tapDisplaySettingsAndExpectNoTooltip() {
+    const button = this.page.locator('.readerControls .readerOptionsTooltip').first();
+    await expect(button).toBeVisible({ timeout: t(15000) });
+    await button.tap();
+
+    await expect(this.page.locator('.texts-properties-menu[role="dialog"]')).toBeVisible({ timeout: t(10000) });
+    // The tap leaves the button hovered; without that, the opacity check would prove nothing
+    expect(await button.evaluate((el) => el.matches(':hover'))).toBe(true);
+    // The end value of the fade, not a frame of it: 0 straight after the tap could still be fading in
+    const opacity = await button.evaluate(async (el) => {
+      await Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished));
+      return getComputedStyle(el, '::before').opacity;
+    });
+    expect(opacity, 'the "A" tooltip shows after a tap').toBe('0');
   }
 
   /**
