@@ -45,19 +45,35 @@ changed(
     summary="Beside the translation's name in the text header, a link opens the list of translations.",
     group="Text header",
 )
-set_status("TXD-064", {"status": "done", "note": "A name that is cut shows whole for a mouse only: there is no hover on a touch screen", "by": "src/ui/PanelHeader/VersionLine.tsx, src/lib/reader/change-translation.ts, src/features/reader/TextPanel.tsx"})
-changed("VER-005", "the attribution and the version's name share one line, cut with an ellipsis, with the Change translation link (TXD-064) after it.")
+set_status(
+    "TXD-064",
+    {
+        "status": "done",
+        "note": "A name that is cut shows whole for a mouse only: there is no hover on a touch screen",
+        "by": "src/ui/PanelHeader/VersionLine.tsx, src/lib/reader/change-translation.ts, src/features/reader/TextPanel.tsx",
+    },
+)
+changed(
+    "VER-005",
+    "the attribution and the version's name share one line, cut with an ellipsis, with the Change translation link (TXD-064) after it.",
+)
 set_status("VER-005", {"status": "done", "by": "src/lib/reader/header.ts, src/ui/PanelHeader/VersionLine.tsx"})
 changed(
     "GUI-011",
     "signed out, the phone menu starts with a row under the search, 'Sign Up • Log In' / 'להרשמה • להתחברות' beside a profile icon, and the two items at the menu's end are gone; signed in, its last item reads 'Log Out' / 'ניתוק' (#4298).",
 )
-changed("BOK-005", "the second tab reads 'Versions & Licenses' / 'מהדורות ורשיונות' (#4266); its address is still ?tab=versions.")
+changed(
+    "BOK-005",
+    "the second tab reads 'Versions & Licenses' / 'מהדורות ורשיונות' (#4266); its address is still ?tab=versions.",
+)
 changed("GUI-007", "the notice has data-nosnippet, so search engines leave its words out of a page's snippet (#4293).")
 changed("TOP-028", "the AI disclosure's hover card has no Feedback link (#4361).")
 changed("CON-063", "offered on dictionaries too (#4145).")
 changed("CON-072", "the two lexicon tools are offered only where the index has a lexiconName (#4145).")
-changed("AI-011", "a signed-in reader's 'Hide Ask button' choice is saved to their account (#4004): GET /api/library-assistant answers floatingButtonHidden, the widget gets it as hide-launcher, and chatbot:launcher_visibility posts it to /api/profile.")
+changed(
+    "AI-011",
+    "a signed-in reader's 'Hide Ask button' choice is saved to their account (#4004): GET /api/library-assistant answers floatingButtonHidden, the widget gets it as hide-launcher, and chatbot:launcher_visibility posts it to /api/profile.",
+)
 
 # ---- the settings pages ----
 
@@ -67,14 +83,23 @@ changed(
     name="Settings URLs",
     summary="Signed-in users manage their account, the Library Assistant and developer settings under /settings.",
 )
-set_status("RTE-013", {"status": "done", "by": "src/routes/_settings.tsx, src/lib/settings/pages.ts, src/lib/routing/django-paths.ts"})
+set_status(
+    "RTE-013",
+    {"status": "done", "by": "src/routes/_settings.tsx, src/lib/settings/pages.ts, src/lib/routing/django-paths.ts"},
+)
 changed(
     "ACC-003",
     "the first tab of the settings page (#3774, #4042). GET /api/settings/state answers what the page shows; saving posts the old page's own requests. The Library Assistant's switch moved to its own tab (ACC-017). A page kept by the browser's back/forward cache hides the account until the server has said whose session it is.",
     summary="The settings page's first tab: notification frequency, languages, reading history, customs, email, Google Drive and the choice of reader.",
 )
 by["ACC-003"]["status"] = "live"
-set_status("ACC-003", {"status": "done", "by": "src/features/settings/SettingsPage.tsx, src/features/settings/AccountTab.tsx, src/lib/settings/state.ts"})
+set_status(
+    "ACC-003",
+    {
+        "status": "done",
+        "by": "src/features/settings/SettingsPage.tsx, src/features/settings/AccountTab.tsx, src/lib/settings/state.ts",
+    },
+)
 changed("ACC-004", "on this client's account tab; the email change still posts to Django's /settings/account/user.")
 by["ACC-004"]["status"] = "live"
 set_status("ACC-004", {"status": "done", "by": "src/features/settings/AccountTab.tsx"})
@@ -142,7 +167,9 @@ settings_feature(
     "ACC-020",
     "Developer settings: publishing to Powered by Sefaria",
     "A developer submits a project to the Powered by Sefaria gallery from its settings.",
-    ["A form for the listing's words, links and categories; staff review it. A project made in this form is created and submitted in one request."],
+    [
+        "A form for the listing's words, links and categories; staff review it. A project made in this form is created and submitted in one request."
+    ],
     "src/features/settings/developer/publish.tsx",
     ["static/js/SettingsPage.jsx", "powered_by/developer.py"],
     "ACC-019",
@@ -160,13 +187,29 @@ settings_feature(
     "ACC-020",
     audience="all",
 )
-changed("AI-003", "the token is also sent with the Library Assistant settings' own requests to the assistant's service (ACC-017).")
-set_status("AI-003", {"status": "done", "note": "Eligibility and the encrypted user token read for the widget and the assistant's settings", "by": "src/lib/assistant/access.ts, src/lib/assistant/personalization.ts"})
-changed("ANL-016", "the old client's flow events (flowAnalytics.js: flow_started, flow_ended, step_started, step_completed, action_completed, element_clicked) are sent for the Library Assistant and developer settings, with fixed values only (src/lib/analytics/flow.ts).")
+changed(
+    "AI-003",
+    "the token is also sent with the Library Assistant settings' own requests to the assistant's service (ACC-017).",
+)
+set_status(
+    "AI-003",
+    {
+        "status": "done",
+        "note": "Eligibility and the encrypted user token read for the widget and the assistant's settings",
+        "by": "src/lib/assistant/access.ts, src/lib/assistant/personalization.ts",
+    },
+)
+changed(
+    "ANL-016",
+    "the old client's flow events (flowAnalytics.js: flow_started, flow_ended, step_started, step_completed, action_completed, element_clicked) are sent for the Library Assistant and developer settings, with fixed values only (src/lib/analytics/flow.ts).",
+)
 
 # ---- the newsletter page ----
 
-changed("STA-012", "/newsletter is this client's (#3120): choose newsletters, confirm, then a short survey; a signed-in reader manages the subscriptions they have. It uses the same /api/newsletter addresses. /word-by-word and /ramban-sponsorships are still Django's pages.")
+changed(
+    "STA-012",
+    "/newsletter is this client's (#3120): choose newsletters, confirm, then a short survey; a signed-in reader manages the subscriptions they have. It uses the same /api/newsletter addresses. /word-by-word and /ramban-sponsorships are still Django's pages.",
+)
 set_status(
     "STA-012",
     {
