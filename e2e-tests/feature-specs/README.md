@@ -65,7 +65,7 @@ Outside CI, `e2e-tests/.env` **overrides** your shell (same as the main suite), 
 
 Scenarios in the Hebrew interface ("the interface language is Hebrew") go to the Hebrew domain
 (`SANDBOX_URL_IL`). Where the server shows Hebrew on the English host instead, by the `interfaceLang`
-cookie, set `HEBREW_ON_ENGLISH_HOST=1`: a local dev server, and the CI runner, which has no Hebrew domain.
+cookie, set `HEBREW_ON_ENGLISH_HOST=1`: a local dev server, for one.
 
 A feature behind a remote-config flag needs the flag on wherever its scenarios run. The CI job's
 throwaway database turns on the flags its features need in `build/ci/start-e2e-app.sh` (today
@@ -122,6 +122,25 @@ for each to `steps/<area>/<name>.steps.ts`, appending if the file exists. The co
 - It hooks into playwright-bdd internals (`build/ci/bdd-stubs/capture-missing-steps.cjs`), which
   is why `playwright-bdd` is pinned to an exact version. After upgrading it, check that
   `npm run bdd:stubs -- --check` still finds a missing step.
+
+### How CI runs the stories
+
+`.github/workflows/bdd-specs.yaml` splits the stories across twelve machines (`--shard`), each with its
+own site and database, and each runs three at a time. A scenario must never depend on another one
+having run first.
+
+- **Accounts.** Every worker logs in with its own account (`workerAccounts.ts`, switched on by
+  `PLAYWRIGHT_WORKER_ACCOUNTS`), so stories that change their account can overlap. In a step, use
+  `visitor.account`, never `testUser`. Elsewhere all stories share one test user, so a feature that
+  resets its account needs its tag in `RESETS_ACCOUNT` in `playwright.bdd.config.ts`: its scenarios then
+  run one at a time.
+- **The site.** `E2E_BDD_SITE=1` (`build/ci/local_settings_e2e.py`) adds what the stories need: a Hebrew
+  domain, a Google button that can't sign in, a test captcha that lets stories sign up, and 45 public
+  sheets.
+- **Waits are halved** there (`TIMEOUT_MULTIPLIER=0.5`), so a failing story costs less time.
+- **The report** is the summary of the `Behavior specs report` job. A story that never ran fails it.
+
+To see what one machine runs: `CI=1 PLAYWRIGHT_WORKER_ACCOUNTS=3 npm run test:bdd -- --list --shard=2/12`.
 
 Tags: `@mobile` runs a scenario in the phone project (Pixel 5) instead of desktop Chrome;
 `@manual` documents a behavior that is never automated. `@sc-<id>` links a scenario to its story.

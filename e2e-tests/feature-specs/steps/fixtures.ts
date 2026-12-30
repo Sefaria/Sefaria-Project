@@ -7,9 +7,10 @@
 import { Browser, BrowserContext, Page } from '@playwright/test';
 import { test as base, createBdd } from 'playwright-bdd';
 import { goToPageWithLang, goToPageWithUser, hideAllModalsAndPopups } from '../../utils';
-import { BROWSER_SETTINGS, LANGUAGES } from '../../globals';
+import { LANGUAGES } from '../../globals';
 import { MODULE_URLS } from '../../constants';
 import { PageManager } from '../../pages/pageManager';
+import { accountFor } from '../workerAccounts';
 
 export type Who = 'logged out' | 'logged in';
 export type Module = 'Library' | 'Voices';
@@ -32,6 +33,8 @@ export class Visitor {
 
   constructor(
     public context: BrowserContext,
+    /** The account "I am logged in" means: this worker's own, or the suite's shared test user. */
+    readonly account: ReturnType<typeof accountFor>,
     private readonly browser?: Browser,
     private readonly contextOptions: Record<string, unknown> = {}
   ) {}
@@ -89,8 +92,7 @@ export class Visitor {
       return this._page;
     }
     if (this.who === 'logged in') {
-      const profile = this.lang === LANGUAGES.HE ? BROWSER_SETTINGS.heUser : BROWSER_SETTINGS.enUser;
-      this._page = await goToPageWithUser(this.context, url, profile);
+      this._page = await goToPageWithUser(this.context, url, this.account.profile(this.lang));
     } else {
       this._page = await goToPageWithLang(this.context, url, this.lang);
     }
@@ -105,7 +107,7 @@ export const test = base.extend<Fixtures>({
     // The device settings of this project, for a second browser context (Visitor.newBrowser).
     const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, locale, timezoneId, extraHTTPHeaders } =
       testInfo.project.use;
-    const visitor = new Visitor(context, browser, {
+    const visitor = new Visitor(context, accountFor(testInfo.parallelIndex), browser, {
       viewport,
       userAgent,
       deviceScaleFactor,

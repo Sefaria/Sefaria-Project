@@ -39,11 +39,12 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
     When I open the Library page "/Siddur_Sefard"
     Then My Siddur does not open
 
+  # Amended 2026-12-30 (sc-49312): no bookmark in the phone header, matching Currently Learning (sc-49385, FAV-1), approved by Penina
   Scenario: Nothing changes on texts outside the siddur
     Given I have never chosen a siddur
     When I open the Library page "/Genesis.1"
     Then My Siddur does not open
-    And the page header has the usual bookmark and text display buttons
+    And the page header has the usual text display button
 
   # Choosing
 
@@ -338,9 +339,10 @@ Feature: My Siddur: choose a nusach and siddur, and switch between them
 
   # Turned off
 
+  # Amended 2026-12-30 (sc-49312): no bookmark in the phone header, matching Currently Learning (sc-49385, FAV-1), approved by Penina
   Scenario: With My Siddur turned off, siddur pages behave as they do today
     Given My Siddur is turned off
     And I have never chosen a siddur
     When I open the Library page "/Siddur_Sefard,_Weekday_Mincha,_Amidah"
     Then My Siddur does not open
-    And the page header has the usual bookmark and text display buttons
+    And the page header has the usual text display button
