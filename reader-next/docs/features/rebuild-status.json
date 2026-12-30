@@ -622,7 +622,7 @@
  },
  "VER-005": {
   "status": "done",
-  "by": "src/lib/reader/header.ts"
+  "by": "src/lib/reader/header.ts, src/ui/PanelHeader/VersionLine.tsx"
  },
  "VER-006": {
   "status": "done",
@@ -995,7 +995,8 @@
  },
  "TXD-064": {
   "status": "done",
-  "by": "src/ui/TextColumnBanner"
+  "note": "A name that is cut shows whole for a mouse only: there is no hover on a touch screen",
+  "by": "src/ui/PanelHeader/VersionLine.tsx, src/lib/reader/change-translation.ts, src/features/reader/TextPanel.tsx"
  },
  "TXD-063": {
   "status": "deferred",

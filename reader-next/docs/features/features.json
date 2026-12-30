@@ -4908,14 +4908,15 @@
  {
   "id": "TXD-064",
   "area": "text-display",
-  "group": "Banners",
-  "name": "Open translations banner",
-  "summary": "Readers of English text in major corpora are offered a shortcut to change the translation.",
+  "group": "Text header",
+  "name": "Change translation link",
+  "summary": "Beside the translation's name in the text header, a link opens the list of translations.",
   "details": [
    "'Want to change the translation?' with 'Go to translations' button opening connections Translations mode.",
    "Shown when openTransBannerApplies(book, language): corpus in {Tanakh, Mishnah, Bavli} and language != hebrew, and cookie open_trans_banner_shown not set; closing sets cookie.",
    "VERIFIED 2026-10-05: on Genesis 1 in English and in bilingual, a 60px strip sits directly under the panel header: 'Want to change the translation?' ('change' bold) / 'מעוניינים בתרגום אחר?', a button 'Go to translations' / 'לרשימת התרגומים' and a '×'. The button opens the sidebar on Translations (URL gets with=Translations&lang2=en — and a stray aliyot=0) and sets the SESSION cookie open_trans_banner_shown=1 (JSON value 1, path /); the '×' sets it too. Not shown in Hebrew-only. Corpus comes from the index (Genesis → Tanakh).",
-   "Rebuild: TextColumnBanner component + src/lib/reader/translations-banner.ts; shown only after mount so server and client renders agree."
+   "Rebuild: TextColumnBanner component + src/lib/reader/translations-banner.ts; shown only after mount so server and client renders agree.",
+   "CHANGED 2026-12-30: the strip ('Want to change the translation?') is gone from the old client (#4279). In its place the text header's version line ends with a link, 'Change translation' / 'החלפת תרגום' ('Change' / 'החלפה' on a phone or in a panel 600px wide or less; the accessible name is always the full one), which opens the sidebar's Translations. Shown in English and bilingual when the book has more than one translation and the one shown is among them; never in the Siddurim (Liturgy > Siddur). The version line is one line: a name too long for it ends in an ellipsis and shows whole in a card on hover. No cookie."
   ],
   "audience": "all",
   "platform": "all",
@@ -6991,7 +6992,8 @@
   "summary": "Allows editing the version of the text currently shown.",
   "details": [
    "Only if canEditText and textsData exists in ReaderPanelContext; uses translation when master language english else primary.",
-   "Navigates /edit/<ref>/<langFamily>/<versionTitle>?next=<path>; tracks 'Edit Text Click' with hitCallback; server enforces auth."
+   "Navigates /edit/<ref>/<langFamily>/<versionTitle>?next=<path>; tracks 'Edit Text Click' with hitCallback; server enforces auth.",
+   "CHANGED 2026-12-30: offered on dictionaries too (#4145)."
   ],
   "audience": "signed-in",
   "platform": "all",
@@ -7214,7 +7216,8 @@
    "Content: GET /api/lexicon-entry/<lexicon>/<headword> → the content_attr_names fields as a tree (no adding or deleting keys); each string a WYSIWYG field (bold, italic, superscript, subscript, Sefaria ref link with display text) with Cancel; Save PATCHes {content}.",
    "Errors come back with a real status and {error}, shown as is.",
    "FIXED 2026-11-10: the editing box gets the stored entry through the display's sanitiser (keeping every attribute the server keeps on save: LexiconEntry.ALLOWED_ATTRS), not raw into innerHTML. The server's big tags and data: images are not in that sanitiser's list: their text is kept, the tag is not (an open question).",
-   "FIXED 2026-11-11: the editor's box uses the server's own allowlist (src/ui/LexiconEditView/editable-html.ts): <big> kept, data: images kept only as raster (png, jpeg, gif, webp; never SVG), javascript:/data:/protocol-relative link addresses dropped, a bare relative href kept as stored. Legacy did not sanitise the box: deliberate difference."
+   "FIXED 2026-11-11: the editor's box uses the server's own allowlist (src/ui/LexiconEditView/editable-html.ts): <big> kept, data: images kept only as raster (png, jpeg, gif, webp; never SVG), javascript:/data:/protocol-relative link addresses dropped, a bare relative href kept as stored. Legacy did not sanitise the box: deliberate difference.",
+   "CHANGED 2026-12-30: the two lexicon tools are offered only where the index has a lexiconName (#4145)."
   ],
   "audience": "moderator",
   "platform": "all",
@@ -7348,7 +7351,8 @@
   "summary": "The header shows which translation is being read.",
   "details": [
    "Subtitle: CategoryAttribution (e.g., translation credit for some categories, unlinked); version title of shown translation when language is english/bilingual and not a sheet; prefers shortVersionTitle/shortVersionTitleInHebrew; found among data.available_versions (non-source with matching versionTitle); parenthesized when attribution exists; merged version (data.sources) shows none (1319-1350,1442-1450).",
-   "VERIFIED 2026-10-05: see TXD-013 — shown for English/bilingual only, short title preferred."
+   "VERIFIED 2026-10-05: see TXD-013 — shown for English/bilingual only, short title preferred.",
+   "CHANGED 2026-12-30: the attribution and the version's name share one line, cut with an ellipsis, with the Change translation link (TXD-064) after it."
   ],
   "audience": "all",
   "platform": "all",
@@ -9268,7 +9272,8 @@
    "Tab state from props.tab / props.setTab (URL ?tab=).",
    "No 'About' tab: About lives in the AboutText sidebar module on desktop or inline .about block (AboutText hideTitle) on mobile.",
    "Loading state shows LoadingMessage.",
-   "VERIFIED: tabs 'Contents' / 'Versions' (תוכן / מהדורות), ?tab=contents|versions in the address. Rebuild tab links are real links."
+   "VERIFIED: tabs 'Contents' / 'Versions' (תוכן / מהדורות), ?tab=contents|versions in the address. Rebuild tab links are real links.",
+   "CHANGED 2026-12-30: the second tab reads 'Versions & Licenses' / 'מהדורות ורשיונות' (#4266); its address is still ?tab=versions."
   ],
   "audience": "all",
   "platform": "all",
@@ -10350,7 +10355,8 @@
    "Publish button (unpublished but reviewed links): set published=true, POST /api/ref-topic-links/bulk; confirm then reload.",
    "ReviewStateIndicator per lang (Reviewed / Not Reviewed / Edited); click marks reviewed via POST /api/ref-topic-links/<ref> review_state 'reviewed'.",
    "NEW READER (moderators, is_staff): the Admin tab, the per-language review buttons (POST /api/ref-topic-links/<normRef> with the link's own description and review_state 'reviewed'), Generate (POST /api/topics/generate-prompts/<slug>, alert) and Publish (POST /api/ref-topic-links/bulk, confirm and reload), all through lib/auth/http (CSRF) — never exercised against production. The old editors (Add a source → SourceEditor, Edit → TopicEditor, Reorder sources → ReorderEditor, the pencil per source) are not built: their buttons reload the page with ?editor=1, which this client hands to Django (the old page with its editors).",
-   "The AI notice (AiInfoTooltip) is ALWAYS in the page: the box with 'Learn More' (/ai, data-anl-event learn_more_click:click, data-anl-text learn_more) and 'Feedback' (formstack, feedback_click:click, feedback) is rendered hidden (.ai-message: opacity 0, visibility hidden, 180px back from the icon) and shown while the icon or the box is hovered (fade in 0.5s, out 2s); the box is 198px, #FBFBFA, radius 6, 14px/18px Roboto, links #4B71B7. The new reader rendered the links only on hover — anything scanning data-anl on load missed them; now as live. VERIFIED 2026-11-04 (www.sefaria.org / www.sefaria.org.il with Playwright, computed styles and CSS.getPlatformFontsForNode)."
+   "The AI notice (AiInfoTooltip) is ALWAYS in the page: the box with 'Learn More' (/ai, data-anl-event learn_more_click:click, data-anl-text learn_more) and 'Feedback' (formstack, feedback_click:click, feedback) is rendered hidden (.ai-message: opacity 0, visibility hidden, 180px back from the icon) and shown while the icon or the box is hovered (fade in 0.5s, out 2s); the box is 198px, #FBFBFA, radius 6, 14px/18px Roboto, links #4B71B7. The new reader rendered the links only on hover — anything scanning data-anl on load missed them; now as live. VERIFIED 2026-11-04 (www.sefaria.org / www.sefaria.org.il with Playwright, computed styles and CSS.getPlatformFontsForNode).",
+   "CHANGED 2026-12-30: the AI disclosure's hover card has no Feedback link (#4361)."
   ],
   "audience": "moderator",
   "platform": "all",
@@ -16050,7 +16056,8 @@
    "Google One Tap defers if the cookie bar is visible",
    "Shown until cookie cookiesNotificationAccepted set (20 years, shared cookie domain); bilingual text with privacy-policy link, Hebrew link module-aware (Misc.jsx:2816-2856).",
    "VERIFIED 2026-10-05: cookie notice text EN 'We use cookies to give you the best experience possible on our site. Click OK to continue using Sefaria. Learn More.' / HE 'אנחנו משתמשים ב\"עוגיות\" כדי לתת למשתמשים את חוויית השימוש הטובה ביותר. קראו עוד בנושא', button 'OK' / 'לחצו כאן לאישור'; a 360px grey box at the bottom left. Rebuild: same cookie name; shown after mount.",
-   "2026-11-10 (master #3948 ported): phone widths: a full-width navy bar on the bottom edge (centred text, OK inline); its height is published as --bottom-bar-height (the app and the phone menu keep their end above it) and --lc-launcher-bottom-offset (lifts the Library Assistant's button). Tablet and wider: a 360px card in the corner, the launcher offset forced to 0. Colours VERIFIED on www.sefaria.org v7.11.4 (Pixel 7 and 1280px, 2026-11-10): background rgb(33, 46, 80), a 1px #ccc top rule on phones, OK white with #333 text, 10px 14px padding, 6px radius. Tests: src/ui/CookieNotice/bottom-bar.test.ts, e2e/analytics-observability.spec.ts."
+   "2026-11-10 (master #3948 ported): phone widths: a full-width navy bar on the bottom edge (centred text, OK inline); its height is published as --bottom-bar-height (the app and the phone menu keep their end above it) and --lc-launcher-bottom-offset (lifts the Library Assistant's button). Tablet and wider: a 360px card in the corner, the launcher offset forced to 0. Colours VERIFIED on www.sefaria.org v7.11.4 (Pixel 7 and 1280px, 2026-11-10): background rgb(33, 46, 80), a 1px #ccc top rule on phones, OK white with #333 text, 10px 14px padding, 6px radius. Tests: src/ui/CookieNotice/bottom-bar.test.ts, e2e/analytics-observability.spec.ts.",
+   "CHANGED 2026-12-30: the notice has data-nosnippet, so search engines leave its words out of a page's snippet (#4293)."
   ],
   "audience": "all",
   "platform": "all",
@@ -16139,7 +16146,8 @@
    "REBUILD: signed in, the phone menu has Saved, History & Notes, Account Settings and Logout instead of Sign up / Log in.",
    "Layout: a fixed white sheet under the header filling the screen; search line 15px/10px with a #ededec rule; full-width rows 16px #666, 15px padding, 16px icons (book, topic, calendar, heart.png inverted on the blue Donate row) 15px from the label; the account part on #fbfbfa between #ccc rules: language row (globe, 'English • עברית'), Get Help, About, Voices/Developers with 16px dots, More from Sefaria (chevron), Sign up (login.svg) / Log in, groups split by #ededec hr lines. Verified on www.sefaria.org with Playwright, 2026-10-29.",
    "2026-11-04: the menu's 'Learning Schedules' writes '/calendars' (relative, as sefaria.org) and opens the new reader's page (CAL-001).",
-   "FIXED 2026-11-10: opened by the text panel's Menu button (which comes after the menu in the page), the menu takes focus (the menu itself, so a phone's keyboard does not open) and Escape gives it back to that button; opened by the header's own button, focus stays on the button. sefaria.org's phone hamburger is not focusable at all: deliberate difference."
+   "FIXED 2026-11-10: opened by the text panel's Menu button (which comes after the menu in the page), the menu takes focus (the menu itself, so a phone's keyboard does not open) and Escape gives it back to that button; opened by the header's own button, focus stays on the button. sefaria.org's phone hamburger is not focusable at all: deliberate difference.",
+   "CHANGED 2026-12-30: signed out, the phone menu starts with a row under the search, 'Sign Up • Log In' / 'להרשמה • להתחברות' beside a profile icon, and the two items at the menu's end are gone; signed in, its last item reads 'Log Out' / 'ניתוק' (#4298)."
   ],
   "audience": "all",
   "platform": "mobile",
@@ -21707,7 +21715,8 @@
    "FIXED 2026-11-10: <lc-chatbot> for signed-out visitors (the remote-config switch), no user-id attribute, its login prompt's signup-options slot holding Sign up / Log in links to this client's auth pages with data-signup-source=rate_limit_login_button (the old slot had round Google/Apple/Email buttons: deliberate difference, the auth page offers the same three); the slot is hidden until the widget defines itself (the old library-assistant.scss rule). Not on /login and /register, as the old ReaderApp's !showAuth.",
    "Still different from sefaria.org (2026-11-10): sefaria.org now shows the widget on phones too (a full-screen sheet, and a 'Library Assistant' row in the phone menu); here not below 843px. Search's no-results text does not point to the assistant (NoSearchResults' library_assistant body and the chatbot:launcher event).",
    "e2e: the suite never loads the widget's script (e2e/helpers.ts open() answers lc-chatbot.umd.cjs with an empty script); the element and its attributes are unit-tested (src/features/assistant/LibraryAssistant.test.tsx).",
-   "FIXED 2026-11-11: only in the Library, as the old ReaderApp's isLibraryModule (static/js/ReaderApp.jsx:2641-2648): never on the Voices host, signed in or out; and not on a password reset (the old authResetUid), besides /login and /register."
+   "FIXED 2026-11-11: only in the Library, as the old ReaderApp's isLibraryModule (static/js/ReaderApp.jsx:2641-2648): never on the Voices host, signed in or out; and not on a password reset (the old authResetUid), besides /login and /register.",
+   "CHANGED 2026-12-30: a signed-in reader's 'Hide Ask button' choice is saved to their account (#4004): GET /api/library-assistant answers floatingButtonHidden, the widget gets it as hide-launcher, and chatbot:launcher_visibility posts it to /api/profile."
   ],
   "audience": "signed-in",
   "platform": "desktop",
