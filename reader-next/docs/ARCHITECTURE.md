@@ -75,7 +75,9 @@ lab (`src/lib/labs.ts`, remote config `feature.reader.labs.social`, off by defau
 the router, the reader state API, the workspace commands, the reserved `ctx`, the viewer and its identity token, the interface
 language, config, reporting). `src/lib/surfaces/load.ts` fetches the release manifest (`contract/surface-manifest.v1.ts` and its
 generated JSON Schema) from an allowlisted origin, links every file with its integrity hash and imports the entry; a failure is
-reported and leaves the reader as it was. The page mount renders under `/social/*`, the persistent mount beside `<main>`
+reported and leaves the reader as it was. A surface never sees the reader's markup: it draws beside segments through
+`reader.segments.layer` (`segments.ts`), marks words through `reader.segments.ranges` (`ranges.ts`) and learns the viewer's selection
+through `reader.selection` (`selection.ts`), the last two as positions in one version's text (`positions.ts`). The page mount renders under `/social/*`, the persistent mount beside `<main>`
 (`src/features/surfaces/SurfaceMount.tsx`). The reserved `ctx` query parameter (`src/lib/reader/ctx.ts`) is kept through the
 reader's own address rewrites and left out of the canonical link, snapshots and share links. Settings: `PUBLIC_SOCIAL_*` in
 `src/lib/config.ts`. Tests: `src/lib/surfaces/*.test.ts`, `src/lib/reader/ctx.test.ts`, `e2e/social-surface.spec.ts` (the reference

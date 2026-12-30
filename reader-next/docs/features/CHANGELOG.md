@@ -4,6 +4,12 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-30 — SurfaceHost 1.4: the selection, and marks on words
+
+### Added
+
+- **SHL-102** `reader.selection` tells a surface what the viewer selected inside segment text, as positions in one exact version and never as words; `reader.segments.ranges` marks words inside segments, or the whole segment lightly where a panel shows another language or version. For Sefaria Social.
+
 ## 2026-12-30 — fonts from the design system
 
 ### Changed

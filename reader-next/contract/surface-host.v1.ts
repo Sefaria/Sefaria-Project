@@ -16,7 +16,7 @@
  * the entry module and reads its default export, which must be a {@link Surface}.
  */
 
-export const SURFACE_HOST_CONTRACT = { major: 1, minor: 3 } as const;
+export const SURFACE_HOST_CONTRACT = { major: 1, minor: 4 } as const;
 
 export type Unmount = () => void;
 export type Unsubscribe = () => void;
@@ -82,9 +82,15 @@ export interface SurfaceHost {
      * beside the reader's segments — a mark for each person reading there, say. The reader owns where and when: it places a slot of
      * its own beside each segment, sized so nothing in it can cover or move the text, and creates and removes the surface's element in
      * it as segments come and go (a scroll, another section, a panel). The surface owns what goes inside. Nothing in a slot is part of
-     * the text: it is never selected or copied, and a click in it does not select the segment.
+     * the text: it is never selected or copied, and a click in it does not select the segment. Since 1.4 it may also offer `ranges`:
+     * marks on the words of segments.
      */
     segments?: SegmentDecorations;
+    /**
+     * Since 1.4 (optional: an older reader lacks it). What the viewer has selected inside segment text, as positions. Read-only: the
+     * surface never learns the selected words or the reader's markup.
+     */
+    selection?: SegmentSelectionApi;
   };
   viewer: {
     get(): { id: number; name: string; imageUrl?: string } | null;
@@ -124,6 +130,12 @@ export interface SegmentDecorations {
    * or options give a layer that does nothing, and a report.
    */
   layer(id: string, opts: SegmentLayerOptions): SegmentLayer;
+  /**
+   * Since 1.4 (optional: an older reader lacks it, and the surface marks no words). Opens a layer of marks on the words of segments.
+   * `id` as for `layer`, in a set of its own (a range layer and a decoration layer may share a name). Opening a range layer with an id
+   * that is open already closes the old one first. A bad id gives a layer that does nothing, and a report.
+   */
+  ranges?(id: string): SegmentRangeLayer;
 }
 
 /** Since 1.3. */
@@ -148,6 +160,73 @@ export interface SegmentLayer {
    */
   set(refs: readonly string[]): void;
   /** Removes the layer and every element it made (their cleanups run first). */
+  dispose(): void;
+}
+
+/**
+ * Since 1.4. A run of characters in one segment's text, in one version. No words: whoever holds the same text can find them.
+ *
+ * Positions are offsets in UTF-16 code units into the segment's plain text: the version's stored text with its markup, footnote
+ * markers, footnotes and page marks removed, and nothing else changed. They do not depend on display settings: a reader that hides
+ * vowels, cantillation or punctuation reports and draws the same positions as one that shows them. The reader moves an end outwards
+ * where it would split a letter from its vowels or a surrogate pair.
+ */
+export interface SegmentRange {
+  /** The segment's ref, as the reader writes it ("Genesis 12:3"); 1-200 characters without control characters. */
+  ref: string;
+  /** The language of the text the positions count over, as the reader knows it: "he", "en", "fr"… 1-16 letters, digits and `-`. */
+  lang: string;
+  /**
+   * Names the exact plain text the positions count over: two readers give a segment the same key when they hold the same text for it,
+   * and different keys when the texts differ. Opaque: 1-64 letters, digits, `.`, `-` and `_`. Compare it, never read it.
+   */
+  versionKey: string;
+  /** 0 <= start < end <= the plain text's length (at most 100000). */
+  start: number;
+  end: number;
+}
+
+/** Since 1.4: see `SurfaceHost.reader.selection`. */
+export interface SegmentSelectionApi {
+  /**
+   * The selection now: one part per segment and language it covers, in reading order (a bilingual segment's source, then its
+   * translation), at most 50. Null when nothing is selected, when either end is outside segment text (the header, a side panel, an open
+   * footnote, a search box, the surface's own UI), when the ends are in two panels, and when it covers more than 50 parts. A footnote
+   * between the two ends is skipped. The same object while the answer is the same.
+   */
+  get(): readonly SegmentRange[] | null;
+  /** Fires when `get()` answers differently, at most once a frame: often, while a selection is dragged. */
+  subscribe(cb: () => void): Unsubscribe;
+}
+
+/** Since 1.4. */
+export interface SegmentRangeMark extends SegmentRange {
+  /** The mark's colour, `#rrggbb`. The reader draws a wash of that hue at a strength it chooses, so the text keeps its contrast in every theme. */
+  tone: string;
+}
+
+/**
+ * Since 1.4. How a mark is drawn now. "words": on exactly its words, in at least one place. "segment": its segment is on the page, but
+ * nowhere can its words be marked (another language or version, positions past the text's end, or a browser that cannot mark words), so
+ * the whole segment is marked lightly. "absent": its segment is not on the page. "refused": malformed or over the limit, left out.
+ */
+export type SegmentRangeStatus = "words" | "segment" | "absent" | "refused";
+
+/** Since 1.4: see `SegmentDecorations.ranges`. */
+export interface SegmentRangeLayer {
+  /**
+   * The marks this layer shows now; replaces the set before. For each place a mark's segment is on the page: where that place shows the
+   * mark's `lang` and `versionKey`, exactly its words are marked; where it does not, the whole segment is marked lightly in the mark's
+   * tone. Never other words. A mark whose segment is not on the page is kept, and drawn when it comes. Marks may overlap: every tone
+   * is drawn. A mark is not text: it changes neither the viewer's selection, nor what copying gives, nor the layout. At most 400
+   * marks; a malformed one is left out and reported.
+   */
+  set(marks: readonly SegmentRangeMark[]): void;
+  /** How each mark of the last `set` is drawn now, in the order given. The same array while nothing changed. */
+  status(): readonly SegmentRangeStatus[];
+  /** Fires when `status()` answers differently (a scroll, another panel, a change of version). */
+  subscribe(cb: () => void): Unsubscribe;
+  /** Removes the layer and every mark it drew. */
   dispose(): void;
 }
 

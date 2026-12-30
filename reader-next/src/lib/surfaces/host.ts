@@ -36,7 +36,7 @@ import {
   withTransition,
   type PageLocation,
 } from "./beside";
-import type { ChromeInsets, SegmentDecorations, SegmentLayerOptions, SurfaceHost, Unsubscribe } from "../../../contract/surface-host.v1";
+import type { ChromeInsets, SegmentDecorations, SegmentLayerOptions, SegmentSelectionApi, SurfaceHost, Unsubscribe } from "../../../contract/surface-host.v1";
 import { SURFACE_HOST_CONTRACT } from "../../../contract/surface-host.v1";
 
 /** The slice of TanStack's router the host uses. */
@@ -81,6 +81,8 @@ export interface SurfaceHostDeps {
   chrome?: { get: () => ChromeInsets; subscribe: (cb: () => void) => Unsubscribe };
   /** SurfaceHost 1.3 `reader.segments`: decoration layers beside segments (./segments.ts). Absent on the server and in tests that do not need it. */
   segments?: SegmentDecorations;
+  /** SurfaceHost 1.4 `reader.selection`: the viewer's selection in segment text (./selection.ts). Absent like `segments`. */
+  selection?: SegmentSelectionApi;
   config: SocialEnv | undefined;
   /** The release, tagged on every report. */
   version: string;
@@ -275,7 +277,15 @@ export function createSurfaceHost(d: SurfaceHostDeps): SurfaceHost {
           });
         },
       },
-      ...(d.segments ? { segments: { layer: (id: string, opts: SegmentLayerOptions) => d.segments!.layer(id, opts) } } : {}),
+      ...(d.segments
+        ? {
+            segments: {
+              layer: (id: string, opts: SegmentLayerOptions) => d.segments!.layer(id, opts),
+              ...(d.segments.ranges ? { ranges: (id: string) => d.segments!.ranges!(id) } : {}),
+            },
+          }
+        : {}),
+      ...(d.selection ? { selection: { get: () => d.selection!.get(), subscribe: (cb: () => void) => d.selection!.subscribe(cb) } } : {}),
     },
     viewer: {
       get: () => {
