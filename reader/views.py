@@ -31,7 +31,7 @@ from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import Resolver404, resolve
 from django.utils import timezone
-from django.utils.cache import patch_cache_control
+from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.encoding import iri_to_uri
 from django.utils.html import escape, strip_tags
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -5775,6 +5775,36 @@ def settings_page(request, tab="account", project_id=None):
     if props["initialDeveloper"] is not None:
         # The page embeds the developer state (key display prefixes, never values), private to the account: no HTTP cache may keep it.
         patch_cache_control(response, private=True, no_store=True)
+    return response
+
+
+def settings_state_api(request):
+    """
+    GET /api/settings/state: what settings_page puts in its page's props, for a front end that gets none (Reader Next).
+
+    Returns {"account": <_account_settings_props>, "developerAvailable": bool, "developer": <developer_state or null>,
+    "fullName": str, "email": str}. developerAvailable is false exactly where the page has no developer tab. A visitor who is
+    not signed in gets a JSON 401, never a login page. Never cached: it is the account's own data.
+    """
+    if request.method != "GET":
+        response = jsonResponse({"error": "Unsupported HTTP method."}, status=405)
+    elif not request.user.is_authenticated:
+        response = jsonResponse({"error": "login_required"}, status=401)
+    else:
+        profile = UserProfile(id=request.user.id)
+        developer_available = developer_settings_enabled(request.user) and session_login(request)
+        account = _account_settings_props(request, profile)
+        response = jsonResponse(
+            {
+                "account": account,
+                "developerAvailable": developer_available,
+                "developer": developer_state(request) if developer_available else None,
+                "fullName": profile.full_name,
+                "email": account["email"],
+            }
+        )
+    patch_cache_control(response, private=True, no_store=True)
+    patch_vary_headers(response, ["Cookie"])
     return response
 
 

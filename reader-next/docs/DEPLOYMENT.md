@@ -280,7 +280,7 @@ publish a prerelease chart for that branch (channel = the branch name, e.g. `0.9
    for `sefaria-reader-<branch>` if the cauldron should follow new builds.
 4. Opt in: sign in, Account Settings → the new reader (sets `reader_version=next`). Open `https://www.<name>.cauldron.sefaria.org/Genesis.1`
    (this client) and `/topics` (Django through the client). Response header `x-served-by: django` marks a page the client passed on;
-   a Django prefix (e.g. `/settings`) now comes straight from Varnish, without that header.
+   a Django prefix (e.g. `/admin`) now comes straight from Varnish, without that header.
 
 Updating: commit to the branch and push; the image policy picks up the new reader image. Chart changes need a new
 prerelease (another `helm:` commit) and `-c` / `repoint-cauldron.sh`.

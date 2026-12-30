@@ -25,6 +25,12 @@ describe("routeOwner", () => {
     for (const p of ["/social", "/social/", "/social/r/abcdefgh", "/social/settings"]) expect(await routeOwner(p, { fetcher })).toBe("client");
     expect(fetcher).not.toHaveBeenCalled();
   });
+  // @feature ACC-003
+  it("the settings pages are this client's, never a name check", async () => {
+    const fetcher = nameApi({});
+    for (const p of ["/settings/account", "/settings/library-assistant", "/settings/developer", "/settings/developer/projects/p1"]) expect(await routeOwner(p, { fetcher })).toBe("client");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it("a text of the catalog renders here, without a name check", async () => {
     const fetcher = nameApi({});
     expect(await routeOwner("/Genesis.1.1", { fetcher })).toBe("client");

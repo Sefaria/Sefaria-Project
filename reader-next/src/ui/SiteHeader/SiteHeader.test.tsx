@@ -191,8 +191,8 @@ describe("SiteHeader", () => {
     // the name row is data-prevent-close: clicking it keeps the menu open
     await userEvent.click(within(menu).getByText("Ada Lovelace"));
     expect(screen.getByRole("dialog", { name: "Account menu" })).toBeInTheDocument();
-    expect(within(menu).getByRole("link", { name: "Account Settings" })).toHaveAttribute("href", "https://www.sefaria.org/settings/account");
-    // Torah Tracker and New Additions are this client's pages: relative, in the app
+    expect(within(menu).getByRole("link", { name: "Account Settings" })).toHaveAttribute("href", "/settings/account");
+    // the account settings, Torah Tracker and New Additions are this client's pages: relative, in the app
     expect(within(menu).getByRole("link", { name: "Torah Tracker" })).toHaveAttribute("href", "/torahtracker");
     expect(within(menu).getByRole("link", { name: "New Additions" })).toHaveAttribute("href", "/updates");
     expect(within(menu).getByRole("link", { name: "Log Out" })).toHaveAttribute("href", "https://www.sefaria.org/logout?next=/texts");

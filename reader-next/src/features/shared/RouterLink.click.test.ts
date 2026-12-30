@@ -50,8 +50,8 @@ describe("RouterLink: a link to a page this client does not serve on this host l
   it("a Django page is a full page load on any host", () => {
     const assign = onHost("www.sefaria.org");
     const e = click();
-    fullLoadOnClick("/settings/account")(e);
-    expect(assign).toHaveBeenCalledWith("/settings/account");
+    fullLoadOnClick("/settings/profile")(e);
+    expect(assign).toHaveBeenCalledWith("/settings/profile");
   });
 
   it("a modified or middle click, or a handler that already prevented it, is left alone", () => {

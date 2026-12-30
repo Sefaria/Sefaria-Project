@@ -297,7 +297,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
               <Menu icon="profile_loggedout_mdl" label={t("Account menu", "תפריט חשבון")} picture={<ProfilePic name={viewer.name} url={viewer.imageUrl} size={24} alt={t("User Profile Picture", "תמונת פרופיל משתמש")} />}>
                 <a className={dd.item} data-prevent-close="true"><strong>{viewer.name}</strong></a>
                 <div className={dd.separator} />
-                <A href={`${LIBRARY}/settings/account`} className={dd.item}>{t("Account Settings", "הגדרות")}</A>
+                <Link href={lib("/settings/account")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Account Settings", "הגדרות")}</Link>
                 <Link href={lib("/torahtracker")} className={dd.item} onClick={fullLoadWhereNotOurs}>{t("Torah Tracker", "לימוד במספרים")}</Link>
                 <div className={dd.separator} />
                 <DropdownLanguageToggle next={next} lang={lang} />
@@ -381,7 +381,7 @@ export function SiteHeader({ next, search, menuOpen, onMenuOpenChange, viewer, o
           {viewer ? (
             <>
               <Link href="/saved" onClick={() => setMobileOpen(false)}><img src="/icons/lucide_star.svg" alt="" /><InterfaceText en="Saved, History & Notes" he="שמורים, היסטוריה והערות" /></Link>
-              <A href={`${LIBRARY}/settings/account`}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Account Settings" he="הגדרות" /></A>
+              <Link href={lib("/settings/account")} onClick={(e) => { fullLoadWhereNotOurs(e); setMobileOpen(false); }}><img src="/icons/settings.svg" alt="" /><InterfaceText en="Account Settings" he="הגדרות" /></Link>
             </>
           ) : null}
           <div className={mn.languageToggle}>

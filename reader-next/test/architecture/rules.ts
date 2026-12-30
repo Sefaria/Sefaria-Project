@@ -102,6 +102,9 @@ const SURFACE_CODE = /^(?:src\/lib\/surfaces|src\/features\/surfaces|contract|e2
 /** ...which only itself and the shell may import: the root layout (persistent mount) and the /social routes (page mount). */
 const SURFACE_IMPORTERS = /^src\/(?:lib\/surfaces\/|features\/surfaces\/|routes\/__root\.tsx$|routes\/social\.[^/]+\.tsx$)/;
 
+/** Not Django's: the Library Assistant's own service, on another origin, which takes the reader's token and must not get the cookie. */
+const NOT_DJANGO_WRITES = new Set(["src/lib/assistant/personalization.ts"]);
+
 /** The reader state core (reader-state-core-pure) is the future open-source package: no app, React, router or Sefaria imports. */
 const CORE_DIR = "src/lib/reader-state/core/";
 const CORE_FORBIDDEN_PACKAGES = /^(?:react|react-dom|@tanstack\/|@vendor\/|@fixtures\/)(?:\/|$)?/;
@@ -136,7 +139,7 @@ export const RULES: Rule[] = [
     id: "writes-through-helper",
     why: "every write to Django goes through src/lib/auth/http.ts (session cookie + CSRF)",
     check: (f, src) =>
-      /\.tsx?$/.test(f) && !rel(f).startsWith("src/lib/auth/http.ts") && !rel(f).startsWith("src/server/")
+      /\.tsx?$/.test(f) && !rel(f).startsWith("src/lib/auth/http.ts") && !rel(f).startsWith("src/server/") && !NOT_DJANGO_WRITES.has(rel(f))
         ? fetchCalls(src).flatMap((c) => [...c.matchAll(/method:\s*["'](POST|PUT|PATCH|DELETE)["']/g)].map((m) => `fetch ${m[1]}`))
         : [],
   },

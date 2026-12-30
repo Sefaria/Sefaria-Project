@@ -52,6 +52,8 @@ urlpatterns = [
     re_path(r"^settings/account/?$", partial(reader_views.settings_page, tab="account")),
     # the new reader's switch between readers (Library host only: Voices is untouched)
     re_path(r"^api/reader-choice/?$", reader_views.reader_choice_api, name="reader_choice_api"),
+    # the settings pages' data for the new reader, which draws them itself (Library host only)
+    re_path(r"^api/settings/state/?$", reader_views.settings_state_api, name="settings_state_api"),
     # the new reader's browser error beacons (PUBLIC_ERROR_ENDPOINT; Library host only)
     re_path(r"^api/reader-errors/?$", browser_errors.reader_errors_api, name="reader_errors_api"),
     path("settings/account/user", reader_views.account_user_update),
