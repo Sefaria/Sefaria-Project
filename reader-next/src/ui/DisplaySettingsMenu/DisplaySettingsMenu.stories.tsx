@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, within } from "storybook/test";
 import { DEFAULT_SETTINGS, displayMenuAvailability, type LayoutKey, type ReaderSettings } from "~/lib/reader/settings";
 import { DisplaySettingsMenu } from "./DisplaySettingsMenu";
 
@@ -30,7 +31,20 @@ export const TranslationOnlyText: Story = { render: () => <Live layoutKey="layou
 export const SidePanel: Story = { render: () => <Live layoutKey="layoutDefault" ctx={{ inSidebar: true }} /> };
 export const NarrowBilingual: Story = { render: () => <Live layoutKey="layoutTanakh" ctx={{ primaryCategory: "Tanakh", book: "Genesis", hebrewSample: HE_FULL, panelWidth: 480 }} /> };
 export const VowelsOff: Story = { render: () => <Live layoutKey="layoutTanakh" over={{ vowels: "none" }} ctx={{ primaryCategory: "Tanakh", book: "Genesis", hebrewSample: HE_FULL }} />, parameters: { docs: { description: { story: "Cantillation is disabled, with the reason shown." } } } };
-export const HebrewInterface: Story = { globals: { interfaceLang: "hebrew" }, render: () => <Live layoutKey="layoutTanakh" ctx={{ primaryCategory: "Tanakh", book: "Genesis", hebrewSample: HE_FULL }} /> };
+// @feature TXD-036 @feature TXD-041
+export const HebrewInterface: Story = {
+  globals: { interfaceLang: "hebrew" },
+  render: () => <Live layoutKey="layoutTanakh" ctx={{ primaryCategory: "Tanakh", book: "Genesis", hebrewSample: HE_FULL }} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "הקטן גופן" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "הגדל גופן" })).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "גודל גופן" })).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "פריסה" })).toBeVisible();
+    await expect(canvas.getByRole("radio", { name: "מקור" })).toBeVisible();
+    await expect(canvas.getByRole("radio", { name: "תרגום" })).toBeVisible();
+  },
+};
 // @feature SHL-100
 export const SiddurWithMySiddur: Story = {
   args: { siddur: { label: "Sefard · Standard", onChange: () => {} } },
