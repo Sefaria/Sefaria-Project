@@ -42,9 +42,9 @@ function hostWith(over: Partial<SurfaceHostDeps> = {}, initial?: string) {
 
 // @feature SHL-078
 describe("the SurfaceHost", () => {
-  it("is contract 1.3 and hands over the reader's own state API, and its commands seen as text panels only", () => {
+  it("is contract 1.4 and hands over the reader's own state API, and its commands seen as text panels only", () => {
     const { host, deps } = hostWith();
-    expect(host.contract).toEqual({ major: 1, minor: 3 });
+    expect(host.contract).toEqual({ major: 1, minor: 4 });
     expect(host.reader.state).toBe(deps.state);
     // asset panels are not part of contract 1.x (workspace-view.ts): the commands are a view of the reader's own
     expect(host.reader.commands.canonicalize).toBe(deps.commands.canonicalize);
@@ -309,5 +309,25 @@ describe("SurfaceHost 1.3 reader.segments", () => {
     expect(host.reader.segments?.layer("social.presence", { slot: "inline-end", mount })).toBe(layer);
     expect(segments.layer).toHaveBeenCalledWith("social.presence", { slot: "inline-end", mount });
     expect(hostWith().host.reader.segments).toBeUndefined();
+  });
+});
+
+describe("SurfaceHost 1.4 reader.selection and reader.segments.ranges", () => {
+  // @feature SHL-102 SurfaceHost 1.4: the selection, and marks on words (rebuild)
+  it("passes both through, and leaves each out when the reader gives none", () => {
+    const layer = { set: vi.fn(), status: vi.fn(() => []), subscribe: vi.fn(() => () => {}), dispose: vi.fn() };
+    const ranges = vi.fn(() => layer);
+    const parts = [{ ref: "Genesis 12:3", lang: "he", versionKey: "k", start: 0, end: 3 }];
+    const off = vi.fn();
+    const selection = { get: vi.fn(() => parts), subscribe: vi.fn(() => off) };
+    const { host } = hostWith({ segments: { layer: vi.fn(), ranges }, selection });
+    expect(host.reader.segments?.ranges?.("social.highlights")).toBe(layer);
+    expect(ranges).toHaveBeenCalledWith("social.highlights");
+    expect(host.reader.selection?.get()).toBe(parts);
+    const cb = () => {};
+    expect(host.reader.selection?.subscribe(cb)).toBe(off);
+    expect(selection.subscribe).toHaveBeenCalledWith(cb);
+    expect(hostWith({ segments: { layer: vi.fn() } }).host.reader.segments).not.toHaveProperty("ranges");
+    expect(hostWith().host.reader).not.toHaveProperty("selection");
   });
 });

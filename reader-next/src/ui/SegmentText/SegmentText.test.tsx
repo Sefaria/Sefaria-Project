@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { segmentSourceOf } from "~/lib/text/segment-source";
 import { SegmentText } from "./SegmentText";
 
 const withNote = 'When God began to create<sup class="footnote-marker">a</sup><i class="footnote"><b>When God began </b>In contrast to others.</i> heaven and earth';
@@ -67,5 +68,16 @@ describe("language and direction", () => {
   it("applies vocalization", () => {
     const { container } = render(<SegmentText html={"בְּרֵאשִׁ֖ית"} lang="he" dir="rtl" vocalization="none" />);
     expect(container.textContent).toBe("בראשית");
+  });
+});
+
+// @feature SHL-102
+describe("the stored text behind the element", () => {
+  it("is noted for its element, and kept current when the version changes", () => {
+    const { container, rerender } = render(<SegmentText html="<b>One</b> text" lang="en" dir="ltr" />);
+    const el = container.querySelector("[lang]")!;
+    expect(segmentSourceOf(el)).toEqual({ html: "<b>One</b> text", lang: "en" });
+    rerender(<SegmentText html="Un texte" lang="fr" dir="ltr" />);
+    expect(segmentSourceOf(container.querySelector("[lang]")!)).toEqual({ html: "Un texte", lang: "fr" });
   });
 });

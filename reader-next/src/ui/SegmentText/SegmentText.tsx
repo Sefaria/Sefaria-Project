@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { VocalizationMode } from "@vendor/sefaria-toolkit/text-transform/index";
 import { highlightTerms } from "~/lib/text/highlight-terms";
+import { noteSegmentSource } from "~/lib/text/segment-source";
 import { prepareSegmentHtml, type PrepareOptions } from "~/lib/text/prepare";
 import { useLibraryHref } from "~/lib/routing/library-href";
 import styles from "./SegmentText.module.css";
@@ -108,6 +109,11 @@ export function SegmentText({ html, lang, dir, vocalization, stripPunctuation, i
       refocus.current = null;
     }
   }, [open, shownHtml]);
+
+  // which stored text this element shows, for whoever maps what is on screen back to it (lib/text/segment-source.ts)
+  useLayoutEffect(() => {
+    if (markerRef.current) noteSegmentSource(markerRef.current, { html, lang });
+  }, [html, lang]);
 
   return (
     <>

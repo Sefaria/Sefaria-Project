@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import type { SegmentRange, SegmentRangeLayer, SegmentRangeMark, SurfaceHost } from "../contract/surface-host.v1";
 import { focused, open, wheel } from "./helpers";
 
 /**
@@ -362,4 +363,221 @@ test("with the lab off by default, a /social link still opens and turns the lab 
   await expect.poll(async () => (await context.cookies()).find((c) => c.name === "reader_social")?.value).toBe("1");
   await open(page, "/Genesis.1");
   await expect(page.locator('[data-surface-mount="persistent"]')).toHaveCount(1);
+});
+
+// @feature SHL-102 SurfaceHost 1.4: the selection, and marks on words (rebuild)
+test.describe("the selection, and marks on words (SurfaceHost 1.4)", () => {
+  test.beforeEach(({ browserName }, info) => {
+    test.skip(info.project.name !== "desktop" || browserName !== "chromium", "one browser is enough for the seam");
+  });
+
+  type Host = Required<Pick<SurfaceHost["reader"], "selection" | "segments">>;
+  type W = Window & { __socialHost: { reader: Host }; __layer?: SegmentRangeLayer; __heard?: number };
+  const text = (page: Page, ref: string, side: "primary" | "translation") => page.locator(`[data-reader-frame] [role="group"][data-ref="${ref}"] [data-side="${side}"] > [lang]`);
+
+  async function openText(page: Page, path: string, ref: string) {
+    await serveSurface(page);
+    await open(page, surfaceUrl(path));
+    await expect(page.locator(`[role="group"][data-ref="${ref}"]`).first()).toBeVisible();
+    await page.waitForFunction(() => !!(window as unknown as W).__socialHost?.reader.selection);
+  }
+  /** Drag the mouse across words `from` to `to` (counted from 0) of a text. */
+  async function dragWords(page: Page, ref: string, side: "primary" | "translation", from: number, to: number) {
+    const [a, b] = await text(page, ref, side).evaluate(
+      (root, [from, to]) => {
+        const words: { node: Node; s: number; e: number }[] = [];
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement!.closest("[data-note], [role=note]")) for (const m of n.nodeValue!.matchAll(/[\p{L}\p{M}]+/gu)) words.push({ node: n, s: m.index, e: m.index + m[0].length });
+        const rtl = getComputedStyle(root).direction === "rtl";
+        const edge = (i: number, end: boolean) => {
+          const r = document.createRange();
+          r.setStart(words[i]!.node, words[i]!.s);
+          r.setEnd(words[i]!.node, words[i]!.e);
+          const b = r.getBoundingClientRect();
+          return { x: end !== rtl ? b.right : b.left, y: b.top + b.height / 2 };
+        };
+        return [edge(from!, false), edge(to!, true)];
+      },
+      [from, to],
+    );
+    await page.mouse.move(a!.x, a!.y);
+    await page.mouse.down();
+    await page.mouse.move((a!.x + b!.x) / 2, b!.y, { steps: 4 });
+    await page.mouse.move(b!.x, b!.y, { steps: 4 });
+    await page.mouse.up();
+  }
+  const selected = (page: Page) => page.evaluate(() => (window as unknown as W).__socialHost.reader.selection.get());
+  const nativeSelection = (page: Page) => page.evaluate(() => getSelection()!.toString());
+  const setMarks = (page: Page, marks: SegmentRangeMark[]) =>
+    page.evaluate(async (marks) => {
+      const w = window as unknown as W;
+      w.__layer ??= w.__socialHost.reader.segments.ranges!("social.highlights");
+      w.__layer.set(marks);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return w.__layer.status();
+    }, marks);
+  /** The words painted now, by tone. */
+  const painted = (page: Page) =>
+    page.evaluate(() => Object.fromEntries([...CSS.highlights].filter(([n]) => n.startsWith("surface-mark-")).map(([n, h]) => [n.slice(13), [...h].map(String)])));
+  const mark = (r: SegmentRange, tone = "#d04040"): SegmentRangeMark => ({ ...r, tone });
+  const copied = (page: Page) =>
+    page.evaluate(() => {
+      let got = null as { html: string; text: string } | null;
+      const on = (e: ClipboardEvent) => void (got = { html: e.clipboardData!.getData("text/html"), text: e.clipboardData!.getData("text/plain") });
+      window.addEventListener("copy", on);
+      document.execCommand("copy");
+      window.removeEventListener("copy", on);
+      return got;
+    });
+
+  test("a dragged selection is reported as positions; marking it changes neither the selection, the copy, the layout nor the text's rendering", async ({ page }) => {
+    await openText(page, `/Genesis.1?lang=bi&ctx=${CTX}`, "Genesis 1:3");
+    await page.evaluate(() => {
+      const w = window as unknown as W;
+      w.__heard = 0;
+      w.__socialHost.reader.selection.subscribe(() => void w.__heard!++);
+    });
+    await dragWords(page, "Genesis 1:3", "primary", 1, 2);
+    const parts = (await selected(page))!;
+    expect(parts).toHaveLength(1);
+    expect(parts[0]).toMatchObject({ ref: "Genesis 1:3", lang: "he" });
+    expect(Object.keys(parts[0]!).sort()).toEqual(["end", "lang", "ref", "start", "versionKey"]);
+    await expect.poll(() => page.evaluate(() => (window as unknown as W).__heard)).toBeGreaterThan(0);
+    const words = await nativeSelection(page);
+    const before = await copied(page);
+    const seg = page.locator('[data-reader-frame] [role="group"][data-ref="Genesis 1:3"]');
+    const [html, box, renders] = [await seg.innerHTML(), await seg.boundingBox(), await page.evaluate(() => JSON.stringify((window as unknown as { __segmentRenders: object }).__segmentRenders))];
+
+    expect(await setMarks(page, [mark(parts[0]!)])).toEqual(["words"]);
+    expect((await painted(page))["d04040"]!.join("")).toBe(words);
+    expect(await nativeSelection(page)).toBe(words);
+    expect(await selected(page)).toEqual(parts);
+    expect(await copied(page)).toEqual(before);
+    expect(await seg.innerHTML()).toBe(html);
+    expect(await seg.boundingBox()).toEqual(box);
+    expect(await page.evaluate(() => JSON.stringify((window as unknown as { __segmentRenders: object }).__segmentRenders))).toBe(renders);
+
+    // clearing the selection says so; clearing the marks takes them away
+    await page.evaluate(() => getSelection()!.removeAllRanges());
+    expect(await selected(page)).toBeNull();
+    expect(await setMarks(page, [])).toEqual([]);
+    expect(await painted(page)).toEqual({});
+  });
+
+  test("the same place with the vowels hidden; the whole verse, lightly, in another language; the surface can tell", async ({ page }, info) => {
+    await openText(page, `/Genesis.1?lang=bi&ctx=${CTX}`, "Genesis 1:3");
+    await dragWords(page, "Genesis 1:3", "primary", 1, 2);
+    const [he] = (await selected(page))!;
+    await dragWords(page, "Genesis 1:3", "translation", 0, 2);
+    const [en] = (await selected(page))!;
+    expect(en).toMatchObject({ ref: "Genesis 1:3", lang: "en" });
+    expect(en!.versionKey).not.toBe(he!.versionKey);
+    const phrase = (await nativeSelection(page)).trim();
+    await page.evaluate(() => getSelection()!.removeAllRanges());
+    expect(await setMarks(page, [mark(he!), mark(en!, "#2040d0"), mark({ ...he!, ref: "Genesis 50:1" })])).toEqual(["words", "words", "absent"]);
+    expect((await painted(page))["2040d0"]!.join("")).toBe(phrase);
+
+    // vowels hidden, in running text: the same positions are the same words
+    const seg = page.locator('[data-reader-frame] [role="group"][data-ref="Genesis 1:3"]');
+    const words = await text(page, "Genesis 1:3", "primary").evaluate((el) => el.textContent!.match(/[\p{L}\p{M}]+/gu)!.slice(1, 3).join(" ").replace(/\p{M}/gu, ""));
+    await page.context().addCookies([{ name: "vowels", value: "none", url: SOCIAL_URL }, { name: "layoutTanakh", value: "continuous", url: SOCIAL_URL }]);
+    await openText(page, `/Genesis.1?lang=he&ctx=${CTX}`, "Genesis 1:3");
+    await expect(text(page, "Genesis 1:3", "primary")).not.toContainText(/[\u05b0-\u05bc]/);
+    expect(await setMarks(page, [mark(he!), mark({ ...he!, ref: "Genesis 1:4", versionKey: "another-version" }, "#2a7f62")])).toEqual(["words", "segment"]);
+    expect((await painted(page))["d04040"]!.join("").replace(/\s+/g, " ")).toBe(words);
+    await page.locator("[data-reader-frame]").first().screenshot({ path: info.outputPath("continuous.png") });
+    await dragWords(page, "Genesis 1:3", "primary", 1, 2);
+    expect(await selected(page)).toEqual([he]);
+
+    await openText(page, `/Genesis.1?lang=en&ctx=${CTX}`, "Genesis 1:3");
+    expect(await setMarks(page, [mark(he!)])).toEqual(["segment"]);
+    expect(await painted(page)).toEqual({});
+    expect(await seg.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("gradient");
+    // a selection across the marked verse copies the words and nothing of the mark
+    await page.evaluate(() => {
+      const segs = ["Genesis 1:2", "Genesis 1:4"].map((r) => document.querySelector(`[data-reader-frame] [role="group"][data-ref="${r}"]`)!);
+      getSelection()!.setBaseAndExtent(segs[0]!, 0, segs[1]!, segs[1]!.childNodes.length);
+    });
+    const withMark = await copied(page);
+    expect(await setMarks(page, [])).toEqual([]);
+    expect(await seg.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
+    expect(await copied(page)).toEqual(withMark);
+    expect(withMark!.html).not.toMatch(/style|surface-mark/);
+  });
+
+  test("a selection outside the text is nothing: the header, the sidebar, an open footnote, a search box", async ({ page }) => {
+    await openText(page, `/Genesis.1.1?lang=bi&with=all&ctx=${CTX}`, "Genesis 1:1");
+    const selectAll = (selector: string) =>
+      page.evaluate((s) => {
+        getSelection()!.selectAllChildren(document.querySelector(s)!);
+        return getSelection()!.toString().trim().length;
+      }, selector);
+    await expect(page.getByRole("complementary").first()).toBeVisible();
+    for (const where of ["header", '[role="complementary"], aside']) {
+      expect(await selectAll(where), where).toBeGreaterThan(0);
+      expect(await selected(page), where).toBeNull();
+    }
+    const marker = page.locator('[data-reader-frame] [role="group"][data-ref="Genesis 1:1"] [data-note]').first();
+    await marker.click();
+    await expect(page.locator("[data-reader-frame] i.footnote").first()).toBeVisible();
+    expect(await selectAll("[data-reader-frame] i.footnote")).toBeGreaterThan(0);
+    expect(await selected(page)).toBeNull();
+    // select all: its ends are in the site's header and footer
+    await page.keyboard.press("ControlOrMeta+a");
+    expect(await selected(page)).toBeNull();
+    const search = page.getByRole("banner").locator("input").first();
+    await search.fill("light");
+    await search.selectText();
+    expect(await selected(page)).toBeNull();
+    // a triple click on a verse is that verse, though the browser ends it at the next one
+    await text(page, "Genesis 1:3", "translation").click({ clickCount: 3, position: { x: 30, y: 8 } });
+    expect((await selected(page))!.map((p) => [p.ref, p.lang, p.start])).toEqual([["Genesis 1:3", "en", 0]]);
+  });
+
+  for (const theme of ["light", "sepia", "dark"] as const)
+    test(`marks are painted, and their text keeps its contrast, in ${theme}`, async ({ page }, info) => {
+      await openText(page, `/Genesis.1?lang=bi&ctx=${CTX}`, "Genesis 1:4");
+      await page.evaluate((t) => void (document.documentElement.dataset.theme = t), theme);
+      const parts: SegmentRange[] = [];
+      for (const side of ["primary", "translation"] as const) {
+        await dragWords(page, "Genesis 1:3", side, 1, 2);
+        parts.push(...(await selected(page))!);
+      }
+      await page.evaluate(() => getSelection()!.removeAllRanges());
+      await page.mouse.move(2, 2);
+      const seg = page.locator('[data-reader-frame] [role="group"][data-ref="Genesis 1:3"]');
+      const plain = await seg.screenshot();
+      const other = { ...parts[0]!, ref: "Genesis 1:4", versionKey: "another-version" };
+      // the hardest tones for a theme are the ones nearest its text
+      const near = theme === "dark" ? "#ffffff" : "#000000";
+      await setMarks(page, [mark(parts[0]!), mark(parts[0]!, "#2040d0"), mark(parts[1]!, near), mark(other, "#2a7f62")]);
+      const shot = await seg.screenshot();
+      expect(shot.equals(plain)).toBe(false);
+      await page.locator("[data-reader-frame]").first().screenshot({ path: info.outputPath(`marks-${theme}.png`) });
+      // as painted: the lowest contrast between the marked ground and the text's colour
+      const ratio = await page.evaluate(
+        async ({ src, theme }) => {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height });
+          const g = c.getContext("2d")!;
+          g.drawImage(img, 0, 0);
+          const px = g.getImageData(0, 0, c.width, c.height).data;
+          const count = new Map<string, number>();
+          for (let i = 0; i < px.length; i += 4) {
+            const k = `${px[i]},${px[i + 1]},${px[i + 2]}`;
+            count.set(k, (count.get(k) ?? 0) + 1);
+          }
+          const lum = (k: string) => k.split(",").map((v) => (Number(v) / 255 <= 0.04045 ? Number(v) / 255 / 12.92 : ((Number(v) / 255 + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+          // the grounds are the large flat areas: the page, the two overlapping tones, the near-text tone
+          const grounds = [...count].filter(([, n]) => n > 300).map(([k]) => k).filter((k) => (theme === "dark" ? lum(k) < 0.25 : lum(k) > 0.25));
+          const ink = theme === "dark" ? 1 : 0;
+          return { grounds: grounds.length, worst: Math.min(...grounds.map((k) => (Math.max(lum(k), ink) + 0.05) / (Math.min(lum(k), ink) + 0.05))) };
+        },
+        { src: `data:image/png;base64,${shot.toString("base64")}`, theme },
+      );
+      expect(ratio.grounds).toBeGreaterThanOrEqual(3);
+      expect(ratio.worst).toBeGreaterThanOrEqual(4.5);
+    });
 });

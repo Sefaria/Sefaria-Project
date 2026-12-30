@@ -25,6 +25,11 @@ const MAX_LAYER_ID = 64;
 // eslint-disable-next-line no-control-regex -- refuses control characters on purpose
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
+/** A layer id: the surface's id, a dot and a name. */
+export const isLayerId = (id: unknown, surfaceId: string): id is string => typeof id === "string" && id.length <= MAX_LAYER_ID && LAYER_ID.test(id) && id.startsWith(`${surfaceId}.`);
+/** A segment ref a surface may pass. */
+export const isSegmentRef = (ref: unknown): ref is string => typeof ref === "string" && ref.length > 0 && ref.length <= MAX_REF_LENGTH && !CONTROL.test(ref);
+
 export interface SegmentDecorationsDeps {
   doc: Document;
   /** The surface's id: every layer id starts with it and a dot. */
@@ -129,7 +134,7 @@ export function createSegmentDecorations(d: SegmentDecorationsDeps): SegmentDeco
 
   return {
     layer(id, opts) {
-      if (typeof id !== "string" || id.length > MAX_LAYER_ID || !LAYER_ID.test(id) || !id.startsWith(`${d.surfaceId}.`)) {
+      if (!isLayerId(id, d.surfaceId)) {
         report("segments-layer-refused", "a layer id is the surface's id, a dot and a name");
         return NOOP_LAYER;
       }
@@ -153,7 +158,7 @@ export function createSegmentDecorations(d: SegmentDecorationsDeps): SegmentDeco
           const next = new Set<string>();
           let dropped = false;
           for (const ref of refs as unknown[]) {
-            if (typeof ref !== "string" || ref.length === 0 || ref.length > MAX_REF_LENGTH || CONTROL.test(ref) || next.size >= MAX_LAYER_REFS) dropped = true;
+            if (!isSegmentRef(ref) || next.size >= MAX_LAYER_REFS) dropped = true;
             else next.add(ref);
           }
           if (dropped) report("segments-refs-refused", `refs are 1-${MAX_REF_LENGTH} characters, at most ${MAX_LAYER_REFS}`);
