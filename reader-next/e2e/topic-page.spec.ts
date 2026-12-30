@@ -402,12 +402,10 @@ test.describe("the topic page's analytics", () => {
   test("the AI notice's links are in the page from the start, with the old attributes, shown on hover", async ({ page }) => {
     await open(page, "/topics/love");
     const learn = page.locator('[data-anl-event="learn_more_click:click"]');
-    const feedback = page.locator('[data-anl-event="feedback_click:click"]');
     await expect(learn).toHaveCount(1);
     await expect(learn).toHaveAttribute("href", "/ai");
     await expect(learn).toHaveAttribute("data-anl-text", "learn_more");
-    await expect(feedback).toHaveAttribute("href", "https://sefaria.formstack.com/forms/ai_feedback_form");
-    await expect(feedback).toHaveAttribute("data-anl-text", "feedback");
+    await expect(page.locator('[data-anl-event="feedback_click:click"]')).toHaveCount(0); // no feedback link any more
     await expect(learn).toBeHidden();
     await page.locator('img[data-anl-event="ai_marker_hover:mouseover"]').hover();
     await expect(learn).toBeVisible();

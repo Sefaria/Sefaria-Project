@@ -5,6 +5,8 @@
 .tipBox { position: relative; display: block; min-width: 0; line-height: inherit; }
 .line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attribution { margin-inline: 2px; padding-inline: 2px; }
+/* the text face, in the Hebrew interface too (its base font would otherwise reach the span) */
+.line [lang="en"] { font-family: var(--sefaria-font-text-en); }
 
 /* The whole name in the bar's white tooltip card, below the line, while a mouse is over it (or over the card) */
 .tipBox[data-tooltip]::before {
