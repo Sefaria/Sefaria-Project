@@ -3,18 +3,18 @@
 .bar { display: grid; grid-template-columns: minmax(48px, 1fr) minmax(0, 3fr) minmax(48px, 1fr); align-items: center; min-height: var(--sefaria-reader-controls-height); max-width: 700px; margin-inline: auto; padding-inline: 0; gap: 0; box-sizing: border-box; }
 /* No gap between the columns: the title's column is 3/5 of the 700px text column, 420px, as sefaria.org's .readerTextToc */
 .start { display: flex; justify-content: flex-start; }
-.end { display: flex; justify-content: flex-end; gap: var(--sefaria-space-1); }
+.end { display: flex; justify-content: flex-end; gap: var(--spacing-xsmall); }
 .center { text-align: center; min-width: 0; }
-.title { margin: 0; font-family: var(--sefaria-font-text-en); font-size: var(--sefaria-text-serif-body); font-weight: 400; line-height: var(--sefaria-leading-tight); }
+.title { margin: 0; font-family: var(--global-font-family-serif-en); font-size: var(--sefaria-text-serif-body); font-weight: 400; line-height: var(--sefaria-leading-tight); }
 /* A Hebrew title is in the Hebrew text face at 122% (sefaria.org's `.he`): 21.96px against the English 18px */
-.title [lang="he"] { font-family: var(--sefaria-font-text-he); font-size: calc(1em * var(--sefaria-reader-body-he-ratio)); }
+.title [lang="he"] { font-family: var(--global-font-family-serif-he); font-size: calc(1em * var(--sefaria-reader-body-he-ratio)); }
 .subtitle > * { display: block; }
 /* One line each, cut with an ellipsis, as sefaria.org's .readerTextTocBox / .categoryAttribution: a long version name ("H. Norman
    Strickman and Arthur M. Silver. Menorah Pub., 1988-…") wrapped onto a second line and ran over the text below the 60px bar */
 .title, .subtitle > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .subtitle a { color: inherit; text-decoration: none; }
-.subtitle [lang="he"] { font-style: normal; font-family: var(--sefaria-font-text-he); }
-.subtitle { margin: 2px 0 0; font-family: var(--sefaria-font-text-en); font-size: 15px; color: var(--sefaria-color-text-muted); font-style: italic; }
+.subtitle [lang="he"] { font-style: normal; font-family: var(--global-font-family-serif-he); }
+.subtitle { margin: 2px 0 0; font-family: var(--global-font-family-serif-en); font-size: 15px; color: var(--sefaria-color-text-muted); font-style: italic; }
 
 /* VERIFIED on sefaria.org: the controls sit in the text's own 700px column, not at the panel's edges; 18px icons about 36px apart */
 .end > * + * { margin-inline-start: -3px; }

@@ -113,7 +113,7 @@ export function SaveToFavoritesRow({ saved, onToggle }: { saved: boolean; onTogg
   const lang = useInterfaceLang() === "hebrew" ? "he" : "en";
   return (
     <button type="button" className={styles.row} data-tool data-save-to-favorites="" aria-pressed={saved} onClick={onToggle}>
-      <span className={styles.icon} style={{ ["--_color" as string]: "var(--sefaria-color-text-secondary)" }}><Icon name="star" size="18px" filled={saved} /></span>
+      <span className={styles.icon} style={{ ["--_color" as string]: "var(--text-muted)" }}><Icon name="star" size="18px" filled={saved} /></span>
       <span className={styles.main}>
         <span>
           <LangText className={styles.label} lang={lang}>

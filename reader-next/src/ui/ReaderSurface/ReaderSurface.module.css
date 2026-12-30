@@ -8,7 +8,7 @@
   container-name: reader;
   font-size: calc(var(--sefaria-reader-body-en) * var(--sefaria-reader-font-scale, 1));
   line-height: var(--sefaria-reader-line-height);
-  color: var(--sefaria-color-text);
+  color: var(--text-primary);
   max-width: var(--sefaria-reader-measure);
   margin-inline: auto;
   padding-inline: var(--_pad);
@@ -18,7 +18,7 @@
 /* Running text (continuous layout): the lines are the text face's, as on sefaria.org, where the segment and its paragraph are
    set in it. In the interface face, whose ascent and descent differ, each line of Cardo grew from 35.2 to 37px (Berakhot 2a: 281px
    over the daf). */
-.surface[data-layout="continuous"] { font-family: var(--sefaria-font-text-en); }
+.surface[data-layout="continuous"] { font-family: var(--global-font-family-serif-en); }
 /* Hebrew and bilingual panels read right-to-left; English-only reads left-to-right. */
 .surface[data-language="english"] { direction: ltr; }
 .surface[data-language="hebrew"], .surface[data-language="bilingual"] { direction: rtl; }

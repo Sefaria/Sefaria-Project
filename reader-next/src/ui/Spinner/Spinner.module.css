@@ -3,7 +3,7 @@
   width: var(--_size, 1.5rem);
   height: var(--_size, 1.5rem);
   border: 0.14em solid var(--sefaria-color-border-strong);
-  border-top-color: var(--sefaria-color-brand);
+  border-top-color: var(--border-strong);
   border-radius: var(--sefaria-radius-round);
   animation: spin 0.8s linear infinite;
   flex: none;

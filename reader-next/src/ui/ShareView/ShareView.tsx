@@ -37,9 +37,9 @@ export function ShareView({ url, followMe }: ShareViewProps) {
       {source ? <FollowMeSection source={source} url={url} hebrew={hebrew} /> : null}
       <section aria-label="More Options">
         <PanelSectionHeading><InterfaceText en="More Options" he="אפשרויות נוספות" /></PanelSectionHeading>
-        <FilterRow label={{ en: "Share on Facebook", he: "פייסבוק" }} icon="facebook" color="var(--sefaria-color-text-secondary)" href={links.facebook} external />
-        <FilterRow label={{ en: "Share on X", he: "X" }} icon="x-social" color="var(--sefaria-color-text-secondary)" href={links.x} external />
-        <FilterRow label={{ en: "Share by Email", he: "אימייל" }} icon="mail" color="var(--sefaria-color-text-secondary)" href={links.email} external />
+        <FilterRow label={{ en: "Share on Facebook", he: "פייסבוק" }} icon="facebook" color="var(--text-muted)" href={links.facebook} external />
+        <FilterRow label={{ en: "Share on X", he: "X" }} icon="x-social" color="var(--text-muted)" href={links.x} external />
+        <FilterRow label={{ en: "Share by Email", he: "אימייל" }} icon="mail" color="var(--text-muted)" href={links.email} external />
       </section>
     </div>
   );
