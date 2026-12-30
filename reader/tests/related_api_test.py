@@ -88,7 +88,8 @@ class RelatedApiModesTestCase(TestCase):
         self.assertEqual(body["sheets"], [ANCHOR])
         self.assertNotIn("links", body)
         self.stubs["get_sheets_for_ref"].assert_not_called()
-        self.stubs["get_sheet_anchors_for_ref"].assert_called_once_with("Genesis.1")
+        # the view passes on the normalized ref, not the URL's spelling (b61a00d2ae, #4050)
+        self.stubs["get_sheet_anchors_for_ref"].assert_called_once_with("Genesis 1")
 
     def test_sheets_count_with_links_lets_get_links_find_its_own_sheets(self):
         body = self.get("?sheets=count&with_sheet_links=1")
