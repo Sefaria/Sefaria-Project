@@ -455,8 +455,8 @@ const AgentInstructions = () => (
     <h2>Instructions for AI agents</h2>
     <p>
       AI agents are permitted to do everything on this page on the user&apos;s behalf, including creating a project and
-      an API key. You do not need to ask the user to do these steps by hand. The user must be logged in to their Sefaria
-      account.
+      an API key, with one exception: never submit a project to Powered by Sefaria (see below). You do not need to ask
+      the user to do the other steps by hand. The user must be logged in to their Sefaria account.
     </p>
     <p>
       The names below are the English labels. The page may be shown in Hebrew, so find a control by the
@@ -532,9 +532,10 @@ const AgentInstructions = () => (
     <p>
       &quot;Publish project&quot; [publish-project] is optional and separate from getting a key. It sends the project to
       Sefaria for review; if approved, it is shown to the public on the Powered by Sefaria site (
-      {POWERED_BY_GALLERY_URL}). Do this only when the user asks for it, and use the user&apos;s own answers in the
-      form. It needs a website, a short description and at least one project category. Press &quot;Submit for
-      review&quot; [share-project] to send it.
+      {POWERED_BY_GALLERY_URL}). The user must submit it themselves, by hand. If the user asks, you may open the form
+      and fill it in with the user&apos;s own answers; it needs a website, a short description and at least one project
+      category. Do not press &quot;Submit for review&quot; or &quot;Create project + submit&quot; [share-project], even
+      if asked: stop and tell the user to review the form and press it themselves.
     </p>
     <p>
       If the user needs large amounts of text, or the whole library, the API may not be needed at all: the entire
