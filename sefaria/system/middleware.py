@@ -37,8 +37,9 @@ from sefaria.utils.domains_and_languages import (
     needs_domain_switch,
     redirect_target_is_sefaria_domain,
     referer_is_sefaria_domain,
+    suggest_translation_language,
 )
-from sefaria.utils.util import get_lang_codes_for_territory, short_to_long_lang_code
+from sefaria.utils.util import short_to_long_lang_code
 from sefaria.utils.views_utils import AASA_EXCLUDED_PATHS, add_query_param, is_aasa_excluded, mark_no_applink
 
 logger = structlog.get_logger(__name__)
@@ -113,21 +114,6 @@ class LocationSettingsMiddleware(MiddlewareMixin):
                 loc = os.environ.get("PINNED_IPCOUNTRY") or "us"
         request.country_code = loc.lower()
         request.diaspora = request.country_code != "il"
-
-
-def suggest_translation_language(request, profile=None):
-    """
-    A translation language to suggest by the reader's country, or None if they already chose one or saw a suggestion.
-    """
-    settings_ = profile.settings if profile is not None else {}
-    for key in ("translation_language_preference", "translation_language_preference_suggested"):
-        if settings_.get(key) or request.COOKIES.get(key):
-            return None
-    supported = set(SITE_SETTINGS["SUPPORTED_TRANSLATION_LANGUAGES"])
-    for lang in get_lang_codes_for_territory(request.headers.get("cf-ipcountry", None)):
-        if lang in supported:
-            return lang if lang != "en" else None  # dont ever suggest English to our users
-    return None
 
 
 class LanguageSettingsMiddleware(MiddlewareMixin):
@@ -245,6 +231,9 @@ class LanguageSettingsMiddleware(MiddlewareMixin):
         translation_language_preference = (
             profile is not None and profile.settings.get("translation_language_preference", None)
         ) or request.COOKIES.get("translation_language_preference", None)
+        translation_language_preference_suggestion = suggest_translation_language(
+            request, translation_language_preference, profile
+        )
 
         # VERSION PREFERENCE
         from urllib.parse import unquote
@@ -261,7 +250,7 @@ class LanguageSettingsMiddleware(MiddlewareMixin):
         request.interfaceLang = interface
         request.contentLang = content
         request.translation_language_preference = translation_language_preference
-        request.translation_language_preference_suggestion = suggest_translation_language(request, profile)
+        request.translation_language_preference_suggestion = translation_language_preference_suggestion
 
         translation.activate(request.LANGUAGE_CODE)
 

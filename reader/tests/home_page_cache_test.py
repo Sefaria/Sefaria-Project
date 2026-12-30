@@ -10,8 +10,9 @@ from django.test import TestCase
 
 from reader.views import base_props
 from sefaria.helper.siddur import CHOICE_COOKIE
-from sefaria.system.middleware import LanguageSettingsMiddleware, suggest_translation_language
+from sefaria.system.middleware import LanguageSettingsMiddleware
 from sefaria.utils.chatbot import CLEAR_STORAGE_COOKIE
+from sefaria.utils.domains_and_languages import suggest_translation_language
 
 VCL = (Path(__file__).parents[2] / "helm-chart/sefaria/templates/configmap/varnish-config.yaml").read_text()
 

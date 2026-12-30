@@ -155,7 +155,6 @@ from sefaria.system.exceptions import (
     NoVersionFoundError,
     PartialRefInputError,
 )
-from sefaria.system.middleware import suggest_translation_language
 from sefaria.utils.calendars import (
     get_all_calendar_items,
     get_keyed_calendar_items,
@@ -170,6 +169,7 @@ from sefaria.utils.domains_and_languages import (
     get_cookie_domain,
     get_redirect_domain_for_language,
     needs_domain_switch,
+    suggest_translation_language,
 )
 from sefaria.utils.hebrew import has_hebrew, hebrew_term
 from sefaria.utils.user import delete_user_account
@@ -409,7 +409,9 @@ def visitor_details_api(request):
         {
             "csrfToken": get_token(request),
             "countryCode": request.country_code,
-            "translation_language_preference_suggestion": suggest_translation_language(request),
+            "translation_language_preference_suggestion": suggest_translation_language(
+                request, request.COOKIES.get("translation_language_preference")
+            ),
         }
     )
 
