@@ -1,10 +1,10 @@
 /* Currently Learning, as sefaria.org draws it (static/css/currently-learning.css): the library home's section, the history icon and
    its list (a drop-down on desktop, a drawer on phones), the history page's Texts rows and the prompts that hang from the icon.
    The old sheet's design-system sizes are written out here; its colours are this client's tokens. */
-.currentlyLearning { font-family: var(--sefaria-font-ui-en); line-height: normal; }
-.currentlyLearning:lang(he) { font-family: var(--sefaria-font-ui-he); }
-.clTitle, .clSignUpSlotTitle { font-family: var(--sefaria-font-text-en); }
-.clTitle:lang(he), .clSignUpSlotTitle:lang(he) { font-family: var(--sefaria-font-text-he); }
+.currentlyLearning { font-family: var(--global-font-family-sans-en); line-height: normal; }
+.currentlyLearning:lang(he) { font-family: var(--global-font-family-sans-he); }
+.clTitle, .clSignUpSlotTitle { font-family: var(--global-font-family-serif-en); }
+.clTitle:lang(he), .clSignUpSlotTitle:lang(he) { font-family: var(--global-font-family-serif-he); }
 .srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .currentlyLearning { -webkit-tap-highlight-color: transparent; }
 .currentlyLearning .clHeader { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; }

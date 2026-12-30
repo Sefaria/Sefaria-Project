@@ -1,5 +1,5 @@
 /* The old .versionEditForm (s2.css): labels over full-width fields, checkboxes inline, Delete Version on the left, SAVE on the right */
-.form { position: relative; display: grid; gap: var(--spacing-medium); padding: var(--spacing-large); border: 1px solid var(--sefaria-color-border-strong); border-radius: var(--sefaria-radius-md); font-family: var(--sefaria-font-ui-en); font-size: 14px; color: var(--text-primary); }
+.form { position: relative; display: grid; gap: var(--spacing-medium); padding: var(--spacing-large); border: 1px solid var(--sefaria-color-border-strong); border-radius: var(--sefaria-radius-md); font-family: var(--global-font-family-sans-en); font-size: 14px; color: var(--text-primary); }
 .field { display: grid; gap: 4px; }
 .field input, .field select, .field textarea { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--sefaria-color-border-strong); border-radius: var(--sefaria-radius-md); font: inherit; }
 .check { display: flex; align-items: center; gap: var(--spacing-small); }

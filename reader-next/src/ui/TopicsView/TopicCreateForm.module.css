@@ -1,5 +1,5 @@
 /* The old AdminEditor in the sidebar (s2.css .editTextInfo .section): a label over each field, full-width inputs, Save and Cancel */
-.form { margin-block-start: 30px; font-family: var(--sefaria-font-ui-en); font-size: 14px; color: var(--text-primary); }
+.form { margin-block-start: 30px; font-family: var(--global-font-family-sans-en); font-size: 14px; color: var(--text-primary); }
 .section { display: flex; flex-direction: column; gap: 6px; margin-block-end: var(--spacing-large); }
 .section label { color: var(--text-muted); }
 .input, .select, .textarea { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--sefaria-color-border-strong); border-radius: var(--sefaria-radius-md); background: var(--surface-page); font: inherit; font-size: 16px; color: inherit; }
