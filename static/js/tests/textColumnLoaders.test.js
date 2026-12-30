@@ -140,11 +140,15 @@ test.each([
   expectOneSectionLoader();
 });
 
-describe('setScrollTop', () => {
-  // A column whose scroll position can't go over 100
+describe('scroll events', () => {
+  // A column whose scroll position can't go over 100. `layout.heightAbove` is the height of what is above the text.
   const makeColumn = () => {
     const textColumn = Object.create(TextColumn.prototype);
+    const layout = { heightAbove: 200 };
     let position = 0;
+    const text = { getBoundingClientRect: () => ({ top: layout.heightAbove - position }) };
+    textColumn.layout = layout;
+    textColumn.$container = { find: () => [text] };
     textColumn.props = { multiPanel: true };
     textColumn.node = {
       get scrollTop() {
@@ -159,7 +163,7 @@ describe('setScrollTop', () => {
     return textColumn;
   };
 
-  test('the scroll event it causes does not trigger infinite scroll', () => {
+  test('the scroll event setScrollTop causes does not trigger infinite scroll', () => {
     const textColumn = makeColumn();
     textColumn.setScrollTop(90);
     textColumn.handleScroll();
@@ -172,8 +176,33 @@ describe('setScrollTop', () => {
     textColumn.setScrollTop(90);
     textColumn.handleScroll();
     textColumn.setScrollTop(90); // no scroll event follows
-    textColumn.handleScroll(); // the user's scroll
+    textColumn.node.scrollTop = 40; // the user's scroll
+    textColumn.handleScroll();
 
     expect(textColumn.adjustInfiniteScroll).toHaveBeenCalledTimes(1);
+  });
+
+  test("the browser's own correction, which keeps the text in place, is not the reader scrolling", () => {
+    const textColumn = makeColumn();
+    textColumn.setScrollTop(90);
+    textColumn.handleScroll();
+    textColumn.layout.heightAbove -= 9; // a heading above the text got shorter...
+    textColumn.node.scrollTop -= 9; // ...and the browser made up for it
+    textColumn.handleScroll();
+
+    expect(textColumn.debouncedAdjustHighlightedAndVisible).not.toHaveBeenCalled();
+    expect(textColumn.adjustInfiniteScroll).not.toHaveBeenCalled();
+  });
+
+  test('a slow scroll of a pixel at a time still counts', () => {
+    const textColumn = makeColumn();
+    textColumn.setScrollTop(50);
+    textColumn.handleScroll();
+    for (let i = 0; i < 4; i++) {
+      textColumn.node.scrollTop += 1;
+      textColumn.handleScroll();
+    }
+
+    expect(textColumn.debouncedAdjustHighlightedAndVisible).toHaveBeenCalled();
   });
 });
