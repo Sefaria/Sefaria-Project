@@ -32,8 +32,8 @@ describe("BookPage", () => {
     render(<BookPage {...base} onTab={onTab} />);
     const nav = screen.getByRole("navigation", { name: "Book sections" });
     expect(within(nav).getByRole("link", { name: "Contents" })).toHaveAttribute("data-current", "true");
-    expect(within(nav).getByRole("link", { name: "Versions" })).toHaveAttribute("href", "/Genesis?tab=versions");
-    await userEvent.click(within(nav).getByRole("link", { name: "Versions" }));
+    expect(within(nav).getByRole("link", { name: "Versions & Licenses" })).toHaveAttribute("href", "/Genesis?tab=versions");
+    await userEvent.click(within(nav).getByRole("link", { name: "Versions & Licenses" }));
     expect(onTab).toHaveBeenCalledWith("versions");
   });
   it("the versions tab lists them by priority, then title; each title is the link to read it (no Select button, as there)", () => {

@@ -193,21 +193,19 @@ test("the sidebar sits beside the text on desktop", async ({ page }) => {
 });
 
 // @feature TXD-064
-test("English Tanakh offers 'Want to change the translation?' once; Go to translations opens the list", async ({ page }) => {
+test("'Change translation' beside the version's name opens the list of translations", async ({ page }) => {
   await open(page, "/Genesis.1?lang=en");
-  const banner = page.getByRole("region", { name: "Suggestion" });
-  await expect(banner).toContainText("Want to change the translation?", { timeout: 25_000 });
-  await banner.getByRole("button", { name: "Go to translations" }).click();
+  const change = page.locator("main header").first().getByRole("button", { name: "Change translation" });
+  await expect(change).toBeVisible({ timeout: 25_000 });
+  await change.click();
   await expect(page).toHaveURL(/with=Translations/);
-  await expect(banner).toBeHidden();
-  await page.reload();
-  await expect(page.getByRole("region", { name: "Suggestion" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Suggestion" })).toHaveCount(0); // the old suggestion strip is gone
 });
 
-test("no banner in Hebrew-only", async ({ page }) => {
+test("no 'Change translation' in Hebrew-only", async ({ page }) => {
   await open(page, "/Genesis.1?lang=he");
   await expect(page.locator('[role="group"]').first()).toBeVisible({ timeout: 25_000 });
-  await expect(page.getByRole("region", { name: "Suggestion" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change translation" })).toHaveCount(0);
 });
 
 // @feature CON-045 @feature TXD-022

@@ -347,8 +347,10 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   const location = useLocation();
   const onNavigation = view.view === "mode" && view.mode === "Navigation";
   const onLexiconEdit = view.view === "mode" && (view.mode === "LexiconHeadwordEdit" || view.mode === "LexiconContentEdit");
+  // a dictionary book has the lexicon tools only when its index names a lexicon: Sefer HeArukh and others are ordinary texts (#4145)
   const isDictionary = !!props.section?.categories.includes("Dictionary");
-  const detailsQ = useQuery({ ...indexDetailsQueryOptions(indexTitle), enabled: (onAbout || onNavigation || onSidebarSearch || (onLexiconEdit && isDictionary)) && !!indexTitle });
+  const onAdvanced = view.view === "mode" && view.mode === "Advanced Tools";
+  const detailsQ = useQuery({ ...indexDetailsQueryOptions(indexTitle), enabled: (onAbout || onNavigation || onSidebarSearch || ((onLexiconEdit || (onAdvanced && !!viewer?.isStaff)) && isDictionary)) && !!indexTitle });
   const lexiconName = lexiconNameOf(detailsQ.data);
   // the moderators' lexicon tools (#3730): which entry this is (undefined while the index loads), and its stored content
   const lexiconEntry = !onLexiconEdit ? null : !isDictionary ? null : detailsQ.isPending ? undefined : lexiconIdentity(props.section, lexiconName);
@@ -748,10 +750,10 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   }
 
   if (view.view === "mode" && view.mode === "Advanced Tools") {
-    // the old canEditText: the version in the text's one language (never bilingual), unless locked (moderators may edit those);
-    // not dictionaries. Django's /edit/<ref>/<language family>/<version title> page, coming back here
+    // the old canEditText: the version in the text's one language (never bilingual), unless locked (moderators may edit those).
+    // Django's /edit/<ref>/<language family>/<version title> page, coming back here
     const shown = settings.language === "hebrew" ? props.section?.primaryVersion : settings.language === "english" ? props.section?.translationVersion : undefined;
-    const editable = viewer && shown && (shown.status !== "locked" || viewer.isStaff) && !props.section?.categories.includes("Dictionary");
+    const editable = viewer && shown && (shown.status !== "locked" || viewer.isStaff);
     const editText = editable
       ? () => {
           const path = `${encodeURIComponent(shown.languageFamilyName)}/${encodeURIComponent(shown.versionTitle)}`;
@@ -774,8 +776,8 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
           }
           onAddConnection={() => (viewer ? onNavigate(hrefFor({ view: "mode", mode: "Add Connection" })) : props.onSignUp("add-connection"))}
           onEditText={editText}
-          onLexiconHeadword={viewer?.isStaff && isDictionary ? () => onNavigate(hrefFor({ view: "mode", mode: "LexiconHeadwordEdit" })) : undefined}
-          onLexiconContent={viewer?.isStaff && isDictionary ? () => onNavigate(hrefFor({ view: "mode", mode: "LexiconContentEdit" })) : undefined}
+          onLexiconHeadword={viewer?.isStaff && isDictionary && lexiconName ? () => onNavigate(hrefFor({ view: "mode", mode: "LexiconHeadwordEdit" })) : undefined}
+          onLexiconContent={viewer?.isStaff && isDictionary && lexiconName ? () => onNavigate(hrefFor({ view: "mode", mode: "LexiconContentEdit" })) : undefined}
         />
       </ConnectionsPanel>
     );

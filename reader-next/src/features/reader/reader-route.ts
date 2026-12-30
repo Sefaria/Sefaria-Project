@@ -1,4 +1,3 @@
-import { readBannerDismissed } from "~/lib/reader/banner-source";
 import { notFound, redirect } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { SefariaApiError } from "~/lib/api/client";
@@ -33,10 +32,6 @@ export interface ReaderRouteData {
   versions: VersionSelection;
   /** The versions the URL named when this data was loaded (before the reader's preferences filled the rest in). */
   requested: VersionSelection;
-  /** The text's corpus ("Tanakh", "Bavli"…), for the translations banner. */
-  corpus?: string;
-  /** The translations banner was dismissed in this session. */
-  bannerDismissed?: boolean;
 }
 
 export interface WorkspaceRouteData {
@@ -89,7 +84,6 @@ async function loadTextPanel(
   queryClient: QueryClient,
   panel: TextPanelState,
   prefs: VersionPrefs,
-  bannerDismissed: boolean,
   /** The versions the address names, to rewrite when this text lacks them; null to load as is. */
   address: AddressVersions | null,
 ): Promise<ReaderRouteData | VersionRewrite> {
@@ -133,7 +127,6 @@ async function loadTextPanel(
       result = await load(versions);
     }
   }
-  const corpus = await queryClient.ensureQueryData({ ...indexMetaQueryOptions(result.sections[0]!.indexTitle), revalidateIfStale: true }).then((m) => m.corpora?.[0], () => undefined);
   const prev = result.sections[0]!.prev;
   const next = result.sections.at(-1)!.next;
   return {
@@ -146,8 +139,6 @@ async function loadTextPanel(
     preload: [next, prev].filter((r): r is string => !!r).map((r) => passageUrl(r, versions)),
     versions,
     requested: panel.versions,
-    corpus,
-    bannerDismissed,
   };
 }
 
@@ -206,7 +197,6 @@ export async function loadWorkspaceRoute(args: {
   // the texts to load: an asset panel (a<n>) brings its own page in its frame (features/assets/AssetPanel.tsx)
   const ids = panelOrder(ws).filter((id) => ws.panels[id]!.kind === "text");
   const prefs = args.prefs ?? (await readVersionPrefs());
-  const dismissed = await readBannerDismissed();
   const query = { ...((args.fullSearch ?? args.search) as Record<string, unknown>) };
   const extra = Object.keys(query)
     .map((k) => /^p(\d+)$/.exec(k))
@@ -220,7 +210,7 @@ export async function loadWorkspaceRoute(args: {
     return (typeof v === "string" || typeof v === "number") && String(v) !== "" ? String(v) : undefined;
   };
   const addressOf = (i: number): AddressVersions => ({ ven: param(`ven${suffixOf(i)}`), vhe: param(`vhe${suffixOf(i)}`) });
-  const loadAll = (rewrite: boolean) => Promise.all(ids.map((id, i) => loadTextPanel(args.queryClient, ws.panels[id] as TextPanelState, prefs, dismissed, rewrite ? addressOf(i) : null)));
+  const loadAll = (rewrite: boolean) => Promise.all(ids.map((id, i) => loadTextPanel(args.queryClient, ws.panels[id] as TextPanelState, prefs, rewrite ? addressOf(i) : null)));
   let loaded = await loadAll(true);
 
   // Versions this text lacks: redirect (302, as sefaria.org) to the address naming what will be shown, before anything renders.

@@ -1,0 +1,44 @@
+/* static/css/change-translation-link.scss. The row is as wide as the bar's middle column, 3/5 of a panel up to 700px: a panel 600px wide
+   or less gives it 360px or less, which is what the container query asks (the bar itself cannot be the container: in older browsers
+   that would make it the containing block of the fixed menus inside it). */
+.row { container: version-line / inline-size; position: relative; display: flex; align-items: center; justify-content: center; }
+.tipBox { position: relative; display: block; min-width: 0; line-height: inherit; }
+.line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attribution { margin-inline: 2px; padding-inline: 2px; }
+
+/* The whole name in the bar's white tooltip card, below the line, while a mouse is over it (or over the card) */
+.tipBox[data-tooltip]::before {
+  content: attr(data-tooltip);
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 1;
+  box-sizing: border-box; width: max-content; max-width: min(320px, 90vw); padding: 10px;
+  background: var(--sefaria-color-surface); color: var(--sefaria-color-text-strong);
+  border-radius: 5px; box-shadow: var(--sefaria-shadow-legacy);
+  font-family: var(--sefaria-font-ui-en); font-size: 13px; font-style: normal; line-height: 18px; text-align: center; white-space: normal;
+}
+/* the gap between the line and the card, so the mouse can cross it */
+.tipBox[data-tooltip]::after { content: ""; position: absolute; top: 100%; inset-inline: 0; height: 6px; }
+
+.change {
+  position: relative; flex-shrink: 0; margin-inline-start: 8px; padding: 0; border: 0; background: none; cursor: pointer;
+  font-family: var(--sefaria-font-ui-en); font-size: 14px; font-weight: 400; font-style: normal; line-height: 18px; white-space: nowrap;
+  color: var(--sefaria-color-brand); text-decoration: underline;
+}
+.change:lang(he) { font-family: var(--sefaria-font-ui-he); }
+.change span { font: inherit; }
+.change:focus-visible { outline: 2px solid var(--sefaria-color-focus); outline-offset: 1px; border-radius: 2px; }
+/* the tap area is larger than the words, without moving anything: 24px tall with a mouse, 44px on a phone or in a narrow panel */
+.change::after { content: ""; position: absolute; inset: -3px -2px; }
+.short { display: none; }
+
+@container version-line (max-width: 360px) {
+  .long { display: none; }
+  .short { display: inline; }
+  .change::after { inset: -13px -4px; }
+}
+@media (max-width: 842px) {
+  .long { display: none; }
+  .short { display: inline; }
+  .change::after { inset: -13px -4px; }
+}
+
+@media print { .change { display: none; } }

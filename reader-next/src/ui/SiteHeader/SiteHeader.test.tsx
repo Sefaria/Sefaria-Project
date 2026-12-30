@@ -167,6 +167,15 @@ describe("SiteHeader", () => {
     const menu = screen.getByRole("dialog", { name: "Account menu" });
     expect(within(menu).getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login?next=%2FGenesis.1%3Flang%3Dbi");
   });
+  // @feature GUI-003
+  it("signed out: the phone menu starts with Sign Up • Log In, once each", () => {
+    render(<SiteHeader next="/Genesis.1?lang=bi" search={STUB_SEARCH} />);
+    const mobile = document.getElementById("mobile-nav")!;
+    const row = within(mobile).getByTestId("mobile-auth-row");
+    expect(within(row).getByRole("link", { name: "Sign Up", hidden: true })).toHaveAttribute("href", "/register?next=%2FGenesis.1%3Flang%3Dbi");
+    expect(within(row).getByRole("link", { name: "Log In", hidden: true })).toHaveAttribute("href", "/login?next=%2FGenesis.1%3Flang%3Dbi");
+    expect(within(mobile).getAllByRole("link", { name: /^(sign up|log in)$/i, hidden: true })).toHaveLength(2);
+  });
   it("on the login page, Sign Up keeps that page's own next", () => {
     render(<SiteHeader next="/login?next=%2FGenesis.1" search={STUB_SEARCH} />);
     expect(screen.getAllByRole("link", { name: "Sign Up" })[0]).toHaveAttribute("href", "/register?next=%2FGenesis.1");
@@ -188,8 +197,9 @@ describe("SiteHeader", () => {
     expect(within(menu).getByRole("link", { name: "New Additions" })).toHaveAttribute("href", "/updates");
     expect(within(menu).getByRole("link", { name: "Log Out" })).toHaveAttribute("href", "https://www.sefaria.org/logout?next=/texts");
     const mobile = document.getElementById("mobile-nav")!;
-    expect(within(mobile).getByRole("link", { name: "Logout", hidden: true })).toBeInTheDocument();
-    expect(within(mobile).queryByRole("link", { name: "Log in", hidden: true })).toBeNull();
+    expect(within(mobile).getByRole("link", { name: "Log Out", hidden: true })).toBeInTheDocument();
+    expect(within(mobile).queryByRole("link", { name: "Log In", hidden: true })).toBeNull();
+    expect(within(mobile).queryByTestId("mobile-auth-row")).toBeNull();
   });
 });
 

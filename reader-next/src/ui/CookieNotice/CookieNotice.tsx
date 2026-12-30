@@ -13,6 +13,8 @@ export const COOKIE_NOTICE_COOKIE = "cookiesNotificationAccepted";
  * cookie name). Shown after the page is up, never in the server render, so it cannot move the text. On a phone it is a bar across the
  * bottom edge and the page keeps its bottom above it; the Library Assistant's button is lifted over it (bottom-bar.ts, master #3948).
  *
+ * `data-nosnippet`: a crawler has no cookies, so it sees the bar on every page; its words are kept out of search results.
+ *
  * @feature GUI-007 Cookie notice
  */
 export function CookieNotice({ privacyHref = `${SITE_ORIGIN}/privacy-policy` }: { privacyHref?: string }) {
@@ -28,7 +30,7 @@ export function CookieNotice({ privacyHref = `${SITE_ORIGIN}/privacy-policy` }: 
     setShow(false);
   };
   return (
-    <div ref={ref} className={styles.notice} data-interruptive-ui="" data-testid="cookie-notice" role="region" lang={lang === "hebrew" ? "he" : "en"} dir={lang === "hebrew" ? "rtl" : "ltr"} aria-label={lang === "hebrew" ? "הודעה על עוגיות" : "Cookie notice"}>
+    <div ref={ref} className={styles.notice} data-nosnippet="" data-interruptive-ui="" data-testid="cookie-notice" role="region" lang={lang === "hebrew" ? "he" : "en"} dir={lang === "hebrew" ? "rtl" : "ltr"} aria-label={lang === "hebrew" ? "הודעה על עוגיות" : "Cookie notice"}>
       <p className={styles.text}>
         <InterfaceText
           en={<>We use cookies to give you the best experience possible on our site. Click OK to continue using Sefaria. <Link href={privacyHref}>Learn More</Link>.</>}

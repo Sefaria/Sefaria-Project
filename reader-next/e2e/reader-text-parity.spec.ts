@@ -40,13 +40,3 @@ test("a citation inside the text is #333", async ({ page }) => {
   await expect(cite).toBeVisible();
   expect(await css(cite, "color")).toBe("rgb(51, 51, 51)");
 });
-
-// @feature SHL-061
-test("on a phone the translation suggestion's message is centred and its button regular weight @mobile", async ({ page }) => {
-  test.skip((page.viewportSize()?.width ?? 0) > 600, "phone project only");
-  await open(page, "/Genesis.1?lang=bi");
-  const banner = page.getByRole("region", { name: "Suggestion" });
-  await expect(banner).toBeVisible();
-  expect(await css(banner.locator("p").first(), "text-align")).toBe("center");
-  expect(await css(banner.getByRole("button", { name: "Go to translations" }), "font-weight")).toBe("400");
-});

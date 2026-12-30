@@ -22,10 +22,17 @@
 .menu a.moduleSwitcher { display: flex; align-items: center; }
 .dot { display: inline-block; flex-shrink: 0; width: 16px; height: 16px; margin-inline-end: 15px; border-radius: 50%; }
 .menu[lang="he"] .chevron { transform: rotate(180deg); }
-/* Sign up / Log in: the old dropdown items' first/last spacing */
-.menu a.first { padding: 10px 15px 5px; }
-.menu a.last { padding: 5px 15px 10px; }
-.menu a.logout { color: var(--sefaria-color-text-muted); }
+/* Sign Up • Log In, first in the menu, and Log Out, last (static/css/mobile-menu-auth.scss): 44px tap areas in a 52px row, 8px between
+   each word and the dot, words 15px from the icon as the rows below; pressing only underlines (no grey tap box). */
+.authRow { display: flex; align-items: center; padding: 4px 15px; border-bottom: 1px solid var(--sefaria-color-border-light); }
+.authRow > img { width: 16px; height: 16px; margin-inline-end: 7px; }
+.menu .authRow a { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; padding: 0 8px; }
+.menu .authRow a.signUp { padding-inline-end: 4px; }
+.menu .authRow a.logIn { padding-inline-start: 4px; }
+.authSeparator { position: relative; top: 1px; margin: 0 4px; font-size: 13px; color: var(--sefaria-color-text-muted); }
+.menu .authRow a, .menu a.logout { color: var(--sefaria-color-brand); font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.menu[lang="he"] .authRow a, .menu[lang="he"] a.logout { font-weight: 700; }
+.menu .authRow a:active, .menu a.logout:active { text-decoration: underline; }
 /* the opt-in's action rows look like the link rows */
 .menu button.action { position: relative; display: block; box-sizing: border-box; width: 100%; padding: 15px; border: none; background: none; color: var(--sefaria-color-text-dark-grey); font: inherit; font-size: 16px; text-align: start; cursor: pointer; }
 .menu button.action > img { position: relative; top: 3px; width: 16px; height: 16px; margin-inline-end: 15px; }
