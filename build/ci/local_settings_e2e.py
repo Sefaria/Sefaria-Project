@@ -71,3 +71,6 @@ CACHES = {
 
 # Google's reCAPTCHA test keys (from the example settings) fail a system check when DEBUG is off.
 SILENCED_SYSTEM_CHECKS = ["django_recaptcha.recaptcha_test_key_error"]
+
+# The Google sign-in button shows only with a client id. This one isn't real: the button shows, but can't sign in.
+GOOGLE_SSO_CLIENT_ID = "e2e-no-such-client"
