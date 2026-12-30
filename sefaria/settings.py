@@ -156,6 +156,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "sefaria.system.middleware.SessionIDAuthMiddleware",
+    "sefaria.system.middleware.WasSignedInCookieMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django_user_agents.middleware.UserAgentMiddleware",
     "sefaria.system.middleware.ModuleMiddleware",

@@ -59,6 +59,7 @@ from remote_config.keys import (
     CLIENT_REMOTE_CONFIG_JSON,
     ENABLE_WEBPAGES,
     SHOW_JOIN_CHATBOT_BANNER,
+    SHOW_WAS_SIGNED_IN_NUDGE,
 )
 from sefaria.client.util import celeryResponse, jsonResponse
 from sefaria.client.wrapper import format_note_object_for_client, format_object_for_client, get_links, get_notes
@@ -517,6 +518,7 @@ def base_props(request):
     user_data.update(chatbot_data)
     user_data.update(
         {
+            "show_was_signed_in_nudge": remoteConfigCache.get(SHOW_WAS_SIGNED_IN_NUDGE, default=False),
             "googleClientId": getattr(settings, "GOOGLE_SSO_CLIENT_ID", ""),
             "appleClientId": getattr(settings, "APPLE_SSO_CLIENT_ID", ""),
             "recaptchaSiteKey": getattr(

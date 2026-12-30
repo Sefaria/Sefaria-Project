@@ -1096,5 +1096,8 @@
     "assistant_settings.clear_instructions_dialog.confirm.button": "איפוס הוראות",
     "currently_learning.load_error": "לא הצלחנו לטעון את ההיסטוריה כרגע.",
     "currently_learning.try_again": "לנסות שוב",
-    "developer.common.api_keys_learn.link": "מידע על מפתחות API"
+    "developer.common.api_keys_learn.link": "מידע על מפתחות API",
+    "was_signed_in_nudge.body": "יש לך חשבון, למה לא להתחבר וליהנות מכל הטוב.",
+    "was_signed_in_nudge.sign_in": "התחברות",
+    "was_signed_in_nudge.not_now": "לא עכשיו"
 }

@@ -31,14 +31,14 @@ const findAnchorIcon = () => {
   return icons.find((el) => el.closest('.readerControls')) || icons[0] || null;
 };
 
-const useAnchorPosition = () => {
-  // Where the history icon is, for the prompt's CSS to hang it there: which icon (`anchor`), the window side it is
+export const useAnchorPosition = (findIcon = findAnchorIcon) => {
+  // Where the history icon (or the one `findIcon` finds) is, for the prompt's CSS to hang it there: which icon (`anchor`), the window side it is
   // nearer (`side`), and as CSS variables its middle's distance from that side and the bottom of what the prompt hangs
   // under (the reader bar, or the header's icon).
   const [position, setPosition] = useState(null);
   useLayoutEffect(() => {
     const place = () => {
-      const icon = findAnchorIcon();
+      const icon = findIcon();
       if (!icon) {
         setPosition(null);
         return;
@@ -291,7 +291,7 @@ const SignUpStep = ({ place, onClose }) => {
 SignUpStep.propTypes = { place: PropTypes.object.isRequired, onClose: PropTypes.func.isRequired };
 
 // Every Sefaria modal (sign-up included) and the banner, plus any other modal dialog but our own list.
-const SITE_MESSAGES = '#interruptingMessageBox, #bannerMessage, [aria-modal="true"]:not(.currentlyLearning)';
+export const SITE_MESSAGES = '#interruptingMessageBox, #bannerMessage, [aria-modal="true"]:not(.currentlyLearning)';
 
 const useSiteMessageOnThisLoad = () => {
   // Whether a modal or a site-wide banner has shown on this page load: the welcome back card skips the load then.

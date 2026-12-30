@@ -9,6 +9,7 @@ import {
   AUTH_METHOD,
 } from './authAnalytics';
 import { getCsrfToken } from '../sefaria/csrf';
+import { isNudgeCandidate } from '../sefaria/wasSignedIn';
 
 const AUTH_PATHS = new Set(['/login', '/register']);
 const SESSION_KEY = 'sefaria_interruptive_ui_shown';
@@ -44,6 +45,7 @@ export default function GoogleOneTap({ googleClientId }) {
     if (!googleClientId) return;
     if (isAuthPath()) return;
     if (wasShown()) return;
+    if (isNudgeCandidate()) return; // they get WasSignedInNudge instead, in the same corner
 
     // isDisplayed() is Google's own choice to show the widget, not a user action — the real
     // analog of "clicked the button" is this callback actually firing, since One Tap only ever

@@ -14,6 +14,7 @@ import {
   AUTH_METHOD,
 } from '../authAnalytics';
 import { makeUuid } from '../utils';
+import Sefaria from '../../sefaria/sefaria';
 
 jest.mock('../authAnalytics', () => ({
   ...jest.requireActual('../authAnalytics'),
@@ -233,5 +234,39 @@ describe('prompt() moment listener', () => {
     flushInitialDelay();
 
     expect(window.google.accounts.id.prompt).toHaveBeenCalledWith(expect.any(Function));
+  });
+});
+
+describe('a reader the sign-in nudge is for (WasSignedInNudge)', () => {
+  const expireCookie = () => {
+    document.cookie = 'was_signed_in=; path=/; max-age=0';
+  };
+  beforeEach(() => {
+    document.cookie = 'was_signed_in=1; path=/';
+    Sefaria.show_was_signed_in_nudge = true;
+    jest.spyOn(Sefaria, 'getBreakpoint').mockReturnValue(Sefaria.breakpoints.DESKTOP);
+  });
+  afterEach(() => {
+    expireCookie();
+    delete Sefaria.show_was_signed_in_nudge;
+    localStorage.removeItem('was_signed_in_nudge_dismissed');
+    Sefaria.getBreakpoint.mockRestore();
+  });
+
+  it('gets no One Tap', () => {
+    mount();
+    flushInitialDelay();
+    expect(window.google.accounts.id.prompt).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['after "Not Now"', () => localStorage.setItem('was_signed_in_nudge_dismissed', '1')],
+    ['on a phone', () => Sefaria.getBreakpoint.mockReturnValue(Sefaria.breakpoints.MOBILE)],
+    ['with the nudge switched off', () => (Sefaria.show_was_signed_in_nudge = false)],
+  ])('still gets One Tap %s', (_, arrange) => {
+    arrange();
+    mount();
+    flushInitialDelay();
+    expect(window.google.accounts.id.prompt).toHaveBeenCalled();
   });
 });

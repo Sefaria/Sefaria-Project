@@ -52,6 +52,7 @@ import { BannerImpressionProbe } from './BannerImpressionProbe';
 import AuthPage from './auth/AuthPage';
 import SignupOptions from './auth/SignupOptions';
 import CurrentlyLearningPrompts from './currentlyLearning/Prompts';
+import WasSignedInNudge from './WasSignedInNudge';
 import { isAuthPath, withNext, nextFromPath, resolveInitialAuthState } from './auth/utils.js';
 import { resumePendingAuthAttempt, takeSignupSource } from './auth/authAnalytics.js';
 import { trackNavClick } from './uiAnalytics';
@@ -3014,6 +3015,7 @@ class ReaderApp extends Component {
                   </main>
                   {signUpModal}
                   <CookiesNotification />
+                  <WasSignedInNudge onAuthPage={!!this.state.showAuth} openURL={this.openURL} />
                   {Sefaria.activeModule === Sefaria.LIBRARY_MODULE && (
                     // The panels are laid out right to left in Hebrew, so the first is always the main one.
                     <CurrentlyLearningPrompts panel={this.state.panels[0]} openURL={this.openURL} />
