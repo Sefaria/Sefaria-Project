@@ -717,12 +717,12 @@ cronJobs:
     serviceAccountName: ""
   # Publishing new books from a cauldron to prod (docs/agent_docs/scripts.md). A suspended CronJob: never
   # scheduled, only the template scripts/k8s/run-book-copy.sh starts jobs from. Enable it in the cauldron
-  # the books are on and in prod, with the same private bucket.
+  # the books are on and in prod.
   bookCopy:
     enabled: false
-    # Private bucket for the exported books. The app's Google service account (backupManager) must be able to
-    # write it from the cauldron and read it from prod.
-    bucket: ""
+    # Private bucket for the exported books, which go under book_copy/. The app's Google service account
+    # (backupManager), the same one on dev and prod, must be able to write and read it.
+    bucket: sefaria-mongo-backup
     resources:
       requests:
         memory: "4Gi"

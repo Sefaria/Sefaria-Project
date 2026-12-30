@@ -91,9 +91,9 @@ Run the script with no arguments for every option. The dry run ends with the `--
 it checked (step 2 above), so a newer export can't slip in between. The script only starts the job and shows its log; closing it, or the laptop, doesn't stop the job. To rehearse,
 import into another cauldron (`dev <other cauldron> import_books ...`).
 
-**Setup, once:** `cronJobs.bookCopy.enabled: true` and `cronJobs.bookCopy.bucket` in the Helm values of the
-cauldron and of prod. That adds a suspended CronJob (the job template) and a service account that may list and
-delete pods.
+**Setup, once:** `cronJobs.bookCopy.enabled: true` in the Helm values of the cauldron and of prod. That adds a
+suspended CronJob (the job template) and a service account that may list and delete pods. Exports go to
+`gs://sefaria-mongo-backup/book_copy/` (private; `cronJobs.bookCopy.bucket`). Nothing deletes old ones.
 
 - **Export** (`sefaria/helper/book_export.py`, ORM): validates the books, their versions and link refs, and
   lists what they need (terms, categories, author topics, base texts). `--titles` takes main titles only. Links that
