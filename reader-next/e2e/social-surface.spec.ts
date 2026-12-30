@@ -339,9 +339,9 @@ test.describe("a live room beside the social page (Sefaria Social spec 066)", ()
       expect(await page.evaluate(() => (window as unknown as { sameLoad?: boolean }).sameLoad)).toBe(true);
     };
     const box = page.locator("header").getByRole("combobox").first();
-    await box.fill("Temurah 10");
+    await box.fill("Exodus 2");
     await box.press("Enter");
-    await expect(page).toHaveURL(/\/Temurah\.10/);
+    await expect(page).toHaveURL(/\/Exodus\.2\b/);
     await inRoom();
     await page.locator('header a[href="/"]').first().click();
     await expect(page).toHaveURL(/\/texts\?/);
