@@ -1,6 +1,6 @@
 /**
- * Interactive pages (Claude assets) on a passage, for the sidebar: Sefaria Social's public read, one request per section
- * (`GET {social api}/api/v1/claude-assets/ref/<section>`, Social spec 062 AC-004). Only published assets of verified authors come
+ * Interactive pages (Claude assets) on a passage, for the sidebar: one request per section, `GET {assets api}/ref/<section>`. The
+ * API is Sefaria Social's (Social spec 062 AC-004) or, with PUBLIC_ASSETS_SOURCE=sefaria, Sefaria's; both answer alike. Only published assets of verified authors come
  * back (owner decision D6). Never waited for: a short timeout, and any failure is simply none (the findings row's pattern).
  *
  * @feature CON-075 Interactive pages on a passage
@@ -22,20 +22,24 @@ const assetSchema = z.object({
 const answerSchema = z.object({ ref: z.string().optional(), assets: z.array(assetSchema) });
 export type PassageAsset = z.infer<typeof assetSchema>;
 
-/** How long the sidebar waits for Social before showing nothing. */
+/** How long the sidebar waits for the API before showing nothing. */
 export const ASSETS_TIMEOUT_MS = 4000;
 
-/** Where Social answers, if this deployment has one. */
-export const assetsApiOrigin = (): string | undefined => PUBLIC_CONFIG.social?.apiOrigin || undefined;
+/** The address of the assets API, if this deployment has one: `<it>/<id>` is an asset, `<it>/ref/<ref>` a passage's assets. */
+export function assetsApi(): string | undefined {
+  if (PUBLIC_CONFIG.assetsSource === "sefaria") return `${PUBLIC_CONFIG.apiOrigin}/api/assets`;
+  const social = PUBLIC_CONFIG.social?.apiOrigin;
+  return social ? `${social}/api/v1/claude-assets` : undefined;
+}
 
 export async function fetchPassageAssets(sectionRef: string, signal?: AbortSignal): Promise<PassageAsset[]> {
-  const origin = assetsApiOrigin();
-  if (!origin) return [];
+  const api = assetsApi();
+  if (!api) return [];
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ASSETS_TIMEOUT_MS);
   signal?.addEventListener("abort", () => ctl.abort());
   try {
-    const res = await fetch(`${origin}/api/v1/claude-assets/ref/${encodeURIComponent(sectionRef)}`, { signal: ctl.signal, headers: { accept: "application/json" } });
+    const res = await fetch(`${api}/ref/${encodeURIComponent(sectionRef)}`, { signal: ctl.signal, headers: { accept: "application/json" } });
     if (!res.ok) return [];
     const parsed = answerSchema.safeParse(await res.json());
     return parsed.success ? parsed.data.assets : [];

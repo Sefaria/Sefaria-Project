@@ -32,6 +32,8 @@
  *                                 handed to the surface as host.config.
  *    PUBLIC_SOCIAL_PREVIEWS       "1": `?social_version=<n>` loads pull request n's Coolify preview (src/lib/surfaces/version.ts).
  *                                 Ignored in production.
+ *  - PUBLIC_ASSETS_SOURCE   where interactive pages (Claude assets) are read from: "social" (default; PUBLIC_SOCIAL_API_ORIGIN) or
+ *                         "sefaria" (Sefaria's own /api/assets).
  *  - PUBLIC_ERROR_ENDPOINT  where the browser beacons its error reports (src/lib/monitoring/error-reporter.ts); unset = no reports.
  *    PUBLIC_ERROR_SAMPLE_RATE (0..1, default 1) the share of page loads that report.
  *  - GOOGLE_SSO_CLIENT_ID, APPLE_SSO_CLIENT_ID, RECAPTCHA_PUBLIC_KEY   the sign-in providers' public client IDs and the reCAPTCHA site
@@ -69,6 +71,8 @@ export interface PublicConfig {
   assistant: AssistantEnv;
   /** The social surface's deployment (src/lib/surfaces); absent = no surface even with its lab on. */
   social?: SocialEnv;
+  /** Who stores interactive pages (PUBLIC_ASSETS_SOURCE); absent = Social. */
+  assetsSource?: "sefaria";
 }
 
 /** Where the social surface comes from and what it is told (PUBLIC_SOCIAL_*: see the header). */
@@ -195,6 +199,7 @@ export const PUBLIC_CONFIG: PublicConfig = isServer
         origin: `sefaria-${env("SENTRY_ENVIRONMENT") || "local"}`,
       },
       social: isServer && typeof process !== "undefined" ? socialEnvFrom(process.env) : undefined,
+      assetsSource: env("PUBLIC_ASSETS_SOURCE") === "sefaria" ? "sefaria" : undefined,
     }
   : {
       apiOrigin: window.__SEFARIA_CONFIG__?.apiOrigin ?? DEFAULT_ORIGIN,
@@ -211,6 +216,7 @@ export const PUBLIC_CONFIG: PublicConfig = isServer
       errorSampleRate: window.__SEFARIA_CONFIG__?.errorSampleRate,
       assistant: { apiBaseUrl: DEFAULT_ASSISTANT_API, version: null, useLocalScript: false, origin: "sefaria-local", ...window.__SEFARIA_CONFIG__?.assistant },
       social: window.__SEFARIA_CONFIG__?.social,
+      assetsSource: window.__SEFARIA_CONFIG__?.assetsSource,
     };
 
 /** The API origin for this side: the internal one on the server, the public one in the browser. */

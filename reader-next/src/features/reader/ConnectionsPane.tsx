@@ -55,7 +55,7 @@ import { mergePages, sitesOf, sortPages, webPagesQueryOptions } from "~/lib/conn
 import { WebPagesView } from "~/ui/WebPagesView/WebPagesView";
 import { findingsForRefs, findingsQueryOptions, groupByMethod } from "~/lib/connections/findings";
 import { FindingsView } from "~/ui/FindingsView/FindingsView";
-import { assetsApiOrigin, assetsForRefs, assetsQueryOptions, type PassageAsset } from "~/lib/connections/assets";
+import { assetsApi, assetsForRefs, assetsQueryOptions, type PassageAsset } from "~/lib/connections/assets";
 import { AssetsView } from "~/ui/AssetsView/AssetsView";
 import { useLab } from "~/features/reader-state/labs";
 import { ManuscriptsView } from "~/ui/ManuscriptsView/ManuscriptsView";
@@ -298,9 +298,9 @@ function ConnectionsPaneInner(props: ConnectionsPaneProps & { onSignUp: (kind: S
   const findingRefs = useMemo(() => (selectedRefs.length ? selectedRefs : (props.section?.segments.map((s) => s.ref) ?? [])), [selectedRefs, props.section]);
   const selectedFindings = useMemo(() => findingsForRefs(findingsQ.data, findingRefs), [findingsQ.data, findingRefs]);
   const findingsCount = findingsLab ? selectedFindings.length : undefined;
-  // Interactive pages (Claude assets) on the passage (linked_panels lab, a Social server configured): one request per section to Social,
+  // Interactive pages (Claude assets) on the passage (linked_panels lab, an assets API configured): one request per section to it,
   // the selection's picked out here. Never waited for: the row shows once there is an answer with some; a failure is none.
-  const assetsLab = useLab("linked_panels") && !!assetsApiOrigin() && !!props.onOpenAsset;
+  const assetsLab = useLab("linked_panels") && !!assetsApi() && !!props.onOpenAsset;
   const onAssets = assetsLab && view.view === "mode" && view.mode === "Assets";
   const assetsQ = useQuery({ ...assetsQueryOptions(sectionRef), enabled: assetsLab && (onResources || onAssets) });
   const assetRefs = useMemo(() => (selectedRefs.length ? selectedRefs : (props.section?.segments.map((s) => s.ref) ?? [])), [selectedRefs, props.section]);
@@ -982,8 +982,8 @@ export function ConnectionsPane(props: ConnectionsPaneProps) {
   // with=Findings while the findings lab is off: Resources, as if the view did not exist
   const findingsLab = useLab("findings");
   const findingsOff = !findingsLab && props.view.view === "mode" && props.view.mode === "Findings";
-  // with=Assets where interactive pages are off (the lab, or no Social server): Resources, as if the view did not exist
-  const assetsOn = useLab("linked_panels") && !!assetsApiOrigin() && !!props.onOpenAsset;
+  // with=Assets where interactive pages are off (the lab, or no assets API): Resources, as if the view did not exist
+  const assetsOn = useLab("linked_panels") && !!assetsApi() && !!props.onOpenAsset;
   const assetsOff = !assetsOn && props.view.view === "mode" && props.view.mode === "Assets";
   const kind = gated ?? asked;
   const close = () => {

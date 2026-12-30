@@ -2,7 +2,7 @@
  * Where an asset panel's page comes from (AssetPanelState.asset):
  *  - `sample:<name>`  a page shipped with the reader (public/assets/samples/<name>.html): the demo, and the e2e tests' asset;
  *  - `local:<key>`    a file the reader opened in this tab, kept in sessionStorage (a preview: nothing leaves the browser);
- *  - otherwise        a stored asset's id (`<uuid>` or `<uuid>@<version>`), served by Sefaria Social from its content origin.
+ *  - otherwise        a stored asset's id (`<uuid>` or `<uuid>@<version>`), served from the content origin of Sefaria Social or Sefaria (assetsApi).
  *
  * Samples and local files are shown with `srcdoc` and a Content-Security-Policy meta tag added at the top (the trusted script CDNs
  * only: what Claude's own artifacts load from). Stored assets are framed by URL, so the content server's own CSP header applies
@@ -10,8 +10,8 @@
  *
  * @feature SHL-093 Asset panel
  */
-import { PUBLIC_CONFIG } from "~/lib/config";
 import { MAX_ASSET_BYTES, assetManifestSchema, type AssetManifest } from "~/lib/assets/manifest";
+import { assetsApi } from "~/lib/connections/assets";
 
 export type AssetSource = { kind: "html"; html: string } | { kind: "url"; url: string; title?: string; manifest?: AssetManifest };
 
@@ -86,13 +86,13 @@ export async function loadAssetSource(asset: string, signal?: AbortSignal): Prom
   return loadStoredAsset(asset, signal);
 }
 
-/** A stored asset: its metadata from Sefaria Social's API, framed from the content URL the API gives (plan §6.3). */
+/** A stored asset: its metadata from the assets API, framed from the content URL the API gives (plan §6.3). */
 async function loadStoredAsset(asset: string, signal?: AbortSignal): Promise<AssetSource> {
-  const api = PUBLIC_CONFIG.social?.apiOrigin;
-  if (!api) throw new Error("Stored pages are not available here (no Sefaria Social server is configured).");
+  const api = assetsApi();
+  if (!api) throw new Error("Stored pages are not available here (no server for them is configured).");
   const [id, version] = asset.split("@");
   if (!id || !/^[0-9a-f-]{8,64}$/i.test(id)) throw new Error("Not a page name the reader knows.");
-  const res = await fetch(`${api}/api/v1/claude-assets/${encodeURIComponent(id)}`, { signal, headers: { accept: "application/json" } });
+  const res = await fetch(`${api}/${encodeURIComponent(id)}`, { signal, headers: { accept: "application/json" } });
   if (!res.ok) throw new Error(res.status === 404 ? "This page was removed or never existed." : `The page could not be loaded (${res.status}).`);
   const raw = (await res.json()) as StoredAsset & { asset?: StoredAsset };
   const body = raw.asset ?? raw;
