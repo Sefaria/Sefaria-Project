@@ -65,7 +65,7 @@ function moduleClasses(html: string): Map<string, string[]> {
  * empty (`.secondary { }`) is dropped by the minifier, but a module with none of its classes defined is a stylesheet that never came.
  * Seen on staging: /Sefer_HaBahir rendered BookPage's classes with none of its rules linked.
  */
-const ROUTES = ["/Genesis.1", "/Sefer_HaBahir", "/texts", "/texts/Tanakh", "/topics", "/topics/light", "/search?q=light", "/calendars", "/about"];
+const ROUTES = ["/Genesis.1", "/Sefer_HaBahir", "/texts", "/texts/Tanakh", "/topics", "/topics/light", "/search?q=light", "/calendars", "/about", "/newsletter"];
 for (const path of ROUTES) {
   // @feature PLT-003
   test(`${path}: every CSS module in the server's HTML has its stylesheet in the head`, async ({ request }) => {

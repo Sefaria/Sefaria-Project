@@ -38,4 +38,16 @@ describe("each page kind's stylesheets, from the client bundle", () => {
     };
     expect(pageKindCss(withShell)).toEqual({ text: ["/assets/Workspace-CKvE1TEM.css"], book: ["/assets/BookRoute-z.css"] });
   });
+
+  // @feature STA-012
+  it("a static page's chunk is on the $page route: only that route's sheets are linked anyway, not the $ route's", () => {
+    const withStatic: Record<string, BundleChunk> = {
+      "assets/shared-c.js": bundle["assets/shared-c.js"]!,
+      "assets/SearchPage-b.js": bundle["assets/SearchPage-b.js"]!,
+      "assets/NewsletterPage-n.js": chunk("assets/NewsletterPage-n.js", "/repo/reader-next/src/features/static-page/ports/newsletter/NewsletterPage.tsx", ["assets/shared-c.js"], ["assets/NewsletterPage-n.css"]),
+      "assets/$-f.js": chunk("assets/$-f.js", "/repo/reader-next/src/routes/$.tsx?tsr-split=component", [], ["assets/SearchPage-x.css"]),
+      "assets/$page-p.js": chunk("assets/$page-p.js", "/repo/reader-next/src/routes/$page.tsx?tsr-split=component", [], ["assets/Button-y.css"]),
+    };
+    expect(pageKindCss(withStatic)).toEqual({ newsletter: ["/assets/SearchPage-x.css", "/assets/NewsletterPage-n.css"] });
+  });
 });
