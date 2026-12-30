@@ -46,6 +46,16 @@ def test_needs_scoring(sheet, expected):
     assert needs_scoring(sheet) is expected
 
 
+def test_order_of_expanded_refs_does_not_matter():
+    refs = ["Genesis 1:1", "Genesis 1:2", "Exodus 3:4"]
+    scoring = {
+        "sheet": {"creativity_score": 0.5},
+        "content_hash": get_scored_content_hash(make_sheet(expandedRefs=refs)),
+    }
+    assert not needs_scoring(make_sheet(expandedRefs=refs[::-1], llm_scoring=scoring))
+    assert needs_scoring(make_sheet(expandedRefs=refs[:2], llm_scoring=scoring))
+
+
 # dateModified is in the server's time zone (Halifax, UTC-4 in December), processed_datetime is in UTC
 @pytest.mark.parametrize(("processed", "expected"), [("2026-12-01 13:59:59.1", True), ("2026-12-01 14:00:01.1", False)])
 def test_sheets_scored_before_hashes_are_compared_by_date(processed, expected):
@@ -77,6 +87,15 @@ def test_repeated_saves_queue_one_task_with_only_the_id(local_cache, queues, app
     for _ in range(3):
         tasks.queue_sheet_scoring(1)
     apply_async.assert_called_once_with(args=(1,), countdown=tasks.SCORING_DELAY_SECONDS, queue="test-tasks")
+
+
+def test_a_failure_to_queue_does_not_block_the_next_save(local_cache, queues, apply_async):
+    apply_async.side_effect = ConnectionError
+    with pytest.raises(ConnectionError):
+        tasks.queue_sheet_scoring(1)
+    apply_async.side_effect = None
+    tasks.queue_sheet_scoring(1)
+    assert apply_async.call_count == 2
 
 
 def test_nothing_is_queued_without_an_llm_queue(local_cache, apply_async):

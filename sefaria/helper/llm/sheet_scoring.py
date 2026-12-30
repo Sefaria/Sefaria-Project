@@ -26,7 +26,8 @@ KEYS_TO_STORE_IN_DB = (
 
 def get_scored_content_hash(sheet: dict[str, Any]) -> str:
     """A hash of the parts of the sheet that the LLM scores."""
-    content = [sheet.get("title"), sheet.get("expandedRefs"), sheet.get("sources")]
+    # expandedRefs is built from a set, so its order differs between processes
+    content = [sheet.get("title"), sorted(sheet.get("expandedRefs") or []), sheet.get("sources")]
     return hashlib.sha256(json.dumps(content, sort_keys=True, default=str).encode()).hexdigest()
 
 

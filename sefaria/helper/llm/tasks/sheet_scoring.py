@@ -50,7 +50,11 @@ def queue_sheet_scoring(sheet_id: int) -> None:
         return
     if not cache.add(_pending_key(sheet_id), 1, SCORING_DELAY_SECONDS):
         return
-    score_sheet_if_changed.apply_async(args=(sheet_id,), countdown=SCORING_DELAY_SECONDS, queue=tasks_queue)
+    try:
+        score_sheet_if_changed.apply_async(args=(sheet_id,), countdown=SCORING_DELAY_SECONDS, queue=tasks_queue)
+    except Exception:
+        cache.delete(_pending_key(sheet_id))  # nothing was queued, so let the next save try again
+        raise
 
 
 @app.task(name="web.score_sheet_if_changed", ignore_result=True)
@@ -65,9 +69,9 @@ def score_sheet_if_changed(sheet_id: int) -> None:
     generate_and_save_sheet_scoring(sheet)
 
 
-def is_llm_queue_full() -> bool:
+def is_llm_queue_full(limit: int = MAX_LLM_QUEUE_LENGTH) -> bool:
     client = get_redis_client(redis_config, sentinel_config, redis_config.broker_db_num)
-    return client.llen(CELERY_QUEUES["llm"]) >= MAX_LLM_QUEUE_LENGTH
+    return client.llen(CELERY_QUEUES["llm"]) >= limit
 
 
 def generate_and_save_sheet_scoring(sheet_content: dict[str, Any]) -> object:

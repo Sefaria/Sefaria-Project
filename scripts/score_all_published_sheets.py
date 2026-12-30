@@ -5,7 +5,7 @@ Send public sheets that have no score, or that changed since they were scored, t
     python scripts/score_all_published_sheets.py --limit 50    # score the 50 newest ones
     python scripts/score_all_published_sheets.py --rescore     # all public sheets, scored or not
 
-Waits whenever the LLM queue is full, so it can run over any number of sheets without filling Redis.
+Waits whenever the LLM queue is long, so it can run over any number of sheets without filling Redis.
 """
 
 import argparse
@@ -22,6 +22,8 @@ from sefaria.system.database import db
 
 FIELDS = ("id", "status", "title", "expandedRefs", "sources", "dateModified", "llm_scoring")
 QUEUE_FULL_WAIT_SECONDS = 30
+# Below MAX_LLM_QUEUE_LENGTH, to leave room for sheets that are edited while this runs
+MAX_QUEUE_LENGTH = 300
 
 
 def score_all_sheets(rescore=False, limit=None, dry_run=False):
@@ -37,7 +39,7 @@ def score_all_sheets(rescore=False, limit=None, dry_run=False):
         count += 1
         if dry_run:
             continue
-        while is_llm_queue_full():
+        while is_llm_queue_full(MAX_QUEUE_LENGTH):
             time.sleep(QUEUE_FULL_WAIT_SECONDS)
         generate_and_save_sheet_scoring(sheet)
     print(f"{'To score' if dry_run else 'Sent for scoring'}: {count}")
