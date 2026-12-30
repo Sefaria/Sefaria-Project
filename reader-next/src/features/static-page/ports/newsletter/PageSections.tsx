@@ -42,7 +42,7 @@ const EXAMPLES = [
       "Discover the connections between ancient wisdom and contemporary life with this weekly series. Each issue explores Jewish sources on a different everyday theme, drawing from various periods and perspectives in Jewish thought.",
       "Whether you're interested in ethics, philosophy, or practical life guidance, these emails help you explore how Jewish texts speak to timeless questions.",
     ],
-    color: "var(--sefaria-cat-talmud)",
+    color: "var(--category-talmud-gold)",
     src: "/static/files/email-examples/topics-silence-email-example.html",
   },
 ];

@@ -41,14 +41,14 @@
 :global(#content) .root .toggle label { position: relative; display: block; cursor: pointer; }
 :global(#content) .root .toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 :global(#content) .root .toggle span { display: flex; align-items: center; justify-content: center; min-width: 60px; height: 50px; padding: 0 24px; border-radius: var(--sefaria-radius-md); color: var(--sefaria-color-text-dark-grey); }
-:global(#content) .root .toggle input:checked + span { background: var(--sefaria-color-brand); color: var(--sefaria-color-on-brand); }
+:global(#content) .root .toggle input:checked + span { background: var(--sefaria-color-brand); color: var(--text-inverse); }
 :global(#content) .root .toggle input:focus-visible + span { outline: 3px solid var(--sefaria-color-focus); outline-offset: 2px; }
 :global(#content) .root .toggle label:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
 
 /* ---- the cards: a checkbox or a radio, hidden from the eye only ---- */
 :global(#content) .root .lists { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 :global(#content) .root .lists .option { min-height: 70px; }
-:global(#content) .root .lists[data-invalid] { margin: 0 -12px -12px; padding: 12px; border: 2px solid var(--sefaria-color-danger); border-radius: var(--sefaria-radius-lg); background: var(--sefaria-color-danger-bg); }
+:global(#content) .root .lists[data-invalid] { margin: 0 -12px -12px; padding: 12px; border: 2px solid var(--sefaria-color-danger); border-radius: var(--radius-small); background: var(--sefaria-color-danger-bg); }
 :global(#content) .root .lists[data-off] { opacity: 0.5; }
 :global(#content) .root .option { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-surface); box-shadow: var(--sefaria-shadow-1); cursor: pointer; transition: background-color 0.2s ease; }
 :global(#content) .root .option:hover { background: var(--sefaria-color-surface-subtle); }
@@ -67,7 +67,7 @@
 /* ---- errors ---- */
 :global(#content) .root .errorIcon { flex: none; transform: translateY(-0.125em); font-size: 18px; }
 :global(#content) .root .errorBanner { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding: 15px 20px; border: 1px solid var(--sefaria-color-danger); border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-danger-bg); color: var(--sefaria-color-danger); }
-:global(#content) .root .errorSummary { margin-bottom: 24px; padding: 16px 20px; border: 2px solid var(--sefaria-color-danger); border-radius: var(--sefaria-radius-lg); background: var(--sefaria-color-danger-bg); color: var(--sefaria-color-danger); }
+:global(#content) .root .errorSummary { margin-bottom: 24px; padding: 16px 20px; border: 2px solid var(--sefaria-color-danger); border-radius: var(--radius-small); background: var(--sefaria-color-danger-bg); color: var(--sefaria-color-danger); }
 :global(#content) .root .errorSummary h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: inherit; font-size: 16px; font-weight: 600; }
 :global(#content) .root .errorSummary ul { margin: 0; padding: 0; padding-inline-start: 28px; list-style: disc; }
 :global(#content) .root .errorSummary li { margin-bottom: 4px; }
@@ -79,7 +79,7 @@
 :global(#content) .root .actions, :global(#content) .root .homeAction { display: flex; justify-content: center; margin-top: 40px; }
 :global(#content) .root .homeAction { margin-top: 25px; }
 /* at least 200 by 50, wider when the words need it */
-:global(#content) .root .primary { display: flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 200px; min-height: 50px; height: auto; margin: 0; padding: 12px 30px; border: 0; border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-brand); box-shadow: var(--sefaria-shadow-legacy); color: var(--sefaria-color-on-brand); font-family: inherit; font-size: 22px; font-weight: 400; line-height: normal; text-decoration: none; cursor: pointer; transition: background-color 0.2s ease; }
+:global(#content) .root .primary { display: flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 200px; min-height: 50px; height: auto; margin: 0; padding: 12px 30px; border: 0; border-radius: var(--sefaria-radius-md); background: var(--sefaria-color-brand); box-shadow: var(--sefaria-shadow-legacy); color: var(--text-inverse); font-family: inherit; font-size: 22px; font-weight: 400; line-height: normal; text-decoration: none; cursor: pointer; transition: background-color 0.2s ease; }
 :global(#content) .root .primary:hover:not(:disabled) { background: var(--sefaria-color-brand-hover); }
 :global(#content) .root .primary:disabled { background: var(--sefaria-color-border-strong); box-shadow: none; color: var(--sefaria-color-text-dark-grey); cursor: not-allowed; }
 :global(#content) .root .privacy { margin-top: 16px; text-align: center; }

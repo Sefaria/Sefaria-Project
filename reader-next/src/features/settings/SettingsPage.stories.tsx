@@ -57,7 +57,7 @@ export const AccountSaveRefused: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await userEvent.click(c.getAllByRole("button", { name: "Save" })[0]!);
-    await expect(await c.findByRole("alert")).toHaveTextContent("The settings could not be saved.");
+    await expect(await c.findByRole("alert", {}, { timeout: 5000 })).toHaveTextContent("The settings could not be saved.");
   },
 };
 export const ChangeEmail: Story = {

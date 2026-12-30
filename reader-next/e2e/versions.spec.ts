@@ -45,6 +45,7 @@ test.describe("choosing a translation from the sidebar", () => {
 
   test("choosing a translation always makes the panel bilingual, from any language (verified on sefaria.org)", async ({ page }) => {
     for (const lang of ["en", "he", "bi"]) {
+      await page.goto("about:blank"); // a page still open may save the preference after the cookies are cleared
       await page.context().clearCookies(); // the previous round remembered Koren as the preference
       await open(page, `/Genesis.1.1?lang=${lang}&with=Translations`);
       const english = side(page).getByRole("region", { name: "English" });
