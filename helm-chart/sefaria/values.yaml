@@ -268,6 +268,13 @@ authService:
     # request supplies (fromMetadata), so while this is true the keyed rules use shadowKeyedPerMinute,
     # shadowKeyedMonthly and shadowKeyedGeneralMonthly below instead of the per-tier limits.
     shadowMode: false
+    # Developer Settings reads each project's monthly usage from the rate-limit Redis (powered_by/api_usage.py), read
+    # only. Empty: no usage is shown. The web pods need network access to it (the Redis NetworkPolicy in the
+    # infrastructure repo admits only the ratelimit pods unless it lists them).
+    usageRedisUrl: ""
+    # Must match USE_CALENDAR_MONTH_RATE_LIMIT on the ratelimit service (infrastructure repo): true, a month is the
+    # calendar month in UTC; false, a fixed 30-day block from the Unix epoch. A mismatch shows nothing used.
+    calendarMonth: false
     # Used only while shadowMode is true, because envoyproxy/ratelimit ignores shadow mode for request-supplied limits
     # (fromMetadata), see wiki projects/api-key-program/phase-2/choices-and-reasons. They are thresholds for the shadow
     # data, not tier limits: set each to the number whose crossers you want to see. shadowKeyedGeneralMonthly is
