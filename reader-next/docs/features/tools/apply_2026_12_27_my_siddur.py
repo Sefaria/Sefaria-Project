@@ -1,4 +1,5 @@
 """Atlas entries for My Siddur (siddur personalization): six features and their rebuild status. Safe to run again."""
+
 import json
 import pathlib
 
@@ -11,14 +12,27 @@ FLAG = "Behind the remote-config switch `siddur_personalization` (off by default
 
 def entry(fid, area, group, name, summary, details, src, audience="all", tier="standard"):
     return {
-        "id": fid, "area": area, "group": group, "name": name, "summary": summary, "details": details, "tier": tier,
-        "src": src, "audience": audience, "platform": "mobile", "status": "live", "refs": [],
+        "id": fid,
+        "area": area,
+        "group": group,
+        "name": name,
+        "summary": summary,
+        "details": details,
+        "tier": tier,
+        "src": src,
+        "audience": audience,
+        "platform": "mobile",
+        "status": "live",
+        "refs": [],
     }
 
 
 NEW = [
     entry(
-        "SHL-097", "reader-shell", "Reader controls", "My Siddur sheet",
+        "SHL-097",
+        "reader-shell",
+        "Reader controls",
+        "My Siddur sheet",
         "A sheet to choose a nusach and a siddur: four nusachim (Ashkenaz, Sefard, Edot HaMizrach, Chabad), and under a nusach "
         "with several siddurim, a list of them by nickname. Two buttons: Save to my account, Continue without saving.",
         [
@@ -36,7 +50,10 @@ NEW = [
         "static/js/MySiddurSheet.jsx; static/css/my-siddur.scss",
     ),
     entry(
-        "SHL-098", "reader-shell", "Reader controls", "My Siddur opens by itself, once",
+        "SHL-098",
+        "reader-shell",
+        "Reader controls",
+        "My Siddur opens by itself, once",
         "The sheet opens by itself on a reader's first siddur text: when the reader has no choice yet, has not closed it this "
         "visit, and nothing else covers the page. Never on a table of contents, never in the server's render.",
         [
@@ -51,7 +68,10 @@ NEW = [
         "static/js/MySiddur.jsx; static/js/context.js (PageCoverProvider)",
     ),
     entry(
-        "SHL-099", "reader-shell", "Reader controls", "Saving and switching siddur",
+        "SHL-099",
+        "reader-shell",
+        "Reader controls",
+        "Saving and switching siddur",
         "Save to my account saves the siddur to the profile; signed out, it goes through login or registration and returns the "
         "reader to their prayer with the choice saved. Continue without saving opens the chosen siddur. A switch lands on the "
         "same prayer, or near it.",
@@ -70,7 +90,10 @@ NEW = [
         "static/js/MySiddur.jsx; static/js/sefaria/siddur.js; reader/views.py (save_siddur_choice, siddur_switch_api)",
     ),
     entry(
-        "SHL-100", "reader-shell", "Reading settings menu", "My Siddur settings button and Current Siddur",
+        "SHL-100",
+        "reader-shell",
+        "Reading settings menu",
+        "My Siddur settings button and Current Siddur",
         "On a siddur's text the reader bar has one settings button in place of the bookmark and the A; its menu ends with "
         "'Current Siddur', the open siddur's name and a Change link that opens the sheet.",
         [
@@ -83,7 +106,10 @@ NEW = [
         "static/js/ReaderPanel.jsx; static/js/ReaderDisplayOptionsMenu.jsx; static/js/MySiddur.jsx (MySiddurMenuSection)",
     ),
     entry(
-        "SHL-101", "reader-shell", "Single vs multi-panel", "My Siddur in the phone menu",
+        "SHL-101",
+        "reader-shell",
+        "Single vs multi-panel",
+        "My Siddur in the phone menu",
         "The phone's menu has a 'My Siddur' link under Texts for a signed-in reader with a saved siddur. After the first save a "
         "note under the menu button ('Your siddur is saved') points to it, once.",
         [
@@ -99,7 +125,10 @@ NEW = [
         audience="signed-in",
     ),
     entry(
-        "ANL-018", "analytics", "Shell events", "My Siddur analytics",
+        "ANL-018",
+        "analytics",
+        "Shell events",
+        "My Siddur analytics",
         "GA4 events of My Siddur: the sheet and the menu note as messages (presented, clicked, dismissed with how), the phone "
         "menu as nav_clicked, a save's outcome as action_completed, and the settings button and Change as element_clicked.",
         [
