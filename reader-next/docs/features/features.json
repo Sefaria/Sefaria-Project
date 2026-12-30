@@ -3279,6 +3279,28 @@
   "refs": []
  },
  {
+  "id": "SHL-102",
+  "area": "reader-shell",
+  "group": "Surfaces",
+  "name": "SurfaceHost 1.4: the selection, and marks on words (rebuild)",
+  "summary": "SurfaceHost 1.4 adds two optional members. reader.selection reports what the viewer has selected inside segment text, as positions (ref, language, version key, start, end) and never as words. reader.segments.ranges marks ranges of words inside segments. For Sefaria Social, where people in a room see the words each other selects.",
+  "details": [
+   "Positions count over the version's stored text with markup, footnotes and page marks removed. They do not depend on display settings: with vowels, cantillation or Talmud punctuation hidden, the same words have the same positions (src/lib/surfaces/positions.ts). The version key is a hash of that text, so any difference in the text is a different key.",
+   "The selection is null when either end is outside segment text (header, side panel, open footnote, search box, the surface's own UI), when its ends are in two panels, or when it covers more than 50 parts. One part per segment and language, in reading order.",
+   "A mark is drawn on exactly its words where a panel shows that language and version; elsewhere the whole segment is marked lightly, never other words. status() tells the surface which: words, segment, absent or refused.",
+   "Words are painted with the CSS Custom Highlight API (as asset highlights are, SHL-093): no change to the DOM, so selection, copy, layout and React's rendering are untouched. A browser without it marks the whole segment.",
+   "The reader sets the wash's lightness from the tone's hue, so text on it passes WCAG AA in light, sepia and dark for any tone and any overlap. Not printed.",
+   "Checked: layer ids as for decoration layers; at most 400 marks; a malformed mark is left out and reported.",
+   "Optional: a surface that does not use them behaves as before; nothing is watched while no layer is open and nobody is subscribed."
+  ],
+  "tier": "optional",
+  "src": "reader-next: contract/surface-host.v1.ts, src/lib/surfaces/selection.ts, src/lib/surfaces/ranges.ts, src/lib/surfaces/positions.ts, src/lib/surfaces/wash.ts, src/lib/text/segment-source.ts, src/ui/Segment/Segment.module.css",
+  "audience": "all",
+  "platform": "all",
+  "status": "rebuild-only",
+  "refs": []
+ },
+ {
   "id": "SHL-090",
   "area": "reader-shell",
   "group": "Linked panels",

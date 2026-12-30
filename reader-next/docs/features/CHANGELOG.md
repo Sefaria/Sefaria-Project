@@ -10,6 +10,12 @@ Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader ha
 
 - **SHL-093** The YouTube player above an asset is a lab, `asset_video`, instead of four hostnames in the code: still on by default on those hosts, off everywhere else, and switched for a site by remote config `feature.reader.labs.asset_video`. Where it is off, an asset that asks for a video gets a line and a link to it on YouTube. Removed and non-embeddable videos have their own messages. See [the document](../ASSET_VIDEO_EXPERIMENT.md).
 
+## 2026-12-30 — SurfaceHost 1.4: the selection, and marks on words
+
+### Added
+
+- **SHL-102** `reader.selection` tells a surface what the viewer selected inside segment text, as positions in one exact version and never as words; `reader.segments.ranges` marks words inside segments, or the whole segment lightly where a panel shows another language or version. For Sefaria Social.
+
 ## 2026-12-30 — fonts from the design system
 
 ### Changed

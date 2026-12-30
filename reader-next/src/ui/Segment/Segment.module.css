@@ -118,6 +118,20 @@
 [data-layout="continuous"] .decorations { top: auto; inset-inline-end: calc(var(--_pad, 30px) - 48px + 34px); }
 @media print { .decorations { display: none; } }
 
+/* SurfaceHost 1.4 (lib/surfaces/ranges.ts): a surface's mark on a segment whose words it cannot mark is a light wash behind the whole
+   segment, over the reader's own tint. The module sets the attribute and the wash; the greys, the link blue and the citations inside
+   take the text's own colour, so they keep their contrast on any tone. The doubled class outranks the tints' `background`. */
+@media screen {
+  .segment.segment.segment[data-surface-marks] {
+    background-image: var(--_surface-marks);
+    --sefaria-color-text-secondary: var(--sefaria-color-text-strong);
+    --sefaria-color-text-muted: var(--sefaria-color-text-strong);
+    --sefaria-color-text-dark-grey: var(--sefaria-color-text-strong);
+    --sefaria-color-text-list: var(--sefaria-color-text-strong);
+    --sefaria-color-link: var(--sefaria-color-text-strong);
+  }
+}
+
 /* Print (legacy s2-print.css, linked media=print on every reader page): segment numbers stay, at the top of their segment; the
    connection dots do not. */
 @media print { .dot { display: none; } .number { top: 0; } }
