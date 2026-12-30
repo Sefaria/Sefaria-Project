@@ -26,7 +26,7 @@ export function parseReserved(name: ReservedParam, v: unknown): string | undefin
 }
 
 /** Split an address into what comes before its query, the query's parts (without "?"), and its fragment (with "#"). */
-function splitHref(href: string): { base: string; parts: string[]; hash: string } {
+export function splitHref(href: string): { base: string; parts: string[]; hash: string } {
   const hashAt = href.indexOf("#");
   const hash = hashAt >= 0 ? href.slice(hashAt) : "";
   const noHash = hashAt >= 0 ? href.slice(0, hashAt) : href;

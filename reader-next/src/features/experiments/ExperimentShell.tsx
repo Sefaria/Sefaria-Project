@@ -32,6 +32,8 @@ import { Modal } from "~/ui/Modal/Modal";
 import { enterOncePerDay, markEntered, secondsIn, startExperiment } from "./actions";
 import { ejectExperiment } from "~/lib/experiments/eject";
 import { tryLinkOf, withoutTryLink } from "~/lib/experiments/param";
+import { keepSocialCtx } from "~/lib/reader/ctx";
+import { navigateInApp } from "~/lib/routing/in-app";
 import { useViewer } from "~/features/auth/viewer";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { optedIn } from "~/features/shell/reader-choice";
@@ -225,7 +227,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
   /** Drop `exp` and stay where the browser would be without it. */
   const leaveLink = useCallback(() => {
     const to = withoutTryLink(href());
-    if (routedHere(document.cookie)) void router.navigate({ href: to, replace: true });
+    if (routedHere(document.cookie)) navigateInApp(router, { href: to, replace: true });
     else window.location.replace(to);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
@@ -245,7 +247,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
     if (!linkSlug) return;
     if (linkSlug === active) {
       // already in it: the link has done its work
-      void router.navigate({ href: withoutTryLink(href()), replace: true });
+      navigateInApp(router, { href: withoutTryLink(href()), replace: true });
       return;
     }
     if (linkQ.isError || (linkQ.data && !sheet)) {
@@ -273,7 +275,8 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
       qc,
       previous: active,
       here: { pathname: router.history.location.pathname, href: withoutTryLink(href()) },
-      navigate: (to) => router.navigate({ href: to, replace: true }),
+      // inside a Sefaria Social room the reader stays in it, at the start page too (lib/routing/in-app.ts)
+      navigate: (to) => router.navigate({ href: keepSocialCtx(to, router.history.location.search), replace: true }),
     });
     setStarting(false);
     if (!r.ok)
@@ -284,7 +287,7 @@ export default function ExperimentShell({ reading, malformedLink, onMalformedSho
       );
   };
 
-  const signIn = () => void router.navigate({ href: withNext("/login", href()) });
+  const signIn = () => navigateInApp(router, { href: withNext("/login", href()) });
 
   const replacing = sheet && active ? (state.title ?? { en: active, he: active }) : null;
   const float = phone && reading && scrolled ? (expanded ? "bar" : "pill") : undefined;

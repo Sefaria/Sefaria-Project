@@ -26,6 +26,7 @@ import type { SurfaceRouter, UiState } from "~/lib/surfaces/host";
 import { viewerQuery } from "~/features/auth/viewer";
 import { useReaderSettings } from "~/features/reader/settings-context";
 import { useReaderState } from "~/features/reader-state/context";
+import { navigateInApp } from "~/lib/routing/in-app";
 
 const viewerOf = (qc: QueryClient) => qc.getQueryData<Viewer | null>(viewerQuery.queryKey) ?? null;
 const themeOf = (): UiState["theme"] => {
@@ -95,7 +96,7 @@ export function useExperimentHost(slug: string, controls: ExperimentControls): E
       },
       requestSignIn: () => {
         const l = router.history.location;
-        void router.navigate({ href: withNext("/login", `${l.pathname}${l.search}${l.hash}`) });
+        navigateInApp(router, { href: withNext("/login", `${l.pathname}${l.search}${l.hash}`) });
       },
       ui,
       leavesClient: (pathname) => leavesClient(pathname, browserHost(), PUBLIC_CONFIG.voicesOrigin),

@@ -11,7 +11,8 @@
  * @feature SHL-106 Reader experiments: the leaderboard and votes
  */
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { useRouter, useSearch } from "@tanstack/react-router";
+import { useAppNavigate } from "~/features/shared/useAppNavigate";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "~/ui/Button/Button";
 import { InterfaceText } from "~/ui/InterfaceText/InterfaceText";
@@ -21,6 +22,8 @@ import { SegmentedControl } from "~/ui/SegmentedControl/SegmentedControl";
 import { SignUpModal } from "~/ui/SignUpModal/SignUpModal";
 import { experimentAnalytics } from "~/lib/analytics";
 import { withNext } from "~/lib/auth/utils";
+import { keepSocialCtx } from "~/lib/reader/ctx";
+import { navigateInApp } from "~/lib/routing/in-app";
 import { useInterfaceLang } from "~/lib/i18n/interface-lang";
 import { EXPERIMENTS_DESCRIPTION as DESCRIPTION } from "./experiments-head";
 import { catalogueQueryOptions, findExperiment, type Experiment } from "~/lib/experiments/catalogue";
@@ -53,19 +56,21 @@ export function ExperimentsPage() {
   const [voting, setVoting] = useState<string | null>(null);
   // signed out, Vote opens the sign-up dialog; the slug rides along in the return address (?vote=) and is cast on the way back
   const [signUp, setSignUp] = useState<string | null>(null);
-  const navigate = useNavigate();
+  // the page's own moves (the order, the vote's return) keep a Sefaria Social room's ctx (lib/routing/in-app.ts)
+  const navigate = useAppNavigate();
   const search = useSearch({ strict: false }) as { sort?: unknown; vote?: unknown };
   const sort = parseSort(search.sort);
   const pendingVote = parseSlug(search.vote);
   const sortSearch = (v: Sort): { sort?: Sort } => (v === "trending" ? {} : { sort: v });
   const setSort = (v: Sort) =>
-    void navigate({
+    navigate({
       to: "/experiments",
       search: sortSearch(v),
       replace: false,
       resetScroll: false,
     });
-  const signUpNext = (slug: string) => `/experiments?${new URLSearchParams(sort === "trending" ? { vote: slug } : { sort, vote: slug })}`;
+  const signUpNext = (slug: string) =>
+    keepSocialCtx(`/experiments?${new URLSearchParams(sort === "trending" ? { vote: slug } : { sort, vote: slug })}`, router.history.location.search);
   useEffect(() => experimentAnalytics.catalogueViewed(), []);
   useEffect(() => {
     if (asked) experimentAnalytics.confirmationShown(asked.slug, "page");
@@ -75,7 +80,8 @@ export function ExperimentsPage() {
     const l = router.history.location;
     return { pathname: l.pathname, href: `${l.pathname}${l.search}${l.hash}` };
   };
-  const signIn = () => void router.navigate({ href: withNext("/login", here().href) });
+  // inside a Sefaria Social room the reader stays in it (lib/routing/in-app.ts)
+  const signIn = () => navigateInApp(router, { href: withNext("/login", here().href) });
   const start = async () => {
     if (!asked) return;
     setStarting(true);
@@ -86,7 +92,7 @@ export function ExperimentsPage() {
       qc,
       previous: active,
       here: here(),
-      navigate: (href) => router.navigate({ href }),
+      navigate: (href) => router.navigate({ href: keepSocialCtx(href, router.history.location.search) }),
     });
     setStarting(false);
     setAsked(null);
@@ -118,7 +124,7 @@ export function ExperimentsPage() {
   useEffect(() => {
     if (!pendingVote || !q.data || handledVote.current === pendingVote) return;
     handledVote.current = pendingVote;
-    void navigate({ to: "/experiments", search: sortSearch(sort), replace: true, resetScroll: false });
+    navigate({ to: "/experiments", search: sortSearch(sort), replace: true, resetScroll: false });
     const e = findExperiment(q.data, pendingVote);
     if (!e || !e.listed || e.status !== "live" || e.voted || q.data.disabled) return;
     if (e.enrolled) void vote(e);

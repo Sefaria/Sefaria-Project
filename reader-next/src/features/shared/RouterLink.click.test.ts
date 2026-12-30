@@ -66,7 +66,7 @@ describe("RouterLink: a link to a page this client does not serve on this host l
 // @feature SHL-079
 describe("RouterLink inside Social (Sefaria Social spec 066): reader links stay in the session", () => {
   it("keeps the Social context on a reader link, never on Social's own pages or a link with a context of its own", async () => {
-    const { withSocialCtx, socialCtx } = await import("./RouterLink");
+    const { withSocialCtx, socialCtx } = await import("~/lib/reader/ctx");
     const room = socialCtx("?lang=bi&ctx=social.room.abcdefgh");
     expect(room).toBe("social.room.abcdefgh");
     expect(socialCtx("?ctx=other.x")).toBeNull();

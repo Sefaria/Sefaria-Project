@@ -3,6 +3,7 @@ import { redirect } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useViewer, viewerQuery } from "~/features/auth/viewer";
+import { keepSocialCtx } from "~/lib/reader/ctx";
 import { withNext } from "~/lib/auth/utils";
 import { tocQueryOptions } from "~/lib/catalog/toc";
 import { sanitizeHtml } from "~/lib/html/sanitize";
@@ -50,7 +51,7 @@ export const userHistoryHead = (tab: UserHistoryTab) => ({
  */
 export async function requireSignIn(queryClient: QueryClient, path: string): Promise<void> {
   const viewer = await queryClient.ensureQueryData(viewerQuery).catch(() => null);
-  if (!viewer) throw redirect({ href: withNext("/login", path), statusCode: 302 });
+  if (!viewer) throw redirect({ href: keepSocialCtx(withNext("/login", path), path), statusCode: 302 });
 }
 
 const SIDEBAR = (
