@@ -18,13 +18,19 @@ class TextRange extends Component {
   constructor(props) {
     super(props);
     this.state = {
-      data: null,
+      // Text that came with the page is available immediately, which is what puts it in the server rendered HTML
+      data: Sefaria.getEmbeddedText(
+        props.sref,
+        props.currVersions,
+        props.translationLanguagePreference,
+        props.withContext
+      ),
       isMounted: false,
     };
   }
   componentDidMount() {
-    this.setState({ isMounted: true });
-    this.setData();
+    // In a callback because `onTextLoad` needs the parent components to be mounted too
+    this.setState({ isMounted: true }, () => (this.state.data ? this.onTextLoad() : this.setData()));
     window.addEventListener('resize', this.conditionalPlaceSegmentNumbers);
   }
   componentWillUnmount() {

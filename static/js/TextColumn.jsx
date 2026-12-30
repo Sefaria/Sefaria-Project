@@ -105,10 +105,18 @@ class TextColumn extends Component {
   }
 
   handleScroll(event) {
+    const scrollTop = this.getLocalScrollTop();
     if (this.justScrolled) {
       this.justScrolled = false;
+      this.programmaticScrollTop = scrollTop;
       return;
     }
+    if (scrollTop === this.programmaticScrollTop) {
+      // One programmatic scroll can fire two events, when the browser also adjusts for a layout change.
+      // Nothing moved since the first one, so this isn't the user scrolling.
+      return;
+    }
+    this.programmaticScrollTop = null;
     this.debouncedAdjustHighlightedAndVisible();
     this.adjustInfiniteScroll();
   }

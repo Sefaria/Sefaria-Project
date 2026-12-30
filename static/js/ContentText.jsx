@@ -55,18 +55,15 @@ VersionContent.propTypes = {
   imageLoadCallback: PropTypes.func,
 };
 
+const HTML_ENTITIES = { amp: '&', quot: '"', '#39': "'", apos: "'", lt: '<', gt: '>' };
+const getImageAttribute = (imgTag, attribute) => {
+  // Not using DOMParser, because this is also rendered on the server, where it doesn't exist
+  const match = imgTag.match(new RegExp(`\\s${attribute}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i'));
+  const value = match && (match[1] ?? match[2] ?? match[3]);
+  return value ? value.replace(/&(amp|quot|#39|apos|lt|gt);/g, (_, entity) => HTML_ENTITIES[entity]) : value;
+};
+
 const VersionImageSpan = ({ lang, content, toFilter, imageLoadCallback }) => {
-  function getImageAttribute(imgTag, attribute) {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(imgTag, 'text/html');
-    const imgElement = doc.querySelector('img');
-
-    if (imgElement) {
-      return imgElement.getAttribute(attribute);
-    }
-
-    return null;
-  }
   const altText = getImageAttribute(content, 'alt');
   const srcText = getImageAttribute(content, 'src');
   content = (

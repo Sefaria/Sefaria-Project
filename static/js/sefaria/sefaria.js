@@ -675,9 +675,6 @@ Sefaria = extend(Sefaria, {
     return url;
   },
   _textsStore: {},
-  _textsStoreSet: function (key, value) {
-    this._textsStore[key] = value;
-  },
   getTextsFromAPIV3: async function (ref, requiredVersions, mergeText, return_format) {
     // ref is segment ref or bottom level section ref
     // requiredVersions is an array of objects that can have languageFamilyName and versionTitle
@@ -685,10 +682,6 @@ Sefaria = extend(Sefaria, {
     const apiObject = await Sefaria._cachedApiPromise({ url: url, key: url, store: Sefaria._textsStore });
     Sefaria._buildLinkerOutputMap(apiObject?.linker_output);
     return apiObject;
-  },
-  _makeV3VersionsUrlCacheKey: function (ref, versions) {
-    versions.map((version) => (version.isPrimary ? { languageFamilyName: 'primary' } : version));
-    return Sefaria.makeUrlForAPIV3Text(ref, versions, true, 'wrap_all_entities');
   },
   _linkerOutputMap: {},
   _buildLinkerOutputMap: function (linker_output = []) {
@@ -856,8 +849,24 @@ Sefaria = extend(Sefaria, {
     }, null);
   },
   _getVersionObjects: async function (ref, primaryVersionObj, translationVersionObj, translationLanguagePreference) {
-    const [PRIMARY, TRANSLATION] = ['primary', 'translation'];
     const versions = await Sefaria.getVersions(ref);
+    return Sefaria._resolveVersionObjects(
+      ref,
+      versions,
+      primaryVersionObj,
+      translationVersionObj,
+      translationLanguagePreference
+    );
+  },
+  _resolveVersionObjects: function (
+    ref,
+    versions,
+    primaryVersionObj,
+    translationVersionObj,
+    translationLanguagePreference
+  ) {
+    // Decides which primary and translation versions to show, given the available `versions` by language
+    const [PRIMARY, TRANSLATION] = ['primary', 'translation'];
     const flatVersions = Object.values(versions).flat();
     primaryVersionObj = Sefaria._findInVersions({ ...primaryVersionObj, isPrimary: true }, flatVersions);
     if (primaryVersionObj) {
@@ -908,7 +917,58 @@ Sefaria = extend(Sefaria, {
     Sefaria._adaptApiResponse(versionsResponse);
     return versionsResponse;
   },
+  _embeddedTexts: [], // Texts that the server sent with the page, one per text panel. See `getEmbeddedText`
+  _saveEmbeddedText: function (text, currVersions) {
+    // Shallow copy, because `unpackDataFromProps` replaces `versions` on the original with a list that has no text
+    const sectionData = { ...text };
+    delete sectionData.updateFromAPI;
+    delete sectionData.requested;
+    Sefaria._adaptApiResponse(sectionData);
+    const dataByRef = { [sectionData.ref]: sectionData };
+    if (text.requested) {
+      // The page is for specific segments: same text as the section, but the ref and sections are of the segments
+      dataByRef[text.requested.ref] = { ...sectionData, ...text.requested };
+    }
+    Sefaria._embeddedTexts.push({ sectionRef: sectionData.ref, currVersions: currVersions || {}, dataByRef });
+  },
+  getEmbeddedText: function (ref, currVersions, translationLanguagePreference, withContext) {
+    /**
+     * Synchronously returns the text that the server sent with the page, or null if it isn't the text being asked for.
+     * It has the same form as the result of `getTextFromCurrVersions`. Being synchronous, it's usable in server side rendering.
+     */
+    if (Sefaria._debug_mode === 'linker') {
+      return null; // linker debugging needs extra data from the API
+    }
+    const { he, en } = currVersions || {};
+    for (const { sectionRef, currVersions: embeddedCurrVersions, dataByRef } of Sefaria._embeddedTexts) {
+      const data = dataByRef[ref];
+      const versions = Sefaria._versions[sectionRef];
+      if (!data || !versions || (ref !== sectionRef && !withContext)) {
+        continue;
+      }
+      const required = Sefaria._resolveVersionObjects(ref, versions, he || {}, en || {}, translationLanguagePreference);
+      const isMatch = required.every(({ versionTitle, languageFamilyName }, i) => {
+        if (versionTitle) {
+          return data.versions.some(
+            (v) => v.versionTitle === versionTitle && v.languageFamilyName === languageFamilyName
+          );
+        }
+        // The default version is wanted, so the server must have been asked for the default too
+        const embedded = [embeddedCurrVersions.he, embeddedCurrVersions.en][i];
+        return !embedded?.versionTitle && !embedded?.languageFamilyName;
+      });
+      if (isMatch) {
+        return data;
+      }
+    }
+    return null;
+  },
   getTextFromCurrVersions: async function (ref, currVersions, translationLanguagePreference, withContext) {
+    const embeddedText = Sefaria.getEmbeddedText(ref, currVersions, translationLanguagePreference, withContext);
+    if (embeddedText) {
+      this._saveText(embeddedText);
+      return embeddedText;
+    }
     let { he, en } = currVersions;
     he = he || {};
     en = en || {};
@@ -4635,8 +4695,9 @@ Sefaria.unpackDataFromProps = function (props) {
   for (let i = 0; i < initialPanels.length; i++) {
     let panel = initialPanels[i];
     if (panel.text) {
-      const urlKey = Sefaria._makeV3VersionsUrlCacheKey(panel.text.ref, panel.text.versions);
-      Sefaria._textsStoreSet(urlKey, panel.text);
+      if (panel.text.versions?.length) {
+        Sefaria._saveEmbeddedText(panel.text, panel.currVersions);
+      }
 
       let settings = { context: 1, enVersion: panel.enVersion, heVersion: panel.heVersion };
       //save versions first, so their new format is also saved on text cache
@@ -4811,6 +4872,7 @@ Sefaria.resetCache = function () {
   this._parseRef = {};
   this._texts = {};
   this._textsStore = {};
+  this._embeddedTexts = [];
   this._refmap = {};
   this._bulkTexts = {};
   this._bulkSheets = {};

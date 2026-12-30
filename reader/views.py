@@ -805,6 +805,14 @@ def make_panel_dict(oref, primaryVersion, translationVersion, filter, versionFil
                     text["he"], text["text"] = text["versions"][0]["text"], []
 
             text["updateFromAPI"] = True
+            if (oref.is_segment_level() or oref.is_range()) and not oref.is_spanning():
+                # `text` is of the whole section. The client also needs to know which segments were asked for
+                text["requested"] = {
+                    "ref": oref.normal(),
+                    "heRef": oref.he_normal(),
+                    "sections": oref.normal_sections(),
+                    "toSections": oref.normal_toSections(),
+                }
             panel["text"] = text
 
             if oref.index.categories == ["Tanakh", "Torah"]:
