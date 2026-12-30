@@ -1,13 +1,13 @@
 .button {
-  --_bg: var(--sefaria-color-surface);
-  --_fg: var(--sefaria-color-text);
+  --_bg: var(--surface-page);
+  --_fg: var(--text-primary);
   --_border: var(--sefaria-color-border-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sefaria-space-2);
+  gap: var(--spacing-small);
   min-height: 36px;
-  padding: 0 var(--sefaria-space-4);
+  padding: 0 var(--spacing-large);
   border: 1px solid var(--_border);
   border-radius: var(--sefaria-radius-md);
   background: var(--_bg);
@@ -24,18 +24,18 @@
 }
 .button:hover:not([aria-disabled="true"]) { --_bg: var(--sefaria-color-surface-subtle); }
 
-.primary { --_bg: var(--sefaria-color-brand); --_fg: var(--sefaria-color-on-brand); --_border: var(--sefaria-color-brand); }
-.primary:hover:not([aria-disabled="true"]) { --_bg: var(--sefaria-color-brand-hover); --_border: var(--sefaria-color-brand-hover); }
+.primary { --_bg: var(--action-primary); --_fg: var(--text-inverse); --_border: var(--action-primary); }
+.primary:hover:not([aria-disabled="true"]) { --_bg: var(--action-primary-hover); --_border: var(--action-primary-hover); }
 
 .secondary { /* defaults */ }
 
-.tertiary { --_bg: transparent; --_border: transparent; box-shadow: none; color: var(--sefaria-color-brand); padding-inline: var(--sefaria-space-2); }
-.tertiary:hover:not([aria-disabled="true"]) { --_bg: var(--sefaria-color-surface-muted); }
+.tertiary { --_bg: transparent; --_border: transparent; box-shadow: none; color: var(--text-link); padding-inline: var(--spacing-small); }
+.tertiary:hover:not([aria-disabled="true"]) { --_bg: var(--surface-subtle); }
 
-.danger { --_bg: var(--sefaria-color-danger); --_fg: var(--sefaria-color-surface); --_border: var(--sefaria-color-danger); }
+.danger { --_bg: var(--sefaria-color-danger); --_fg: var(--text-inverse); --_border: var(--feedback-error-border); }
 
-.sm { min-height: 28px; padding-inline: var(--sefaria-space-3); font-size: var(--sefaria-text-caption); }
-.lg { min-height: 44px; padding-inline: var(--sefaria-space-6); font-size: var(--sefaria-text-sans-body); }
+.sm { min-height: 28px; padding-inline: var(--spacing-medium); font-size: var(--sefaria-text-caption); }
+.lg { min-height: 44px; padding-inline: var(--spacing-2xlarge); font-size: var(--sefaria-text-sans-body); }
 .block { display: flex; width: 100%; }
 
 .button[aria-disabled="true"] { cursor: not-allowed; opacity: 0.55; box-shadow: none; }

@@ -1,6 +1,7 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { DjangoHandoff } from "~/features/topics/DjangoHandoff";
 import { RevisionHistoryRoute } from "~/features/activity/RevisionHistoryRoute";
+import { keepSocialCtx } from "~/lib/reader/ctx";
 import { isActivityFilterType, isSignedOut, parseSegmentHistoryPath, segmentHistoryQueryOptions } from "~/lib/activity/segment-history";
 
 interface ActivitySearch {
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/activity/$")({
     // signed out (the API's 401): to the login page and back here, as Django's login_required page did
     if (isSignedOut(history)) {
       context.queryClient.removeQueries({ queryKey: segmentHistoryQueryOptions(address, deps.type).queryKey });
-      throw redirect({ href: `/login?next=${encodeURIComponent(location.href)}`, statusCode: 302 });
+      throw redirect({ href: keepSocialCtx(`/login?next=${encodeURIComponent(location.href)}`, location.searchStr ?? ""), statusCode: 302 });
     }
     if (!history) throw notFound();
     return { address, ref: history.ref, version: history.version, lang: context.interfaceLang === "hebrew" ? "he" : "en" };

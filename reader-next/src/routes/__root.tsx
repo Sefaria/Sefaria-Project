@@ -8,9 +8,11 @@ import { InterfaceLangProvider } from "~/lib/i18n/interface-lang";
 import { parseCookieHeader, parseCookieSettings, type ReaderSettings } from "~/lib/reader/settings";
 import { LinkProvider } from "~/ui/Link/Link";
 import { RouterLink } from "~/features/shared/RouterLink";
+import { useSocialLinkClicks } from "~/features/shared/useSocialLinkClicks";
 import { ReaderSettingsProvider } from "~/features/reader/settings-context";
 import { ReaderStateProvider } from "~/features/reader-state/ReaderStateProvider";
 import { isReaderPath } from "~/lib/reader/paths";
+import { loadPage, navigateInApp } from "~/lib/routing/in-app";
 import { isStandalonePage } from "~/lib/routing/standalone";
 import { markLoadEntry } from "~/lib/routing/load-entry";
 import { isNotFoundMatch, prefsOfForcedNotFound, throwIfForcedNotFound } from "~/lib/routing/not-found";
@@ -50,6 +52,9 @@ import { loadGoogleIdentity } from "~/lib/auth/sdk";
 import { SSO_CONFIG } from "~/lib/config";
 import { collectGarbage, persistHydrated } from "~/lib/cache/persisters";
 import appCss from "~/features/shell/App.module.css";
+// Sefaria/design-system (pinned in package.json): core values, then the semantic names components use
+import dsCore from "@sefaria/design-system/core.css?url";
+import dsSemantic from "@sefaria/design-system/semantic.css?url";
 import tokens from "~/ui/tokens/tokens.css?url";
 import fonts from "~/ui/tokens/fonts.css?url";
 import base from "~/ui/tokens/base.css?url";
@@ -62,6 +67,9 @@ import robotoLatin from "@fontsource/roboto/files/roboto-latin-400-normal.woff2?
 import heeboHebrewBold from "@fontsource/heebo/files/heebo-hebrew-700-normal.woff2?url";
 // Hebrew verse numbers (and the Hebrew interface) are Heebo 400: on screen at first paint
 import heeboHebrew from "@fontsource/heebo/files/heebo-hebrew-400-normal.woff2?url";
+// the same files the design system's fonts.css names, so the preload and the face are one download
+import taameyFrank from "@sefaria/design-system/fonts/taamey-frank/TaameyFrankCLM-Medium.ttf?url";
+import taameyFrankBold from "@sefaria/design-system/fonts/taamey-frank/TaameyFrankCLM-Bold.ttf?url";
 
 /** Reader settings and interface language from a cookie string (same names as the old site); `diaspora` as decided for this visit. */
 const prefsFromCookies = (header: string, diaspora: boolean, host?: string) => {
@@ -125,7 +133,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   notFoundComponent: NotFoundPage,
   head: ({ matches }) => {
     // a standalone page (compare.html) has no viewport meta and loads no site fonts: the browser's own Times, laid out 980px wide on a phone
-    if (isStandalonePage(matches[matches.length - 1]?.pathname ?? "")) return { meta: [{ charSet: "utf-8" }, { title: "Sefaria Reader" }], links: [{ rel: "stylesheet", href: tokens }, { rel: "stylesheet", href: base }] };
+    if (isStandalonePage(matches[matches.length - 1]?.pathname ?? "")) return { meta: [{ charSet: "utf-8" }, { title: "Sefaria Reader" }], links: [{ rel: "stylesheet", href: dsCore }, { rel: "stylesheet", href: dsSemantic }, { rel: "stylesheet", href: tokens }, { rel: "stylesheet", href: base }] };
     return {
     meta: [
       { charSet: "utf-8" },
@@ -142,10 +150,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://use.typekit.net", crossOrigin: "anonymous" as const },
       ...[GARAMOND_FILES.regular, GARAMOND_FILES.italic, GARAMOND_FILES.bold].map((href) => ({ rel: "preload", href, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const })),
       { rel: "stylesheet", href: TYPEKIT_CSS },
-      { rel: "preload", href: "/fonts/Taamey-Frank/TaameyFrankCLM-Medium.ttf", as: "font", type: "font/ttf", crossOrigin: "anonymous" },
+      { rel: "preload", href: taameyFrank, as: "font", type: "font/ttf", crossOrigin: "anonymous" },
       // Talmud's bold opening words are Taamey Frank Bold: arriving late it would re-wrap the text under the reader
-      { rel: "preload", href: "/fonts/Taamey-Frank/TaameyFrankCLM-Bold.ttf", as: "font", type: "font/ttf", crossOrigin: "anonymous" },
+      { rel: "preload", href: taameyFrankBold, as: "font", type: "font/ttf", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: fonts },
+      { rel: "stylesheet", href: dsCore },
+      { rel: "stylesheet", href: dsSemantic },
       { rel: "stylesheet", href: tokens },
       { rel: "stylesheet", href: base },
       // the Sefaria Labs skin: inert until <html data-skin="labs"> (lab labs_skin)
@@ -264,8 +274,8 @@ function Shell() {
   useEffect(
     () =>
       installLegacyEvents(document, {
-        navigate: (to, { replace }) => void router.navigate({ href: `${to.pathname}${to.search}${to.hash}`, replace }),
-        load: (href, { replace }) => (replace ? window.location.replace(href) : window.location.assign(href)),
+        navigate: (to, { replace }) => navigateInApp(router, { href: `${to.pathname}${to.search}${to.hash}`, replace }),
+        load: loadPage,
         refreshReader: () => void queryClient.invalidateQueries({ queryKey: ["user"] }),
       }),
     [router, queryClient],
@@ -283,8 +293,10 @@ function Shell() {
   const besideCollapsed = useBesideCollapsed();
   // on a phone beside a live room's text, Social's page shown over the text (Sefaria Social spec 066)
   const besidePhonePage = useBesidePhonePage();
+  // inside Sefaria Social, plain links stay inside it too
+  const onSocialLinkClick = useSocialLinkClicks();
   return (
-    <div ref={appRef} className={appCss.app} data-reading={reading ? "true" : undefined} data-menu={menuOpen ? "open" : undefined}>
+    <div ref={appRef} onClick={onSocialLinkClick} className={appCss.app} data-reading={reading ? "true" : undefined} data-menu={menuOpen ? "open" : undefined}>
       <SkipLink />
       <div className={appCss.header}>
         <SiteHeader next={loc.pathname + (loc.searchStr ?? "")} search={search} viewer={viewer} menuOpen={menuOpen} onMenuOpenChange={setMobileMenuOpen} optIn={optIn.actions} onOpenAssistant={assistantShown ? openAssistantFromHeader : undefined}

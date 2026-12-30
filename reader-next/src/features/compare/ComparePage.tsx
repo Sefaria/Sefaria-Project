@@ -14,6 +14,7 @@ import { applyChange, diffSegments } from "~/lib/compare/diff";
 import { invalidateAfterWrite } from "~/lib/cache/invalidate";
 import { compareSetupQueryOptions, postSegmentText, sectionTextQueryOptions, versionTitlesFor } from "~/lib/compare/queries";
 import { comparePath, type CompareAddress, type CompareLang } from "~/lib/compare/url";
+import { navigateInApp } from "~/lib/routing/in-app";
 import { versionsQueryOptions } from "~/lib/versions/book-versions";
 import { CompareForm, DiffTable, NextChapterButton, VersionDiffPage, type CompareFormValues, type DiffRowModel } from "~/ui/VersionDiff/VersionDiff";
 
@@ -28,7 +29,7 @@ export function ComparePage({ address }: { address: CompareAddress }) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [applied, setApplied] = useState<ReadonlySet<string>>(new Set());
 
-  const go = useCallback((s: { secRef: string | null; lang: string | null; v1: string | null; v2: string | null }) => void router.navigate({ href: comparePath(s) }), [router]);
+  const go = useCallback((s: { secRef: string | null; lang: string | null; v1: string | null; v2: string | null }) => navigateInApp(router, { href: comparePath(s) }), [router]);
 
   const showTables = !!(address.lang && address.v1 && address.v2);
   const refs = setup.refArray ?? [setup.secRef];

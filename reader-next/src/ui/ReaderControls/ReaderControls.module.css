@@ -1,6 +1,6 @@
 /* The old s2.css values: .leftButtons .readerNavMenuCloseButton, .rightButtons .saveButton, .rightButtons .readerOptions, .tooltip-toggle */
 .close, .save, .options { flex-shrink: 0; display: inline-flex; align-items: center; height: 56px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--sefaria-color-text-dark-grey); }
-.close { justify-content: center; width: 40px; font-family: var(--sefaria-font-text-en); font-size: 44px; line-height: 56px; }
+.close { justify-content: center; width: 40px; font-family: var(--global-font-family-serif-en); font-size: 44px; line-height: 56px; }
 .close span { display: block; line-height: 56px; }
 .save { justify-content: flex-end; width: 30px; }
 .save img { width: 18px; height: 18px; margin-top: 3px; }
@@ -18,9 +18,9 @@
   content: attr(data-tooltip);
   position: absolute; top: 47px; left: -50px; z-index: 1;
   width: 140px; padding: 10px; box-sizing: content-box;
-  background: var(--sefaria-color-surface); color: var(--sefaria-color-text-strong);
+  background: var(--surface-page); color: var(--sefaria-color-text-strong);
   border-radius: 5px; box-shadow: var(--sefaria-shadow-legacy);
-  font-family: var(--sefaria-font-ui-en); font-size: 13px; line-height: normal; text-align: center; white-space: normal;
+  font-family: var(--global-font-family-sans-en); font-size: 13px; line-height: normal; text-align: center; white-space: normal;
   opacity: 0; pointer-events: none;
   /* Hidden, it is also scaled to nothing once it has faded (transform waits for the fade): a card that is only transparent is still laid
      out, and the display options button's card reached 70px past a narrow window's edge — 445px of page on a 375px phone, so the text
@@ -37,7 +37,7 @@
    place of the "A"; the bookmark keeps its box (the title stays centred) but is hidden. 842px is where the reader becomes one panel. */
 .settingsIcon { display: none; width: 24px; height: 24px; flex-shrink: 0; background-color: currentcolor; -webkit-mask: url("/icons/settings-2.svg") no-repeat center / contain; mask: url("/icons/settings-2.svg") no-repeat center / contain; }
 @media (max-width: 842px) {
-  .options[data-siddur] { color: var(--sefaria-color-text-on-band); }
+  .options[data-siddur] { color: var(--text-secondary); }
   .options[data-siddur] img { display: none; }
   .options[data-siddur] .settingsIcon { display: inline-block; }
   .options[data-siddur]:active { color: var(--sefaria-color-action-quiet-hover); }

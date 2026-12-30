@@ -41,7 +41,7 @@ test.describe("static pages in the new shell", () => {
     expect(await content(page).locator("#aboutSidebar a#privacy-policy").evaluate((el) => getComputedStyle(el).color)).toBe("rgb(102, 102, 102)");
     // ...and nothing of them reaches the header
     expect(await page.getByRole("banner").evaluate((el) => getComputedStyle(el).fontFamily)).not.toContain("Taamey");
-    // ...nor replaces the shell's own font files: every face of the families the shell declares is the shell's (src/ui/tokens/fonts.css)
+    // ...nor replaces the shell's own font files: every face of the families the shell declares is the shell's (the design system's fonts.css)
     const faces = await page.evaluate(() => {
       const out: { family: string; src: string }[] = [];
       for (const sheet of [...document.styleSheets]) {
@@ -55,7 +55,7 @@ test.describe("static pages in the new shell", () => {
       }
       return out;
     });
-    const shell = faces.filter((f) => /^(Taamey Frank|Cardo|Noto Color Emoji)$/.test(f.family));
+    const shell = faces.filter((f) => /^(Taamey Frank|Cardo|Meltho|Noto Color Emoji)$/.test(f.family));
     expect(shell.length).toBeGreaterThan(0);
     for (const f of shell) expect(f.src, f.family).not.toContain("/static/fonts/");
     expect(faces.some((f) => f.family === "FontAwesome")).toBe(true); // the legacy faces the shell lacks are still declared

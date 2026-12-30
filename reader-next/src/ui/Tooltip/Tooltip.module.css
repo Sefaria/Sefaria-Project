@@ -7,9 +7,9 @@
   z-index: 1;
   box-sizing: border-box;
   padding: 10px;
-  background: var(--sefaria-color-surface);
+  background: var(--surface-page);
   color: var(--sefaria-color-text-strong);
-  font-family: var(--sefaria-font-ui-en);
+  font-family: var(--global-font-family-sans-en);
   font-size: 13px;
   font-weight: 400;
   line-height: normal;
@@ -22,7 +22,7 @@
   pointer-events: none;
   transition: opacity 0.5s ease, visibility 0s linear 0.5s;
 }
-:lang(he) > .tip, .tip:lang(he) { font-family: var(--sefaria-font-ui-he); }
+:lang(he) > .tip, .tip:lang(he) { font-family: var(--global-font-family-sans-he); }
 .root:hover > .tip,
 .root:focus-within > .tip {
   opacity: 1;

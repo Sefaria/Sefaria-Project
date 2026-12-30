@@ -4,6 +4,18 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-30 — fonts from the design system
+
+### Changed
+
+- **TXD-060** Taamey Frank, Cardo, Meltho and Noto Color Emoji come from the design system's `fonts.css`, and the font stacks are its `--global-font-family-*` tokens; the reader's own copies are removed. Same files, ranges and order as before. These faces no longer set `font-display: swap`, as on the live site: text waits briefly for its face instead of showing a fallback first.
+
+## 2026-12-30 — the reader stays in a Social room wherever it goes
+
+### Changed
+
+- **SHL-079** Only the reader's own link component kept a room's `ctx`: the header search, tabs and filters, plain links (the logo, a sidebar's) and redirects dropped it, which ended the session. They keep it now. Leaving is still Social's, by going to an address without it, and a shared link still carries none.
+
 ## 2026-12-27 — Currently Learning
 
 The old client's Currently Learning (Sefaria-Project master `33b40c2b54`). Applied by `tools/apply_2026_12_27_currently_learning.py`.
@@ -69,6 +81,16 @@ Six entries describe it, added by `tools/apply_2026_12_27_my_siddur.py`:
   choice come from a new read-only endpoint, `GET /api/siddur/choice` (the old client has them in its page props). Deliberate
   differences, each in `rebuild-status.json`: a phone is a screen 842px wide or less, not a User-Agent; login and the way back stay
   in this client; the page-cover rule has only the sheet as a participant, since this client has no promo modal.
+
+## 2026-12-22 — Hebrew serif font order
+
+### Corrected
+
+- **TXD-060** The Hebrew serif stack puts Cardo before Taamey Frank, as `static/css/fonts.scss` and the live
+  `themes/library-theme.css` do; the rebuild had Taamey Frank first. The two overlap on four combining marks (U+0307, U+0308,
+  U+030A, U+034F, e.g. the grapheme joiner in ירושלם, Joshua 10:1), which Cardo now draws as on sefaria.org. The VERIFIED note
+  read "EnglishInHebrew Serif Font" as Taamey-backed; it is Adobe Garamond for Latin letters only. The English serif stack
+  ends with "Noto Sans Samaritan" again (Reader Next doesn't load that face yet).
 
 ## 2026-12-13 — assets on a phone
 
