@@ -56,7 +56,7 @@ export interface FlowAction {
   attributes?: FlowAttributes;
 }
 export interface FlowClick {
-  elementType: "button" | "link" | "menu_item";
+  elementType: "button" | "link" | "menu_item" | "switch";
   elementValue: string;
   step?: string | null;
   itemType?: string;

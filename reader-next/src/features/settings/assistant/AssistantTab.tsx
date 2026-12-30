@@ -44,7 +44,7 @@ export interface AssistantTabProps {
 /**
  * The Library Assistant's settings: on or off (a profile setting, saved at once), and what it knows about the reader.
  *
- * @feature ACC-003 Account settings
+ * @feature ACC-017 Library Assistant settings
  */
 export function AssistantTab({ uid, enabled, active, firstSource, onChanged, onUnsaved }: AssistantTabProps) {
   const t = useStrings();

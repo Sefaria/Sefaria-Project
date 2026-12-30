@@ -42,7 +42,8 @@ type Shown = "shown" | "paused" | "unverified" | "ended";
 
 /**
  * The settings: a menu of the tabs and the open one's panel. A tab mounts the first time it is opened and then stays, hidden, so what
- * was typed on it is there on coming back.
+ * was typed on it is there on coming back. The developer tab is the exception, as on the old page: it is there only while open, so no
+ * key stays in a hidden panel, it stops asking whether the email was confirmed, and its visit ends; it keeps its own setup drafts.
  *
  * @feature ACC-003 Account settings
  */
@@ -71,21 +72,9 @@ export function SettingsPage({ tab, projectId, initial, uid, linkSource, onTab, 
     window.location.assign(withNext("/login", window.location.pathname));
   }, [onUnsaved]);
 
-  // Developer settings follow the account's email (its confirmation), so opening their tab, or changing the email, reads them again.
   const email = state.account.email;
   const read = useRef({ tab, email });
-  useEffect(() => {
-    const before = read.current;
-    read.current = { tab, email };
-    if (!hasDeveloper || (before.email === email && (tab !== "developer" || before.tab === "developer"))) return;
-    fetchSettingsState("").then(
-      (server) => {
-        if (!server) endSession();
-        else if (mounted.current) setState((s) => ({ ...s, developer: server.developer }));
-      },
-      () => undefined, // the tab says so itself when it next asks for something
-    );
-  }, [tab, email, hasDeveloper, endSession]);
+  useEffect(() => void (read.current = { tab, email }), [tab, email]);
 
   // The browser keeps a page it leaves as it was (the back/forward cache), account details and keys included. So leaving takes them off
   // the screen, and coming back shows them once the server has said whose session this is.
@@ -96,7 +85,6 @@ export function SettingsPage({ tab, projectId, initial, uid, linkSource, onTab, 
         if (!mounted.current) return;
         if (!server) return endSession();
         if (server.account.email !== read.current.email) return window.location.reload();
-        setState((s) => ({ ...s, developer: server.developer }));
         // the visit ended when the page was left (flow.ts); this is a new one, not a move between tabs
         if (read.current.tab === "library-assistant") flowAnalytics.setNextSource(ASSISTANT_FLOW, "direct");
         setVisibility("shown");
@@ -143,12 +131,14 @@ export function SettingsPage({ tab, projectId, initial, uid, linkSource, onTab, 
     ),
     developer: () => (
       <DeveloperTab
-        initial={state.developer}
+        // what the page loaded with, for a visit that starts here; any later opening asks the server (the email may have changed since)
+        initial={firstTab === "developer" && email === initial.account.email ? initial.developer : null}
         projectId={projectId}
         account={{ email: state.account.email, fullName: state.fullName }}
         onProjectChange={onProject}
         onSessionEnded={endSession}
         homeSignal={homeSignal}
+        socialProviders={state.account.socialProviders}
       />
     ),
   };
@@ -172,7 +162,7 @@ export function SettingsPage({ tab, projectId, initial, uid, linkSource, onTab, 
         />
         <div className={styles.panels}>
           {tabs.map((id) =>
-            opened.has(id) && visibility !== "ended" ? (
+            (id === "developer" ? tab === id : opened.has(id)) && visibility !== "ended" ? (
               <div key={id} data-tab={id} hidden={tab !== id}>
                 {panels[id]()}
               </div>

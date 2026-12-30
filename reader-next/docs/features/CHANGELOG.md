@@ -4,6 +4,30 @@ The atlas (`features.json`) is the source of truth for the rebuild. Whenever bui
 
 Statuses added for the rebuild: `rebuild-only` marks behaviour the new reader has that the old client did not, so the atlas also describes what we ship.
 
+## 2026-12-30 — catching up with the old client
+
+What the old client gained up to Sefaria-Project master `f935584b5d` and the new reader had missed. Applied by `tools/apply_2026_12_30_master_catch_up.py`.
+
+### Added
+
+- **ACC-017** Library Assistant settings: the switch, the personal profile and the custom instructions, a tab of the settings page.
+- **ACC-018**, **ACC-019**, **ACC-020**, **ACC-021** Developer settings: setting up, projects and API keys, publishing to Powered by Sefaria, and the pages the emailed link opens. Shown only where Django has `DEVELOPER_SETTINGS_ENABLED`.
+
+### Changed
+
+- **ACC-003**, **ACC-004**, **RTE-013** The settings pages are this client's (they were an accepted way out to Django). `GET /api/settings/state` is new.
+- **TXD-064**, **VER-005** The strip offering another translation is gone; the text header's version line ends with "Change translation".
+- **STA-012** `/newsletter` is this client's.
+- **AI-011** "Hide Ask button" is saved to the account.
+- **GUI-011** Signed out, the phone menu starts with "Sign Up • Log In".
+- **BOK-005** "Versions & Licenses". **GUI-007** the cookie notice stays out of search snippets. **TOP-028** the AI note has no Feedback link. **CON-063**, **CON-072** the edit tools on dictionaries. **ANL-016** the shared flow events.
+
+### Deliberate differences
+
+- A confirmation link that cannot confirm redirects to `/settings/developer/email-link`, so its key is not in the address of the page that is shown.
+- A version name cut in the header shows whole for a mouse only.
+- The Library Assistant's profile and instructions, and a real subscription, are not checked against the live services.
+
 ## 2026-12-27 — Currently Learning
 
 The old client's Currently Learning (Sefaria-Project master `33b40c2b54`). Applied by `tools/apply_2026_12_27_currently_learning.py`.

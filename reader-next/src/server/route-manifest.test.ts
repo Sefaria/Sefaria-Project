@@ -28,7 +28,7 @@ describe("routeOwner", () => {
   // @feature ACC-003
   it("the settings pages are this client's, never a name check", async () => {
     const fetcher = nameApi({});
-    for (const p of ["/settings/account", "/settings/library-assistant", "/settings/developer", "/settings/developer/projects/p1"]) expect(await routeOwner(p, { fetcher })).toBe("client");
+    for (const p of ["/settings/account", "/settings/library-assistant", "/settings/developer", "/settings/developer/projects/p1", "/settings/developer/email-confirmed", "/settings/developer/email-link"]) expect(await routeOwner(p, { fetcher })).toBe("client");
     expect(fetcher).not.toHaveBeenCalled();
   });
   it("a text of the catalog renders here, without a name check", async () => {

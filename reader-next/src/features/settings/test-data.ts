@@ -1,5 +1,6 @@
 /** Settings of a made-up reader, for the tests and stories of the settings pages. */
 import type { PersonalizationState } from "~/lib/assistant/personalization";
+import { emptyState } from "~/lib/settings/developer/api";
 import type { AccountSettings, SettingsState } from "~/lib/settings/state";
 
 export const account = (change: Partial<AccountSettings> = {}): AccountSettings => ({
@@ -27,7 +28,7 @@ export const account = (change: Partial<AccountSettings> = {}): AccountSettings 
 export const settingsState = (change: Partial<SettingsState> = {}): SettingsState => ({
   account: account(),
   developerAvailable: true,
-  developer: {},
+  developer: emptyState(),
   fullName: "Reader One",
   email: "user1@example.com",
   ...change,

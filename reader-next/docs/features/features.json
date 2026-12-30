@@ -280,15 +280,16 @@
   "id": "RTE-013",
   "area": "routing",
   "group": "Library page URLs",
-  "name": "Account settings URL",
-  "summary": "Signed-in users manage account preferences at /settings/account, a server-rendered page under the React header.",
+  "name": "Settings URLs",
+  "summary": "Signed-in users manage their account, the Library Assistant and developer settings under /settings.",
   "details": [
    "login_required; Django template account_settings.html with ReaderApp header-only ({headerMode:True} -> Node SSR header).",
    "Context: social providers, Library Assistant toggle, translation-language list from SUPPORTED_TRANSLATION_LANGUAGES, diaspora.",
    "Regex ^settings/account?$ also matches /settings/accoun (typo-tolerant).",
    "POST /settings/account/user changes email (requires current password).",
    "/settings/profile on library -> 301 voices /settings/profile/ (cross-module).",
-   "2026-11-10: /settings/account stays Django's — an accepted way out, recorded in scripts/exits-allowlist.json (settings-account). The way back: Cancel goes back in history (else /texts) and the old header's links lead to pages the opt-in routing gives this client; the switch back to the classic reader is also in this client's account and phone menus."
+   "2026-11-10: /settings/account stays Django's — an accepted way out, recorded in scripts/exits-allowlist.json (settings-account). The way back: Cancel goes back in history (else /texts) and the old header's links lead to pages the opt-in routing gives this client; the switch back to the classic reader is also in this client's account and phone menus.",
+   "CHANGED 2026-12-30: /settings/account, /settings/library-assistant, /settings/developer and /settings/developer/projects/<id> are this client's on the Library host, one page with a menu of tabs; signed out, they go to log in and back. The developer addresses are a 404 where Django has developer settings off (DEVELOPER_SETTINGS_ENABLED, off by default; DEVELOPER_SETTINGS_STAFF_ONLY). /settings/account/user (POST), /settings/profile and the emailed link /settings/developer/confirm-email/<key> stay Django's."
   ],
   "audience": "signed-in",
   "platform": "all",
@@ -14720,7 +14721,7 @@
   "area": "accounts",
   "group": "Account settings",
   "name": "Account settings page",
-  "summary": "The classic server-rendered account settings page lets users set notification frequency, languages, reading history, customs, assistant, experiments, email and Google Drive.",
+  "summary": "The settings page's first tab: notification frequency, languages, reading history, customs, email, Google Drive and the choice of reader.",
   "details": [
    "Django template account_settings.html at Library /settings/account; Save POST /api/profile {settings} -> alert 'Settings Saved'; Cancel -> history back or /texts; arrow-key radio navigation",
    "Notification Frequency (email) Daily/Weekly/Never; Site Language English/עברית (Torah-specific sites), reload on change",
@@ -14736,11 +14737,12 @@
    "SERVER 2026-11-10: the New Reader switch on /settings/account shows only while READER_OPTIN is on AND the remote-config key feature.reader.optin.audience includes the user: \"staff\" (default, also for a missing or unknown value; created by remote_config migration 0003) = is_staff only, \"all\" = every signed-in user. /api/profile ignores reader_version=next from anyone else. ReaderChoiceMiddleware clears a stale reader_version=next cookie of a non-staff user (and of any signed-out visitor) while the audience is \"staff\". Library host only: Voices responses never get or lose the cookie. Remote config reloads only in the process that saved it (no pub/sub): restart the web pods after changing the audience. Tests: reader/tests/reader_choice_api_test.py, sefaria/helper/tests/reader_choice_test.py.",
    "SERVER 2026-11-10: /api/reader-choice (Library host only). Every answer sets the csrftoken cookie if missing (GET first). GET -> {available, canChooseNext, reader, saved}; POST {\"reader\": \"classic\"|\"legacy\"|\"next\"} with X-CSRFToken: classic always works (signed out: cookie only; signed in: also profile.settings.reader_version), next only for the audience (else 403); answers {reader, saved} and sets or clears the cookie; never cached. Tests: reader/tests/reader_choice_api_test.py.",
    "2026-11-10: while the reader_version=next cookie is present (the opt-in exists for this reader), the account menu and the phone menu offer 'Report a problem' (the sidebar's Feedback form in a dialog; the message is prefixed '[New reader]') and 'Back to the classic reader' (POST /api/reader-choice {reader: 'legacy'} with CSRF, then the cookie is cleared on the host and its parent domains and the page reloads). New GA4 events for these new controls only: reader_report_problem {source}, reader_back_to_classic {source, transport_type: beacon}. Remote config feature.reader.next.disabled = true clears the cookie and reloads into the classic reader once per session. Tests: src/features/shell/reader-choice.test.ts, src/ui/SiteHeader/SiteHeader.test.tsx, e2e/analytics-observability.spec.ts.",
-   "2026-11-10: /settings/account stays Django's — an accepted way out, recorded in scripts/exits-allowlist.json (settings-account). The way back: Cancel goes back in history (else /texts) and the old header's links lead to pages the opt-in routing gives this client; the switch back to the classic reader is also in this client's account and phone menus."
+   "2026-11-10: /settings/account stays Django's — an accepted way out, recorded in scripts/exits-allowlist.json (settings-account). The way back: Cancel goes back in history (else /texts) and the old header's links lead to pages the opt-in routing gives this client; the switch back to the classic reader is also in this client's account and phone menus.",
+   "CHANGED 2026-12-30: the first tab of the settings page (#3774, #4042). GET /api/settings/state answers what the page shows; saving posts the old page's own requests. The Library Assistant's switch moved to its own tab (ACC-017). A page kept by the browser's back/forward cache hides the account until the server has said whose session it is."
   ],
   "audience": "signed-in",
   "platform": "all",
-  "status": "legacy",
+  "status": "live",
   "tier": "standard",
   "refs": [
    "templates/account_settings.html:24-150",
@@ -14761,11 +14763,12 @@
   "details": [
    "Non-social users: New Email + Confirm + Password -> POST /settings/account/user (email match, password check, CRM update); social users see 'Google/Apple Sign-In with <email>'",
    "Google Drive (sheet export): connected email + Disconnect (/unlink-gauth?redirect=0) or 'not connected'",
-   "2026-11-10: part of /settings/account, which stays Django's (accepted exit)."
+   "2026-11-10: part of /settings/account, which stays Django's (accepted exit).",
+   "CHANGED 2026-12-30: on this client's account tab; the email change still posts to Django's /settings/account/user."
   ],
   "audience": "signed-in",
   "platform": "all",
-  "status": "legacy",
+  "status": "live",
   "tier": "standard",
   "refs": [
    "templates/account_settings.html:151-210",
@@ -16868,7 +16871,8 @@
    "BUILT 2026-11-04 for the sidebar (src/ui/NewsletterSignUp, src/lib/user/newsletter.ts via lib/auth/http with the CSRF token; the same UA event, 'Subscribe from undefined'). Not built: the static pages, promotions and topic-landing uses (lists, Steinsaltz).",
    "The arrow is an <img alt='Submit'> ('שלח'); ours is a button whose image carries that alt (its accessible name). BUILT 2026-11-04.",
    "NEW READER: the topics landing newsletter (TOP-007) is built; the sidebar and static-page forms are not.",
-   "2026-11-10: also at the bottom of /mobile (src/features/static-page/ports/MobileAppPage.tsx: no educator option, 'Subscribe from Mobile Landing Page')."
+   "2026-11-10: also at the bottom of /mobile (src/features/static-page/ports/MobileAppPage.tsx: no educator option, 'Subscribe from Mobile Landing Page').",
+   "CHANGED 2026-12-30: the newsletter page itself is STA-012's."
   ],
   "audience": "all",
   "platform": "all",
@@ -17173,7 +17177,8 @@
    "/updates UpdatesPanel (New Additions feed)",
    "BUILT 2026-11-10: /educators ported (features/static-page/ports/EducatorsPage.tsx: the old EducatorsPage's markup and classes inside the static-page frame, styled by the scoped static.css; its newsletter sign-up is this client's, 'Subscribe from educators').",
    "2026-11-10: /word-by-word, /ramban-sponsorships (legacy React mount points) and /newsletter (the 1,700-line NewsletterSignUpPage flow: survey, confirmation, marketing toggles) stay Django's page on every host (lib/static-page/pages.ts; an accepted exit in scripts/exits-allowlist.json). /updates is the new reader's own page.",
-   "FIXED 2026-11-10: /educators no longer needs Django's content mode (lib/static-page/port-model.ts)."
+   "FIXED 2026-11-10: /educators no longer needs Django's content mode (lib/static-page/port-model.ts).",
+   "CHANGED 2026-12-30: /newsletter is this client's (#3120): choose newsletters, confirm, then a short survey; a signed-in reader manages the subscriptions they have. It uses the same /api/newsletter addresses. /word-by-word and /ramban-sponsorships are still Django's pages."
   ],
   "audience": "all",
   "platform": "all",
@@ -20368,7 +20373,8 @@
    "Direct gtag/sa_event: banner_viewed, modal_viewed, *_interacted_with_*, promo_viewed/promo_clicked, header_viewed, banner_probe_viewed, products_*",
    "Server: api/linker-track, /api/send_feedback",
    "Rebuild: uaEvent(category, action, label, value) sends through GTM's ga shim with the tracker name (as track.js), only when the shim is present. TrackG4.gtagClick (onclick_ToolTipped) belongs to promotions/AdContext — not built.",
-   "Owner decision 2026-11-10: no Universal Analytics hits from the new reader. The old client's Track.event calls never fire on www.sefaria.org (track.js binds `ga` before the tracker exists, so they go to its mock; VERIFIED with scripts/analytics-parity.mjs) and the UA property is shut down. src/lib/analytics/core.ts uaEvent now only writes the in-page analytics log (tests keep the old names); nothing is sent to `ga`. The old window.onerror 'Javascript Errors' UA event is not ported for the same reason. The GA4 stream is unchanged."
+   "Owner decision 2026-11-10: no Universal Analytics hits from the new reader. The old client's Track.event calls never fire on www.sefaria.org (track.js binds `ga` before the tracker exists, so they go to its mock; VERIFIED with scripts/analytics-parity.mjs) and the UA property is shut down. src/lib/analytics/core.ts uaEvent now only writes the in-page analytics log (tests keep the old names); nothing is sent to `ga`. The old window.onerror 'Javascript Errors' UA event is not ported for the same reason. The GA4 stream is unchanged.",
+   "CHANGED 2026-12-30: the old client's flow events (flowAnalytics.js: flow_started, flow_ended, step_started, step_completed, action_completed, element_clicked) are sent for the Library Assistant and developer settings, with fixed values only (src/lib/analytics/flow.ts)."
   ],
   "audience": "system",
   "platform": "all",
@@ -21519,7 +21525,8 @@
    "reader/views.py:365-407 base_props: chatbot_user_token (AES-GCM via build_chatbot_user_token(user_id, CHATBOT_USER_ID_SECRET), 72h TTL, payload id=sha256(user id), user_id, expiration),",
    "chatbot_enabled, chatbot_api_base_url, chatbot_version, max input chars (default 10000), max prompts (100), promo urls/maybe-later json/session length (default 30 min) from remote config.",
    "Decrypt helper get_user_id_from_chatbot_user_token in sefaria/utils/chatbot.py.",
-   "FIXED 2026-11-10: a signed-out visitor gets the assistant when remote config's feature.chatbot.anonymous_enabled is not off (src/lib/assistant/access.ts assistantOnForAnonymous: Django's is_enabled_for_anonymous + normalize, read from /api/remote-config; no Django change), without a token; feature.chatbot.anonymous_free_answers goes to the widget as anon-free-answers."
+   "FIXED 2026-11-10: a signed-out visitor gets the assistant when remote config's feature.chatbot.anonymous_enabled is not off (src/lib/assistant/access.ts assistantOnForAnonymous: Django's is_enabled_for_anonymous + normalize, read from /api/remote-config; no Django change), without a token; feature.chatbot.anonymous_free_answers goes to the widget as anon-free-answers.",
+   "CHANGED 2026-12-30: the token is also sent with the Library Assistant settings' own requests to the assistant's service (ACC-017)."
   ],
   "audience": "system",
   "platform": "all",
@@ -21934,6 +21941,104 @@
   "tier": "core",
   "refs": [],
   "src": "sefaria-reader: src/lib/auth/session.ts, src/features/auth/viewer.ts"
+ },
+ {
+  "id": "ACC-017",
+  "area": "accounts",
+  "group": "Account settings",
+  "name": "Library Assistant settings",
+  "summary": "A settings tab turns the Library Assistant on or off and holds what it knows about the reader and how it should answer.",
+  "details": [
+   "/settings/library-assistant (#4316): the assistant's switch, the personal profile it keeps (on or off, edit, clear) and custom instructions.",
+   "The profile and instructions are read from and saved to the assistant's own service with the reader's token (AI-003), never through Django. Unsaved text asks before the page is left."
+  ],
+  "audience": "signed-in",
+  "platform": "all",
+  "status": "live",
+  "tier": "standard",
+  "refs": [
+   "static/js/LibraryAssistantSettings.jsx"
+  ],
+  "src": "static/js/SettingsPage.jsx"
+ },
+ {
+  "id": "ACC-018",
+  "area": "accounts",
+  "group": "Developer settings",
+  "name": "Developer settings: setting up",
+  "summary": "A reader turns on developer settings by confirming their email, saying who they are, and making a first project and key.",
+  "details": [
+   "/settings/developer (#3774, #4042), only where Django has DEVELOPER_SETTINGS_ENABLED. Welcome, confirm your email (skipped when Google or Apple vouches for it), about you, a project, a key.",
+   "While a confirmation email is out the page asks the server every few seconds, less often after a minute, and at once when the link is opened in another tab.",
+   "?share (the Powered by site's link) ends setup at the publishing form; ?continue goes on with setup."
+  ],
+  "audience": "signed-in",
+  "platform": "all",
+  "status": "live",
+  "tier": "standard",
+  "refs": [
+   "static/js/SettingsPage.jsx",
+   "powered_by/developer_views.py"
+  ],
+  "src": "static/js/SettingsPage.jsx"
+ },
+ {
+  "id": "ACC-019",
+  "area": "accounts",
+  "group": "Developer settings",
+  "name": "Developer settings: projects and API keys",
+  "summary": "A developer keeps projects and, in each, API keys that can be shown, copied, limited to a website and deleted.",
+  "details": [
+   "The home lists every project with its keys. A key's value is shown once when made and on request after; it is kept only in the component that shows it: never in an address, the browser history, a stored cache, the log or analytics.",
+   "The tab is on the page only while it is open. Leaving the page clears it, and a page the browser kept checks with the server before showing anything."
+  ],
+  "audience": "signed-in",
+  "platform": "all",
+  "status": "live",
+  "tier": "standard",
+  "refs": [
+   "static/js/SettingsPage.jsx",
+   "static/js/developerSettingsApi.js"
+  ],
+  "src": "static/js/SettingsPage.jsx"
+ },
+ {
+  "id": "ACC-020",
+  "area": "accounts",
+  "group": "Developer settings",
+  "name": "Developer settings: publishing to Powered by Sefaria",
+  "summary": "A developer submits a project to the Powered by Sefaria gallery from its settings.",
+  "details": [
+   "A form for the listing's words, links and categories; staff review it. A project made in this form is created and submitted in one request."
+  ],
+  "audience": "signed-in",
+  "platform": "all",
+  "status": "live",
+  "tier": "standard",
+  "refs": [
+   "static/js/SettingsPage.jsx",
+   "powered_by/developer.py"
+  ],
+  "src": "static/js/SettingsPage.jsx"
+ },
+ {
+  "id": "ACC-021",
+  "area": "accounts",
+  "group": "Developer settings",
+  "name": "Developer settings: the emailed link's pages",
+  "summary": "Opening the confirmation link shows that the email is confirmed, or why the link no longer works, with a way to get a new one.",
+  "details": [
+   "Django opens /settings/developer/confirm-email/<key> and redirects: to /settings/developer/email-confirmed, or, in a browser on the new reader, to /settings/developer/email-link for a link that is used, expired or for another address. The outcome is kept in the session and read from GET /api/developer/email-link, so the key is never in that page's address. No login; never framed.",
+   "While the new reader is offered to staff only, a signed-out browser is taken off it by Django's first response, and Django draws the same page."
+  ],
+  "audience": "all",
+  "platform": "all",
+  "status": "live",
+  "tier": "standard",
+  "refs": [
+   "powered_by/developer_views.py"
+  ],
+  "src": "static/js/SettingsPage.jsx"
  },
  {
   "id": "RTE-065",

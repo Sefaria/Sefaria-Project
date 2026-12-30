@@ -47,6 +47,8 @@ OPTIN = [
     ("/settings/account", LIBRARY, "varnish", "reader"),  # likewise
     ("/settings/library-assistant", LIBRARY, "varnish", "reader"),
     ("/settings/developer/projects/p1", LIBRARY, "varnish", "reader"),
+    ("/settings/developer/email-link", LIBRARY, "varnish", "reader"),
+    ("/settings/developer/confirm-email/k", LIBRARY, "varnish", "varnish"),  # only Django opens the emailed link
     ("/settings/account/user", LIBRARY, "varnish", "varnish"),  # the email change is posted to Django
     ("/settings/profile", LIBRARY, "varnish", "varnish"),
     ("/settings/account", VOICES, "varnish", "varnish"),

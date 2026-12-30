@@ -1,15 +1,12 @@
-import type { DeveloperState } from "~/lib/settings/developer/api";
+/**
+ * What the settings page shows for its second tab: Developer Settings, with the signed-in reader's picture. Apart from
+ * DeveloperSettings so that Storybook, which has no server functions, can show that one.
+ *
+ * @feature ACC-018 Developer settings: setting up
+ */
+import { useViewer } from "~/features/auth/viewer";
+import { DeveloperSettings, type DeveloperTabProps } from "./DeveloperSettings";
 
-export interface DeveloperTabProps {
-  initial: DeveloperState | null;
-  projectId: string | null;
-  account: { email: string; fullName: string };
-  onProjectChange: (id: string | null) => void;
-  onSessionEnded: () => void;
-  homeSignal: number;
-}
+export type { DeveloperState, DeveloperTabProps } from "./DeveloperSettings";
 
-/** Placeholder: the developer tab's own module replaces this file. */
-export function DeveloperTab({ projectId, homeSignal }: DeveloperTabProps) {
-  return <div data-developer-tab="" data-project={projectId ?? ""} data-home-signal={homeSignal} />;
-}
+export const DeveloperTab = (props: DeveloperTabProps) => <DeveloperSettings {...props} imageUrl={useViewer()?.imageUrl} />;

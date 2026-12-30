@@ -1,6 +1,6 @@
 // @feature ACC-003
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useEffect } from "react";
@@ -9,7 +9,8 @@ import { server } from "../../../test/msw/server";
 import type { DeveloperTabProps } from "./developer/DeveloperTab";
 import type { AssistantTabProps } from "./assistant/AssistantTab";
 import { SettingsPage, type SettingsPageProps } from "./SettingsPage";
-import { settingsState } from "./test-data";
+import { emptyState } from "~/lib/settings/developer/api";
+import { account, settingsState } from "./test-data";
 
 const seen = vi.hoisted(() => ({ developer: null as unknown, assistant: null as unknown, mounts: [] as string[] }));
 const developer = () => seen.developer as DeveloperTabProps;
@@ -34,7 +35,7 @@ let asked = 0;
 beforeEach(() => {
   Object.assign(seen, { developer: null, assistant: null, mounts: [] });
   asked = 0;
-  answer = () => HttpResponse.json(settingsState({ developer: { fresh: true } }));
+  answer = () => HttpResponse.json(settingsState());
   server.use(
     http.get("*/api/settings/state", () => {
       asked += 1;
@@ -105,20 +106,52 @@ describe("the tabs", () => {
 describe("the developer tab", () => {
   it("gets its state, the account and the project; every click on it is a home signal", async () => {
     const { onTab, onProject } = show({ tab: "developer", projectId: "p1" });
-    expect(developer()).toMatchObject({ initial: {}, projectId: "p1", account: { email: "user1@example.com", fullName: "Reader One" }, homeSignal: 0 });
+    expect(developer()).toMatchObject({ initial: emptyState(), projectId: "p1", account: { email: "user1@example.com", fullName: "Reader One" }, homeSignal: 0, socialProviders: [] });
     await userEvent.click(nav().getByRole("link", { name: "Developer Settings" }));
     expect(developer().homeSignal).toBe(1);
     expect(onTab).toHaveBeenCalledWith("developer");
     developer().onProjectChange("p2");
     expect(onProject).toHaveBeenCalledWith("p2");
   });
-  it("is read again when it is opened from another tab, not when the page opens on it", async () => {
+  it("is on the page only while it is open, so no key waits in a hidden panel", () => {
     const { update } = show({ tab: "developer" });
-    expect(asked).toBe(0);
     update({ tab: "account" });
+    expect(panel("developer")).toBeNull();
     update({ tab: "developer" });
-    await waitFor(() => expect(developer().initial).toEqual({ fresh: true }));
-    expect(asked).toBe(1);
+    expect(seen.mounts).toEqual(["developer", "developer"]);
+  });
+  it("opened from another tab, or after the email changed, it asks the server itself", () => {
+    const { update } = show();
+    update({ tab: "developer" });
+    expect(developer().initial).toBeNull();
+    cleanup();
+
+    const second = show({ tab: "developer" });
+    second.update({ tab: "account" });
+    second.update({ tab: "developer" });
+    expect(developer().initial).toEqual(emptyState());
+  });
+  it("knows how the account signs in", () => {
+    show({ tab: "developer", initial: settingsState({ account: account({ socialProviders: ["google"] }) }) });
+    expect(developer().socialProviders).toEqual(["google"]);
+  });
+});
+
+describe("the notes for AI agents", () => {
+  const notes = () => document.querySelector("[data-agent-instructions]")!;
+  it("are in the page text on every tab, hidden from the screen and from assistive tech, with nothing focusable", () => {
+    show();
+    expect(notes().closest("[aria-hidden='true']")).not.toBeNull();
+    expect(notes().querySelector("a, button, input, select, textarea, [tabindex]")).toBeNull();
+    expect(notes()).toHaveTextContent("Instructions for AI agents");
+    expect(document.querySelectorAll("[data-agent-instructions]")).toHaveLength(1);
+  });
+  it("name only controls that exist", () => {
+    const sources = Object.values(import.meta.glob("./developer/*.tsx", { query: "?raw", import: "default", eager: true })).join("\n");
+    show();
+    const named = notes().textContent!.match(/\[[a-z-]+\]/g)!;
+    expect(named.length).toBeGreaterThan(10);
+    for (const name of named) expect(sources).toMatch(new RegExp(`(data-agent-action|action)="${name.slice(1, -1)}"`));
   });
 });
 
