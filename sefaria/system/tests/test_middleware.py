@@ -732,6 +732,7 @@ class TestSessionIDAuthMiddlewareUserMCP:
             ("GET", r"^/api/sheets/\d+/?$"),
             ("POST", r"^/api/sheets/?$"),
             ("POST", r"^/api/social/token$"),
+            ("POST", r"^/api/wiki/token$"),
         ]
 
     @pytest.mark.parametrize(
@@ -742,6 +743,10 @@ class TestSessionIDAuthMiddlewareUserMCP:
             ("post", "/api/social/token/"),
             ("post", "/api/social/token/extra"),
             ("post", "/api/social/tokens"),
+            # The wiki token route, any other way.
+            ("get", "/api/wiki/token"),
+            ("post", "/api/wiki/token/"),
+            ("post", "/api/wiki/tokens"),
             # Neighbouring and sensitive routes.
             ("get", "/.well-known/sefaria-social-jwks.json"),
             ("get", "/api/mcp/authorize"),

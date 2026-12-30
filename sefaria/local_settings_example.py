@@ -313,6 +313,7 @@ APPLE_SSO_PRIVATE_KEY = ""
 # (Cache-Control max-age 300s, plus whatever the verifiers cache); (2) move it first, so it signs;
 # (3) after the old key's last tokens expire (SOCIAL_TOKEN_LIFETIME_SECONDS) and caches turn over,
 # remove the old key.
+# The Wiki for Torah's token (wiki/views.py: POST /api/wiki/token) uses these same three settings.
 SOCIAL_TOKEN_PRIVATE_KEYS = []
 # The token's `iss`. Empty: the English library origin from DOMAIN_MODULES (the same on every domain).
 SOCIAL_TOKEN_ISSUER = ""
