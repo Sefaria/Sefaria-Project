@@ -207,3 +207,13 @@ class TestWordForms:
         ])[1]
         assert (data["created"], data["errors"]) == (0, 2)
         assert WordFormSet({"form": "f", "lookups.parent_lexicon": LEXICON}).count() == 0
+
+
+class TestDictionaryWithIndex:
+    @pytest.mark.django_db
+    def test_entries_upload_when_lexicon_has_index(self, staff_client):
+        # A lexicon with an index_title takes an extra cache-clearing path after entries are saved.
+        Lexicon({**LEXICON_DATA, "index_title": "lexuploadtest Index"}).save()
+        status, data = post(staff_client, "/entries", [entry(ObjectId(), "alpha", content={"senses": []})])
+        assert status == 200
+        assert data["errors"] == 0, data

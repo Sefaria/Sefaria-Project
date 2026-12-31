@@ -788,19 +788,19 @@ class KrupnikEntry(DictionaryEntry):
 
 class LexiconEntrySubClassMapping:
     lexicon_class_map = {
-        'BDB Augmented Strong': StrongsDictionaryEntry,
-        'Rashi Foreign Lexicon': RashiDictionaryEntry,
-        'Jastrow Dictionary': JastrowDictionaryEntry,
-        "Jastrow Unabbreviated" : JastrowDictionaryEntry,
-        'Klein Dictionary': KleinDictionaryEntry,
-        'Sefer HaShorashim': HebrewDictionaryEntry,
-        'Sefer HaShorashim, Ibn Janah': HebrewDictionaryEntry,
-        'Animadversions by Elias Levita on Sefer HaShorashim': HebrewDictionaryEntry,
-        'BDB Dictionary': BDBEntry,
-        'BDB Aramaic Dictionary': BDBEntry,
-        'Kovetz Yesodot VaChakirot': KovetzYesodotEntry,
-        'Krupnik Dictionary': KrupnikEntry,
-        'Ben Yehuda Dictionary': BenYehudaDictionaryEntry,
+        "BDB Augmented Strong": StrongsDictionaryEntry,
+        "Rashi Foreign Lexicon": RashiDictionaryEntry,
+        "Jastrow Dictionary": JastrowDictionaryEntry,
+        "Jastrow Unabbreviated": JastrowDictionaryEntry,
+        "Klein Dictionary": KleinDictionaryEntry,
+        "Sefer HaShorashim": HebrewDictionaryEntry,
+        "Sefer HaShorashim, Ibn Janah": HebrewDictionaryEntry,
+        "Animadversions by Elias Levita on Sefer HaShorashim": HebrewDictionaryEntry,
+        "BDB Dictionary": BDBEntry,
+        "BDB Aramaic Dictionary": BDBEntry,
+        "Kovetz Yesodot VaChakirot": KovetzYesodotEntry,
+        "Krupnik Dictionary": KrupnikEntry,
+        "Ben Yehuda Dictionary": BenYehudaDictionaryEntry,
     }
 
     @classmethod
