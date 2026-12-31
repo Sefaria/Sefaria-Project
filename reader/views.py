@@ -4066,10 +4066,13 @@ def texts_history_api(request, tref, lang=None, version=None):
         query = {"ref": {"$regex": refRe}, "language": lang, "version": version.replace("_", " ")}
     else:
         query = {"ref": {"$regex": refRe}}
-    history = db.history.find(public_query(query))
+    projection = {"_id": 0, "date": 1, "rev_type": 1, "user": 1, "version": 1}
+    # A pymongo Cursor has no len() and we read the results twice, so load them into a list.
+    history = list(db.history.find(public_query(query), projection))
 
     summary = {"copiers": set(), "translators": set(), "editors": set(), "reviewers": set()}
-    updated = history[0]["date"].isoformat() if len(history) else "Unknown"
+    # Take the max here rather than sorting in Mongo, which could favor the `date` index over the `ref` one.
+    updated = max(act["date"] for act in history).isoformat() if history else "Unknown"
 
     for act in history:
         if act["rev_type"].startswith("edit"):
