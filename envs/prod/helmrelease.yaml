@@ -138,6 +138,8 @@ spec:
           memory: "8Gi"
           cpu: "1000m"
       replicaCount: 7
+      # 5 GiB of the 8 GiB limit (tasks and find-refs workers)
+      maxMemoryPerChildKiB: 5242880
       redis:
         url: ""
         port: "26379"
