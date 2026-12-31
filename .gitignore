@@ -68,8 +68,6 @@ node_modules
 .claude/*
 !.claude/skills/
 .claude/skills/*
-!.claude/skills/sefaria-release-notes/
-!.claude/skills/sefaria-release-notes/**
 !.claude/skills/move-text-to-cauldron/
 !.claude/skills/move-text-to-cauldron/**
 !.claude/skills/create-cauldron/
@@ -80,6 +78,8 @@ node_modules
 !.claude/skills/cauldron-setup/**
 !.claude/skills/git-update/
 !.claude/skills/git-update/**
+!.claude/skills/sefaria-release-notes/
+!.claude/skills/sefaria-release-notes/**
 CLAUDE.md
 !e2e-tests/CLAUDE.md
 
