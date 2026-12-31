@@ -241,6 +241,9 @@ spec:
     export:
       enabled: true
     cronJobs:
+      # Never scheduled: the template scripts/k8s/run-book-copy.sh starts jobs from
+      bookCopy:
+        enabled: true
       regenerate:
         enabled: true
       dailyEmailNotifications:

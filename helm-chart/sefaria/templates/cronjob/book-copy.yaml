@@ -1,0 +1,104 @@
+{{- if .Values.cronJobs.bookCopy.enabled }}
+---
+# Suspended: only a template. scripts/k8s/run-book-copy.sh starts a job from it, with the arguments of
+# `manage.py export_books` or `manage.py import_books`.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Values.deployEnv }}-book-copy
+  labels:
+    {{- include "sefaria.labels" . | nindent 4 }}
+spec:
+  schedule: "0 0 1 1 *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      # Never retried on its own: a stopped run is continued by hand with --resume or --undo.
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          annotations:
+            cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+        spec:
+          serviceAccountName: {{ .Values.deployEnv }}-book-copy
+          restartPolicy: Never
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+              - labelSelector:
+                  matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                    - mongo
+                topologyKey: kubernetes.io/hostname
+          containers:
+          - name: book-copy
+            image: "{{ .Values.web.containerImage.imageRegistry }}:{{ .Values.web.containerImage.tag }}"
+            workingDir: /app
+            command: ["python", "manage.py"]
+            args: ["import_books", "--list"]
+            resources:
+              {{- toYaml .Values.cronJobs.bookCopy.resources | nindent 14 }}
+            env:
+            - name: ENV_NAME
+              value: "{{ .Values.deployEnv }}"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: K8S_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: BOOK_COPY_BUCKET
+              value: "{{ .Values.cronJobs.bookCopy.bucket }}"
+            - name: DISABLE_AUTOCOMPLETER
+              value: "true"
+            - name: SEARCH_HOST
+              value: "{{ .Values.nginx.SEARCH_HOST }}"
+            - name: NODEJS_HOST
+              value: "node-{{ .Values.deployEnv }}-{{ .Release.Revision }}"
+            - name: VARNISH_HOST
+              value: "varnish-{{ .Values.deployEnv }}-{{ .Release.Revision }}"
+            {{- if .Values.mongo.enabled }}
+            - name: MONGO_HOST
+              value: {{ .Values.deployEnv }}-mongo
+            {{- end }}
+            envFrom:
+            - secretRef:
+                name: {{ template "sefaria.secrets.elasticAdmin" . }}
+            - secretRef:
+                name: {{ .Values.secrets.localSettings.ref }}
+                optional: true
+            - secretRef:
+                name: local-settings-secrets-{{ .Values.deployEnv }}
+                optional: true
+            {{- include "sefaria.secrets.redisSentinel" . | nindent 12 }}
+            - configMapRef:
+                name: local-settings-{{ .Values.deployEnv }}
+            volumeMounts:
+            - mountPath: /app/sefaria/local_settings.py
+              name: local-settings
+              subPath: local_settings.py
+              readOnly: true
+            - mountPath: /varnish-secret
+              name: varnish-secret
+              readOnly: true
+            - mountPath: /google-cloud-secret
+              name: backup-manager-secret
+              readOnly: true
+          volumes:
+          - name: local-settings
+            configMap:
+              name: local-settings-file-{{ .Values.deployEnv }}
+              items:
+                - key: local_settings.py
+                  path: local_settings.py
+          - name: varnish-secret
+            secret:
+              secretName: {{ template "sefaria.secrets.varnish" . }}
+          - name: backup-manager-secret
+            secret:
+              secretName: {{ template "sefaria.secrets.backupManager" . }}
+{{- end }}

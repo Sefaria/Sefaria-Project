@@ -1,0 +1,31 @@
+{{- if .Values.cronJobs.bookCopy.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.deployEnv }}-book-copy
+  labels:
+    {{- include "sefaria.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Values.deployEnv }}-book-copy
+rules:
+  # import_books restarts this deployment's pods one at a time (sefaria/helper/book_refresh.py). RBAC can't
+  # limit this to pods with a given label; the code only ever selects app=<pool>-<deployEnv>.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Values.deployEnv }}-book-copy
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.deployEnv }}-book-copy
+roleRef:
+  kind: Role
+  name: {{ .Values.deployEnv }}-book-copy
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

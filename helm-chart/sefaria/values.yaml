@@ -715,6 +715,20 @@ cronJobs:
     credentialsSecretKey: "key.json"
     # Overrides the ServiceAccount used by the CronJob (wins over workloadIdentity.create).
     serviceAccountName: ""
+  # Publishing new books from a cauldron to prod (docs/agent_docs/scripts.md). A suspended CronJob: never
+  # scheduled, only the template scripts/k8s/run-book-copy.sh starts jobs from. Enable it in the cauldron
+  # the books are on and in prod.
+  bookCopy:
+    enabled: false
+    # Private bucket for the exported books, which go under book_copy/. The app's Google service account
+    # (backupManager), the same one on dev and prod, must be able to write and read it.
+    bucket: sefaria-mongo-backup
+    resources:
+      requests:
+        memory: "4Gi"
+        cpu: "500m"
+      limits:
+        memory: "8Gi"
   # The nightly Salesforce sync. It exists wherever localSettings.SALESFORCE_DEVELOPER_SYNC_ENABLED is "True"; there is
   # no switch here. Without Celery (tasks.enabled) it is the only thing that sends.
   salesforceDeveloperSync:
