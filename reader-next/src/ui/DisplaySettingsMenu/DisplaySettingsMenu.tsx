@@ -69,7 +69,7 @@ const t = (en: string, he: string): ReactNode => <InterfaceText en={en} he={he} 
  * @feature TXD-041 @feature SHL-019 @feature SHL-020
  */
 export function DisplaySettingsMenu({ settings, availability: a, layoutKey, onChange, directions, onRecordSession, onLoadRecording, onOpenAsset, siddur }: DisplaySettingsMenuProps) {
-  // Change's accessible name says what it changes ("Change: Current Siddur, Sefard · Standard"), in the interface's language
+  // Accessible names that are not the visible text follow the interface's language; Change's also says what it changes ("Change: Current Siddur, Sefard · Standard")
   const he = useInterfaceLang() === "hebrew";
   const bilingual = settings.language === "bilingual";
   const layoutValue: Layout | BiLayout = bilingual ? settings.biLayout : settings[layoutKey];
@@ -78,7 +78,7 @@ export function DisplaySettingsMenu({ settings, availability: a, layoutKey, onCh
   const translation = directions?.translation ?? (primary === "rtl" ? "ltr" : "rtl");
   const state = !bilingual ? "mono" : primary !== translation ? "mixed" : primary === "rtl" ? "bi-rtl" : "bi-ltr";
   const layoutSection = a.layout ? (
-    <section className={styles.line} aria-label="Layout">
+    <section className={styles.line} aria-label={he ? "פריסה" : "Layout"}>
       <span className={styles.lineLabel}>{t("Layout", "פריסה")}</span>
       <SegmentedControl<LayoutOption>
         iconOnly
@@ -120,12 +120,12 @@ export function DisplaySettingsMenu({ settings, availability: a, layoutKey, onCh
       {a.fontSize ? (
         <>
           <hr className={styles.divider} />
-          <section className={styles.fontSize} aria-label="Font size">
-            <button type="button" className={styles.round} aria-label="Smaller text" disabled={settings.fontSize <= MIN_FONT_SIZE + 0.01} onClick={() => onChange({ fontSize: stepFontSize(settings.fontSize, "smaller") })}>
+          <section className={styles.fontSize} aria-label={he ? "גודל גופן" : "Font size"}>
+            <button type="button" className={styles.round} aria-label={he ? "הקטן גופן" : "Smaller text"} disabled={settings.fontSize <= MIN_FONT_SIZE + 0.01} onClick={() => onChange({ fontSize: stepFontSize(settings.fontSize, "smaller") })}>
               <img src="/icons/reduce_font.svg" alt="" width={24} height={24} />
             </button>
             <span className={styles.lineLabel}>{t("Font Size", "גודל גופן")}</span>
-            <button type="button" className={styles.round} aria-label="Larger text" disabled={settings.fontSize >= MAX_FONT_SIZE - 0.01} onClick={() => onChange({ fontSize: stepFontSize(settings.fontSize, "larger") })}>
+            <button type="button" className={styles.round} aria-label={he ? "הגדל גופן" : "Larger text"} disabled={settings.fontSize >= MAX_FONT_SIZE - 0.01} onClick={() => onChange({ fontSize: stepFontSize(settings.fontSize, "larger") })}>
               <img src="/icons/enlarge_font.svg" alt="" width={24} height={24} />
             </button>
           </section>
