@@ -237,6 +237,31 @@ class InMemoryCache:
 in_memory_cache = InMemoryCache()
 
 
+def invalidate_user_profile_cache(uids):
+    """Clear cached profile data for these user IDs, so pages show the merged account.
+
+    This only clears this process's memory and the shared cache. The account merge
+    also invalidates the PUBLIC_USER_DATA_GEN_KEY GenCache generation, so the other
+    processes drop their cached public user data. Their follow suggestions
+    (following.creators) are not cleared; they are rebuilt when the process restarts.
+    """
+    from sefaria.model import following, user_profile
+
+    for uid in uids:
+        user_profile.public_user_data_cache.pop(uid, None)
+    # The list of suggested people to follow; it is rebuilt on next use.
+    following.creators = None
+    # aggregate_profiles() is cached under a different key depending on how it
+    # was called: with no argument, with lang as a positional argument, or with
+    # lang= as a keyword. Delete every one of those keys.
+    keys = [cache_get_key(cache_get_key_arr("aggregate_profiles"))]
+    for lang in ("english", "hebrew"):
+        keys.append(cache_get_key(cache_get_key_arr("aggregate_profiles", lang)))
+        keys.append(cache_get_key(cache_get_key_arr("aggregate_profiles", lang=lang)))
+    for key in keys:
+        delete_cache_elem(key)
+
+
 _UNKNOWN_GEN = object()  # a generation that never matches Redis, forcing a refresh once Redis is back
 
 
