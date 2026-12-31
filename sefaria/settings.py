@@ -225,6 +225,8 @@ DATABASE_ROUTERS = ["semantic_search.router.SemanticSearchRouter"]
 
 SEMANTIC_SEARCH_API_TOKEN = os.environ.get("SEMANTIC_SEARCH_API_TOKEN", "")
 SEMANTIC_SEARCH_TABLE_VERSION = os.environ.get("SEMANTIC_SEARCH_TABLE_VERSION", "new")
+# The parallel-passages search service. Without it, /parallels and its API are 404
+PARALLELS_SEARCH_URL = os.environ.get("PARALLELS_SEARCH_URL", "")
 
 # Deployed app version (semantic-release tag), set as a pod env var by the Helm chart.
 # Empty in local dev, where no deploy has happened.
