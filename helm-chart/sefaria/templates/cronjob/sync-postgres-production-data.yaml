@@ -100,6 +100,22 @@ spec:
                   # in a value silently become an extra argument.
                   PSQL=(psql -v ON_ERROR_STOP=1 -h "$PGHOST" -U "$PGUSER" -d postgres)
 
+                  # Keep this environment's sessions across the drop. The session cache (Redis) is not cleared by this
+                  # job, and a cached session whose row is gone makes every request carrying that cookie fail with
+                  # SessionInterrupted until the cookie or the cache entry goes away.
+                  SESSIONS_FILE=/storage/django_session.sql
+                  rm -f "$SESSIONS_FILE"
+                  DB_EXISTS=$("${PSQL[@]}" -tAc "SELECT 1 FROM pg_database WHERE datname = '$PGDATABASE';")
+                  if [[ "$DB_EXISTS" == "1" ]]; then
+                    HAS_SESSIONS=$(psql -v ON_ERROR_STOP=1 -h "$PGHOST" -U "$PGUSER" -d "$PGDATABASE" -tAc \
+                      "SELECT to_regclass('public.django_session') IS NOT NULL;")
+                    if [[ "$HAS_SESSIONS" == "t" ]]; then
+                      echo "Saving this environment's sessions..."
+                      pg_dump --data-only --table=public.django_session --file="$SESSIONS_FILE" \
+                        --host="$PGHOST" --username="$PGUSER" "$PGDATABASE"
+                    fi
+                  fi
+
                   # Recreate rather than pg_restore --clean, whose DROP SCHEMA public fails
                   # when this env holds objects production lacks. FORCE avoids racing
                   # reconnecting app pods.
@@ -114,8 +130,9 @@ spec:
                   # STATISTICS DATA entries (pg_dump 18 writes them by default) carry the
                   # column histograms and most-common values, which can hold key strings.
                   # grep exits 1 on "no match" (fine); any other status is a real failure.
+                  # Production's sessions are left out too: this environment puts its own back below.
                   pg_restore -l /storage/pg.dump > /storage/restore.list
-                  grep -v -E ' (TABLE|STATISTICS) DATA public powered_by_apikey( |$)' /storage/restore.list > /storage/restore.filtered.list || [[ $? -eq 1 ]]
+                  grep -v -E ' (TABLE|STATISTICS) DATA public (powered_by_apikey|django_session)( |$)' /storage/restore.list > /storage/restore.filtered.list || [[ $? -eq 1 ]]
 
                   # --single-transaction: a mid-restore failure rolls back rather than
                   # leaving a half-populated database.
@@ -157,6 +174,11 @@ spec:
                     exit 1
                   fi
                   echo "Restored $IDX_COUNT indexes."
+
+                  if [[ -f "$SESSIONS_FILE" ]]; then
+                    echo "Restoring this environment's sessions..."
+                    psql -v ON_ERROR_STOP=1 -h "$PGHOST" -U "$PGUSER" -d "$PGDATABASE" --single-transaction --file="$SESSIONS_FILE"
+                  fi
 {{- with .Values.authService.postgres.readerRole }}
 
                   # The database was dropped and recreated and the restore skips privileges, so the auth service's
