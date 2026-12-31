@@ -376,6 +376,43 @@ class LexiconEntry extends Component {
       this.handleClick(event);
     }
   }
+  renderTranslations(entry) {
+    // An entry of a bilingual lexicon carries its translations as {lang: {attr: value}}. Headwords are shared with the original.
+    const versions = entry.parent_lexicon_details.translations || [];
+    return Object.entries(entry.translations || {}).map(([lang, translation]) => {
+      const content = translation.content || {};
+      const html = (attr) =>
+        translation[attr] ? (
+          <span className={attr} dangerouslySetInnerHTML={{ __html: translation[attr] }}></span>
+        ) : null;
+      const version = versions.find((v) => v.version_lang === lang);
+      return (
+        <div className="entryTranslation" key={lang} dir={lang === 'he' ? 'rtl' : 'ltr'} lang={lang}>
+          <div className={classNames('headword', lang)}>
+            <span className="headline">
+              <strong>
+                <big>{this.defaultHeadwordString(entry)}</big>
+              </strong>
+              {content.morphology ? <span className="morphology">&nbsp;({content.morphology})</span> : null}
+              {html('language_code')} {html('language_reference')}
+            </span>
+          </div>
+          <div className={classNames('definition-content', lang)}>
+            <ol className="definition">
+              {this.renderLexiconEntrySenses(content)}
+              {html('notes')}
+              {html('derivatives')}
+            </ol>
+          </div>
+          {version ? (
+            <div className="attribution">
+              <div>{version.version_title}</div>
+            </div>
+          ) : null}
+        </div>
+      );
+    });
+  }
   renderLexiconAttribution() {
     var entry = this.props.data;
     var lexicon_dtls = entry['parent_lexicon_details'];
@@ -472,7 +509,12 @@ class LexiconEntry extends Component {
       : this.renderLexiconEntrySenses(entry['content']);
     var attribution = this.renderLexiconAttribution();
     return (
-      <div className="entry" onClick={this.handleClick} onKeyPress={this.handleKeyPress} data-ref={this.getRef()}>
+      <div
+        className={classNames('entry', { bilingual: entry.translations })}
+        onClick={this.handleClick}
+        onKeyPress={this.handleKeyPress}
+        data-ref={this.getRef()}
+      >
         <div className={headwordClassNames}>{entryHeadHtml}</div>
         <div className={definitionClassNames}>
           <ol className="definition">
@@ -481,6 +523,7 @@ class LexiconEntry extends Component {
             {derivatives}
           </ol>
         </div>
+        {this.renderTranslations(entry)}
         <div className="attribution">{attribution}</div>
       </div>
     );

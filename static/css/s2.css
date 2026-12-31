@@ -9923,6 +9923,27 @@ a .button:hover {
 .lexicon-results .attribution {
 
 }
+/* Bilingual dictionary entries: the panel's language toggle decides which language comes first. */
+.lexicon-results .entry .entryTranslation {
+  padding: 10px 0;
+}
+.readerPanel.hebrew .lexicon-results .entry.bilingual {
+  display: flex;
+  flex-direction: column;
+}
+.readerPanel.hebrew .lexicon-results .entry.bilingual > div {
+  margin: 0;
+}
+.readerPanel.hebrew .lexicon-results .entry .entryTranslation {
+  order: -1;
+}
+.lexicon-results .entry .entryTranslation[dir="rtl"] .definition .senses li.sense {
+  margin-left: 0;
+  margin-right: 15px;
+}
+.lexicon-results .entry .entryTranslation[dir="rtl"] ol {
+  padding-right: 0;
+}
 
 .lexicon-results .attribution div,
 .named-entity-wrapper .attribution div {
