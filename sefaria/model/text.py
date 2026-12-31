@@ -1590,7 +1590,9 @@ class Version(AbstractTextRecord, abst.AbstractMongoRecord, AbstractSchemaConten
                 curr_ref = Ref(tref)
                 vnode = next(x for x in curr_ref.index_node.children if hasattr(x, 'nodeType') and x.nodeType == node.get("nodeType", "") and x.firstWord == node["firstWord"])
                 for vchild in vnode.all_children():
-                    vstring = " ".join(vchild.get_text())
+                    vstring = " ".join(vchild.get_text(self.versionTitle))
+                    if not vstring:  # an entry that this version, a partial translation, doesn't have
+                        continue
                     vref = vchild.ref()
                     self.__walk_thru_contents_recursive(action, vstring, vref.normal(), node, vref.he_normal(), *walk_thru_contents_args)
             else:
@@ -1812,7 +1814,7 @@ class TextChunk(AbstractTextRecord):
                 trimmed_sources = self._trim_text(sources)
                 self.sources = flatten_jagged_array(trimmed_sources) if isinstance(trimmed_sources, list) else [trimmed_sources]
             elif self.oref.index_node.is_virtual:
-                computed = self.oref.index_node.get_text()
+                computed = self.oref.index_node.get_text(self._version_candidates[0].versionTitle)
             else:
                 computed = self._trim_text(self._version_candidates[0].content_node(self.oref.index_node))
             self._text = computed
@@ -4152,7 +4154,7 @@ class Ref(object, metaclass=RefCacheType):
 
         if self.index_node.is_virtual:
             try:
-                d.update({"versionTitle": self.index_node.parent.lexicon.version_title})
+                d.update({"versionTitle": {"$in": self.index_node.available_version_titles()}})
             except:
                 pass
             return d

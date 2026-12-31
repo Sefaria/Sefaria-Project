@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 from sefaria.model import *
 from sefaria.model.schema import DictionaryNode
-from sefaria.model.lexicon import LexiconEntrySet, LexiconEntry, BDBEntry, KrupnikEntry, KovetzYesodotEntry, WordForm, LexiconEntrySubClassMapping
+from sefaria.model.lexicon import LexiconEntrySet, LexiconEntry, BDBEntry, JastrowDictionaryEntry, KrupnikEntry, KovetzYesodotEntry, WordForm, LexiconEntrySubClassMapping
 from sefaria.helper.schema import change_lexicon_headword, get_available_lexicon_headword
 from sefaria.system.exceptions import InputError
 from sefaria.system.database import db
@@ -656,3 +656,58 @@ class Test_LexiconEntry_ContentKeysStoredRawEscapedAtRender(object):
         assert "<script>" not in rendered
         assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
 
+
+
+class Test_Bilingual_Lexicon(object):
+    """A lexicon entry may carry translations, each served as a Version of the lexicon's Index."""
+    vtitle = "Test Hebrew Jastrow"
+    translated, untranslated = "בדיקה־דו־לשונית א".replace("־", " "), "בדיקה דו לשונית ב"
+
+    @pytest.fixture()
+    def bilingual(self, make_lexicon_entry):
+        content = {"morphology": "m.", "senses": [{"number": "1)", "definition": "<i>test</i>"}]}
+        entry = make_lexicon_entry(self.translated, "Jastrow Dictionary", cls=JastrowDictionaryEntry, rid="ZZ1",
+                                   content=content, notes="English note", translations={"he": {"content": {
+                                       "morphology": "ז׳", "senses": [{"number": "1)", "definition": "<b>בדיקה</b><script>x</script>"}]}}})
+        make_lexicon_entry(self.untranslated, "Jastrow Dictionary", cls=JastrowDictionaryEntry, rid="ZZ2", content=content)
+        node = next(n for n in library.get_index("Jastrow").nodes.children if isinstance(n, DictionaryNode))
+        translations = [{"version_title": self.vtitle, "version_lang": "he"}]
+        version = Version({"title": "Jastrow", "versionTitle": self.vtitle, "versionSource": "https://www.sefaria.org",
+                           "language": "he", "actualLanguage": "he", "languageFamilyName": "hebrew", "direction": "rtl",
+                           "isSource": False, "isPrimary": False, "chapter": {}})
+        db.texts.insert_one(version.contents())
+        with patch.object(node.lexicon, "translations", translations, create=True):
+            yield entry
+        db.texts.delete_many({"title": "Jastrow", "versionTitle": self.vtitle})
+        for hw in (self.translated, self.untranslated):
+            Ref.remove_ref_from_cache("Jastrow", f"Jastrow, {hw}")
+
+    def test_versions_serve_their_own_language(self, bilingual):
+        oref = Ref(f"Jastrow, {self.translated}")
+        assert {self.vtitle, "London, Luzac, 1903"} <= {v.versionTitle for v in oref.versionset()}
+        he, en = oref.text("he", self.vtitle).text[0], oref.text("en", "London, Luzac, 1903").text[0]
+        assert "<b>בדיקה</b>" in he and "test" not in he and "ז׳" in he
+        assert "<i>test</i>" in en and "בדיקה</b>" not in en
+
+    def test_untranslated_entry_has_only_the_original(self, bilingual):
+        oref = Ref(f"Jastrow, {self.untranslated}")
+        assert [v.versionTitle for v in oref.versionset()] == ["London, Luzac, 1903"]
+        assert oref.index_node.get_text(self.vtitle) == []
+        assert "<i>test</i>" in oref.index_node.get_text()[0]
+
+    def test_attr_missing_from_translation_is_not_shown_in_original_language(self, bilingual):
+        assert "English note" in bilingual.as_strings()[0]
+        assert "English note" not in bilingual.get_translation("he").as_strings()[0]
+        assert bilingual.get_translation("fr") is None
+
+    def test_translation_is_sanitized(self, bilingual):
+        assert "<script>" not in bilingual.translations["he"]["content"]["senses"][0]["definition"]
+
+    def test_replacing_content_keeps_translations(self, bilingual):
+        bilingual.replace_content_attrs({"content": {"senses": [{"definition": "new"}]}})
+        assert "he" in bilingual.translations
+
+    def test_only_prose_attrs_can_be_translated(self, make_lexicon_entry):
+        with pytest.raises(InputError):
+            make_lexicon_entry("בדיקה דו לשונית ג", "Jastrow Dictionary", cls=JastrowDictionaryEntry, rid="ZZ3",
+                               content={}, translations={"he": {"headword": "אחר"}})
