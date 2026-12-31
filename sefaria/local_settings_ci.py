@@ -180,6 +180,8 @@ CLASSY_API_CLIENT_SECRET = None
 
 ENABLE_LINKER = False
 GPU_SERVER_URL = "http://localhost:5000"
+# Context-aware disambiguation of ambiguous people/groups with BERURIA-NEL on the GPU server (English only)
+NEL_DISAMBIGUATION = False
 
 LOGGING = {
     "version": 1,
