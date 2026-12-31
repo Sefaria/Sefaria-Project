@@ -153,7 +153,9 @@ def test_title_and_desc(
 
 
 @pytest.mark.needs_corpus
-def test_author_root(author_root, actual_author):
+def test_author_root(author_root, actual_author, monkeypatch):
+    # Stub the geocoder: the real one calls nominatim.openstreetmap.org, which times out in CI.
+    monkeypatch.setattr(Place, "city_to_coordinates", lambda self, city: self.point_location(lon=135.7681, lat=35.0116))
     new_values = {
         "category": "authors",
         "titles": [
