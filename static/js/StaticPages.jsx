@@ -3168,6 +3168,25 @@ const NoJobsNotice = () => {
   );
 };
 
+// Description of Sefaria shown below the job listings (or the no-openings notice)
+const JobsPageAboutSefaria = () => {
+  return (
+    <div className="section">
+      <p>
+        <span className="int-en">
+          Sefaria is a non-profit organization dedicated to building the future of Torah in an open and participatory
+          way. We are assembling a free, digital library of Jewish texts and translations and developing digital tools,
+          educational resources, and engagement opportunities that enable people to deepen their study. Sefaria was
+          founded in 2013 and has since become a mainstay of Jewish learning and education with more than 4 million
+          users annually. Sefaria’s API powers nearly 80 independent projects and dozens of Torah-focused websites.
+          Sefaria’s team of nearly 40 full-time staff is remote, with employees based in several US cities and in
+          Israel.
+        </span>
+      </p>
+    </div>
+  );
+};
+
 const JobsPage = memo(() => {
   const [groupedJobPostings, setGroupedJobPostings] = useState({});
   const [error, setError] = useState(null);
@@ -3264,6 +3283,7 @@ const JobsPage = memo(() => {
         <>
           <JobsPageHeader jobsAreAvailable={jobsAvailable} />
           {jobsAvailable ? <GroupedJobPostings groupedJobPostings={groupedJobPostings} /> : <NoJobsNotice />}
+          <JobsPageAboutSefaria />
         </>
       )}
     </div>
