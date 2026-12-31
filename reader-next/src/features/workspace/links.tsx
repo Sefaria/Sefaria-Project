@@ -19,6 +19,8 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { linksQueryOptions } from "~/lib/connections/queries";
+import { linksIntoBookQueryOptions } from "~/lib/connections/tm-links";
+import { linksOnTextModel } from "~/lib/connections/tm-links";
 import { indexMetaQueryOptions, type CommentaryMeta } from "~/lib/text/commentary";
 import { baseToDependent, dependentToBase, firstSegment, isDependentOn, relationOf, sectionOf, type LinkRelation } from "~/lib/text/link-map";
 import { parseHumanRef } from "~/lib/ref/url";
@@ -71,7 +73,8 @@ export interface LinkBusDeps {
   current: () => Workspace;
   go: (ws: Workspace, opts: { replace?: boolean; state?: NavState }) => Promise<void>;
   meta: (title: string) => Promise<CommentaryMeta | undefined>;
-  links: (sectionRef: string) => Promise<Parameters<typeof baseToDependent>[2]>;
+  /** The links of a section; `intoBook` names the only book whose links are needed (the text model's APIs then ask for those alone). */
+  links: (sectionRef: string, intoBook?: string) => Promise<Parameters<typeof baseToDependent>[2]>;
 }
 
 export function createLinkBus(deps: LinkBusDeps): Omit<PanelLinks, "enabled"> & { endpoints: Map<PanelId, LinkEndpoint>; idle: () => Promise<void> } {
@@ -99,7 +102,7 @@ export function createLinkBus(deps: LinkBusDeps): Omit<PanelLinks, "enabled"> & 
     if (!rel) return "none";
     if (rel.mode === "same") return ref;
     // relationOf(a=from, b=to): base "a" means the moved panel is the base text
-    if (rel.base === "a") return baseToDependent(ref, rel.dependent, await deps.links(sectionOf(ref)));
+    if (rel.base === "a") return baseToDependent(ref, rel.dependent, await deps.links(sectionOf(ref), rel.dependent.title));
     return dependentToBase(ref, rel.dependent);
   }
 
@@ -248,7 +251,7 @@ export function createLinkBus(deps: LinkBusDeps): Omit<PanelLinks, "enabled"> & 
     if (otherBase && otherTitle.includes(otherBase)) {
       const sibling = otherTitle.replace(otherBase, leaderTitle);
       const sm = await deps.meta(sibling).catch(() => undefined);
-      if (isDependentOn(sm, leaderTitle)) return baseToDependent(place, sm, await deps.links(sectionOf(place))) ?? sibling;
+      if (isDependentOn(sm, leaderTitle)) return baseToDependent(place, sm, await deps.links(sectionOf(place), sm.title)) ?? sibling;
     }
     return null;
   }
@@ -297,7 +300,7 @@ export function PanelLinksProvider({ children }: { children: ReactNode }) {
         current: () => navRef.current.current(),
         go: (ws, opts) => navRef.current.go(ws, opts),
         meta: (title) => fetchMeta(qc, title),
-        links: (section) => qc.fetchQuery(linksQueryOptions(section)),
+        links: (section, intoBook) => (linksOnTextModel() && intoBook ? qc.fetchQuery(linksIntoBookQueryOptions(section, intoBook)) : qc.fetchQuery(linksQueryOptions(section))),
       }),
     [qc],
   );

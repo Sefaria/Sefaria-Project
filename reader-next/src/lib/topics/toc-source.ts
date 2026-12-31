@@ -16,10 +16,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { SEFARIA_API_ORIGIN, SefariaApiError } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
 import { withPolicy } from "~/lib/cache/query-options";
 import { isSafeSegment, isSafeText, oneOf, record, segment, text } from "~/lib/server-fn/input";
 import { findTopicTocNode, topicTocCategoryPaths, topicTocPage, type TopicCategory, type TopicTocEntry, type TopicTocNode } from "./topic-toc";
 import { azSlice, type AzLang, type TopicListItem } from "./topic-model";
+import { fetchTmTopicList, fetchTmTopicToc } from "./tm-topics";
 
 const TTL_MS = 60 * 60_000;
 /** The big answers (data.js is 9.4 MB, the topic list 2.9 MB) get longer than the API's 8 s on the server; they are fetched once an hour. */
@@ -57,6 +59,8 @@ export function topicTocFromDataJs(src: string): TopicTocNode[] {
 
 /** The tree: the API where it exists, else the old data.js. */
 export async function fetchTopicTocTree(origin = SEFARIA_API_ORIGIN, fetcher: typeof fetch = (...a) => globalThis.fetch(...a)): Promise<TopicTocNode[]> {
+  // the text model's read: the same tree with the fields the reader reads (no data.js fallback: the endpoint exists where the flag is on)
+  if (textModelApi()) return fetchTmTopicToc(BIG);
   const r = await fetcher(`${origin}/api/topics-toc`);
   if (r.ok) return (await r.json()) as TopicTocNode[];
   await r.body?.cancel().catch(() => undefined);
@@ -88,6 +92,8 @@ export async function fetchNumLibraryTopics(origin = SEFARIA_API_ORIGIN, fetcher
 
 /** The A–Z list (`GET /api/topics?limit=0`: every displayable topic of the library, most sources first; 2.9 MB). */
 export async function fetchTopicList(origin = SEFARIA_API_ORIGIN, fetcher: typeof fetch = (...a) => globalThis.fetch(...a)): Promise<TopicListItem[]> {
+  // the text model's read: slug, titles and description of each listed topic (`GET /api/tm/topics`)
+  if (textModelApi()) return fetchTmTopicList(BIG);
   const r = await fetcher(`${origin}/api/topics?limit=0`, BIG);
   if (!r.ok) throw new SefariaApiError(`Topic list: HTTP ${r.status}`, r.status);
   return (await r.json()) as TopicListItem[];

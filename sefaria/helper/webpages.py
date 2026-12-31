@@ -3,7 +3,6 @@ from urllib.parse import urlparse
 import regex as re
 
 from sefaria.system.cache import gen_cache
-from sefaria.system.database import db
 
 
 def domain_for_url(url):
@@ -11,8 +10,11 @@ def domain_for_url(url):
 
 
 def _refresh_website_cache():
+    from sefaria.model.webpage import WebSite
+
     sites = []
-    for site in db.websites.find({}):
+    # the websites the WebSite class reads (MongoDB, or the Postgres face when its domain is served by Postgres)
+    for site in WebSite._collection().find({}):
         site.pop("_id", None)
         sites.append(site)
     return sites

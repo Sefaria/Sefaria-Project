@@ -1,0 +1,377 @@
+# Multi-work (actualLanguage|versionTitle) groups reviewed for edition identity on the local dump of 2026-11-25
+# (docs/text-data-model/reports/edition_identity_decisions.md). A multi-work group not listed here and not covered
+# by an explicit rule is reported as edition_group_not_reviewed and split per work until an editor decides.
+de|Der Pentateuch, übersetzt und erläutert von Samson Raphael Hirsch. Frankfurt am Main, 1867-1878 [de]
+de|Die Heilige Schrift, trans. Dr. Simon Bernfeld, Berlin, 1902 - German [de]
+de|Die vier und zwanzig Bücher der Heiligen Schrift. Unter der Redaction von Dr. Zunz übersetzt von H. Arnheim, Dr. Julius Fürst, Dr. M. Sachs. Berlin 1838 [de]
+de|German [de]
+de|Jad Haghasakkah, trans. by L. Mandelstamm. St. Petersburg, 1851. Corrected and edited by Igor Itkin - German [de]
+de|Mischnajot mit deutscher Übersetzung und Erklärung. Berlin 1887-1933 [de]
+de|Talmud Bavli. German trans. by Lazarus Goldschmidt, 1929 [de]
+de|Talmud Bavli. German. Lazarus Goldschmidt. 1929 [de]
+en|A Hebrew and English lexicon of the Old Testament, by Francis Brown. With the co-operation of S. R. Driver and Charles A. Briggs. Oxford, 1906
+en|Ami Silver, 2020
+en|Baal Shem Tov; mystical teachings on the weekly Torah portion; by Rabbi Eliezer Shore. 2012
+en|Bartenura on Mishnah, trans. by Rabbi Robert Alpert, 2020
+en|Bartenura on Mishnah, trans. by Rabbi Robert Alpert, 2022
+en|Book of Legends version
+en|Code of Hebrew Law by Chaim N. Denburg, Montreal, 1955
+en|Commentary on the Torah by Ramban (Nachmanides). Translated and annotated by Charles B. Chavel. New York, Shilo Pub. House, 1971-1976
+en|Contemporary halakhic problems, by J. David Bleich, 1977-2005
+en|Contemporary halakhic problems; by J. David Bleich, 1977-2005
+en|Daat Zekenim translated by Rb. Eliyahu Munk
+en|Daf Shevui
+en|Daf Shevui - 2
+en|Duties of the Heart, trans. Rabbi Yosef Sebag
+en|Eighteen Treatises from the Mishna
+en|Eighteen Treatises from the Mishnah
+en|Eliyahu Munk, HaChut Hameshulash
+en|En Français 
+en|En Jacob, translated by SH Glick, 1916
+en|English Edition; Koren Publishers Jerusalem, 2017
+en|English Edition; Koren Publishers Jerusalem, 2019
+en|Español 
+en|Google Translate
+en|Gray Matter, by Chaim Jachter. Teaneck, N.J, 2000-2012
+en|Hupah veKiddushin, trans. by Norman T. Roman. HUC, 1975
+en|Ibn Ezra's commentary on the Pentateuch, tran. and annot. by H. Norman Strickman and Arthur M. Silver. Menorah Pub., 1988-2004
+en|Introductions to Ha'amek Davar. Trans. by Elchanan Greenman, 2019
+en|Koren Publishers, Jerusalem, 2013
+en|Loeb Classical Library, Harvard University Press, 1929
+en|Loeb Classical Library, Harvard University Press, 1930
+en|Loeb Classical Library, Harvard University Press, 1932
+en|Loeb Classical Library, Harvard University Press, 1934
+en|Loeb Classical Library, Harvard University Press, 1935
+en|Loeb Classical Library, Harvard University Press, 1937
+en|Loeb Classical Library, Harvard University Press, 1939
+en|Loeb Classical Library, Harvard University Press, 1941
+en|Maggid Books and the Orthodox Union, 2009-2019
+en|Maggid Books, 2024
+en|Maimonides' Mishneh Torah, edited by Philip Birnbaum, New York, 1967
+en|Matan
+en|Metsudah Chumash, Metsudah Publications, 2009
+en|Metsudah Chumash, Metsudah Publications, 2009 [with Onkelos translation]
+en|Mishnah Torah, Yod ha-hazakah, trans. by Simon Glazer, 1927
+en|Mishnah Yomit by Dr. Joshua Kulp
+en|Mishneh Torah, trans. by Eliyahu Touger. Jerusalem, Moznaim Pub. c1986-c2007
+en|Modernized Tanakh - Based on JPS 1917, Edited by Adam Cohn
+en|Natan Waingortin
+en|Open Mishnah
+en|Or Hachayim, trans. Eliyahu Munk
+en|Peninei Halakhah, English ed. Yeshivat Har Bracha
+en|Pentateuch with Rashi's commentary by M. Rosenbaum and A.M. Silbermann, 1929-1934
+en|Português 
+en|Rabbi David Schwartz, 2019
+en|Rabbi Dr. David Mevorach Seidenberg, from "Kabbalah and Ecology"
+en|Rabbi Mark Greenspan
+en|Rabbi Mike Feuer, Jerusalem Anthology
+en|Rabbi Nachman's Wisdom, trans. Aryeh Kaplan, Jerusalem. Breslov Research Institute, 1973
+en|Rabbinic Authority: The Vision and the Reality, Urim Publications. Jerusalem, 2013
+en|Rashi Chumash, Metsudah Publications, 2009
+en|Sefaria Community Translation
+en|Sefaria Edition
+en|Sefaria Edition. Translated by R. Francis Nataf, 2019
+en|Sefaria Kli Yakar, 2026 (Claude 3.7, ed. Francis Nataf) ✧
+en|Sefaria Responsa Anthology
+en|Sefer Yezirah, trans. by Isidor Kalisch. New York, 1877
+en|Sifra by Rabbi Shraga Silverstein
+en|Sifrei by Rabbi Shraga Silverstein
+en|THE JPS TANAKH: Gender-Sensitive Edition
+en|Tanakh: The Holy Scriptures, published by JPS
+en|Tanslation by Rabbi Ephraim Piekarski
+en|The Biblical Exegesis of Don Isaac Abrabanel. PhD thesis by Dr. David E. Cohen, University of London, 2015
+en|The Commentary of Radak to Chronicles: A Translation with Introduction and Supercommentary, by Yitzhak Berger, Brown University, 2007
+en|The Contemporary Torah, Jewish Publication Society, 2006
+en|The Holy Scriptures: A New Translation (JPS 1917)
+en|The Jerusalem Talmud, translation and commentary by Heinrich W. Guggenheimer. Berlin, De Gruyter, 1999-2015
+en|The Judaica Press complete Tanach with Rashi, translated by A. J. Rosenberg
+en|The Koren Jerusalem Bible
+en|The Laws of Salting Meat -- Rabbi Ari Enkin
+en|The Metsudah Five Megillot, Lakewood, N.J., 2001
+en|The Metsudah Selichos: translated and annotated by Rabbi Avrohom Davis, Metsudah Publications, 1986
+en|The Metsudah Tanach series, Lakewood, N.J
+en|The Minor Tractates of the Talmud, trans. A. Cohen, London: Soncino Press, 1965
+en|The Mishna with Obadiah Bartenura by Rabbi Shraga Silverstein
+en|The Mishneh Torah by Maimonides. trans. by Moses Hyamson, 1937-1949
+en|The Rashi Ketuvim by Rabbi Shraga Silverstein
+en|The Rashi chumash by Rabbi Shraga Silverstein
+en|The Sefaria Midrash Rabbah, 2022
+en|The Sefaria Sulam, 2023
+en|The Soul of Life, translated by Leonard Moskowitz, Teaneck, NJ 2012 [Rev. 1.5]
+en|The Standard Prayer Book, tr. by Simeon Singer, [1915]
+en|The Targum of Jonathan ben Uzziel, trans. J. W. Etheridge, London, 1862
+en|The Targum of Samuel; trans. E. van Staalduine-Sulman. Leiden: Brill, 2002
+en|Tora în română – tradusă de rabin Șlomo Sorin Rosen, 2023 [ro]
+en|Torah Yesharah, translated and edited by Chas. Kahane. New York, 1963
+en|Tosafot, Translated by Jan Buckler.
+en|Townsend 1989 translation of Midrash Tanhuma, S. Buber Recension, edited and supplemented by R. Francis Nataf
+en|Tractate Berakot by A. Cohen, Cambridge University Press, 1921
+en|Trans. Betzalel Avraham Feinstein, 2026
+en|Translation based on the Metsudah linear siddur, by Avrohom Davis, 1981
+en|Translation by Rabbi Robert Alpert, 2023
+en|VBM Torah
+en|Vilna Ed
+en|Wikisource
+en|Wikisource Mikraot Gedolot
+en|Wikisource Shulchan Aruch
+en|Wikisource Talmud
+en|William Davidson Edition - English
+en|YU Torah miTzion Beit Midras
+en|YU Torah miTzion Beit Midrash
+en|Yad-Hachazakah, edited by Elias Soloweyczik; London, 1863
+en|Yalkut, Sifsei Chachomim Chumash, Metsudah Publications, 2009
+en|unknown
+eo|La Malnova Testamento, L.L.Zamenhof [eo]
+es|Majzor para Rosh Hashaná y Iom Kipur, Marcos Edery, Marshall T. Meyer, Seminario Rabínico Latinoamericano. 2020 [es]
+es|Sefaria Community Translation [es]
+es|Sefaria Community Translation, Spanish [es]
+es|Tanaj Español, trans. Rav Yehuda Ribco, 2026 [es]
+fa|Persian translation by Mashallah Rahman Pour Davud and Hakham Musa Zargari, Otzar haTorah, 1985 [fa]
+fi|Sefaria Community Translation [fi]
+fr|Bible du Rabbinat 1899 [fr]
+fr|La Bible, Traduction Nouvelle, Samuel Cahen, 1831 [fr]
+fr|Le Talmud de Jérusalem, traduit par Moise Schwab, 1878-1890 [fr]
+fr|Sefaria Community Translation [fr]
+fr|[fr]
+he|1
+he|Abarbanel, Tel Aviv 1960
+he|Alshich on Five Megillot, Warsaw, 1862
+he|Apei Ravrevei: Shulchan Aruch Even HaEzer, Lemberg, 1886
+he|Arba'ah Ve'Esrim im Minhat Shai. Mantua, 1742-1744
+he|Ashlei Ravrevei: Shulchan Aruch Yoreh Deah, Lemberg, 1888
+he|Avodat HaKodesh, Pressburg, 1859
+he|Avraham Kahana 1937 - with ta'am added
+he|B'Mareh HaBazak Machon Eretz Hemdah
+he|Ba'alei HaNefesh, Vilna, 1911
+he|Be'er HaGolah, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 2002
+he|Biblical Aramaic into Hebrew, Rabbi Dan Be'eri, 2004
+he|Chamesh Megillot, Warsaw 1875
+he|Chayei Adam, Warsaw, 1888
+he|Chiddushei HaRamban, Jerusalem 1928-29
+he|Chiddushei Rabbi Akiva Eiger, Warsaw 1892
+he|Chiddushei haRitva, Munkatch, 1908.
+he|Chidushei Chatam Sofer, 1864-1908
+he|Chidushi HaRitva, Amsterdam, 1729.
+he|Chomat Anakh, Jerusalem 1965
+he|Chovat Halevavot, Warsaw 1875
+he|Commentary on Ezra and Nehemiah, Oxford : Clarendon Press, 1882
+he|Critical edition, Hebrew text. Yitzhak Berger, 2003, 2007
+he|Daat
+he|Darkhei Moshe, Jerusalem 1998-2000
+he|Derashat Shabbat Hagadol, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 2022
+he|Derech Chaim, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 2005-2010
+he|Derush al HaTorah, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 2023
+he|Eichen edition. Jerusalem, 2011
+he|Frankfurt am Main, 1926-1932
+he|Friedberg Edition
+he|Gerlitz edition, published by Oraita
+he|Gilui v'Kisui Ba'lashon, Midrasha Oranim 2001
+he|Gur Aryeh, Machon Yerushalyim, 1989-1995
+he|Hebrew Edition; Koren Publishers Jerusalem, 2017
+he|Herzog-Tevunot, 2022
+he|Hokhmat Adam, Vilna, 1844
+he|Hon Ashir, Amsterdam, 1731
+he|Jerusalem, 1910
+he|Jerusalem, 1915
+he|Jerusalem, 1934-1967
+he|Jerusalem, 1940
+he|Jerusalem, 1956-1966
+he|Jerusalem, 1961
+he|Jerusalem, 1969-1970
+he|Jerusalem, 1978
+he|Jerusalem, 1990
+he|Jerusalem, 2009
+he|Kehot Publication Society
+he|Kereti u'Peleti, Warsaw, 1878
+he|Keset Hasofer, Ungvar 1871
+he|Kisse Rahamim, Livorno, 1803
+he|Kol Yaakov References
+he|Kvutsat Yavne, 2020-2021
+he|Lemberg, 1865-1890
+he|Machon HaYerushalmi, Rabbi Yehoshua Buch, 2017
+he|Machon HaYerushalmi, Rabbi Yehoshua Buch, 2021
+he|Maginei Eretz: Shulchan Aruch Orach Chaim, Lemberg, 1893
+he|Malbim on Amos--Wikisource
+he|Malbim on Habakkuk--Wikisource
+he|Malbim on Haggai--Wikisource
+he|Malbim on Hosea--Wikisource
+he|Malbim on Job -- Wikisource
+he|Malbim on Joel--Wikisource
+he|Malbim on Malachi--Wikisource
+he|Malbim on Micah--Wikisource
+he|Malbim on Nahum--Wikisource
+he|Malbim on Obadiah--Wikisource
+he|Malbim on Proverbs--Wikisource
+he|Marit HaAyin, Jerusalem 1960
+he|Mechilta de-Rabbi Simon b. Jochai, Dr. D. Hoffman, Frankfurt 1905
+he|Mechon Mamre
+he|Mechon-Mamre
+he|Meiri on Shas
+he|Midrash Aggadah, ed. Buber, Vienna, 1894.
+he|Midrash Lekach Tov on Torah, Vilna 1884
+he|Midrash Rabbah -- TE
+he|Midrash Rabbah with Etz Yosef, Warsaw, 1867
+he|Midrash Rabbah, Vilna, 1878
+he|Midrash Rabbah, with Etz Yosef, Warsaw, 1867
+he|Migdal Chananel, Berlin, 1876
+he|Mikraei Kodesh, Vilna, 1891
+he|Mikraot Gedolot
+he|Minchat Shai
+he|Miqra Mevoar, trans. and edited by David Kokhav, Jerusalem 2020
+he|Miqra according to the Masorah
+he|Mishnah based on the Kaufmann manuscript, edited by Dan Be'eri
+he|Mishnah, ed. Romm, Vilna 1913
+he|Mishnat Eretz Yisrael, Seder Moed, Jerusalem, 2008-2012
+he|Mishnat Eretz Yisrael, Seder Nashim, Jerusalem, 2013-2019
+he|Mishnat Eretz Yisrael, Seder Zeraim, Tel Aviv, 2008-2016
+he|Mishnat Eretz Yisrael, Tamid-Middot, Elon Shvut, 2020
+he|Mossad Harav Kook, Jerusalem 1963
+he|Munkatch, 1901
+he|Nachal Eshkol al Hamesh Megilot, Warsaw, 1889
+he|Ner Mitzvah, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 2012
+he|Netivot Olam, Netiv Hateshuva, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 1997
+he|Netivot Olam, Netiv Hatorah, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 2012
+he|Netzach Yisrael, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 1997
+he|OYW
+he|Ohr Chadash, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 2014
+he|On Your Way
+he|On Your Way 
+he|On Your Way - new
+he|On Your Way -- new
+he|Otzar Perushei Ha-haggadah, Chida. Jerusalem, 1959
+he|Penei Yehoshua, Warsaw 1861
+he|Peninei Halakhah, Yeshivat Har Bracha
+he|Pentateuch with Rashi's commentary by M. Rosenbaum and A.M. Silbermann, 1929-1934
+he|Perush Chamesh Megillot u-Ketuvim. Joseph ibn Yahya. Bologna: 1538
+he|Perush al Hamesh Megillot, Konigsberg, 1860
+he|Pesach Haggadah
+he|Petach Einayim, Jerusalem 1959
+he|Piotrkow, 1907
+he|Piotrkow, 1907-1911
+he|Piotrków, 1898-1900
+he|Podgorze, 1905 (Wikisource edition)
+he|Public Domain
+he|Rabbi Mike Feuer, Jerusalem Anthology
+he|Rabotenu Ba'ale ha-Tosafot, Warsaw, 1876
+he|Radak on Nach
+he|Ralbag on Torah, Venice, 1547
+he|Rashi
+he|Rashi Chumash, Metsudah Publications, 2009
+he|Rav Kook public files
+he|Reshimot Shiurim, Kiddushin, New York, 2022
+he|Reshimot Shiurim, on Shevuot and Nedarim, New York, 1992-1996
+he|Responsa Benei Banim, Jerusalem 1981-2005
+he|Seder Olam, Warsaw 1904
+he|Sefaria Vocalized Edition
+he|Sefer Baal Shem Tov. Lodz, 1938
+he|Sefer Chasidim, Jozefow 1870
+he|Sefer HaMitzvot, Warsaw 1883
+he|Sefer HaShorashim, Berlin 1847
+he|Sefer HeArukh, Lublin 1883
+he|Sefer Matan Torah, ed. Zohar HaSulam, 2019
+he|Sefer Mitzvot Katan, Kopys, 1820
+he|Sefer Torat Elohim, Vilna 1879
+he|Sefer Yereim HaShalem, Vilna, 1892-1901
+he|Sefer Yetzirah, Warsaw 1884
+he|Sefer ha-Parnas, Vilna, 1891
+he|Senlake edition 2019 based on Ben Yehoyada, Jerusalem, 1897
+he|Senlake edition 2019 based on Benayahu, Jerusalem, 1905
+he|Shadal first edition, Padua 1871
+he|Sheiltot d'Rav Achai Gaon; Vilna, 1861
+he|Shtettin, 1861
+he|Shulhan Arukh, Hoshen ha-Mishpat, Lemberg, 1898
+he|Shulhan Arukh, Hoshen ha-Mishpat; Lemberg, 1898
+he|Sifre DeAgadeta, Vilna 1886
+he|Sifsei Chachomim Chumash, Metsudah Publications, 2009
+he|Talmud Bavli, Vilna 1883 ed.
+he|Talmud Bavli, Vilna, 1880.
+he|Tanach with Nikkud
+he|Tanach with Ta'amei Hamikra
+he|Tanach with Text Only
+he|Tanakh im Beur Chadash, S.L. Gordon, 1933
+he|Targum Onkelos, vocalized according to the Yemenite Taj
+he|Tel Aviv, 1936
+he|Teshuvot HaRadbaz, Warsaw 1882
+he|Teshuvot haRambam Vol 2
+he|The Jerusalem Talmud, edition by Heinrich W. Guggenheimer. Berlin, De Gruyter, 1999-2015
+he|The Metsudah Five Megillot, Lakewood, N.J., 2001
+he|The Metsudah Siddur, Metsudah Publications, 1981 - HE
+he|The Metsudah siddur, 1981
+he|The Metsudah siddur: a new linear siddur with English translation by Avrohom Davis, 1981
+he|The Tosefta according to to codex Vienna. Third Augmented Edition, JTS 2001
+he|Tiferet Yisrael, with footnotes and annotations by Rabbi Yehoshua D. Hartman, Machon Yerushalyim, 2010
+he|Torah Temimah, Vilna, 1904
+he|Torat Emet
+he|Torat Emet 357
+he|Torat Emet 363
+he|Torat Emet 370
+he|Torat Emet Freeware Shulchan Aruch
+he|Torat-Emet
+he|ToratEmet
+he|Tosafot Rid
+he|Tosafot Rid, Lemberg, 1861
+he|Tosefta Kifshuta. Third Augmented Edition, JTS 2001
+he|Tur Choshen Mishpat: Vilna, 1923
+he|Tur Even HaEzer, Vilna, 1923
+he|Tur Orach Chaim, Vilna, 1923
+he|Tur Yoreh Deah, Vilna, 1923
+he|Tzafnat Pa'neach on Mishneh Torah, Warsaw-Piotrków, 1903-1908
+he|Venice Edition
+he|Vilna Ed
+he|Vilna Edition
+he|Vilna edition
+he|Vilna, 1869
+he|Vilna, 1873
+he|Vilna, 1876
+he|Vilna, 1884
+he|Vilna, 1895
+he|Vilna, 1897
+he|Vilna, 1901
+he|Vilna, 1908-1909
+he|Vocalized Edition - Kehot Publication Society
+he|Warsaw 1883
+he|Warsaw, 1862
+he|Warsaw, 1868
+he|Warsaw, 1871
+he|Warsaw, 1872
+he|Warsaw, 1873
+he|Warsaw, 1875
+he|Warsaw, 1876
+he|Warsaw, 1880
+he|Warsaw, 1881
+he|Warsaw, 1882
+he|Warsaw, 1883
+he|Warsaw, 1890
+he|Warsaw, 1891
+he|Warsaw, 1894
+he|Warsaw, 1901
+he|Warsaw, 1902
+he|Wikisource
+he|Wikisource -- Lower Accents
+he|Wikisource -- Upper Accents
+he|Wikisource Aramaic Targum to Chronicles
+he|Wikisource Edition
+he|Wikisource Mikraot Gedolot
+he|Wikisource Mishneh Torah
+he|Wikisource Shulchan Aruch
+he|Wikisource Talmud Bavli
+he|Wikitext
+he|William Davidson Edition - Aramaic
+he|William Davidson Edition - Hebrew
+he|William Davidson Edition - Vocalized Aramaic
+he|Zholkva, 1864
+he|Zohar with Sulam commentary, Jerusalem 1945
+he|daat zekenim
+he|https://korenpub.co.il/collections/the-noe-edition-koren-talmud-bavli-1
+he|pending
+he|rabenubook
+he|rashi
+he|כתובים אחרונים - יצחק זעקיל פרענקיל
+it|Il Pentateuco. Traduzione italiana di Samuel David Luzzatto, 1872 [it]
+pl|Bible in Polish, trans. Izaak Cylkow, 1841 - 1908 [pl]
+pt|Publicado em 5784, Saymon Pires da Silva 2 [pt]
+pt|Publicado em 5784, Saymon Pires da Silva [pt]
+pt|Sefaria Community Translation [pt]
+ru|Russian Torah translation, by Dmitri Slivniak, Ph.D., edited by Dr. Itzhak Streshinsky. Da Project, 2011 [ru]
+ru|Sefaria Community Translation - Russian [ru]
+yi|Yehoyesh's Yiddish Tanakh Translation [yi]

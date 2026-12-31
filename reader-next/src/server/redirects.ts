@@ -22,7 +22,9 @@
  * @feature RTE-015 Torah tracker and notes URLs
  */
 import { SEFARIA_API_ORIGIN } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
 import { isLocalPath } from "~/lib/html/local-path";
+import { fetchTmRandomPath } from "~/lib/text/tm-random";
 
 // No Cache-Control on a permanent redirect, as Django sends none (the cache policy adds Vary; a signed-in reader's is made private)
 const permanent = (location: string) =>
@@ -51,6 +53,11 @@ export function fixedRedirect(pathname: string, method: string): Response | null
 export async function randomLinkRedirect(pathname: string, method: string, fetcher: typeof fetch = fetch): Promise<Response | null | "fallback"> {
   if ((method !== "GET" && method !== "HEAD") || pathname !== "/random/link") return null;
   try {
+    if (textModelApi()) {
+      // the text model's API names the segment as data (src/lib/text/tm-random.ts); the same path as the old Location gives
+      const path = await fetchTmRandomPath(fetcher);
+      return path && isLocalPath(path) ? temporary(path) : "fallback";
+    }
     const r = await fetcher(`${SEFARIA_API_ORIGIN}/api/texts/random`, { redirect: "manual" });
     await r.body?.cancel().catch(() => undefined);
     const loc = r.headers.get("location");

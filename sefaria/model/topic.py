@@ -1,3 +1,4 @@
+import contextlib
 from typing import Optional, Union
 
 import bleach
@@ -196,8 +197,20 @@ class DisjointBookSet:
         return hash((self.collective_title, self.base_cat_path))
 
 
+def _topics_write_unit(label: str):
+    """On Postgres, the unit of work (one transaction) of a topic write that is several record writes on MongoDB: a
+    link with its topic's recount, a topic delete with its cascade, a merge, a slug change (complete-model.md Decided
+    62). Nested saves join it. On MongoDB: nothing."""
+    if not Topic._on_postgres():
+        return contextlib.nullcontext()
+    from text_model.repository.write_unit import write_unit
+
+    return write_unit(label)
+
+
 class Topic(abst.SluggedAbstractMongoRecord, AbstractTitledObject):
     collection = "topics"
+    storage_domain = "topics"
     history_noun = "topic"
     slug_fields = ["slug"]
     title_group = None
@@ -272,6 +285,24 @@ class Topic(abst.SluggedAbstractMongoRecord, AbstractTitledObject):
         if self.__class__ != Topic and not getattr(self, "subclass", False):
             # in a subclass. set appropriate "subclass" attribute
             self.subclass = self.reverse_subclass_map[self.__class__.__name__]
+
+    # Postgres (domain `topics`): TOPIC and its titles, alternative ids and person row, by the topics loader's own
+    # mapper (text_model/repository/write_topics.py; complete-model.md Decided 62).
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_topics import save_topic
+
+        self._id = save_topic(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_topics import delete_topic
+
+        delete_topic(self._id)
+
+    def delete(self, force=False, override_dependencies=False):
+        with _topics_write_unit(f"topic-delete:{getattr(self, 'slug', '')}"):
+            return super().delete(force, override_dependencies)
 
     def _pre_save(self):
         super()._pre_save()
@@ -518,8 +549,15 @@ class Topic(abst.SluggedAbstractMongoRecord, AbstractTitledObject):
         setattr(self, slug_field, new_slug)
         setattr(self, slug_field, self.normalize_slug_field(slug_field))
         DjangoTopic.objects.filter(slug=old_slug).update(slug=new_slug)
-        self.save()  # so that topic with this slug exists when saving links to it
-        self.merge(old_slug)
+        with _topics_write_unit(f"topic-slug:{old_slug}:{getattr(self, slug_field)}"):
+            self.save()  # so that topic with this slug exists when saving links to it
+            self.merge(old_slug)
+            if self._on_postgres() and old_slug:
+                # The links point at the topic's id and followed it, so merge() re-saved none. On MongoDB each
+                # re-saved ref link puts the renamed topic in its link pool of the django_topics mirror (whose pool
+                # rows are keyed by slug): the same here.
+                for pool in (PoolType.LIBRARY.value, PoolType.SHEETS.value):
+                    self.update_after_link_change(pool)
 
     def merge(self, other: Union["Topic", str]) -> None:
         """
@@ -529,6 +567,11 @@ class Topic(abst.SluggedAbstractMongoRecord, AbstractTitledObject):
         :param other: Topic or old slug to migrate from
         :return: None
         """
+        other_slug = other if isinstance(other, str) or other is None else other.slug
+        with _topics_write_unit(f"topic-merge:{other_slug}:{self.slug}"):
+            self._merge(other)
+
+    def _merge(self, other: Union["Topic", str]) -> None:
         from sefaria.system.database import db
 
         if other is None:
@@ -571,7 +614,15 @@ class Topic(abst.SluggedAbstractMongoRecord, AbstractTitledObject):
         )
 
         # indexes
-        for index in IndexSet({"authors": other_slug}):
+        if self._on_postgres():
+            # WORK_AUTHOR points at the topic id: a renamed topic needs nothing, a merged one's works are repointed
+            from text_model.repository.write_topics import repoint_work_authors
+
+            repoint_work_authors(other_slug, self.slug)
+            author_indexes = []
+        else:
+            author_indexes = IndexSet({"authors": other_slug})
+        for index in author_indexes:
             index.authors = [self.slug if author_slug == other_slug else author_slug for author_slug in index.authors]
             props = index._saveable_attrs()
             db.index.replace_one({"title": index.title}, props)
@@ -1059,6 +1110,7 @@ class TopicLinkHelper:
 
 class IntraTopicLink(abst.AbstractMongoRecord):
     collection = TopicLinkHelper.collection
+    storage_domain = "topics"
     required_attrs = TopicLinkHelper.required_attrs + ["fromTopic"]
     optional_attrs = TopicLinkHelper.optional_attrs
     valid_links = []
@@ -1078,6 +1130,19 @@ class IntraTopicLink(abst.AbstractMongoRecord):
 
     def _normalize(self):
         setattr(self, "class", "intraTopic")
+
+    # Postgres (domain `topics`): one TOPIC_LINK row (text_model/repository/write_topics.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_topics import save_intra_link
+
+        self._id = save_intra_link(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_topics import delete_intra_link
+
+        delete_intra_link(self._id)
 
     def _pre_save(self):
         pass
@@ -1179,6 +1244,7 @@ class IntraTopicLink(abst.AbstractMongoRecord):
 
 class RefTopicLink(abst.AbstractMongoRecord):
     collection = TopicLinkHelper.collection
+    storage_domain = "topics"
 
     # is_sheet and expandedRef: defaulted automatically in normalize
     required_attrs = TopicLinkHelper.required_attrs + ["ref", "expandedRefs", "is_sheet"]
@@ -1214,17 +1280,34 @@ class RefTopicLink(abst.AbstractMongoRecord):
     def get_topic(self):
         return Topic().load({"slug": self.toTopic})
 
+    # Postgres (domain `topics`): EXTERNAL_RESOURCE, REF_TOPIC_LINK, RESOURCE_TARGET and descriptions, written as the
+    # loader writes one link; the link and its topic's recount are one unit of work
+    # (text_model/repository/write_topics.py).
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_topics import save_ref_link
+
+        self._id = save_ref_link(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_topics import delete_ref_link
+
+        delete_ref_link(self._id)
+
     def save(self, override_dependencies=False):
-        super().save(override_dependencies)
-        topic = self.get_topic()
-        topic.update_after_link_change(self.get_related_pool())
+        with _topics_write_unit(f"ref-topic-link:{getattr(self, 'toTopic', '')}"):
+            super().save(override_dependencies)
+            topic = self.get_topic()
+            topic.update_after_link_change(self.get_related_pool())
 
     def delete(self, force=False, override_dependencies=False):
-        topic = self.get_topic()
-        pool = self.get_related_pool()
-        super().delete(force, override_dependencies)
-        if topic:
-            topic.update_after_link_change(pool)
+        with _topics_write_unit(f"ref-topic-link-delete:{getattr(self, 'toTopic', '')}"):
+            topic = self.get_topic()
+            pool = self.get_related_pool()
+            super().delete(force, override_dependencies)
+            if topic:
+                topic.update_after_link_change(pool)
 
     def _sanitize(self):
         super()._sanitize()
@@ -1315,12 +1398,10 @@ class TopicLinkSetHelper:
 
     @staticmethod
     def find(query=None, page=0, limit=0, sort=(("_id", 1),), proj=None, record_kwargs=None):
-        from sefaria.system.database import db
-
         record_kwargs = record_kwargs or {}
-        raw_records = (
-            getattr(db, TopicLinkHelper.collection).find(query, proj).sort(sort).skip(page * limit).limit(limit)
-        )
+        # MongoDB, or the Postgres face when the topics domain is served there (text_model/repository/topics.py)
+        collection = RefTopicLink._collection()
+        raw_records = collection.find(query, proj).sort(sort).skip(page * limit).limit(limit)
         return [TopicLinkHelper.init_by_class(r, **record_kwargs) for r in raw_records]
 
 
@@ -1342,6 +1423,7 @@ class RefTopicLinkSet(abst.AbstractMongoSet):
 
 class TopicLinkType(abst.SluggedAbstractMongoRecord):
     collection = "topic_link_types"
+    storage_domain = "topics"
     slug_fields = ["slug", "inverseSlug"]
     required_attrs = ["slug", "inverseSlug", "displayName", "inverseDisplayName"]
     optional_attrs = [
@@ -1375,6 +1457,19 @@ class TopicLinkType(abst.SluggedAbstractMongoRecord):
         attr = f"inverse{attr[0].upper()}{attr[1:]}" if is_inverse else attr
         return getattr(self, attr, default)
 
+    # Postgres (domain `topics`): one TOPIC_LINK_TYPE row (text_model/repository/write_topics.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_topics import save_link_type
+
+        self._id = save_link_type(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_topics import delete_link_type
+
+        delete_link_type(self._id)
+
 
 class TopicLinkTypeSet(abst.AbstractMongoSet):
     recordClass = TopicLinkType
@@ -1382,6 +1477,7 @@ class TopicLinkTypeSet(abst.AbstractMongoSet):
 
 class TopicDataSource(abst.SluggedAbstractMongoRecord):
     collection = "topic_data_sources"
+    storage_domain = "topics"
     slug_fields = ["slug"]
     required_attrs = [
         "slug",
@@ -1392,6 +1488,19 @@ class TopicDataSource(abst.SluggedAbstractMongoRecord):
         "description",
     ]
 
+    # Postgres (domain `topics`): one TOPIC_DATA_SOURCE row (text_model/repository/write_topics.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_topics import save_data_source
+
+        self._id = save_data_source(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_topics import delete_data_source
+
+        delete_data_source(self._id)
+
 
 class TopicDataSourceSet(abst.AbstractMongoSet):
     recordClass = TopicDataSource
@@ -1399,6 +1508,14 @@ class TopicDataSourceSet(abst.AbstractMongoSet):
 
 def process_index_title_change_in_topic_links(indx, **kwargs):
     from sefaria.system.exceptions import InputError
+
+    if Topic._on_postgres():
+        # topic-link targets point at chunks and anchors and follow the work by key (Decided 58); only the targets
+        # kept as written (no text) hold the title (Decided 62)
+        from text_model.repository.write_topics import rename_unresolved_refs
+
+        rename_unresolved_refs(kwargs["old"], kwargs["new"])
+        return
 
     report_progress("Cascading Topic Links from {} to {}".format(kwargs["old"], kwargs["new"]))
 
@@ -1433,7 +1550,17 @@ def process_index_title_change_in_topic_links(indx, **kwargs):
 def process_index_delete_in_topic_links(indx, **kwargs):
     from sefaria.model.text import prepare_index_regex_for_dependency_process
 
-    pattern = prepare_index_regex_for_dependency_process(indx)
+    if Topic._on_postgres():
+        # the links are found through their targets (chunks and anchors of the work, refs kept as written) and
+        # deleted through the model, so their topics are recounted as on MongoDB; write_library.delete_work deletes
+        # any left (Decided 62)
+        from text_model.repository.write_topics import ref_link_ids_of_work
+
+        ids = ref_link_ids_of_work(indx.title)
+        links = list(RefTopicLinkSet({"_id": {"$in": ids}})) if ids else []
+    else:
+        pattern = prepare_index_regex_for_dependency_process(indx)
+        links = RefTopicLinkSet({"ref": {"$regex": pattern}})
     # Delete each matching link independently rather than via the set's bulk loop:
     # RefTopicLink.delete() recomputes the topic's pools/numSources/numSourceSheets, and if one link's
     # topic is itself malformed and fails to save, the set loop would abort and leave the
@@ -1443,7 +1570,7 @@ def process_index_delete_in_topic_links(indx, **kwargs):
     # type/subclass asserts), and SluggedMongoRecordMissingError. Systemic failures (Mongo/
     # Postgres down surface as other exception types) still abort loudly.
     total, failed = 0, 0
-    for link in RefTopicLinkSet({"ref": {"$regex": pattern}}):
+    for link in links:
         total += 1
         try:
             link.delete()

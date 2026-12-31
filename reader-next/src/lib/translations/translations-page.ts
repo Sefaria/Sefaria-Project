@@ -12,10 +12,12 @@ import { refuse } from "~/lib/server-fn/input";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { SEFARIA_API_ORIGIN, apiJson } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
 import { withPolicy } from "~/lib/cache/query-options";
 import { buildCatalog, isCategory, serverCatalogTree, type TocNode } from "~/lib/catalog/toc";
 import { tocObjectByCategories } from "~/lib/library/category-model";
 import { serverTerms, type Terms } from "./terms";
+import { fetchTmTranslations } from "./tm-translations";
 
 export interface Bilingual {
   en: string;
@@ -182,8 +184,9 @@ export function buildTranslationsPage(tree: readonly TocNode[], raw: RawTranslat
   return { slug, sections };
 }
 
-/** `/api/texts/translations/<lang>`. */
+/** `/api/texts/translations/<lang>` (with the text model's API on: `/api/tm/translations/<lang>`, the same texts; tm-translations.ts). */
 export async function fetchTranslations(slug: string, signal?: AbortSignal): Promise<RawTranslations> {
+  if (textModelApi()) return fetchTmTranslations(slug, signal);
   const r = await fetch(`${SEFARIA_API_ORIGIN}/api/texts/translations/${encodeURIComponent(slug)}`, { signal });
   return apiJson<RawTranslations>(r, `Translations ${slug}`);
 }

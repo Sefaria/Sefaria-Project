@@ -396,7 +396,10 @@ def hok_leyisrael(datetime_obj, diaspora=True):
         parasha = parasha.split("-")[0]
         if parasha == "Shmini Atzeret":
             parasha = "V'Zot HaBerachah"
-        parasha_term = Term().load({"category": "Torah Portions", "titles": {"$elemMatch": {"text": parasha}}})
+        # Term `category` is not kept in Postgres (complete-model.md section 2); there the Parasha scheme finds the same
+        # terms for every parasha name of the calendar
+        portion = {"scheme": "Parasha"} if Term._on_postgres() else {"category": "Torah Portions"}
+        parasha_term = Term().load({**portion, "titles": {"$elemMatch": {"text": parasha}}})
         if not parasha_term:
             parasha_term = get_hok_parasha(datetime_obj + datetime.timedelta(7), diaspora=diaspora)
         return parasha_term

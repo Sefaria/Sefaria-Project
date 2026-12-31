@@ -5,11 +5,20 @@ import uuid
 from unittest.mock import MagicMock, patch
 
 import pytest
-from django.contrib.auth.models import User
 
-from sefaria.helper.library_assistant import SETTING_KEY
-from sefaria.model.user_profile import UserProfile
-from sefaria.system.database import db
+from sefaria.tests.parity.harness import apply_text_backend
+
+# Before anything imports sefaria.model: the text storage the tests run on (SEFARIA_TEXT_BACKEND; a no-op when unset).
+apply_text_backend()
+
+from django.contrib.auth.models import User  # noqa: E402
+
+from sefaria.helper.library_assistant import SETTING_KEY  # noqa: E402
+from sefaria.model.user_profile import UserProfile  # noqa: E402
+from sefaria.system.database import db  # noqa: E402
+
+# On Postgres the `text_model` alias stays the loaded library (no test copy): text_model/pytest_real_db.py
+from text_model.pytest_real_db import _text_model_alias_allowed, django_db_setup  # noqa: E402, F401
 
 # These tests assert on and delete Mongo `profiles` documents keyed by the Django
 # user id — but Mongo is not swapped for a test database the way Postgres is. Both

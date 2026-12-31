@@ -4,6 +4,8 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { makeIndexLookup } from "~/lib/connections/links";
 import { linkCountsBySegment, linksQueryOptions } from "~/lib/connections/queries";
+import { countsBySegment, linkCountsQueryOptions } from "~/lib/connections/tm-links";
+import { linksOnTextModel } from "~/lib/connections/tm-links";
 import { focusRule, nextToLoad, sectionsToTrim } from "~/lib/reader/column";
 import type { ReaderSettings } from "~/lib/reader/settings";
 import { passageLabelLanguage } from "~/lib/reader/label-language";
@@ -442,7 +444,11 @@ export function TextColumn(props: TextColumnProps) {
   }, [sections]);
 
   // Connection counts for the dots: one links request per loaded section (cached; fetched after hydration).
-  const linkQueries = useQueries({ queries: sections.map((p) => linksQueryOptions(p.ref)) });
+  // with the text model's APIs on, the counts themselves (`/api/tm/links/<section>/summary`) instead of every link of the section
+  const tm = linksOnTextModel();
+  const rowQueries = useQueries({ queries: tm ? [] : sections.map((p) => linksQueryOptions(p.ref)) });
+  const countQueries = useQueries({ queries: tm ? sections.map((p) => linkCountsQueryOptions(p.ref)) : [] });
+  const linkQueries = tm ? countQueries : rowQueries;
   const filterKey = linkFilter.join("|");
   // One string, not a spread: the number of queries grows with the sections, and React's deps must keep their length.
   const linksUpdatedKey = linkQueries.map((q) => q.dataUpdatedAt).join(",");
@@ -454,11 +460,13 @@ export function TextColumn(props: TextColumnProps) {
     const next = new Map<string, { key: string; counts: Record<string, number> }>();
     sections.forEach((p, i) => {
       const q = linkQueries[i];
-      const links = q?.data;
-      if (!links) return;
+      if (!q?.data) return;
       const key = `${q.dataUpdatedAt}|${filterKey}`;
       const hit = countsCache.current.get(p.ref);
-      const counts = hit && hit.key === key ? hit.counts : linkCountsBySegment(links, filterKey ? filterKey.split("|") : [], makeIndexLookup(undefined, links));
+      const filter = filterKey ? filterKey.split("|") : [];
+      const links = rowQueries[i]?.data;
+      const tmCounts = countQueries[i]?.data;
+      const counts = hit && hit.key === key ? hit.counts : tmCounts ? countsBySegment(tmCounts, filter) : links ? linkCountsBySegment(links, filter, makeIndexLookup(undefined, links)) : {};
       next.set(p.ref, { key, counts });
       out.set(p.ref, counts);
     });

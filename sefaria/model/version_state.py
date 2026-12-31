@@ -61,6 +61,7 @@ class VersionState(abst.AbstractMongoRecord, AbstractSchemaContent):
     """
 
     collection = "vstate"
+    storage_domain = "availability"
 
     required_attrs = [
         "title",  # Index title
@@ -118,6 +119,15 @@ class VersionState(abst.AbstractMongoRecord, AbstractSchemaContent):
         c.update(self.index.contents())
         return c
 
+    def __getattr__(self, name):
+        # Reached only when normal lookup fails. On Postgres `linksCount` is not stored with the state: it is links
+        # data, counted from the link set (the links domain, one count statement on Postgres) when it is first read.
+        if name == "linksCount" and self._on_postgres() and "index" in self.__dict__:
+            value = link.LinkSet(Ref(self.index.title)).count()
+            self.__dict__["linksCount"] = value
+            return value
+        raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
+
     def _load_versions(self):
         for lang in self.langs:
             self._versions[lang] = list(VersionSet({"title": self.index.title, "language": lang}))
@@ -152,8 +162,43 @@ class VersionState(abst.AbstractMongoRecord, AbstractSchemaContent):
         d["toSections"] = d["sections"] = [(s + 1) for s in new_section[:-depth_up]]
         return Ref(_obj=d)
 
+    # Postgres (domain `availability`): the content is derived data, kept right by every write in its unit of work
+    # (work_availability_state, Decided 57/58); what a VersionState save writes is the hand-set flags (WORK columns),
+    # and the save recomputes the stored state in the same unit.
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.library_docs import synthetic_id
+        from text_model.repository.write_library import write_state_flags
+
+        work_id = write_state_flags(self.index.title, self.flags or {})
+        if work_id is not None:
+            self._id = synthetic_id("vstate", work_id)
+        self._reload_postgres_state()
+
+    def _delete_postgres(self):
+        # derived data: nothing is stored apart from the work's flags, which a delete-and-recreate keeps
+        pass
+
+    def _reload_postgres_state(self):
+        """The stored state the save just wrote (content, first section), so this object shows what a load returns."""
+        from text_model.repository.availability import state_documents
+
+        found = state_documents([self.index.title], {"content": 1, "first_section_ref": 1})
+        if found:
+            self.content = found[0].get("content")
+            self.first_section_ref = found[0].get("first_section_ref")
+
     def refresh(self):
         if self.is_new_state:  # refresh done on init
+            return
+        if self._on_postgres():
+            # recomputed from the text by the save (VersionState's own code over Postgres' counts)
+            self.save()
+            if USE_VARNISH:
+                from sefaria.system.varnish.wrapper import invalidate_counts
+
+                invalidate_counts(self.index)
             return
         self.content = self.index.nodes.visit_content(self._content_node_visitor, self.content)
         self.index.nodes.visit_structure(self._aggregate_structure_state, self)
@@ -461,6 +506,132 @@ class StateNode:
         return en[unit]
 
 
+class _PostgresStateBuilder(VersionState):
+    """Runs VersionState's own computations on per-segment counts read from Postgres (text_model.repository.
+    availability), so only the counting differs from the MongoDB state: nothing is loaded or saved."""
+
+    def __init__(self, index, counts):  # noqa: D107 -- no AbstractMongoRecord init: nothing is loaded
+        self.index = index
+        self._counts = counts
+        self.flags = {}
+        self.content = {}
+
+    def _node_count(self, snode, lang="en"):
+        return JaggedIntArray(self._counts.array(snode, lang))
+
+
+class _NoCounts:
+    @staticmethod
+    def array(snode, lang):
+        return []
+
+
+def empty_state_content(index):
+    """The state content of an index without any version (VersionState's own computation over no versions)."""
+    builder = _PostgresStateBuilder(index, _NoCounts())
+    builder.content = index.nodes.visit_content(builder._content_node_visitor, index.nodes.create_content(lambda n: {}))
+    index.nodes.visit_structure(builder._aggregate_structure_state, builder)
+    return builder.content
+
+
+def _available_texts_only(reader, index, layout, content_paths):
+    """The navigation hint (`Ref.get_state_ja`: `content.<leaf keys>.<_lang>.availableTexts`) without computing the
+    rest of the leaf state: `_all` is the per-segment sum of both buckets, a bucket is padded with the zeros of
+    `_all` (as `_content_node_visitor` does). None when the projection asks for anything else."""
+    from text_model.repository.availability import count_array, segment_counts
+    from text_model.repository.text_content import raw_indices
+
+    wanted = []
+    for path in content_paths:
+        if len(path) < 2 or path[-1] != "availableTexts" or path[-2] not in ("_all", "_en", "_he"):
+            return None
+        node = layout.node_for_path(path[:-2])
+        if node is None or node.kind != "jagged_array":
+            return None
+        wanted.append((tuple(path[:-2]), path[-2], node))
+    counts = segment_counts(reader, list({n.node_id for _, _, n in wanted}))
+    content = {}
+    for keys, lang, node in wanted:
+        rows = [(raw_indices(a, node.offsets), ltr, rtl) for a, ltr, rtl in counts.get(node.node_id, [])]
+        all_ja = JaggedIntArray(count_array([(r, ltr + rtl) for r, ltr, rtl in rows], node.depth))
+        if lang == "_all":
+            value = all_ja.array()
+        else:
+            pick = 1 if lang == "_en" else 2
+            own = JaggedIntArray(count_array([(r[0], r[pick]) for r in rows if r[pick]], node.depth))
+            value = (own + all_ja.zero_mask()).array()
+        cur = content
+        for key in keys:
+            cur = cur.setdefault(key, {})
+        cur.setdefault(lang, {})["availableTexts"] = value
+    return content
+
+
+def postgres_state_content(reader, index, layout, content_paths=None, with_first_section_ref=False):
+    """(content, first_section_ref) of a state document built from Postgres. `content_paths` (key paths below
+    `content`, from a projection) restricts the counting to the nodes they name; None counts every leaf."""
+    from text_model.repository.availability import NodeCounts, first_placements, first_section_ref_from, segment_counts
+
+    lang_keys = {"_en", "_he", "_all"}
+    if content_paths and not with_first_section_ref:
+        fast = _available_texts_only(reader, index, layout, content_paths)
+        if fast is not None:
+            return fast, None
+    targets = []  # schema nodes whose subtree is wanted
+    if content_paths is None:
+        targets = [index.nodes]
+    else:
+        for path in content_paths:
+            keys = []
+            for part in path:
+                if part in lang_keys:
+                    break
+                keys.append(part)
+            node = index.nodes
+            try:
+                for key in keys:
+                    node = next(c for c in node.concrete_children() if c.key == key)
+            except StopIteration:
+                continue
+            if all(t is not node for t in targets):
+                targets.append(node)
+    if any(t is index.nodes for t in targets):
+        targets = [index.nodes]
+    paths = set()
+    for t in targets:
+        for leaf in [t] if not t.children else t.get_leaf_nodes():
+            if not leaf.is_virtual:
+                paths.add(tuple(leaf.version_address()))
+    node_ids = [n.node_id for n in layout.jagged_nodes() if n.path in paths]
+    builder = _PostgresStateBuilder(index, NodeCounts(layout, segment_counts(reader, node_ids)))
+    content = {}
+    for target in targets:
+        if target is index.nodes:
+            content = index.nodes.create_content(lambda n: {})
+            content = index.nodes.visit_content(builder._content_node_visitor, content)
+            builder.content = content
+            index.nodes.visit_structure(builder._aggregate_structure_state, builder)
+            break
+        sub = target.create_content(lambda n: {})
+        sub = target.visit_content(builder._content_node_visitor, sub)
+        cur = content
+        address = target.version_address()
+        for key in address[:-1]:
+            cur = cur.setdefault(key, {})
+        cur[address[-1]] = sub
+        builder.content = content
+        target.visit_structure(builder._aggregate_structure_state, builder)
+    first = None
+    if with_first_section_ref:
+        if targets == [index.nodes]:
+            fsr = builder._first_section_ref()
+            first = fsr.normal() if fsr else None
+        else:
+            hit = first_placements(reader, [layout.work_id]).get(layout.work_id)
+            first = first_section_ref_from(index, *hit) if hit else None
+    return content, first
+
+
 def refresh_all_states():
     indices = IndexSet()
 
@@ -475,6 +646,8 @@ def refresh_all_states():
 
 
 def process_index_delete_in_version_state(indx, **kwargs):
+    if VersionState._on_postgres():
+        return  # the stored state goes with the work (ON DELETE CASCADE)
     from sefaria.system.database import db
 
     db.vstate.delete_one({"title": indx.title})

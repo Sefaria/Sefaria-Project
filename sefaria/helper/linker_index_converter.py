@@ -484,9 +484,13 @@ class LinkerIndexConverter:
         self.save_index()
 
     def save_index(self):
-        if self.fast_unsafe_saving:
+        if self.fast_unsafe_saving and not Index._on_postgres():
+            # (on Postgres an index is saved through the model: the write path has no raw document to replace, and
+            # `override_dependencies` skips the cascades this flag exists to avoid)
             props = self.index._saveable_attrs()
             db.index.replace_one({"_id": self.index._id}, props, upsert=True)
+        elif self.fast_unsafe_saving:
+            self.index.save(override_dependencies=True)
         else:
             self.index.save()
 

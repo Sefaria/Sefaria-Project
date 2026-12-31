@@ -141,6 +141,11 @@ export interface TextPassage {
   availableVersions: VersionMeta[];
   segments: Segment[];
   warnings: unknown[];
+  /**
+   * The book's first corpus (what version preferences are kept per), or null when it has none. Only an answer of the text model's
+   * passage API carries it (src/lib/text/tm-passage.ts); undefined means "ask the index for it", as before.
+   */
+  corpus?: string | null;
 }
 
 const stripText = <T extends RawVersion>({ text: _t, ...meta }: T): VersionMeta => meta;

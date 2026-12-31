@@ -69,6 +69,8 @@ export interface PublicConfig {
   assistant: AssistantEnv;
   /** The social surface's deployment (src/lib/surfaces); absent = no surface even with its lab on. */
   social?: SocialEnv;
+  /** PUBLIC_TEXT_MODEL_API=1: reads of the moved domains go to the relational text model's APIs (`/api/tm/`, src/lib/api/tm.ts). */
+  textModelApi?: boolean;
 }
 
 /** Where the social surface comes from and what it is told (PUBLIC_SOCIAL_*: see the header). */
@@ -195,6 +197,7 @@ export const PUBLIC_CONFIG: PublicConfig = isServer
         origin: `sefaria-${env("SENTRY_ENVIRONMENT") || "local"}`,
       },
       social: isServer && typeof process !== "undefined" ? socialEnvFrom(process.env) : undefined,
+      textModelApi: /^(1|true|yes)$/i.test(env("PUBLIC_TEXT_MODEL_API") ?? "") || undefined,
     }
   : {
       apiOrigin: window.__SEFARIA_CONFIG__?.apiOrigin ?? DEFAULT_ORIGIN,
@@ -211,6 +214,7 @@ export const PUBLIC_CONFIG: PublicConfig = isServer
       errorSampleRate: window.__SEFARIA_CONFIG__?.errorSampleRate,
       assistant: { apiBaseUrl: DEFAULT_ASSISTANT_API, version: null, useLocalScript: false, origin: "sefaria-local", ...window.__SEFARIA_CONFIG__?.assistant },
       social: window.__SEFARIA_CONFIG__?.social,
+      textModelApi: window.__SEFARIA_CONFIG__?.textModelApi,
     };
 
 /** The API origin for this side: the internal one on the server, the public one in the browser. */

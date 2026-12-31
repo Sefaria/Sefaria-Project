@@ -12,6 +12,7 @@ from sefaria.client.util import jsonResponse
 from sefaria.model import *
 from sefaria.model.text_request_adapter import TextRequestAdapter
 from sefaria.system.exceptions import ComplexBookLevelRefError, DictionaryEntryNotFoundError, InputError
+from text_model.backend import shares_lookups
 
 from .api_warnings import *
 
@@ -31,6 +32,7 @@ class StaffRequiredMixin:
 class Text(View):
     RETURN_FORMATS = ["default", "wrap_all_entities", "text_only", "strip_only_footnotes"]
 
+    @method_decorator(shares_lookups)
     def dispatch(self, request, *args, **kwargs):
         try:
             self.oref = Ref.instantiate_ref_with_legacy_parse_fallback(kwargs["tref"], fallback_to_partial_match=False)

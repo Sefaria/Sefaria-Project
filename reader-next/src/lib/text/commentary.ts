@@ -14,6 +14,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { index } from "@vendor/sefaria-toolkit/client/runtime";
 import { getSefariaClient, unwrap } from "~/lib/api/client";
+import { textModelApi } from "~/lib/api/tm";
+import { fetchTmBookMeta, metaFromTm } from "~/lib/book/tm-book";
 import { withPolicy } from "~/lib/cache/query-options";
 import { parseHumanRef, toHumanRef } from "~/lib/ref/url";
 
@@ -63,6 +65,8 @@ export const indexMetaQueryOptions = (title: string) =>
     ...withPolicy("catalog", {
       queryKey: ["catalog", "index", title] as const,
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CommentaryMeta> => {
+        // the text model answers with only the fields read, from memory (src/lib/book/tm-book.ts)
+        if (textModelApi()) return metaFromTm(await fetchTmBookMeta(title, signal));
         const r = await index.getV2Index({ client: getSefariaClient(), path: { index_title: title }, signal });
         return unwrap(r, `Index ${title}`) as unknown as CommentaryMeta;
       },

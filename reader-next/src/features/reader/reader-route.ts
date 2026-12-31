@@ -14,7 +14,7 @@ import { panelOrder, updatePanel } from "~/lib/workspace/ops";
 import type { PanelId, TextPanelState, Workspace } from "~/lib/workspace/types";
 import { decodeWorkspace, versionApiToParam, type RawSearch } from "~/lib/workspace/url";
 import { decodeVtitle } from "~/lib/reader/url-state";
-import type { VersionMeta } from "~/lib/text/model";
+import type { TextPassage, VersionMeta } from "~/lib/text/model";
 
 /** What one text panel needs to render, from the library cache the loader filled. */
 export interface ReaderRouteData {
@@ -103,6 +103,11 @@ async function loadTextPanel(
       throw e;
     }
   };
+  // The book's corpus: on the passage itself when the text model's API answered (src/lib/text/tm-passage.ts), else from the index.
+  const corpusOf = (p: TextPassage): Promise<string | undefined> =>
+    p.corpus !== undefined
+      ? Promise.resolve(p.corpus ?? undefined)
+      : queryClient.ensureQueryData({ ...indexMetaQueryOptions(p.indexTitle), revalidateIfStale: true }).then((m) => m.corpora?.[0], () => undefined);
   let versions = panel.versions;
   let result = await load(versions);
 
@@ -124,7 +129,7 @@ async function loadTextPanel(
     const first = result.sections[0]!;
     let corpus: string | undefined;
     if (Object.keys(prefs.byCorpus).length) {
-      corpus = await queryClient.ensureQueryData({ ...indexMetaQueryOptions(first.indexTitle), revalidateIfStale: true }).then((m) => m.corpora?.[0], () => undefined);
+      corpus = await corpusOf(first);
     }
     const resolved = resolveTranslation({ explicit: versions.translation, corpus, prefs, available: first.availableVersions });
     const showing = first.translationVersion ? toApiVersion(first.translationVersion) : undefined;
@@ -133,7 +138,7 @@ async function loadTextPanel(
       result = await load(versions);
     }
   }
-  const corpus = await queryClient.ensureQueryData({ ...indexMetaQueryOptions(result.sections[0]!.indexTitle), revalidateIfStale: true }).then((m) => m.corpora?.[0], () => undefined);
+  const corpus = await corpusOf(result.sections[0]!);
   const prev = result.sections[0]!.prev;
   const next = result.sections.at(-1)!.next;
   return {

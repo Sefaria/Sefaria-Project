@@ -14,6 +14,7 @@
  */
 import { hebrewTerm, sectionLabel, type Bilingual } from "./labels";
 import { refContains, splitSpanningRefNaive, zoomOutRef } from "./refs";
+import { tocStructuresFromTm, type TmToc } from "./tm-toc";
 
 /** The slice of an index record the table of contents reads. Loose on purpose: the record is a union of node types. */
 export interface TocNodeRecord {
@@ -45,6 +46,11 @@ export interface TocIndexRecord {
   default_struct?: string;
   exclude_structs?: string[];
   categories?: string[];
+  /**
+   * The table of contents already resolved by the text model's API (`GET /api/tm/book/<title>`, src/lib/book/tm-book.ts). When a
+   * record carries it, {@link tocStructures} lays that out and reads nothing else of the record but its title.
+   */
+  tmToc?: TmToc;
 }
 
 export interface TocLink {
@@ -278,10 +284,12 @@ function schemaItems(schema: TocNodeRecord, refPath: string, ctx: Ctx, id: strin
 }
 
 const TORAH_BOOKS = ["Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy"];
-export const isTorahBook = (rec: TocIndexRecord): boolean => TORAH_BOOKS.includes(rec.title) && !!rec.alts?.["Parasha"];
+export const isTorahBook = (rec: TocIndexRecord): boolean =>
+  TORAH_BOOKS.includes(rec.title) && (!!rec.alts?.["Parasha"] || !!rec.tmToc?.structures.some((s) => s.key === "Parasha"));
 
 /** The structures a reader can switch between, in the old order: the default one first, then the others. */
 export function tocStructures(rec: TocIndexRecord, current: Current = {}): TocStructure[] {
+  if (rec.tmToc) return tocStructuresFromTm(rec.tmToc, rec.title, current);
   const ctx: Ctx = { current };
   const alts = rec.alts ?? {};
   const excluded = new Set(rec.exclude_structs ?? []);

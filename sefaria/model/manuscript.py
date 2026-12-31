@@ -4,7 +4,6 @@ import structlog
 
 from sefaria.model.abstract import AbstractMongoRecord, AbstractMongoSet, SluggedAbstractMongoRecord
 from sefaria.model.text import Ref
-from sefaria.system.database import db
 from sefaria.system.exceptions import DuplicateRecordError, InputError, ManuscriptError
 from sefaria.system.progress_context import report_progress
 
@@ -16,6 +15,7 @@ class Manuscript(SluggedAbstractMongoRecord):
     track_pkeys = True
 
     collection = "manuscripts"
+    storage_domain = "topics"  # external resources are part of slice 6 (text_model/repository/resources.py)
     required_attrs = [
         "slug",  # unique, derived from title.
         "title",
@@ -26,6 +26,19 @@ class Manuscript(SluggedAbstractMongoRecord):
     ]
     optional_attrs = ["license"]
 
+    # Postgres (domain `topics`): MANUSCRIPT (text_model/repository/write_resources.py)
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_resources import save_manuscript
+
+        self._id = save_manuscript(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_resources import delete_manuscript
+
+        delete_manuscript(self._id)
+
     def normalize_slug_field(self, slug_field: str) -> str:
         """
         Duplicates are forbidden for Manuscript slugs. Character normalization only, duplicates raise
@@ -35,7 +48,7 @@ class Manuscript(SluggedAbstractMongoRecord):
         """
         slug = self.normalize_slug(slug_field)
         mongo_id = getattr(self, "_id", None)
-        duplicate = getattr(db, self.collection).find_one({"slug": slug, "_id": {"$ne": mongo_id}})
+        duplicate = self._collection().find_one({"slug": slug, "_id": {"$ne": mongo_id}})
         if duplicate:
             raise DuplicateRecordError(f"Record with the title {slug_field} already exists")
 
@@ -54,6 +67,7 @@ class ManuscriptSet(AbstractMongoSet):
 
 class ManuscriptPage(AbstractMongoRecord):
     collection = "manuscript_pages"
+    storage_domain = "topics"  # external resources are part of slice 6 (text_model/repository/resources.py)
     required_attrs = [
         "manuscript_slug",
         "page_id",  # manuscript_slug & page_id must be unique
@@ -67,6 +81,20 @@ class ManuscriptPage(AbstractMongoRecord):
         self.contained_refs = []  # an empty list is a valid value
         self.expanded_refs = []
         super().__init__(attrs)
+
+    # Postgres (domain `topics`): EXTERNAL_RESOURCE, MANUSCRIPT_PAGE, RESOURCE_TARGET
+    # (text_model/repository/write_resources.py); `expanded_refs` is computed from the targets on read
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_resources import save_manuscript_page
+
+        self._id = save_manuscript_page(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_resources import delete_resource
+
+        delete_resource(self._id, "manuscript_page")
 
     def _pre_save(self):
         self.expanded_refs = list(set(self.expanded_refs))  # clear out duplicates
@@ -168,7 +196,13 @@ class ManuscriptPageSet(AbstractMongoSet):
 
     @classmethod
     def load_by_ref(cls, oref):
-        return cls({"$or": cls.expanded_ref_query_for_ref(oref)}, hint="expanded_refs_1")
+        query = {"$or": cls.expanded_ref_query_for_ref(oref)}
+        if ManuscriptPage._on_postgres():
+            # Postgres finds the pages through their targets (text_model/repository/resources.py); no index hint
+            from text_model.repository.resources import RefTargetQuery
+
+            return cls(RefTargetQuery(query, oref))
+        return cls(query, hint="expanded_refs_1")
 
     @classmethod
     def load_set_for_client(cls, tref: str):
@@ -213,6 +247,8 @@ class ManuscriptPageSet(AbstractMongoSet):
 def process_index_title_change_in_manuscript_links(indx, **kwargs):
     from sefaria.system.exceptions import InputError
 
+    if ManuscriptPage._on_postgres():
+        return  # manuscript-page targets point at chunks and anchors: they follow the work by key (Decided 58)
     report_progress("Cascading ManuscriptPage from {} to {}".format(kwargs["old"], kwargs["new"]))
 
     # ensure that the regex library we're using here is the same regex library being used in `Ref.regex`
@@ -240,6 +276,8 @@ def process_index_title_change_in_manuscript_links(indx, **kwargs):
 
 
 def process_slug_change_in_manuscript(man, **kwargs):
+    if ManuscriptPage._on_postgres():
+        return  # pages point at the manuscript's id: they follow the new slug by key (complete-model.md Decided 63)
     ManuscriptPageSet({"manuscript_slug": kwargs["old"]}).update({"manuscript_slug": kwargs["new"]})
 
 

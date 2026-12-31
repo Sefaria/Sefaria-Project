@@ -224,6 +224,14 @@ def _flush_phase():
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_collection_modifyitems(session, config, items):
+    # The write-path characterization tests (wp_*_test.py, see sefaria/model/tests/write_path_support.py) need a real
+    # store: mongomock lacks what they exercise (array filters, unique indexes), and their writes change library state
+    # later tests read. Skipped on the mock (CI); run them against a local MongoDB or the text model's Postgres.
+    if _MOCK_MONGO_ENABLED:
+        skip_write_path = pytest.mark.skip(reason="write-path characterization needs a real store, not mongomock")
+        for item in items:
+            if item.path.name.startswith("wp_") and item.path.name.endswith("_test.py"):
+                item.add_marker(skip_write_path)
     if not _recording_enabled():
         yield
         return
@@ -486,6 +494,14 @@ def _seed_mock_mongo(request):
 # test, or from one test's fixture data, is never read by another.
 _LOCMEM_CACHE_ALIASES = []
 
+from sefaria.tests.parity.harness import apply_text_backend
+
+# Before anything imports sefaria.model (the patch below does): the library singleton loads its maps from the text
+# storage selected here (SEFARIA_TEXT_BACKEND, for the parity suites; a no-op when unset).
+apply_text_backend()
+
+# On Postgres the `text_model` alias stays the loaded library (no test copy): text_model/pytest_real_db.py
+from text_model.pytest_real_db import _text_model_alias_allowed, django_db_setup  # noqa: E402, F401
 
 mock_topics_pool = {
     "sheets_topic_only": ["sheets", "general_en", "torah_tab"],

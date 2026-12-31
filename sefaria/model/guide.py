@@ -124,6 +124,7 @@ class Guide(abst.AbstractMongoRecord):
     """
 
     collection = "guide"
+    storage_domain = "topics"  # external resources are part of slice 6 (text_model/repository/resources.py)
     required_attrs = [
         "ref",  # May be section level, segment level, or ranged segment level.
         "expanded_refs",  # list of segment level refs
@@ -133,6 +134,20 @@ class Guide(abst.AbstractMongoRecord):
     def __init__(self, attrs=None):
         self.expanded_refs = []
         super().__init__(attrs)
+
+    # Postgres (domain `topics`): EXTERNAL_RESOURCE, GUIDE, RESOURCE_TARGET (text_model/repository/write_resources.py);
+    # `expanded_refs` is computed from the anchor target on read
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_resources import save_guide
+
+        self._id = save_guide(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_resources import delete_resource
+
+        delete_resource(self._id, "guide")
 
     def _normalize(self):
         self.ref = Ref(self.ref).normal()

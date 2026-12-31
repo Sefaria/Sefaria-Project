@@ -14,6 +14,7 @@ class Passage(abst.AbstractMongoRecord, MatchTemplateMixin):
     """
 
     collection = "passage"
+    storage_domain = "topics"  # external resources are part of slice 6 (text_model/repository/resources.py)
 
     required_attrs = [
         "full_ref",  # ""
@@ -27,6 +28,20 @@ class Passage(abst.AbstractMongoRecord, MatchTemplateMixin):
     ]
 
     possible_types = ["Mishnah", "Sugya", "passage", "biblical-story"]
+
+    # Postgres (domain `topics`): PASSAGE, ANCHOR, MATCH_TEMPLATE (text_model/repository/write_resources.py); `ref_list`
+    # is computed from the anchor on read, `same_as` is not stored
+    postgres_writes = True
+
+    def _write_postgres(self, is_new_obj):
+        from text_model.repository.write_resources import save_passage
+
+        self._id = save_passage(self, is_new_obj)
+
+    def _delete_postgres(self):
+        from text_model.repository.write_resources import delete_passage
+
+        delete_passage(self._id)
 
     @classmethod
     def containing_segment(cls, ref):

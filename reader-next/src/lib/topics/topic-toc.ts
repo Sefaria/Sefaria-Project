@@ -8,6 +8,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { SEFARIA_API_ORIGIN, apiJson } from "~/lib/api/client";
 import { withPolicy } from "~/lib/cache/query-options";
+import { textModelApi, tmGet } from "~/lib/api/tm";
 
 export interface TopicTocNode {
   slug: string;
@@ -47,6 +48,8 @@ export const topicTocQueryOptions = () =>
     ...withPolicy("catalog", {
       queryKey: ["catalog", "topic-toc"] as const,
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<TopicTocNode[]> => {
+        // the text model's read: the same tree with the fields the reader reads
+        if (textModelApi()) return (await tmGet<{ toc: TopicTocNode[] }>("topics/toc", {}, { signal })).toc;
         const r = await fetch(`${SEFARIA_API_ORIGIN}/api/topics-toc`, { signal });
         // a backend without the endpoint is an error (not retried, not kept), not an empty list kept on disk for 30 days — which hid
         // the endpoint for a month once the backend gained it; callers read the data as optional

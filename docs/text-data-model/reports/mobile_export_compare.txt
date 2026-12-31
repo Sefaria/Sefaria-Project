@@ -1,0 +1,62 @@
+files: 706 706 only mongo: [] only postgres: []
+identical files: 638 differing files: 68
+  8574  .links[][].sourceHeRef
+          e.g. Horayot 10a.metadata.json .links[0][0].sourceHeRef
+            mongo:    'חדושי הלכות על הוריות י׳ א:א׳'
+            postgres: 'מילון בן־יהודה, כֹּל I א׳'
+  8574  .links[][].sourceRef
+          e.g. Horayot 10a.metadata.json .links[0][0].sourceRef
+            mongo:    'Chidushei Halachot on Horayot 10a:1'
+            postgres: 'Ben Yehuda Dictionary, כֹּל I 1'
+  4046  .links[][].category
+          e.g. Horayot 10a.metadata.json .links[0][3].category
+            mongo:    <absent>
+            postgres: 'Quoting Commentary'
+  3728  .links[][].sourceHasEn
+          e.g. Horayot 10a.metadata.json .links[0][3].sourceHasEn
+            mongo:    <absent>
+            postgres: True
+   526  .links[][len]
+          e.g. Horayot 10a.metadata.json .links[0][len]
+            mongo:    7
+            postgres: 25
+    11  []
+          e.g. Horayot 10a.12c701b0.en.json [0]
+            mongo:    '  '
+            postgres: ''
+     5  .sections.<ref>.links[][].sourceHeRef
+          e.g. Rashi on Ruth 1.metadata.json .sections.Rashi on Ruth 1:13.links[0][0].sourceHeRef
+            mongo:    'תהילים קמ״ו'
+            postgres: 'תהילים קמ״ו:א׳-י׳'
+     5  .sections.<ref>.links[][].sourceRef
+          e.g. Rashi on Ruth 1.metadata.json .sections.Rashi on Ruth 1:13.links[0][0].sourceRef
+            mongo:    'Psalms 146'
+            postgres: 'Psalms 146:1-10'
+     4  .versions[].versionSource
+          e.g. Pesach Haggadah_index.json .versions[1].versionSource
+            mongo:    <absent>
+            postgres: None
+     2  .order[len]
+          e.g. Horayot_index.json .order[len]
+            mongo:    2
+            postgres: 1
+     1  .authors
+          e.g. BDB Aramaic_index.json .authors
+            mongo:    <absent>
+            postgres: []
+     1  .sections.<ref>.links[][].sourceHasEn
+          e.g. Rashi on Ruth 1.metadata.json .sections.Rashi on Ruth 1:3.links[0][2].sourceHasEn
+            mongo:    True
+            postgres: <absent>
+     1  .sections.<ref>
+          e.g. Rashi on Ruth 4.metadata.json .sections.Rashi on Ruth 4:19
+            mongo:    {'ref': 'Rashi on Ruth 4:19', 'heRef': 'רש"י על רות ד׳:י״ט', 'indexTitle': 'Rashi on Ruth', 'heTitle': 'רש"י על רות', 's
+            postgres: <absent>
+     1  .schema.content_counts[][len]
+          e.g. Rashi on Ruth_index.json .schema.content_counts[3][len]
+            mongo:    19
+            postgres: 18
+order-only differences (lists compared as sets):
+   665  .links[] (order)
+    70  .versions (order)
+    31  .sections.<ref>.links[] (order)
