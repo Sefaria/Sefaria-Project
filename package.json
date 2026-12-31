@@ -167,7 +167,7 @@
     "@mozilla/readability": "^0.4.1",
     "@storybook/addon-docs": "10.0.2",
     "@storybook/react-vite": "10.0.2",
-    "@types/node": "^22.15.2",
+    "@types/node": "^24.19.4",
     "babel-loader": "^8.0.6",
     "babel-plugin-transform-remove-console": "^6.8.0",
     "babel-watch": "^2.0.0",

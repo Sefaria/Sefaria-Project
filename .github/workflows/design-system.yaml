@@ -38,6 +38,11 @@ jobs:
           ref: master
           persist-credentials: false
 
+      # Before the version check below, which runs node.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
       # Skip a late or re-run event for a release that isn't newer than both master's version and the
       # one an open update PR already holds: the update PR only ever moves forward.
       - name: Is it newer than master's and the update PR's version?
@@ -60,11 +65,6 @@ jobs:
             fi
           done
           echo "update=$update" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-node@v4
-        if: steps.newer.outputs.update == 'true'
-        with:
-          node-version: 22
 
       - name: Update to the release
         if: steps.newer.outputs.update == 'true'

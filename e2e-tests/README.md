@@ -80,7 +80,7 @@ If step 4 is green, you're set up. If it isn't, jump to [Troubleshooting](#troub
 
 ### Prerequisites
 
-- **Node.js** — there is no `engines` pin in the root `package.json`; use the version the team currently runs (an active LTS, Node 18+). `@types/node` targets v22.
+- **Node.js** — use the version in `.nvmrc` (`nvm use`).
 - `npm install` at the **repo root** (the Playwright config and `node_modules` live there, not under `e2e-tests/`).
 - `npx playwright install` once to fetch Chromium, Firefox, and WebKit binaries.
 
