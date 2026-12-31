@@ -146,6 +146,7 @@ class LexiconEntry(abst.AbstractMongoRecord):
         'occurrences',
         'translations',  # {lang: {attr: value}} for attrs in TRANSLATABLE_ATTRS, each shaped like the entry's own attr
     ]
+    is_translation = False  # True only on the unsaved entries made by get_translation()
     # The attrs that hold prose in the dictionary's own language. Everything else (headwords, rid,
     # siblings...) is shared between the original entry and its translations.
     TRANSLATABLE_ATTRS = ("content", "notes", "derivatives", "language_code", "language_reference")
@@ -308,7 +309,9 @@ class LexiconEntry(abst.AbstractMongoRecord):
             return None
         attrs = {attr: getattr(self, attr) for attr in self.required_attrs + self.optional_attrs
                  if hasattr(self, attr) and attr not in self.TRANSLATABLE_ATTRS and attr != 'translations'}
-        return self.__class__({**attrs, **translation})
+        entry = self.__class__({**attrs, **translation})
+        entry.is_translation = True
+        return entry
 
     def factory(self, lexicon_name):
         pass
@@ -440,6 +443,9 @@ class JastrowDictionaryEntry(DictionaryEntry):
                     line += txt
             line += ', '
         line = line[:-2]
+        if self.is_translation:
+            # In a Hebrew definition the script doesn't set the headword apart, so mark it as HebrewDictionaryEntry does.
+            line = re.sub(r'(<strong dir="rtl">)(.*?)(</strong>)', r'\1<big>\2</big>\3', line) + '\xa0\xa0'
         return line
 
 

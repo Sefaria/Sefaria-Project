@@ -689,6 +689,11 @@ class Test_Bilingual_Lexicon(object):
         assert "<b>בדיקה</b>" in he and "test" not in he and "ז׳" in he
         assert "<i>test</i>" in en and "בדיקה</b>" not in en
 
+    def test_headword_is_big_only_in_translation(self, bilingual):
+        assert bilingual.get_translation("he").as_strings()[0].startswith(
+            f'<strong dir="rtl"><big>{self.translated}</big></strong>\xa0\xa0')
+        assert bilingual.as_strings()[0].startswith(f'<strong dir="rtl">{self.translated}</strong>')
+
     def test_untranslated_entry_has_only_the_original(self, bilingual):
         oref = Ref(f"Jastrow, {self.untranslated}")
         assert [v.versionTitle for v in oref.versionset()] == ["London, Luzac, 1903"]
