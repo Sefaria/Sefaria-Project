@@ -222,6 +222,11 @@ class ResolvedRef(AbstractResolvedEntity, abst.Cloneable):
         while curr_end > raw_end and curr_span.doc.text[curr_end - 1] in ",;.:([ ":
             curr_end -= 1
 
+        # DH words are whitespace-delimited, so the last one can carry the punctuation that follows the citation.
+        _, raw_end = curr_span.range
+        while curr_end > raw_end and curr_span.doc.text[curr_end - 1] in ",;.:([ ":
+            curr_end -= 1
+
         return curr_span.doc.subspan(slice(curr_start, curr_end))
 
     def remap_matched_dh_spans(
