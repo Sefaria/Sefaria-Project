@@ -1,8 +1,8 @@
-# coding=utf-8
 from urllib.parse import urlparse
+
 import regex as re
 
-from sefaria.system.cache import in_memory_cache
+from sefaria.system.cache import gen_cache
 from sefaria.system.database import db
 
 
@@ -10,16 +10,19 @@ def domain_for_url(url):
     return urlparse(url).netloc
 
 
-def get_website_cache():
-    sites = in_memory_cache.get("websites_data")
-    if sites in [None, []]:
-        sites = []
-        for site in db.websites.find({}):
-            site.pop("_id", None)
-            sites.append(site)
-        in_memory_cache.set("websites_data", sites)
-        return sites
+def _refresh_website_cache():
+    sites = []
+    for site in db.websites.find({}):
+        site.pop("_id", None)
+        sites.append(site)
     return sites
+
+
+gen_cache.register("websites_data", _refresh_website_cache)
+
+
+def get_website_cache():
+    return gen_cache.get("websites_data")
 
 
 def site_data_for_domain(domain):
@@ -29,6 +32,28 @@ def site_data_for_domain(domain):
             if site_domain == domain or domain.endswith("." + site_domain):
                 return site
     return None
+
+
+# MediaWiki params whose page shows different text from the current page: an old revision, a diff,
+# an edit/history view or a search. URLs with them are left alone so `bad_urls` can exclude them.
+# `amp;` catches params escaped as `&amp;`.
+_MEDIAWIKI_OTHER_CONTENT_PARAMS = re.compile(r"[?&](amp;)?(oldid|diff|action|search)=")
+_MEDIAWIKI_TITLE_PARAM = re.compile(r"[?&](amp;)?title=([^&#]+)")
+
+
+def mediawiki_title_only(url):
+    """
+    Reduces a MediaWiki `index.php?title=X&...` URL to `index.php?title=X`, so mobile, printable and
+    tracking-param views of a page are one record. URLs for revisions, diffs, edit/history views and
+    searches are returned unchanged, since their text differs from the current page.
+    """
+    if "?" not in url or _MEDIAWIKI_OTHER_CONTENT_PARAMS.search(url):
+        return url
+    title_match = _MEDIAWIKI_TITLE_PARAM.search(url)
+    if not title_match:
+        return url
+    base = url.split("?", 1)[0]
+    return f"{base}?title={title_match.group(2)}"
 
 
 def normalize_url(url):
@@ -41,7 +66,8 @@ def normalize_url(url):
         "remove www": lambda u: re.sub(r"^(https?://)?www\.", r"\1", u),
         "remove mediawiki params": lambda u: re.sub(r"&amp;.+", "", u),
         "remove sort param": lambda u: re.sub(r"\?sort=.+", "", u),
-        "remove all params after id": lambda u: re.sub(r"(\?id=\d+).+$", r"\1", u)
+        "remove all params after id": lambda u: re.sub(r"(\?id=\d+).+$", r"\1", u),
+        "mediawiki title only": mediawiki_title_only,
     }
     global_rules = ["remove hash", "remove utm params", "remove fbclid param", "remove www", "use https"]
     domain = domain_for_url(url)

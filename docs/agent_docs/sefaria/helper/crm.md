@@ -1,7 +1,9 @@
 # CRM Integration
+
 > Sources: `sefaria/helper/crm/crm_mediator.py`, `salesforce.py`, `nationbuilder.py`, `crm_connection_manager.py`, `crm_info_store.py`, `crm_factory.py`, `dummy_crm.py`, `tasks.py`
 
 ## Purpose
+
 Pluggable CRM layer that syncs Sefaria app users, newsletter subscriptions, and sustainer status with an external CRM. Salesforce is the live backend; NationBuilder is deprecated; `DummyConnectionManager` is used in dev and for unconfigured deployments. A separate Celery task handles chatbot (Library Assistant) opt-in/opt-out webhooks that bypass the mediator and post directly to a Salesforce Apex webhook URL.
 
 ## Key Components
@@ -25,6 +27,17 @@ Pluggable CRM layer that syncs Sefaria app users, newsletter subscriptions, and 
 - **Two code paths to Salesforce.** The mediator writes via custom objects; `tasks.py` bypasses it entirely and hits an Apex webhook endpoint (`/services/apexrest/Streams/webhookflow`) with no auth, retry=1, guarded by `CELERY_ENABLED` (runs inline if Celery is off).
 - **Factory treats unknown CRM_TYPE as Dummy silently.** Typos in settings degrade to no-op without warning.
 - **`SalesforceConnectionManager.make_request` is defined but unused** — real requests go through `self.session.{get,post,patch}` directly.
+
+## Developers and Powered by submissions
+
+Separate from the mediator, and off unless `SALESFORCE_DEVELOPER_SYNC_ENABLED` is on and `CRM_TYPE` is `SALESFORCE`:
+
+- `powered_by/salesforce_sync.py`: what is sent and when. `sync_account` and `sync_project` bring one account or project up to date from the database and can be repeated; the state of the last send is in `SalesforceSync`.
+- `powered_by/salesforce_client.py`: its own HTTP client, with timeouts, retries and errors that carry no personal data.
+- `powered_by/salesforce_queue.py` and `powered_by/tasks.py`: queue a sync after a change commits. Without Celery nothing is queued.
+- `manage.py sync_developers_to_salesforce`: the backfill and the nightly run (a CronJob the chart adds wherever the switch is on). Start with `--dry-run`.
+- **The state table is what stops repeats.** `SalesforceSync` remembers each newsletter answer sent, per Salesforce URL. Emptying the table, or changing `SALESFORCE_BASE_URL`, sends every current newsletter yes again, which resubscribes people who unsubscribed in Salesforce or ActiveCampaign.
+- Failures: one Sentry event per task or run with the failed ids; the last error of each is in `SalesforceSync.last_error`, and `--retry-failed` runs only those.
 
 ## Relationships
 

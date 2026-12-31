@@ -35,14 +35,18 @@ export class ReaderScrollPage extends HelperBase {
     return this.page.locator('.bookMetaDataBox .title');
   }
 
-  private get topLoadingIndicator() {
-    return this.page.locator('.loadingMessage.base.prev');
+  private get topScrollPlaceholder() {
+    return this.page.locator('.scrollPlaceholder.prev');
   }
 
   private get connectionsOverlay() {
     return this.page.locator('.textList').first();
   }
 
+
+  private get connectionsCloseButton() {
+    return this.connectionsOverlay.getByRole('button', { name: /^(Close|סגירה)$/ });
+  }
 
   private get highlightedSegment() {
     return this.page.locator('.segment.invisibleHighlight').first();
@@ -160,6 +164,78 @@ export class ReaderScrollPage extends HelperBase {
     await expect(target.first()).toBeAttached({ timeout: t(30000) });
   }
 
+  /** Refs of the base-text sections currently rendered, top to bottom. */
+  async getSectionRefs(): Promise<string[]> {
+    return this.page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>('.textColumn .textRange.basetext'))
+        .map((el) => el.getAttribute('data-ref') ?? '')
+    );
+  }
+
+  /**
+   * One upward infinite-scroll trigger on the window: scroll to the top once and
+   * wait for the section(s) it prepends to finish loading. Returns the refs that
+   * were added above the previous top section.
+   */
+  async scrollWindowUpOnceAndGetPrepended(): Promise<string[]> {
+    const before = await this.getSectionRefs();
+    const prevTop = before[0];
+    // Nudge away from the top first: the top-load only fires on a scroll event.
+    await this.page.evaluate(() => window.scrollTo(0, 200));
+    await this.page.waitForTimeout(t(150));
+    await this.scrollWindowToTop();
+    await expect
+      .poll(async () => (await this.getSectionRefs()).indexOf(prevTop), { timeout: t(30000) })
+      .toBeGreaterThan(0);
+    await expect(this.page.locator('.textColumn .textRange.basetext.loading')).toHaveCount(0, { timeout: t(30000) });
+    // Pacing, not state-waiting: let the post-prepend scroll restore settle.
+    await this.page.waitForTimeout(t(500));
+    const after = await this.getSectionRefs();
+    return after.slice(0, after.indexOf(prevTop));
+  }
+
+  /** At least one segment of the given section is inside the viewport. */
+  async expectSectionInViewport(ref: string) {
+    await expect
+      .poll(
+        () =>
+          this.section(ref).first().evaluate((el) =>
+            Array.from(el.querySelectorAll('.segment')).some((seg) => {
+              const rect = seg.getBoundingClientRect();
+              return rect.bottom > 0 && rect.top < window.innerHeight;
+            })
+          ),
+        { timeout: t(10000) }
+      )
+      .toBe(true);
+  }
+
+  /**
+   * Open a library path through the app's in-app link handling (pushState, no
+   * page reload), the way a tap on a link inside the app does. Throws if
+   * the navigation reloaded the document, since a reload would reset the
+   * client text cache this is meant to exercise.
+   */
+  async openPathInApp(path: string) {
+    await this.page.evaluate(() => { (window as any).__noReloadMarker = true; });
+    await this.page.evaluate((href) => {
+      const link = document.createElement('a');
+      link.href = href;
+      link.textContent = 'in-app link';
+      link.id = 'e2e-in-app-link';
+      link.style.cssText = 'position:fixed;top:50%;left:0;z-index:2147483647;padding:12px;background:#fff;';
+      // Inside the React root, where the app's in-app link click handler listens.
+      document.querySelector('.readerApp')!.appendChild(link);
+    }, path);
+    await this.page.locator('#e2e-in-app-link').click();
+    await expect(this.page).toHaveURL((url) => url.pathname === path, { timeout: t(15000) });
+    await this.page.evaluate(() => document.getElementById('e2e-in-app-link')?.remove());
+    expect(
+      await this.page.evaluate(() => (window as any).__noReloadMarker === true),
+      'in-app navigation reloaded the page'
+    ).toBe(true);
+  }
+
   /** Same loop for the desktop .textColumn scroll container. */
   async scrollColumnUntilSectionLoads(ref: string, direction: 'down' | 'up', maxSteps = 20) {
     const target = this.section(ref);
@@ -270,14 +346,32 @@ export class ReaderScrollPage extends HelperBase {
   }
 
   /**
-   * MW-009: close the connections overlay and return to normal reading.
-   * The mobile TextAndConnections overlay renders no close button — opening it
-   * pushes a history entry (?with=all), and browser Back is the designed exit
-   * (verified against the live DOM: .connectionsPanelHeader has only a title).
+   * MW-009: close the connections overlay with browser Back and return to normal
+   * reading. Opening it pushes a history entry (?with=all).
    */
   async closeConnectionsOverlay() {
     await this.page.goBack();
     await expect(this.connectionsOverlay).toBeHidden({ timeout: t(15000) });
+  }
+
+  /** MW-026: close the connections overlay with the X in its header. */
+  async tapConnectionsCloseButton() {
+    await this.connectionsCloseButton.tap();
+  }
+
+  /**
+   * MW-026: the X is a 44x44 touch target at the end of the header: right in English,
+   * left in Hebrew.
+   */
+  async expectConnectionsCloseButtonAtHeaderEnd(side: 'left' | 'right') {
+    await expect(this.connectionsCloseButton).toBeVisible({ timeout: t(10000) });
+    const button = await this.connectionsCloseButton.boundingBox();
+    const header = await this.connectionsOverlay.locator('.connectionsHeader').boundingBox();
+    expect(button.width).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    const gap = side === 'left' ? button.x - header.x : header.x + header.width - (button.x + button.width);
+    expect(gap, `distance of the close button from the ${side} edge`).toBeGreaterThanOrEqual(0);
+    expect(gap, `distance of the close button from the ${side} edge`).toBeLessThan(20);
   }
 
   async expectConnectionsClosed() {
@@ -286,12 +380,12 @@ export class ReaderScrollPage extends HelperBase {
   }
 
   /**
-   * MW-016: at the very top of a book, the title block renders instead of a
-   * "Loading..." placeholder (noPrev branch in TextColumn.render).
+   * MW-016: at the very top of a book, the title block renders instead of the
+   * empty scroll placeholder (noPrev branch in TextColumn.render).
    */
   async expectBookTitleAtTop() {
     await expect(this.bookTitleBlock).toBeVisible({ timeout: t(30000) });
-    await expect(this.topLoadingIndicator).toHaveCount(0);
+    await expect(this.topScrollPlaceholder).toHaveCount(0);
   }
 
   // ===========================================================================
@@ -564,6 +658,26 @@ export class ReaderScrollPage extends HelperBase {
     const menu = this.page.locator('.texts-properties-menu[role="dialog"]');
     await expect(menu).toBeVisible({ timeout: t(10000) });
     await menu.locator(`input[type="radio"][value="${value}"]`).check();
+  }
+
+  /**
+   * SC-48394: one tap on the "A" opens the display menu and shows no tooltip. A touch browser
+   * keeps :hover on whatever was tapped last, so the tooltip must not depend on :hover alone.
+   */
+  async tapDisplaySettingsAndExpectNoTooltip() {
+    const button = this.page.locator('.readerControls .readerOptionsTooltip').first();
+    await expect(button).toBeVisible({ timeout: t(15000) });
+    await button.tap();
+
+    await expect(this.page.locator('.texts-properties-menu[role="dialog"]')).toBeVisible({ timeout: t(10000) });
+    // The tap leaves the button hovered; without that, the opacity check would prove nothing
+    expect(await button.evaluate((el) => el.matches(':hover'))).toBe(true);
+    // The end value of the fade, not a frame of it: 0 straight after the tap could still be fading in
+    const opacity = await button.evaluate(async (el) => {
+      await Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished));
+      return getComputedStyle(el, '::before').opacity;
+    });
+    expect(opacity, 'the "A" tooltip shows after a tap').toBe('0');
   }
 
   /**

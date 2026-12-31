@@ -1,5 +1,6 @@
 import { Page, expect } from "@playwright/test";
-import { LANGUAGES, testUser } from "../globals";
+import { LANGUAGES, testUser, t } from "../globals";
+import { AUTH_LABELS } from "../constants";
 import { HelperBase } from "./helperBase";
 import { changeLanguage, clickContinueWithEmail } from "../utils";
 
@@ -15,6 +16,18 @@ export class LoginPage extends HelperBase{
     }
 
     async loginAs( user: { email: string; password: string }) {
+        await this.submitEmailLogin(user);
+
+        // await for the page to load after login
+        await this.page.waitForLoadState('domcontentloaded');
+        await changeLanguage(this.page, this.language);
+    }
+
+    /**
+     * Logs in with email and password from the login page and leaves the redirect to the caller (loginAs also
+     * re-applies the interface language afterwards, which a flow that lands on its own page does not want).
+     */
+    async submitEmailLogin( user: { email: string; password: string }) {
         const _loginHE = async () => {
             await this.clickContinueWithEmail();
             await this.page.getByLabel('דוא״ל').fill(user.email);
@@ -33,10 +46,18 @@ export class LoginPage extends HelperBase{
         } else {
             await _loginEN();
         }
+    }
 
-        // await for the page to load after login
-        await this.page.waitForLoadState('domcontentloaded');
-        await changeLanguage(this.page, this.language);
+    /** The email sign-up form (AuthPage's RegisterView) is shown. */
+    async expectEmailSignupFormShown(): Promise<void> {
+        const label = AUTH_LABELS.FIRST_NAME[this.language === LANGUAGES.HE ? LANGUAGES.HE : LANGUAGES.EN];
+        await expect(this.page.getByPlaceholder(label)).toBeVisible({ timeout: t(15000) });
+    }
+
+    /** The email sign-up form is gone (e.g. after Back). */
+    async expectEmailSignupFormGone(): Promise<void> {
+        const label = AUTH_LABELS.FIRST_NAME[this.language === LANGUAGES.HE ? LANGUAGES.HE : LANGUAGES.EN];
+        await expect(this.page.getByPlaceholder(label)).toBeHidden({ timeout: t(15000) });
     }
 
 }

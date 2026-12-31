@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import urlencode
 
 import requests
 import structlog
@@ -9,9 +10,11 @@ from allauth.socialaccount.helpers import complete_social_login
 from allauth.socialaccount.providers.google.views import (
     login_by_token as google_login_by_token,
 )
-from django.contrib.auth import authenticate, login as auth_login
+from django.contrib.auth import authenticate
+from django.contrib.auth import login as auth_login
 from django.contrib.auth.models import User
-from django.http import JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from rest_framework import exceptions
@@ -115,9 +118,7 @@ def _sso_only_account_response(providers, status=401):
     )
 
 
-def _social_login_or_error(
-    request, provider_id, id_token, first_name=None, last_name=None
-):
+def _social_login_or_error(request, provider_id, id_token, first_name=None, last_name=None):
     """Verify a provider ID token and complete the social login.
     Returns (user, outcome, None) on success, or (None, None, JsonResponse(error)) on
     failure. `outcome` is 'created_new_account' or 'existing_user_login', per
@@ -249,9 +250,7 @@ def apple_callback(request):
     if not id_token:
         return JsonResponse({"error": "auth.generic_error"}, status=400)
 
-    user, outcome, err = _social_login_or_error(
-        request, "apple", id_token, first_name, last_name
-    )
+    user, outcome, err = _social_login_or_error(request, "apple", id_token, first_name, last_name)
     if err:
         return err
     return JsonResponse({"outcome": outcome})
@@ -285,9 +284,7 @@ def apple_mobile(request):
     if not id_token:
         return JsonResponse({"error": "auth.generic_error"}, status=400)
 
-    user, _outcome, err = _social_login_or_error(
-        request, "apple", id_token, first_name, last_name
-    )
+    user, _outcome, err = _social_login_or_error(request, "apple", id_token, first_name, last_name)
     if err:
         return err
     tokens = _jwt_for_user(user)
@@ -357,3 +354,37 @@ def email_login(request):
 
     auth_login(request, user)
     return JsonResponse({})
+
+
+def redirect_stock_account_page(request):
+    """
+    allauth's stock account pages (signup, login, password reset, email, ...) are unstyled,
+    frameable and skip /register's captcha, so they send the user to Sefaria's own auth pages.
+    A safe `next` is kept, as /register does.
+    """
+    path = request.path.rstrip("/")
+    if path.endswith("/3rdparty/signup"):
+        # allauth sends an SSO login here when the provider returned no email; the pending
+        # sign-in is left in the session and the user only sees /register.
+        pending = request.session.get("socialaccount_sociallogin") or {}
+        logger.warning(
+            "SSO signup reached allauth's social signup page",
+            provider=(pending.get("account") or {}).get("provider"),
+        )
+    target = "/register" if path.endswith("/signup") else "/login"
+    next_url = request.GET.get("next", "")
+    if next_url and url_has_allowed_host_and_scheme(
+        url=next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        target = f"{target}?{urlencode({'next': next_url})}"
+    return HttpResponseRedirect(target)
+
+
+def headless_endpoint_not_offered(request):
+    """
+    Only the SSO provider flows, the session and the config under /_allauth/ are served. allauth's
+    email/password endpoints (signup, login, login codes, password reset and change, email and
+    phone verification and management) duplicate Sefaria's own /register, /api/auth/ views and
+    account settings without their checks, and no client calls them.
+    """
+    return JsonResponse({"status": 404}, status=404)

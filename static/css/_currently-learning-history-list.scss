@@ -1,0 +1,400 @@
+// The history icon and its list: a dropdown from the desktop header, a drawer on phones.
+
+// The history icon: in the desktop header, the mobile header and the phone reader bar. While a prompt points at it
+// (.clActive) it darkens on a soft circle, which fades in and out.
+.clHeaderButton {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  transition: color 0.3s ease;
+  -webkit-tap-highlight-color: transparent; // a press darkens the icon instead
+
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: var(--spacing-3xlarge);
+    height: var(--spacing-3xlarge);
+    border-radius: var(--radius-full);
+    background: var(--surface-highlighted);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  &.clActive::before {
+    opacity: 1;
+  }
+
+  // Desktop header: an image, as the header's other icons
+  .header-icons & {
+    width: var(--icon-medium);
+    height: var(--icon-medium);
+  }
+
+  img.button-icon {
+    width: var(--icon-medium);
+    height: var(--icon-medium);
+    margin: 0;
+    transition: filter 0.3s ease;
+  }
+
+  &.clActive img.button-icon,
+  &:active img.button-icon {
+    filter: brightness(0.25);
+  }
+
+  // Phones: drawn in the text's color, the size of the menu button beside it
+  &:not(.icon-only) {
+    @include icon-button;
+
+    &.clOpen,
+    &.clActive,
+    &:active {
+      color: var(--icon-default);
+    }
+  }
+
+  .clHistoryIcon {
+    width: var(--icon-large);
+    height: var(--icon-large);
+  }
+
+  &:focus-visible {
+    border-radius: var(--radius-small);
+
+    @include focus-ring;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &::before,
+    img.button-icon {
+      transition: none;
+    }
+  }
+}
+
+// Phone reader bar: the size of its neighbors, in line with the display-settings "A"
+.readerControls .clHeaderButton:not(.icon-only) {
+  margin: 0;
+
+  // 8px closer to the "A", away from the text's name; the two tap areas overlap by 8px. Revisit with the 20px clock
+  // below when the reader bar and the icons get their design-system pass.
+  margin-inline-end: calc(-1 * var(--spacing-small));
+  padding-top: 3px;
+
+  // 20px, so the thin-line clock reads the same size as the solid "A" beside it (no design-system icon size: 12/18/24)
+  .clHistoryIcon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+// The reader bar's icon stands in for the site header's, which hides only at phone widths (header.scss)
+@include breakpoint(tablet, desktop) {
+  .readerControls .clHeaderButton {
+    display: none;
+  }
+}
+
+// Equal sides keep the bar's title centered whatever each side holds, and never narrower than their icons: a long
+// title is cut short instead of running under them
+.readerApp.singlePanel .readerControls {
+  .leftButtons,
+  .rightButtons {
+    flex: 1 1 0;
+    min-width: max-content;
+  }
+
+  .rightButtons {
+    justify-content: flex-end;
+  }
+}
+
+// Mobile site header: equal sides keep the logo centered, and the icon lines up with the header's edge padding, as
+// the menu button does on the other side
+.mobileHeaderRight {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-xsmall);
+
+  .clHeaderButton {
+    margin-inline-end: calc((var(--icon-large) - #{$tap-target}) / 2);
+  }
+}
+
+.header .headerInner.mobile {
+  > :first-child,
+  > .mobileHeaderRight {
+    flex: 1 1 0;
+  }
+}
+
+// Desktop dropdown: wider than the header's 200px menus, to fit the list
+.clHeaderDropdown {
+  position: relative;
+}
+
+.interface-english .header .headerDropdownMenu.clHeaderDropdown .dropdownLinks-menu,
+.interface-hebrew .header .headerDropdownMenu.clHeaderDropdown .dropdownLinks-menu {
+  width: 480px;
+  min-width: 480px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+}
+
+.interface-english .header .clHeaderDropdown .dropdownLinks-menu {
+  right: 0;
+}
+
+.interface-hebrew .header .clHeaderDropdown .dropdownLinks-menu {
+  left: 0;
+}
+
+.currentlyLearning.clDropdownPanel {
+  padding: var(--spacing-large) var(--spacing-large) var(--spacing-small);
+  cursor: default;
+}
+
+// The list in the dropdown and the drawer: a hairline between texts, each stripe stopping short of the lines
+.currentlyLearning .clPanelBody {
+  // Rows that only hold the panel's size until its texts are there
+  &.clPending .clSamples {
+    visibility: hidden;
+  }
+
+  // The last text has no line under it, unless more texts follow it out of sight
+  .clList:not(.clRowsCut) .clRow:last-child {
+    border-bottom: none;
+  }
+
+  .clRow {
+    .clRowLink {
+      padding: 0;
+    }
+
+    .clStripe {
+      margin-block: var(--row-space);
+    }
+
+    .clRowText {
+      padding-block: var(--row-space);
+    }
+  }
+
+  // The bar on the start side, like a row's stripe: an empty text in the list
+  .clPanelSlot {
+    min-height: calc(2 * #{$tap-target});
+    margin-top: var(--spacing-small);
+    padding: var(--spacing-large);
+    border-top: var(--border-width-thin) dashed var(--border-default);
+    border-inline-start: $category-bar solid var(--border-default);
+  }
+
+  .clFooter {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: var(--spacing-xsmall);
+    border-top: var(--border-width-thin) solid var(--border-default);
+  }
+
+  // Nothing read yet, or logged out
+  &.clEmpty,
+  &:has(.clPitch) {
+    padding-top: var(--spacing-large);
+
+    .clMessage {
+      margin: 0 0 var(--spacing-xsmall);
+      font-size: var(--sans-serif-body-font-size);
+      color: var(--text-primary);
+    }
+
+    .clSample .clStripe {
+      margin-block: var(--spacing-large);
+    }
+  }
+
+  // Logged out: the sign-up line over the round sign-in buttons
+  .clPitch {
+    margin-top: var(--spacing-large);
+    text-align: center;
+  }
+
+  .clSignUpPrompt {
+    max-width: 34ch;
+    margin: var(--spacing-xsmall) auto 0;
+    font-size: var(--sans-serif-small-font-size);
+    line-height: 1.5;
+    color: var(--text-primary);
+    text-wrap: pretty; // no single word alone on the last line
+  }
+
+  .sefaria-signup-options {
+    margin-top: var(--spacing-large);
+  }
+}
+
+.currentlyLearning.clDropdownPanel {
+  --row-space: var(--spacing-medium);
+
+  @include sign-in-sizes(var(--spacing-4xlarge), var(--icon-medium), $tap-target);
+
+  .clHeading {
+    margin-bottom: var(--spacing-small);
+  }
+
+  // Under their one text the pitch is set apart in a pale box
+  .clList:not(.clSamples) + .clPitch {
+    padding: var(--spacing-large);
+    background: var(--surface-subtle);
+    border-inline-start: $category-bar solid var(--border-focus);
+  }
+}
+
+// The header's link colors would otherwise override these
+.header .currentlyLearning {
+  a.clRowLink {
+    color: var(--text-primary);
+  }
+
+  a.clAllHistory,
+  .clHistoryOff a {
+    color: var(--text-link);
+  }
+
+  a.clAllHistory:hover {
+    color: var(--text-link-hover);
+  }
+}
+
+// The round sign-in buttons, wherever Currently learning shows them
+.currentlyLearning .sefaria-provider-button--icon {
+  border-color: var(--core-navy-300);
+  background: var(--surface-page);
+
+  &:hover {
+    border-color: var(--core-navy-300);
+    background: var(--surface-hover-accent);
+  }
+}
+
+// Phone drawer: from the trailing edge (the left in Hebrew), over a dimmed page
+.clDrawerBox {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+}
+
+.clDrawerScrim {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-backdrop);
+  animation: cl-fade-in 0.2s ease-out;
+}
+
+.currentlyLearning.clDrawer {
+  --row-space: var(--spacing-large);
+
+  @include sign-in-sizes(var(--spacing-6xlarge), 22px);
+
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  width: 85%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: var(--spacing-small) var(--spacing-large) var(--spacing-2xlarge);
+  background: var(--surface-page);
+  box-shadow: var(--shadow-medium);
+  overflow-y: auto;
+  animation: cl-slide-from-end 0.25s ease-out;
+
+  &[dir='rtl'] {
+    animation-name: cl-slide-from-start;
+  }
+
+  .clHeading {
+    margin-bottom: var(--spacing-small);
+  }
+
+  // The sign-up line at body size, so it doesn't read as fine print
+  .clPanelBody .clSignUpPrompt {
+    max-width: none;
+    font-size: var(--sans-serif-body-font-size);
+  }
+
+  // As many rows as fit above All history (HistoryList.jsx measures them)
+  .clFitRows {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &[dir='rtl'] {
+      animation: cl-fade-in 0.2s ease-out;
+    }
+  }
+}
+
+.clDrawerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-small);
+  margin-bottom: var(--spacing-xsmall);
+  border-bottom: var(--border-width-thin) solid var(--border-default);
+}
+
+.clDrawerClose {
+  @include icon-button;
+
+  margin-inline-end: calc(-1 * var(--spacing-medium));
+  border-radius: var(--radius-xsmall);
+  transition: color 0.15s ease;
+
+  // Pressed, or hovered with a mouse (a tap would leave :hover stuck on)
+  &:active {
+    color: var(--icon-default);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--icon-default);
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+@keyframes cl-slide-from-end {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes cl-slide-from-start {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}

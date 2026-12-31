@@ -18,6 +18,7 @@ import { ProfilePage } from "./profilePage"
 import { EditProfilePage } from "./editProfilePage"
 import { AccountSettingsPage } from "./accountSettingsPage"
 import { LibraryAssistantPage } from "./libraryAssistantPage"
+import { LibraryAssistantQ4Page } from "./libraryAssistantQ4Page"
 import { ResourcePanelPage } from "./resourcePanelPage"
 import { MobileHamburgerPage } from "./mobileHamburgerPage"
 import { VoicesTopicPage } from "./voicesTopicPage"
@@ -28,6 +29,9 @@ import { VoicesBookmarksPage } from "./voicesBookmarksPage"
 import { InterfaceStringsPage } from "./interfaceStringsPage"
 import { UserHistoryCookiePage } from "./userHistoryCookiePage"
 import { LinkExplorerPage } from "./linkExplorerPage"
+import { CurrentlyLearningPage } from "./currentlyLearningPage"
+import { LibraryAssistantSettingsPage } from "./libraryAssistantSettingsPage"
+import { MySiddurPage } from "./mySiddurPage"
 
 
 export class PageManager {
@@ -49,6 +53,7 @@ export class PageManager {
     private readonly editProfilePage: EditProfilePage
     private readonly accountSettingsPage: AccountSettingsPage
     private readonly libraryAssistantPage: LibraryAssistantPage
+    private readonly libraryAssistantQ4Page: LibraryAssistantQ4Page
     private readonly resourcePanelPage: ResourcePanelPage
     private readonly mobileHamburgerPage: MobileHamburgerPage
     private readonly voicesTopicPage: VoicesTopicPage
@@ -59,6 +64,9 @@ export class PageManager {
     private readonly interfaceStringsPage: InterfaceStringsPage
     private readonly userHistoryCookiePage: UserHistoryCookiePage
     private readonly linkExplorerPage: LinkExplorerPage
+    private readonly currentlyLearningPage: CurrentlyLearningPage
+    private readonly libraryAssistantSettingsPage: LibraryAssistantSettingsPage
+    private readonly mySiddurPage: MySiddurPage
 
 
 
@@ -81,6 +89,7 @@ export class PageManager {
         this.editProfilePage = new EditProfilePage(page, language)
         this.accountSettingsPage = new AccountSettingsPage(page, language)
         this.libraryAssistantPage = new LibraryAssistantPage(page, language)
+        this.libraryAssistantQ4Page = new LibraryAssistantQ4Page(page, language)
         this.resourcePanelPage = new ResourcePanelPage(page, language)
         this.mobileHamburgerPage = new MobileHamburgerPage(page, language)
         this.voicesTopicPage = new VoicesTopicPage(page, language)
@@ -91,6 +100,9 @@ export class PageManager {
         this.interfaceStringsPage = new InterfaceStringsPage(page, language)
         this.userHistoryCookiePage = new UserHistoryCookiePage(page, language)
         this.linkExplorerPage = new LinkExplorerPage(page, language)
+        this.currentlyLearningPage = new CurrentlyLearningPage(page, language)
+        this.libraryAssistantSettingsPage = new LibraryAssistantSettingsPage(page, language)
+        this.mySiddurPage = new MySiddurPage(page, language)
 
     }
 
@@ -163,6 +175,10 @@ export class PageManager {
         return this.libraryAssistantPage
     }
 
+    onLibraryAssistantQ4() {
+        return this.libraryAssistantQ4Page
+    }
+
     onResourcePanel() {
         return this.resourcePanelPage
     }
@@ -200,6 +216,17 @@ export class PageManager {
     }
     onLinkExplorer() {
         return this.linkExplorerPage
+    }
+    onLibraryAssistantSettings() {
+        return this.libraryAssistantSettingsPage
+    }
+
+    onMySiddur() {
+        return this.mySiddurPage
+    }
+
+    onCurrentlyLearning() {
+        return this.currentlyLearningPage
     }
 
 

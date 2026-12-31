@@ -12,6 +12,10 @@ export const AUTH_LABELS = {
     [LANGUAGES.EN]: 'Continue with Email',
     [LANGUAGES.HE]: 'המשך עם דוא״ל',
   },
+  FIRST_NAME: {
+    [LANGUAGES.EN]: 'First Name',
+    [LANGUAGES.HE]: 'שם פרטי',
+  },
 } as const;
 
 // Interface for save state objects
@@ -141,8 +145,8 @@ export const MODULE_SELECTORS = {
 // name (a separate `<strong>` item) and the Site Language toggle (not a dropdownItem) are
 // intentionally excluded — these are the deterministic, language-invariant nav items.
 export const USER_MENU_ITEMS = {
-  LIBRARY_LOGGED_IN: ['Account Settings', 'Torah Tracker', 'New Additions', 'Help', 'Log Out'],
-  VOICES_LOGGED_IN: ['Profile', 'Saved', 'History', 'Account Settings', 'Help', 'Log Out'],
+  LIBRARY_LOGGED_IN: ['Settings', 'Torah Tracker', 'New Additions', 'Help', 'Log Out'],
+  VOICES_LOGGED_IN: ['Profile', 'Saved', 'History', 'Settings', 'Help', 'Log Out'],
 } as const;
 
 // Reader and text selectors
@@ -262,7 +266,8 @@ export const MOBILE_HAMBURGER = {
   // Header / chrome
   MENU_BUTTON_LABEL: 'Menu',
   LIBRARY_LOGO_LABEL: 'Sefaria library logo',
-  HEADER_LANG_TOGGLE: '.mobileHeaderLanguageToggle .languageToggle',
+  HISTORY_BUTTON_LABEL: 'Currently Learning',
+  HEADER_LANG_TOGGLE: '.header .languageToggle',
 
   // Menu container
   NAV_MENU: '.mobileNavMenu',                // open: `.mobileNavMenu` (no `.closed`)
@@ -302,9 +307,9 @@ export const MOBILE_HAMBURGER = {
   // Module-switcher row — selector pattern + the per-row text.
   MODULE_SWITCHER_ANCHOR: 'a.mobileModuleSwitcher',
 
-  // Login/signup wrappers
-  SIGNUP_LINK_CLASS: 'a.login.signupLink',
-  LOGIN_LINK_CLASS: 'a.login.loginLink',
+  // Sign up • Log in row at the top of the menu (logged-out only), Header.jsx MobileAuthRow
+  SIGNUP_LINK_CLASS: '.mobileAuthRow a.signupLink',
+  LOGIN_LINK_CLASS: '.mobileAuthRow a.loginLink',
 
   // Search dropdown — the open-shadow-pierced selectors already exist as
   // SEARCH_DROPDOWN above; mobile reuses them verbatim. The expected sections
@@ -488,7 +493,7 @@ export const MODULE_TEXTS = {
       SIGN_UP_BUTTON: 'Sign Up'
     },
     HE: {
-      TEXTS_LINK: 'מקורות',
+      TEXTS_LINK: 'טקסטים', // was 'מקורות' until the header label changed
       TOPICS_LINK: 'נושאים',
       SIGN_UP_BUTTON: 'הרשמה'
     }
