@@ -50,6 +50,18 @@ data:
     Crawl-delay: 2
     {{- include "sefaria.robotsTxtRules" . | nindent 4 }}
 
+    # ExaSearchBot is an AI search crawler and may crawl the pages. It opens each one like a browser, which also makes
+    # several API calls per page. The calls below only fill in extras (connections, book details, banners).
+    # Do not disallow the rest of /api/: without /api/v3/texts, and for many books /api/texts/versions, a book page
+    # shows no text at all, and topic pages come up empty too.
+    # The other rules are the same as for "*".
+    User-agent: ExaSearchBot
+    Disallow: /api/related/
+    Disallow: /api/v2/index/
+    Disallow: /api/strapi/
+    Disallow: /api/background-data
+    {{- include "sefaria.robotsTxtRules" . | nindent 4 }}
+
     # Crawlers that collect text for training AI models: please take the library from the export instead of
     # crawling it page by page. Every text, with its translations, links and licence, is one download:
     #   https://github.com/Sefaria/Sefaria-Export
