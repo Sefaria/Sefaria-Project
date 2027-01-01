@@ -1,5 +1,8 @@
+import json
+import os
 from collections import defaultdict
 from datetime import datetime
+from functools import lru_cache
 from urllib.parse import urlparse
 
 import regex as re
@@ -12,6 +15,22 @@ from . import abstract as abst
 from . import text
 
 logger = structlog.get_logger(__name__)
+
+WORD_TIMINGS_FILE = os.path.join(os.path.dirname(__file__), "../../scripts/torah_audio/genesis_1.json")
+
+
+@lru_cache(maxsize=1)
+def get_bundled_word_timings():
+    """
+    Word timings that ship with the code, for recordings whose `media` records have none yet: {(source, url): {ref: words}}
+    """
+    try:
+        with open(WORD_TIMINGS_FILE, encoding="utf-8") as f:
+            recordings = json.load(f)["word_timings"]
+    except (OSError, ValueError, KeyError):
+        logger.exception("could not read the bundled word timings")
+        return {}
+    return {(r["source"], r["media_url"]): r["words"] for r in recordings}
 
 
 class Media(abst.AbstractMongoRecord):
@@ -51,8 +70,10 @@ class Media(abst.AbstractMongoRecord):
         t["source_site"] = d["source_site"]
         t["description"] = d["description"]
         t["description_he"] = d["description_he"]
-        if ref.get("words"):
-            t["words"] = ref["words"]
+        bundled = get_bundled_word_timings().get((d["source"], d["media_url"]), {})
+        words = ref.get("words") or bundled.get(ref["sefaria_ref"])
+        if words:
+            t["words"] = words
         return t
 
 
