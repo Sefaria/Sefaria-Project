@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from sefaria.model.media import Media, get_media_for_ref
+from sefaria.model.media import Media, get_bundled_word_timings, get_media_for_ref
 
 
 def make_media(source, url, clips):
@@ -46,6 +46,19 @@ def test_word_timings_are_sent_only_where_there_are_any():
     first, second = get_media("Genesis 1", records)
     assert first["words"] == words
     assert "words" not in second
+
+
+def test_bundled_word_timings_fill_in_for_a_record_without_any():
+    (source, url), timings = next(iter(get_bundled_word_timings().items()))
+    own = [[0, 2], [2, 5]]
+    clips = [clip("Genesis 1:1", 0, 5), clip("Genesis 1:2", 5, 9, words=own), clip("Genesis 2:1", 9, 12)]
+    first, second = get_media("Genesis 1", [make_media(source, url, clips[:2])])
+    assert first["words"] == timings["Genesis 1:1"]
+    assert second["words"] == own
+    (outside,) = get_media("Genesis 2:1", [make_media(source, url, clips[2:])])
+    assert "words" not in outside
+    (other,) = get_media("Genesis 1:1", [make_media(source, "other.mp3", clips[:1])])
+    assert "words" not in other
 
 
 def test_normalize_handles_a_list_of_clips():

@@ -31,7 +31,7 @@ Standard set class for `WebPageText`.
 - **Required attrs:** `media_url`, `source_he`, `source`, `media_type`, `ref`, `license`, `source_site`, `description`, `description_he`
 - Represents video/visual media items shown in the sidebar connections panel.
 - `ref` field is an array of sub-documents, each containing `sefaria_ref`, `start_time`, and `end_time` (mapping time ranges to text refs).
-- `ref` is an array of clips: `{sefaria_ref, start_time, end_time, words?}`. `words` is optional: a `[start, end]` pair in seconds for each word of the passage, which the reader uses to mark the word being read.
+- `ref` is an array of clips: `{sefaria_ref, start_time, end_time, words?}`. `words` is optional: a `[start, end]` pair in seconds for each word of the passage, which the reader uses to mark the word being read. Where a clip has none, `client_contents` uses the timings in `scripts/torah_audio/genesis_1.json`, if they cover it.
 - `_normalize()` -- normalizes the `sefaria_ref` of each clip.
 - `client_contents(ref)` -- builds a client-facing dict from one matched ref sub-document, merging the media's metadata with the ref's timing and anchor info.
 
