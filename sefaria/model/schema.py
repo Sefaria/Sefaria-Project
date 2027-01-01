@@ -1839,12 +1839,27 @@ class DictionaryEntryNode(TitledTreeNode):
         return self.parent.lexicon.index_title
 
     def get_version_title(self, lang):
-        return self.parent.lexicon.version_title
+        return self.parent.lexicon.get_version_title(lang)
 
-    def get_text(self):
+    def available_version_titles(self):
+        """Titles of the versions which have this entry: the original, and any translation that covers it."""
+        lexicon = self.parent.lexicon
+        translated_langs = getattr(self.lexicon_entry, "translations", {})
+        return [lexicon.version_title] + [t["version_title"] for t in getattr(lexicon, "translations", [])
+                                          if t["version_lang"] in translated_langs]
+
+    def get_text(self, version_title=None):
+        """
+        :param version_title: which version of the dictionary to read. Default is the original.
+        :return: list of strings, empty if the requested version is a translation that lacks this entry.
+        """
         if not self.has_word_match:
             return [f"No Entry for {self.word}"]
 
+        translation_lang = self.parent.lexicon.get_translation_lang(version_title)
+        if translation_lang:
+            translated_entry = self.lexicon_entry.get_translation(translation_lang)
+            return translated_entry.as_strings() if translated_entry else []
         return self.lexicon_entry.as_strings()
 
     def address(self):
@@ -1986,7 +2001,7 @@ class DictionaryNode(VirtualNode):
         return text.Ref(_obj=d)
 
     def supports_language(self, lang):
-        return lang == self.lexicon.version_lang
+        return self.lexicon.supports_language(lang)
 
 
 class SheetNode(NumberedTitledTreeNode):
@@ -2064,7 +2079,7 @@ class SheetNode(NumberedTitledTreeNode):
         if source.get("media"):
             return source.get("media")
 
-    def get_text(self):
+    def get_text(self, version_title=None):  # version_title is ignored, sheets have no versions
         text = []
         for source in self.sheet_object.get("sources"):
             if self.nodeId:

@@ -44,21 +44,22 @@ class Lexicon(abst.AbstractMongoRecord):
     required_attrs = ["name", "language", "to_language", "text_categories"]
 
     optional_attrs = [
-        "title",
-        "pub_location",
-        "pub_date",
-        "editor",
-        "year",
-        "source",
-        "source_url",
-        "attribution",
-        "attribution_url",
-        "text_categories",
-        "index_title",  # The title of the Index record that corresponds to this Lexicon
-        "version_title",  # The title of the Version record that corresponds to this Lexicon
-        "version_lang",  # The language of the Version record that corresponds to this Lexicon
-        "should_autocomplete",  # enables search box
-        "needsRefsWrapping",
+        'title',
+        'pub_location',
+        'pub_date',
+        'editor',
+        'year',
+        'source',
+        'source_url',
+        'attribution',
+        'attribution_url',
+        'text_categories',
+        'index_title',          # The title of the Index record that corresponds to this Lexicon
+        'version_title',        # The title of the Version record that corresponds to this Lexicon
+        'version_lang',         # The language of the Version record that corresponds to this Lexicon
+        'translations',         # Versions of this Lexicon in other languages: [{'version_title': ..., 'version_lang': ...}]
+        'should_autocomplete',   # enables search box
+        'needsRefsWrapping'
     ]
 
     def word_count(self):
@@ -66,6 +67,21 @@ class Lexicon(abst.AbstractMongoRecord):
 
     def entry_set(self):
         return LexiconEntrySet({"parent_lexicon": self.name})
+
+    def get_translation_lang(self, version_title):
+        """The language of the translation with this version title, or None if it isn't one (e.g. the original)."""
+        return next((t['version_lang'] for t in getattr(self, 'translations', []) if t['version_title'] == version_title), None)
+
+    def get_version_title(self, lang):
+        """The version title in `lang`, falling back on the original version."""
+        if lang != getattr(self, 'version_lang', None):
+            for translation in getattr(self, 'translations', []):
+                if translation['version_lang'] == lang:
+                    return translation['version_title']
+        return self.version_title
+
+    def supports_language(self, lang):
+        return lang == self.version_lang or any(t['version_lang'] == lang for t in getattr(self, 'translations', []))
 
 
 class LexiconSet(abst.AbstractMongoSet):
@@ -113,19 +129,24 @@ class LexiconEntry(abst.AbstractMongoRecord):
         "strong_numbers",
         "GK",
         "TWOT",
-        "peculiar",
-        "all_cited",
-        "ordinal",
-        "brackets",
-        "headword_suffix",
-        "root",
-        "occurrences",
+        'peculiar',
+        'all_cited',
+        'ordinal',
+        'brackets',
+        'headword_suffix',
+        'root',
+        'occurrences',
+        'translations',  # {lang: {attr: value}} for attrs in TRANSLATABLE_ATTRS, each shaped like the entry's own attr
     ]
-    ALLOWED_TAGS = ("i", "b", "br", "u", "strong", "em", "big", "small", "img", "sup", "sub", "span", "a")
-    ALLOWED_ATTRS = {
-        "span": ["class", "dir"],
-        "i": ["data-commentator", "data-order", "class", "data-label", "dir"],
-        "img": lambda name, value: name == "src" and value.startswith("data:image/"),
+    is_translation = False  # True only on the unsaved entries made by get_translation()
+    # The attrs that hold prose in the dictionary's own language. Everything else (headwords, rid,
+    # siblings...) is shared between the original entry and its translations.
+    TRANSLATABLE_ATTRS = ("content", "notes", "derivatives", "language_code", "language_reference")
+    ALLOWED_TAGS    = ("i", "b", "br", "u", "strong", "em", "big", "small", "img", "sup", "sub", "span", "a")
+    ALLOWED_ATTRS   = {
+        'span':['class', 'dir'],
+        'i': ['data-commentator', 'data-order', 'class', 'data-label', 'dir'],
+        'img': lambda name, value: name == 'src' and value.startswith("data:image/"),
         # data-scroll-link matches the general text-sanitization allowlist for `a`
         # (sefaria/constants/model.py) -- TextRange.jsx:464 reads it to scroll within the
         # same panel instead of opening a new one.
@@ -152,29 +173,13 @@ class LexiconEntry(abst.AbstractMongoRecord):
     # inside `content`/`content['senses']`, which is a different field and stays reachable
     # through `content` regardless.
     content_patch_excluded_attrs = [
-        "headword",
-        "parent_lexicon",
-        "prev_hw",
-        "next_hw",
-        "rid",
-        "quotes",
-        "transliteration",
-        "pronunciation",
-        "morphology",
-        "refs",
-        "related_words",
-        "number",
-        "citations",
-        "plural_form",
-        "binyan_form",
-        "alternative",
-        "orig_word",
-        "orig_ref",
-        "catane_number",
-        "strong_number",
-        "strong_numbers",
-        "GK",
-        "TWOT",
+        "headword", "parent_lexicon", "prev_hw", "next_hw", "rid", "quotes",
+        "transliteration", "pronunciation", "morphology", "refs", "related_words", "number",
+        "citations", "plural_form", "binyan_form", "alternative",
+        "orig_word", "orig_ref", "catane_number", "strong_number", "strong_numbers", "GK", "TWOT",
+        # not an identity field, but the content editor only edits the original language, so
+        # replacing the original content must not wipe the translations.
+        "translations",
     ]
 
     def load(self, query, proj=None):
@@ -226,9 +231,13 @@ class LexiconEntry(abst.AbstractMongoRecord):
         # the caller (and any API response built from it) thinks was saved.
         if self.is_key_changed("headword") and bleach.clean(self.headword, tags=[], attributes={}) != self.headword:
             raise InputError(f"Headword {self.headword!r} contains characters that would not render safely")
-        lexicon = Lexicon().load({"name": self.parent_lexicon})
-        is_rendered_as_text = bool(getattr(lexicon, "index_title", None))
-        if is_rendered_as_text and self.is_key_changed("headword"):
+        for lang, translation in getattr(self, 'translations', {}).items():
+            unknown = set(translation) - set(self.TRANSLATABLE_ATTRS)
+            if unknown:
+                raise InputError(f"Cannot translate attrs {sorted(unknown)} ({lang} translation of {self.headword!r})")
+        lexicon = Lexicon().load({'name': self.parent_lexicon})
+        is_rendered_as_text = bool(getattr(lexicon, 'index_title', None))
+        if is_rendered_as_text and self.is_key_changed('headword'):
             if self.HEADWORD_REF_UNSAFE_CHARS.search(self.headword):
                 raise InputError(f"Headword {self.headword!r} would not resolve as a ref in {self.parent_lexicon}")
             existing = LexiconEntry().load({"parent_lexicon": self.parent_lexicon, "headword": self.headword})
@@ -255,7 +264,9 @@ class LexiconEntry(abst.AbstractMongoRecord):
         # bleach rewrites so much as an "&". headword's own safety is enforced by rejecting
         # an unsafe value in _validate() instead, so the persisted value always matches what
         # the caller was told was saved.
-        for attr in set(self.required_attrs + self.optional_attrs) - set(self.content_patch_excluded_attrs):
+        # translations are excluded from content patches, but they are rich content like any other.
+        attrs = set(self.required_attrs + self.optional_attrs) - set(self.content_patch_excluded_attrs) | {'translations'}
+        for attr in attrs:
             if hasattr(self, attr):
                 setattr(
                     self,
@@ -286,6 +297,21 @@ class LexiconEntry(abst.AbstractMongoRecord):
                 delattr(self, attr)
         for attr, value in new_values.items():
             setattr(self, attr, value)
+
+    def get_translation(self, lang):
+        """
+        This entry in another language: an unsaved entry of the same class, with the translatable attrs
+        replaced, so it renders exactly as the original does. None if there is no such translation.
+        An attr missing from the translation is left out, rather than shown in the original language.
+        """
+        translation = getattr(self, 'translations', {}).get(lang)
+        if not translation:
+            return None
+        attrs = {attr: getattr(self, attr) for attr in self.required_attrs + self.optional_attrs
+                 if hasattr(self, attr) and attr not in self.TRANSLATABLE_ATTRS and attr != 'translations'}
+        entry = self.__class__({**attrs, **translation})
+        entry.is_translation = True
+        return entry
 
     def factory(self, lexicon_name):
         pass
@@ -417,6 +443,9 @@ class JastrowDictionaryEntry(DictionaryEntry):
                     line += txt
             line += ", "
         line = line[:-2]
+        if self.is_translation:
+            # In a Hebrew definition the script doesn't set the headword apart, so mark it as HebrewDictionaryEntry does.
+            line = re.sub(r'(<strong dir="rtl">)(.*?)(</strong>)', r'\1<big>\2</big>\3', line) + '\xa0\xa0'
         return line
 
 
@@ -765,6 +794,7 @@ class LexiconEntrySubClassMapping:
         "Jastrow Unabbreviated": JastrowDictionaryEntry,
         "Klein Dictionary": KleinDictionaryEntry,
         "Sefer HaShorashim": HebrewDictionaryEntry,
+        "Sefer HaShorashim, Ibn Janah": HebrewDictionaryEntry,
         "Animadversions by Elias Levita on Sefer HaShorashim": HebrewDictionaryEntry,
         "BDB Dictionary": BDBEntry,
         "BDB Aramaic Dictionary": BDBEntry,

@@ -31,7 +31,8 @@ Standard set class for `WebPageText`.
 - **Required attrs:** `media_url`, `source_he`, `source`, `media_type`, `ref`, `license`, `source_site`, `description`, `description_he`
 - Represents video/visual media items shown in the sidebar connections panel.
 - `ref` field is an array of sub-documents, each containing `sefaria_ref`, `start_time`, and `end_time` (mapping time ranges to text refs).
-- `_normalize()` -- normalizes the top-level `self.ref` via `Ref()`. Note: this appears to conflict with `ref` being an array in practice; the `get_media_for_ref` function iterates over `media.ref` as a list.
+- `ref` is an array of clips: `{sefaria_ref, start_time, end_time, words?}`. `words` is optional: a `[start, end]` pair in seconds for each word of the passage, which the reader uses to mark the word being read. Where a clip has none, `client_contents` uses the timings in `scripts/torah_audio/genesis_1.json`, if they cover it.
+- `_normalize()` -- normalizes the `sefaria_ref` of each clip.
 - `client_contents(ref)` -- builds a client-facing dict from one matched ref sub-document, merging the media's metadata with the ref's timing and anchor info.
 
 ### MediaSet (AbstractMongoSet)
@@ -41,6 +42,8 @@ Standard set class for `Media`.
 ### get_media_for_ref(tref)
 
 Module-level function. Given a text ref string, queries the `media` collection for any media whose `ref.sefaria_ref` matches the ref's regex patterns. Returns a list of client-formatted dicts. Uses `Ref.regex(as_list=True)` for flexible matching across ref ranges.
+
+**Playback:** `static/js/sefaria/lainingPlayer.js` holds the one audio player. It plays on from verse to verse and chapter to chapter within one `source`, and outlives the sidebar. `LainingBar.jsx` is its control bar, `wordHighlight.js` marks the current word, and `TextColumn.jsx` scrolls along.
 
 ## audio.py
 
@@ -83,9 +86,8 @@ Standard set class for `Portal`.
 ## Non-Obvious Patterns
 
 - **Media and Audio are near-duplicates.** They follow the same architecture (record class, set class, `get_*_for_ref` function) with minor field differences. Any bug fix or enhancement in one likely needs to be mirrored in the other.
-- **Bug in get_media_for_ref:** The variable `media` in the final loop refers to the last item from the `for media in results` loop, meaning all matched refs in the second loop use the last media record's `client_contents`. This is a latent bug when multiple Media records match.
 - **Debug print in audio.py:** `client_contents` contains `print(d)` which will log to stdout in production.
-- **\_normalize inconsistency in Media/Audio:** `_normalize` calls `Ref(self.ref).normal()` treating `self.ref` as a string, but the query functions and `client_contents` treat `ref` as a list of dicts. This suggests `_normalize` may not work correctly (or is never called on records with array refs).
+- **\_normalize inconsistency in Audio:** `Audio._normalize` calls `Ref(self.ref).normal()` treating `self.ref` as a string, but the query functions and `client_contents` treat `ref` as a list of dicts. `Media._normalize` handles the list.
 - **WebPageText enforces uniqueness manually** in `_validate` rather than relying on a MongoDB unique index, checking for duplicates on every save.
 - **Portal uses SluggedAbstractMongoRecord** (not plain AbstractMongoRecord), giving it slug-based URL routing and the slug generation/validation machinery from that base class.
 
@@ -99,7 +101,7 @@ Standard set class for `Portal`.
 ## Common Tasks
 
 - **Add a new media/audio entry:** Create a `Media` or `Audio` record with the required attrs; `ref` should be a list of `{sefaria_ref, start_time, end_time}` dicts.
-- **Query media for a ref:** Call `get_media_for_ref(tref)` or `get_audio_for_ref(tref)` with a Sefaria ref string. Be aware of the bug in `get_media_for_ref` noted above.
+- **Query media for a ref:** Call `get_media_for_ref(tref)` or `get_audio_for_ref(tref)` with a Sefaria ref string.
 - **Upsert webpage text:** Use `WebPageText.add_or_update({"url": ..., "title": ..., "body": ...})`. Check the return tuple for status.
 - **Create a partner portal:** Instantiate a `Portal` with `slug`, `name`, and an `about` dict containing bilingual title and description. Save to persist.
 - **Add newsletter integration to a portal:** Populate the `newsletter` attr with bilingual title/description and an `api_schema` specifying `http_method` and the payload key mappings for the partner's subscription API.

@@ -597,20 +597,17 @@ class VirtualTextChunk(AbstractTextRecord):
             return
 
         try:
-            self.text = self._oref.index_node.get_text()  # <- This is where the magic happens
+            self.text = self._oref.index_node.get_text(self._oref.index_node.get_version_title(self.lang))  # <- This is where the magic happens
         except:
             self.text = []
             self._versions = []
             return
 
-        v = Version().load(
-            {
-                "title": self._oref.index_node.get_index_title(),
-                "versionTitle": self._oref.index_node.get_version_title(self.lang),
-                "language": self.lang,
-            },
-            {"chapter": 0},
-        )  # Currently vtitle is thrown out.  There's only one version of each lexicon.
+        v = Version().load({
+            "title": self._oref.index_node.get_index_title(),
+            "versionTitle": self._oref.index_node.get_version_title(self.lang),
+            "language": self.lang
+        }, {"chapter": 0})    # Currently vtitle is thrown out.  There's only one version of each lexicon per language.
         self._versions = [v] if v else []
 
     def version(self):

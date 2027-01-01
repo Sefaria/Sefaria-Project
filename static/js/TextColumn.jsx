@@ -7,6 +7,10 @@ import $ from './sefaria/sefariaJquery';
 import Sefaria from './sefaria/sefaria';
 import Component from 'react-class';
 import { ContentText } from './ContentText';
+import lainingPlayer from './sefaria/lainingPlayer';
+import { findSegments, getWordRange } from './sefaria/wordHighlight';
+
+const SCROLLING_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
 class TextColumn extends Component {
   // An infinitely scrollable column of text, composed of TextRanges for each section.
@@ -37,10 +41,17 @@ class TextColumn extends Component {
     gtag('event', 'select_content', params);
 
     this.getScrollEventTarget().addEventListener('scroll', this.handleScroll);
+
+    this.unsubscribeFromLaining = lainingPlayer.subscribe(this.handleLaining);
+    ['wheel', 'touchmove', 'keydown'].forEach((type) =>
+      this.node.addEventListener(type, this.handleUserScroll, { passive: true })
+    );
   }
   componentWillUnmount() {
     this._isMounted = false;
     this.getScrollEventTarget().removeEventListener('scroll', this.handleScroll);
+    this.unsubscribeFromLaining();
+    window.cancelAnimationFrame(this.scrollFrame);
   }
   isWindowScroll() {
     // On singlePanel (mobile), the document is the scroll container so that mobile
@@ -111,6 +122,73 @@ class TextColumn extends Component {
     }
     this.debouncedAdjustHighlightedAndVisible();
     this.adjustInfiniteScroll();
+  }
+  handleUserScroll(event) {
+    // When the reader scrolls away from the verse being read aloud, stop scrolling along with it.
+    // The player's bar offers a way back.
+    if (event.type === 'keydown' && !SCROLLING_KEYS.includes(event.key)) {
+      return;
+    }
+    if (lainingPlayer.isActive) {
+      window.cancelAnimationFrame(this.scrollFrame);
+      lainingPlayer.setFollowing(false);
+    }
+  }
+  isFollowingLaining() {
+    const { clip, status, following } = lainingPlayer;
+    return following && status === 'playing' && !!clip && findSegments(clip.ref, this.node).length > 0;
+  }
+  handleLaining(player, isTick) {
+    // Keep up with the verse being read aloud: select it, which also moves the sidebar to it, and scroll to it
+    if (isTick || !this.isFollowingLaining()) {
+      return;
+    }
+    const { clip, wordIndex } = player;
+    const isSelected = this.props.highlightedRefs?.length === 1 && this.props.highlightedRefs[0] === clip.ref;
+    if (!isSelected || !this.props.showHighlight) {
+      this.props.setTextListHighlight(clip.ref, true);
+    }
+    const segment = findSegments(clip.ref, this.node)[0];
+    this.keepInView(getWordRange(segment, clip, wordIndex) || segment);
+  }
+  keepInView(target) {
+    // `target` is an element or a Range. Does nothing while it is comfortably in view.
+    const frameTop = this.isWindowScroll() ? 0 : this.node.getBoundingClientRect().top;
+    const rect = target.getBoundingClientRect();
+    const top = rect.top - frameTop;
+    // On mobile the open sidebar covers the lower part of the text
+    const visiblePart = this.props.mode === 'TextAndConnections' ? 0.3 : 0.7;
+    const lowest = this.getClientHeight() * visiblePart;
+    if (top >= this.highlightThreshhold / 2 && top <= lowest) {
+      return;
+    }
+    if (target instanceof Element && top < lowest && rect.bottom - frameTop > this.highlightThreshhold) {
+      return; // in the middle of a long verse, with no word to go by
+    }
+    this.animateScrollTo(Math.max(0, this.getLocalScrollTop() + top - this.highlightThreshhold));
+  }
+  animateScrollTo(targetScrollTop) {
+    window.cancelAnimationFrame(this.scrollFrame);
+    const duration = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 400;
+    const from = this.getLocalScrollTop();
+    const startTime = performance.now();
+    const step = (now) => {
+      if (!this._isMounted) {
+        return;
+      }
+      const progress = duration ? Math.min(1, Math.max(0, (now - startTime) / duration)) : 1;
+      const eased = 1 - Math.pow(1 - progress, 3);
+      this.setScrollTop(from + (targetScrollTop - from) * eased);
+      if (progress < 1) {
+        this.scrollFrame = window.requestAnimationFrame(step);
+      } else {
+        this.scrollFrame = null;
+        // setScrollTop keeps handleScroll from running, so do its work here: the header, and loading the next chapter
+        this.debouncedAdjustHighlightedAndVisible();
+        this.adjustInfiniteScroll(true);
+      }
+    };
+    this.scrollFrame = window.requestAnimationFrame(step);
   }
   calculatePositionWithinElement(event) {
     const rect = event.target.getBoundingClientRect();
@@ -451,6 +529,10 @@ class TextColumn extends Component {
     const $section = $segment.closest('.textRange');
     const sectionRef = $section.attr('data-ref');
     this.props.setCurrentlyVisibleRef(sectionRef);
+
+    if (this.isFollowingLaining()) {
+      return; // the verse being read aloud stays selected, wherever it is on screen
+    }
 
     // don't move around highlighted segment when scrolling a single panel,
     const shouldShowHighlight = this.props.hasSidebar || this.props.mode === 'TextAndConnections';

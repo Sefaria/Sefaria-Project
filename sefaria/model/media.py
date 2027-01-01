@@ -1,5 +1,8 @@
+import json
+import os
 from collections import defaultdict
 from datetime import datetime
+from functools import lru_cache
 from urllib.parse import urlparse
 
 import regex as re
@@ -12,6 +15,22 @@ from . import abstract as abst
 from . import text
 
 logger = structlog.get_logger(__name__)
+
+WORD_TIMINGS_FILE = os.path.join(os.path.dirname(__file__), "../../scripts/torah_audio/genesis_1.json")
+
+
+@lru_cache(maxsize=1)
+def get_bundled_word_timings():
+    """
+    Word timings that ship with the code, for recordings whose `media` records have none yet: {(source, url): {ref: words}}
+    """
+    try:
+        with open(WORD_TIMINGS_FILE, encoding="utf-8") as f:
+            recordings = json.load(f)["word_timings"]
+    except (OSError, ValueError, KeyError):
+        logger.exception("could not read the bundled word timings")
+        return {}
+    return {(r["source"], r["media_url"]): r["words"] for r in recordings}
 
 
 class Media(abst.AbstractMongoRecord):
@@ -32,13 +51,16 @@ class Media(abst.AbstractMongoRecord):
         "description_he",
     ]
 
-    def _normalize(self):  # what does this do?
-        self.ref = Ref(self.ref).normal()
+    def _normalize(self):
+        # `ref` is a list of clips: where in the audio file each passage is read.
+        # A clip may also have `words`: the [start, end] in seconds of each word read in the passage.
+        for clip in self.ref:
+            clip["sefaria_ref"] = Ref(clip["sefaria_ref"]).normal()
 
     def client_contents(self, ref):
         d = self.contents()
         t = {}
-        t["media_url"] = ref["media_url"]
+        t["media_url"] = d["media_url"]
         t["source"] = d["source"]
         t["source_he"] = d["source_he"]
         t["start_time"] = ref["start_time"]
@@ -48,6 +70,10 @@ class Media(abst.AbstractMongoRecord):
         t["source_site"] = d["source_site"]
         t["description"] = d["description"]
         t["description_he"] = d["description_he"]
+        bundled = get_bundled_word_timings().get((d["source"], d["media_url"]), {})
+        words = ref.get("words") or bundled.get(ref["sefaria_ref"])
+        if words:
+            t["words"] = words
         return t
 
 
@@ -63,14 +89,9 @@ def get_media_for_ref(tref):
     results = MediaSet(query=query)
     client_results = []
     ref_re = "(" + "|".join(regex_list) + ")"
-    matched_ref = []
     for media in results:
         for r in media.ref:
             if re.match(ref_re, r["sefaria_ref"]):
-                r["media_url"] = media.media_url
-                matched_ref.append(r)
-    for ref in matched_ref:
-        media_contents = media.client_contents(ref)
-        client_results.append(media_contents)
+                client_results.append(media.client_contents(r))
 
     return client_results

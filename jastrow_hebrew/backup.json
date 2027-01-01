@@ -1,0 +1,281 @@
+{
+ "lexicon": {
+  "_id": {
+   "$oid": "5be3760c4973c9001234df1b"
+  },
+  "text_categories": [],
+  "attribution": "Rabbi Marcus Jastrow",
+  "name": "Jastrow Dictionary",
+  "language": "heb.talmudic",
+  "version_lang": "en",
+  "to_language": "eng",
+  "index_title": "Jastrow",
+  "source": "Jastrow Dictionary",
+  "version_title": "London, Luzac, 1903",
+  "should_autocomplete": true
+ },
+ "entries": [
+  {
+   "_id": {
+    "$oid": "5c46740508d98a02694c7118"
+   },
+   "headword": "אַכְסַנְיָא",
+   "parent_lexicon": "Jastrow Dictionary",
+   "rid": "A01739",
+   "refs": [
+    "Shemot Rabbah 35:5",
+    "Pesachim 118b:12",
+    "Pesikta Rabbati 11:1",
+    "Bava Metzia 85a:19",
+    "Bava Metzia 85a:20",
+    "Bava Metzia 87a:8",
+    "Bava Batra 11b:6",
+    "Yoma 2a",
+    "Vayikra Rabbah 34:3",
+    "Berakhot 63b:5",
+    "Berakhot 63b:21",
+    "Berakhot 63b:22",
+    "Berakhot 63b:23",
+    "Jerusalem Talmud Berakhot 9:1:23",
+    "Jerusalem Talmud Berakhot 4:4:6"
+   ],
+   "content": {
+    "senses": [
+     {
+      "definition": " (ξενία) "
+     },
+     {
+      "definition": "<i>hospitality, lodging</i>. <a class=\"refLink\" href=\"/Shemot_Rabbah.35.5\" data-ref=\"Shemot Rabbah 35:5\">Ex. R. s. 35</a> <span dir=\"rtl\">א׳ נעשו וכ׳</span> (<a class=\"refLink\" href=\"/Pesachim.118b.12\" data-ref=\"Pesachim 118b:12\">Pes. 118ᵇ</a>, corr. acc) they were a lodging place to my children in Egypt (they offered hospitality to &c.).—בעל א׳ <i>host</i>. <a class=\"refLink\" href=\"/Pesikta_Rabbati.11.1\" data-ref=\"Pesikta Rabbati 11:1\">Pesik. R. s. 11</a>; cmp. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_אוּשְׁפִּיזְכָן.1\" data-ref=\"Jastrow, אוּשְׁפִּיזְכָן 1\">אוּשְׁפִּיזְכָן</a>.—<a class=\"refLink\" href=\"/Bava_Metzia.85a.20\" data-ref=\"Bava Metzia 85a:20\">B. Mets. 85ᵃ</a> <span dir=\"rtl\">תורה מחזרת על א׳ שלה</span> scholarship likes to come around to its inn again (to be hereditary in the family); a. fr.",
+      "number": "1)"
+     },
+     {
+      "definition": " (= <span dir=\"rtl\">בעלת א׳</span>) <i>hostess</i>. <a class=\"refLink\" href=\"/Bava_Metzia.87a.8\" data-ref=\"Bava Metzia 87a:8\">B. Mets. 87ᵃ</a> one must inquire <span dir=\"rtl\">בא׳ שלו</span> after the health of his hostess.",
+      "number": "—2)"
+     },
+     {
+      "definition": "<i>quarter given to troops on march</i> or <i>to transient poor men;</i> also <i>the passing troop</i>, or <i>the passing poor;</i> (individ.) <i>beggar</i>. <a class=\"refLink\" href=\"/Aramaic_Targum_to_Job.31.32\" data-ref=\"Aramaic Targum to Job 31:32\">Targ. Job XXXI, 32</a>; a. e.—<a class=\"refLink\" href=\"/Bava_Batra.11b.6\" data-ref=\"Bava Batra 11b:6\">B. Bath. 11ᵇ</a> <span dir=\"rtl\">א׳ לפי בני אדם</span> the quartering (of soldiers takes place) in proportion to the number of inmates (of each house). <a class=\"refLink\" href=\"/Mishnah_Demai.3.1\" data-ref=\"Mishnah Demai 3:1\">Dem. III, 1</a>; v. Y. ib. 23ᵇ top. <a class=\"refLink\" href=\"/Tosefta_Shevi'it.5.21\" data-ref=\"Tosefta Shevi'it 5:21\">Tosef. Shebi. V, 21</a> <span dir=\"rtl\">אין מאכילין אכסניין וכ׳</span> ed. Zuck. (Var. <span dir=\"rtl\">את אכסניא</span>) you are not allowed to give … to soldiers quartered with you. <a class=\"refLink\" href=\"Jerusalem_Talmud_Berakhot.9.1.23\" data-ref=\"Jerusalem Talmud Berakhot 9:1:23\">Y. Ber. IX, 13ᵇ</a> <span dir=\"rtl\">ההן א׳ עלובתא</span> this poor beggar. <a class=\"refLink\" href=\"/Yoma.2a\" data-ref=\"Yoma 2a\">Ib.</a> <span dir=\"rtl\">א׳ עלו׳</span> poor beggars. <a class=\"refLink\" href=\"/Vayikra_Rabbah.34.3\" data-ref=\"Vayikra Rabbah 34:3\">Lev. R. s. 34</a>. <a class=\"refLink\" href=\"/Eichah_Rabbah.1.1\" data-ref=\"Eichah Rabbah 1:1\">Lam. R. to I, 1</a> <span dir=\"rtl\">(<span dir=\"rtl\">חד מירו׳</span>) <span dir=\"rtl\">בר נש א׳</span></span> a poor man.",
+      "number": "—3)"
+     },
+     {
+      "definition": "<i>a gathering of scholars entertained by the hospitable of the place</i>. <a class=\"refLink\" href=\"Jerusalem_Talmud_Berakhot.4.4.6\" data-ref=\"Jerusalem Talmud Berakhot 4:4:6\">Y. Ber. IV, 8ᵇ</a> top <span dir=\"rtl\">נפיק לא׳</span> leaving for the scholars’ meeting. Bab. <a class=\"refLink\" href=\"/Berakhot.63b.23\" data-ref=\"Berakhot 63b:23\">Ber. 63ᵇ</a> <span dir=\"rtl\">פתח בכבוד א׳</span> opened his speech in honor of hospitality to scholars.",
+      "number": "—4)"
+     }
+    ],
+    "morphology": "f."
+   },
+   "plural_form": [],
+   "alt_headwords": [],
+   "quotes": [],
+   "prev_hw": "*אַכְסַנְדַּרְיָא",
+   "next_hw": "אַכְסַנְיָאוּת"
+  },
+  {
+   "_id": {
+    "$oid": "5c467c0608d98a02694cd06a"
+   },
+   "headword": "דּוּגְמָא",
+   "parent_lexicon": "Jastrow Dictionary",
+   "rid": "D00190",
+   "refs": [
+    "Berakhot 19a:9",
+    "Jastrow, דּוּגְמַטְרִין 1",
+    "Chagigah 16a:2",
+    "Shir HaShirim Rabbah 5:9",
+    "Ketubot 28b:13",
+    "Taanit 23a:2",
+    "Shabbat 30b",
+    "Shabbat 11b",
+    "Bamidbar Rabbah 6:2",
+    "Bereishit Rabbah 71",
+    "Bava Kamma 119b:10",
+    "Jerusalem Talmud Horayot 3:1:2",
+    "Jerusalem Talmud Moed Katan 3:1:13"
+   ],
+   "content": {
+    "senses": [
+     {
+      "definition": " (δεῖγμα, cmp. παράδειγμα) "
+     },
+     {
+      "definition": "<i>simile, illustration</i> (cmp. <span dir=\"rtl\">מָשָׁל ל־</span>, <span dir=\"rtl\">משל למה הדבר דומה</span>). Cant. R., introd. <span dir=\"rtl\">עד … היתה ד׳</span> up to Solomon’s days the method of argument by illustration was unknown (in Hebrew literature).",
+      "number": "1)"
+     },
+     {
+      "definition": "<i>show, exhibition, public appearance</i>. <a class=\"refLink\" href=\"Jerusalem_Talmud_Horayot.3.1.2\" data-ref=\"Jerusalem Talmud Horayot 3:1:2\">Y. Hor. III, beg. 47ᵃ</a> <span dir=\"rtl\">די׳ דידכו דמי וכ׳</span> (prob. to be read <span dir=\"rtl\">דמיא</span>) your appearance resembles that of your Maker. <a class=\"refLink\" href=\"/Mishnah_Eduyot.5.6\" data-ref=\"Mishnah Eduyot 5:6\">Eduy. V, 6</a>; <a class=\"refLink\" href=\"/Berakhot.19a.9\" data-ref=\"Berakhot 19a:9\">Ber. 19ᵃ</a> <span dir=\"rtl\">ד׳ השקוה</span> it was for show that they made her drink, i.e. they merely pretended to give her the real ‘bitter waters’; [oth. opin. they performed the act on one who was, <i>like themselves</i>, a descendant of gentiles; <a class=\"refLink\" href=\"Jerusalem_Talmud_Moed_Katan.3.1.13\" data-ref=\"Jerusalem Talmud Moed Katan 3:1:13\">Y. M. Kat. III, 81ᵈ</a> <span dir=\"rtl\">דִּכְמָהּ השקוה</span>, (a popular adaptation of our w.; v. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_דִּכְמָא.1\" data-ref=\"Jastrow, דִּכְמָא 1\">דִּכְמָא</a>), expl. <span dir=\"rtl\">דִּכְוָותָהּ</span> something like it]. Midr. Sam. ch. XX (expl. <span dir=\"rtl\">תפקד לשלום</span>, <a class=\"refLink\" href=\"/I_Samuel.17.18\" data-ref=\"I Samuel 17:18\">I Sam. XVII, 18</a>) <span dir=\"rtl\">ד׳ דידהין</span> how they look.",
+      "number": "—2)"
+     },
+     {
+      "definition": "<i>sample, example, token</i> (corresp. to h. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_אוֹת I.1\" data-ref=\"Jastrow, אוֹת I 1\">אוֹת</a>). <a class=\"refLink\" href=\"/Chagigah.16a.2\" data-ref=\"Chagigah 16a:2\">Ḥag. 16ᵃ</a> (play on <span dir=\"rtl\">ד̇ג̇ול מ̇רבבה</span>, <a class=\"refLink\" href=\"/Song_of_Songs.5.10\" data-ref=\"Song of Songs 5:10\">Cant. V, 10</a>) <span dir=\"rtl\">ד̇וג̇מ̇א הוא ברבבה שלו</span> He is exemplified by His myriad (of angels), i.e. the Divine nature is recognized indirectly from the nature of His ministering messengers, v. <a class=\"refLink\" href=\"/Shir_HaShirim_Rabbah.5.9\" data-ref=\"Shir HaShirim Rabbah 5:9\">Cant. R. to V, 9</a>.—<a class=\"refLink\" href=\"/Ketubot.28b.13\" data-ref=\"Ketubot 28b:13\">Keth. 28ᵇ</a> <span dir=\"rtl\">קחו לכם ד׳ וכ׳</span> take a warning example &c. <a class=\"refLink\" href=\"/Taanit.23a.2\" data-ref=\"Taanit 23a:2\">Taan. 23ᵃ</a> <span dir=\"rtl\">ד׳ לדורות</span> a sample (of great fertility) as a lesson for future generations. <a class=\"refLink\" href=\"/Shabbat.30b\" data-ref=\"Shabbat 30b\">Sabb. 30ᵇ I</a> will show thee <span dir=\"rtl\">דּוּגְמָתָן וכ׳</span> (Ms. M. <span dir=\"rtl\">דּוּגְמָתוֹ</span>) the like thereof in this world.—<a class=\"refLink\" href=\"/Shabbat.11b\" data-ref=\"Shabbat 11b\">Ib. 11ᵇ</a> the dyer must not go out on the Sabbath <span dir=\"rtl\">בדו׳ שבצוארו</span> (Ar. <span dir=\"rtl\">בדי׳ שבאזנו</span>; Tosef. ib. I, 8 <span dir=\"rtl\">בדו׳ שבאזנו</span>) with the sample of colors around his neck, v. <a class=\"refLink\" href=\"/Jastrow,_אוֹת II.1\" data-ref=\"Jastrow, אוֹת II 1\"><span dir=\"rtl\">אוֹת</span> II</a>.—<a class=\"refLink\" href=\"/Bamidbar_Rabbah.6.2\" data-ref=\"Bamidbar Rabbah 6:2\">Num. R. s. 6</a> (expl. <a class=\"refLink\" href=\"/Job.36.7\" data-ref=\"Job 36:7\">Job XXXVI, 7</a> <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_עֵינָיו.1\" data-ref=\"Jastrow, עֵינָיו 1\">עיניו</a>) <span dir=\"rtl\">ד׳ דידהו</span> that which is like his own doing, i.e. some realization of his ideal, v. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_עַיִן ².1\" data-ref=\"Jastrow, עַיִן ² 1\">עֵינָא</a>; Midr. Sam. ch. XXVIII <span dir=\"rtl\">דוגמה דידהון</span>; <a class=\"refLink\" href=\"/Bereishit_Rabbah.71\" data-ref=\"Bereishit Rabbah 71\">Gen. R. s. 71</a> <span dir=\"rtl\">דוגמת דידיה</span> (corr. acc.), v. <a class=\"refLink\" href=\"/Jastrow,_דּוּגְמַטְרִין.1\" data-ref=\"Jastrow, דּוּגְמַטְרִין 1\">next w.</a>; a. fr.—Pl. <span dir=\"rtl\">דּוּגְמוֹת</span>. <a class=\"refLink\" href=\"/Bava_Kamma.119b.10\" data-ref=\"Bava Kamma 119b:10\">B. Kam. 119ᵇ</a>, v. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_אוֹת I.1\" data-ref=\"Jastrow, אוֹת I 1\">אוֹת</a> II (Var. Ms. <span dir=\"rtl\">דּוּגְמָאוֹת</span>). [Our w., owing to its phonetic resemblance to <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_דִּכְמָא.1\" data-ref=\"Jastrow, דִּכְמָא 1\">דִּכְמָא</a>, is inflected as though it were a native, whence the forms: <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_דּוּגְמָא.1\" data-ref=\"Jastrow, דּוּגְמָא 1\">דּוּגְמָה</a>, <span dir=\"rtl\">דּוּגְמת</span>, <span dir=\"rtl\">דוּגְמָת־</span>, <span dir=\"rtl\">דּוּגְמוֹת</span>, and even a Var. to <a class=\"refLink\" href=\"/Tosefta_Shabbat.1.8\" data-ref=\"Tosefta Shabbat 1:8\">Tosef. Sabb. I, 8</a> <span dir=\"rtl\">דִּגְמוֹ</span>, as though fr. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_דֶּגֶם.1\" data-ref=\"Jastrow, דֶּגֶם 1\">דֶּגֶם</a>.]",
+      "number": "—3)"
+     }
+    ],
+    "morphology": "f."
+   },
+   "plural_form": [
+    "דּוּגְמוֹת"
+   ],
+   "alt_headwords": [
+    "דִּיגְמָא",
+    "דּוּגְמָה"
+   ],
+   "quotes": [],
+   "prev_hw": "דּוּגִית",
+   "next_hw": "דּוּגְמַטְרִין"
+  },
+  {
+   "_id": {
+    "$oid": "5c4681ae08d98a02694d182d"
+   },
+   "headword": "חֲזָקָה",
+   "parent_lexicon": "Jastrow Dictionary",
+   "rid": "H00556",
+   "refs": [
+    "Bava Batra 29b:9",
+    "Bava Batra 36a:9",
+    "Bava Batra 36a:9",
+    "Mishnah Bava Batra 3:2",
+    "Mishnah Bava Batra 3:3",
+    "Chullin 9a:8",
+    "Chullin 9a:10",
+    "Ketubot 75b:4",
+    "Ketubot 75b:5",
+    "Ketubot 75b:8",
+    "Yevamot 31b:1",
+    "Kiddushin 80a:2-3",
+    "Jerusalem Talmud Moed Katan 3:7:14",
+    "Jerusalem Talmud Challah 4:4:8"
+   ],
+   "content": {
+    "senses": [
+     {
+      "definition": " (<a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_חָזַק.1\" data-ref=\"Jastrow, חָזַק 1\">חָזַק</a>) "
+     },
+     {
+      "definition": "<i>taking hold</i>. <a class=\"refLink\" href=\"Jerusalem_Talmud_Moed_Katan.3.7.14\" data-ref=\"Jerusalem Talmud Moed Katan 3:7:14\">Y. M. Kat. III, 83ᶜ</a> top (ref. to <a class=\"refLink\" href=\"/II_Samuel.1.11\" data-ref=\"II Samuel 1:11\">II Sam. I, 11</a>) <span dir=\"rtl\">אין ח׳ וכ׳</span> taking hold (of a garment to rend it in mourning) means no less than a hand-breadth of it.",
+      "number": "1)"
+     },
+     {
+      "definition": " (law) <i>taking posssession, posession, usucaption; claim based on undisturbed possession</i> during a legally fixed period. <a class=\"refLink\" href=\"/Mishnah_Bava_Batra.3.1\" data-ref=\"Mishnah Bava Batra 3:1\">B. Bath. III, 1</a> <span dir=\"rtl\">חֶזְקַת הבתים וכ׳</span> the legal period of undisturbed possession (in order to give a title) is for houses … three years. <a class=\"refLink\" href=\"/Bava_Batra.29b.9\" data-ref=\"Bava Batra 29b:9\">Ib. 29ᵇ</a> (in Chald. diction) <span dir=\"rtl\">אכלית שני ח׳</span> I had the undisturbed usufruct for the period prescribed by law. <a class=\"refLink\" href=\"/Bava_Batra.36a.9\" data-ref=\"Bava Batra 36a:9\">Ib. 36ᵃ</a> <span dir=\"rtl\">עבדים יש להם ח׳</span> does the law of possession apply to slaves?—<a class=\"refLink\" href=\"/Bava_Batra.36a.9\" data-ref=\"Bava Batra 36a:9\">Ib.</a> <span dir=\"rtl\">אין להם ח׳ לאלתר וכ׳</span> present possession gives no title (as is the case with inanimate movable chattel), but a possession of three years does. <a class=\"refLink\" href=\"/Mishnah_Bava_Batra.3.2\" data-ref=\"Mishnah Bava Batra 3:2\">Ib. III, 2</a> <span dir=\"rtl\">שלש ארצות לח׳</span> there are in Palestine three districts with different usages of possession. <a class=\"refLink\" href=\"/Mishnah_Bava_Batra.3.3\" data-ref=\"Mishnah Bava Batra 3:3\">Ib. 3</a> <span dir=\"rtl\">כל ח׳ שאין וכ׳</span> possession without a plea (of purchase or any other mode of legal acquisition) gives no title; a. v. fr.",
+      "number": "—2)"
+     },
+     {
+      "definition": "<i>presumption, presumptive continuance of an actual condition until evidence of a change is produced; legal status</i>. <a class=\"refLink\" href=\"/Chullin.9a.10\" data-ref=\"Chullin 9a:10\">Ḥull. 9ᵃ</a> <span dir=\"rtl\">בהמה בחייה בחֶזְקַת איסור וכ׳</span> the anima <i>l</i> when alive, has the status of a forbidden object (v. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_אֵבֶר.1\" data-ref=\"Jastrow, אֵבֶר 1\">אֵבֶר</a>), until you ascertain by what means it has been ritually slaughtered; when it is slaughtered <span dir=\"rtl\">הרי היא בח׳ היתר וכ׳</span> it has the status of a permitted object, until you find out how it became forbidden. <a class=\"refLink\" href=\"/Mishnah_Gittin.3.3\" data-ref=\"Mishnah Gittin 3:3\">Gitt. III, 3</a> <span dir=\"rtl\">בחזקת שהוא קיים</span> under the presumption that her husband (though sick or old when the messenger was deputed) is alive. <a class=\"refLink\" href=\"/Ketubot.75b.5\" data-ref=\"Ketubot 75b:5\">Keth. 75ᵇ</a> <span dir=\"rtl\">ח׳ דגופא</span> a presumption as regards physical condition, <span dir=\"rtl\">ח׳ דממונא</span> the fact of possession against which the claimant has to produce satisfactory evidence. <a class=\"refLink\" href=\"/Ketubot.75b.8\" data-ref=\"Ketubot 75b:8\">Ib.</a> <span dir=\"rtl\">ח׳ אין אדם שותה וכ׳</span> the presumption is that no man drinks out of a cup without examining (that none will marry without having ascertained the woman’s physical condition). <a class=\"refLink\" href=\"/Yevamot.31b.1\" data-ref=\"Yevamot 31b:1\">Yeb. 31ᵇ</a> top <span dir=\"rtl\">חזקת בר שטיא</span> the legal status of an insane person’s property; a. v. fr.—Pl. <span dir=\"rtl\">חֲזָקוֹת</span>. <a class=\"refLink\" href=\"/Kiddushin.80a.2-3\" data-ref=\"Kiddushin 80a:2-3\">Kidd. 80ᵃ</a> <span dir=\"rtl\">סוקלין … מלקין על הח׳</span> we execute punishment on the basis of actual facts (though not provable by legal evidence, e.g. man and wife and children living together and treating each other as such, are legally considered as being one family), v. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_חָזַק.1\" data-ref=\"Jastrow, חָזַק 1\">חָזַק</a> <i>Hof</i>.—<a class=\"refLink\" href=\"Jerusalem_Talmud_Challah.4.4.8\" data-ref=\"Jerusalem Talmud Challah 4:4:8\">Y. Ḥall. IV, 60ᵃ</a> bot. <span dir=\"rtl\">לח׳</span> with reference to the local usages of usucaption (<a class=\"refLink\" href=\"/Mishnah_Gittin.3.2\" data-ref=\"Mishnah Gittin 3:2\">Gitt. III, 2</a>, v. supra); a. e.",
+      "number": "—3)"
+     }
+    ],
+    "morphology": "f."
+   },
+   "plural_form": [
+    "חֲזָקוֹת"
+   ],
+   "alt_headwords": [],
+   "quotes": [],
+   "prev_hw": "חֶזְקָא",
+   "next_hw": "חִזְקִי"
+  },
+  {
+   "_id": {
+    "$oid": "5c46973308d98a02694dfac2"
+   },
+   "headword": "סוּגְיָא",
+   "parent_lexicon": "Jastrow Dictionary",
+   "rid": "O00251",
+   "refs": [
+    "Shabbat 66b:1",
+    "Bamidbar Rabbah 12:3",
+    "Eichah Rabbah 1:29",
+    "Sanhedrin 6a:5",
+    "Yalkut Shimoni on Nach 935",
+    "Kohelet Rabbah 5:8:1"
+   ],
+   "content": {
+    "senses": [
+     {
+      "definition": " (סְגֵי II) "
+     },
+     {
+      "definition": "<i>walk</i>. <a class=\"refLink\" href=\"/Shabbat.66b.1\" data-ref=\"Shabbat 66b:1\">Sabb. 66ᵇ</a> top <span dir=\"rtl\">לתרוצי ס׳ הוא דעביד</span> Ms. M. it (the cane) serves merely to direct the walk (not as a support).",
+      "number": "1)"
+     },
+     {
+      "definition": " (cmp. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_הֲלָכָה.1\" data-ref=\"Jastrow, הֲלָכָה 1\">הֲלָכָה</a>) <i>study, lesson, subject; practice, usage</i>. <a class=\"refLink\" href=\"/Bamidbar_Rabbah.12.3\" data-ref=\"Bamidbar Rabbah 12:3\">Num. R. s. 12</a>; <a class=\"refLink\" href=\"/Eichah_Rabbah.1.29\" data-ref=\"Eichah Rabbah 1:29\">Lam. R. to I, 3</a>, v. <a class=\"refLink\" href=\"/Jastrow,_בְּזַז I.1\" data-ref=\"Jastrow, בְּזַז I 1\"><span dir=\"rtl\">בְּזַז</span> I</a>, a. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_גְּזַז.1\" data-ref=\"Jastrow, גְּזַז 1\">גְּזַז</a>. <a class=\"refLink\" href=\"/Sanhedrin.6a.5\" data-ref=\"Sanhedrin 6a:5\">Snh. 6ᵃ</a> <span dir=\"rtl\">סוּגְיָין דעלמא</span> (Ms. M. <span dir=\"rtl\">ס׳ דשמעתתא בעלמא</span>) the general practice (as regards that subject).—[<a class=\"refLink\" href=\"/Yalkut_Shimoni_on_Nach.935\" data-ref=\"Yalkut Shimoni on Nach 935\">Yalk. Prov. 935</a> <span dir=\"rtl\">סגיי סוגייא</span>, v. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_סוּג.1\" data-ref=\"Jastrow, סוּג 1\">סוּג</a> ch.—<a class=\"refLink\" href=\"/Kohelet_Rabbah.5.8.1\" data-ref=\"Kohelet Rabbah 5:8:1\">Koh. R. to V, 8</a> <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_סוּגְיָא.1\" data-ref=\"Jastrow, סוּגְיָא 1\">סוּגַיָּא</a>, v. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_סִיגָא.1\" data-ref=\"Jastrow, סִיגָא 1\">סִיגָא</a>.]",
+      "number": "—2)"
+     }
+    ],
+    "morphology": "m."
+   },
+   "plural_form": [],
+   "alt_headwords": [
+    "סוּגְיָיא II"
+   ],
+   "quotes": [],
+   "prev_hw": "סוּגֵי",
+   "next_hw": "סוּגְיָינָא"
+  },
+  {
+   "_id": {
+    "$oid": "5c46a1db08d98a02694e6535"
+   },
+   "headword": "פְּרוֹזְדּוֹר",
+   "parent_lexicon": "Jastrow Dictionary",
+   "rid": "Q01659",
+   "refs": [
+    "Shir HaShirim Rabbah 4:12:1",
+    "Tosefta Niddah 3:9"
+   ],
+   "content": {
+    "senses": [
+     {
+      "definition": " (πρόθυρον; θ rendered by <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_זֵד.1\" data-ref=\"Jastrow, זֵד 1\">זד</a>) <i>verandah, vestibule</i>. <a class=\"refLink\" href=\"/Targum_Jonathan_on_I_Kings.7.7\" data-ref=\"Targum Jonathan on I Kings 7:7\">Targ. I Kings VII, 7</a> <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_פרוסדא.1\" data-ref=\"Jastrow, פרוסדא 1\">פרוסדא</a> (ed. Lag. <span dir=\"rtl\">פורסדא</span>; corr. acc.).—<a class=\"refLink\" href=\"/Pirkei_Avot.4.16\" data-ref=\"Pirkei Avot 4:16\">Ab. IV, 16</a> <span dir=\"rtl\">העולם חזה דומה לפ׳ וכ׳</span> (Ar. <span dir=\"rtl\">לפרוס׳</span>) this world is like a vestibule to the world to come; prepare thyself in the vestibule &c. <a class=\"refLink\" href=\"/Shir_HaShirim_Rabbah.4.12.1\" data-ref=\"Shir HaShirim Rabbah 4:12:1\">Cant. R. to IV, 12</a> <span dir=\"rtl\">בא וישב עליה בפ׳</span> he (the king) came and sat down in judgment over it on the verandah (in the sight of all people).—Trnsf. <i>the forepart of female genitals, the lower end of the vagina</i> or <i>uterus</i>. <a class=\"refLink\" href=\"/Mishnah_Niddah.2.5\" data-ref=\"Mishnah Niddah 2:5\">Nidd. II, 5</a>. <a class=\"refLink\" href=\"/Tosefta_Niddah.3.9\" data-ref=\"Tosefta Niddah 3:9\">Tosef. ib. III, 9</a> <span dir=\"rtl\">פרסדיר</span> ed. Zuck. (Var. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_פְּרוֹזְדּוֹר.1\" data-ref=\"Jastrow, פְּרוֹזְדּוֹר 1\">פרוזדור</a>). Y. ib. II, 50ᵃ; a. e."
+     }
+    ],
+    "morphology": "m."
+   },
+   "plural_form": [],
+   "alt_headwords": [
+    "(פְּרוֹסְדּוֹר)"
+   ],
+   "quotes": [],
+   "prev_hw": "פרוזדגייא",
+   "next_hw": "פרוזדיגמא"
+  },
+  {
+   "_id": {
+    "$oid": "5c46a25b08d98a02694e6a02"
+   },
+   "headword": "פַּרְנָס",
+   "parent_lexicon": "Jastrow Dictionary",
+   "rid": "Q01898",
+   "refs": [
+    "Jastrow, פַּרְנֵס 1",
+    "Sanhedrin 92a:6",
+    "Berakhot 28a:9",
+    "Arakhin 17a:6",
+    "Arakhin 17a:10",
+    "Arakhin 17a:11",
+    "Yoma 22b:7",
+    "Yoma 22b:19",
+    "Yoma 86b:15",
+    "Yoma 2a",
+    "Gittin 60a:1",
+    "Jerusalem Talmud Peah 8:6:3"
+   ],
+   "content": {
+    "senses": [
+     {
+      "definition": " (<a class=\"refLink\" href=\"/Jastrow,_פַּרְנֵס.1\" data-ref=\"Jastrow, פַּרְנֵס 1\">preced.</a>) <i>manager, administrator, leader of a community, chief</i>. <a class=\"refLink\" href=\"/Sanhedrin.92a.6\" data-ref=\"Sanhedrin 92a:6\">Snh. 92ᵃ</a>, v. <a dir=\"rtl\" class=\"refLink\" href=\"/Jastrow,_נָהַג.1\" data-ref=\"Jastrow, נָהַג 1\">נָהַג</a>. <a class=\"refLink\" href=\"/Berakhot.28a.9\" data-ref=\"Berakhot 28a:9\">Ber. 28ᵃ</a> <span dir=\"rtl\">אוי לו לדור שאתה פַּרְנָסוֹ</span> woe to the generation whose leader thou art! <a class=\"refLink\" href=\"/Arakhin.17a.11\" data-ref=\"Arakhin 17a:11\">Arakh. 17ᵃ</a> <span dir=\"rtl\">פ׳ לפי דורו</span> as the generation, so the leader. <a class=\"refLink\" href=\"/Yoma.22b.19\" data-ref=\"Yoma 22b:19\">Yoma 22ᵇ</a> <span dir=\"rtl\">אין מעמידין פ׳ וכ׳</span> we should appoint chief of a congregation only one behind whom hangs a mass of reptiles (to whose ancestry some blemish is attached), so that, when he becomes overbearing, we can say to him, turn behind thee; a. v. fr.—Pl. <span dir=\"rtl\">פַּרְנָסִים</span>, <span dir=\"rtl\">פַּרְנָסִין</span>. <a class=\"refLink\" href=\"/Yoma.86b.15\" data-ref=\"Yoma 86b:15\">Ib. 86ᵇ</a> <span dir=\"rtl\">שני פ׳ פובים עמדו וכ׳</span> two good leaders have arisen for Israel, Moses and David. <a class=\"refLink\" href=\"Jerusalem_Talmud_Peah.8.6.3\" data-ref=\"Jerusalem Talmud Peah 8:6:3\">Y. Peah VIII, 21ᵃ</a> top <span dir=\"rtl\">אין מעמידין פ׳ מחות משלשה</span> we must never appoint less than three managers (of charities). <a class=\"refLink\" href=\"/Yoma.2a\" data-ref=\"Yoma 2a\">Ib.</a> <span dir=\"rtl\">אין מעמידין שני אחין פ׳</span> two brothers must not be appointed managers of charity. <a class=\"refLink\" href=\"/Gittin.60a.1\" data-ref=\"Gittin 60a:1\">Gitt. 60ᵃ</a>; a. fr."
+     }
+    ],
+    "morphology": "m."
+   },
+   "plural_form": [
+    "פַּרְנָסִים",
+    "פַּרְנָסִין"
+   ],
+   "alt_headwords": [],
+   "quotes": [],
+   "prev_hw": "פַּרְנֵס",
+   "next_hw": "פַּרְנָס ²"
+  }
+ ]
+}
