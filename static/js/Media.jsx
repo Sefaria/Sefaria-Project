@@ -1,35 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
-import ReactDOM from 'react-dom';
-import $ from './sefaria/sefariaJquery';
+import React from 'react';
 import Sefaria from './sefaria/sefaria';
-import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import Component from 'react-class';
 
 import { LoadingMessage } from './Misc';
+import { PlayPauseButton, useLainingPlayer } from './LainingBar';
+import { toClip } from './sefaria/lainingPlayer';
 
 class MediaList extends Component {
   render() {
-    let audios = Sefaria.mediaByRef(this.props.srefs);
-    let content = [];
-    content = audios.map((audio) => {
-      return (
-        <Audio
-          audioUrl={audio.media_url}
-          startTime={audio.start_time}
-          endTime={audio.end_time}
-          source={audio.source}
-          source_he={audio.source_he}
-          license={audio.license}
-          source_site={audio.source_site}
-          description={audio.description}
-          description_he={audio.description_he}
-          anchor={audio.anchorRef}
-          key={audio.anchorRef}
-        />
-      );
-    });
-    if (!content.length) {
+    const recordings = Sefaria.mediaByRef(this.props.srefs);
+    if (!recordings.length) {
       return (
         <div className="mediaList empty">
           <LoadingMessage />
@@ -43,7 +24,9 @@ class MediaList extends Component {
           <div className="en">Torah Reading </div>
           <div className="he">קריאה בתורה</div>
         </div>
-        {content}
+        {recordings.map((media) => (
+          <Recording media={media} key={`${media.source}|${media.media_url}|${media.anchorRef}|${media.start_time}`} />
+        ))}
       </div>
     );
   }
@@ -52,137 +35,66 @@ MediaList.propTypes = {
   srefs: PropTypes.array.isRequired,
 };
 
-const Audio = ({
-  audioUrl,
-  startTime,
-  endTime,
-  source,
-  source_he,
-  license,
-  source_site,
-  description,
-  description_he,
-  anchor,
-}) => {
-  const audioElement = useRef();
-  const [currTime, setCurrTime] = useState(startTime);
-  const [playing, setPlaying] = useState(false);
-  const [clipEndTime, setClipEndTime] = useState(endTime);
-  const [clipStartTime, setClipStartTime] = useState(startTime);
-  const [audioUrlWithTime, setAudioUrlWithTime] = useState(`${audioUrl}#t=${startTime},${endTime}`);
-  const handleChange = (value) => {
-    setCurrTime(value.currentTarget.value);
-    audioElement.current.currentTime = value.currentTarget.value;
-  };
+const formatTime = (totalSeconds) => {
+  const seconds = Math.max(0, Math.floor(totalSeconds || 0));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+};
 
-  function formatTime(totalSeconds) {
-    if (totalSeconds == 'NaN' || totalSeconds < 0) {
-      return '0:00';
-    }
-
-    const seconds = Math.floor(totalSeconds % 60);
-    const minutes = Math.floor(totalSeconds / 60);
-
-    const padWithZero = (number) => {
-      const string = number.toString();
-      if (number < 10) {
-        return '0' + string;
-      }
-      return string;
-    };
-    return minutes + ':' + padWithZero(seconds);
-  }
-
-  useEffect(() => {
-    const setAudioTime = () => {
-      setCurrTime(audioElement.current.currentTime);
-    };
-    const setAudioData = () => {
-      audioElement.current.currentTime = startTime;
-    };
-
-    audioElement.current.load();
-
-    audioElement.current.addEventListener('loadeddata', setAudioData);
-    audioElement.current.addEventListener('timeupdate', setAudioTime);
-
-    return () => {
-      audioElement.current.removeEventListener('timeupdate', setAudioTime);
-      audioElement.current.removeEventListener('loadeddata', setAudioData);
-    };
-  }, [clipStartTime, clipEndTime]);
-
-  useEffect(() => {
-    playing ? audioElement.current.play() : audioElement.current.pause();
-  }, [playing]);
-
-  useEffect(() => {
-    if (currTime > clipEndTime) {
-      setPlaying(false);
-      setCurrTime(startTime);
-      audioElement.current.currentTime = startTime;
-    }
-  }, [currTime]);
+const Recording = ({ media }) => {
+  // One recording of the selected verse. Playing it reads on into the verses that follow (see lainingPlayer.js).
+  const player = useLainingPlayer(true);
+  const clip = toClip(media);
+  const isCurrent = player.isCurrent(clip);
+  const isPlaying = isCurrent && (player.status === 'playing' || player.status === 'loading');
+  const time = isCurrent ? player.time : clip.start;
 
   return (
-    <div className="media" key={anchor + '_' + 'audio'}>
-      <div className="title en">{source}</div>
-      <div className="title he">{source_he}</div>
-      <div className="description int-en">{description}</div>
-      <div className="description int-he">{description_he}</div>
+    <div className="media">
+      <div className="title en">{media.source}</div>
+      <div className="title he">{media.source_he}</div>
+      <div className="description int-en">{media.description}</div>
+      <div className="description int-he">{media.description_he}</div>
       <div className="panel">
         <div className="playTimeContainer">
-          <input
-            type="image"
-            src={playing ? 'static/img/pause.svg' : 'static/img/play.svg'}
-            alt={playing ? 'Pause Audio' : 'Play Audio'}
-            onClick={() => setPlaying(!playing)}
-            id="pause"
-          />
-          <span>
-            {formatTime(clipEndTime - clipStartTime - (clipEndTime - currTime)) +
-              ' / ' +
-              formatTime(clipEndTime - clipStartTime)}
-          </span>
+          <PlayPauseButton isPlaying={isPlaying} onClick={() => player.toggle(clip)} />
+          <span>{`${formatTime(time - clip.start)} / ${formatTime(clip.end - clip.start)}`}</span>
         </div>
         <div className="sliderContainer">
           <input
             type="range"
-            min={startTime}
-            max={endTime}
-            value={currTime}
+            min={clip.start}
+            max={clip.end}
+            value={time}
             step="any"
             className="slider"
-            id={`audio-slider-${anchor}`}
+            disabled={!isCurrent}
             aria-label={Sefaria._('media.audio_playback_position')}
-            onChange={(value) => {
-              handleChange(value);
-            }}
+            onChange={(event) => player.seek(parseFloat(event.currentTarget.value))}
           />
         </div>
       </div>
-      <audio id="my-audio" ref={audioElement} preload="metadata">
-        <source src={audioUrlWithTime} type="audio/mpeg" />
-      </audio>
       <div className="meta">
-        <span className="int-en">License: {license}</span>
-        <span className="int-he">עסק רשיון: {license}</span>
+        <span className="int-en">License: {media.license}</span>
+        <span className="int-he">רישיון: {media.license}</span>
         <br />
         <span className="int-en">
           Source:{' '}
-          <a href={source_site} target="_blank" rel="noreferrer">
-            {source}
+          <a href={media.source_site} target="_blank" rel="noreferrer">
+            {media.source}
           </a>
         </span>
         <span className="int-he">
           מקור:{' '}
-          <a href={source_site} target="_blank" rel="noreferrer">
-            {source_he}
+          <a href={media.source_site} target="_blank" rel="noreferrer">
+            {media.source_he}
           </a>
         </span>
       </div>
     </div>
   );
+};
+Recording.propTypes = {
+  media: PropTypes.object.isRequired,
 };
 
 export { MediaList };

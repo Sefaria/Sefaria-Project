@@ -32,13 +32,16 @@ class Media(abst.AbstractMongoRecord):
         "description_he",
     ]
 
-    def _normalize(self):  # what does this do?
-        self.ref = Ref(self.ref).normal()
+    def _normalize(self):
+        # `ref` is a list of clips: where in the audio file each passage is read.
+        # A clip may also have `words`: the [start, end] in seconds of each word read in the passage.
+        for clip in self.ref:
+            clip["sefaria_ref"] = Ref(clip["sefaria_ref"]).normal()
 
     def client_contents(self, ref):
         d = self.contents()
         t = {}
-        t["media_url"] = ref["media_url"]
+        t["media_url"] = d["media_url"]
         t["source"] = d["source"]
         t["source_he"] = d["source_he"]
         t["start_time"] = ref["start_time"]
@@ -48,6 +51,8 @@ class Media(abst.AbstractMongoRecord):
         t["source_site"] = d["source_site"]
         t["description"] = d["description"]
         t["description_he"] = d["description_he"]
+        if ref.get("words"):
+            t["words"] = ref["words"]
         return t
 
 
@@ -63,14 +68,9 @@ def get_media_for_ref(tref):
     results = MediaSet(query=query)
     client_results = []
     ref_re = "(" + "|".join(regex_list) + ")"
-    matched_ref = []
     for media in results:
         for r in media.ref:
             if re.match(ref_re, r["sefaria_ref"]):
-                r["media_url"] = media.media_url
-                matched_ref.append(r)
-    for ref in matched_ref:
-        media_contents = media.client_contents(ref)
-        client_results.append(media_contents)
+                client_results.append(media.client_contents(r))
 
     return client_results

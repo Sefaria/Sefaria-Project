@@ -52,6 +52,7 @@ import { BannerImpressionProbe } from './BannerImpressionProbe';
 import AuthPage from './auth/AuthPage';
 import SignupOptions from './auth/SignupOptions';
 import CurrentlyLearningPrompts from './currentlyLearning/Prompts';
+import { LainingBar } from './LainingBar';
 import { isAuthPath, withNext, nextFromPath, resolveInitialAuthState } from './auth/utils.js';
 import { resumePendingAuthAttempt, takeSignupSource } from './auth/authAnalytics.js';
 import { trackNavClick } from './uiAnalytics';
@@ -3013,6 +3014,7 @@ class ReaderApp extends Component {
                     )}
                   </main>
                   {signUpModal}
+                  {Sefaria.activeModule === Sefaria.LIBRARY_MODULE && <LainingBar openURL={this.openURL} />}
                   <CookiesNotification />
                   {Sefaria.activeModule === Sefaria.LIBRARY_MODULE && (
                     // The panels are laid out right to left in Hebrew, so the first is always the main one.

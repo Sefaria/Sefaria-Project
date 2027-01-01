@@ -8452,10 +8452,138 @@ But not to use a display block directive that might break continuous mode for ot
   flex: 2;
   align-self: center;
 }
-.mediaList .media .panel input[type='image'] {
-	  width: 10px;
-    height: 10px;
-    padding: 2.5px;
+.lainingPlayButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.lainingPlayButton img {
+  width: 12px;
+  height: 12px;
+}
+.mediaList .media .slider:disabled {
+  opacity: 0.4;
+}
+/* The word being read aloud. See static/js/sefaria/wordHighlight.js */
+::highlight(laining-word) {
+  background-color: #FFD978;
+  color: #000;
+}
+.lainingBar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1003; /* above the mobile connections panel */
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid #CCC;
+  background: #FFF;
+  color: #000;
+  font-size: 14px;
+  line-height: 18px;
+}
+.lainingBar button {
+  cursor: pointer;
+}
+.lainingBarControls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  direction: ltr;
+}
+.lainingBar .lainingPlayButton,
+.lainingBar .lainingStep,
+.lainingBar .lainingClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 24px;
+}
+.lainingBar .lainingPlayButton {
+  background: #EDEDEC;
+}
+.lainingBar .lainingStep:hover,
+.lainingBar .lainingClose:hover {
+  background: #F5F5F5;
+}
+/* Room to scroll the end of the mobile connections panel clear of the bar (see launcherOffset.js) */
+.connectionsPanel.singlePanel .texts::after {
+  content: '';
+  display: block;
+  height: var(--bottom-bar-height, 0);
+}
+/* A triangle against a bar: skip back, skip forward */
+.lainingPrevious,
+.lainingNext {
+  box-sizing: border-box;
+  width: 11px;
+  height: 12px;
+  border: solid transparent;
+  border-width: 6px 0;
+}
+.lainingPrevious {
+  border-right: 9px solid currentColor;
+  box-shadow: -2px 0 0 0 currentColor;
+}
+.lainingNext {
+  border-left: 9px solid currentColor;
+  box-shadow: 2px 0 0 0 currentColor;
+}
+.lainingBarLabel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.lainingBarLabel span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lainingBarSource {
+  color: var(--dark-grey);
+  font-size: 13px;
+}
+.lainingBar .lainingReturn,
+.lainingBar .lainingRate {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #CCC;
+  border-radius: 16px;
+  background: #FFF;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.lainingBar .lainingRate {
+  min-width: 60px;
+  direction: ltr;
+}
+@media (max-width: 600px) {
+  .lainingBar {
+    gap: 8px;
+    padding-inline: 8px;
+  }
 }
 .slider {
   -webkit-appearance: none;
